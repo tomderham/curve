@@ -56,7 +56,7 @@ public:
         addAndMakeVisible (host);
 
         openButton.setButtonText ("Open...");
-        openButton.setTooltip ("Open a PDF or an image of a score, chart or lyrics");
+        openButton.setTooltip ("Opens a PDF or image (score, chart or lyrics)");
         openButton.onClick = [this] { chooseFile(); };
 
         // As parameters, with a gesture, so MIDI Learn picks them up when they're clicked
@@ -68,11 +68,11 @@ public:
         };
 
         previousButton.setButtonText (juce::String::fromUTF8 ("\xe2\x97\x80")); // ◀
-        previousButton.setTooltip ("Previous page. In MIDI Learn, click to map a control to it");
+        previousButton.setTooltip ("Previous page (MIDI-learnable)");
         previousButton.onClick = [this, pressButton] { pressButton (node.getPreviousPageParameter()); };
 
         nextButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6")); // ▶
-        nextButton.setTooltip ("Next page. In MIDI Learn, click to map a control to it");
+        nextButton.setTooltip ("Next page (MIDI-learnable)");
         nextButton.onClick = [this, pressButton] { pressButton (node.getNextPageParameter()); };
 
         twoUpButton.setButtonText ("Two Pages");
@@ -196,7 +196,7 @@ private:
     {
         // Where the last one was, or the folder chosen in Preferences > Files
         const auto start = node.getFile().getParentDirectory().isDirectory() ? node.getFile().getParentDirectory()
-                                                                             : CurveFolders::get (CurveFolders::Kind::media);
+                                                                             : CurveFolders::get (CurveFolders::Kind::scores);
 
         chooser = std::make_unique<juce::FileChooser> ("Open a Score", start,
                                                        "*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.gif;*.heic");

@@ -22,6 +22,7 @@
 #include "OutputMonitor.h"
 #include "PresetSlots.h"
 #include "WindowArrangement.h"
+#include "IdleReleaseController.h"
 #include "../Plugins/MeterNode.h"
 
 //==============================================================================
@@ -109,6 +110,11 @@ public:
             state.deviceName = device->getName();
             state.sampleRate = device->getCurrentSampleRate();
             state.bufferSize = device->getCurrentBufferSizeSamples();
+        }
+        else if (auto* idle = getIdleReleaseController(); idle != nullptr && idle->isReleased())
+        {
+            // Closed on purpose: say so, rather than that there's no interface
+            state.releasedDeviceName = mainWindow.getDeviceManager().getAudioDeviceSetup().outputDeviceName;
         }
 
         using Kind = MenuBarPanelState::State::VolumeKind;

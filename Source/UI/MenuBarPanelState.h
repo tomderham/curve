@@ -51,6 +51,7 @@ namespace MenuBarPanelState
         std::vector<Plugin> plugins;
 
         juce::String deviceName; // Empty if there's no audio device
+        juce::String releasedDeviceName; // The interface Curve let go of while idle, if it has
         double sampleRate = 0.0;
         int bufferSize = 0, latencySamples = 0;
 

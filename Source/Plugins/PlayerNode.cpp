@@ -76,7 +76,7 @@ public:
         const auto setUp = [this] (GlyphButton& b, InternalParameter& p, Glyph glyph, const char* tip)
         {
             b.glyph = glyph;
-            b.setTooltip (juce::String (tip) + ". In MIDI Learn, click to map a control to it");
+            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
             b.onClick = [&p]
             {
                 p.beginChangeGesture();
@@ -86,10 +86,10 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (previousButton, player.getPreviousParameter(), Glyph::previous, "Back to the start, or the previous track");
-        setUp (playButton,     player.getPlayParameter(),     Glyph::play,     "Play or pause");
-        setUp (stopButton,     player.getStopParameter(),     Glyph::stop,     "Stop, back to the start");
-        setUp (nextButton,     player.getNextParameter(),     Glyph::next,     "The next track");
+        setUp (previousButton, player.getPreviousParameter(), Glyph::previous, "Back to start, or previous track");
+        setUp (playButton,     player.getPlayParameter(),     Glyph::play,     "Play/pause");
+        setUp (stopButton,     player.getStopParameter(),     Glyph::stop,     "Stops and returns to start");
+        setUp (nextButton,     player.getNextParameter(),     Glyph::next,     "Next track");
         playButton.large = true;
 
         atEndBox.addItemList ({ "Then Stop", "Then Next Track", "Repeat Track" }, 1);
@@ -105,7 +105,7 @@ public:
         levelSlider.onDragStart = [this] { player.getLevelParameter().beginChangeGesture(); };
         levelSlider.onValueChange = [this] { player.getLevelParameter().set ((float) levelSlider.getValue()); };
         levelSlider.onDragEnd = [this] { player.getLevelParameter().endChangeGesture(); };
-        levelSlider.setTooltip ("How loud the tracks are");
+        levelSlider.setTooltip ("Playback volume");
         addAndMakeVisible (levelSlider);
 
         volumeLabel.setText ("Volume", juce::dontSendNotification);
@@ -237,14 +237,17 @@ public:
         transport.removeFromLeft (6);
         nextButton.setBounds (transport.removeFromLeft (40));
         transport.removeFromLeft (16);
-        atEndBox.setBounds (transport.removeFromRight (150).withSizeKeepingCentre (150, 26));
-        transport.removeFromRight (12);
         volumeLabel.setBounds (transport.removeFromLeft (50));
         levelSlider.setBounds (transport);
 
+        // What happens at the end of a track is about the playlist, so it sits over it, which leaves
+        // the volume the rest of the transport row
         r.removeFromTop (14);
         auto header = r.removeFromTop (24);
         addButton.setBounds (header.removeFromRight (70));
+        header.removeFromRight (8);
+        atEndBox.setBounds (header.removeFromRight (150));
+        header.removeFromRight (8);
         listHeader.setBounds (header);
         r.removeFromTop (4);
         list.setBounds (r);
@@ -346,7 +349,7 @@ private:
 
     void chooseFiles()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Add Backing Tracks", CurveFolders::get (CurveFolders::Kind::media),
+        chooser = std::make_unique<juce::FileChooser> ("Add Backing Tracks", CurveFolders::get (CurveFolders::Kind::backingTracks),
                                                        player.getFormatManager().getWildcardForAllFormats());
 
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles

@@ -205,7 +205,7 @@ public:
         const auto setUp = [this] (GlyphButton& b, InternalParameter& p, int glyph, const char* tip)
         {
             b.glyph = glyph;
-            b.setTooltip (juce::String (tip) + ". In MIDI Learn, click to map a control to it");
+            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
             b.onClick = [&p]
             {
                 p.beginChangeGesture();
@@ -216,7 +216,7 @@ public:
         };
 
         setUp (previousButton, music.getPreviousParameter(), 0, "Previous track");
-        setUp (playButton, music.getPlayPauseParameter(), 1, "Play or pause");
+        setUp (playButton, music.getPlayPauseParameter(), 1, "Play/pause");
         setUp (nextButton, music.getNextParameter(), 3, "Next track");
         playButton.large = true;
 
@@ -246,14 +246,13 @@ public:
         }
 
         searchTab.setButtonText ("Library");
-        searchTab.setTooltip ("Search the songs in your Music library");
+        searchTab.setTooltip ("Search your Apple Music library");
         playlistsTab.setButtonText ("Playlists");
-        playlistsTab.setTooltip ("Your playlists in Music");
+        playlistsTab.setTooltip ("Your Apple Music playlists");
 
         // AppleScript reaches only the library, so the catalogue is searched in Music itself
         catalogueButton.setButtonText ("Search Apple Music");
-        catalogueButton.setTooltip ("Opens the search in the Music app, to find songs that aren't in your library. Songs you add "
-                                    "to your library there can then be found and played here");
+        catalogueButton.setTooltip ("Searches Apple Music in the Music app, for songs not in your library (add them to your library to play them here)");
         catalogueButton.onClick = [this]
         {
             juce::URL ("music://music.apple.com/search").withParameter ("term", searchBox.getText().trim()).launchInDefaultBrowser();

@@ -85,14 +85,14 @@ public:
         nameEditor.setTextToShowWhenEmpty ("Curve Recording, then the date and time", Curve::Colours::dimText.withAlpha (0.7f));
         nameEditor.setFont (juce::FontOptions (13.5f));
         nameEditor.setIndents (8, 5);
-        nameEditor.setTooltip ("What recordings are called. With a name, e.g. Verse, they're numbered: Verse 1, Verse 2...");
+        nameEditor.setTooltip ("Name for recordings, numbered when set (e.g. Verse 1, Verse 2...)");
         nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
         nameEditor.onTextChange = [this] { recorder.setFileName (nameEditor.getText()); };
         nameEditor.onReturnKey = [this] { unfocusAllComponents(); };
         addAndMakeVisible (nameEditor);
 
         formatBox.addItemList (AudioRecorderNode::getFormatNames(), 1);
-        formatBox.setTooltip ("WAV and AIFF open anywhere. FLAC is lossless, and about half the size");
+        formatBox.setTooltip ("WAV and AIFF open anywhere. FLAC is lossless and about half the size");
         formatBox.onChange = [this]
         {
             recorder.setFormat ((AudioRecorderNode::Format) formatBox.getSelectedItemIndex());
@@ -103,8 +103,7 @@ public:
                                   "Also the 10 seconds before Record",
                                   "Also the 30 seconds before Record",
                                   "Also the 60 seconds before Record" }, 1);
-        includeBox.setTooltip ("It can listen all the time, keeping the last few seconds, so when you press Record after "
-                               "playing something you liked, the recording starts from before you pressed it");
+        includeBox.setTooltip ("Keeps listening, so a recording can include up to 60 s before you press Record");
         includeBox.onChange = [this]
         {
             static const int seconds[] = { 0, 10, 30, 60 };
@@ -112,10 +111,9 @@ public:
         };
         addAndMakeVisible (includeBox);
 
-        autoSwitch.setButtonText ("Start when there's sound, stop after");
+        autoSwitch.setButtonText ("Start on sound, stop after");
         autoSwitch.setClickingTogglesState (false);
-        autoSwitch.setTooltip ("Records by itself: starts when sound begins, with what was kept before it, and stops after "
-                               "a silence. In MIDI Learn, click to map a control to it");
+        autoSwitch.setTooltip ("Starts recording when sound begins (including the seconds kept before it), and stops after a silence (MIDI-learnable)");
         autoSwitch.onClick = [this]
         {
             auto& p = recorder.getAutoParameter();
@@ -126,7 +124,7 @@ public:
         addAndMakeVisible (autoSwitch);
 
         silenceBox.addItemList ({ "2 s", "5 s", "10 s", "30 s", "60 s" }, 1);
-        silenceBox.setTooltip ("In Auto, how long a silence ends a recording");
+        silenceBox.setTooltip ("Length of silence that stops the recording");
         silenceBox.onChange = [this]
         {
             static const int seconds[] = { 2, 5, 10, 30, 60 };
@@ -145,7 +143,7 @@ public:
         addAndMakeVisible (recentHeader);
 
         revealFolder.setButtonText ("Show in Finder");
-        revealFolder.setTooltip ("The last recording in the Finder, or the recordings folder, chosen in Preferences > Files");
+        revealFolder.setTooltip ("Shows the last recording, or the recordings folder (set in Preferences > Files), in the Finder");
         revealFolder.onClick = [this]
         {
             if (lastRow.file.existsAsFile())
@@ -155,7 +153,7 @@ public:
         };
         addAndMakeVisible (revealFolder);
 
-        lastRow.setTooltip ("Double-click to open it, drag it into another app, or right-click for more");
+        lastRow.setTooltip ("Double-click to open, drag into another app, or right-click for more");
         addAndMakeVisible (lastRow);
 
         refreshOptions();
@@ -243,7 +241,11 @@ public:
         includeBox.setBounds (row (includeLabel).withWidth (250));
 
         auto autoRow = row (autoLabel);
-        autoSwitch.setBounds (autoRow.removeFromLeft (juce::jmin (autoRow.getWidth() - 150, 250)));
+        // Only as wide as its words, so they stay on one line and run straight on into the
+        // silence box and "of silence", as one sentence
+        autoSwitch.setBounds (autoRow.withWidth (250));
+        getLookAndFeel().changeToggleButtonWidthToFitText (autoSwitch);
+        autoSwitch.setBounds (autoRow.removeFromLeft (juce::jmin (autoSwitch.getWidth(), autoRow.getWidth() - 150)));
         autoRow.removeFromLeft (6);
         silenceBox.setBounds (autoRow.removeFromLeft (70));
         autoRow.removeFromLeft (6);
@@ -263,7 +265,7 @@ private:
     //==============================================================================
     struct RecordButton final : public juce::Button
     {
-        RecordButton() : Button ("Record") { setTooltip ("Start or stop recording. In MIDI Learn, click to map a control to it"); }
+        RecordButton() : Button ("Record") { setTooltip ("Starts/stops recording (MIDI-learnable)"); }
         std::function<bool()> isRecording;
         float pulse = 0.0f;
 

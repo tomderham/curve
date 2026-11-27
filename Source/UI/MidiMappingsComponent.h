@@ -240,10 +240,8 @@ private:
         r->mode.addItem ("Toggle", toggleId);
         r->mode.addItem ("Follow", followId);
         r->mode.setTooltip (m.target.kind == MidiMappingTarget::Kind::tapTempo
-                              ? "Toggle: taps on each press, for a button that springs back. "
-                                "Follow: taps on each change, for a button that stays on or off until pressed again."
-                              : "Range: a knob or fader sets the value. Toggle: each press switches between From and To. "
-                                "Follow: To while the button is held or on, From when it's released or off.");
+                              ? "Toggle: taps on each press (for momentary buttons). Follow: taps on each change (for latching buttons)"
+                              : "Range: knob or fader sets the value. Toggle: each press switches between From and To. Follow: To while the button is held or on, From when released or off");
         r->mode.setSelectedId (m.mode == MidiMapping::Mode::absolute ? rangeId
                              : m.mode == MidiMapping::Mode::toggle   ? toggleId : followId,
                                juce::dontSendNotification);
@@ -281,7 +279,7 @@ private:
         }
 
         r->invert.setToggleState (m.invert, juce::dontSendNotification);
-        r->invert.setTooltip ("Reverses the control: From at the top of its travel, or when a button is pressed.");
+        r->invert.setTooltip ("Reverses the control (From at the top of its travel, or when pressed)");
         r->invert.onClick = [this, r]
         {
             auto updated = r->mapping;

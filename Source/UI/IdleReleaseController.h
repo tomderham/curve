@@ -110,6 +110,9 @@ public:
     /** Re-opens the interface immediately if it is currently released. */
     void resumeIfReleased();
 
+    /** True while the interface is closed because Curve was idle. */
+    bool isReleased() const { return released.load (std::memory_order_acquire); }
+
     /** Call on the message thread when the graph's connections change. Re-opens the interface if
         it is released and the preset now uses a physical input. */
     void graphChanged();

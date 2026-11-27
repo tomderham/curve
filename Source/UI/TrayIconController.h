@@ -641,7 +641,8 @@ public:
       });
     }
     // The preset's plug-in windows, tidied into rows: set-up, so only in the editor's menu, as in
-    // the menu bar panel. Locking them is quick to reach in both, for the stage
+    // the menu bar panel. Locking them is for the stage, so it's in the menu bar's menu; the editor
+    // has its own lock button
     {
       auto *graph = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->graph.get() : nullptr;
 
@@ -653,11 +654,12 @@ public:
         });
 
       // Saved with the scene, as its window layout is
-      menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, PluginWindow::arePositionsLocked(), [safeWindow] {
-        if (auto *w = safeWindow.getComponent())
-          if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-            w->graphHolder->graph->setPluginWindowPositionsLocked(!PluginWindow::arePositionsLocked());
-      });
+      if (includeVisibilityToggle)
+        menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, PluginWindow::arePositionsLocked(), [safeWindow] {
+          if (auto *w = safeWindow.getComponent())
+            if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
+              w->graphHolder->graph->setPluginWindowPositionsLocked(!PluginWindow::arePositionsLocked());
+        });
     }
     menu.addSubMenu("Settings", settingsmenu, true);
 

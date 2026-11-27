@@ -49,7 +49,7 @@ public:
                                               showChannelsAsStereoPairs, hideAdvancedOptionsWithButton)
     {
         enforceRateToggle.setButtonText ("Always enforce sample rate");
-        enforceRateToggle.setTooltip ("When disabled, Curve adapts when other applications change the hardware sample rate instead of forcing it back.");
+        enforceRateToggle.setTooltip ("When off, Curve follows sample rate changes made by other apps instead of reverting them");
 
         if (auto* settings = getUserSettings())
             enforceRateToggle.setToggleState (settings->getBoolValue ("enforceSampleRate", false), juce::dontSendNotification);
@@ -71,7 +71,7 @@ public:
         };
 
         followToggle.setButtonText ("Use output interface selected in macOS");
-        followToggle.setTooltip ("Curve's output switches whenever you choose a different output in macOS: in System Settings, Control Center or the menu bar.");
+        followToggle.setTooltip ("Curve's output follows the output selected in macOS (System Settings, Control Center or menu bar)");
         followToggle.setToggleState (AudioResilienceManager::isFollowingSystemOutput(), juce::dontSendNotification);
         followToggle.onClick = [this]
         {
@@ -99,12 +99,11 @@ public:
                                  getLookAndFeel().findColour (juce::Label::textColourId).withAlpha (0.7f));
 
         defaultPresetsButton.setButtonText ("Default Presets for each output interface...");
-        defaultPresetsButton.setTooltip ("Choose a preset for Curve to load when macOS switches to each interface.");
+        defaultPresetsButton.setTooltip ("Choose a preset to load when macOS switches to each interface");
         defaultPresetsButton.onClick = [this] { showDefaultPresets(); };
 
         forceToggle.setButtonText ("Force macOS system output to this interface");
-        forceToggle.setTooltip ("Keeps macOS's output set to Curve's output interface, so Interface Loopback captures all system audio. "
-                                "Not used while Curve follows the interface selected in macOS.");
+        forceToggle.setTooltip ("Keeps macOS's output set to Curve's interface, so Interface Loopback captures all system audio (not used when following macOS)");
         if (auto* settings = getUserSettings())
             forceToggle.setToggleState (settings->getBoolValue ("autoSyncSystemOutput", true), juce::dontSendNotification);
         forceToggle.onClick = [this]

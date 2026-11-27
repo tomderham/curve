@@ -33,7 +33,7 @@ public:
         addAndMakeVisible (intro);
 
         loadAtLaunchToggle.setButtonText ("Also load at launch");
-        loadAtLaunchToggle.setTooltip ("When Curve starts, load the default preset of the interface macOS is using, instead of the preset used last.");
+        loadAtLaunchToggle.setTooltip ("At launch, loads the current interface's default preset instead of the last-used preset");
         loadAtLaunchToggle.setToggleState (DefaultPresets::shouldLoadAtLaunch(), juce::dontSendNotification);
         loadAtLaunchToggle.onClick = [this] { DefaultPresets::setLoadAtLaunch (loadAtLaunchToggle.getToggleState()); };
         addAndMakeVisible (loadAtLaunchToggle);

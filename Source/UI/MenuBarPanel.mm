@@ -98,10 +98,63 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 - (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
 @end
 
-@interface CurvePanelSwitch : NSSwitch
+// An on/off switch drawn here rather than an NSSwitch, which draws grey, as if off, until the panel's
+// window is key: on opening, as Curve isn't made active straight away, though the windows' icons are
+// already blue. As big as a small NSSwitch, and blue when on whether the panel has the keys or not
+@interface CurvePanelSwitch : NSButton
 @end
 @implementation CurvePanelSwitch
+- (instancetype) init
+{
+    if ((self = [super initWithFrame: NSZeroRect]))
+    {
+        [self setButtonType: NSButtonTypePushOnPushOff];
+        [self setBordered: NO];
+        [self setTitle: @""];
+        [self setImagePosition: NSNoImage];
+        [self setFocusRingType: NSFocusRingTypeNone];
+    }
+
+    return self;
+}
+
 - (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
+- (NSSize) intrinsicContentSize               { return NSMakeSize (32, 18); }
+- (NSAccessibilityRole) accessibilityRole       { return NSAccessibilityCheckBoxRole; }
+- (NSAccessibilitySubrole) accessibilitySubrole { return NSAccessibilitySwitchSubrole; }
+
+- (void) drawRect: (NSRect) dirty
+{
+    const NSRect track = NSInsetRect (NSMakeRect (0, 0, 32, 18), 0.5, 0.5);
+    const BOOL on = [self state] == NSControlStateValueOn;
+    const BOOL down = [[self cell] isHighlighted];
+    const bool dark = [[self effectiveAppearance] bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+                        == NSAppearanceNameDarkAqua;
+
+    NSColor* fill = on ? [NSColor controlAccentColor]
+                       : [(dark ? [NSColor whiteColor] : [NSColor blackColor]) colorWithAlphaComponent: dark ? 0.16 : 0.1];
+
+    if (down)
+        fill = [fill blendedColorWithFraction: 0.15 ofColor: [NSColor blackColor]];
+
+    [fill setFill];
+    [[NSBezierPath bezierPathWithRoundedRect: track xRadius: NSHeight (track) / 2 yRadius: NSHeight (track) / 2] fill];
+
+    // The knob, at the right when on, with a faint shadow, as NSSwitch's has
+    const CGFloat inset = 2, knobSize = NSHeight (track) - 2 * inset;
+    const NSRect knob = NSMakeRect (on ? NSMaxX (track) - inset - knobSize : NSMinX (track) + inset,
+                                    NSMinY (track) + inset, knobSize, knobSize);
+
+    [NSGraphicsContext saveGraphicsState];
+    NSShadow* shadow = [[[NSShadow alloc] init] autorelease];
+    [shadow setShadowColor: [[NSColor blackColor] colorWithAlphaComponent: 0.3]];
+    [shadow setShadowBlurRadius: 1.5];
+    [shadow setShadowOffset: NSMakeSize (0, -0.5)];
+    [shadow set];
+    [[NSColor whiteColor] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect: knob] fill];
+    [NSGraphicsContext restoreGraphicsState];
+}
 @end
 
 @interface CurvePanelSlider : NSSlider
@@ -268,7 +321,12 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 
     if (shortcut != nil)
     {
-        [(isCurrent ? [accent colorWithAlphaComponent: 0.35] : panelWash (self, 0.75, 0.12)) setFill];
+        // Grey on the light mode's white card, lighter on the dark mode's
+        const bool dark = [[self effectiveAppearance] bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+                            == NSAppearanceNameDarkAqua;
+        [(isCurrent ? [accent colorWithAlphaComponent: 0.35]
+                    : dark ? [[NSColor whiteColor] colorWithAlphaComponent: 0.12]
+                           : [[NSColor blackColor] colorWithAlphaComponent: 0.06]) setFill];
         [[NSBezierPath bezierPathWithRoundedRect: keycap xRadius: 4 yRadius: 4] fill];
         [shortcut drawAtPoint: NSMakePoint (NSMidX (keycap) - keySize.width / 2, NSMidY (keycap) - keySize.height / 2)
                withAttributes: keyAttributes];
@@ -289,6 +347,7 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 {
 @public
     NSColor* edgeColour;
+    BOOL plain; // Rows straight on the panel, with no card behind them, to set its section apart
 }
 @end
 
@@ -299,8 +358,14 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 - (void) drawRect: (NSRect) dirty
 {
     NSBezierPath* shape = [NSBezierPath bezierPathWithRoundedRect: [self bounds] xRadius: 9 yRadius: 9];
-    [panelWash (self, 0.36, 0.07) setFill];
-    [shape fill];
+
+    // A plain list has no card behind it, unlike the preset tiles, so the two sections read apart.
+    // The presets' cards are lighter in light mode, to stand clear of the grey glass behind them
+    if (! plain)
+    {
+        [panelWash (self, 0.62, 0.08) setFill];
+        [shape fill];
+    }
 
     if (edgeColour != nil)
     {
@@ -945,9 +1010,11 @@ private:
     }
 
     // Rows on a rounded card, with hairlines between them from where their text starts
-    static NSView* makeCard (NSArray<NSView*>* rows, CGFloat dividerInset, NSColor* edgeColour = nil, CGFloat padding = cardPadding)
+    static NSView* makeCard (NSArray<NSView*>* rows, CGFloat dividerInset, NSColor* edgeColour = nil, CGFloat padding = cardPadding,
+                             bool plain = false)
     {
         CurvePanelCard* card = [[[CurvePanelCard alloc] init] autorelease];
+        card->plain = plain;
 
         // Its rows' highlights, e.g. the current preset's, go to its edges, rounded by its corners
         [card setWantsLayer: YES];
@@ -1319,10 +1386,15 @@ private:
 
         juce::String device, tooltip;
 
-        if (state.deviceName.isEmpty())
+        if (state.deviceName.isEmpty() && state.releasedDeviceName.isNotEmpty())
+        {
+            device = state.releasedDeviceName + " " + juce::String::fromUTF8 ("\xc2\xb7") + " Released while idle";
+            tooltip = "Released while nothing is playing; Curve takes it back when sound starts (see Preferences)";
+        }
+        else if (state.deviceName.isEmpty())
         {
             device = "No audio interface";
-            tooltip = "Choose one in Audio Settings";
+            tooltip = "No audio interface selected: choose one in Audio Settings";
         }
         else
         {
@@ -1394,13 +1466,13 @@ private:
 
         NSString* headerText = state.isPresetModified ? @"Presets  • modified" : @"Presets";
         NSTextField* header = makeSectionHeader (headerText);
-        [header setToolTip: state.isPresetModified ? @"The current preset has changes that aren't saved" : nil];
+        [header setToolTip: state.isPresetModified ? @"The current preset has unsaved changes" : nil];
 
         auto* save = makeAction ([this] (id) { close(); callAsyncWhileAlive ([this] { source.saveAsPreset(); }); });
         NSButton* saveButton = [CurvePanelButton buttonWithTitle: @"Save..." target: save action: @selector (perform:)];
         [saveButton setBezelStyle: NSBezelStyleInline];
         [saveButton setControlSize: NSControlSizeSmall];
-        [saveButton setToolTip: @"Save As Preset..."];
+        [saveButton setToolTip: @"Save as a preset"];
 
         addFullWidth (makeRow (@[ header, makeSpacer(), saveButton ]));
 
@@ -1440,14 +1512,14 @@ private:
         NSMutableArray<NSView*>* rows = [NSMutableArray array];
 
         // A scene group's scenes share a card, shown by its colour down the card's edge, as a group has
-        // no name of its own, with a little more room around it. A preset on its own has a card of its own
+        // no name of its own, spaced as any other card, so the list reads evenly. A preset on its own
+        // has a card of its own
         const auto addCard = [&] (const MenuBarPanelState::Preset& last)
         {
             if ([rows count] == 0)
                 return;
 
             const bool isGroup = last.group.isNotEmpty();
-            NSView* previous = [[list arrangedSubviews] lastObject];
 
             // No padding, so the current preset's highlight reaches the card's edges
             NSView* card = makeCard ([[rows copy] autorelease], 30,
@@ -1455,14 +1527,6 @@ private:
             [list addArrangedSubview: card];
             [[[card widthAnchor] constraintEqualToAnchor: [list widthAnchor]] setActive: YES];
             [rows removeAllObjects];
-
-            if (isGroup)
-            {
-                if (previous != nil)
-                    [list setCustomSpacing: 10 afterView: previous];
-
-                [list setCustomSpacing: 10 afterView: card];
-            }
         };
 
         for (size_t k = 0; k < order.size(); ++k)
@@ -1535,7 +1599,8 @@ private:
 
             CurvePanelToggle* bypassAll = [[[CurvePanelToggle alloc] init] autorelease];
             bypassAll->compact = YES;
-            bypassAll->title = [(on ? @"Turn All On" : @"Bypass All") retain];
+            // Effects only, so it says so: instruments, players, loopers and meters keep going
+            bypassAll->title = [(state.isBypassingAll ? @"Turn Effects On" : allOff ? @"Turn All On" : @"Bypass Effects") retain];
             bypassAll->onColour = [[NSColor systemOrangeColor] retain];
             bypassAll->isOn = on;
             bypassAll->onChange = [this, comparing = state.isBypassingAll, allOff, bypassable] (bool)
@@ -1551,20 +1616,20 @@ private:
                 else
                     source.setOutputSwitch (S::bypassAll, true);
             };
-            [bypassAll setToolTip: state.isBypassingAll ? @"Turns the effects back on"
-                                 : allOff ? @"Turns every plug-in on"
-                                          : @"Turns off every effect, to hear the difference they make. Doesn't change the preset."];
+            [bypassAll setToolTip: state.isBypassingAll ? @"Turns the bypassed effects back on"
+                                 : allOff ? @"Turns all plug-ins on"
+                                          : @"Bypasses all effects in the preset. Audio sources such as instrument plug-ins are unaffected"];
             [header addObject: bypassAll];
         }
 
         addFullWidth (makeRow (header));
 
-        // On a card, as the presets are. Scrolls past about eight, or fewer on a short screen, so a
-        // large graph can't make the panel too tall
+        // Scrolls past five, with half of the next showing to say there are more, or fewer on a
+        // short screen, so the plug-ins don't crowd out the rest of the panel however many there are
         NSMutableArray<NSView*>* rows = [NSMutableArray array];
 
         const CGFloat pitch = pluginRowHeight + pluginRowGap;
-        const CGFloat maxHeight = getListHeightLimit (0.3, 8, pitch) - pluginRowGap + 2 * cardPadding;
+        const CGFloat maxHeight = getListHeightLimit (0.3, 5, pitch) + pitch / 2 - pluginRowGap + 2 * cardPadding;
         CGFloat detailsHeight = 0; // Meter plug-ins opened up
 
         for (const auto& p : state.plugins)
@@ -1607,12 +1672,12 @@ private:
                     level = [[[CurvePanelMeter alloc] initWithFrame: NSMakeRect (0, 0, 64, 6)] autorelease];
                     [[[level widthAnchor] constraintEqualToConstant: 64] setActive: YES];
                     [[[level heightAnchor] constraintEqualToConstant: 7] setActive: YES];
-                    [level setToolTip: @"The level where this meter is"];
+                    [level setToolTip: @"Level at this Meter plug-in"];
                     [views addObject: level];
                 }
 
                 NSButton* disclose = makeSymbolButton (expanded ? @"chevron.down" : @"chevron.right",
-                                                       expanded ? @"Show less" : @"Show what the meter shows",
+                                                       expanded ? @"Hide readings" : @"Show readings",
                                                        [this, nodeID, expanded] (id)
                                                        {
                                                            if (expanded)
@@ -1630,7 +1695,7 @@ private:
                 {
                     detail = [[[CurvePanelMeterDetail alloc] initWithFrame: NSMakeRect (0, 0, 100, 42)] autorelease];
                     [[[detail heightAnchor] constraintEqualToConstant: [CurvePanelMeterDetail heightFor: (MenuBarPanelState::MeterReading::Mode) plugin.meterMode]] setActive: YES];
-                    [detail setToolTip: @"As the meter's window shows it: change what it shows there"];
+                    [detail setToolTip: @"Readings as shown in this Meter's window (change the mode there)"];
                 }
 
                 pluginMeters.push_back ({ nodeID, level, detail });
@@ -1652,7 +1717,7 @@ private:
             {
                 auto* toggle = makeAction ([this, nodeID, muted = plugin.isMuted] (id sender)
                 {
-                    const bool on = [(NSSwitch*) sender state] == NSControlStateValueOn;
+                    const bool on = [(NSButton*) sender state] == NSControlStateValueOn;
 
                     // Muted, nothing passes either, so switching it on unmutes it, and turns it on if it
                     // was bypassed too
@@ -1662,12 +1727,11 @@ private:
                     source.setBypassed (nodeID, ! on);
                 });
 
-                NSSwitch* power = [[[CurvePanelSwitch alloc] init] autorelease];
-                [power setControlSize: NSControlSizeMini];
+                NSButton* power = [[[CurvePanelSwitch alloc] init] autorelease];
                 [power setState: active ? NSControlStateValueOn : NSControlStateValueOff];
                 [power setTarget: toggle];
                 [power setAction: @selector (perform:)];
-                [power setToolTip: active ? @"On: click to bypass" : plugin.isMuted ? @"Muted: click to unmute" : @"Bypassed: click to turn on"];
+                [power setToolTip: active ? @"On (click to bypass)" : plugin.isMuted ? @"Muted (click to unmute)" : @"Bypassed (click to turn on)"];
                 [power setAccessibilityLabel: toNS (plugin.label)];
                 [views addObject: power];
             }
@@ -1676,15 +1740,14 @@ private:
                 // e.g. a Meter: nothing to bypass, so on or off, as the graph's Turn Off has it
                 auto* toggle = makeAction ([this, nodeID] (id sender)
                 {
-                    source.setMuted (nodeID, [(NSSwitch*) sender state] != NSControlStateValueOn);
+                    source.setMuted (nodeID, [(NSButton*) sender state] != NSControlStateValueOn);
                 });
 
-                NSSwitch* power = [[[CurvePanelSwitch alloc] init] autorelease];
-                [power setControlSize: NSControlSizeMini];
+                NSButton* power = [[[CurvePanelSwitch alloc] init] autorelease];
                 [power setState: plugin.isMuted ? NSControlStateValueOff : NSControlStateValueOn];
                 [power setTarget: toggle];
                 [power setAction: @selector (perform:)];
-                [power setToolTip: plugin.isMuted ? @"Off: click to turn on" : @"On: click to turn off"];
+                [power setToolTip: plugin.isMuted ? @"Off (click to turn on)" : @"On (click to turn off)"];
                 [power setAccessibilityLabel: toNS (plugin.label)];
                 [views addObject: power];
             }
@@ -1742,7 +1805,7 @@ private:
         }
 
         // In a scroll view even when it fits, so it can be made shorter if the panel's too tall for the screen
-        addFullWidth (makeScrollingList (makeCard (rows, 12), contentHeight, maxHeight, trailingRoom, pluginsHeight, &pluginsTrailing));
+        addFullWidth (makeScrollingList (makeCard (rows, 12, nil, cardPadding, true), contentHeight, maxHeight, trailingRoom, pluginsHeight, &pluginsTrailing));
     }
 
     // What Curve plays out: switches for checking it and its volume, with its level at the right
@@ -1835,11 +1898,11 @@ private:
 
         NSStackView* row = makeRow (@[
             make (@"Mono", @"circle.lefthalf.filled", [NSColor systemBlueColor],
-                  @"Plays each pair of outputs in mono, e.g. to check a mix", S::mono, state.isMono),
+                  @"Mixes each pair of outputs to mono", S::mono, state.isMono),
             make (@"Dim", @"speaker.wave.1.fill", [NSColor systemOrangeColor],
-                  @"Turns everything Curve plays down by 20 dB, e.g. to talk", S::dim, state.isDimmed),
+                  @"Reduces Curve output volume by 20 dB", S::dim, state.isDimmed),
             make (@"Mute", @"speaker.slash.fill", [NSColor systemRedColor],
-                  @"Silences everything Curve plays", S::mute, state.isMuted)
+                  @"Mutes Curve's output", S::mute, state.isMuted)
         ]);
         [row setDistribution: NSStackViewDistributionFillEqually];
         [row setSpacing: 8];
@@ -1873,9 +1936,8 @@ private:
         [volumeSlider setContinuous: YES];
         [volumeSlider setControlSize: NSControlSizeSmall];
         [volumeSlider setAccessibilityLabel: isInterface ? @"Interface volume" : @"Curve's volume"];
-        [volumeSlider setToolTip: isInterface ? @"The interface's own volume, as macOS's volume menu sets it"
-                                              : @"Curve's own volume, as the interface has none that macOS can set. "
-                                                 "The volume keys can set it too: see Preferences > Keyboard"];
+        [volumeSlider setToolTip: isInterface ? @"Output interface's volume"
+                                              : @"Curve's output volume"];
 
         volumeLabel = makeLabel (@"", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
         [volumeLabel setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightRegular]];
@@ -1958,7 +2020,7 @@ private:
         [tempoField setControlSize: NSControlSizeSmall];
         [tempoField setTarget: typed];
         [tempoField setAction: @selector (perform:)];
-        [tempoField setToolTip: @"The preset's tempo, for tempo-synced plug-ins and the Looper. Click to type it"];
+        [tempoField setToolTip: @"Tempo (controls host-synced plug-ins and the Looper)"];
         [[[tempoField widthAnchor] constraintEqualToConstant: 54] setActive: YES];
 
         auto* tapped = makeAction ([this] (id)
@@ -1970,7 +2032,7 @@ private:
         NSButton* tap = [CurvePanelButton buttonWithTitle: @"Tap" target: tapped action: @selector (perform:)];
         [tap setBezelStyle: NSBezelStyleRounded];
         [tap setControlSize: NSControlSizeSmall];
-        [tap setToolTip: @"Tap in time, twice or more, to set the tempo"];
+        [tap setToolTip: @"Tap tempo"];
 
         NSStackView* row = makeRow (@[ makeSectionHeader (@"Tempo"), makeSpacer(), playButton, tempoField,
                                        makeLabel (@"BPM", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]), tap ]);
@@ -1995,7 +2057,7 @@ private:
         [playButton setImage: [NSImage imageWithSystemSymbolName: playing ? @"stop.fill" : @"play.fill"
                                         accessibilityDescription: playing ? @"Stop" : @"Play"]];
         [playButton setContentTintColor: playing ? [NSColor controlAccentColor] : [NSColor secondaryLabelColor]];
-        [playButton setToolTip: playing ? @"Stops the transport, for plug-ins that follow it" : @"Starts the transport, for plug-ins that follow it, e.g. a drum machine"];
+        [playButton setToolTip: playing ? @"Stops transport (controls some plug-ins)" : @"Starts transport (controls some plug-ins)"];
     }
 
     void updateVolume (const MenuBarPanelState::State& state)
@@ -2019,7 +2081,7 @@ private:
         [volumeLabel setStringValue: toNS (state.volumeDescription)];
         [muteButton setImage: [NSImage imageWithSystemSymbolName: silent ? @"speaker.slash.fill" : @"speaker.wave.2.fill"
                                         accessibilityDescription: @"Volume"]];
-        [muteButton setToolTip: ! isInterface && state.isVolumeMuted ? @"Volume muted by the volume keys" : @"Volume"];
+        [muteButton setToolTip: ! isInterface && state.isVolumeMuted ? @"Muted by the volume keys" : @"Volume"];
     }
 
     NSView* makeFooter (const MenuBarPanelState::State& state)

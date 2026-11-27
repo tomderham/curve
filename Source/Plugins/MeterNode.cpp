@@ -894,11 +894,11 @@ public:
         };
         addAndMakeVisible (clipButton);
 
-        vuReferenceButton.setTooltip ("The level of sine that reads 0 VU");
+        vuReferenceButton.setTooltip ("Sine level that reads 0 VU");
         vuReferenceButton.onClick = [this] { showVuReferenceMenu(); };
         addChildComponent (vuReferenceButton);
 
-        splitButton.setTooltip ("Show the left and right channels separately");
+        splitButton.setTooltip ("Shows left and right channels separately");
         splitButton.setClickingTogglesState (true);
         splitButton.setToggleState (meterNode.getSpectrumSplit(), juce::dontSendNotification);
         splitButton.onClick = [this]
@@ -909,7 +909,7 @@ public:
         addChildComponent (splitButton);
         spectrumView.setSplit (meterNode.getSpectrumSplit());
 
-        resetButton.setTooltip ("Restart loudness measurement");
+        resetButton.setTooltip ("Restarts loudness measurement");
         resetButton.onClick = [this]
         {
             dsp.requestLoudnessReset();

@@ -285,11 +285,11 @@ public:
         getOptionsButton().setVisible (false);
 
         scanButton.setButtonText ("Scan for New Plug-ins");
-        scanButton.setTooltip ("Finds plug-ins installed or updated since the last scan");
+        scanButton.setTooltip ("Finds new or updated plug-ins");
         scanButton.onClick = [this] { scanAllFormats(); };
 
         removeButton.setButtonText ("Remove");
-        removeButton.setTooltip ("Removes the selected plug-ins from the list. Scanning finds them again.");
+        removeButton.setTooltip ("Removes selected plug-ins from the list (a scan finds them again)");
         removeButton.onClick = [this] { rowsModel.removeRows (rowsModel.getSelectedRows()); };
 
         moreButton.setButtonText ("More...");

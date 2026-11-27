@@ -61,21 +61,19 @@ public:
         };
 
         mainButton.onClick = press (looper.getLoopParameter());
-        mainButton.setTooltip ("The looper's main control: records, closes the loop and plays it, overdubs onto it, and plays it "
-                               "again, in turn. In MIDI Learn, click to map a footswitch to it");
+        mainButton.setTooltip ("Main control: records, plays, overdubs and plays again, in turn (MIDI-learnable)");
         addAndMakeVisible (mainButton);
 
         const auto setUp = [&] (juce::TextButton& b, InternalParameter& p, const char* tip)
         {
-            b.setTooltip (juce::String (tip) + ". In MIDI Learn, click to map a footswitch to it");
+            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
             b.onClick = press (p);
             addAndMakeVisible (b);
         };
 
-        setUp (stopButton,  looper.getStopParameter(),  "Stops the loop. Its footswitch plays it again when it's stopped, and "
-                                                        "pressed while it fades out, stops it at once");
+        setUp (stopButton,  looper.getStopParameter(),  "Stops the loop (press again during fade-out to stop at once). When stopped, plays it again");
         setUp (undoButton,  looper.getUndoParameter(),  "Undoes the last overdub, or redoes it");
-        setUp (clearButton, looper.getClearParameter(), "Clears the loop, to start again");
+        setUp (clearButton, looper.getClearParameter(), "Clears the loop");
 
         stopButton.setButtonText ("Stop");
         clearButton.setButtonText ("Clear");
@@ -91,37 +89,33 @@ public:
             setUpLabel (l, text);
         };
 
-        setUpSlider (levelSlider, levelLabel, "Loop Volume", "How loud the loop is, over what you're playing");
+        setUpSlider (levelSlider, levelLabel, "Loop Volume", "Loop playback volume");
         setUpSlider (feedbackSlider, feedbackLabel, "Older Layers",
-                     "While overdubbing, how much of what's already there it keeps each time round. Kept keeps every layer; "
-                     "less lets older layers fade away, so the loop keeps changing");
+                     "How much of earlier layers each overdub pass keeps (lower values fade them out)");
         levelBinding = std::make_unique<InternalSliderBinding> (looper.getLevelParameter(), levelSlider);
         feedbackBinding = std::make_unique<InternalSliderBinding> (looper.getFeedbackParameter(), feedbackSlider);
 
         setUpLabel (startLabel, "Start");
         startBox.addItemList ({ "Recording at once", "After a bar's count-in", "When you start playing" }, 1);
         startBox.setSelectedItemIndex ((int) looper.getStart(), juce::dontSendNotification);
-        startBox.setTooltip ("How the first recording starts after you press Record: at once; after a bar of clicks at the "
-                             "preset's tempo, to play along to; or when you start playing or singing, so your hands are free");
+        startBox.setTooltip ("How the first recording starts: immediately, after a one-bar count-in, or when sound begins");
         startBox.onChange = [this] { looper.setStart ((LooperNode::Start) startBox.getSelectedItemIndex()); update(); };
         addAndMakeVisible (startBox);
 
         syncButton.setButtonText ("Sync to Tempo");
-        syncButton.setTooltip ("Makes the first loop a whole number of bars at the preset's tempo, set in the editor's top bar");
+        syncButton.setTooltip ("Rounds the first loop to whole bars at the preset's tempo");
         syncButton.setToggleState (looper.isSyncedToTempo(), juce::dontSendNotification);
         syncButton.onClick = [this] { looper.setSyncedToTempo (syncButton.getToggleState()); };
 
         fadeButton.setButtonText ("Fade Out on Stop");
-        fadeButton.setTooltip ("Stop lets the loop die away over three seconds, rather than stopping dead. Press Stop again to "
-                               "stop it at once");
+        fadeButton.setTooltip ("Fades the loop out over 3 s on Stop (press Stop again to stop at once)");
         fadeButton.setToggleState (looper.isFadingOnStop(), juce::dontSendNotification);
         fadeButton.onClick = [this] { looper.setFadingOnStop (fadeButton.getToggleState()); };
 
         reverseButton.setButtonText ("Reverse");
-        reverseButton.setTooltip ("Plays the loop backwards. In MIDI Learn, click to map a footswitch to it");
+        reverseButton.setTooltip ("Plays the loop backwards (MIDI-learnable)");
         halfSpeedButton.setButtonText ("Half Speed");
-        halfSpeedButton.setTooltip ("Plays the loop at half speed, an octave down, e.g. to learn a fast part. In MIDI Learn, "
-                                    "click to map a footswitch to it");
+        halfSpeedButton.setTooltip ("Plays the loop at half speed, an octave down (MIDI-learnable)");
         reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
         halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
 
@@ -132,8 +126,7 @@ public:
             addAndMakeVisible (b);
 
         saveButton.setButtonText ("Save as File...");
-        saveButton.setTooltip ("Saves the loop as a WAV file, e.g. to use in a DAW, or to play with the Player. Loops aren't kept "
-                               "in presets, as they're too big");
+        saveButton.setTooltip ("Saves the loop as a WAV file (loops aren't saved in presets)");
         saveButton.onClick = [this] { save(); };
         addAndMakeVisible (saveButton);
 

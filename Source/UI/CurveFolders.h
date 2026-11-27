@@ -21,27 +21,50 @@ juce::PropertiesFile* getUserSettings();
     tracks are opened from first. A folder that's gone falls back to the default. */
 namespace CurveFolders
 {
-    enum class Kind { recordings, media };
+    enum class Kind { recordings, scores, backingTracks };
 
     inline const char* getSettingKey (Kind kind)
     {
-        return kind == Kind::recordings ? "recordingsFolder" : "mediaFolder";
+        switch (kind)
+        {
+            case Kind::scores:          return "scoresFolder";
+            case Kind::backingTracks:   return "backingTracksFolder";
+            case Kind::recordings:      break;
+        }
+
+        return "recordingsFolder";
     }
+
+    // Scores and backing tracks once shared one folder: until one's chosen for each, that one
+    inline constexpr const char* sharedMediaKey = "mediaFolder";
 
     inline juce::File getDefault (Kind kind)
     {
-        return juce::File::getSpecialLocation (kind == Kind::recordings ? juce::File::userDesktopDirectory
-                                                                        : juce::File::userDocumentsDirectory);
+        switch (kind)
+        {
+            case Kind::scores:          return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+            case Kind::backingTracks:   return juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+            case Kind::recordings:      break;
+        }
+
+        return juce::File::getSpecialLocation (juce::File::userDesktopDirectory);
     }
 
     inline juce::File get (Kind kind)
     {
         if (auto* settings = getUserSettings())
         {
-            const auto path = settings->getValue (getSettingKey (kind));
+            const auto isFolder = [] (const juce::String& path)
+            {
+                return juce::File::isAbsolutePath (path) && juce::File (path).isDirectory();
+            };
 
-            if (juce::File::isAbsolutePath (path) && juce::File (path).isDirectory())
+            if (const auto path = settings->getValue (getSettingKey (kind)); isFolder (path))
                 return juce::File (path);
+
+            if (kind != Kind::recordings)
+                if (const auto path = settings->getValue (sharedMediaKey); isFolder (path))
+                    return juce::File (path);
         }
 
         return getDefault (kind);

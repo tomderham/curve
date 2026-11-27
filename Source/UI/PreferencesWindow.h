@@ -156,7 +156,7 @@ private:
             dockMode.addItem ("Never", 1);
             dockMode.addItem ("While the Editor Is Open", 2);
             dockMode.addItem ("Always", 3);
-            dockMode.setTooltip ("While the editor is open, a Dock icon and a place in Cmd-Tab make it easy to find");
+            dockMode.setTooltip ("While the editor is open, it has an icon in the Dock");
             dockMode.onChange = [this]
             {
                 DockIconManager::setMode ((DockIconManager::Mode) (dockMode.getSelectedId() - 1));
@@ -213,11 +213,10 @@ private:
             // Locking is per preset, from the editor and the menus; this is how it looks
             lockedLabel.setText ("When a preset's plug-in windows are locked:", juce::dontSendNotification);
 
-            unsavedLabel.setText ("Unsaved changes to a preset:", juce::dontSendNotification);
+            unsavedLabel.setText ("Unsaved changes to current preset:", juce::dontSendNotification);
 
-            keepOnQuit.setButtonText ("Keep them when Curve quits, and restore them when it opens");
-            keepOnQuit.setTooltip ("Changes are kept until the preset is saved, or another is loaded. "
-                                   "The preset file isn't changed unless you save it.");
+            keepOnQuit.setButtonText ("Save when Curve quits and restore on re-open");
+            keepOnQuit.setTooltip ("Restores unsaved changes when Curve re-opens (discarded if another preset is loaded)");
             keepOnQuit.onClick = [this]
             {
                 SessionRecovery::setKeepOnQuitEnabled (keepOnQuit.getToggleState());
@@ -226,9 +225,8 @@ private:
                     recovery->settingsChanged();
             };
 
-            saveForCrashes.setButtonText ("Save them every 5 minutes, in case Curve crashes");
-            saveForCrashes.setTooltip ("Saving asks every plug-in for its settings, as saving a preset does. "
-                                       "A few plug-ins hold up their audio while they do.");
+            saveForCrashes.setButtonText ("Save backup every 5 minutes and restore on re-open after unexpected quit");
+            saveForCrashes.setTooltip ("Some plug-ins may briefly interrupt audio during each backup");
             saveForCrashes.onClick = [this]
             {
                 SessionRecovery::setSaveForCrashesEnabled (saveForCrashes.getToggleState());
@@ -329,7 +327,7 @@ private:
     };
 
     //==============================================================================
-    // The folders the recorder saves to, and scores and backing tracks are opened from first
+    // The folders the recorder saves to, and scores and backing tracks are each opened from first
     struct FilesPage final : public juce::Component
     {
         FilesPage()
@@ -337,8 +335,10 @@ private:
             // Each with what uses it beneath
             addRow (CurveFolders::Kind::recordings, "Recordings:",
                     "Where the Audio Recorder saves recordings, and the Looper first offers to save loops.");
-            addRow (CurveFolders::Kind::media, "Scores and Backing Tracks:",
-                    "Where the Score Viewer and the Player look first when you open or add files.");
+            addRow (CurveFolders::Kind::scores, "Scores:",
+                    "Where the Score Viewer looks first when you open a score.");
+            addRow (CurveFolders::Kind::backingTracks, "Backing Tracks:",
+                    "Where the Player looks first when you add tracks.");
         }
 
         void refresh()
@@ -351,8 +351,8 @@ private:
         {
             auto r = getLocalBounds().reduced (margin, 12);
 
-            // Wide enough for "Scores and Backing Tracks:"
-            constexpr int folderLabelWidth = 190;
+            // Wide enough for "Backing Tracks:"
+            constexpr int folderLabelWidth = 130;
 
             for (auto* row : rows)
             {
@@ -415,7 +415,7 @@ private:
         MenuBarPage()
         {
             useMenu.setButtonText ("Use legacy menu");
-            useMenu.setTooltip ("Clicking the menu bar icon opens Curve's menu rather than the panel");
+            useMenu.setTooltip ("Menu bar icon opens a menu instead of the panel");
             useMenu.onClick = [this]
             {
                 MenuBarPanel::setSetting (MenuBarPanel::useMenuSetting, useMenu.getToggleState());
@@ -438,17 +438,16 @@ private:
 
             backgroundLabel.setText ("Panel Background:", juce::dontSendNotification);
             background.addItem ("Frosted (same as macOS menus)", 1);
-            background.addItem ("Clear glass", 2);
+            background.addItem ("Liquid Glass", 2);
             background.addItem ("Solid", 3);
-            background.setTooltip ("Frosted stays light over dark windows, as the Wi-Fi and other menu bar panels do. "
-                                   "Clear glass takes on more of what's behind it");
+            background.setTooltip ("Frosted matches the system's menu bar panels. Liquid Glass follows its setting in System Settings > Appearance");
             background.onChange = [this] { MenuBarPanel::setBackground ((MenuBarPanel::Background) (background.getSelectedId() - 1)); };
 
             appearanceLabel.setText ("Panel Appearance:", juce::dontSendNotification);
             appearance.addItem ("Follow System", 1);
             appearance.addItem ("Light", 2);
             appearance.addItem ("Dark", 3);
-            appearance.setTooltip ("Light or dark, or as macOS is set. Curve's own windows are always dark");
+            appearance.setTooltip ("Light or dark, or follows macOS");
             appearance.onChange = [this] { MenuBarPanel::setAppearance ((MenuBarPanel::Appearance) (appearance.getSelectedId() - 1)); };
 
             for (auto* c : std::initializer_list<juce::Component*> { &useMenu, &showsLabel, &showPlugins, &showOutput, &showVolume, &showMeter,
@@ -642,7 +641,7 @@ private:
             };
 
             programNumbers.setButtonText ("Program Numbers...");
-            programNumbers.setTooltip ("Which program change selects each preset, and giving a preset a number of its own");
+            programNumbers.setTooltip ("Sets which MIDI program change selects each preset");
             programNumbers.onClick = []
             {
                 juce::DialogWindow::LaunchOptions options;

@@ -189,55 +189,67 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     const auto name = processor.getName();
 
     if (name == "Audio Output")
-        return "Audio Output: The output interface selected in Curve's Audio Settings.";
+        return "Audio Output: Output interface selected in Audio Settings";
 
     if (name == "Audio Input")
-        return "Audio Input: The input interface selected in Curve's Audio Settings.";
+        return "Audio Input: Input interface selected in Audio Settings";
 
     if (name == "MIDI Output")
-        return "MIDI Output: The MIDI Output interface selected in Curve's Audio Settings.";
+        return "MIDI Output: MIDI output selected in Audio Settings";
 
     if (name == "MIDI Input")
-        return "MIDI Input: The Active MIDI inputs selected in Curve's Audio Settings.";
+        return "MIDI Input: MIDI inputs enabled in Audio Settings";
 
     if (name == "Interface Loopback (In)")
-        return "Interface Loopback (In): Loopback virtual input interface; audio that would have been sent to the selected output interface.";
+        return "Interface Loopback (In): Audio that macOS and other apps send to the output interface";
 
     if (name == "Headphone Speaker Emulation")
-        return "Headphone Speaker Emulation: Mid-field studio speaker emulation processor (including crossfeed) for monitoring with headphones.";
+        return "Headphone Speaker Emulation: Simulates studio monitor speakers (including crossfeed) on headphones";
 
     if (name == "Headphone Crossfeed")
-        return "Headphone Crossfeed: Crossfeed processor for natural soundstage imaging when monitoring with headphones, with adjustable amount.";
+        return "Headphone Crossfeed: Blends some of each channel into the other, for more natural stereo on headphones (adjustable amount)";
 
     if (name == "Gain")
-        return "Gain: Volume trim (-96 dB to +24 dB) and mute toggle.";
+        return "Gain: Volume trim (-96 dB to +24 dB) and mute";
 
     if (name == "Invert Phase")
-        return "Invert Phase: Negates polarity of audio signal on each channel.";
+        return "Invert Phase: Inverts the polarity of each channel";
 
     if (name == "Clipper")
-        return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS) as a safety guard; 0 latency.";
+        return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS) as a safety guard";
 
     if (name == "Meter")
-        return "Meter: Shows levels, VU, loudness or a spectrum of its input. Connect it from any pin; it measures only while its window is open.";
+        return "Meter: Shows levels, VU, loudness or the frequency-domain spectrum";
 
     if (name == "Pan")
-        return "Pan: Places a mono input in the stereo output with a selectable pan law; balance control for stereo input.";
+        return "Pan: Positions a mono input in stereo (selectable pan law), or balances a stereo input";
 
     if (name == "Stereo Utility")
-        return "Stereo Utility: Swap L/R, mono sum, left or right only, and stereo width (0-200%).";
+        return "Stereo Utility: Swap L/R, mono, left or right only, and stereo width (0-200%)";
 
     if (name == "Mid/Side Encoder")
-        return "Mid/Side Encoder: Converts L/R to Mid (pin 1) and Side (pin 2). Pair with a decoder to process mid and side separately.";
+        return "Mid/Side Encoder: Converts L/R to Mid (pin 1) and Side (pin 2), to process them separately (pair with a decoder)";
 
     if (name == "Mid/Side Decoder")
-        return "Mid/Side Decoder: Converts Mid (pin 1) and Side (pin 2) back to L/R.";
+        return "Mid/Side Decoder: Converts Mid (pin 1) and Side (pin 2) back to L/R";
 
     if (name == "Delay")
-        return "Delay: Whole-sample delay on each channel (up to 2 s), for time alignment.";
+        return "Delay: Delays each channel by whole samples (up to 2 s), for time alignment";
 
     if (name == "Audio Recorder")
-        return "WAV Audio Capture: Multi-channel audio recorder utility, saves WAV files to Desktop.";
+        return "Audio Recorder: Records to WAV, AIFF or FLAC (folder set in Preferences > Files)";
+
+    if (name == "Looper")
+        return "Looper: Records, plays back and overdubs loops; MIDI-controllable";
+
+    if (name == "Player")
+        return "Player: Plays a playlist of audio files (e.g. backing tracks)";
+
+    if (name == "Music Remote")
+        return "Music Remote: UI to find and play songs in Apple Music, or play a Spotify link in the Spotify app";
+
+    if (name == "Score Viewer")
+        return "Score Viewer: UI to display a PDF or image of a score, chart or lyrics, with MIDI-controllable page turns";
 
     return name;
 }
@@ -289,13 +301,13 @@ public:
     String getTooltip() override
     {
         if (isMidiLearning != nullptr && isMidiLearning())
-            return "Click to MIDI learn this node's bypass";
+            return "Click to map a MIDI control to this node's bypass";
 
         if (isMuted != nullptr && isMuted())
-            return "Muted - click to unmute";
+            return "Muted (click to unmute)";
 
-        return (isBypassed != nullptr && isBypassed()) ? "Bypassed - click to enable"
-                                                       : "Bypass (click to toggle)";
+        return (isBypassed != nullptr && isBypassed()) ? "Bypassed (click to turn on)"
+                                                       : "On (click to bypass)";
     }
 
 private:
@@ -314,7 +326,7 @@ public:
     NodeWindowButton() : Button ("Open Window")
     {
         setWantsKeyboardFocus (false);
-        setTooltip ("Open the plug-in's window (or double-click the node)");
+        setTooltip ("Open the plug-in's window");
     }
 
     void paintButton (Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
@@ -1524,8 +1536,7 @@ public:
         lockButton.isOn = [] { return PluginWindow::arePositionsLocked(); };
         lockButton.drawGlyph = [] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, PluginWindow::arePositionsLocked()); };
 
-        lockButton.setTooltip ("Lock this scene's plug-in windows in place, and hide their title bars (see Preferences). "
-                               "Saved with the scene, as its window layout is");
+        lockButton.setTooltip ("Lock this preset's plug-in windows in place (setting saved with preset)");
         lockButton.onClick = [this]
         {
             graph.setPluginWindowPositionsLocked (! PluginWindow::arePositionsLocked());
@@ -1616,9 +1627,9 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (monoButton, "Mono", Curve::Colours::accent, "Plays each pair of outputs in mono, e.g. to check a mix", OutputMonitor::mono);
-        setUp (dimButton,  "Dim",  Colour (0xfff59e0b),   "Turns everything Curve plays down by 20 dB, e.g. to talk", OutputMonitor::dimmed);
-        setUp (muteButton, "Mute", Curve::Colours::danger, "Silences everything Curve plays", OutputMonitor::muted);
+        setUp (monoButton, "Mono", Curve::Colours::accent, "Mixes each pair of outputs to mono", OutputMonitor::mono);
+        setUp (dimButton,  "Dim",  Colour (0xfff59e0b),   "Reduces Curve output volume by 20 dB", OutputMonitor::dimmed);
+        setUp (muteButton, "Mute", Curve::Colours::danger, "Mutes Curve's output", OutputMonitor::muted);
 
         volume.setSliderStyle (Slider::LinearHorizontal);
         volume.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
@@ -1665,7 +1676,11 @@ public:
 
         if (fitsVolume)
         {
-            volumeLabel.setBounds (r.removeFromRight (46));
+            // Room for the widest reading, so it's never cut short ("-6.9 ..."), plus the label's border
+            const auto border = volumeLabel.getBorderSize();
+            const auto labelWidth = GlyphArrangement::getStringWidthInt (volumeLabel.getFont(), "-88.8 dB")
+                                  + border.getLeftAndRight() + 2;
+            volumeLabel.setBounds (r.removeFromRight (labelWidth));
             volume.setBounds (r);
         }
     }
@@ -1718,8 +1733,8 @@ private:
                 volume.setRange (0.0, (double) OutputVolume::maxSteps, 1.0);
 
             volume.setTooltip (kind == VolumeKeyManager::VolumeControl::interface
-                                 ? "The interface's own volume, as macOS's volume menu sets it"
-                                 : "Curve's own volume, as the interface has none that macOS can set");
+                                 ? "Output interface's volume"
+                                 : "Curve's output volume");
             resized();
         }
 
@@ -1762,13 +1777,13 @@ public:
             if (! learn (MidiMappingTarget::Kind::transport))
                 panel.graph.setTransportPlaying (! transport().isPlaying());
         };
-        playButton.setTooltip ("Start or stop the transport, for plug-ins that play with the host, such as drum machines");
+        playButton.setTooltip ("Starts/stops transport (controls some plug-ins)");
         addAndMakeVisible (playButton);
 
         tempoLabel.setEditable (true, true, false);
         tempoLabel.setJustificationType (Justification::centred);
         tempoLabel.setColour (Label::outlineColourId, Colours::white.withAlpha (0.2f));
-        tempoLabel.setTooltip ("The preset's tempo, for tempo-synced plug-ins. Click to type it");
+        tempoLabel.setTooltip ("Tempo (controls host-synced plug-ins and the Looper)");
         tempoLabel.onTextChange = [this]
         {
             if (const auto bpm = tempoLabel.getText().retainCharacters ("0123456789.").getDoubleValue(); bpm > 0.0)
@@ -1780,7 +1795,7 @@ public:
         addAndMakeVisible (tempoLabel);
 
         tapButton.setButtonText ("Tap");
-        tapButton.setTooltip ("Tap in time to set the tempo");
+        tapButton.setTooltip ("Tap tempo");
         tapButton.onClick = [this]
         {
             if (! learn (MidiMappingTarget::Kind::tapTempo))
@@ -2726,7 +2741,17 @@ void GraphDocumentComponent::init()
         auto* device = deviceManager.getCurrentAudioDevice();
 
         if (device == nullptr)
+        {
+            // Closed on purpose while idle: say so, rather than that there's no interface
+            if (auto* idle = getIdleReleaseController(); idle != nullptr && idle->isReleased())
+            {
+                const auto name = deviceManager.getAudioDeviceSetup().outputDeviceName;
+                return (name.isNotEmpty() ? name + "  " + String::fromUTF8 ("\xc2\xb7") + "  " : String())
+                       + "Released while idle";
+            }
+
             return String ("No audio interface");
+        }
 
         const auto rate = device->getCurrentSampleRate();
         const auto dot = "  " + String::fromUTF8 ("\xc2\xb7") + "  ";
