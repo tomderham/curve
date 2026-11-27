@@ -26,12 +26,12 @@ int main()
     const float* four[] = { a.data(), b.data(), c.data(), d.data() };
     float left = 0, right = 0;
 
-    OutputMeter::enabled = false;
+    OutputMeter::setEnabled (false);
     OutputMeter::measure (stereo, 2, 64);
     OutputMeter::read (left, right);
     check ("nothing measured while not enabled", left == 0.0f && right == 0.0f);
 
-    OutputMeter::enabled = true;
+    OutputMeter::setEnabled (true);
     OutputMeter::measure (stereo, 2, 64);
     OutputMeter::read (left, right);
     check ("stereo peaks, negative samples included", left == 0.3f && right == 0.5f);
@@ -70,6 +70,20 @@ int main()
     OutputMeter::setEnabled (true);
     OutputMeter::read (left, right);
     check ("turning it on again starts from silence", left == 0.0f && right == 0.0f);
+
+    // Two readers each see every peak, whichever reads first
+    float otherLeft = 0, otherRight = 0;
+    OutputMeter::setEnabled (true, OutputMeter::transportTool);
+    OutputMeter::measure (stereo, 2, 64);
+    OutputMeter::read (left, right);
+    OutputMeter::read (otherLeft, otherRight, OutputMeter::transportTool);
+    check ("each reader has the peaks of its own", left == 0.3f && right == 0.5f && otherLeft == 0.3f && otherRight == 0.5f);
+
+    OutputMeter::setEnabled (false);
+    OutputMeter::measure (four, 4, 64);
+    OutputMeter::read (left, right);
+    OutputMeter::read (otherLeft, otherRight, OutputMeter::transportTool);
+    check ("a reader turned off doesn't stop the other", left == 0.0f && right == 0.0f && otherLeft == 0.8f && otherRight == 0.5f);
 
     std::printf ("\n%s\n", failures == 0 ? "All passed" : "Some output meter tests FAILED");
     return failures == 0 ? 0 : 1;

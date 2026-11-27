@@ -1,0 +1,365 @@
+/*
+==============================================================================
+   Copyright (c) Thomas Derham
+
+   You may also use this code under the terms of the AGPLv3:
+   https://www.gnu.org/licenses/agpl-3.0.en.html
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "CurveColours.h"
+#include "OutputMonitor.h"
+#include "OutputVolume.h"
+#include "VolumeKeyManager.h"
+#include "../Midi/MidiControlEngine.h"
+#include "../Midi/MidiMapping.h"
+#include "../Plugins/PluginGraph.h"
+
+/*  The controls for the preset's tempo and transport, and for everything Curve plays, as the
+    editor's top bar and the Transport tool's window both have them, and the menu bar panel's
+    Tempo and Output sections do.
+*/
+namespace CurveControls
+{
+
+//==============================================================================
+/*  Mono, Dim and Mute, and the volume, as the menu bar panel's Output section has them, for
+    everything Curve plays (see OutputMonitor, VolumeKeyManager). Follows changes made in the panel
+    and by the volume keys.
+*/
+class OutputStrip final : public Component,
+                                            private Timer
+{
+public:
+    OutputStrip()
+    {
+        const auto setUp = [this] (SwitchButton& b, const char* name, Colour colour, const char* tip, std::atomic<bool>& flag)
+        {
+            b.setButtonText (name);
+            b.onColour = colour;
+            b.setTooltip (tip);
+            b.onClick = [this, &flag] { flag.store (! flag.load()); refresh(); };
+            addAndMakeVisible (b);
+        };
+
+        setUp (monoButton, "Mono", Curve::Colours::accent, "Mixes each pair of outputs to mono", OutputMonitor::mono);
+        setUp (dimButton,  "Dim",  Colour (0xfff59e0b),   "Reduces Curve output volume by 20 dB", OutputMonitor::dimmed);
+        setUp (muteButton, "Mute", Curve::Colours::danger, "Mutes Curve's output", OutputMonitor::muted);
+
+        volume.setSliderStyle (Slider::LinearHorizontal);
+        volume.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        volume.setColour (Slider::trackColourId, Colours::white.withAlpha (0.55f));
+        volume.setColour (Slider::backgroundColourId, Colours::white.withAlpha (0.12f));
+        volume.setColour (Slider::thumbColourId, Colours::white);
+        volume.onValueChange = [this]
+        {
+            if (kind == VolumeKeyManager::VolumeControl::interface)
+                VolumeKeyManager::setInterfaceVolume ((float) volume.getValue());
+            else if (kind == VolumeKeyManager::VolumeControl::curve)
+                VolumeKeyManager::setVolume (roundToInt (volume.getValue()), false);
+
+            refresh();
+        };
+        addAndMakeVisible (volume);
+
+        volumeLabel.setJustificationType (Justification::centredRight);
+        volumeLabel.setColour (Label::textColourId, Curve::Colours::dimText);
+        volumeLabel.setFont (FontOptions (11.5f));
+        addAndMakeVisible (volumeLabel);
+
+        refresh();
+        startTimerHz (5);
+    }
+
+    // As wide as it needs to be, or less: the volume goes first, then the switches
+    static constexpr int switchWidth = 44, volumeWidth = 140;
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        const bool fitsVolume = r.getWidth() >= 3 * switchWidth + 8 + volumeWidth && kind != VolumeKeyManager::VolumeControl::none;
+
+        for (auto* b : { &monoButton, &dimButton, &muteButton })
+        {
+            b->setBounds (r.removeFromLeft (switchWidth).reduced (1, 0));
+            b->setVisible (getWidth() >= 3 * switchWidth);
+        }
+
+        r.removeFromLeft (8);
+        volume.setVisible (fitsVolume);
+        volumeLabel.setVisible (fitsVolume);
+
+        if (fitsVolume)
+        {
+            // Room for the widest reading, so it's never cut short ("-6.9 ..."), plus the label's border
+            const auto border = volumeLabel.getBorderSize();
+            const auto labelWidth = GlyphArrangement::getStringWidthInt (volumeLabel.getFont(), "-88.8 dB")
+                                  + border.getLeftAndRight() + 2;
+            volumeLabel.setBounds (r.removeFromRight (labelWidth));
+            volume.setBounds (r);
+        }
+    }
+
+private:
+    struct SwitchButton final : public Button
+    {
+        SwitchButton() : Button ({}) { setWantsKeyboardFocus (false); }
+        Colour onColour;
+
+        void paintButton (Graphics& g, bool highlighted, bool down) override
+        {
+            const auto area = getLocalBounds().toFloat().reduced (0.5f, 2.0f);
+            const bool on = getToggleState();
+
+            g.setColour (on ? onColour.withAlpha (down ? 0.7f : 0.9f)
+                            : Colours::white.withAlpha (down ? 0.22f : highlighted ? 0.14f : 0.07f));
+            g.fillRoundedRectangle (area, 5.0f);
+
+            // As Tap's beside them, and Curve's other buttons
+            g.setColour (on ? Colours::white : Colours::white.withAlpha (highlighted ? 1.0f : 0.85f));
+            g.setFont (FontOptions (jmin (14.0f, (float) getHeight() * 0.6f)));
+            g.drawText (getButtonText(), area, Justification::centred);
+        }
+    };
+
+    // Not while the editor's hidden, as it is most of the time: asking for the interface's volume is
+    // a call to CoreAudio. Shown again, it's up to date within a tick
+    void timerCallback() override
+    {
+        if (isShowing())
+            refresh();
+    }
+
+    void refresh()
+    {
+        monoButton.setToggleState (OutputMonitor::mono.load(), dontSendNotification);
+        dimButton.setToggleState (OutputMonitor::dimmed.load(), dontSendNotification);
+        muteButton.setToggleState (OutputMonitor::muted.load(), dontSendNotification);
+
+        const auto newKind = VolumeKeyManager::getVolumeControl();
+
+        if (newKind != kind)
+        {
+            kind = newKind;
+
+            if (kind == VolumeKeyManager::VolumeControl::interface)
+                volume.setRange (0.0, 1.0, 0.0);
+            else
+                volume.setRange (0.0, (double) OutputVolume::maxSteps, 1.0);
+
+            volume.setTooltip (kind == VolumeKeyManager::VolumeControl::interface
+                                 ? "Output interface's volume"
+                                 : "Curve's output volume");
+            resized();
+        }
+
+        // Asked once, for both
+        const auto interfaceVolume = kind == VolumeKeyManager::VolumeControl::interface ? VolumeKeyManager::getInterfaceVolume() : 0.0f;
+
+        // Not while it's being dragged, which sets it
+        if (! volume.isMouseButtonDown())
+        {
+            if (kind == VolumeKeyManager::VolumeControl::interface)
+                volume.setValue (interfaceVolume, dontSendNotification);
+            else if (kind == VolumeKeyManager::VolumeControl::curve)
+                volume.setValue (VolumeKeyManager::getVolumeSteps(), dontSendNotification);
+        }
+
+        volumeLabel.setText (kind == VolumeKeyManager::VolumeControl::interface
+                               ? String (roundToInt (interfaceVolume * 100.0f)) + "%"
+                               : VolumeKeyManager::describeVolume(),
+                             dontSendNotification);
+    }
+
+    SwitchButton monoButton, dimButton, muteButton;
+    Slider volume;
+    Label volumeLabel;
+    VolumeKeyManager::VolumeControl kind = VolumeKeyManager::VolumeControl::none;
+};
+
+//==============================================================================
+/*  Start/Stop, the tempo, and Tap, for the plug-ins that follow the host's tempo and transport.
+    In MIDI Learn, clicking one picks it as the target instead, as the bypass button does.
+*/
+class TransportStrip final : public Component,
+                                               private Timer
+{
+public:
+    // For the graph's transport, and the MIDI Learn engine, if there is one, to pick targets with
+    TransportStrip (PluginGraph& g, std::function<MidiControlEngine*()> getEngineToUse)
+        : graph (g), getEngine (std::move (getEngineToUse))
+    {
+        playButton.isPlaying = [this] { return transport().isPlaying(); };
+        tempoLabel.panelIsLearning = [this] { auto* engine = getEngine(); return engine != nullptr && engine->isLearning(); };
+
+        playButton.onClick = [this]
+        {
+            if (! learn (MidiMappingTarget::Kind::transport))
+                graph.setTransportPlaying (! transport().isPlaying());
+        };
+        playButton.setTooltip ("Starts/stops transport (controls some plug-ins)");
+        addAndMakeVisible (playButton);
+
+        tempoLabel.setEditable (true, true, false);
+        tempoLabel.setJustificationType (Justification::centred);
+        tempoLabel.setColour (Label::outlineColourId, Colours::white.withAlpha (0.2f));
+        tempoLabel.setTooltip ("Tempo (controls host-synced plug-ins and the Looper)");
+        tempoLabel.onTextChange = [this]
+        {
+            if (const auto bpm = tempoLabel.getText().retainCharacters ("0123456789.").getDoubleValue(); bpm > 0.0)
+                graph.setTempo (bpm);
+
+            refresh();
+        };
+        tempoLabel.onLearnClick = [this] { return learn (MidiMappingTarget::Kind::tempo); };
+        addAndMakeVisible (tempoLabel);
+
+        tapButton.setButtonText ("Tap");
+        tapButton.setTooltip ("Tap tempo");
+        tapButton.onClick = [this]
+        {
+            if (! learn (MidiMappingTarget::Kind::tapTempo))
+                graph.tapTempo();
+
+            refresh();
+        };
+        addAndMakeVisible (tapButton);
+
+        refresh();
+        startTimerHz (10);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        playButton.setBounds (r.removeFromLeft (getHeight()));
+        r.removeFromLeft (6);
+        tapButton.setBounds (r.removeFromRight (44));
+        r.removeFromRight (6);
+        tempoLabel.setBounds (r);
+    }
+
+    void paintOverChildren (Graphics& g) override
+    {
+        // The one picked in MIDI Learn
+        if (auto* engine = getEngine(); engine != nullptr && engine->isLearning())
+        {
+            if (const auto& target = engine->getLearnTarget(); target.has_value() && target->isHostTarget())
+            {
+                auto* c = target->kind == MidiMappingTarget::Kind::transport ? (Component*) &playButton
+                        : target->kind == MidiMappingTarget::Kind::tempo     ? (Component*) &tempoLabel
+                                                                             : (Component*) &tapButton;
+                g.setColour (Curve::Colours::accent);
+                g.drawRoundedRectangle (c->getBounds().toFloat().reduced (0.5f), 4.0f, 2.0f);
+            }
+        }
+    }
+
+private:
+    struct PlayButton final : public Button
+    {
+        std::function<bool()> isPlaying;
+        PlayButton() : Button ("Start/Stop") {}
+
+        void paintButton (Graphics& g, bool highlighted, bool down) override
+        {
+            auto b = getLocalBounds().toFloat().reduced (1.0f);
+
+            if (highlighted || down)
+            {
+                g.setColour (Colours::white.withAlpha (down ? 0.22f : 0.12f));
+                g.fillRoundedRectangle (b, 4.0f);
+            }
+
+            const auto glyph = b.withSizeKeepingCentre (10.0f, 10.0f);
+            const bool playing = isPlaying != nullptr && isPlaying();
+
+            if (playing)
+            {
+                g.setColour (Curve::Colours::accent);
+                g.fillRect (glyph.reduced (0.5f));
+            }
+            else
+            {
+                Path triangle;
+                triangle.addTriangle (glyph.getX() + 1.0f, glyph.getY(), glyph.getX() + 1.0f, glyph.getBottom(),
+                                      glyph.getRight() + 1.0f, glyph.getCentreY());
+                g.setColour (Colours::white.withAlpha (highlighted ? 0.95f : 0.7f));
+                g.fillPath (triangle);
+            }
+        }
+    };
+
+    // Clicking it in MIDI Learn picks the tempo instead of editing it
+    struct TempoLabel final : public Label
+    {
+        std::function<bool()> onLearnClick;
+
+        void mouseDown (const MouseEvent& e) override
+        {
+            if (onLearnClick == nullptr || ! onLearnClick())
+                Label::mouseDown (e);
+        }
+
+        void mouseUp (const MouseEvent& e) override
+        {
+            if (panelIsLearning == nullptr || ! panelIsLearning())
+                Label::mouseUp (e);
+        }
+
+        std::function<bool()> panelIsLearning;
+    };
+
+    HostTransport& transport()  { return graph.getTransport(); }
+
+    bool learn (MidiMappingTarget::Kind kind)
+    {
+        auto* engine = getEngine();
+
+        if (engine == nullptr || ! engine->isLearning())
+            return false;
+
+        engine->selectLearnTarget (MidiMappingTarget::forHost (kind));
+        repaint();
+        return true;
+    }
+
+    // Follows changes made elsewhere, e.g. from MIDI or a scene switch, repainting only what changed
+    void refresh()
+    {
+        const auto bpm = transport().getTempo();
+        const auto text = String (bpm, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " BPM";
+
+        if (! tempoLabel.isBeingEdited() && tempoLabel.getText() != text)
+            tempoLabel.setText (text, dontSendNotification);
+
+        if (const bool playing = transport().isPlaying(); playing != shownPlaying)
+        {
+            shownPlaying = playing;
+            playButton.repaint();
+        }
+    }
+
+    void timerCallback() override
+    {
+        if (isShowing())
+            refresh();
+    }
+
+    bool shownPlaying = false;
+
+    PluginGraph& graph;
+    std::function<MidiControlEngine*()> getEngine;
+    PlayButton playButton;
+    TempoLabel tempoLabel;
+    TextButton tapButton;
+};
+
+} // namespace CurveControls

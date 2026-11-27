@@ -1203,7 +1203,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             { "Stereo",          { "Pan", "Stereo Utility", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Record and Play", { "Audio Recorder", "Looper", "Player" } },
-            { "Performance",     { "Score Viewer", "Music Remote" } },
+            { "Performance",     { "Score Viewer", "Music Remote", "Transport" } },
         };
 
         // Each heading starts its group, so no line between them

@@ -93,6 +93,12 @@ Its window shows what's playing, with its artwork, and plays and pauses it, goes
 
 The first time, macOS asks whether Curve may control Music or Spotify. Allow it, or Music Remote can't work.
 
+### Transport
+
+The preset's tempo, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
+
+The tempo is the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
+
 ## MIDI-learnable controls
 
 See [MIDI control](midi-control.md) for what each plug-in exposes.

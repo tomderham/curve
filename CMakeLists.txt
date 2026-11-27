@@ -50,6 +50,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/PanNode.cpp
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/ScoreViewerNode.cpp
+    Source/Plugins/TransportNode.cpp
     Source/Plugins/LooperNode.cpp
     Source/Plugins/PlayerNode.cpp
     Source/Plugins/MusicNode.cpp

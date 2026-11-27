@@ -53,6 +53,8 @@
 #include "../AudioConstants.h"
 #include "IdleReleaseController.h"
 #include "OutputVolume.h"
+
+namespace CurveControls { class OutputStrip; class TransportStrip; }
 #include "OutputMeter.h"
 #include "OutputMonitor.h"
 
@@ -129,13 +131,10 @@ private:
     class WindowTools;
     std::unique_ptr<WindowTools> windowTools;
 
-    // Mono, Dim, Mute and the volume, as the menu bar panel has them, top right
-    class OutputStrip;
-    std::unique_ptr<OutputStrip> outputStrip;
-
-    // The preset's tempo and the transport, top right
-    class TransportStrip;
-    std::unique_ptr<TransportStrip> transportStrip;
+    // Mono, Dim, Mute and the volume, as the menu bar panel has them, and the preset's tempo and
+    // the transport, top right (see TransportControls.h)
+    std::unique_ptr<CurveControls::OutputStrip> outputStrip;
+    std::unique_ptr<CurveControls::TransportStrip> transportStrip;
 
     PluginComponent* getComponentForPlugin (AudioProcessorGraph::NodeID) const;
     ConnectorComponent* getComponentForConnection (const AudioProcessorGraph::Connection&) const;

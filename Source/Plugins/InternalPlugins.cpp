@@ -54,6 +54,7 @@
 #include "DelayNode.h"
 #include "GainNode.h"
 #include "ScoreViewerNode.h"
+#include "TransportNode.h"
 #include "LooperNode.h"
 #include "PlayerNode.h"
 #include "MusicNode.h"
@@ -259,6 +260,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         MusicNode().fillInPluginDescription (musi);
         result.push_back (musi);
 
+        PluginDescription trns;
+        TransportNode().fillInPluginDescription (trns);
+        result.push_back (trns);
+
         return result;
     }();
 
@@ -328,7 +333,8 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },
         [] { return std::make_unique<PlayerNode>(); },
-        [] { return std::make_unique<MusicNode>(); }
+        [] { return std::make_unique<MusicNode>(); },
+        [] { return std::make_unique<TransportNode>(); }
     }
 {
 }

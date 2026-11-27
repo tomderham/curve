@@ -1055,6 +1055,10 @@ public:
     return idleReleaseController.get();
   }
 
+  GraphDocumentComponent *getGraphHolder() const {
+    return mainWindow != nullptr ? mainWindow->graphHolder.get() : nullptr;
+  }
+
 private:
   std::unique_ptr<MainHostWindow> mainWindow;
   std::unique_ptr<CurveLookAndFeel> customLookAndFeel;
@@ -1095,6 +1099,22 @@ void loadDefaultPresetForOutputDevice(const juce::String &juceDeviceName) {
 IdleReleaseController *getIdleReleaseController() {
   if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
     return app->getIdleReleaseController();
+  return nullptr;
+}
+
+// The loaded preset's graph and MIDI engine, for Curve's own plug-ins that control them, e.g. the
+// Transport tool. Message thread only
+PluginGraph *getCurrentPluginGraph() {
+  if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
+    if (auto *holder = app->getGraphHolder())
+      return holder->graph.get();
+  return nullptr;
+}
+
+MidiControlEngine *getCurrentMidiEngine() {
+  if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
+    if (auto *holder = app->getGraphHolder())
+      return holder->midiEngine.get();
   return nullptr;
 }
 
