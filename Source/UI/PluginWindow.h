@@ -406,7 +406,7 @@ public:
     static bool isBackdropShownWhenLocked()
     {
         if (auto* settings = getAppProperties().getUserSettings())
-            return settings->getBoolValue (backdropSetting, false);
+            return settings->getBoolValue (backdropSetting, true);
 
         return false;
     }
