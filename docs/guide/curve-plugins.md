@@ -2,6 +2,8 @@
 
 Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below.
 
+Make the window of the Meter, Audio Recorder, Looper, Player or Music Remote smaller, for example to fit a stage layout, and it hides its options and keeps the controls you play with. Make it bigger to get the options back.
+
 ## EQ
 
 - **Parametric EQ:** a shortcut to Apple's AUNBandEQ multi-band parametric EQ, often used for calibration. Multi-channel. The same menu can [import a headphone profile or EQ file](eq-and-autoeq.md).

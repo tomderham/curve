@@ -360,7 +360,7 @@ public:
         music.setWatching (true);
 
         setResizable (true, false);
-        setResizeLimits (360, 420, 1200, 1600);
+        setResizeLimits (280, 110, 1200, 1600);
         setSize (440, 560);
         startTimerHz (10);
         update();
@@ -434,7 +434,7 @@ public:
         }
 
         // Where it is in the track, which a click moves
-        if (now.duration > 0.0)
+        if (now.duration > 0.0 && ! positionArea.isEmpty())
         {
             const auto bar = positionArea.toFloat().withSizeKeepingCentre ((float) positionArea.getWidth(), 4.0f);
             g.setColour (juce::Colours::white.withAlpha (0.15f));
@@ -451,6 +451,34 @@ public:
 
     void resized() override
     {
+        // Below this, only what's playing and the transport. The library is back as soon as
+        // there's room for it
+        const auto wasCompact = isCompact;
+        isCompact = getWidth() < 360 || getHeight() < 420;
+
+        if (isCompact != wasCompact)
+            update();
+
+        if (isCompact)
+        {
+            auto r = getLocalBounds().reduced (10, 10);
+            const auto side = juce::jmin (r.getHeight(), 96);
+            artArea = r.removeFromLeft (side).withSizeKeepingCentre (side, side);
+            r.removeFromLeft (12);
+
+            auto transport = r.removeFromBottom (36);
+            infoArea = r;
+            positionArea = timesArea = {};
+
+            allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
+            previousButton.setBounds (transport.removeFromLeft (32).withSizeKeepingCentre (32, 32));
+            transport.removeFromLeft (8);
+            playButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
+            transport.removeFromLeft (8);
+            nextButton.setBounds (transport.removeFromLeft (32).withSizeKeepingCentre (32, 32));
+            return;
+        }
+
         auto r = getLocalBounds().reduced (16, 14);
 
         auto top = r.removeFromTop (128);
@@ -550,13 +578,14 @@ private:
         playButton.glyph = now.isPlaying ? 2 : 1;
         playButton.repaint();
 
-        // Spotify can't be searched from here, but plays a link pasted in
-        searchBox.setVisible (! spotify && searchTab.getToggleState());
-        linkBox.setVisible (spotify);
-        searchTab.setVisible (! spotify);
-        playlistsTab.setVisible (! spotify);
-        catalogueButton.setVisible (! spotify && searchTab.getToggleState());
-        list.setVisible (! spotify);
+        // Spotify can't be searched from here, but plays a link pasted in. Compact, only what's playing
+        const bool full = ! isCompact;
+        searchBox.setVisible (full && ! spotify && searchTab.getToggleState());
+        linkBox.setVisible (full && spotify);
+        searchTab.setVisible (full && ! spotify);
+        playlistsTab.setVisible (full && ! spotify);
+        catalogueButton.setVisible (full && ! spotify && searchTab.getToggleState());
+        list.setVisible (full && ! spotify);
         updateEmptyLabel();
         const bool notAllowed = music.getProblem().containsIgnoreCase ("allow");
         allowButton.setVisible (notAllowed);
@@ -596,7 +625,7 @@ private:
     void showResults (const juce::Array<MusicNode::Item>& items)
     {
         shown = items;
-        searchBox.setVisible (searchTab.getToggleState() && music.getNowPlaying().app != MusicNode::App::spotify);
+        searchBox.setVisible (! isCompact && searchTab.getToggleState() && music.getNowPlaying().app != MusicNode::App::spotify);
         catalogueButton.setVisible (searchBox.isVisible());
         list.updateContent();
         list.repaint();
@@ -620,7 +649,7 @@ private:
             text = "No songs in your library match. Search Apple Music to find others";
 
         emptyLabel.setText (text, juce::dontSendNotification);
-        emptyLabel.setVisible (text.isNotEmpty());
+        emptyLabel.setVisible (! isCompact && text.isNotEmpty());
     }
 
     int getNumRows() override   { return shown.size(); }
@@ -669,6 +698,7 @@ private:
     juce::uint32 searchPending = 0;
     int searchNumber = 0;
     juce::Rectangle<int> artArea, infoArea, positionArea, timesArea;
+    bool isCompact = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MusicEditor)
 };

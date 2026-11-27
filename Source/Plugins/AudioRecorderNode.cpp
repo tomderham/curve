@@ -161,7 +161,7 @@ public:
         update();
 
         setResizable (true, false);
-        setResizeLimits (440, 440, 1200, 900);
+        setResizeLimits (260, 90, 1200, 900);
         setSize (500, 440);
         startTimerHz (30);
     }
@@ -178,6 +178,10 @@ public:
 
         // The waveform: what it's heard lately, newest at the right, red while recording
         const auto area = waveformArea.toFloat();
+
+        if (waveformArea.getHeight() < 12 || peaks.empty())
+            return;
+
         g.setColour (Curve::Colours::surface);
         g.fillRoundedRectangle (area, 8.0f);
 
@@ -205,12 +209,30 @@ public:
         }
 
         // The options, as a card
-        g.setColour (Curve::Colours::surface);
-        g.fillRoundedRectangle (formArea.toFloat(), 8.0f);
+        if (! isCompact)
+        {
+            g.setColour (Curve::Colours::surface);
+            g.fillRoundedRectangle (formArea.toFloat(), 8.0f);
+        }
     }
 
     void resized() override
     {
+        isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
+
+        for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &formatLabel, &includeLabel, &autoLabel, &silenceLabel,
+                                                                &nameEditor, &includeBox, &silenceBox, &formatBox, &autoSwitch,
+                                                                &revealFolder, &recentHeader, &lastRow })
+            c->setVisible (! isCompact);
+
+        if (isCompact)
+        {
+            layOutCompact();
+            return;
+        }
+
+        timeLabel.setFont (juce::FontOptions (30.0f).withStyle ("Light").withFeatureEnabled ("tnum"));
+        detailLabel.setVisible (true);
         auto r = getLocalBounds().reduced (18, 16);
 
         auto top = r.removeFromTop (60);
@@ -261,6 +283,34 @@ public:
 
 private:
     static constexpr int rowHeight = 34, labelWidth = 58;
+
+    // Below this, only the record button, what it's doing, the time and, with room, the waveform.
+    // The options are back as soon as there's room for them
+    static constexpr int fullWidth = 440, fullHeight = 440;
+    bool isCompact = false;
+
+    void layOutCompact()
+    {
+        auto r = getLocalBounds().reduced (12, 10);
+
+        // With room under the top row, what it's heard lately
+        auto top = r.removeFromTop (juce::jmin (r.getHeight(), 64));
+        r.removeFromTop (8);
+        waveformArea = r.getHeight() >= 24 ? r : juce::Rectangle<int>();
+        formArea = {};
+
+        recordButton.setBounds (top.removeFromLeft (top.getHeight()));
+        top.removeFromLeft (12);
+
+        timeLabel.setFont (juce::FontOptions (juce::jmin (30.0f, (float) top.getHeight() * 0.45f)).withStyle ("Light").withFeatureEnabled ("tnum"));
+        timeLabel.setBounds (top.removeFromRight (juce::jmin (120, top.getWidth() / 2)));
+        top.removeFromRight (6);
+
+        const auto withDetail = top.getHeight() >= 44;
+        detailLabel.setVisible (withDetail);
+        statusLabel.setBounds (withDetail ? top.removeFromTop (top.getHeight() / 2).withTrimmedTop (2) : top);
+        detailLabel.setBounds (top);
+    }
 
     //==============================================================================
     struct RecordButton final : public juce::Button

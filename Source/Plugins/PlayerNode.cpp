@@ -133,7 +133,7 @@ public:
         loadThumbnail();
 
         setResizable (true, false);
-        setResizeLimits (380, 360, 1600, 1400);
+        setResizeLimits (300, 110, 1600, 1400);
         setSize (480, 460);
         startTimerHz (30);
     }
@@ -178,12 +178,15 @@ public:
 
         // The waveform, played part brighter, and where it's playing
         const auto wave = waveArea.toFloat();
-        g.setColour (Curve::Colours::surface);
-        g.fillRoundedRectangle (wave, 6.0f);
-
         const auto length = thumbnail.getTotalLength();
 
-        if (length > 0.0)
+        if (waveArea.getHeight() >= 12)
+        {
+            g.setColour (Curve::Colours::surface);
+            g.fillRoundedRectangle (wave, 6.0f);
+        }
+
+        if (length > 0.0 && waveArea.getHeight() >= 12)
         {
             const auto inner = wave.reduced (2.0f, 6.0f);
             const auto played = juce::jlimit (0.0f, 1.0f, (float) (player.getPosition() / length));
@@ -221,6 +224,34 @@ public:
 
     void resized() override
     {
+        // Below this, only the track, the transport and the volume, with the waveform if there's
+        // room. The playlist is back as soon as there's room for it
+        const bool compact = getWidth() < 380 || getHeight() < 360;
+
+        for (auto* c : std::initializer_list<juce::Component*> { &addButton, &atEndBox, &listHeader, &list, &volumeLabel })
+            c->setVisible (! compact);
+
+        if (compact)
+        {
+            auto r = getLocalBounds().reduced (12, 10);
+            titleArea = r.removeFromTop (40);
+            r.removeFromTop (6);
+
+            auto transport = r.removeFromBottom (36);
+            r.removeFromBottom (6);
+            waveArea = r.getHeight() >= 20 ? r : juce::Rectangle<int>();
+
+            for (auto* b : { &previousButton, &playButton, &stopButton, &nextButton })
+            {
+                b->setBounds (transport.removeFromLeft (b == &playButton ? 40 : 36));
+                transport.removeFromLeft (4);
+            }
+
+            transport.removeFromLeft (8);
+            levelSlider.setBounds (transport);
+            return;
+        }
+
         auto r = getLocalBounds().reduced (16, 14);
 
         titleArea = r.removeFromTop (44);

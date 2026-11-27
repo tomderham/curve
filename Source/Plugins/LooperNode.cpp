@@ -42,6 +42,7 @@ namespace
 //==============================================================================
 /*  The looper's window: a light for what it's doing, the loop with where it's playing, the main
     button, labelled with what it does next, Stop, Undo and Clear, and the options as a card.
+    Made smaller than the options need, e.g. in a stage layout, it keeps only what's played with.
 */
 class LooperEditor final : public juce::AudioProcessorEditor,
                            private juce::Timer
@@ -131,7 +132,7 @@ public:
         addAndMakeVisible (saveButton);
 
         setResizable (true, false);
-        setResizeLimits (460, 470, 1600, 1100);
+        setResizeLimits (300, 150, 1600, 1100);
         setSize (520, 500);
         startTimerHz (30);
         update();
@@ -158,6 +159,7 @@ public:
 
         // The state, as a looper pedal's light, pulsing while it waits to record
         const auto light = lightArea.toFloat().reduced (2.0f);
+        const auto lightSize = light.getHeight();
         g.setColour (colour.withAlpha (s == State::empty ? 0.12f : aboutToRecord ? 0.1f + 0.25f * pulse : 0.22f));
         g.fillEllipse (light);
         g.setColour (colour.withAlpha (aboutToRecord ? 0.5f + 0.5f * pulse : 1.0f));
@@ -165,20 +167,20 @@ public:
 
         if (s == State::countIn)
         {
-            g.setFont (juce::FontOptions (34.0f, juce::Font::bold));
+            g.setFont (juce::FontOptions (juce::jmin (34.0f, lightSize * 0.48f), juce::Font::bold));
             g.drawText (juce::String (looper.getCountInBeat()), light, juce::Justification::centred);
         }
         else
         {
             static const char* names[] = { "EMPTY", "WAIT", "COUNT", "REC", "PLAY", "DUB", "STOP" };
-            g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+            g.setFont (juce::FontOptions (juce::jmin (14.0f, lightSize * 0.24f), juce::Font::bold));
             g.drawText (names[(int) s], light, juce::Justification::centred);
         }
 
         // What it's doing, and the loop's length, beside the light
         auto info = infoArea;
         g.setColour (s == State::empty ? Curve::Colours::text : colour);
-        g.setFont (juce::FontOptions (19.0f, juce::Font::bold));
+        g.setFont (juce::FontOptions (isCompact ? 16.0f : 19.0f, juce::Font::bold));
         g.drawText (getTitle(), info.removeFromTop (info.getHeight() / 2), juce::Justification::bottomLeft, true);
 
         g.setColour (Curve::Colours::dimText);
@@ -187,6 +189,9 @@ public:
 
         // The loop, with where it's playing
         const auto wave = waveArea.toFloat();
+
+        if (waveArea.getHeight() >= 12)
+        {
         g.setColour (Curve::Colours::surface);
         g.fillRoundedRectangle (wave, 8.0f);
 
@@ -212,7 +217,7 @@ public:
             g.setColour (juce::Colours::white.withAlpha (s == State::stopped ? 0.4f : 1.0f));
             g.fillRoundedRectangle (x - 1.0f, wave.getY() + 3.0f, 2.0f, wave.getHeight() - 6.0f, 1.0f);
         }
-        else if (s == State::empty || aboutToRecord)
+        else if ((s == State::empty || aboutToRecord) && waveArea.getHeight() >= 24)
         {
             g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
             g.setFont (juce::FontOptions (13.0f));
@@ -220,14 +225,33 @@ public:
                                             : "The loop appears here as you record it",
                         wave.toNearestInt(), juce::Justification::centred);
         }
+        }
 
         // The options, as a card
-        g.setColour (Curve::Colours::surface);
-        g.fillRoundedRectangle (optionsArea.toFloat(), 8.0f);
+        if (! isCompact)
+        {
+            g.setColour (Curve::Colours::surface);
+            g.fillRoundedRectangle (optionsArea.toFloat(), 8.0f);
+        }
     }
 
     void resized() override
     {
+        isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
+
+        for (auto* c : std::initializer_list<juce::Component*> { &levelSlider, &feedbackSlider, &levelLabel, &feedbackLabel, &startLabel,
+                                                                &startBox, &syncButton, &fadeButton, &reverseButton, &halfSpeedButton,
+                                                                &saveButton })
+            c->setVisible (! isCompact);
+
+        mainButton.isCompact = isCompact;
+
+        if (isCompact)
+        {
+            layOutCompact();
+            return;
+        }
+
         auto r = getLocalBounds().reduced (18, 16);
 
         auto top = r.removeFromTop (72);
@@ -281,6 +305,38 @@ public:
 private:
     static constexpr int labelWidth = 92;
 
+    // Below this, only what's played with: the light, the loop and the buttons. The options are
+    // back as soon as there's room for them
+    static constexpr int fullWidth = 460, fullHeight = 470;
+    bool isCompact = false;
+
+    void layOutCompact()
+    {
+        auto r = getLocalBounds().reduced (12, 10);
+
+        auto buttons = r.removeFromBottom (juce::jlimit (36, 52, r.getHeight() / 3));
+        r.removeFromBottom (8);
+
+        auto top = r.removeFromTop (juce::jlimit (32, 56, r.getHeight() / 2));
+        lightArea = top.removeFromLeft (top.getHeight());
+        top.removeFromLeft (10);
+        infoArea = top;
+
+        r.removeFromTop (6);
+        waveArea = r;
+        optionsArea = {};
+
+        const auto gap = 8;
+        const auto small = juce::jmax (44, (buttons.getWidth() - gap * 3) / 5);
+        clearButton.setBounds (buttons.removeFromRight (small));
+        buttons.removeFromRight (gap);
+        undoButton.setBounds (buttons.removeFromRight (small));
+        buttons.removeFromRight (gap);
+        stopButton.setBounds (buttons.removeFromRight (small));
+        buttons.removeFromRight (gap);
+        mainButton.setBounds (buttons);
+    }
+
     //==============================================================================
     // The main control, as big as a footswitch, labelled with what it does next, in the colour of
     // what it'll be doing
@@ -289,6 +345,7 @@ private:
         MainButton() : Button ("Loop") {}
         juce::String title, hint;
         juce::Colour colour;
+        bool isCompact = false;
 
         void paintButton (juce::Graphics& g, bool highlighted, bool down) override
         {
@@ -296,9 +353,18 @@ private:
             g.setColour (colour.withMultipliedSaturation (0.85f).withMultipliedBrightness (down ? 0.75f : highlighted ? 0.95f : 0.85f));
             g.fillRoundedRectangle (r, 8.0f);
 
-            auto text = getLocalBounds().reduced (14, 6);
+            auto text = getLocalBounds().reduced (isCompact ? 10 : 14, 6);
             g.setColour (juce::Colours::white);
-            g.setFont (juce::FontOptions (17.0f, juce::Font::bold));
+
+            // Too short for the hint: the title alone, in the middle
+            if (getHeight() < 44)
+            {
+                g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+                g.drawText (title, text, juce::Justification::centredLeft, true);
+                return;
+            }
+
+            g.setFont (juce::FontOptions (isCompact ? 15.0f : 17.0f, juce::Font::bold));
             g.drawText (title, text.removeFromTop (text.getHeight() * 11 / 20), juce::Justification::bottomLeft, true);
             g.setColour (juce::Colours::white.withAlpha (0.8f));
             g.setFont (juce::FontOptions (12.0f));

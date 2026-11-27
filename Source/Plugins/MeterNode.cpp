@@ -931,7 +931,7 @@ public:
         const auto size = meterNode.getEditorSize();
 
         setResizable (true, false);
-        setResizeLimits (390, 200, 1800, 1100);
+        setResizeLimits (240, 120, 1800, 1100);
         setSize (size.x, size.y);
 
         buttonFor (meterNode.getMode()).setToggleState (true, juce::dontSendNotification);
@@ -970,7 +970,16 @@ public:
 
     void resized() override
     {
-        auto header = getLocalBounds().reduced (10, 0).withTrimmedTop (10).removeFromTop (24);
+        // Below this, only the view chosen and the clip light: the choice of view, and its options,
+        // are back as soon as there's room for them
+        isCompact = getWidth() < 390 || getHeight() < 200;
+
+        for (auto* button : { &levelsButton, &vuButton, &loudnessButton, &spectrumButton })
+            button->setVisible (! isCompact);
+
+        updateOptionButtons();
+
+        auto header = getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 8 : 10).removeFromTop (isCompact ? 20 : 24);
 
         const auto place = [&header] (PillButton& button, int width)
         {
@@ -1003,7 +1012,18 @@ public:
 private:
     juce::Rectangle<int> getContentBounds() const
     {
-        return getLocalBounds().reduced (10, 0).withTrimmedTop (42).withTrimmedBottom (10);
+        return getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 32 : 42).withTrimmedBottom (isCompact ? 8 : 10);
+    }
+
+    bool isCompact = false;
+
+    // Each view's own option, only while the views can be chosen
+    void updateOptionButtons()
+    {
+        const auto mode = meterNode.getMode();
+        resetButton.setVisible (! isCompact && mode == MeterNode::Mode::loudness);
+        vuReferenceButton.setVisible (! isCompact && mode == MeterNode::Mode::vu);
+        splitButton.setVisible (! isCompact && mode == MeterNode::Mode::spectrum && meterNode.getMainBusNumInputChannels() > 1);
     }
 
     PillButton& buttonFor (MeterNode::Mode mode)
@@ -1047,9 +1067,7 @@ private:
         vuView.setVisible (mode == MeterNode::Mode::vu);
         loudnessView.setVisible (mode == MeterNode::Mode::loudness);
         spectrumView.setVisible (mode == MeterNode::Mode::spectrum);
-        resetButton.setVisible (mode == MeterNode::Mode::loudness);
-        vuReferenceButton.setVisible (mode == MeterNode::Mode::vu);
-        splitButton.setVisible (mode == MeterNode::Mode::spectrum && meterNode.getMainBusNumInputChannels() > 1);
+        updateOptionButtons();
 
         meterNode.setSpectrumWanted (mode == MeterNode::Mode::spectrum);
     }
