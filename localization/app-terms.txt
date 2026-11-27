@@ -35,6 +35,8 @@ Auto-Check for App Updates
 Keep Plug-in Window on Top
 Start on sound, stop after
 Show Whole Plug-in Window
+First bar only (count-in)
+While the transport plays
 Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
@@ -49,6 +51,7 @@ When you start playing
 Clear Preset Controls
 Discard and Start New
 Hide their title bars
+Accent the First Beat
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -137,6 +140,7 @@ MIDI Port
 Then Stop
 Transport
 Two Pages
+Metronome
 Loudness
 MIDI I/O
 Settings

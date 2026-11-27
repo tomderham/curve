@@ -246,6 +246,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Player")
         return "Player: Plays a playlist of audio files (e.g. backing tracks)";
 
+    if (name == "Metronome")
+        return "Metronome: Clicks on each beat while the transport plays (connect it to the outputs to hear it)";
+
     if (name == "Music Remote")
         return "Music Remote: UI to find and play songs in Apple Music, or play a Spotify link in the Spotify app";
 

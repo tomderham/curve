@@ -57,6 +57,7 @@
 #include "TransportNode.h"
 #include "LooperNode.h"
 #include "PlayerNode.h"
+#include "MetronomeNode.h"
 #include "MusicNode.h"
 #include "InternalPlugins.h"
 #include "InvertPhaseNode.h"
@@ -256,6 +257,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         PlayerNode::describe (play);
         result.push_back (play);
 
+        PluginDescription mtro;
+        MetronomeNode::describe (mtro);
+        result.push_back (mtro);
+
         PluginDescription musi;
         MusicNode().fillInPluginDescription (musi);
         result.push_back (musi);
@@ -333,6 +338,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },
         [] { return std::make_unique<PlayerNode>(); },
+        [] { return std::make_unique<MetronomeNode>(); },
         [] { return std::make_unique<MusicNode>(); },
         [] { return std::make_unique<TransportNode>(); }
     }

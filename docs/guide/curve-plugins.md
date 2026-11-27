@@ -10,7 +10,7 @@ Tools have no audio, only a window: the Transport, Score Viewer and Music Remote
 
 ### Transport
 
-The preset's tempo, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
+The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
 
 The tempo is the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
 
@@ -83,8 +83,8 @@ Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitche
 
 - **The main button** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. It shows what it does next.
 - **Stop** stops the loop, and plays it again when it's stopped. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
-- **Start:** whether the first recording starts at once (Recording at once), after a bar's count-in at the preset's tempo (After a bar's count-in), or when you start playing (When you start playing).
-- **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo](editor.md).
+- **Start:** whether the first recording starts at once (Recording at once), after a bar's count-in at the preset's tempo and time signature (After a bar's count-in), or when you start playing (When you start playing).
+- **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo and time signature](editor.md).
 - **Loop Volume:** how loud the loop plays.
 - **Older Layers:** how much of what's already there each overdub keeps. Lower values let older layers fade away.
 - **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down.
@@ -102,6 +102,18 @@ Plays backing tracks, or any audio files, from a playlist. It has outputs only, 
 - The menu over the playlist sets what happens when a track ends: Then Stop, Then Next Track, or Repeat Track.
 
 The playlist and the current track are saved with the preset. Set the Player to Vary by Scene to give each [scene](presets.md) its own. Add... opens your Music folder, or the folder chosen in Preferences, in the Files tab.
+
+### Metronome
+
+Clicks on each beat while the transport plays, at the preset's tempo and in its time signature, with the first beat of each bar higher. Like the Player, it has outputs only, so connect it to the Audio Output node to hear it. Connect it to only some outputs, such as those for your in-ear monitors or headphones, to keep the click out of the main mix.
+
+Its window shows the beats of the bar, with the one it's on lit, and has the [tempo and transport](editor.md), so you can start and stop it there.
+
+- **Volume:** how loud the click is.
+- **Clicks:** on every beat While the transport plays, or for the First bar only (count-in) after the transport starts.
+- **Accent the First Beat:** the first beat of each bar clicks higher. Off, every beat clicks the same.
+
+The transport starts from the beginning of bar 1, so the first click is the first beat of a bar. In a small window, the Metronome shows only the beats and the transport.
 
 ## MIDI-learnable controls
 
