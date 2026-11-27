@@ -21,10 +21,10 @@
 /**
     The tempo and transport Curve gives plug-ins, as a host's play head: tempo-synced effects
     follow its tempo, and plug-ins with their own sequencer or loops (e.g. a drum machine) start
-    and stop with its transport. 4/4. The position only advances while playing, from the start of
-    bar 1 each time it starts.
+    and stop with its transport, in its time signature (4/4 unless the preset has another). The
+    position only advances while playing, from the start of bar 1 each time it starts.
 
-    Tempo, playing and tapping are set on the message thread. The graph takes them once at the start
+    Tempo, time signature, playing and tapping are set on the message thread. The graph takes them once at the start
     of each block, so every plug-in in a block sees the same position, and advances the position
     after it (see TransportGraph).
 */
@@ -36,6 +36,53 @@ public:
     // Message thread
     void setTempo (double bpm)          { tempo.store (juce::jlimit (minTempo, maxTempo, bpm)); }
     double getTempo() const             { return tempo.load(); }
+
+    //==============================================================================
+    struct TimeSignature
+    {
+        int numerator = 4, denominator = 4;
+
+        bool operator== (const TimeSignature& other) const  { return numerator == other.numerator && denominator == other.denominator; }
+        bool operator!= (const TimeSignature& other) const  { return ! operator== (other); }
+
+        // A bar's length in quarter notes, as a play head's positions are
+        double getQuarterNotesPerBar() const    { return numerator * 4.0 / denominator; }
+
+        juce::String describe() const           { return juce::String (numerator) + "/" + juce::String (denominator); }
+
+        // From describe()'s form, e.g. "6/8"; 4/4 if it isn't one
+        static TimeSignature parse (const juce::String& text)
+        {
+            const auto n = text.upToFirstOccurrenceOf ("/", false, false).trim().getIntValue();
+            const auto d = text.fromFirstOccurrenceOf ("/", false, false).trim().getIntValue();
+            TimeSignature result { n, d };
+            return result.isValid() ? result : TimeSignature {};
+        }
+
+        bool isValid() const
+        {
+            return numerator >= 1 && numerator <= 32 && (denominator == 2 || denominator == 4 || denominator == 8 || denominator == 16);
+        }
+    };
+
+    /** The ones offered to choose from */
+    static const std::vector<TimeSignature>& getCommonTimeSignatures()
+    {
+        static const std::vector<TimeSignature> common { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 },
+                                                         { 6, 8 }, { 7, 8 }, { 9, 8 }, { 12, 8 } };
+        return common;
+    }
+
+    void setTimeSignature (TimeSignature sig)
+    {
+        if (! sig.isValid())
+            sig = {};
+
+        numerator.store (sig.numerator);
+        denominator.store (sig.denominator);
+    }
+
+    TimeSignature getTimeSignature() const  { return { numerator.load(), denominator.load() }; }
 
     void setPlaying (bool shouldPlay)
     {
@@ -90,6 +137,8 @@ public:
         }
 
         blockTempo.store (tempo.load());
+        blockNumerator.store (numerator.load());
+        blockDenominator.store (denominator.load());
         blockPlaying.store (isPlayingNow);
     }
 
@@ -110,12 +159,16 @@ public:
         const auto ppq = ppqPosition.load();
         const auto samples = samplePosition.load();
 
+        // Bars from where it started, in the time signature it has now
+        const TimeSignature sig { blockNumerator.load(), blockDenominator.load() };
+        const auto barLength = sig.getQuarterNotesPerBar();
+
         info.setBpm (blockTempo.load());
-        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setTimeSignature (juce::AudioPlayHead::TimeSignature { sig.numerator, sig.denominator });
         info.setIsPlaying (blockPlaying.load());
         info.setPpqPosition (ppq);
-        info.setPpqPositionOfLastBarStart (std::floor (ppq / 4.0) * 4.0);
-        info.setBarCount ((int64_t) std::floor (ppq / 4.0));
+        info.setPpqPositionOfLastBarStart (std::floor (ppq / barLength) * barLength);
+        info.setBarCount ((int64_t) std::floor (ppq / barLength));
         info.setTimeInSamples (samples);
 
         if (const auto rate = sampleRate.load(); rate > 0.0)
@@ -126,6 +179,7 @@ public:
 
 private:
     std::atomic<double> tempo { defaultTempo }, blockTempo { defaultTempo };
+    std::atomic<int> numerator { 4 }, denominator { 4 }, blockNumerator { 4 }, blockDenominator { 4 };
     std::atomic<bool> playing { false }, restartRequested { false }, blockPlaying { false };
     std::atomic<double> ppqPosition { 0.0 }, sampleRate { 0.0 };
     std::atomic<int64_t> samplePosition { 0 };

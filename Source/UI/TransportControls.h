@@ -185,8 +185,9 @@ private:
 };
 
 //==============================================================================
-/*  Start/Stop, the tempo, and Tap, for the plug-ins that follow the host's tempo and transport.
-    In MIDI Learn, clicking one picks it as the target instead, as the bypass button does.
+/*  Start/Stop, the tempo, the time signature, and Tap, for the plug-ins that follow the host's
+    tempo and transport. In MIDI Learn, clicking one picks it as the target instead, as the bypass
+    button does (but for the time signature, which isn't one).
 */
 class TransportStrip final : public Component,
                                                private Timer
@@ -221,6 +222,10 @@ public:
         tempoLabel.onLearnClick = [this] { return learn (MidiMappingTarget::Kind::tempo); };
         addAndMakeVisible (tempoLabel);
 
+        signatureButton.setTooltip ("Time signature (for host-synced plug-ins, the Looper and the Metronome)");
+        signatureButton.onClick = [this] { showSignatureMenu(); };
+        addAndMakeVisible (signatureButton);
+
         tapButton.setButtonText ("Tap");
         tapButton.setTooltip ("Tap tempo");
         tapButton.onClick = [this]
@@ -243,6 +248,8 @@ public:
         r.removeFromLeft (6);
         tapButton.setBounds (r.removeFromRight (44));
         r.removeFromRight (6);
+        signatureButton.setBounds (r.removeFromRight (signatureWidth));
+        r.removeFromRight (6);
         tempoLabel.setBounds (r);
     }
 
@@ -261,6 +268,8 @@ public:
             }
         }
     }
+
+    static constexpr int signatureWidth = 40;
 
 private:
     struct PlayButton final : public Button
@@ -319,6 +328,21 @@ private:
 
     HostTransport& transport()  { return graph.getTransport(); }
 
+    void showSignatureMenu()
+    {
+        PopupMenu menu;
+        const auto current = transport().getTimeSignature();
+
+        for (const auto& sig : HostTransport::getCommonTimeSignatures())
+            menu.addItem (sig.describe(), true, sig == current, [this, sig]
+            {
+                graph.setTimeSignature (sig);
+                refresh();
+            });
+
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (signatureButton));
+    }
+
     bool learn (MidiMappingTarget::Kind kind)
     {
         auto* engine = getEngine();
@@ -340,6 +364,9 @@ private:
         if (! tempoLabel.isBeingEdited() && tempoLabel.getText() != text)
             tempoLabel.setText (text, dontSendNotification);
 
+        if (const auto sig = transport().getTimeSignature().describe(); signatureButton.getButtonText() != sig)
+            signatureButton.setButtonText (sig);
+
         if (const bool playing = transport().isPlaying(); playing != shownPlaying)
         {
             shownPlaying = playing;
@@ -359,7 +386,7 @@ private:
     std::function<MidiControlEngine*()> getEngine;
     PlayButton playButton;
     TempoLabel tempoLabel;
-    TextButton tapButton;
+    TextButton signatureButton, tapButton;
 };
 
 } // namespace CurveControls

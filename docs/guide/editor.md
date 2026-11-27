@@ -53,9 +53,10 @@ Across the top of the editor are:
 The tempo and transport controls in the editor's top bar set the tempo that tempo-synced plug-ins follow, such as delays, and start and stop the transport for plug-ins that play along with the host, such as drum machines.
 
 - To set the tempo, click it and type a value, or click Tap in time at least twice.
+- To set the time signature, click it, beside the tempo, and choose one. It's 4/4 unless you choose another.
 - Click the play button to start the transport from the beginning of bar 1, and click it again to stop it.
 
-The tempo is saved with the preset, and in [scenes](presets.md) each scene has its own. The time signature is 4/4. The transport isn't saved, and is stopped when Curve starts.
+The tempo and time signature are saved with the preset, and in [scenes](presets.md) each scene has its own. Plug-ins that follow the host's bars use the time signature, and the Looper and the Metronome count their beats in it. The transport isn't saved, and is stopped when Curve starts.
 
 ## Open a plug-in's window
 

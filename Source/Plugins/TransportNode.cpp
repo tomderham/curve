@@ -150,7 +150,7 @@ public:
     }
 
 private:
-    static constexpr int padding = 12, transportWidth = 220, levelWidth = 12;
+    static constexpr int padding = 12, transportWidth = 220 + CurveControls::TransportStrip::signatureWidth + 6, levelWidth = 12;
     static constexpr int oneRowWidth = 2 * padding + transportWidth + 16
                                      + 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth + 70
                                      + 12 + levelWidth;

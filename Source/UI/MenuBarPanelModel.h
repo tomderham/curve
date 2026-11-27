@@ -145,6 +145,7 @@ public:
         if (graph != nullptr)
         {
             state.tempo = graph->getTransport().getTempo();
+            state.timeSignature = graph->getTransport().getTimeSignature().describe();
             state.isTransportPlaying = graph->getTransport().isPlaying();
         }
 
@@ -162,6 +163,13 @@ public:
     {
         if (auto* graph = getGraph())
             graph->getTransport().setTempo (bpm);
+    }
+
+    // Part of the preset, as the editor's menu sets it
+    void setTimeSignature (const juce::String& sig) override
+    {
+        if (auto* graph = getGraph())
+            graph->setTimeSignature (HostTransport::TimeSignature::parse (sig));
     }
 
     void tapTempo() override

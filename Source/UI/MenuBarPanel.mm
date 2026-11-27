@@ -14,6 +14,7 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "MenuBarPanel.h"
 #include "PresetSlots.h"
+#include "../Plugins/HostTransport.h"
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h> // kVK_ key codes
@@ -1113,6 +1114,7 @@ private:
     NSButton* muteButton = nil;
     NSTextField* tempoField = nil;
     NSButton* playButton = nil;
+    NSPopUpButton* signaturePopUp = nil;
     // Meter plug-ins' levels: a bar in the row, and the rest under it if it's opened up
     struct PluginMeter { juce::uint32 id; CurvePanelMeter* bar; CurvePanelMeterDetail* detail; };
     std::vector<PluginMeter> pluginMeters;
@@ -1310,6 +1312,7 @@ private:
         volumeSlider = nil;
         tempoField = nil;
         playButton = nil;
+        signaturePopUp = nil;
         pluginMeters.clear();
         volumeLabel = nil;
         muteButton = nil;
@@ -2138,8 +2141,26 @@ private:
         [tap setControlSize: NSControlSizeSmall];
         [tap setToolTip: @"Tap tempo"];
 
+        auto* chosen = makeAction ([this] (id sender)
+        {
+            source.setTimeSignature (juce::String::fromUTF8 ([[(NSPopUpButton*) sender titleOfSelectedItem] UTF8String]));
+            updateTempo (source.getState());
+        });
+
+        signaturePopUp = [[[NSPopUpButton alloc] initWithFrame: NSZeroRect pullsDown: NO] autorelease];
+        [signaturePopUp setControlSize: NSControlSizeSmall];
+        [signaturePopUp setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightRegular]];
+
+        for (const auto& sig : HostTransport::getCommonTimeSignatures())
+            [signaturePopUp addItemWithTitle: toNS (sig.describe())];
+
+        [signaturePopUp setTarget: chosen];
+        [signaturePopUp setAction: @selector (perform:)];
+        [signaturePopUp setToolTip: @"Time signature (for host-synced plug-ins, the Looper and the Metronome)"];
+
         NSStackView* row = makeRow (@[ makeSectionHeader (@"Tempo"), makeSpacer(), playButton, tempoField,
-                                       makeLabel (@"BPM", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]), tap ]);
+                                       makeLabel (@"BPM", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]),
+                                       signaturePopUp, tap ]);
         [row setSpacing: 6];
         updateTempo (state);
         return row;
@@ -2155,6 +2176,15 @@ private:
         {
             const auto whole = std::abs (state.tempo - std::round (state.tempo)) < 0.05;
             [tempoField setStringValue: toNS (juce::String (state.tempo, whole ? 0 : 1))];
+        }
+
+        if (signaturePopUp != nil)
+        {
+            // One that isn't offered, e.g. from a preset edited by hand, is shown as it is
+            if ([signaturePopUp itemWithTitle: toNS (state.timeSignature)] == nil)
+                [signaturePopUp addItemWithTitle: toNS (state.timeSignature)];
+
+            [signaturePopUp selectItemWithTitle: toNS (state.timeSignature)];
         }
 
         const bool playing = state.isTransportPlaying;

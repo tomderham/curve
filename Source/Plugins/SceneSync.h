@@ -32,6 +32,7 @@ inline constexpr const char* groupAttribute = "sceneGroup";
 inline constexpr const char* varyAttribute  = "varyByScene";
 inline constexpr const char* mutedAttribute = "muted";
 inline constexpr const char* tempoAttribute = "tempo";
+inline constexpr const char* timeSignatureAttribute = "timeSignature"; // e.g. "3/4"; none is 4/4
 inline constexpr const char* windowsLockedAttribute = "pluginWindowsLocked"; // its plug-in windows locked in place
 
 /** Removes what a plug-in's description records about when it was read, which is new each
@@ -106,7 +107,7 @@ inline bool isNeverBypassed (const juce::XmlElement& node)
     return false;
 }
 
-/** The part of a scene's graph that every scene of its group has: without its tempo, its bypass and mute flags,
+/** The part of a scene's graph that every scene of its group has: without its tempo and time signature, its bypass and mute flags,
     the state of nodes that vary by scene, or the Audio Input and Output nodes' channel layout.
     Connections, including those to those nodes, are shared.
 */
@@ -115,6 +116,7 @@ inline std::unique_ptr<juce::XmlElement> getSharedPart (const juce::XmlElement& 
     auto shared = std::make_unique<juce::XmlElement> (graph);
     shared->removeAttribute (groupAttribute);
     shared->removeAttribute (tempoAttribute);
+    shared->removeAttribute (timeSignatureAttribute);
     shared->removeAttribute (windowsLockedAttribute);
 
     for (auto* node : shared->getChildWithTagNameIterator ("FILTER"))
@@ -201,8 +203,9 @@ inline std::unique_ptr<juce::XmlElement> createOtherScene (const juce::XmlElemen
 
     auto result = std::make_unique<juce::XmlElement> (saved);
 
-    // Its own tempo, and its own lock on its plug-in windows, as it has its own window layout
-    for (const auto* attribute : { tempoAttribute, windowsLockedAttribute })
+    // Its own tempo and time signature, and its own lock on its plug-in windows, as it has its own
+    // window layout
+    for (const auto* attribute : { tempoAttribute, timeSignatureAttribute, windowsLockedAttribute })
     {
         if (other.hasAttribute (attribute))
             result->setAttribute (attribute, other.getStringAttribute (attribute));

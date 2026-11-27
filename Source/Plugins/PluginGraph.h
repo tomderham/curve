@@ -355,6 +355,7 @@ public:
     // Changing the tempo marks the preset as changed; starting and stopping doesn't.
     HostTransport& getTransport()                { return graph.transport; }
     void setTempo (double bpm);
+    void setTimeSignature (HostTransport::TimeSignature);
     void tapTempo();
     void setTransportPlaying (bool);
 

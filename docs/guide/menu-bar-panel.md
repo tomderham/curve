@@ -32,7 +32,7 @@ Click Bypass Effects to bypass all the effects in the preset at once, to compare
 
 ## Tempo
 
-Off by default. Turn it on in the Menu Bar tab of Preferences. It shows the preset's tempo, which you can click to type, with Tap and Play/Stop for the transport. See [Tempo and transport](editor.md).
+Off by default. Turn it on in the Menu Bar tab of Preferences. It shows the preset's tempo, which you can click to type, the time signature, Tap, and Play/Stop for the transport. See [Tempo and transport](editor.md).
 
 ## Output
 

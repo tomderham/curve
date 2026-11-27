@@ -433,6 +433,20 @@ static void testTempoIsEachScenes()
     CHECK (! hasSharedChangesForTest (describeChanges (*fast, *slow)));
 }
 
+// The time signature is each scene's own too, and none is 4/4
+static void testTimeSignatureIsEachScenes()
+{
+    auto waltz = parse (R"(<FILTERGRAPH sceneGroup="g" timeSignature="3/4"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto jig = parse (R"(<FILTERGRAPH sceneGroup="g" timeSignature="6/8"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto none = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+
+    CHECK (shareGraph (*waltz, *jig));
+    CHECK (shareGraph (*waltz, *none));
+    CHECK (createOtherScene (*waltz, *jig)->getStringAttribute ("timeSignature") == "6/8");
+    CHECK (! createOtherScene (*waltz, *none)->hasAttribute ("timeSignature"));
+    CHECK (! hasSharedChangesForTest (describeChanges (*waltz, *jig)));
+}
+
 // The same structure, whatever the plug-ins' state, but not with a node, connection or layout changed
 static void testShareStructureIgnoresState()
 {
@@ -501,6 +515,7 @@ int main()
     testChangedStateIsNamedByUID();
     testOpenWithPresetIsEachScenes();
     testTempoIsEachScenes();
+    testTimeSignatureIsEachScenes();
     testShareStructureIgnoresState();
     testPluginVersionIsIgnored();
 

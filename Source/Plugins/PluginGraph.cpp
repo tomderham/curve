@@ -1249,6 +1249,7 @@ void PluginGraph::newDocument()
     clear();
     setFile ({});
     graph.transport.setTempo (HostTransport::defaultTempo);
+    graph.transport.setTimeSignature ({});
 
     graph.removeChangeListener (this);
 
@@ -1817,6 +1818,10 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates) const
     auto xml = std::make_unique<XmlElement> ("FILTERGRAPH");
     xml->setAttribute (Curve::Scenes::tempoAttribute, graph.transport.getTempo());
 
+    // Only another than 4/4, so presets that don't have one are as they were
+    if (const auto sig = graph.transport.getTimeSignature(); sig != HostTransport::TimeSignature {})
+        xml->setAttribute (Curve::Scenes::timeSignatureAttribute, sig.describe());
+
     if (PluginWindow::arePositionsLocked())
         xml->setAttribute (Curve::Scenes::windowsLockedAttribute, true);
 
@@ -1871,6 +1876,7 @@ void PluginGraph::restoreFromXml (const XmlElement& xml, bool restorePluginWindo
     sceneGroup = xml.getStringAttribute (Curve::Scenes::groupAttribute);
     loadedXml = std::make_unique<XmlElement> (xml);
     graph.transport.setTempo (xml.getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo));
+    graph.transport.setTimeSignature (HostTransport::TimeSignature::parse (xml.getStringAttribute (Curve::Scenes::timeSignatureAttribute, "4/4")));
 
     // Before its windows open, so they open locked. Presets from before had none, and load unlocked
     applyWindowLock (xml.getBoolAttribute (Curve::Scenes::windowsLockedAttribute));
@@ -2059,6 +2065,15 @@ void PluginGraph::setTempo (double bpm)
 
     if (! approximatelyEqual (previous, graph.transport.getTempo()))
         changed();
+}
+
+void PluginGraph::setTimeSignature (HostTransport::TimeSignature sig)
+{
+    if (sig == graph.transport.getTimeSignature())
+        return;
+
+    graph.transport.setTimeSignature (sig);
+    changed();
 }
 
 void PluginGraph::tapTempo()
@@ -2345,6 +2360,7 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
     }
 
     graph.transport.setTempo (scene.getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo));
+    graph.transport.setTimeSignature (HostTransport::TimeSignature::parse (scene.getStringAttribute (Curve::Scenes::timeSignatureAttribute, "4/4")));
     applyWindowLock (scene.getBoolAttribute (Curve::Scenes::windowsLockedAttribute));
 
     // Another preset is loaded, for anything planned for the previous one, e.g. a save

@@ -1929,7 +1929,7 @@ void GraphEditorPanel::resized()
 
     // The tempo and transport, then the output, as the Transport tool's window has them: the
     // output at the right, in whatever room there is beside the menu, lock and transport
-    constexpr int transportWidth = 170, gap = 16;
+    constexpr int transportWidth = 170 + CurveControls::TransportStrip::signatureWidth + 6, gap = 16;
     const auto outputRight = getWidth() - 10;
     const auto outputWidth = jmin (3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth,
                                    outputRight - transportWidth - gap - 80);

@@ -72,6 +72,7 @@ namespace MenuBarPanelState
 
         // The preset's tempo and transport (see HostTransport)
         double tempo = 120.0;
+        juce::String timeSignature = "4/4";
         bool isTransportPlaying = false;
 
         int numPluginWindows = 0;          // Open, shown or hidden
@@ -137,6 +138,7 @@ namespace MenuBarPanelState
 
         virtual void setTempo (double bpm) = 0;
         virtual void tapTempo() = 0;
+        virtual void setTimeSignature (const juce::String&) = 0; // e.g. "3/4"
         virtual void setTransportPlaying (bool) = 0;
         virtual void setWindowKeptOnTop (juce::uint32 nodeID, bool) = 0;
         virtual void setWindowCropEditing (juce::uint32 nodeID, bool) = 0;

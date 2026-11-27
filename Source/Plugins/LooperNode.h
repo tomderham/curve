@@ -66,7 +66,13 @@ public:
     /** The preset's tempo, as it was last block. */
     double getTempo() const noexcept                { return tempo.load (std::memory_order_relaxed); }
 
-    /** In a count-in, the beat it's on, 1 to 4. */
+    /** The preset's time signature, as it was last block, e.g. "3/4". */
+    juce::String getTimeSignature() const
+    {
+        return juce::String (beatsPerBar.load (std::memory_order_relaxed)) + "/" + juce::String (beatUnit.load (std::memory_order_relaxed));
+    }
+
+    /** In a count-in, the beat it's on, from 1 to the bar's beats. */
     int getCountInBeat() const noexcept             { return countInBeat.load (std::memory_order_relaxed); }
 
     /** Bars of the preset's tempo, when syncing; 0 if not. */
@@ -168,6 +174,7 @@ private:
     std::atomic<int> pendingRequest { none };
     std::atomic<int> pressedLoop { 0 }, pressedStop { 0 }, pressedUndo { 0 }, pressedClear { 0 };
     std::atomic<double> tempo { 120.0 };
+    std::atomic<int> beatsPerBar { 4 }, beatUnit { 4 };
     std::atomic<bool> fadingOut { false };
 
     std::atomic<bool> syncToTempo { false }, fadeOnStop { false };
@@ -177,7 +184,7 @@ private:
     double readPosition = 0.0;              // Where it plays, between samples at half speed
     float fadeGain = 1.0f, fadeStep = 0.0f; // Stopping: down to nothing, then it stops
     float fadeInStep = 0.0f;                // Starting: up from nothing, so it doesn't click
-    int countInLength = 0, countInDone = 0;
+    int countInLength = 0, countInDone = 0, countInBeats = 4;
 
     juce::LinearSmoothedValue<float> level { 1.0f };
     double currentSampleRate = 48000.0;

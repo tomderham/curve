@@ -13,6 +13,7 @@
 */
 
 #include "LooperNode.h"
+#include "ClickSound.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 
@@ -406,7 +407,10 @@ private:
     {
         const auto s = looper.getState();
         const auto rate = looper.getLooperSampleRate();
-        const auto tempo = juce::String (juce::roundToInt (looper.getTempo())) + " BPM";
+        auto tempo = juce::String (juce::roundToInt (looper.getTempo())) + " BPM";
+
+        if (looper.getTimeSignature() != "4/4")
+            tempo << ", " << looper.getTimeSignature();
 
         if (s == State::empty || s == State::waiting || s == State::countIn)
         {
@@ -793,6 +797,7 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
 
                     case Start::countIn:
                         countInLength = juce::jmax (1, (int) samplesPerBar);
+                        countInBeats = juce::jlimit (1, 32, beatsPerBar.load (std::memory_order_relaxed));
                         countInDone = 0;
                         countInBeat = 1;
                         hasUndo = false;
@@ -1054,28 +1059,20 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
     return num;
 }
 
-// A bar of clicks, the first of it higher, as a metronome's
+// A bar of clicks, the first of it higher, as a metronome's: a click a beat of the time signature
 void LooperNode::addClicks (juce::AudioBuffer<float>& buffer, int start, int num)
 {
-    const auto beatLength = (double) countInLength / 4.0;
-    const auto clickLength = 0.05 * currentSampleRate;
+    const auto beatLength = (double) countInLength / countInBeats;
     int beat = 0;
 
     for (int i = 0; i < num; ++i)
     {
         const auto t = (double) (countInDone + i);
-        beat = juce::jlimit (0, 3, (int) (t / beatLength));
-        const auto within = t - beat * beatLength;
+        beat = juce::jlimit (0, countInBeats - 1, (int) (t / beatLength));
 
-        if (within < clickLength)
-        {
-            const auto frequency = beat == 0 ? 1760.0 : 1320.0;
-            const auto sample = (float) (0.35 * std::exp (-within / (0.01 * currentSampleRate))
-                                          * std::sin (juce::MathConstants<double>::twoPi * frequency * within / currentSampleRate));
-
+        if (const auto sample = Curve::Click::sample (t - beat * beatLength, currentSampleRate, beat == 0); sample != 0.0f)
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
                 buffer.getWritePointer (ch)[start + i] += sample;
-        }
     }
 
     if (num > 0)
@@ -1086,16 +1083,26 @@ void LooperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // A bar at the preset's tempo, in 4/4
+    // A bar at the preset's tempo, in its time signature
     double bpm = 120.0;
+    juce::AudioPlayHead::TimeSignature sig;
 
     if (auto* head = getPlayHead())
+    {
         if (const auto pos = head->getPosition())
+        {
             if (const auto b = pos->getBpm(); b.hasValue() && *b > 0.0)
                 bpm = *b;
 
+            if (const auto t = pos->getTimeSignature(); t.hasValue() && t->numerator > 0 && t->denominator > 0)
+                sig = *t;
+        }
+    }
+
     tempo.store (bpm, std::memory_order_relaxed);
-    const auto samplesPerBar = currentSampleRate * 60.0 / bpm * 4.0;
+    beatsPerBar.store (sig.numerator, std::memory_order_relaxed);
+    beatUnit.store (sig.denominator, std::memory_order_relaxed);
+    const auto samplesPerBar = currentSampleRate * 60.0 / bpm * (sig.numerator * 4.0 / sig.denominator);
 
     handleRequest ((Request) pendingRequest.exchange (none, std::memory_order_acq_rel), samplesPerBar);
     level.setTargetValue (levelParam->get());
