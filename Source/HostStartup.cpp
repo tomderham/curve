@@ -928,18 +928,26 @@ public:
   }
 
   void shutdown() override {
-    // Scanner subprocesses exit early without initializing appProperties
-    if (appProperties != nullptr) {
-      appProperties->getUserSettings()->setValue("lastShutdownClean", true);
-      appProperties->getUserSettings()->saveIfNeeded();
-    }
-
     trayIcon = nullptr;
     VolumeKeyManager::stop();
     idleReleaseController = nullptr;
     resilienceManager = nullptr;
     githubUpdater = nullptr;
     mainWindow = nullptr;
+
+    // Only once the plug-ins and the audio are gone, so a crash while they're torn down, or while a
+    // plug-in saves its state as Curve quits, isn't taken for a clean shutdown next time. Scanner
+    // subprocesses exit early without initializing appProperties
+    if (appProperties != nullptr) {
+      // Quit while asking about changes kept from before: they're kept, and asked about again next
+      // time for the reason they were, not as if Curve had crashed
+      if (SessionRecovery::wasLeftUnanswered())
+        SessionRecovery::setAsking(false);
+
+      appProperties->getUserSettings()->setValue("lastShutdownClean", true);
+      appProperties->getUserSettings()->saveIfNeeded();
+    }
+
     appProperties = nullptr;
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     customLookAndFeel = nullptr;
@@ -948,11 +956,6 @@ public:
   void suspended() override {}
 
   void systemRequestedQuit() override {
-    if (appProperties != nullptr) {
-      appProperties->getUserSettings()->setValue("lastShutdownClean", true);
-      appProperties->getUserSettings()->saveIfNeeded();
-    }
-
     if (mainWindow != nullptr)
       mainWindow->tryToQuitApplication();
     else
@@ -982,7 +985,7 @@ public:
     // scenes planned for the loaded preset. Load once it's closed, unless a later switch
     // has replaced this one.
     const auto request = ++defaultPresetRequest;
-    if (juce::Component::getNumCurrentlyModalComponents() > 0) {
+    if (isPresetLoadBlocked()) {
       waitToLoadDefaultPreset(deviceName, request);
       return;
     }
@@ -1018,12 +1021,18 @@ public:
                ", the default preset for " + deviceName + ".");
   }
 
+  // A dialog or menu is open, or the native prompt about unsaved changes kept from before, which
+  // JUCE doesn't count as modal: a preset loaded under it would be replaced by what it restores
+  static bool isPresetLoadBlocked() {
+    return juce::Component::getNumCurrentlyModalComponents() > 0 || SessionRecovery::isAsking();
+  }
+
   void waitToLoadDefaultPreset(const juce::String &deviceName, juce::uint32 request) {
     juce::Timer::callAfterDelay(300, [this, deviceName, request] {
       if (request != defaultPresetRequest)
         return; // a later switch replaced it
 
-      if (juce::Component::getNumCurrentlyModalComponents() > 0) {
+      if (isPresetLoadBlocked()) {
         waitToLoadDefaultPreset(deviceName, request);
         return;
       }

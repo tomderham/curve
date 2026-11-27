@@ -51,6 +51,10 @@ public:
     static bool isSaveForCrashesEnabled()  { return getSetting (saveForCrashesKey, false); }
     static bool wasLeftUnanswered()        { return getSetting (askingKey, false); }
 
+    /** While the prompt about changes kept from before is open (or, before it's decided, left open
+        last time). Presets aren't loaded meanwhile, as the answer may replace what they'd load */
+    static bool isAsking()                 { return wasLeftUnanswered(); }
+
     static void setKeepOnQuitEnabled (bool shouldKeep)    { setSetting (keepOnQuitKey, shouldKeep); }
     static void setSaveForCrashesEnabled (bool shouldSave) { setSetting (saveForCrashesKey, shouldSave); }
     static void setAsking (bool isAsking)                  { setSetting (askingKey, isAsking); }
@@ -181,6 +185,7 @@ private:
 
     juce::WeakReference<PluginGraph> watched;
     juce::uint32 lastGeneration = 0, lastSaveGeneration = 0;
+    juce::File keptFor; // The preset file the graph had when it was last kept or found as saved
     bool hasStarted = false, mayHaveChanged = false;
     int secondsToSnapshot = snapshotIntervalSeconds;
 
@@ -212,6 +217,7 @@ private:
         g->addChangeListener (this);
         lastGeneration = g->getGraphGeneration();
         lastSaveGeneration = g->getSaveGeneration();
+        keptFor = g->getFile();
         mayHaveChanged = g->hasChangedSinceSaved();
         secondsToSnapshot = snapshotIntervalSeconds;
         startTimer (1000);
@@ -237,6 +243,7 @@ private:
 
         lastGeneration = g->getGraphGeneration();
         lastSaveGeneration = g->getSaveGeneration();
+        keptFor = g->getFile();
         mayHaveChanged = false;
         g->takePluginStateTouched();
         discard();
@@ -271,6 +278,11 @@ private:
         if (g == nullptr)
             return;
 
+        // Renamed or moved to the Trash in Save Preset since it was kept, which neither changes the
+        // graph nor saves it: kept again, so what's kept doesn't name a preset that's gone
+        if (g->getFile() != keptFor)
+            mayHaveChanged = true;
+
         // Only asking the plug-ins for their states when something may have changed since last time
         const bool touched = g->takePluginStateTouched();
 
@@ -289,6 +301,7 @@ private:
             return false;
 
         auto current = g->createXml();
+        keptFor = g->getFile();
 
         if (! g->differsFromSaved (*current))
         {

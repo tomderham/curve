@@ -548,13 +548,13 @@ void PluginGraph::setBypassingAll (bool shouldBypass)
 
     setChangedFlag (wasChanged);
 
+    // Not if a preset has loaded meanwhile: that load listens again itself, after its own change
+    // messages, which listening now would take for edits
     MessageManager::callAsync ([weakSelf = WeakReference<PluginGraph> (this), wasChanged, generation = restoreGeneration]
     {
-        if (auto* self = weakSelf.get())
+        if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
-            if (self->restoreGeneration == generation)
-                self->setChangedFlag (wasChanged);
-
+            self->setChangedFlag (wasChanged);
             self->graph.addChangeListener (self);
         }
     });

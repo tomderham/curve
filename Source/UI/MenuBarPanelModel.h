@@ -185,6 +185,8 @@ public:
             return reading;
 
         auto* graph = getGraph();
+        pruneMeasured (graph);
+
         auto node = graph != nullptr ? graph->graph.getNodeForId (NodeID { id }) : nullptr;
         auto* meter = node != nullptr ? dynamic_cast<MeterNode*> (node->getProcessor()) : nullptr;
 
@@ -228,6 +230,19 @@ public:
             reading.over[1] = reading.over[0];
         }
 
+        // A plug-in upstream can put out NaN or infinity, which would then read as nothing, or as
+        // the other channel, or break the panel's number formatting: shown as silence or as over
+        const auto level = [] (float& v) { if (! std::isfinite (v)) v = std::isnan (v) ? 0.0f : 1000.0f; };
+        const auto lufs = [] (float& v) { if (! std::isfinite (v)) v = -200.0f; };
+
+        for (int ch = 0; ch < 2; ++ch)
+            for (auto* v : { &reading.peak[ch], &reading.truePeak[ch], &reading.rms[ch], &reading.vu[ch] })
+                level (*v);
+
+        for (auto* v : { &reading.momentary, &reading.shortTerm, &reading.integrated })
+            lufs (*v);
+
+        reading.correlation = std::isfinite (reading.correlation) ? juce::jlimit (-1.0f, 1.0f, reading.correlation) : 0.0f;
         return reading;
     }
     void saveAsPreset() override                       { mainWindow.saveAsPreset(); }
@@ -291,6 +306,22 @@ public:
     }
 
     void setMetering (bool shouldMeter) override    { OutputMeter::setEnabled (shouldMeter); }
+
+    // Meters no longer in the graph, deleted or left behind by a preset switch, which holding on to
+    // would keep alive until the panel closes
+    void pruneMeasured (PluginGraph* graph)
+    {
+        measured.erase (std::remove_if (measured.begin(), measured.end(), [graph] (const auto& node)
+        {
+            if (graph != nullptr && graph->graph.getNodeForId (node->nodeID) == node.get())
+                return false;
+
+            if (auto* meter = dynamic_cast<MeterNode*> (node->getProcessor()))
+                meter->removeMeasurer();
+
+            return true;
+        }), measured.end());
+    }
 
     void setPluginMetering (bool shouldMeter) override
     {

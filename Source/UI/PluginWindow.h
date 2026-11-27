@@ -408,7 +408,7 @@ public:
         if (auto* settings = getAppProperties().getUserSettings())
             return settings->getBoolValue (backdropSetting, true);
 
-        return false;
+        return true;
     }
 
     static void setBackdropShownWhenLocked (bool shouldShow)

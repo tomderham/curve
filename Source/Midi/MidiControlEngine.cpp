@@ -17,6 +17,7 @@
 #include "../UI/IdleReleaseController.h"
 #include "../UI/OutputMonitor.h"
 #include "../UI/PresetSlots.h"
+#include "../UI/SessionRecovery.h"
 
 static constexpr const char* globalMappingsKey = "midiPresetMappings";
 static constexpr const char* programChangeSelectsPresetKey = "midiProgramChangeSelectsPreset";
@@ -557,31 +558,29 @@ void MidiControlEngine::stepPreset (int delta)
     const auto index = current < 0 ? (delta > 0 ? 0 : files.size() - 1)
                                     : (current + delta + files.size()) % files.size();
 
-    loadPresetAt (index);
+    loadPreset (files[index]);
 }
 
 // As assigned in Preferences > MIDI, the rest following the presets' order (see PresetSlots)
 void MidiControlEngine::loadPresetForProgram (int program)
 {
     const auto file = PresetSlots::findPreset (PresetSlots::Kind::program, program, PluginGraph::getPresetFiles());
-    const auto index = PluginGraph::getPresetFiles().indexOf (file);
 
-    if (index >= 0)
-        loadPresetAt (index);
+    if (file != File())
+        loadPreset (file);
 }
 
-void MidiControlEngine::loadPresetAt (int index)
+void MidiControlEngine::loadPreset (const File& file)
 {
     // Not under an open dialog, such as Save Preset, which may be about to save the loaded preset
-    // or its scenes, or Audio Settings
-    if (Component::getNumCurrentlyModalComponents() > 0)
+    // or its scenes, or Audio Settings, nor under the prompt about unsaved changes kept from before,
+    // which JUCE doesn't count as modal, and whose answer would replace what this loads
+    if (Component::getNumCurrentlyModalComponents() > 0 || SessionRecovery::isAsking())
         return;
 
-    const auto files = PluginGraph::getPresetFiles();
-
-    if (isPositiveAndBelow (index, files.size()) && onLoadPreset != nullptr)
+    if (file.existsAsFile() && onLoadPreset != nullptr)
     {
-        onLoadPreset (files[index]);
+        onLoadPreset (file);
         presetLoaded = true;
     }
 }

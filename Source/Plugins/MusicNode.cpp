@@ -20,6 +20,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <thread>
 
 extern char** environ;
 
@@ -693,7 +694,21 @@ MusicNode::~MusicNode()
 {
     *alive = false;
     cancelPendingUpdate();
-    worker = nullptr;
+
+    // A script stops within a few milliseconds of being told to, but a download can take seconds
+    // to give up, which would hold up the message thread, e.g. switching presets. The worker is
+    // then left to finish on a thread of its own: what it was doing is no longer wanted, and its
+    // results only reach this node while it's alive
+    if (worker != nullptr)
+    {
+        worker->signalThreadShouldExit();
+        worker->notify();
+
+        if (! worker->waitForThreadToExit (200))
+            std::thread ([finishing = worker.release()] { delete finishing; }).detach();
+
+        worker = nullptr;
+    }
 
     for (auto* p : { playPauseParam, nextParam, previousParam })
         p->removeListener (this);
@@ -904,7 +919,7 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
         n.duration = lines[4].getIntValue() / 10.0;
         n.position = lines[5].getIntValue() / 10.0;
         n.trackID = lines[6];
-        n.artworkURL = lines[7];
+        n.artworkURL = lines.size() > 7 ? lines[7] : juce::String();
         return n;
     };
 
@@ -970,10 +985,28 @@ close access f
 return "ok"
 )";
 
-            run (script, [this, file, setArtwork] (const juce::String& result)
+            // Read and deleted on the worker's thread, so the file isn't left behind if this node
+            // goes before the script finishes
+            auto weak = std::weak_ptr<bool> (alive);
+
+            getWorker().add ([script, file]
             {
-                setArtwork (result == "ok" ? juce::ImageFileFormat::loadFrom (file) : juce::Image());
+                juce::MemoryBlock data;
+
+                if (Worker::runScript (script) == "ok")
+                    file.loadFileAsData (data);
+
                 file.deleteFile();
+                return data.toBase64Encoding();
+            },
+            [weak, setArtwork, this] (const juce::String& encoded)
+            {
+                if (auto isAlive = weak.lock(); isAlive == nullptr || ! *isAlive)
+                    return;
+
+                juce::MemoryBlock data;
+                data.fromBase64Encoding (encoded);
+                setArtwork (data.isEmpty() ? juce::Image() : juce::ImageFileFormat::loadFrom (data.getData(), data.getSize()));
                 sendChangeMessage();
             });
         }

@@ -142,7 +142,7 @@ private:
     void applyMapping (const MidiMapping&, int controlValue);
     bool isSkippedWhileMuted (const Table&, const MidiMapping&) const;
     void stepPreset (int delta);
-    void loadPresetAt (int index);
+    void loadPreset (const juce::File& file);
     void loadPresetForProgram (int program);
     void parameterTouched (AudioProcessorGraph::NodeID, int paramIndex);
     String describeTarget (const MidiMappingTarget&) const;

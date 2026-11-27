@@ -25,7 +25,9 @@ juce::PropertiesFile* getUserSettings();
 
 static NSString* toNS (const juce::String& s)
 {
-    return [NSString stringWithUTF8String: s.toRawUTF8()];
+    // Never nil, which AppKit's labels and menus would throw on
+    NSString* text = [NSString stringWithUTF8String: s.toRawUTF8()];
+    return text != nil ? text : @"";
 }
 
 static NSColor* toNS (juce::Colour c)
@@ -59,6 +61,7 @@ static NSColor* toNS (juce::Colour c)
 @public
     std::function<bool (NSEvent*)> onKey;
     std::function<void()> onEscape;
+    std::function<void()> onAppearanceChange;
 }
 @end
 
@@ -77,6 +80,15 @@ static NSColor* toNS (juce::Colour c)
 {
     if (onEscape)
         onEscape();
+}
+
+// e.g. macOS switching between light and dark while the panel is open
+- (void) viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+
+    if (onAppearanceChange)
+        onAppearanceChange();
 }
 @end
 
@@ -909,6 +921,14 @@ struct MenuBarPanel::Impl : private juce::Timer
             root = [[[CurvePanelView alloc] initWithFrame: NSMakeRect (0, 0, panelWidth, 100)] autorelease];
             root->onKey = [this] (NSEvent* e) { return handleKey (e); };
             root->onEscape = [this] { close(); };
+
+            // A solid background's colour is resolved for one appearance when it's set, so it's set
+            // again for the new one. After the change, rather than while AppKit is making it
+            root->onAppearanceChange = [this]
+            {
+                if (MenuBarPanel::getBackground() == MenuBarPanel::Background::solid)
+                    callAsyncWhileAlive ([this] { if (isOpen()) rebuild(); });
+            };
             [controller setView: root];
 
             popover = [[NSPopover alloc] init];
@@ -1190,10 +1210,16 @@ private:
     }
 
     //==============================================================================
+    // Each acts only while the panel is alive: a menu or button can outlive it, e.g. a menu still
+    // open as Curve quits, and the functions refer to it
     CurvePanelAction* makeAction (std::function<void (id)> f)
     {
         auto* action = [[[CurvePanelAction alloc] init] autorelease];
-        action->function = std::move (f);
+        action->function = [weak = std::weak_ptr<bool> (alive), f = std::move (f)] (id sender)
+        {
+            if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
+                f (sender);
+        };
         [actions addObject: action];
         return action;
     }
