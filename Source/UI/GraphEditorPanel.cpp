@@ -544,7 +544,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             g.fillRect (box.withWidth (3.0f));
         }
 
-        if (isMidiLearnTarget())
+        if (isMidiLearnTarget() || isCropTarget())
         {
             g.setColour (Curve::Colours::accent);
             g.drawRoundedRectangle (box, cornerSize, 2.0f);
@@ -1058,6 +1058,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     bool isMidiLearning() const
     {
         return panel.midiEngine != nullptr && panel.midiEngine->isLearning();
+    }
+
+    // Its window's crop being edited
+    bool isCropTarget() const
+    {
+        return graph.getWindowCropEditingNode() == pluginID;
     }
 
     bool isMidiLearnTarget() const
@@ -1762,7 +1768,8 @@ void GraphEditorPanel::paint (Graphics& g)
 
 void GraphEditorPanel::paintOverChildren (Graphics& g)
 {
-    if (midiEngine != nullptr && midiEngine->isLearning())
+    // A mode, which Esc finishes: MIDI Learn, or editing a window's crop
+    if ((midiEngine != nullptr && midiEngine->isLearning()) || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID())
     {
         g.setColour (Curve::Colours::accent);
         g.drawRect (getLocalBounds().toFloat(), 2.0f);
@@ -1771,6 +1778,13 @@ void GraphEditorPanel::paintOverChildren (Graphics& g)
 
 bool GraphEditorPanel::keyPressed (const KeyPress& key)
 {
+    if (const auto cropping = graph.getWindowCropEditingNode();
+        cropping != AudioProcessorGraph::NodeID() && (key == KeyPress::escapeKey || key == KeyPress::returnKey))
+    {
+        graph.setWindowCropEditing (cropping, false);
+        return true;
+    }
+
     if (midiEngine == nullptr || ! midiEngine->isLearning())
         return false;
 
@@ -1789,12 +1803,20 @@ bool GraphEditorPanel::keyPressed (const KeyPress& key)
     return false;
 }
 
+void GraphEditorPanel::cropStateChanged()
+{
+    // Takes Esc, to finish
+    setWantsKeyboardFocus ((midiEngine != nullptr && midiEngine->isLearning()) || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
+    updateComponents();
+    repaint();
+}
+
 void GraphEditorPanel::midiLearnStateChanged()
 {
     const bool learning = midiEngine != nullptr && midiEngine->isLearning();
 
-    // Takes Esc and Delete while learning
-    setWantsKeyboardFocus (learning);
+    // Takes Esc and Delete while learning, or editing a crop
+    setWantsKeyboardFocus (learning || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
 
     if (learning && isShowing())
         grabKeyboardFocus();
@@ -1905,16 +1927,18 @@ void GraphEditorPanel::resized()
     if (windowTools != nullptr)
         windowTools->setBounds (42, 8, 24, 24);
 
-    if (transportStrip != nullptr)
-        transportStrip->setBounds (getWidth() - 10 - 170, 8, 170, 24);
+    // The tempo and transport, then the output, as the Transport tool's window has them: the
+    // output at the right, in whatever room there is beside the menu, lock and transport
+    constexpr int transportWidth = 170, gap = 16;
+    const auto outputRight = getWidth() - 10;
+    const auto outputWidth = jmin (3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth,
+                                   outputRight - transportWidth - gap - 80);
 
-    // Left of the transport, in whatever room there is beside the menu and lock
     if (outputStrip != nullptr)
-    {
-        const auto right = getWidth() - 10 - 170 - 16;
-        const auto width = jmin (3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth, right - 80);
-        outputStrip->setBounds (right - width, 8, jmax (0, width), 24);
-    }
+        outputStrip->setBounds (outputRight - outputWidth, 8, jmax (0, outputWidth), 24);
+
+    if (transportStrip != nullptr)
+        transportStrip->setBounds (outputRight - jmax (0, outputWidth) - gap - transportWidth, 8, transportWidth, 24);
 
     updateComponents();
 }
@@ -2726,6 +2750,26 @@ void GraphDocumentComponent::resized()
         graphPanel->setBounds (r);
 }
 
+// As MIDI Learn shows its prompt, which has the status bar while it's on
+void GraphDocumentComponent::updateCropStatus()
+{
+    const auto node = graph != nullptr ? graph->getWindowCropEditingNode() : AudioProcessorGraph::NodeID();
+
+    if (node == croppingNode)
+        return;
+
+    croppingNode = node;
+
+    if (midiEngine == nullptr || ! midiEngine->isLearning())
+        showStatusMessage (node != AudioProcessorGraph::NodeID() ? "Cropping " + graph->getNodeDisplayName (node)
+                                                + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in  "
+                                                + String::fromUTF8 ("\xe2\x80\xa2") + "  Esc to finish"
+                                            : String());
+
+    if (graphPanel != nullptr)
+        graphPanel->cropStateChanged();
+}
+
 void GraphDocumentComponent::showStatusMessage (const String& message, int clearAfterMs)
 {
     if (statusBar != nullptr)
@@ -2847,6 +2891,7 @@ bool GraphDocumentComponent::closeAnyOpenPluginWindows()
 void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
 {
     updateMidiOutput();
+    updateCropStatus();
 
     if (source == &graph->graph)
         if (auto* idle = getIdleReleaseController())

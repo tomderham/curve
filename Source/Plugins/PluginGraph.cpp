@@ -862,6 +862,12 @@ void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
     if (window == nullptr)
         return;
 
+    // One at a time, as the editor shows which
+    if (shouldEdit)
+        for (auto* w : activePluginWindows)
+            if (w != window)
+                w->setEditingCrop (false);
+
     window->setEditingCrop (shouldEdit);
 
     if (shouldEdit)
@@ -874,6 +880,15 @@ bool PluginGraph::isEditingWindowCrop (NodeID nodeID) const
 {
     auto* window = findOpenWindowFor (nodeID);
     return window != nullptr && window->isEditingCrop();
+}
+
+PluginGraph::NodeID PluginGraph::getWindowCropEditingNode() const
+{
+    for (auto* w : activePluginWindows)
+        if (w->isEditingCrop() && w->node != nullptr)
+            return w->node->nodeID;
+
+    return {};
 }
 
 bool PluginGraph::isWindowCropped (NodeID nodeID) const

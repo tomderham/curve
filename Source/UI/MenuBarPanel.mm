@@ -807,9 +807,26 @@ static NSColor* levelColour (float db)
 
     NSDictionary* attributes = [self titleAttributes];
     const NSSize textSize = [title sizeWithAttributes: attributes];
+    // Without the icon if the title doesn't fit beside it, and cut short if it doesn't fit alone
+    const CGFloat room = bounds.size.width - 12;
+
+    if (icon != nil && [icon size].width + 5 + textSize.width > room)
+        icon = nil;
+
     const NSSize iconSize = icon != nil ? [icon size] : NSZeroSize;
     const CGFloat gap = icon != nil ? 5 : 0;
     CGFloat x = (bounds.size.width - (iconSize.width + gap + textSize.width)) / 2;
+
+    if (icon == nil && textSize.width > room)
+    {
+        NSMutableParagraphStyle* style = [[[NSMutableParagraphStyle alloc] init] autorelease];
+        [style setLineBreakMode: NSLineBreakByTruncatingTail];
+        [style setAlignment: NSTextAlignmentCenter];
+        NSMutableDictionary* cut = [[attributes mutableCopy] autorelease];
+        cut[NSParagraphStyleAttributeName] = style;
+        [title drawInRect: NSMakeRect (6, (bounds.size.height - textSize.height) / 2, room, textSize.height) withAttributes: cut];
+        return;
+    }
 
     if (icon != nil)
     {
@@ -1924,16 +1941,28 @@ private:
     {
         NSMutableArray<NSView*>* buttons = [NSMutableArray array];
 
+        // Their icons only if every title fits beside its own, so the buttons stay alike
+        const auto count = (CGFloat) juce::jmax ((size_t) 1, state.tools.size());
+        const CGFloat buttonRoom = (panelWidth - 2 * margin - 8 * (count - 1)) / count - 12;
+        NSDictionary* titleFont = @{ NSFontAttributeName: [NSFont systemFontOfSize: 12 weight: NSFontWeightMedium] };
+        bool iconsFit = true;
+
+        for (const auto& tool : state.tools)
+            iconsFit = iconsFit && [toNS (tool.label) sizeWithAttributes: titleFont].width + 18 <= buttonRoom;
+
         for (const auto& tool : state.tools)
         {
             CurvePanelToggle* toggle = [[[CurvePanelToggle alloc] init] autorelease];
             toggle->title = [toNS (tool.label) retain];
-            toggle->symbol = [(tool.toolName == "Transport" ? @"metronome"
-                               : tool.toolName == "Score Viewer" ? @"music.note.list" : @"music.note") retain];
+
+            if (iconsFit)
+                toggle->symbol = [(tool.toolName == "Transport" ? @"metronome"
+                                   : tool.toolName == "Score Viewer" ? @"music.note.list" : @"music.note") retain];
+
             toggle->onColour = [[NSColor controlAccentColor] retain];
             toggle->isOn = tool.isWindowOpen;
             toggle->onChange = [this, id = tool.id] (bool) { source.toggleEditor (id); };
-            [toggle setToolTip: tool.isWindowOpen ? @"Close its window" : @"Open its window"];
+            [toggle setToolTip: toNS ((tool.isWindowOpen ? "Close the " : "Open the ") + tool.label + " window")];
             [[[toggle heightAnchor] constraintEqualToConstant: 26] setActive: YES];
             [buttons addObject: toggle];
         }

@@ -93,6 +93,9 @@ public:
     /** Called when MIDI learn starts or stops, or its target changes. */
     void midiLearnStateChanged();
 
+    /** Called when a plug-in window's crop starts or stops being edited. */
+    void cropStateChanged();
+
     //==============================================================================
     void updateComponents();
 
@@ -457,6 +460,10 @@ private:
     //==============================================================================
     void changeListenerCallback (ChangeBroadcaster*) override;
     void handleAsyncUpdate() override;
+
+    // The node whose window's crop is being edited, as the status bar shows it
+    AudioProcessorGraph::NodeID croppingNode;
+    void updateCropStatus();
 
     juce::String lastDeviceName;
     double lastSampleRate = 0.0;

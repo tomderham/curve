@@ -156,6 +156,7 @@ public:
     void setWindowCropEditing (NodeID, bool shouldEdit);
     bool isEditingWindowCrop (NodeID) const;
     bool isWindowCropped (NodeID) const;
+    NodeID getWindowCropEditingNode() const;   // The one whose crop is being edited, if any: one at a time
     void removeWindowCrop (NodeID);
 
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has

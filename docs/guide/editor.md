@@ -45,12 +45,12 @@ Across the top of the editor are:
 
 - **Curve's menu**, at the left.
 - **The lock**, which locks the preset's plug-in windows. See Plug-in windows, below.
-- **Mono, Dim, Mute and the volume**, as in the panel's Output section. See [The menu bar panel](menu-bar-panel.md).
 - **The tempo and transport**, below.
+- **Mono, Dim, Mute and the volume**, at the right, as in the panel's Output section. See [The menu bar panel](menu-bar-panel.md).
 
 ## Tempo and transport
 
-The strip at the top right of the editor sets the tempo that tempo-synced plug-ins follow, such as delays, and starts and stops the transport for plug-ins that play along with the host, such as drum machines.
+The tempo and transport controls in the editor's top bar set the tempo that tempo-synced plug-ins follow, such as delays, and start and stop the transport for plug-ins that play along with the host, such as drum machines.
 
 - To set the tempo, click it and type a value, or click Tap in time at least twice.
 - Click the play button to start the transport from the beginning of bar 1, and click it again to stop it.
@@ -70,7 +70,7 @@ A preset's plug-in windows come to the front together when it loads or switches 
 - **Hide and show them together:** click Hide Plug-in Windows in the [menu bar panel](menu-bar-panel.md), or use the Plug-in Windows Shortcut ([Keyboard shortcuts](keyboard-shortcuts.md)) or a [MIDI control](midi-control.md).
 - **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
 - **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
-- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, then select Done Cropping Plug-in Window. The plug-in itself doesn't change. Select Show Whole Plug-in Window to undo it. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
+- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is. While you crop, the editor has a coloured border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. Select Show Whole Plug-in Window to undo it. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
 - **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them.
 
 In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
