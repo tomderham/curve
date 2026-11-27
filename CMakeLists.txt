@@ -136,4 +136,6 @@ if(APPLE)
         COMMENT "Signing Curve.app with Hardened Runtime and plugin hosting entitlements"
         VERBATIM
     )
+
+    add_subdirectory(tests/au-stability EXCLUDE_FROM_ALL)
 endif()
