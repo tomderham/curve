@@ -9,14 +9,16 @@
 #include <thread>
 #include <vector>
 
+// Attached to a plug-in's NSView as an associated object, so it's deallocated with the view
 @interface DeallocWatcher : NSObject
-@property (nonatomic, assign) std::atomic<bool>* destroyedFlag;
+@property (nonatomic, copy) void (^onDealloc)(void);
 @end
 @implementation DeallocWatcher
 - (void) dealloc
 {
-    if (self.destroyedFlag != nullptr)
-        self.destroyedFlag->store (true, std::memory_order_release);
+    if (self.onDealloc != nil)
+        self.onDealloc();
+    [_onDealloc release];
     [super dealloc];
 }
 @end
@@ -29,6 +31,83 @@ void logLine (const juce::String& line)
     std::fprintf (stdout, "%s\n", line.toRawUTF8());
     std::fflush (stdout);
 }
+
+/*  How the editor and the AU are torn down, as Curve does it:
+
+    preset      PluginGraph::clear() on a preset change: every plug-in window is deleted, then
+                graph.clear() disposes of the AU, in the same message
+    removeNode  PluginGraph::removeNode(): the window holds the node's last reference, so the AU
+                is disposed inside ~PluginWindow, just after the editor is deleted and before the
+                window's peer is
+    deferred    A candidate fix: the window is deleted, then the AU is disposed in a later
+                message, after the autorelease pool the window was deleted in has drained
+*/
+enum class Teardown { preset, removeNode, deferred };
+
+/*  Where an autorelease pool is drained as the window is deleted:
+
+    none    As Curve and JUCE are now
+    editor  Around deleting the editor only, which is what the proposed JUCE fix to
+            ~AudioUnitPluginWindowCocoa does
+    window  Around deleting the whole window, which is what a ScopedAutoReleasePool around
+            PluginGraph's activePluginWindows.clear() does
+*/
+enum class PoolScope { none, editor, window };
+
+const char* toString (Teardown t)
+{
+    switch (t)
+    {
+        case Teardown::preset:     return "preset";
+        case Teardown::removeNode: return "remove-node";
+        case Teardown::deferred:   return "deferred";
+    }
+    return "?";
+}
+
+const char* toString (PoolScope p)
+{
+    switch (p)
+    {
+        case PoolScope::none:   return "none";
+        case PoolScope::editor: return "editor";
+        case PoolScope::window: return "window";
+    }
+    return "?";
+}
+
+// What became of one cycle's plug-in NSView, relative to the AU being disposed
+struct ViewTrack
+{
+    enum Fate { alive = 0, beforeDispose, afterDisposeSameMessage, afterDisposeLater };
+
+    int cycle = 0;
+    juce::String viewClass;
+    std::atomic<bool> disposed { false };
+    std::atomic<bool> disposeMessageEnded { false };
+    std::atomic<int> fate { alive };
+
+    void viewDeallocated()
+    {
+        if (! disposed.load())
+            fate = beforeDispose;
+        else if (! disposeMessageEnded.load())
+            fate = afterDisposeSameMessage; // freed as the dispose message's autorelease pool drained
+        else
+            fate = afterDisposeLater;
+    }
+
+    static const char* fateName (int f)
+    {
+        switch (f)
+        {
+            case beforeDispose:           return "before_dispose";
+            case afterDisposeSameMessage: return "after_dispose_same_message";
+            case afterDisposeLater:       return "after_dispose_later";
+            default:                      return "not_freed";
+        }
+    }
+};
 
 // Matches Curve's PluginGraph::callOnMessageThread wrapper for AUv3 async callbacks.
 juce::AudioPluginFormat::PluginCreationCallback callOnMessageThread (juce::AudioPluginFormat::PluginCreationCallback userCallback)
@@ -52,9 +131,11 @@ juce::AudioPluginFormat::PluginCreationCallback callOnMessageThread (juce::Audio
 class TestPluginWindow final : public juce::DocumentWindow
 {
 public:
-    TestPluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, bool visible, bool displayPass)
+    TestPluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, bool visible, bool displayPass,
+                      bool poolAroundEditorDeletion)
         : juce::DocumentWindow (title, juce::Colours::black,
-                                juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton)
+                                juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton),
+          poolAroundEditor (poolAroundEditorDeletion)
     {
         setUsingNativeTitleBar (true);
         setSize (400, 300);
@@ -73,8 +154,30 @@ public:
 
     ~TestPluginWindow() override
     {
-        clearContentComponent();
+        if (poolAroundEditor)
+        {
+            @autoreleasepool
+            {
+                clearContentComponent();
+            }
+        }
+        else
+        {
+            clearContentComponent();
+        }
+
+        // As ~PluginWindow releasing the node's last reference: after the editor, before the peer
+        if (ownedInstance != nullptr)
+        {
+            ownedInstance.reset();
+            if (onInstanceDisposed != nullptr)
+                onInstanceDisposed();
+        }
     }
+
+    // Set for Teardown::removeNode, so the window disposes of the AU as it's deleted
+    std::unique_ptr<juce::AudioPluginInstance> ownedInstance;
+    std::function<void()> onInstanceDisposed;
 
     void closeButtonPressed() override {}
 
@@ -128,34 +231,43 @@ public:
         }
     }
 
-    juce::String describeNativeSubviews (std::shared_ptr<std::atomic<bool>>& destroyedFlag, juce::String& firstViewClass) const
+    // Watches the first subview of the window's content view, which is the plug-in's own NSView
+    juce::String watchPluginView (const std::shared_ptr<ViewTrack>& track) const
     {
         juce::StringArray names;
-        if (auto* peer = getPeer())
+
+        // So the subviews array doesn't keep the plug-in's view alive in the caller's pool
+        @autoreleasepool
         {
-            if (auto* contentView = static_cast<NSView*> (peer->getNativeHandle()))
+            if (auto* peer = getPeer())
             {
-                for (NSView* sub in [contentView subviews])
+                if (auto* contentView = static_cast<NSView*> (peer->getNativeHandle()))
                 {
-                    auto rc = CFGetRetainCount ((__bridge CFTypeRef) sub);
-                    const char* cls = object_getClassName (sub);
-                    names.add (juce::String::fromUTF8 (cls)
-                               + "(rc=" + juce::String ((long long) rc) + ")");
-                    if (firstViewClass.isEmpty())
+                    for (NSView* sub in [contentView subviews])
                     {
-                        firstViewClass = juce::String::fromUTF8 (cls);
-                        destroyedFlag = std::make_shared<std::atomic<bool>> (false);
-                        DeallocWatcher* w = [[DeallocWatcher alloc] init];
-                        w.destroyedFlag = destroyedFlag.get();
-                        static char kWatchKey = 0;
-                        objc_setAssociatedObject (sub, &kWatchKey, w, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                        [w release];
+                        auto rc = CFGetRetainCount ((__bridge CFTypeRef) sub);
+                        const char* cls = object_getClassName (sub);
+                        names.add (juce::String::fromUTF8 (cls)
+                                   + "(rc=" + juce::String ((long long) rc) + ")");
+                        if (track->viewClass.isEmpty())
+                        {
+                            track->viewClass = juce::String::fromUTF8 (cls);
+                            DeallocWatcher* w = [[DeallocWatcher alloc] init];
+                            auto t = track;
+                            w.onDealloc = ^{ t->viewDeallocated(); };
+                            static char kWatchKey = 0;
+                            objc_setAssociatedObject (sub, &kWatchKey, w, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                            [w release];
+                        }
                     }
                 }
             }
         }
         return names.joinIntoString (",");
     }
+
+private:
+    const bool poolAroundEditor;
 };
 
 struct TestConfig
@@ -167,7 +279,9 @@ struct TestConfig
     bool testUI = true;
     bool visibleUI = false;
     bool displayUI = true;
-    bool drainPoolOnUiClose = false;
+    Teardown teardown = Teardown::preset;
+    PoolScope pool = PoolScope::none;
+    bool releaseBeforeDispose = false;
     bool audioThread = false;
     bool verbose = false;
     double sampleRate = 48000.0;
@@ -176,6 +290,7 @@ struct TestConfig
     int uiPumpMs = 150;
     int postUiDrainMs = 0;
     int postUnloadDrainMs = 150;
+    juce::String badArgument;
 };
 
 TestConfig parseArgs (const juce::StringArray& args)
@@ -204,8 +319,26 @@ TestConfig parseArgs (const juce::StringArray& args)
             cfg.visibleUI = true;
         else if (a == "--no-display-ui")
             cfg.displayUI = false;
-        else if (a == "--drain-pool-on-ui-close")
-            cfg.drainPoolOnUiClose = true;
+        else if (a == "--drain-pool-on-ui-close") // The earlier name for --pool window
+            cfg.pool = PoolScope::window;
+        else if (a == "--teardown")
+        {
+            const auto v = nextVal();
+            if (v == "preset")           cfg.teardown = Teardown::preset;
+            else if (v == "remove-node") cfg.teardown = Teardown::removeNode;
+            else if (v == "deferred")    cfg.teardown = Teardown::deferred;
+            else                         cfg.badArgument = "--teardown " + v;
+        }
+        else if (a == "--pool")
+        {
+            const auto v = nextVal();
+            if (v == "none")        cfg.pool = PoolScope::none;
+            else if (v == "editor") cfg.pool = PoolScope::editor;
+            else if (v == "window") cfg.pool = PoolScope::window;
+            else                    cfg.badArgument = "--pool " + v;
+        }
+        else if (a == "--release-before-dispose")
+            cfg.releaseBeforeDispose = true;
         else if (a == "--audio-thread")
             cfg.audioThread = true;
         else if (a == "--verbose")
@@ -266,6 +399,9 @@ public:
                  + " version=" + pluginDesc.version
                  + " category=" + pluginDesc.category
                  + " instrument=" + juce::String (pluginDesc.isInstrument ? "1" : "0"));
+        logLine ("INFO teardown=" + juce::String (toString (config.teardown))
+                 + " pool=" + juce::String (toString (config.pool))
+                 + " release_before_dispose=" + juce::String (config.releaseBeforeDispose ? "1" : "0"));
 
         if (config.filtergraphPath.isNotEmpty())
         {
@@ -443,13 +579,14 @@ private:
             if (auto* editor = instance->createEditorAndMakeActive())
             {
                 editorWindow = std::make_unique<TestPluginWindow> (
-                    pluginDesc.name, editor, config.visibleUI, config.displayUI);
+                    pluginDesc.name, editor, config.visibleUI, config.displayUI,
+                    config.pool == PoolScope::editor);
 
-                nativeViewDestroyed.reset();
-                nativeViewClass.clear();
-                auto subviewsDesc = editorWindow->describeNativeSubviews (nativeViewDestroyed, nativeViewClass);
-                if (nativeViewDestroyed != nullptr)
-                    allViewFlags.push_back (nativeViewDestroyed);
+                auto track = std::make_shared<ViewTrack>();
+                track->cycle = currentCycle;
+                auto subviewsDesc = editorWindow->watchPluginView (track);
+                if (track->viewClass.isNotEmpty())
+                    viewTrack = track;
                 if (config.verbose)
                     logLine ("DEBUG subviews=" + subviewsDesc);
 
@@ -468,10 +605,9 @@ private:
         onUnloadInstance();
     }
 
-    void onCloseUI()
+    void deleteWindow()
     {
-        logPhase (currentCycle, "close_ui");
-        if (config.drainPoolOnUiClose)
+        if (config.pool == PoolScope::window)
         {
             @autoreleasepool
             {
@@ -482,8 +618,31 @@ private:
         {
             editorWindow.reset();
         }
+    }
 
-        if (config.postUiDrainMs > 0)
+    void onCloseUI()
+    {
+        if (config.teardown == Teardown::removeNode)
+        {
+            // The window disposes of the AU as it's deleted, as ~PluginWindow does
+            stopAudioThread();
+            logPhase (currentCycle, "remove_node");
+            editorWindow->ownedInstance = std::move (instance);
+            editorWindow->onInstanceDisposed = [this] { markDisposed(); };
+            deleteWindow();
+            afterDispose();
+            return;
+        }
+
+        logPhase (currentCycle, "close_ui");
+        deleteWindow();
+
+        if (config.teardown == Teardown::deferred)
+        {
+            logPhase (currentCycle, "deferred_dispose");
+            juce::MessageManager::callAsync ([this] { onUnloadInstance(); });
+        }
+        else if (config.postUiDrainMs > 0)
         {
             logPhase (currentCycle, "post_ui_drain");
             juce::Timer::callAfterDelay (config.postUiDrainMs, [this] { onUnloadInstance(); });
@@ -498,27 +657,62 @@ private:
     {
         stopAudioThread();
 
-        logPhase (currentCycle, "release_resources");
-        if (instance != nullptr)
+        // Curve's graph doesn't, as the AU uninitialises itself as it's disposed
+        if (config.releaseBeforeDispose && instance != nullptr)
+        {
+            logPhase (currentCycle, "release_resources");
             instance->releaseResources();
+        }
 
         logPhase (currentCycle, "destroy_instance");
         instance.reset();
+        markDisposed();
+        afterDispose();
+    }
 
-        if (nativeViewDestroyed != nullptr && ! nativeViewDestroyed->load (std::memory_order_acquire))
+    void markDisposed()
+    {
+        if (auto track = viewTrack)
         {
-            ++warningCount;
-            logLine ("WARN cycle=" + juce::String (currentCycle) + " view_outlived_instance=" + nativeViewClass);
+            track->disposed = true;
+
+            // Delivered after the autorelease pool of the message the AU was disposed in drains
+            juce::MessageManager::callAsync ([track] { track->disposeMessageEnded = true; });
         }
+    }
+
+    void afterDispose()
+    {
+        logPhase (currentCycle, "post_unload_drain");
+
+        auto next = [this]
+        {
+            reportViews();
+            startNextCycle();
+        };
 
         if (config.postUnloadDrainMs > 0)
-        {
-            logPhase (currentCycle, "post_unload_drain");
-            juce::Timer::callAfterDelay (config.postUnloadDrainMs, [this] { startNextCycle(); });
-        }
+            juce::Timer::callAfterDelay (config.postUnloadDrainMs, next);
         else
+            juce::MessageManager::callAsync (next);
+    }
+
+    // What became of this cycle's plug-in view, by the end of its drain
+    void reportViews()
+    {
+        auto t = std::move (viewTrack);
+        if (t == nullptr)
+            return;
+
+        const int f = t->fate.load();
+        logLine ("VIEW cycle=" + juce::String (t->cycle) + " class=" + t->viewClass
+                 + " fate=" + ViewTrack::fateName (f));
+
+        if (f == ViewTrack::afterDisposeSameMessage || f == ViewTrack::afterDisposeLater)
         {
-            startNextCycle();
+            ++warningCount;
+            logLine ("WARN cycle=" + juce::String (t->cycle) + " view_freed_" + ViewTrack::fateName (f)
+                     + "=" + t->viewClass);
         }
     }
 
@@ -585,9 +779,7 @@ private:
     juce::MemoryBlock presetState;
     std::unique_ptr<juce::AudioPluginInstance> instance;
     std::unique_ptr<TestPluginWindow> editorWindow;
-    std::shared_ptr<std::atomic<bool>> nativeViewDestroyed;
-    std::vector<std::shared_ptr<std::atomic<bool>>> allViewFlags;
-    juce::String nativeViewClass;
+    std::shared_ptr<ViewTrack> viewTrack;
     std::atomic<bool> audioRunning { false };
     std::thread bgAudioThread;
     int currentCycle = 0;
@@ -626,9 +818,17 @@ public:
             return;
         }
 
+        if (config.badArgument.isNotEmpty())
+        {
+            std::fprintf (stderr, "Unknown value: %s\n", config.badArgument.toRawUTF8());
+            setApplicationReturnValue (64);
+            quit();
+            return;
+        }
+
         if (config.pluginId.isEmpty())
         {
-            std::fprintf (stderr, "Usage: AUStabilityWorker --list | --test <au-identifier> [options]\n");
+            std::fprintf (stderr, "Usage: AUStabilityWorker --list | --test <au-identifier> [--teardown preset|remove-node|deferred] [--pool none|editor|window] [options]\n");
             setApplicationReturnValue (64);
             quit();
             return;
