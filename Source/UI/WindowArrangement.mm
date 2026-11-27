@@ -212,6 +212,16 @@ void setMovable (juce::Component& component, bool canMove)
         [window setMovable: canMove];
 }
 
+// What holds a titled window's title and buttons, over its content when that covers the title bar
+static NSView* getTitleBarContainer (NSWindow* window)
+{
+    for (NSView* view in [[[window contentView] superview] subviews])
+        if ([NSStringFromClass ([view class]) isEqualToString: @"NSTitlebarContainerView"])
+            return view;
+
+    return nil;
+}
+
 void setTitleBarHidden (juce::Component& component, bool shouldHide)
 {
     NSWindow* window = getWindow (component);
@@ -220,16 +230,24 @@ void setTitleBarHidden (juce::Component& component, bool shouldHide)
         return;
 
     const auto mask = [window styleMask];
-    const bool isHidden = (mask & NSWindowStyleMaskTitled) == 0;
+    const bool isHidden = (mask & NSWindowStyleMaskFullSizeContentView) != 0;
 
     if (isHidden == shouldHide)
         return;
 
+    // The window stays titled. Making it untitled, or titled again, rebuilds its views, which takes
+    // a plug-in's view out of the window and back, and some plug-ins' views are then over-released
+    // when closed. Instead the content covers the title bar, which is emptied and hidden, so clicks
+    // there reach the plug-in and don't drag or zoom the window.
     // The frame changes by the title bar's height, so the content stays put
     const NSRect content = [window contentRectForFrameRect: [window frame]];
+    NSView* titleBar = getTitleBarContainer (window);
 
-    [window setStyleMask: shouldHide ? (mask & ~(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable))
-                                     : (mask | NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable)];
+    [window setStyleMask: shouldHide ? ((mask | NSWindowStyleMaskFullSizeContentView) & ~(NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable))
+                                     : ((mask & ~NSWindowStyleMaskFullSizeContentView) | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable)];
+    [window setTitlebarAppearsTransparent: shouldHide];
+    [window setTitleVisibility: shouldHide ? NSWindowTitleHidden : NSWindowTitleVisible];
+    [titleBar setHidden: shouldHide];
     [window setFrame: [window frameRectForContentRect: content] display: YES];
 
     // Without the title bar's, a shadow sets it apart from the windows beside it

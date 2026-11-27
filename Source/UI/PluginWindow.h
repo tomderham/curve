@@ -523,7 +523,8 @@ public:
 
     static constexpr const char* backdropSetting = "pluginWindowBackdropWhenLocked";
 
-    /** Locked, the window can't be dragged, and hides its title bar if that's set */
+    /** Locked, the window can't be dragged or resized from its edges, and hides its title bar if
+        that's set. A plug-in can still resize itself, e.g. from its own size menu. */
     void applyLock (bool isLocked)
     {
         if (! isLockable())
@@ -535,6 +536,7 @@ public:
         // Its own placing: the frame moves by the title bar's height, but the content doesn't
         const ScopedValueSetter<bool> placingNow (isPlacing, true);
         WindowArrangement::setMovable (*this, ! isLocked);
+        WindowArrangement::setResizableByEdges (*this, ! isLocked && editorIsResizable);
         WindowArrangement::setTitleBarHidden (*this, isLocked && areTitleBarsHiddenWhenLocked());
     }
 
