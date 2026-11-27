@@ -70,6 +70,7 @@ A preset's plug-in windows come to the front together when it loads or switches 
 - **Hide and show them together:** click Hide Plug-in Windows in the [menu bar panel](menu-bar-panel.md), or use the Plug-in Windows Shortcut ([Keyboard shortcuts](keyboard-shortcuts.md)) or a [MIDI control](midi-control.md).
 - **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
 - **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
+- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, then select Done Cropping Plug-in Window. The plug-in itself doesn't change. Select Show Whole Plug-in Window to undo it. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
 - **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them.
 
 In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
@@ -89,6 +90,8 @@ Right-click a node for these options:
 | Vary by Scene | Gives each [scene](presets.md) its own settings for the node. |
 | Always Open Plug-in GUI with Preset | Opens the plug-in's window whenever the preset loads. In [scenes](presets.md), each scene has its own. |
 | Keep Plug-in Window on Top | Keeps the plug-in's window above other apps' windows. |
+| Crop Plug-in Window | Shows only part of the plug-in's window. Drag its edges in, then select Done Cropping Plug-in Window. See above. |
+| Show Whole Plug-in Window | Removes the crop. Shown only if the window is cropped. |
 | Show in Menu Bar Panel | Lists the plug-in in the [menu bar panel](menu-bar-panel.md). On by default. |
 | Import EQ from AutoEQ... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |

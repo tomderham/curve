@@ -49,6 +49,15 @@ namespace WindowArrangement
         the window can't be dragged, closed or minimised from it, so is for a locked layout. */
     void setTitleBarHidden (juce::Component&, bool shouldHide);
 
+    /** Whether the window's edges can be dragged to resize it. Unlike JUCE's setResizable(), it
+        doesn't make the window again, which takes a plug-in's view out of it and back (some
+        plug-ins take that as being closed). */
+    void setResizableByEdges (juce::Component&, bool canResize);
+
+    /** Keeps what's in the window, plug-ins' own views included, inside it, so a view placed partly
+        outside, e.g. a cropped plug-in's, is cut off at the window's edge rather than drawn past it. */
+    void setClipsContent (juce::Component&);
+
     /** Detaches the window from a backdrop it's in front of, e.g. as it closes. */
     void detachFromBackdrop (juce::Component&);
 

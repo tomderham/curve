@@ -837,6 +837,69 @@ bool PluginGraph::isWindowKeptOnTop (NodeID nodeID) const
     return false;
 }
 
+PluginWindow* PluginGraph::findOpenWindowFor (NodeID nodeID) const
+{
+    for (auto* w : activePluginWindows)
+        if (w->node != nullptr && w->node->nodeID == nodeID && w->type == PluginWindow::Type::normal)
+            return w;
+
+    return nullptr;
+}
+
+void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    // Locked, its edges can't be dragged: the menus don't offer it
+    if (node == nullptr || (shouldEdit && PluginWindow::arePositionsLocked()))
+        return;
+
+    auto* window = findOpenWindowFor (nodeID);
+
+    if (window == nullptr && shouldEdit)
+        window = getOrCreateWindowFor (node, PluginWindow::Type::normal);
+
+    if (window == nullptr)
+        return;
+
+    window->setEditingCrop (shouldEdit);
+
+    if (shouldEdit)
+        WindowArrangement::bringToFront ({ window });
+
+    sendChangeMessage();
+}
+
+bool PluginGraph::isEditingWindowCrop (NodeID nodeID) const
+{
+    auto* window = findOpenWindowFor (nodeID);
+    return window != nullptr && window->isEditingCrop();
+}
+
+bool PluginGraph::isWindowCropped (NodeID nodeID) const
+{
+    if (auto* node = graph.getNodeForId (nodeID))
+        return PluginWindow::hasCrop (node->properties, PluginWindow::Type::normal);
+
+    return false;
+}
+
+void PluginGraph::removeWindowCrop (NodeID nodeID)
+{
+    if (auto* window = findOpenWindowFor (nodeID))
+    {
+        window->setEditingCrop (false);
+        window->removeCrop();
+    }
+    else if (auto* node = graph.getNodeForId (nodeID))
+    {
+        PluginWindow::removeCrop (node->properties, PluginWindow::Type::normal);
+    }
+
+    sendChangeMessage();
+    updateBackdropSoon();
+}
+
 void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
 {
     if (shouldLock == PluginWindow::arePositionsLocked())
@@ -2259,9 +2322,12 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
             PluginWindow::restoreArrangement (*e, node->properties, (PluginWindow::Type) i, true);
     }
 
-    // Open windows kept on top as this scene has them
+    // Open windows kept on top as this scene has them. They keep their crops, as their places
     for (auto* w : activePluginWindows)
+    {
         w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
+        w->rememberCrop();
+    }
 
     graph.transport.setTempo (scene.getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo));
     applyWindowLock (scene.getBoolAttribute (Curve::Scenes::windowsLockedAttribute));

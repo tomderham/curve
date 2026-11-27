@@ -916,10 +916,21 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 });
 
             if (proc->hasEditor() && ! PluginGraph::isConfiguredByAudioSettings (*proc))
+            {
                 menu->addItem ("Keep Plug-in Window on Top", true, graph.isWindowKeptOnTop (pluginID), [this]
                 {
                     graph.setWindowKeptOnTop (pluginID, ! graph.isWindowKeptOnTop (pluginID));
                 });
+
+                // Not while the windows are locked, when their edges can't be dragged
+                const auto editing = graph.isEditingWindowCrop (pluginID);
+                menu->addItem (editing ? "Done Cropping Plug-in Window" : "Crop Plug-in Window",
+                               editing || ! PluginWindow::arePositionsLocked(), false,
+                               [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
+
+                if (graph.isWindowCropped (pluginID))
+                    menu->addItem ("Show Whole Plug-in Window", [this] { graph.removeWindowCrop (pluginID); });
+            }
 
             // The plug-ins the menu bar panel lists, to bypass them and open their windows
             if (PluginGraph::canBeBypassed (*proc) || proc->hasEditor())

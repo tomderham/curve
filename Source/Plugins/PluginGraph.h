@@ -151,6 +151,13 @@ public:
     void setWindowKeptOnTop (NodeID, bool shouldKeepOnTop);
     bool isWindowKeptOnTop (NodeID) const;
 
+    // Shows only part of a node's plug-in window (see PluginWindow::isCropped()). Editing the crop
+    // opens the window if it's closed; locking the windows finishes it
+    void setWindowCropEditing (NodeID, bool shouldEdit);
+    bool isEditingWindowCrop (NodeID) const;
+    bool isWindowCropped (NodeID) const;
+    void removeWindowCrop (NodeID);
+
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
     // its own, saved with it as its window layout is, so changing it is a change to the preset
     void setPluginWindowPositionsLocked (bool shouldLock);
@@ -351,6 +358,8 @@ public:
     void setTransportPlaying (bool);
 
 private:
+    PluginWindow* findOpenWindowFor (NodeID) const;
+
     //==============================================================================
     AudioPluginFormatManager& formatManager;
     KnownPluginList& knownPlugins;

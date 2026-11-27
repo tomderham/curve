@@ -1104,6 +1104,9 @@ IdleReleaseController *getIdleReleaseController() {
 
 // The loaded preset's graph and MIDI engine, for Curve's own plug-ins that control them, e.g. the
 // Transport tool. Message thread only
+PluginGraph *getCurrentPluginGraph();
+MidiControlEngine *getCurrentMidiEngine();
+
 PluginGraph *getCurrentPluginGraph() {
   if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
     if (auto *holder = app->getGraphHolder())

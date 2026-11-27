@@ -26,7 +26,7 @@ If the preset has tools, such as the Transport or Score Viewer, there's a button
 
 The current preset's plug-ins are listed with a switch to turn each one on or off, and a button to open or close its window. Bypassed and muted plug-ins are dimmed, and muted ones say so. A Meter plug-in shows its level. Click the arrow beside it to show its readings, as its window shows them.
 
-Right-click a plug-in for more options: open or close its window, Keep Window on Top, Bypass, Mute, or Hide from Menu Bar Panel. To show a hidden plug-in again, right-click its node in the editor and select Show in Menu Bar Panel.
+Right-click a plug-in for more options: open or close its window, Keep Window on Top, Crop Window (see [Plug-in windows](editor.md)), Bypass, Mute, or Hide from Menu Bar Panel. To show a hidden plug-in again, right-click its node in the editor and select Show in Menu Bar Panel.
 
 Click Bypass Effects to bypass all the effects in the preset at once, to compare with and without them. Audio sources, such as instruments, the Player and the Looper, and Meters keep running. Click Turn Effects On to turn them back on. This doesn't change the preset.
 

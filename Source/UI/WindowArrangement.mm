@@ -237,6 +237,19 @@ void setTitleBarHidden (juce::Component& component, bool shouldHide)
     [window invalidateShadow];
 }
 
+void setResizableByEdges (juce::Component& component, bool canResize)
+{
+    if (NSWindow* window = getWindow (component))
+        [window setStyleMask: canResize ? ([window styleMask] | NSWindowStyleMaskResizable)
+                                        : ([window styleMask] & ~NSWindowStyleMaskResizable)];
+}
+
+void setClipsContent (juce::Component& component)
+{
+    if (auto* peer = component.getPeer())
+        [(NSView*) peer->getNativeHandle() setClipsToBounds: YES];
+}
+
 void detachFromBackdrop (juce::Component& component)
 {
     NSWindow* window = getWindow (component);

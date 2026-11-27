@@ -185,10 +185,20 @@ public:
 
         setSize (400, 300);
 
+        // Before the window's sized to fit the editor, which allows for it
+        if (isLockable())
+            crop = readCrop();
+
         if (auto* ui = createProcessorEditor (*node->getProcessor(), type))
         {
+            clampCrop (ui->getLocalBounds());
             setContentOwned (ui, true);
-            setResizable (ui->isResizable(), false);
+            editorIsResizable = ui->isResizable();
+            setResizable (editorIsResizable, false);
+        }
+        else
+        {
+            crop = {};
         }
 
         setConstrainer (&constrainer);
@@ -209,6 +219,9 @@ public:
 
         setVisible (true);
 
+        // A cropped plug-in's own view is placed partly outside the window
+        WindowArrangement::setClipsContent (*this);
+
         if (isShownOnAllSpaces())
             WindowArrangement::setOnAllSpaces (*this, true);
 
@@ -216,6 +229,7 @@ public:
             applyLock (true);
 
         isPlacing = false;
+        lastBounds = getBounds();
 
         // Where it opened, if nothing was saved, or where a preset saved before displays were
         // remembered has it. A displaced one keeps the display it was saved on
@@ -236,6 +250,10 @@ public:
 
     void moved() override
     {
+        // Moved, not resized: a crop being edited is of the plug-in where it now is
+        if (getWidth() == lastBounds.getWidth() && getHeight() == lastBounds.getHeight())
+            lastBounds = getBounds();
+
         if (onBoundsChanged != nullptr)
             onBoundsChanged();
 
@@ -275,6 +293,21 @@ public:
 
     void resized() override
     {
+        // Editing the crop, the plug-in stays where it is, and the window's edges are where it's cut
+        // off: an edge dragged in crops more of it, dragged out less
+        if (editingCrop && ! isFitting && ! isPlacing
+            && (getWidth() != lastBounds.getWidth() || getHeight() != lastBounds.getHeight()))
+        {
+            const auto editor = crop.addedTo (getInnerBounds (lastBounds));
+            const auto inner = getInnerBounds (getBounds());
+
+            crop = { jmax (0, inner.getY() - editor.getY()), jmax (0, inner.getX() - editor.getX()),
+                     jmax (0, editor.getBottom() - inner.getBottom()), jmax (0, editor.getRight() - inner.getRight()) };
+            saveCrop();
+        }
+
+        lastBounds = getBounds();
+
         DocumentWindow::resized();
 
         if (onBoundsChanged != nullptr)
@@ -326,6 +359,74 @@ public:
         Its other windows, e.g. Configure I/O, are tools, opened for a moment, so they're neither
         locked in place nor without a title bar. */
     bool isLockable() const     { return type == Type::normal || type == Type::generic; }
+
+    //==============================================================================
+    /** A crop shows only part of the plug-in's window, e.g. to leave out a preset browser on stage.
+        Nothing about the plug-in changes: its view is the size it always is, placed so the part
+        that's kept is in the window, which cuts off the rest. Saved with the preset, as the
+        window's place is, so each scene can have its own. A plug-in that can be resized still is,
+        and keeps the same amount cropped from each side.
+
+        While the crop is edited, the window can be resized from any edge, whether the plug-in can
+        be resized or not, and the plug-in stays where it is: dragging an edge in crops it there. */
+    bool isCropped() const          { return ! crop.isEmpty(); }
+    bool isEditingCrop() const      { return editingCrop; }
+
+    void setEditingCrop (bool shouldEdit)
+    {
+        if (! isLockable() || getContentComponent() == nullptr || shouldEdit == editingCrop)
+            return;
+
+        editingCrop = shouldEdit;
+        WindowArrangement::setResizableByEdges (*this, editingCrop || editorIsResizable);
+
+        if (editingCrop)
+            uncroppedName = getName();
+
+        setName (editingCrop ? uncroppedName + String::fromUTF8 (" \u2014 Cropping: drag the window\u2019s edges") : uncroppedName);
+    }
+
+    /** Shows the whole plug-in again, where it is on the screen. */
+    void removeCrop()
+    {
+        if (! isCropped())
+            return;
+
+        const auto editor = crop.addedTo (getInnerBounds (getBounds()));
+        crop = {};
+        saveCrop();
+
+        const ScopedValueSetter<bool> fitting (isFitting, true);
+        setBounds (DocumentWindow::getContentComponentBorder().addedTo (editor));
+    }
+
+    /** Sets the node's properties to the crop this window has, e.g. after a scene's replaced them:
+        an open window keeps its crop, as it keeps its place. */
+    void rememberCrop()     { if (isLockable()) saveCrop(); }
+
+    /** As a node's properties have its crop, e.g. one that's never had its window open. */
+    static bool hasCrop (const NamedValueSet& properties, Type type)
+    {
+        for (const auto& prop : getCropProps (type))
+            if ((int) properties[prop] > 0)
+                return true;
+
+        return false;
+    }
+
+    static void removeCrop (NamedValueSet& properties, Type type)
+    {
+        for (const auto& prop : getCropProps (type))
+            properties.remove (prop);
+    }
+
+    // Cropped, the editor is placed partly outside the window: a negative border on the sides cropped
+    BorderSize<int> getContentComponentBorder() const override
+    {
+        const auto border = DocumentWindow::getContentComponentBorder();
+        return { border.getTop() - crop.getTop(), border.getLeft() - crop.getLeft(),
+                 border.getBottom() - crop.getBottom(), border.getRight() - crop.getRight() };
+    }
 
     /** How far forward the window was last brought, to order a preset's windows as they were. */
     int getStackPosition() const
@@ -428,6 +529,9 @@ public:
         if (! isLockable())
             return;
 
+        if (isLocked)
+            setEditingCrop (false);
+
         // Its own placing: the frame moves by the title bar's height, but the content doesn't
         const ScopedValueSetter<bool> placingNow (isPlacing, true);
         WindowArrangement::setMovable (*this, ! isLocked);
@@ -447,15 +551,24 @@ public:
     static String getStackProp       (Type type)    { return "uiStack_"    + getTypeName (type); }
     static String getOnTopProp       (Type type)    { return "uiOnTop_"    + getTypeName (type); }
 
+    // How much of the plug-in is cropped from each side: left, top, right, bottom
+    static StringArray getCropProps (Type type)
+    {
+        return { "uiCropL_" + getTypeName (type), "uiCropT_" + getTypeName (type),
+                 "uiCropR_" + getTypeName (type), "uiCropB_" + getTypeName (type) };
+    }
+
     /** Kept above other apps' windows, e.g. a score or a meter on a stage */
     bool isKeptOnTop() const        { return node != nullptr && (bool) node->properties[getOnTopProp (type)]; }
 
     static StringArray getArrangementProps (Type type)
     {
-        return { getOpenProp (type), getLastXProp (type), getLastYProp (type),
-                 getLastWidthProp (type), getLastHeightProp (type),
-                 getDisplayProp (type), getDisplayXProp (type), getDisplayYProp (type),
-                 getStackProp (type), getOnTopProp (type) };
+        StringArray props { getOpenProp (type), getLastXProp (type), getLastYProp (type),
+                            getLastWidthProp (type), getLastHeightProp (type),
+                            getDisplayProp (type), getDisplayXProp (type), getDisplayYProp (type),
+                            getStackProp (type), getOnTopProp (type) };
+        props.addArray (getCropProps (type));
+        return props;
     }
 
     /** Sets a node's window properties from its saved attributes, removing any it doesn't have
@@ -508,12 +621,26 @@ public:
 
     // A resize the plug-in's editor makes itself is taken as it is (see DecoratorConstrainer).
     // From JUCE's AudioPluginHost, upstream commit 5922150778
+    // Cropped, the window follows the editor with the same amount cropped from each side, less if
+    // the editor's now too small for that
     void childBoundsChanged (Component* child) override
     {
         std::optional<ScopedValueSetter<Rectangle<int>>> scope;
+        const ScopedValueSetter<bool> fitting (isFitting, true);
 
         if (child == getContentComponent())
+        {
+            if (isCropped())
+            {
+                const auto before = crop;
+                clampCrop (child->getLocalBounds());
+
+                if (crop != before)
+                    saveCrop();
+            }
+
             scope.emplace (constrainer.pendingBoundsFromChild, child->getLocalBounds());
+        }
 
         DocumentWindow::childBoundsChanged (child);
     }
@@ -522,7 +649,7 @@ private:
     class DecoratorConstrainer final : public BorderedComponentBoundsConstrainer
     {
     public:
-        explicit DecoratorConstrainer (DocumentWindow& windowIn)
+        explicit DecoratorConstrainer (PluginWindow& windowIn)
             : window (windowIn) {}
 
         ComponentBoundsConstrainer* getWrappedConstrainer() const override
@@ -547,6 +674,30 @@ private:
                 return;
             }
 
+            // Editing a crop, from the smallest crop to as far as the plug-in goes on the side being
+            // dragged. Only the size is taken: macOS keeps the opposite edge where it is, and doesn't
+            // say which edge is dragged, so it's the one nearer the mouse
+            if (window.editingCrop)
+            {
+                const auto frame = getNativeFrame().addedTo (window.DocumentWindow::getContentComponentBorder());
+                const auto current = frame.subtractedFrom (previousBounds);
+                const auto editor = window.crop.addedTo (current);
+                const auto mouse = Desktop::getMousePosition();
+
+                const bool left = std::abs (mouse.x - previousBounds.getX()) < std::abs (mouse.x - previousBounds.getRight());
+                const bool top  = std::abs (mouse.y - previousBounds.getY()) < std::abs (mouse.y - previousBounds.getBottom());
+
+                const auto maxWidth  = left ? current.getRight() - editor.getX()  : editor.getRight() - current.getX();
+                const auto maxHeight = top  ? current.getBottom() - editor.getY() : editor.getBottom() - current.getY();
+
+                const auto inner = frame.subtractedFrom (bounds);
+                const auto width  = jlimit (jmin (minCropSize, maxWidth),  maxWidth,  inner.getWidth());
+                const auto height = jlimit (jmin (minCropSize, maxHeight), maxHeight, inner.getHeight());
+
+                bounds = bounds.withSize (width + frame.getLeftAndRight(), height + frame.getTopAndBottom());
+                return;
+            }
+
             BorderedComponentBoundsConstrainer::checkBounds (bounds, previousBounds, limits,
                                                              isStretchingTop, isStretchingLeft,
                                                              isStretchingBottom, isStretchingRight);
@@ -554,22 +705,22 @@ private:
 
         BorderSize<int> getAdditionalBorder() const override
         {
-            const auto nativeFrame = [&]() -> BorderSize<int>
-            {
-                if (auto* peer = window.getPeer())
-                    if (const auto frameSize = peer->getFrameSizeIfPresent())
-                        return *frameSize;
-
-                return {};
-            }();
-
-            return nativeFrame.addedTo (window.getContentComponentBorder());
+            return getNativeFrame().addedTo (window.getContentComponentBorder());
         }
 
         Rectangle<int> pendingBoundsFromChild;
 
     private:
-        DocumentWindow& window;
+        PluginWindow& window;
+
+        BorderSize<int> getNativeFrame() const
+        {
+            if (auto* peer = window.getPeer())
+                if (const auto frameSize = peer->getFrameSizeIfPresent())
+                    return *frameSize;
+
+            return {};
+        }
     };
 
     DecoratorConstrainer constrainer { *this };
@@ -583,6 +734,59 @@ private:
             display = displays.getPrimaryDisplay();
 
         return display != nullptr ? display->userBounds.toNearestInt() : Rectangle<int> { 0, 0, 800, 600 };
+    }
+
+    //==============================================================================
+    static constexpr int minCropSize = 60;
+
+    BorderSize<int> crop;            // How much of the editor is cut off on each side
+    bool editingCrop = false;
+    bool editorIsResizable = false;
+    bool isFitting = false;          // Resized to follow the editor, or to a crop, not by its edges
+    Rectangle<int> lastBounds;       // Before a resize, to keep the plug-in where it was while cropping
+    String uncroppedName;
+
+    // Where the editor's area would be without a crop
+    Rectangle<int> getInnerBounds (Rectangle<int> windowBounds) const
+    {
+        return DocumentWindow::getContentComponentBorder().subtractedFrom (windowBounds);
+    }
+
+    // At least the smallest crop's showing, of an editor that's this size
+    void clampCrop (Rectangle<int> editor)
+    {
+        const auto minWidth = jmin (minCropSize, editor.getWidth()), minHeight = jmin (minCropSize, editor.getHeight());
+        crop.setLeft   (jlimit (0, editor.getWidth() - minWidth, crop.getLeft()));
+        crop.setRight  (jlimit (0, editor.getWidth() - minWidth - crop.getLeft(), crop.getRight()));
+        crop.setTop    (jlimit (0, editor.getHeight() - minHeight, crop.getTop()));
+        crop.setBottom (jlimit (0, editor.getHeight() - minHeight - crop.getTop(), crop.getBottom()));
+    }
+
+    BorderSize<int> readCrop() const
+    {
+        const auto props = getCropProps (type);
+        const auto get = [&] (int i) { return jmax (0, (int) node->properties[Identifier (props[i])]); };
+        return { get (1), get (0), get (3), get (2) };
+    }
+
+    // None, when there's no crop, so a preset without one is as it was
+    void saveCrop()
+    {
+        if (node == nullptr)
+            return;
+
+        const auto props = getCropProps (type);
+
+        if (! isCropped())
+        {
+            removeCrop (node->properties, type);
+            return;
+        }
+
+        node->properties.set (props[0], crop.getLeft());
+        node->properties.set (props[1], crop.getTop());
+        node->properties.set (props[2], crop.getRight());
+        node->properties.set (props[3], crop.getBottom());
     }
 
     // Opening, and its own placing, isn't a move or resize to remember, nor is opening bringing

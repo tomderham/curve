@@ -39,6 +39,7 @@ namespace MenuBarPanelState
         bool canBypass = false, isBypassed = false, isMuted = false;
         bool canTurnOff = false; // Passes nothing on, e.g. a Meter, so it's on or off (muted) instead
         bool hasEditor = false, isWindowOpen = false, isWindowKeptOnTop = false;
+        bool isWindowCropped = false, isEditingWindowCrop = false;
         bool isMeter = false; // One of Curve's Meter plug-ins, whose level the panel can show
         int meterMode = 0;    // What its window shows (see MeterReading::Mode)
         juce::String toolName; // For one of Curve's tools, which it is, whatever it's been renamed
@@ -138,6 +139,8 @@ namespace MenuBarPanelState
         virtual void tapTempo() = 0;
         virtual void setTransportPlaying (bool) = 0;
         virtual void setWindowKeptOnTop (juce::uint32 nodeID, bool) = 0;
+        virtual void setWindowCropEditing (juce::uint32 nodeID, bool) = 0;
+        virtual void removeWindowCrop (juce::uint32 nodeID) = 0;
         virtual void setPluginWindowPositionsLocked (bool) = 0;
     };
 }
