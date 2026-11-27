@@ -21,6 +21,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <thread>
+#include <tuple>
 
 extern char** environ;
 
@@ -451,23 +452,23 @@ public:
 
     void resized() override
     {
-        // Below this, only what's playing and the transport. The library is back as soon as
-        // there's room for it
-        const auto wasCompact = isCompact;
+        // Narrower or shorter than the full layout, what's playing and the transport go on one
+        // compact row, with the library still below them while there's room for a few songs. Only
+        // a very short window has what's playing alone
+        const auto wasLayout = std::tuple (isCompact, showsLibrary, catalogueFits);
         isCompact = getWidth() < 360 || getHeight() < 420;
-
-        if (isCompact != wasCompact)
-            update();
+        showsLibrary = getHeight() >= libraryMinHeight;
 
         if (isCompact)
         {
             auto r = getLocalBounds().reduced (10, 10);
-            const auto side = juce::jmin (r.getHeight(), 96);
-            artArea = r.removeFromLeft (side).withSizeKeepingCentre (side, side);
-            r.removeFromLeft (12);
+            auto header = showsLibrary ? r.removeFromTop (96) : r;
+            const auto side = juce::jmin (header.getHeight(), 96);
+            artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
+            header.removeFromLeft (12);
 
-            auto transport = r.removeFromBottom (36);
-            infoArea = r;
+            auto transport = header.removeFromBottom (36);
+            infoArea = header;
             positionArea = timesArea = {};
 
             allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
@@ -476,44 +477,63 @@ public:
             playButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
             transport.removeFromLeft (8);
             nextButton.setBounds (transport.removeFromLeft (32).withSizeKeepingCentre (32, 32));
-            return;
+
+            if (showsLibrary)
+            {
+                r.removeFromTop (10);
+                layOutLibrary (r, 72, 26, 6);
+            }
+        }
+        else
+        {
+            auto r = getLocalBounds().reduced (16, 14);
+
+            auto top = r.removeFromTop (128);
+            artArea = top.removeFromLeft (128);
+            top.removeFromLeft (16);
+            infoArea = top.removeFromTop (84);
+
+            // In the transport's place, as there's nothing to control until Curve's allowed to
+            auto transport = top.removeFromBottom (40);
+            allowButton.setBounds (transport.withWidth (juce::jmin (transport.getWidth(), 220)).withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
+
+            previousButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
+            transport.removeFromLeft (8);
+            playButton.setBounds (transport.removeFromLeft (40));
+            transport.removeFromLeft (8);
+            nextButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
+
+            r.removeFromTop (10);
+            positionArea = r.removeFromTop (14);
+            timesArea = r.removeFromTop (16);
+
+            r.removeFromTop (16);
+            layOutLibrary (r, 86, 28, 10);
         }
 
-        auto r = getLocalBounds().reduced (16, 14);
+        if (std::tuple (isCompact, showsLibrary, catalogueFits) != wasLayout)
+            update();
+    }
 
-        auto top = r.removeFromTop (128);
-        artArea = top.removeFromLeft (128);
-        top.removeFromLeft (16);
-        infoArea = top.removeFromTop (84);
-
-        // In the transport's place, as there's nothing to control until Curve's allowed to
-        auto transport = top.removeFromBottom (40);
-        allowButton.setBounds (transport.withWidth (juce::jmin (transport.getWidth(), 220)).withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
-
-        previousButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
-        transport.removeFromLeft (8);
-        playButton.setBounds (transport.removeFromLeft (40));
-        transport.removeFromLeft (8);
-        nextButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
-
-        r.removeFromTop (10);
-        positionArea = r.removeFromTop (14);
-        timesArea = r.removeFromTop (16);
-
-        r.removeFromTop (16);
-        auto tabs = r.removeFromTop (28);
-        searchTab.setBounds (tabs.removeFromLeft (86));
+    // The tabs, with Search Apple Music beside them if it fits, then the search or link field and
+    // the list
+    void layOutLibrary (juce::Rectangle<int> r, int tabWidth, int rowHeight, int gap)
+    {
+        auto tabs = r.removeFromTop (rowHeight);
+        searchTab.setBounds (tabs.removeFromLeft (tabWidth));
         tabs.removeFromLeft (4);
-        playlistsTab.setBounds (tabs.removeFromLeft (86));
-        catalogueButton.setBounds (tabs.removeFromRight (140));
+        playlistsTab.setBounds (tabs.removeFromLeft (tabWidth));
+        tabs.removeFromLeft (8);
+        catalogueFits = tabs.getWidth() >= catalogueWidth;
+        catalogueButton.setBounds (tabs.removeFromRight (catalogueWidth));
 
-        r.removeFromTop (10);
-        const auto field = r.removeFromTop (30);
+        r.removeFromTop (gap);
+        const auto field = r.removeFromTop (rowHeight + 2);
         searchBox.setBounds (field);
         linkBox.setBounds (field);
-        r.removeFromTop (8);
+        r.removeFromTop (gap > 6 ? 8 : 6);
         list.setBounds (r);
-        emptyLabel.setBounds (r.reduced (20));
+        emptyLabel.setBounds (r.reduced (juce::jmin (20, r.getHeight() / 6)));
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -578,13 +598,13 @@ private:
         playButton.glyph = now.isPlaying ? 2 : 1;
         playButton.repaint();
 
-        // Spotify can't be searched from here, but plays a link pasted in. Compact, only what's playing
-        const bool full = ! isCompact;
+        // Spotify can't be searched from here, but plays a link pasted in. Very short, only what's playing
+        const bool full = showsLibrary;
         searchBox.setVisible (full && ! spotify && searchTab.getToggleState());
         linkBox.setVisible (full && spotify);
         searchTab.setVisible (full && ! spotify);
         playlistsTab.setVisible (full && ! spotify);
-        catalogueButton.setVisible (full && ! spotify && searchTab.getToggleState());
+        catalogueButton.setVisible (full && catalogueFits && ! spotify && searchTab.getToggleState());
         list.setVisible (full && ! spotify);
         updateEmptyLabel();
         const bool notAllowed = music.getProblem().containsIgnoreCase ("allow");
@@ -625,8 +645,8 @@ private:
     void showResults (const juce::Array<MusicNode::Item>& items)
     {
         shown = items;
-        searchBox.setVisible (! isCompact && searchTab.getToggleState() && music.getNowPlaying().app != MusicNode::App::spotify);
-        catalogueButton.setVisible (searchBox.isVisible());
+        searchBox.setVisible (showsLibrary && searchTab.getToggleState() && music.getNowPlaying().app != MusicNode::App::spotify);
+        catalogueButton.setVisible (searchBox.isVisible() && catalogueFits);
         list.updateContent();
         list.repaint();
         updateEmptyLabel();
@@ -649,7 +669,7 @@ private:
             text = "No songs in your library match. Search Apple Music to find others";
 
         emptyLabel.setText (text, juce::dontSendNotification);
-        emptyLabel.setVisible (! isCompact && text.isNotEmpty());
+        emptyLabel.setVisible (showsLibrary && text.isNotEmpty());
     }
 
     int getNumRows() override   { return shown.size(); }
@@ -698,7 +718,11 @@ private:
     juce::uint32 searchPending = 0;
     int searchNumber = 0;
     juce::Rectangle<int> artArea, infoArea, positionArea, timesArea;
-    bool isCompact = false;
+    // The compact row of what's playing and the transport, with the tabs, a field and three
+    // songs below it
+    static constexpr int libraryMinHeight = 10 + 96 + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
+    static constexpr int catalogueWidth = 140;
+    bool isCompact = false, showsLibrary = true, catalogueFits = true;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MusicEditor)
 };

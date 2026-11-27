@@ -31,6 +31,8 @@ Its window shows what's playing, with its artwork, and plays and pauses it, goes
 - **Music:** search your library in the Library tab, or play one of your playlists. Search Apple Music opens the search in the Music app, for songs that aren't in your library.
 - **Spotify:** Curve can't search Spotify. In Spotify, select Share > Copy Link on a song, album or playlist, then paste the link into Music Remote and press Return.
 
+In a smaller window, what's playing and the controls share one row, with the library still below them. Only a very short window shows what's playing alone.
+
 The first time, macOS asks whether Curve may control Music or Spotify. Allow it, or Music Remote can't work.
 
 ## EQ
