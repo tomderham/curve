@@ -7,9 +7,9 @@ Curve needs macOS Sonoma 14.2 or later, on Apple silicon or Intel.
 1. Download Curve from the [latest release](https://github.com/tomderham/curve/releases).
 2. Copy `Curve.app` to your Applications folder and open it.
 
-Curve runs in the menu bar, so by default its icon appears there rather than in the Dock. The editor window opens on first use. After that Curve starts with no windows open.
+Curve runs in the menu bar. The editor window opens on first use. After that Curve starts with no windows open, and it's in the Dock only while the editor is open.
 
-To reach Curve's menu, click the menu bar icon, or click the menu icon at the top left of the editor window.
+Click Curve's menu bar icon to open the [menu bar panel](menu-bar-panel.md), where you switch presets and open the editor. Curve's menu is the menu icon at the top left of the editor window. The Settings items, such as Audio Settings... and Preferences..., are in its Settings submenu, and in the gear menu at the top right of the panel.
 
 ## Scan for plug-ins
 
@@ -22,7 +22,7 @@ Skip this if you only want macOS's built-in plug-ins, such as AUNBandEQ, or [Cur
 
 ## Choose your audio devices
 
-1. Select Settings > Audio Settings.
+1. Select Settings > Audio Settings...
 2. Select the output interface and, unless you're using [loopback](loopback.md), the input interface.
 3. Select the channels you want, plus the sample rate and buffer size.
 4. If you use MIDI, select your MIDI interfaces.
@@ -30,7 +30,7 @@ Skip this if you only want macOS's built-in plug-ins, such as AUNBandEQ, or [Cur
 
 ## Build your first preset
 
-A preset is a chain of connected nodes in the editor. If the editor isn't open, select Show Editor from Curve's menu.
+A preset is a chain of connected nodes in the editor. If the editor isn't open, click Show Editor at the bottom of the menu bar panel.
 
 1. You'll see the Audio Input, Interface Loopback (In) and Audio Output nodes, with grey pins for the channels you enabled.
 2. Right-click the editor background and select a plug-in. Its node appears with inputs at the top and outputs at the bottom.
@@ -50,6 +50,7 @@ Take care with unusual routing. Curve has some protection against feedback loops
 
 ## Next steps
 
+- [The menu bar panel](menu-bar-panel.md)
 - [Presets](presets.md)
 - [Headphone EQ and AutoEQ](eq-and-autoeq.md)
 - [Loopback and system audio](loopback.md)

@@ -29,7 +29,7 @@ Effect plug-ins that respond to MIDI connect the same way. To send MIDI from a p
 
 1. Click the menu icon at the top left of the editor and select MIDI Learn. The editor gets a highlighted border, and the status bar guides you.
 2. Choose what to control:
-   - For a plug-in parameter, open the plug-in's window and move the control.
+   - For a plug-in parameter, open the plug-in's window and move the control. On Curve's own plug-ins, such as the Looper, click the button.
    - For a node's bypass, click its power button.
    - To mute a node, right-click it and select Mute.
    - For the tempo, Tap or Start/Stop, click it at the top right of the editor.
@@ -70,11 +70,21 @@ Bypass and mute mappings have no From and To. Click × to remove a mapping. Mapp
 
 Select Settings > Preferences..., then the MIDI tab. These settings apply to all presets:
 
-- **Program Change Selects Preset:** off by default. Program change 0 loads the first preset in the menu, 1 the second, and so on, in the same order as the [number key shortcuts](keyboard-shortcuts.md).
+- **Program Change Selects Preset:** off by default. Program changes select presets in alphabetical order: program 1 loads the first preset, 2 the second, and so on. Numbers are as most controllers show them, from 1. MIDI itself sends one less, so a controller that shows 0 to 127 selects the first preset with 0.
+- **Program Numbers...:** gives a preset a number of its own, so it doesn't change when presets are added or renamed. The other presets take the numbers that are left.
 - **Next Preset Control** and **Previous Preset Control:** click MIDI Learn... next to one, then press the button on your controller that you want to use.
 - **Clear Preset Controls:** removes both of those button assignments.
 
 If the loaded preset maps the same control itself, the preset's mapping is used instead. Presets don't change from MIDI while a window such as Save As Preset... or Audio Settings is open.
+
+## App-wide controls
+
+Under Plug-in Windows and Output in the same tab, you can map buttons that work in every preset:
+
+- **Show/Hide Windows:** shows or hides the preset's plug-in windows together. See [Plug-in windows](editor.md).
+- **Mono**, **Dim** and **Mute Output:** the output switches in the [menu bar panel](menu-bar-panel.md).
+
+Click MIDI Learn... next to one, then press the button on your controller. Each press switches it on or off. Click Clear to remove it.
 
 ## Controls on Curve's own plug-ins
 
@@ -85,6 +95,10 @@ If the loaded preset maps the same control itself, the preset's mapping is used 
 | Clipper | Ceiling |
 | Stereo Utility | Mode and width |
 | Headphone Crossfeed | Amount |
-| Audio Recorder | Record start and stop |
+| Audio Recorder | Record start and stop, and Auto (start on sound) |
+| Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse and Half Speed |
+| Player | Play/Pause, Stop, Next Track, Previous and Level |
+| Music Remote | Play/Pause, Next Track and Previous Track |
+| Score Viewer | Next Page and Previous Page |
 
 Headphone Speaker Emulation, Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Delay isn't mappable.

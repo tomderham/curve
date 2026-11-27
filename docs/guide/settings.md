@@ -1,32 +1,57 @@
 # Settings reference
 
-Open Settings from Curve's menu.
+The Settings menu is the gear at the top right of the [menu bar panel](menu-bar-panel.md), and the Settings submenu of Curve's menu, at the top left of the editor.
 
 | Item | What it does |
 |---|---|
-| Audio Settings | Choose audio and MIDI devices. See [Audio settings and devices](audio-settings.md). |
+| Audio Settings... | Choose audio and MIDI devices. See [Audio settings and devices](audio-settings.md). |
 | Plug-in Manager | Scan for and manage plug-ins. See [Getting started](getting-started.md). |
 | Preferences... | Opens the Preferences window, below. |
+| Lock Plug-in Windows for This Preset | In the panel's menu. Locks the preset's plug-in windows in place. See [Plug-in windows](editor.md). |
 | Curve Help | Opens this guide. |
-| About... | Shows version and licence details. |
-| Quit | Quits Curve and stops its audio processing. |
+| About Curve | Shows version and licence details. |
+| Quit Curve | Quits Curve and stops its audio processing. |
 
 ## Preferences
 
-The Preferences window has three tabs. It can stay open while you use Curve.
+The Preferences window has five tabs. It can stay open while you use Curve.
 
 ### General
 
 | Item | What it does | Default |
 |---|---|---|
 | Open at Login | Starts Curve when you log in. | |
-| Show in Dock | Shows Curve in the Dock and the Command-Tab switcher. | Off |
 | Prevent macOS from automatically sleeping | Stops your Mac idle sleeping while Curve's audio is running. | Off |
 | Release audio interface when idle | Releases the interface after 5 seconds of silence, which allows AirPods automatic switching. See [Audio settings](audio-settings.md). | Off |
-| Unsaved changes to current preset: Save when Curve quits and restore on re-open | Keeps changes to the loaded preset that haven't been saved, plug-in settings included, and restores them the next time Curve opens. The preset file isn't changed unless you save it. Curve asks before restoring if it didn't shut down cleanly, if it was asked to open another preset, or if the interface in use has a different default preset. | On |
+| Show plug-in windows on all Spaces | Shows plug-in windows on every Space, rather than only the one they're on. | Off |
+| Show Dock Icon | Never, While the Editor Is Open, or Always. With a Dock icon, Curve is also in the Command-Tab switcher. | While the Editor Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | Locked plug-in windows show only the plug-in. See [Plug-in windows](editor.md). | On |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | Covers the desktop behind locked plug-in windows. | On |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | Keeps changes to the loaded preset that haven't been saved, plug-in settings included, and restores them the next time Curve opens. The preset file isn't changed unless you save it, and the changes are discarded if another preset is loaded. Curve asks before restoring if it didn't shut down cleanly, if it was asked to open another preset, or if the interface in use has a different default preset. | On |
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Also saves them while Curve runs, so they can be restored after a crash. A few plug-ins hold up their audio briefly while their settings are saved. | Off |
 | Auto-Check for App Updates | Checks for new versions automatically. | On |
 | Check for Updates... | Checks for a new version now. | |
+
+### Menu Bar
+
+| Item | What it does | Default |
+|---|---|---|
+| Use legacy menu | Clicking the menu bar icon opens Curve's menu instead of the panel. | Off |
+| Menu Bar Panel Shows | Which sections the panel shows: Plug-ins, Output controls, Output volume, Output level meter, and Tempo and transport. | All except Tempo and transport |
+| Panel Background | Frosted (same as macOS menus), Liquid Glass, which follows the Liquid Glass setting in System Settings > Appearance, or Solid. | Frosted |
+| Panel Appearance | Follow System, Light or Dark. | Follow System |
+
+See [The menu bar panel](menu-bar-panel.md).
+
+### Files
+
+| Item | What it does | Default |
+|---|---|---|
+| Recordings | Where the Audio Recorder saves recordings, and the Looper first offers to save loops. | Desktop |
+| Scores | Where the Score Viewer looks first when you open a score. | Documents |
+| Backing Tracks | Where the Player looks first when you add tracks. | Music |
+
+Click Choose... to pick a folder. If a chosen folder is no longer there, Curve uses the default. See [Curve Plugins](curve-plugins.md).
 
 ### Keyboard
 
@@ -34,14 +59,17 @@ The Preferences window has three tabs. It can stay open while you use Curve.
 |---|---|---|
 | Volume Keys | Lets the keyboard's volume keys set Curve's output volume, or only the Interface Loopback (In) volume, for interfaces without a volume control of their own. See [Keyboard shortcuts](keyboard-shortcuts.md). | Off |
 | Show Volume Overlay | Shows Curve's volume under the Sound icon in the menu bar when the volume keys change it. | On |
-| Global Menu Shortcut | Sets a key combination that opens Curve's menu from anywhere. See [Keyboard shortcuts](keyboard-shortcuts.md). | Off |
+| Global Menu Shortcut | Sets a key combination that opens the menu bar panel from anywhere. See [Keyboard shortcuts](keyboard-shortcuts.md). | Off |
+| Plug-in Windows Shortcut | Sets a key combination that shows or hides the preset's plug-in windows from anywhere. | Off |
 
 ### MIDI
 
 | Item | What it does | Default |
 |---|---|---|
 | Program Change Selects Preset | Program changes from a controller load presets. See [MIDI control](midi-control.md). | Off |
+| Program Numbers... | Gives presets program numbers of their own. | Automatic |
 | Next Preset Control, Previous Preset Control | Buttons on a controller that step through the presets. | |
 | Clear Preset Controls | Removes both of those button assignments. | |
+| Show/Hide Windows, Mono, Dim, Mute Output | Buttons on a controller that show or hide the plug-in windows, or switch Curve's output switches. See [App-wide controls](midi-control.md). | |
 
 The loaded preset's own MIDI mappings are in MIDI Mappings for Current Preset..., in the editor's menu. See [MIDI control](midi-control.md).

@@ -1,34 +1,95 @@
 # Curve Plugins
 
-Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins.
+Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below.
 
 ## EQ
 
 - **Parametric EQ:** a shortcut to Apple's AUNBandEQ multi-band parametric EQ, often used for calibration. Multi-channel. The same menu can [import a headphone profile or EQ file](eq-and-autoeq.md).
 
-## Headphone processing
+## Headphones
 
 - **Headphone Crossfeed:** crossfeed for more natural stereo imaging on headphones, with an adjustable amount. Stereo.
 - **Headphone Speaker Emulation:** emulates mid-field studio speakers on headphones, including crossfeed. Stereo.
 
-## Level and safety
+## Level
 
 - **Gain:** volume trim from -96 dB to +24 dB, with a mute toggle. Multi-channel. 0 dB is at the middle of the knob. For more gain, add a second Gain node.
 - **Clipper:** hard clips each channel at a ceiling from -50 to 0 dBFS, as a safety guard against EQ boosts, with a clip indicator. It only adds protection when the ceiling is below 0 dBFS. No latency. Multi-channel.
-- **Meter:** shows one of four views of whatever you connect to it. Levels shows RMS, averaged over about 300 ms (a sine reads 3 dB below its peak), true peak in dBTP, and stereo correlation, where +1 is mono and -1 is out of phase. VU shows needle meters with a 300 ms rise, and you can choose the level that reads 0 VU: -20, -18, -14 or -10 dBFS. Loudness shows momentary, short-term and integrated LUFS (ITU-R BS.1770 / EBU R128), with the last minute of history. Spectrum shows both channels' combined power, and L/R overlays them separately. Clip lights when a sample goes over 0 dBFS, and stays lit until clicked. It measures only while its window is open, and integrated loudness restarts each time the window opens. It has no outputs by default, so connect it as a branch from any pin. To put it inline, add outputs with Configure Audio I/O, and audio then passes through unchanged. No latency. Mono or stereo.
-- **Invert Phase:** inverts the polarity of each channel. Multi-channel.
+- **Meter:** shows one of four views of whatever you connect to it. Levels shows RMS, averaged over about 300 ms (a sine reads 3 dB below its peak), true peak in dBTP, and stereo correlation, where +1 is mono and -1 is out of phase. VU shows needle meters with a 300 ms rise, and you can choose the level that reads 0 VU: -20, -18, -14 or -10 dBFS. Loudness shows momentary, short-term and integrated LUFS (ITU-R BS.1770 / EBU R128), with the last minute of history. Spectrum shows both channels' combined power, and L/R overlays them separately. Clip lights when a sample goes over 0 dBFS, and stays lit until clicked. It measures while its window is open, or while the [menu bar panel](menu-bar-panel.md) shows it, and integrated loudness restarts each time the window opens. It has no outputs by default, so connect it as a branch from any pin. To put it inline, add outputs with Configure Audio I/O, and audio then passes through unchanged. No latency. Mono or stereo.
 
-## Routing and stereo
+## Stereo
 
 - **Pan:** places a mono input in the stereo output, with a pan law of 0, -3, -4.5 or -6 dB at centre. With a stereo input, set using Configure Audio I/O, it acts as a balance control.
 - **Stereo Utility:** swap left and right, mono sum, left or right only, and stereo width from 0 to 200%. Stereo.
 - **Mid/Side Encoder:** converts left and right to Mid on the first pin and Side on the second. Stereo.
 - **Mid/Side Decoder:** converts Mid and Side back to left and right. Put an encoder and decoder around separate processing of the two pins. The round trip is bit-exact. Stereo.
+
+## Time and Phase
+
 - **Delay:** whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.
+- **Invert Phase:** inverts the polarity of each channel. Multi-channel.
 
-## Recording
+## Record and Play
 
-- **Audio Recorder:** records to WAV files on your Desktop. Multi-channel.
+### Audio Recorder
+
+Records whatever you connect to it. Multi-channel. Click the record button to start and stop. The window shows the time and a scrolling waveform while it records.
+
+- **Name:** what recordings are called. With a name, such as Verse, they're numbered Verse 1, Verse 2 and so on. Without one, they're named by date and time.
+- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit or AIFF 24-bit. FLAC is lossless and about half the size of WAV.
+- **Include:** Only what's played after Record, or also the 10, 30 or 60 seconds before Record. Curve then keeps listening, so if you play something you like before pressing Record, the recording still includes it.
+- **Start on sound, stop after:** records by itself, starting when sound begins, including what was kept before it, and stopping after the chosen length of silence, from 2 to 60 seconds.
+
+The last recording is shown at the bottom. Double-click it to open it, drag it into another app, or right-click it to open it, show it in Finder, rename it or move it to the Trash. Click Show in Finder to see it in the recordings folder.
+
+Recordings are saved to your Desktop, or to the folder chosen in Preferences, in the Files tab. If a recording can't be written, for example because the disk is full, it stops and says so.
+
+### Looper
+
+Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitches with [MIDI Learn](midi-control.md) to play it hands-free.
+
+- **The main button** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. It shows what it does next.
+- **Stop** stops the loop, and plays it again when it's stopped. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
+- **Start:** whether the first recording starts at once (Recording at once), after a bar's count-in at the preset's tempo (After a bar's count-in), or when you start playing (When you start playing).
+- **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo](editor.md).
+- **Loop Volume:** how loud the loop plays.
+- **Older Layers:** how much of what's already there each overdub keeps. Lower values let older layers fade away.
+- **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down.
+- **Fade Out on Stop:** Stop fades the loop out over 3 seconds. Press Stop again to stop at once.
+- **Save as File...:** saves the loop as a WAV file. Loops aren't saved in presets.
+
+A loop can be up to 60 seconds long.
+
+### Player
+
+Plays backing tracks, or any audio files, from a playlist. It has outputs only, like an instrument, so connect it to the Audio Output node alongside your other audio. Stereo.
+
+- Click Add..., or drag files onto its window, to add WAV, AIFF, FLAC, MP3, M4A, AAC, CAF or Ogg files. Drag tracks to reorder them.
+- Use the play/pause, stop, previous and next buttons, and click the waveform to move through the track.
+- The menu over the playlist sets what happens when a track ends: Then Stop, Then Next Track, or Repeat Track.
+
+The playlist and the current track are saved with the preset. Set the Player to Vary by Scene to give each [scene](presets.md) its own. Add... opens your Music folder, or the folder chosen in Preferences, in the Files tab.
+
+## Performance
+
+### Score Viewer
+
+Shows a PDF or an image of a score, chart or lyrics. It has no audio. Click Open..., or drag a file onto its window. PDF, PNG, JPEG, TIFF, GIF and HEIC files work.
+
+Turn pages with its buttons, a trackpad swipe, or, while Curve is the active app, the arrow keys, Page Up and Page Down, or the Space bar, which is what most Bluetooth page-turner pedals send. You can also map Next Page and Previous Page to a controller with [MIDI Learn](midi-control.md). Click Two Pages to show two pages side by side.
+
+The file and page are saved with the preset. Set it to Vary by Scene to give each [scene](presets.md) its own page. When the preset's plug-in windows are [locked](editor.md) with their title bars hidden, it shows only the score. Open... starts in your Documents folder, or the folder chosen in Preferences, in the Files tab.
+
+### Music Remote
+
+Controls the Music app or Spotify, so you can play along to a song without leaving Curve. It has no audio of its own. To hear the app through your plug-ins, use [loopback](loopback.md).
+
+Its window shows what's playing, with its artwork, and plays and pauses it, goes to the next or previous track, and moves through the song.
+
+- **Music:** search your library in the Library tab, or play one of your playlists. Search Apple Music opens the search in the Music app, for songs that aren't in your library.
+- **Spotify:** Curve can't search Spotify. In Spotify, select Share > Copy Link on a song, album or playlist, then paste the link into Music Remote and press Return.
+
+The first time, macOS asks whether Curve may control Music or Spotify. Allow it, or Music Remote can't work.
 
 ## MIDI-learnable controls
 

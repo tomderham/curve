@@ -1,8 +1,8 @@
 # The editor
 
-The editor shows your preset as a graph of nodes. Audio flows from each node's outputs, at the bottom of the node, to the inputs of the next node, at the top of the node. To open it, select Show Editor from Curve's menu. To close it, click its close button or select Hide Editor. Audio keeps running either way.
+The editor shows your preset as a graph of nodes. Audio flows from each node's outputs, at the bottom of the node, to the inputs of the next node, at the top of the node. To open it, click Show Editor in the [menu bar panel](menu-bar-panel.md). To close it, click its close button or Hide Editor. Audio keeps running either way.
 
-The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3.
+The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3. At the right, it shows the output interface, sample rate, buffer size and plug-in latency, and says when Mono, Dim, Mute or Bypass Effects is on, or when Curve has released the interface while nothing is playing.
 
 ## Add a node
 
@@ -35,6 +35,15 @@ Click the power button on the node. Click it again to re-enable the node. You ca
 
 Right-click the node and select Mute. A muted node passes on nothing and isn't processed, so it cuts the path it's on, where a bypassed node passes its input straight through. It's dimmed, with a dashed outline and red crosses on its outputs. To unmute it, click its power button, or select Mute again. In [scenes](presets.md), each scene has its own.
 
+## Top bar
+
+Across the top of the editor are:
+
+- **Curve's menu**, at the left.
+- **The lock**, which locks the preset's plug-in windows. See Plug-in windows, below.
+- **Mono, Dim, Mute and the volume**, as in the panel's Output section. See [The menu bar panel](menu-bar-panel.md).
+- **The tempo and transport**, below.
+
 ## Tempo and transport
 
 The strip at the top right of the editor sets the tempo that tempo-synced plug-ins follow, such as delays, and starts and stops the transport for plug-ins that play along with the host, such as drum machines.
@@ -46,9 +55,20 @@ The tempo is saved with the preset, and in [scenes](presets.md) each scene has i
 
 ## Open a plug-in's window
 
-Double-click the node.
+Double-click the node, or click the window button on it.
 
-To open the window every time the preset loads, even with the editor closed, right-click the node, select Always Open Plug-in GUI with Preset, then use Save As Preset... The window opens where it was when you saved.
+To open the window every time the preset loads, even with the editor closed, right-click the node, select Always Open Plug-in GUI with Preset, then use Save As Preset... The window opens where it was when you saved, on the same display.
+
+## Plug-in windows
+
+A preset's plug-in windows come to the front together when it loads or switches scene.
+
+- **Hide and show them together:** click Hide Plug-in Windows in the [menu bar panel](menu-bar-panel.md), or use the Plug-in Windows Shortcut ([Keyboard shortcuts](keyboard-shortcuts.md)) or a [MIDI control](midi-control.md).
+- **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
+- **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
+- **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them.
+
+In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
 
 ## Node menu
 
@@ -57,12 +77,15 @@ Right-click a node for these options:
 | Item | What it does |
 |---|---|
 | Bypass | Turns bypass on or off. Not shown for I/O nodes and meters. |
-| Mute | Mutes or unmutes the node. A muted node passes on nothing. See above. |
+| Mute | Mutes or unmutes the node. A muted node passes on nothing. See above. For a node that passes nothing on, such as a Meter, it's Turn Off. |
 | Delete This Node | Removes the node. |
 | Disconnect All Pins | Removes all of the node's connections. |
 | Rename This Node | Changes the name shown on the node. |
 | Clear MIDI Mappings | Removes the node's MIDI mappings. Shown only if it has some. |
+| Vary by Scene | Gives each [scene](presets.md) its own settings for the node. |
 | Always Open Plug-in GUI with Preset | Opens the plug-in's window whenever the preset loads. In [scenes](presets.md), each scene has its own. |
+| Keep Plug-in Window on Top | Keeps the plug-in's window above other apps' windows. |
+| Show in Menu Bar Panel | Lists the plug-in in the [menu bar panel](menu-bar-panel.md). On by default. |
 | Import EQ from AutoEQ... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Changes a plug-in's channel layouts, and turns off or hides its pins. See below. |

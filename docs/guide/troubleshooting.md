@@ -13,11 +13,11 @@ Curve Help only opens when Curve is in your Applications folder. Move it there a
 
 ## I can't find Curve after opening it
 
-Curve runs in the menu bar and normally opens no windows. Click its menu bar icon, then select Show Editor. To also show it in the Dock, select Settings > Preferences... and turn on Show in Dock.
+Curve runs in the menu bar and normally opens no windows. Click its menu bar icon, then click Show Editor at the bottom of the panel. By default Curve is in the Dock only while the editor is open. To keep it there, select Settings > Preferences... and set Show Dock Icon to Always.
 
 ## My changes to a preset are gone
 
-Curve doesn't save changes automatically. Use Save As Preset... and replace the existing preset. See [Presets](presets.md).
+Curve doesn't save changes to the preset automatically. Use Save As Preset... and replace the existing preset. Curve keeps unsaved changes when it quits, but loading another preset discards them. See [Presets](presets.md).
 
 ## A plug-in is missing from the menu
 
@@ -32,6 +32,14 @@ Right-click its node and select Configure Audio I/O.
 ## The sample rate keeps changing
 
 Another app may be changing the hardware's sample rate. To make Curve force it back, turn on Always enforce sample rate in [Audio Settings](audio-settings.md).
+
+## The status bar says Released while idle
+
+Release audio interface when idle is on, and Curve has let the interface go because nothing was playing. It takes the interface back when sound starts. See [Audio settings and devices](audio-settings.md).
+
+## A plug-in doesn't turn off with Bypass Effects
+
+Bypass Effects only bypasses effects. Audio sources, such as instruments, the Player and the Looper, and Meters keep running, as bypassing them would only make them go silent. To turn one off, use its own switch.
 
 ## AirPods won't switch automatically
 

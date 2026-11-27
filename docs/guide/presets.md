@@ -4,20 +4,22 @@ A preset stores a whole graph: its plug-ins and their settings, connections, aud
 
 ## Save a preset
 
-1. Select Save As Preset... from Curve's menu.
+1. Click Save... in the [menu bar panel](menu-bar-panel.md), or select Save As Preset... from Curve's menu.
 2. Enter a name and click Save.
 
-Changes aren't saved automatically. Use Save As Preset... whenever you want to keep them.
+Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. While the current preset has unsaved changes, the panel's Presets heading says modified.
+
+By default, if you quit Curve with unsaved changes, it keeps them and restores them when it opens again, without changing the preset file. Loading another preset discards them. You can also have Curve back them up every 5 minutes, so they can be restored after an unexpected quit. See [Settings reference](settings.md).
 
 ## Change an existing preset
 
-1. Load the preset by selecting it in Curve's menu.
+1. Load the preset by clicking it in the menu bar panel.
 2. Make your changes.
 3. Select Save As Preset..., choose the existing name, then confirm that you want to replace it.
 
 ## Switch presets
 
-Your presets are listed in Curve's menu, in alphabetical order, and the current one has a check mark. Select one to switch to it straight away. Curve doesn't ask first, so save any changes you want to keep before you switch.
+Your presets are listed in the [menu bar panel](menu-bar-panel.md), in alphabetical order, with each group of scenes together, and the current one has a check mark. Click one to switch to it straight away. Curve doesn't ask first, so save any changes you want to keep before you switch. They're also listed in Curve's menu.
 
 You can also switch presets [from the keyboard](keyboard-shortcuts.md) or [from a MIDI controller](midi-control.md). To load a preset file directly, drag it onto the editor window.
 
@@ -31,7 +33,7 @@ Unless the graph has only those nodes, Curve asks first, because settings change
 
 If several presets have parts in common, you can make them scenes. For example, scenes can share the same speaker correction but use different instruments or signal paths, or use the same instruments with different speaker correction. Scenes share their plug-ins and connections, so you only make a change once to update them all. Each scene stays in Curve's menu like any other preset, and you switch to it the same way.
 
-Scenes that share with each other are marked in the same colour in Curve's menu and in the Save Preset window.
+Scenes that share with each other are marked in the same colour in the menu bar panel, Curve's menu and the Save Preset window.
 
 Switching to another scene is quick: Curve doesn't load its plug-ins again, but sets each one as the scene has it, including any shared setting you've changed since loading, so you get the scene as saved. If you've added or removed nodes or connections since saving, or a plug-in is missing, the scene loads in full instead.
 
@@ -57,8 +59,12 @@ To change a scene, load it, make your changes, then save it under the same name.
 
 To stop a scene sharing with the others, right-click it in the Save Preset window and select Convert to Standalone Preset. It keeps its current settings.
 
+## Keys and program numbers
+
+Each preset has a key that selects it while the panel or Curve's menu is open, and a MIDI program number. By default they follow the presets' order, so they change as you add or rename presets. To fix a preset's key, right-click it in the menu bar panel or the Save Preset window and select Key. To fix its program number, select Settings > Preferences..., then the MIDI tab, and click Program Numbers.... See [Keyboard shortcuts](keyboard-shortcuts.md) and [MIDI control](midi-control.md).
+
 ## Rename or delete a preset
 
-In the Save Preset window, right-click a preset to rename it, move it to the Trash or reveal it in Finder.
+In the Save Preset window, right-click a preset to rename it, move it to the Trash or reveal it in Finder. A preset's key and program number go with it when you rename it.
 
 Presets are `.filtergraph` files in `~/Library/Application Support/Curve/Presets/`, so you can also manage them in Finder.

@@ -1,14 +1,18 @@
 # Keyboard shortcuts
 
-## Open Curve's menu from anywhere
+## Open the menu bar panel from anywhere
 
-The global shortcut opens Curve's menu even when another app is in front. It's off until you set it up.
+The global shortcut opens the [menu bar panel](menu-bar-panel.md), or Curve's menu if you use the legacy menu, even when another app is in front. It's off until you set it up.
 
 1. Select Settings > Preferences..., then the Keyboard tab, and click Change... next to Global Menu Shortcut.
 2. Click Record Shortcut, then press a key combination that includes Command, Option or Control. Press Esc to cancel.
 3. Click Save.
 
 Click Reset to Default to use ⌥⇧C, or Disable to turn the shortcut off.
+
+## Show or hide plug-in windows from anywhere
+
+The Plug-in Windows Shortcut shows or hides the current preset's plug-in windows together, even when another app is in front. It's off until you set it up: click Change... next to Plug-in Windows Shortcut in the Keyboard tab, then record a shortcut as above. It has no default. See [Plug-in windows](editor.md).
 
 ## Set Curve's volume with the volume keys
 
@@ -32,7 +36,7 @@ To hide the overlay, turn off Show Volume Overlay in the same menu.
 
 ## Switch presets from the keyboard
 
-While Curve's menu is open, press a key to select a preset. The key is shown beside each preset.
+While the menu bar panel or Curve's menu is open, press a key to select a preset. The key is shown beside each preset.
 
 | Presets | Keys |
 |---|---|
@@ -41,6 +45,8 @@ While Curve's menu is open, press a key to select a preset. The key is shown bes
 | 21 to 30 | Shift with 1 thru 0 |
 
 For example, press the global shortcut and then 2 to switch to your second preset from any app.
+
+By default, keys go down the list in the order the panel shows the presets, so a preset's key changes when presets are added or renamed. To give a preset a key of its own, right-click it in the menu bar panel or the Save Preset window, select Key, then choose a key. The other presets take the keys that are left. Select Automatic, from Its Place in the List to go back.
 
 ## In the editor during MIDI Learn
 

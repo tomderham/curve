@@ -2,98 +2,151 @@
 # translated Help pages must keep each of these exactly as written here.
 # scripts/check_translations.py enforces that. Longest first, so that a label inside a longer
 # label isn't counted twice.
+Save backup every 5 minutes and restore on re-open after unexpected quit
+When macOS Can't Control the Interface's Volume
 'Scan for new or updated AudioUnit plug-ins'
 Default Presets for each output interface...
-'Scan for new or updated VST3 plug-ins'
-When macOS Can't Control the Interface's Volume
+Save when Curve quits and restore on re-open
 Force macOS system output to this interface
 Prevent macOS from automatically sleeping
+'Scan for new or updated VST3 plug-ins'
 Use output interface selected in macOS
+Automatic, from Its Place in the List
+Parametric EQ (import from AutoEQ...)
+Lock Plug-in Windows for This Preset
 Always Open Plug-in GUI with Preset
 MIDI Mappings for Current Preset...
-Allow Accessibility Access...
-Release audio interface when idle
-Control Interface Loopback Volume
-Control Curve's Output Volume
-Parametric EQ (import from AutoEQ...)
 Parametric EQ (import from file...)
-Headphone Speaker Emulation
+Show plug-in windows on all Spaces
+Control Interface Loopback Volume
+Release audio interface when idle
+Unsaved changes to current preset
+Only what's played after Record
+Allow Accessibility Access...
+Control Curve's Output Volume
+Frosted (same as macOS menus)
 Program Change Selects Preset
-Auto-Check for App Updates
-Always enforce sample rate
-Previous Preset Control
-Import EQ from AutoEQ...
-Import EQ from file...
-Clear Preset Controls
 Convert to Standalone Preset
-Show Volume Overlay
+Headphone Speaker Emulation
+Show a backdrop behind them
+Always enforce sample rate
+Auto-Check for App Updates
+Keep Plug-in Window on Top
+Start on sound, stop after
+Hide from Menu Bar Panel
+Import EQ from AutoEQ...
+Plug-in Windows Shortcut
+While the Editor Is Open
+Arrange Plug-in Windows
 Interface Loopback (In)
-Next Preset Control
-Global Menu Shortcut
-Clear MIDI Mappings
-Disconnect All Pins
-Configure Audio I/O
-Headphone Crossfeed
-Load Plug-in State
-Save Plug-in State
+Previous Preset Control
+After a bar's count-in
+Import EQ from file...
+Show in Menu Bar Panel
+When you start playing
+Clear Preset Controls
+Discard and Start New
+Hide their title bars
 Check for Updates...
+Global Menu Shortcut
+Hide Plug-in Windows
+Menu Bar Panel Shows
+Show Plug-in Windows
 Also load at launch
-Delete This Node
-Rename This Node
+Clear MIDI Mappings
+Configure Audio I/O
+Disconnect All Pins
+Headphone Crossfeed
+Next Preset Control
+Released while idle
+Show Volume Overlay
+Keep Window on Top
+Load Plug-in State
+Program Numbers...
+Save Plug-in State
+Search Apple Music
+Audio Settings...
+Recording at once
 Save As Preset...
-Remove from List
+Show/Hide Windows
+Delete This Node
+Fade Out on Stop
 Mid/Side Decoder
 Mid/Side Encoder
-Plug-in Manager
+Panel Appearance
+Panel Background
+Remove from List
+Rename This Node
 Reset to Default
+Plug-in Manager
 Record Shortcut
-Audio Settings
+Save as File...
+Then Next Track
+Turn Effects On
+Use legacy menu
 Audio Recorder
-Stereo Utility
+Audio Settings
+Bypass Effects
+Channel Layout
 Preferences...
-Toggle Bypass
+Show Dock Icon
+Show in Finder
+Stereo Utility
+Tidy Up Layout
 Curve Plugins
-Parametric EQ
+Follow System
 Open at Login
+Parametric EQ
+Sync to Tempo
+Toggle Bypass
 Vary by Scene
-Volume Keys
-Show in Dock
-Invert Phase
 Audio Output
-Scan failed
+Invert Phase
+Liquid Glass
+Music Remote
+Older Layers
+Repeat Track
+Score Viewer
+Undo Tidy Up
+About Curve
 Audio Input
-MIDI Output
-MIDI Input
-Show Editor
 Hide Editor
-Use this EQ
+Loop Volume
+MIDI Output
+Mute Output
 Save Preset
-Sync Index
-MIDI Learn
+Scan failed
+Show Editor
+Use this EQ
+Volume Keys
 Curve Help
+MIDI Input
+MIDI Learn
+New Preset
+Options...
+Quit Curve
 Retry Scan
+Sync Index
 Audio I/O
 Change...
-MIDI I/O
-Options...
-About...
-Settings
-Disable
+MIDI Port
+Then Stop
+Two Pages
 Loudness
+MIDI I/O
+Settings
 Spectrum
-Levels
+Turn Off
 Clipper
-Meter
+Disable
+Enabled
+Levels
+Looper
+Player
 Delay
+Meter
+Shown
 Gain
-Pan
 Quit
 Save
-Tidy Up Layout
-Undo Tidy Up
-Discard and Start New
-Channel Layout
-New Preset
-MIDI Port
-Enabled
-Shown
+Pan
