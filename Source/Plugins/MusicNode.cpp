@@ -15,6 +15,14 @@
 #include "MusicNode.h"
 #include "../UI/CurveColours.h"
 
+#include <spawn.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern char** environ;
+
 namespace
 {
     // Inside an AppleScript string
@@ -88,32 +96,86 @@ public:
     std::atomic<bool> watching { false };
 
     // On the worker's thread. Given up on after five seconds, e.g. an app that isn't answering, or
-    // one waiting for macOS to ask whether Curve may control it, or as the worker stops. Its output
-    // is read once it's finished: reading waits for it to close, so a hung script would never time
-    // out. The scripts' output is small, well within what the pipe holds meanwhile
+    // one waiting for macOS to ask whether Curve may control it, or as the worker stops.
+    //
+    // Started with posix_spawn, not fork() as juce::ChildProcess does: fork() holds every malloc
+    // lock in Curve while it copies the process, which for a large process takes milliseconds, and
+    // any thread that allocates meanwhile waits, CoreAudio's audio thread included, so the audio
+    // dropped out each time a script ran. posix_spawn starts the new process without copying this one
     static juce::String runScript (const juce::String& script)
     {
-        juce::ChildProcess process;
+        int fds[2];
 
-        if (! process.start (juce::StringArray { "/usr/bin/osascript", "-e", script },
-                             juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
+        if (pipe (fds) != 0)
             return "error: osascript";
 
-        const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+        posix_spawn_file_actions_t actions;
+        posix_spawn_file_actions_init (&actions);
+        posix_spawn_file_actions_addopen (&actions, 0, "/dev/null", O_RDONLY, 0);
+        posix_spawn_file_actions_adddup2 (&actions, fds[1], 1);
+        posix_spawn_file_actions_adddup2 (&actions, fds[1], 2);
 
-        while (process.isRunning())
+        // Nothing else of Curve's is passed on: its files, sockets and the audio devices' ports
+        posix_spawnattr_t attributes;
+        posix_spawnattr_init (&attributes);
+        posix_spawnattr_setflags (&attributes, POSIX_SPAWN_CLOEXEC_DEFAULT);
+
+        const auto source = script.toStdString();
+        char* argv[] = { const_cast<char*> ("/usr/bin/osascript"), const_cast<char*> ("-e"), const_cast<char*> (source.c_str()), nullptr };
+
+        pid_t pid = 0;
+        const auto spawned = posix_spawn (&pid, "/usr/bin/osascript", &actions, &attributes, argv, environ);
+
+        posix_spawn_file_actions_destroy (&actions);
+        posix_spawnattr_destroy (&attributes);
+        close (fds[1]);
+
+        if (spawned != 0)
         {
-            if (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() > deadline)
+            close (fds[0]);
+            return "error: osascript";
+        }
+
+        // Read as it runs, so it can't fill the pipe and wait on us
+        fcntl (fds[0], F_SETFL, fcntl (fds[0], F_GETFL) | O_NONBLOCK);
+
+        juce::MemoryOutputStream output;
+        const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+        int status = 0;
+        bool finished = false;
+
+        const auto drain = [&]
+        {
+            char chunk[4096];
+
+            for (ssize_t n; (n = read (fds[0], chunk, sizeof (chunk))) > 0;)
+                output.write (chunk, (size_t) n);
+        };
+
+        while (! finished)
+        {
+            drain();
+
+            const auto waited = waitpid (pid, &status, WNOHANG);
+            finished = waited == pid || (waited < 0 && errno != EINTR);
+
+            if (! finished && (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() > deadline))
             {
-                process.kill();
+                kill (pid, SIGKILL);
+                while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
+                close (fds[0]);
                 return "error: timed out";
             }
 
-            juce::Thread::sleep (10);
+            if (! finished)
+                juce::Thread::sleep (10);
         }
 
-        const auto output = process.readAllProcessOutput();
-        return process.getExitCode() == 0 ? output.trimEnd() : "error: " + output.trim();
+        drain();
+        close (fds[0]);
+
+        const auto text = output.toString();
+        return WIFEXITED (status) && WEXITSTATUS (status) == 0 ? text.trimEnd() : "error: " + text.trim();
     }
 
     // A download, given up on after a few seconds, or as the worker stops
