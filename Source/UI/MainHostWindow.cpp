@@ -1163,6 +1163,32 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         PopupMenu midiIOMenu;
         PopupMenu pluginsMenu;
 
+        std::set<size_t> addedInternalIndices;
+
+        // Helper lambda to add internal plugin by exact name
+        auto addInternalByName = [&] (const juce::String& name)
+        {
+            // A tool the preset has is ticked: choosing it brings its window forward
+            const bool hasTool = PluginGraph::isToolName (name) && graphHolder->graph != nullptr
+                              && graphHolder->graph->findTool (name) != nullptr;
+
+            for (size_t idx = 0; idx < internalTypes.size(); ++idx)
+            {
+                if (internalTypes[idx].name.equalsIgnoreCase (name))
+                {
+                    pluginsMenu.addItem ((int) idx + 1, internalTypes[idx].name, true, hasTool);
+                    addedInternalIndices.insert (idx);
+                    return;
+                }
+            }
+        };
+
+        // Curve's tools first: no audio, only a window, in a strip of their own in the editor
+        pluginsMenu.addSectionHeader ("Tools");
+
+        for (const auto& name : PluginGraph::getToolNames())
+            addInternalByName (name);
+
         // By what they're for, each group under its name, so related ones are found together
         pluginsMenu.addSectionHeader ("EQ");
         auto auDesc = AUNBandEQConverter::findAUNBandEQ (knownPluginList);
@@ -1180,22 +1206,6 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         pluginsMenu.addItem (onlineCalibrationCreateMenuID, "Parametric EQ (import from AutoEQ...)", true, false);
         pluginsMenu.addItem (importCalibrationCreateMenuID, "Parametric EQ (import from file...)", true, false);
 
-        std::set<size_t> addedInternalIndices;
-
-        // Helper lambda to add internal plugin by exact name
-        auto addInternalByName = [&] (const juce::String& name)
-        {
-            for (size_t idx = 0; idx < internalTypes.size(); ++idx)
-            {
-                if (internalTypes[idx].name.equalsIgnoreCase (name))
-                {
-                    pluginsMenu.addItem ((int) idx + 1, internalTypes[idx].name);
-                    addedInternalIndices.insert (idx);
-                    return;
-                }
-            }
-        };
-
         // StringArrays, which own their names (an initializer_list in a pair wouldn't outlive the line)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
             { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
@@ -1203,7 +1213,6 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             { "Stereo",          { "Pan", "Stereo Utility", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Record and Play", { "Audio Recorder", "Looper", "Player" } },
-            { "Performance",     { "Score Viewer", "Music Remote", "Transport" } },
         };
 
         // Each heading starts its group, so no line between them

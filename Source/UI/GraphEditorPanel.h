@@ -75,6 +75,9 @@ public:
 
     void createNewPlugin (const PluginDescriptionAndPreference&, Point<int> position);
 
+    /** Where nodes start, below the top bar, and the tools' strip if the preset has tools */
+    int getNodesTop() const noexcept    { return nodesTop; }
+
     void paint (Graphics&) override;
     void resized() override;
 
@@ -134,6 +137,10 @@ private:
     // Mono, Dim, Mute and the volume, as the menu bar panel has them, and the preset's tempo and
     // the transport, top right (see TransportControls.h)
     std::unique_ptr<CurveControls::OutputStrip> outputStrip;
+
+    // The tools' strip, under the top bar's buttons, and where nodes start below it
+    static constexpr int topBarBottom = 36, toolStripTop = 40;
+    int nodesTop = topBarBottom;
     std::unique_ptr<CurveControls::TransportStrip> transportStrip;
 
     PluginComponent* getComponentForPlugin (AudioProcessorGraph::NodeID) const;

@@ -434,6 +434,7 @@ private:
 
         std::vector<Curve::PanelPlugins::Node> nodes;
         std::map<juce::uint32, Plugin> plugins;
+        std::map<juce::String, Plugin> tools;
 
         for (auto* node : graph.graph.getNodes())
         {
@@ -462,6 +463,19 @@ private:
             const bool isIO = dynamic_cast<IOProcessor*> (processor) != nullptr
                            || PluginGraph::isConfiguredByAudioSettings (*processor);
 
+            // Curve's tools have a row of their own, not a place among the plug-ins
+            if (PluginGraph::isTool (*processor))
+            {
+                if (! node->properties[PluginGraph::hiddenFromPanelProp] && plugin.hasEditor)
+                {
+                    plugin.label = graph.getNodeDisplayName (node->nodeID);
+                    plugin.toolName = processor->getName();
+                    tools[processor->getName()] = plugin;
+                }
+
+                continue;
+            }
+
             const bool listed = ! isIO && ! node->properties[PluginGraph::hiddenFromPanelProp]
                              && (plugin.canBypass || plugin.canTurnOff || plugin.hasEditor);
 
@@ -485,6 +499,10 @@ private:
             plugin.label = juce::String (entry.label);
             state.plugins.push_back (plugin);
         }
+
+        for (const auto& name : PluginGraph::getToolNames())
+            if (auto tool = tools.find (name); tool != tools.end())
+                state.tools.push_back (tool->second);
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override

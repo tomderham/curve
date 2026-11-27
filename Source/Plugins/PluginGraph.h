@@ -109,6 +109,16 @@ public:
 
     // Not the graph's I/O nodes, or meters, which don't change the audio
     static bool canBeBypassed (AudioProcessor&);
+
+    /** Curve's tools: plug-ins with no audio, only a window, e.g. the Score Viewer, Music Remote and
+        Transport. The editor shows them in a strip of their own, outside the signal flow, and a
+        preset has at most one of each. */
+    static bool isTool (const AudioProcessor&);
+    static bool isToolName (const String& pluginName);
+    static const StringArray& getToolNames();
+
+    /** The preset's tool of that name, if it has one */
+    AudioProcessorGraph::Node* findTool (const String& pluginName) const;
     bool closeAnyOpenPluginWindows();
 
     // Opens the windows of nodes set to open with the preset, and brings them to the front together.

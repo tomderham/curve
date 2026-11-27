@@ -1322,6 +1322,13 @@ private:
         addFullWidth (makeSeparator());
         addPresets (state, addFullWidth);
 
+        // The preset's tools, with no audio, each a button for its window
+        if (! state.tools.empty())
+        {
+            addFullWidth (makeSeparator());
+            addFullWidth (makeTools (state));
+        }
+
         if (getSetting (showPluginsSetting, true) && ! state.plugins.empty())
         {
             addFullWidth (makeSeparator());
@@ -1902,6 +1909,40 @@ private:
         // The controls take all the width the meter leaves; with no width of their own, they'd collapse
         [[[column widthAnchor] constraintEqualToConstant: panelWidth - 2 * margin - meterWidth - meterGap] setActive: YES];
         addFullWidth (body);
+    }
+
+    // The preset's tools: a button each, lit while its window is open, which opens or closes it
+    NSView* makeTools (const MenuBarPanelState::State& state)
+    {
+        NSMutableArray<NSView*>* buttons = [NSMutableArray array];
+
+        for (const auto& tool : state.tools)
+        {
+            CurvePanelToggle* toggle = [[[CurvePanelToggle alloc] init] autorelease];
+            toggle->title = [toNS (tool.label) retain];
+            toggle->symbol = [(tool.toolName == "Transport" ? @"metronome"
+                               : tool.toolName == "Score Viewer" ? @"music.note.list" : @"music.note") retain];
+            toggle->onColour = [[NSColor controlAccentColor] retain];
+            toggle->isOn = tool.isWindowOpen;
+            toggle->onChange = [this, id = tool.id] (bool) { source.toggleEditor (id); };
+            [toggle setToolTip: tool.isWindowOpen ? @"Close its window" : @"Open its window"];
+            [[[toggle heightAnchor] constraintEqualToConstant: 26] setActive: YES];
+            [buttons addObject: toggle];
+        }
+
+        NSStackView* row = makeRow (buttons);
+        [row setDistribution: NSStackViewDistributionFillEqually];
+        [row setSpacing: 8];
+
+        NSStackView* section = [NSStackView stackViewWithViews: @[ makeRow (@[ makeSectionHeader (@"Tools"), makeSpacer() ]), row ]];
+        [section setOrientation: NSUserInterfaceLayoutOrientationVertical];
+        [section setAlignment: NSLayoutAttributeLeading];
+        [section setSpacing: 8];
+
+        for (NSView* v in [section arrangedSubviews])
+            [[[v widthAnchor] constraintEqualToAnchor: [section widthAnchor]] setActive: YES];
+
+        return section;
     }
 
     // Mono, Dim and Mute, from the least to the most drastic, each in its own colour when on

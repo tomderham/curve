@@ -389,6 +389,15 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                         addChildComponent (windowButton.get());
                     }
                 }
+
+                // A tool is a chip in the strip at the top, with its window button always there
+                if (PluginGraph::isTool (*processor))
+                {
+                    isTool = true;
+                    windowButton = std::make_unique<NodeWindowButton>();
+                    windowButton->onClick = [this] { showWindow (PluginWindow::Type::normal); };
+                    addAndMakeVisible (windowButton.get());
+                }
             }
         }
 
@@ -430,6 +439,10 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     {
         if (e.source.isTouch() && e.getDistanceFromDragStart() > 5)
             stopTimer();
+
+        // In the tools' strip, in their order, rather than placed in the graph
+        if (isTool)
+            return;
 
         if (! e.mods.isPopupMenu())
         {
@@ -488,6 +501,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
     bool hitTest (int x, int y) override
     {
+        if (isTool)
+            return true;
+
         for (auto* child : getChildren())
             if (child->getBounds().contains (x, y))
                 return true;
@@ -497,6 +513,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
     void paint (Graphics& g) override
     {
+        if (isTool)
+        {
+            paintToolChip (g);
+            return;
+        }
+
         auto boxArea = getLocalBounds().reduced (4, pinSize);
         const bool isMuted = graph.isNodeMuted (pluginID);
         const bool isBypassed = isNodeBypassed() || isMuted;
@@ -560,6 +582,38 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         g.drawFittedText (getName(), textArea, Justification::centred, 2);
     }
 
+    // A tool: its name on a chip, with its kind's colour at the left, as a node's box has it, and its
+    // window button at the right
+    void paintToolChip (Graphics& g)
+    {
+        const auto box = getLocalBounds().toFloat().reduced (0.5f);
+
+        g.setColour (findColour (TextEditor::backgroundColourId));
+        g.fillRoundedRectangle (box, cornerSize);
+
+        {
+            Path outline;
+            outline.addRoundedRectangle (box, cornerSize);
+
+            Graphics::ScopedSaveState clip (g);
+            g.reduceClipRegion (outline);
+            g.setColour (kindColour);
+            g.fillRect (box.withWidth (3.0f));
+        }
+
+        g.setColour (isMidiLearnTarget() ? Curve::Colours::accent : findColour (TextEditor::outlineColourId).withAlpha (0.6f));
+        g.drawRoundedRectangle (box, cornerSize, isMidiLearnTarget() ? 2.0f : 1.0f);
+
+        const auto textArea = getLocalBounds().withTrimmedLeft (toolTextInset).withTrimmedRight (bypassSlot + 6);
+
+        if (graph.doesNodeVaryByScene (pluginID))
+            drawSceneBadge (g, box.withTrimmedRight ((float) bypassSlot + 2.0f));
+
+        g.setColour (findColour (TextEditor::textColourId));
+        g.setFont (font);
+        g.drawFittedText (getName(), textArea, Justification::centredLeft, 1);
+    }
+
     // Two stacked cards in the bottom right corner: the node's settings vary by scene
     static void drawSceneBadge (Graphics& g, Rectangle<float> box)
     {
@@ -573,6 +627,14 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
     void resized() override
     {
+        if (isTool)
+        {
+            if (windowButton != nullptr)
+                windowButton->setBounds (getLocalBounds().removeFromRight (bypassSlot + 4).withSizeKeepingCentre (bypassSlot, bypassSlot));
+
+            return;
+        }
+
         if (bypassButton != nullptr)
         {
             auto boxArea = getLocalBounds().reduced (4, pinSize);
@@ -662,8 +724,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         const auto left = p.x * getParentWidth() - w * 0.5;
         const auto top = p.y * getParentHeight() - h * 0.5;
 
-        // Below the top bar's buttons, whatever its position says, e.g. the inputs' default near the top
-        constexpr int belowTopBar = 36;
+        // Below the top bar's buttons, and the tools' strip if there is one, whatever its position
+        // says, e.g. the inputs' default near the top
+        const int belowTopBar = panel.getNodesTop();
 
         if (graph.isNodePositionFree (pluginID))
             return { roundToInt (left), jmax (belowTopBar, roundToInt (top)), w, h };
@@ -716,7 +779,11 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         w = graphGridSize * (int) std::ceil (w / (double) graphGridSize);
 
-        setBounds (getBoundsForPosition (w, h));
+        // A tool's chip is as wide as its name, and the panel puts it in the strip
+        if (isTool)
+            setSize (toolTextInset + jmin (textWidth, 200) + 8 + bypassSlot + 4, toolChipHeight);
+        else
+            setBounds (getBoundsForPosition (w, h));
 
         setName (displayName);
 
@@ -1159,6 +1226,9 @@ public:
     // While the pointer is over the node (see GraphEditorPanel::setHoverTarget())
     void setHovered (bool isHovered)
     {
+        if (isTool)
+            return;
+
         if (windowButton != nullptr && windowButton->isVisible() != isHovered)
         {
             windowButton->setVisible (isHovered);
@@ -1169,6 +1239,10 @@ public:
     bool isShowingWindowButton() const { return windowButton != nullptr && windowButton->isVisible(); }
 
     Colour kindColour = Curve::Colours::nodeInternal;
+
+    // One of Curve's tools, shown as a chip in the strip at the top (see PluginGraph::isTool())
+    bool isTool = false;
+    static constexpr int toolChipHeight = 26, toolTextInset = 12;
 };
 
 
@@ -1752,6 +1826,18 @@ void GraphEditorPanel::mouseDrag (const MouseEvent& e)
 
 void GraphEditorPanel::createNewPlugin (const PluginDescriptionAndPreference& desc, Point<int> position)
 {
+    // A preset has at most one of each tool: asked for again, it's the one there is, in front
+    if (desc.pluginDescription.pluginFormatName == "Internal" && PluginGraph::isToolName (desc.pluginDescription.name))
+    {
+        if (auto* existing = graph.findTool (desc.pluginDescription.name))
+        {
+            if (auto* window = graph.getOrCreateWindowFor (existing, PluginWindow::Type::normal))
+                window->toFront (true);
+
+            return;
+        }
+    }
+
     const double w = getWidth() > 0 ? (double) getWidth() : 800.0;
     const double h = getHeight() > 0 ? (double) getHeight() : 600.0;
     graph.addPlugin (desc, { jlimit (0.0, 1.0, (double) position.x / w),
@@ -1859,6 +1945,15 @@ void GraphEditorPanel::updateComponents()
         }
     }
 
+    // Room for the tools' strip, if the preset has tools, before the nodes are placed below it
+    bool hasTools = false;
+
+    for (auto* f : graph.graph.getNodes())
+        if (auto* processor = f->getProcessor(); processor != nullptr && PluginGraph::isTool (*processor))
+            hasTools = true;
+
+    nodesTop = hasTools ? toolStripTop + PluginComponent::toolChipHeight + 10 : topBarBottom;
+
     for (auto* fc : nodes)
         fc->update();
 
@@ -1870,6 +1965,19 @@ void GraphEditorPanel::updateComponents()
             addAndMakeVisible (comp);
             comp->update();
         }
+    }
+
+    // The tools along the top, in their order, outside the signal flow
+    {
+        int x = 10;
+
+        for (const auto& name : PluginGraph::getToolNames())
+            for (auto* comp : nodes)
+                if (comp->isTool && comp->getProcessor() != nullptr && comp->getProcessor()->getName() == name)
+                {
+                    comp->setTopLeftPosition (x, toolStripTop);
+                    x += comp->getWidth() + 8;
+                }
     }
 
     // Above the nodes, which are added after them
@@ -2040,6 +2148,10 @@ void GraphEditorPanel::tidyLayout()
 
     for (auto* comp : nodes)
     {
+        // In their own strip
+        if (comp->isTool)
+            continue;
+
         auto* io = dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (comp->getProcessor());
 
         infos.push_back ({ comp->getWidth(), comp->getHeight(), io != nullptr && ! io->isInput(), graphPinInset });

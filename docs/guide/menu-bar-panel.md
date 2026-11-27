@@ -18,6 +18,10 @@ The key beside each preset selects it while the panel is open. Right-click a pre
 
 When the current preset has unsaved changes, the heading says Presets • modified. Click Save... to save it. See [Presets](presets.md).
 
+## Tools
+
+If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. See [Curve Plugins](curve-plugins.md).
+
 ## Plug-ins
 
 The current preset's plug-ins are listed with a switch to turn each one on or off, and a button to open or close its window. Bypassed and muted plug-ins are dimmed, and muted ones say so. A Meter plug-in shows its level. Click the arrow beside it to show its readings, as its window shows them.

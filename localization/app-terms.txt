@@ -131,6 +131,7 @@ Audio I/O
 Change...
 MIDI Port
 Then Stop
+Transport
 Two Pages
 Loudness
 MIDI I/O
@@ -146,6 +147,7 @@ Player
 Delay
 Meter
 Shown
+Tools
 Gain
 Quit
 Save

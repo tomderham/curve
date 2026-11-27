@@ -41,6 +41,7 @@ namespace MenuBarPanelState
         bool hasEditor = false, isWindowOpen = false, isWindowKeptOnTop = false;
         bool isMeter = false; // One of Curve's Meter plug-ins, whose level the panel can show
         int meterMode = 0;    // What its window shows (see MeterReading::Mode)
+        juce::String toolName; // For one of Curve's tools, which it is, whatever it's been renamed
     };
 
     struct State
@@ -49,6 +50,7 @@ namespace MenuBarPanelState
         bool isPresetModified = false;
 
         std::vector<Plugin> plugins;
+        std::vector<Plugin> tools; // Curve's tools, with no audio, e.g. the Transport: shown apart, in their order
 
         juce::String deviceName; // Empty if there's no audio device
         juce::String releasedDeviceName; // The interface Curve let go of while idle, if it has

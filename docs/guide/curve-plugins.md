@@ -1,8 +1,37 @@
 # Curve Plugins
 
-Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below.
+Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below, with the tools first.
 
 Make the window of the Meter, Audio Recorder, Looper, Player or Music Remote smaller, for example to fit a stage layout, and it hides its options and keeps the controls you play with. Make it bigger to get the options back.
+
+## Tools
+
+Tools have no audio, only a window: the Transport, Score Viewer and Music Remote. They're listed first under Curve Plugins, and in the editor they're shown as chips in a strip at the top, outside the signal flow, rather than as nodes to connect. Double-click a chip, or click its window button, to open its window, and right-click it for the same options as a node. A preset has at most one of each: choosing one it already has, which is ticked in the menu, brings its window to the front. The [menu bar panel](menu-bar-panel.md) has a button for each.
+
+### Transport
+
+The preset's tempo, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
+
+The tempo is the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
+
+### Score Viewer
+
+Shows a PDF or an image of a score, chart or lyrics. It has no audio. Click Open..., or drag a file onto its window. PDF, PNG, JPEG, TIFF, GIF and HEIC files work.
+
+Turn pages with its buttons, a trackpad swipe, or, while Curve is the active app, the arrow keys, Page Up and Page Down, or the Space bar, which is what most Bluetooth page-turner pedals send. You can also map Next Page and Previous Page to a controller with [MIDI Learn](midi-control.md). Click Two Pages to show two pages side by side.
+
+The file and page are saved with the preset. Set it to Vary by Scene to give each [scene](presets.md) its own page. When the preset's plug-in windows are [locked](editor.md) with their title bars hidden, it shows only the score. Open... starts in your Documents folder, or the folder chosen in Preferences, in the Files tab.
+
+### Music Remote
+
+Controls the Music app or Spotify, so you can play along to a song without leaving Curve. It has no audio of its own. To hear the app through your plug-ins, use [loopback](loopback.md).
+
+Its window shows what's playing, with its artwork, and plays and pauses it, goes to the next or previous track, and moves through the song.
+
+- **Music:** search your library in the Library tab, or play one of your playlists. Search Apple Music opens the search in the Music app, for songs that aren't in your library.
+- **Spotify:** Curve can't search Spotify. In Spotify, select Share > Copy Link on a song, album or playlist, then paste the link into Music Remote and press Return.
+
+The first time, macOS asks whether Curve may control Music or Spotify. Allow it, or Music Remote can't work.
 
 ## EQ
 
@@ -71,33 +100,6 @@ Plays backing tracks, or any audio files, from a playlist. It has outputs only, 
 - The menu over the playlist sets what happens when a track ends: Then Stop, Then Next Track, or Repeat Track.
 
 The playlist and the current track are saved with the preset. Set the Player to Vary by Scene to give each [scene](presets.md) its own. Add... opens your Music folder, or the folder chosen in Preferences, in the Files tab.
-
-## Performance
-
-### Score Viewer
-
-Shows a PDF or an image of a score, chart or lyrics. It has no audio. Click Open..., or drag a file onto its window. PDF, PNG, JPEG, TIFF, GIF and HEIC files work.
-
-Turn pages with its buttons, a trackpad swipe, or, while Curve is the active app, the arrow keys, Page Up and Page Down, or the Space bar, which is what most Bluetooth page-turner pedals send. You can also map Next Page and Previous Page to a controller with [MIDI Learn](midi-control.md). Click Two Pages to show two pages side by side.
-
-The file and page are saved with the preset. Set it to Vary by Scene to give each [scene](presets.md) its own page. When the preset's plug-in windows are [locked](editor.md) with their title bars hidden, it shows only the score. Open... starts in your Documents folder, or the folder chosen in Preferences, in the Files tab.
-
-### Music Remote
-
-Controls the Music app or Spotify, so you can play along to a song without leaving Curve. It has no audio of its own. To hear the app through your plug-ins, use [loopback](loopback.md).
-
-Its window shows what's playing, with its artwork, and plays and pauses it, goes to the next or previous track, and moves through the song.
-
-- **Music:** search your library in the Library tab, or play one of your playlists. Search Apple Music opens the search in the Music app, for songs that aren't in your library.
-- **Spotify:** Curve can't search Spotify. In Spotify, select Share > Copy Link on a song, album or playlist, then paste the link into Music Remote and press Return.
-
-The first time, macOS asks whether Curve may control Music or Spotify. Allow it, or Music Remote can't work.
-
-### Transport
-
-The preset's tempo, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
-
-The tempo is the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
 
 ## MIDI-learnable controls
 

@@ -358,6 +358,35 @@ bool PluginGraph::canBeBypassed (AudioProcessor& processor)
             || processor.acceptsMidi() || processor.producesMidi());
 }
 
+const StringArray& PluginGraph::getToolNames()
+{
+    // In the order the add menu and the editor's strip show them
+    static const StringArray names { "Transport", "Score Viewer", "Music Remote" };
+    return names;
+}
+
+bool PluginGraph::isToolName (const String& pluginName)
+{
+    return getToolNames().contains (pluginName);
+}
+
+bool PluginGraph::isTool (const AudioProcessor& processor)
+{
+    if (auto* instance = dynamic_cast<const AudioPluginInstance*> (&processor))
+        return instance->getPluginDescription().pluginFormatName == "Internal" && isToolName (processor.getName());
+
+    return false;
+}
+
+AudioProcessorGraph::Node* PluginGraph::findTool (const String& pluginName) const
+{
+    for (auto* node : graph.getNodes())
+        if (auto* processor = node->getProcessor(); processor != nullptr && isTool (*processor) && processor->getName() == pluginName)
+            return node;
+
+    return nullptr;
+}
+
 bool PluginGraph::isConfiguredByAudioSettings (AudioProcessor& processor)
 {
     using IONode = AudioProcessorGraph::AudioGraphIOProcessor;

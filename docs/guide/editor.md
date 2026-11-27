@@ -15,6 +15,10 @@ Right-click the editor background, then select from:
 
 You can also drag a plug-in file, or an [EQ file](eq-and-autoeq.md), onto the editor window.
 
+## Tools
+
+Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so they aren't nodes to connect. The preset's tools are shown as chips in a strip below the top bar. Double-click one, or click its window button, to open its window, and right-click it for its menu. See [Curve Plugins](curve-plugins.md).
+
 ## Connect nodes
 
 Drag from a pin on one node to a pin on another. Audio pins are grey and MIDI pins are amber. You can connect one output to several inputs and build any chain you like.
