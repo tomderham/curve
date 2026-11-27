@@ -15,6 +15,7 @@
 
 #include <JuceHeader.h>
 #include "../AudioConstants.h"
+#include "LoopbackFifo.h"
 
 //==============================================================================
 /**
@@ -58,7 +59,8 @@ public:
     static bool isAnyTapActiveInGraph();
     static void warmUpTap (const juce::String& targetDevice, double sampleRate, int bufferSize = Curve::AudioConstants::defaultTapBufferSize);
     static bool ensureTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = Curve::AudioConstants::defaultTapBufferSize, bool forceReinit = false);
-    static bool isTapHealthy (const juce::String& targetDevice, double sampleRate);
+    // bufferSize 0 skips the buffer size check
+    static bool isTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = 0);
     static void teardownTap();
     void resetBuffers();
 
@@ -81,6 +83,8 @@ private:
     std::atomic<bool> isPrimed { false };
     std::atomic<bool> hadUnderrunLastBlock { false };
     std::atomic<bool> isActiveInGraph { true };
+    std::atomic<int> lastTapChunk { 0 }; // frames in the tap's latest delivery (LoopbackFifo)
+    LoopbackFifo::Crossfade dropCrossfade; // audio thread, or under the callback lock
 
     // The volume keys' gain, when they control the loopback volume (OutputVolume::blockLoopbackGain)
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
