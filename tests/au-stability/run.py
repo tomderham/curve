@@ -244,6 +244,8 @@ def test_one_plugin(
         cmd.append("--audio-thread")
     if args.release_before_dispose:
         cmd.append("--release-before-dispose")
+    if args.window_change:
+        cmd += ["--window-change", args.window_change]
 
     env = os.environ.copy()
     if args.zombies:
@@ -448,9 +450,16 @@ def main() -> int:
                         help="The earlier name for --pool window")
     parser.add_argument("--release-before-dispose", action="store_true",
                         help="Call releaseResources() before disposing the AU, which Curve's graph doesn't")
+    parser.add_argument("--window-change", default="",
+                        choices=["", "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle"],
+                        help="Change the editor's window as it opens: hide-after hides the title bar as Curve "
+                             "does for a locked window, hide-before creates the window without one, toggle hides "
+                             "then shows it, reattach recreates the window, lock and lock-toggle lock the window "
+                             "with Curve's own WindowArrangement code")
     parser.add_argument("--seed", type=int, default=None,
                         help="Seed for the order runs are shuffled into (default: random)")
-    parser.add_argument("--timeout", "-t", type=float, default=20.0, help="Per-run timeout in seconds (default: 20)")
+    parser.add_argument("--timeout", "-t", type=float, default=120.0,
+                        help="Per-run timeout in seconds; some plug-ins take 10 s or more to load (default: 120)")
     parser.add_argument("--no-ui", action="store_true", help="Skip opening/closing plugin editor windows")
     parser.add_argument("--visible-ui", action="store_true", help="Show plugin editor windows at full opacity (alpha=1)")
     parser.add_argument("--audio-thread", action="store_true",
@@ -519,7 +528,8 @@ def main() -> int:
     mode = "audio+state" if args.no_ui else "audio+state+UI"
     print(
         f"Testing {len(plugins)} AU plugins x {len(configs)} config(s) x {args.repeats} repeat(s) = {len(jobs)} runs "
-        f"({args.cycles} cycles each, {mode}, {args.jobs} parallel workers, {args.timeout:.0f}s timeout, seed {seed})"
+        f"({args.cycles} cycles each, {mode}, {args.jobs} parallel workers, {args.timeout:.0f}s timeout, seed {seed}"
+        + (f", window change {args.window_change}" if args.window_change else "") + ")"
     )
     print("Configs: " + ", ".join(configs))
 
@@ -560,6 +570,7 @@ def main() -> int:
     if args.json_out:
         payload = {
             "seed": seed,
+            "window_change": args.window_change,
             "configs": configs,
             "cycles": args.cycles,
             "repeats": args.repeats,

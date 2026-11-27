@@ -13,7 +13,11 @@ juce_generate_juce_header(au_stability_worker)
 
 target_sources(au_stability_worker PRIVATE
     au_stability_worker.mm
+    ${CMAKE_SOURCE_DIR}/Source/UI/WindowArrangement.mm
 )
+
+# Curve's own window code, so the test locks windows exactly as Curve does
+target_include_directories(au_stability_worker PRIVATE ${CMAKE_SOURCE_DIR}/Source/UI)
 
 target_compile_definitions(au_stability_worker PRIVATE
     JUCE_DISABLE_CAUTIOUS_PARAMETER_ID_CHECKING=1

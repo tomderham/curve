@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 #include <JuceHeader.h>
+#include "WindowArrangement.h"
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -132,10 +133,11 @@ class TestPluginWindow final : public juce::DocumentWindow
 {
 public:
     TestPluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, bool visible, bool displayPass,
-                      bool poolAroundEditorDeletion)
+                      bool poolAroundEditorDeletion, bool withoutTitleBar = false)
         : juce::DocumentWindow (title, juce::Colours::black,
                                 juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton),
-          poolAroundEditor (poolAroundEditorDeletion)
+          poolAroundEditor (poolAroundEditorDeletion),
+          borderless (withoutTitleBar)
     {
         setUsingNativeTitleBar (true);
         setSize (400, 300);
@@ -180,6 +182,111 @@ public:
     std::function<void()> onInstanceDisposed;
 
     void closeButtonPressed() override {}
+
+    int getDesktopWindowStyleFlags() const override
+    {
+        auto flags = juce::DocumentWindow::getDesktopWindowStyleFlags();
+        if (borderless)
+            flags &= ~(juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowHasCloseButton
+                       | juce::ComponentPeer::windowHasMinimiseButton | juce::ComponentPeer::windowHasMaximiseButton);
+        return flags;
+    }
+
+    NSWindow* getNSWindow() const
+    {
+        if (auto* peer = getPeer())
+            return [(NSView*) peer->getNativeHandle() window];
+        return nil;
+    }
+
+    // As WindowArrangement::setTitleBarHidden does for a locked window in Curve. Changing whether
+    // a window is titled makes AppKit detach and re-attach the window's views, the plug-in's included
+    void setTitleBarHidden (bool shouldHide)
+    {
+        if (NSWindow* window = getNSWindow())
+        {
+            const auto mask = [window styleMask];
+            const auto titled = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
+            const NSRect content = [window contentRectForFrameRect: [window frame]];
+            [window setStyleMask: shouldHide ? (mask & ~titled) : (mask | titled)];
+            [window setFrame: [window frameRectForContentRect: content] display: YES];
+            [window setHasShadow: YES];
+            [window invalidateShadow];
+        }
+    }
+
+    /*  Window changes a host may make while a plug-in's view is in the window:
+
+        hide-after   Hide the title bar by changing the style mask, as Curve does for a locked window
+        hide-before  Create the window without a title bar, before the plug-in's view is added
+        toggle       Hide the title bar, then show it again
+        reattach     Recreate the window's peer, which moves the view to a new window
+        lock         Lock it as Curve does, with WindowArrangement's own code
+        lock-toggle  Lock it, unlock it, and lock it again
+    */
+    void applyWindowChange (const juce::String& mode)
+    {
+        if (mode == "hide-after")
+        {
+            setTitleBarHidden (true);
+        }
+        else if (mode == "toggle")
+        {
+            setTitleBarHidden (true);
+            setTitleBarHidden (false);
+        }
+        else if (mode == "reattach")
+        {
+            removeFromDesktop();
+            addToDesktop (getDesktopWindowStyleFlags());
+            setVisible (true);
+        }
+        else if (mode == "lock" || mode == "lock-toggle")
+        {
+            // As PluginWindow::applyLock, for an editor that can be resized from its edges or not
+            const auto lock = [this] (bool isLocked, bool editorIsResizable)
+            {
+                WindowArrangement::setMovable (*this, ! isLocked);
+                WindowArrangement::setResizableByEdges (*this, ! isLocked && editorIsResizable);
+                WindowArrangement::setTitleBarHidden (*this, isLocked);
+            };
+
+            const auto before = getScreenBounds();
+            lock (true, isResizable());
+
+            // Unlocked as if it could be resized, so that switches too, whatever the editor reports
+            if (mode == "lock-toggle")
+            {
+                lock (false, true);
+                lock (true, true);
+            }
+
+            describeLockedWindow (before);
+        }
+    }
+
+    // Where the content went, and what a click in the title bar's place would reach
+    void describeLockedWindow (juce::Rectangle<int> contentBefore)
+    {
+        NSWindow* window = getNSWindow();
+        if (window == nil)
+            return;
+
+        NSView* frameView = [[window contentView] superview];
+        const NSRect frame = [frameView bounds];
+        const NSPoint top = NSMakePoint (NSMidX (frame), NSMaxY (frame) - 8);
+        NSView* hit = [frameView hitTest: top];
+        NSView* content = [window contentView];
+        const bool reachesContent = hit != nil && content != nil && [hit isDescendantOf: content];
+
+        logLine ("INFO lock content_before=" + contentBefore.toString()
+                 + " content_after=" + getScreenBounds().toString()
+                 + " top_click_hits=" + juce::String (hit != nil ? object_getClassName (hit) : "nil")
+                 + " reaches_content=" + juce::String (reachesContent ? 1 : 0)
+                 + " closable=" + juce::String (([window styleMask] & NSWindowStyleMaskClosable) != 0 ? 1 : 0)
+                 + " resizable=" + juce::String (([window styleMask] & NSWindowStyleMaskResizable) != 0 ? 1 : 0)
+                 + " editor_resizable=" + juce::String (isResizable() ? 1 : 0));
+    }
 
     void forceDisplayAndOrderFront (bool activate)
     {
@@ -268,6 +375,7 @@ public:
 
 private:
     const bool poolAroundEditor;
+    const bool borderless;
 };
 
 struct TestConfig
@@ -282,6 +390,7 @@ struct TestConfig
     Teardown teardown = Teardown::preset;
     PoolScope pool = PoolScope::none;
     bool releaseBeforeDispose = false;
+    juce::String windowChange; // see TestPluginWindow::applyWindowChange
     bool audioThread = false;
     bool verbose = false;
     double sampleRate = 48000.0;
@@ -339,6 +448,14 @@ TestConfig parseArgs (const juce::StringArray& args)
         }
         else if (a == "--release-before-dispose")
             cfg.releaseBeforeDispose = true;
+        else if (a == "--hide-title-bar") // As --window-change hide-after
+            cfg.windowChange = "hide-after";
+        else if (a == "--window-change")
+        {
+            cfg.windowChange = nextVal();
+            if (! juce::StringArray { "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle" }.contains (cfg.windowChange))
+                cfg.badArgument = "--window-change " + cfg.windowChange;
+        }
         else if (a == "--audio-thread")
             cfg.audioThread = true;
         else if (a == "--verbose")
@@ -580,7 +697,10 @@ private:
             {
                 editorWindow = std::make_unique<TestPluginWindow> (
                     pluginDesc.name, editor, config.visibleUI, config.displayUI,
-                    config.pool == PoolScope::editor);
+                    config.pool == PoolScope::editor, config.windowChange == "hide-before");
+
+                if (config.windowChange.isNotEmpty())
+                    editorWindow->applyWindowChange (config.windowChange);
 
                 auto track = std::make_shared<ViewTrack>();
                 track->cycle = currentCycle;
