@@ -7,7 +7,7 @@ Curve needs macOS Sonoma 14.2 or later, on Apple silicon or Intel.
 1. Download Curve from the [latest release](https://github.com/tomderham/curve/releases).
 2. Copy `Curve.app` to your Applications folder and open it.
 
-Curve runs in the menu bar. The editor window opens on first use. After that Curve starts with no windows open, and it's in the Dock only while the editor is open.
+Curve runs in the menu bar. The editor window opens on first use. After that Curve starts with no windows open, and it's in the Dock only while the editor or a plug-in window is open.
 
 Click Curve's menu bar icon to open the [menu bar panel](menu-bar-panel.md), where you switch presets and open the editor. Curve's menu is the menu icon at the top left of the editor window. The Settings items, such as Audio Settings... and Preferences..., are in its Settings submenu, and in the gear menu at the top right of the panel.
 

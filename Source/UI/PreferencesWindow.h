@@ -154,9 +154,9 @@ private:
 
             dockLabel.setText ("Show Dock Icon:", juce::dontSendNotification);
             dockMode.addItem ("Never", 1);
-            dockMode.addItem ("While the Editor Is Open", 2);
+            dockMode.addItem ("While a Window Is Open", 2);
             dockMode.addItem ("Always", 3);
-            dockMode.setTooltip ("While the editor is open, it has an icon in the Dock");
+            dockMode.setTooltip ("While the editor or a plug-in window is open, Curve has an icon in the Dock, which brings its windows to the front");
             dockMode.onChange = [this]
             {
                 DockIconManager::setMode ((DockIconManager::Mode) (dockMode.getSelectedId() - 1));

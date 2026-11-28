@@ -13,7 +13,11 @@ Curve Help only opens when Curve is in your Applications folder. Move it there a
 
 ## I can't find Curve after opening it
 
-Curve runs in the menu bar and normally opens no windows. Click its menu bar icon, then click Show Editor at the bottom of the panel. By default Curve is in the Dock only while the editor is open. To keep it there, select Settings > Preferences... and set Show Dock Icon to Always.
+Curve runs in the menu bar and normally opens no windows. Click its menu bar icon, then click Show Editor at the bottom of the panel. By default Curve is in the Dock only while the editor or a plug-in window is open. To keep it there, select Settings > Preferences... and set Show Dock Icon to Always.
+
+## Clicking Curve's menu bar icon takes me to another Space
+
+With Show Dock Icon set to Never, Curve has no menu bar of its own, so while it's the active app the menu bar still belongs to the app you used before. Clicking the menu bar makes that app active again, and if "When switching to an application, switch to a Space with open windows for the application" is on in System Settings > Desktop & Dock, macOS goes to that app's Space. Set Show Dock Icon to While a Window Is Open or Always in Settings > Preferences....
 
 ## My changes to a preset are gone
 

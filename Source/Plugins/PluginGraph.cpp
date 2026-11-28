@@ -44,6 +44,7 @@
 #include "../AudioConstants.h"
 #include "../AudioDiagnostics.h"
 #include "../UI/CurveColours.h"
+#include "../UI/DockIconManager.h"
 
 
 //==============================================================================
@@ -517,6 +518,7 @@ void PluginGraph::updatePluginWindowTitles()
 bool PluginGraph::closeAnyOpenPluginWindows()
 {
     backdrop.hide();
+    DockIconManager::setPluginWindowsOpen (false);
 
     bool wasEmpty = activePluginWindows.isEmpty();
     activePluginWindows.clear();
@@ -688,6 +690,10 @@ void PluginGraph::updateBackdropSoon()
 void PluginGraph::updateBackdrop()
 {
     using namespace Curve::WindowPlacement;
+
+    // With a Dock icon while any are showing, if that's set, to find them by and bring them forward
+    DockIconManager::setPluginWindowsOpen (std::any_of (activePluginWindows.begin(), activePluginWindows.end(),
+                                                        [] (PluginWindow* w) { return w->isVisible() && ! w->isMinimised(); }));
 
     if (! PluginWindow::arePositionsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
     {

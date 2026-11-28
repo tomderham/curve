@@ -97,9 +97,24 @@ namespace DockIconManager
         // Retained: the block below runs after this returns, and Curve is built without ARC
         NSArray<NSWindow*>* windows = [getVisibleWindows() retain];
         NSWindow* keyWindow = [[NSApp keyWindow] retain];
+        const bool wasActive = [NSApp isActive];
 
         if (! setActivationPolicy (showInDock))
         {
+            [windows release];
+            [keyWindow release];
+
+            if (onceDone)
+                onceDone();
+
+            return;
+        }
+
+        // Not in front, e.g. as a preset's plug-in windows open at login: the icon's added or taken
+        // away and that's all, so Curve doesn't come in front of the app that is
+        if (! wasActive)
+        {
+            ++dockChangeGeneration;
             [windows release];
             [keyWindow release];
 
@@ -150,7 +165,8 @@ namespace DockIconManager
         }
     }
 
-    static bool editorOpen = false;
+    static bool editorOpen = false, pluginWindowsOpen = false;
+    static unsigned int pluginWindowsGeneration = 0;
 
     Mode getMode()
     {
@@ -163,13 +179,13 @@ namespace DockIconManager
                 return Mode::always;
         }
 
-        return Mode::whileEditorOpen;
+        return Mode::whileWindowsOpen;
     }
 
     static bool isWanted()
     {
         const auto mode = getMode();
-        return mode == Mode::always || (mode == Mode::whileEditorOpen && editorOpen);
+        return mode == Mode::always || (mode == Mode::whileWindowsOpen && (editorOpen || pluginWindowsOpen));
     }
 
     void setMode (Mode mode)
@@ -185,7 +201,7 @@ namespace DockIconManager
 
     void setEditorOpen (bool isOpen, std::function<void()> onceDone)
     {
-        if (editorOpen == isOpen || getMode() != Mode::whileEditorOpen)
+        if (editorOpen == isOpen || getMode() != Mode::whileWindowsOpen)
         {
             editorOpen = isOpen;
 
@@ -197,6 +213,26 @@ namespace DockIconManager
 
         editorOpen = isOpen;
         setShowInDock (isWanted(), std::move (onceDone));
+    }
+
+    void setPluginWindowsOpen (bool areOpen)
+    {
+        if (pluginWindowsOpen == areOpen)
+            return;
+
+        pluginWindowsOpen = areOpen;
+
+        if (getMode() != Mode::whileWindowsOpen)
+            return;
+
+        // A moment later, as it's then: switching presets closes one's windows and opens the next's,
+        // which would take the icon away and put it back
+        const auto generation = ++pluginWindowsGeneration;
+
+        dispatch_after (dispatch_time (DISPATCH_TIME_NOW, (int64_t) (0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (generation == pluginWindowsGeneration)
+                setShowInDock (isWanted());
+        });
     }
 
     void applyCurrentSetting()

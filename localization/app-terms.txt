@@ -41,7 +41,7 @@ While the transport plays
 Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
-While the Editor Is Open
+While a Window Is Open
 Arrange Plug-in Windows
 Interface Loopback (In)
 Previous Preset Control

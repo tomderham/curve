@@ -25,19 +25,24 @@ namespace DockIconManager
     */
     void setShowInDock (bool showInDock, std::function<void()> onceDone = nullptr);
 
-    /** When Curve has a Dock icon: never (menu bar only), while its editor is open, so the editor
-        can be found with the Dock and Cmd-Tab, or always. */
-    enum class Mode { never = 0, whileEditorOpen, always };
+    /** When Curve has a Dock icon: never (menu bar only); while a window's open, the editor or a
+        plug-in's, so they can be found with the Dock and Cmd-Tab, and Curve has its own menu bar
+        while it's in front; or always. */
+    enum class Mode { never = 0, whileWindowsOpen, always };
 
-    /** As set in Preferences. Defaults to while the editor is open; before there was a choice,
+    /** As set in Preferences. Defaults to while a window's open; before there was a choice,
         Show in Dock on was always. */
     Mode getMode();
     void setMode (Mode);
 
-    /** Told as the editor opens and closes, for whileEditorOpen. onceDone runs when Curve is ready
+    /** Told as the editor opens and closes, for whileWindowsOpen. onceDone runs when Curve is ready
         for the editor to be shown: at once, or once a Dock icon's been added, which hands the focus
         to the Dock and back, and would leave a window shown meanwhile behind other apps'. */
     void setEditorOpen (bool isOpen, std::function<void()> onceDone = nullptr);
+
+    /** Told whether any plug-in windows are showing, for whileWindowsOpen. The icon follows a
+        moment later, so switching presets, which closes windows and opens others, leaves it. */
+    void setPluginWindowsOpen (bool areOpen);
 
     /** Applies the current setting from user preferences. */
     void applyCurrentSetting();

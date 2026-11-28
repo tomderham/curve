@@ -607,13 +607,23 @@ public:
     // initialize menu bar controller
     trayIcon.reset(new TrayIconController(*mainWindow, *githubUpdater));
 
-    // optional Dock icon; clicking it shows the editor
+    // optional Dock icon; clicking it brings the plug-in windows that are showing to the front,
+    // and the editor if it's open, or opens the editor if no window is
     DockIconManager::applyCurrentSetting();
     DockIconManager::setReopenCallback(
         [weakWin =
              juce::Component::SafePointer<MainHostWindow>(mainWindow.get())] {
-          if (auto *w = weakWin.getComponent())
-            w->showWindow();
+          if (auto *w = weakWin.getComponent()) {
+            auto *graph = w->graphHolder != nullptr ? w->graphHolder->graph.get() : nullptr;
+            const bool pluginWindowsShowing = graph != nullptr && graph->getNumPluginWindows() > 0
+                                              && !graph->arePluginWindowsHidden();
+
+            if (pluginWindowsShowing)
+              graph->bringPluginWindowsToFront();
+
+            if (w->isVisible() || !pluginWindowsShowing)
+              w->showWindow();
+          }
         });
 
     mainWindow->onShowAppMenu = [this](juce::Component *target) {
