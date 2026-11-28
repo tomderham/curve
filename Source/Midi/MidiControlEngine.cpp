@@ -554,7 +554,10 @@ void MidiControlEngine::stepPreset (int delta)
     if (files.isEmpty())
         return;
 
-    const auto current = graph != nullptr ? files.indexOf (graph->getFile()) : -1;
+    // From one that's waiting to load, so presses in quick succession each step on
+    const auto waiting = getPendingPreset != nullptr ? getPendingPreset() : File();
+    const auto from = waiting != File() ? waiting : graph != nullptr ? graph->getFile() : File();
+    const auto current = files.indexOf (from);
     const auto index = current < 0 ? (delta > 0 ? 0 : files.size() - 1)
                                     : (current + delta + files.size()) % files.size();
 

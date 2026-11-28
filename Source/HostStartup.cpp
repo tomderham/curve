@@ -893,6 +893,11 @@ public:
 
     // Plain button indices: Restore, Open (or Discard), Don't Open
     juce::NativeMessageBox::showAsync(options, [this, kept, fileToOpen](int button) {
+      // Closed by Curve quitting, e.g. at logout, which macOS reports as the first button: not
+      // an answer, so it's asked again next time, as shutdown() leaves it
+      if (juce::MessageManager::getInstance()->hasStopMessageBeenSent())
+        return;
+
       SessionRecovery::setAsking(false);
       askingAfterCrash = false;
 
@@ -919,6 +924,7 @@ public:
         // Presets from MIDI, the panel or the interface's default wait meanwhile, as the answer
         // decides whether this one loads
         SessionRecovery::setShowingStartupAlert(true);
+        askingAfterCrash = true; // Quit meanwhile, it still didn't shut down cleanly
 
         juce::NativeMessageBox::showOkCancelBox(
             juce::MessageBoxIconType::WarningIcon, "Curve Startup Recovery",
@@ -927,7 +933,12 @@ public:
                 fileToOpen.getFileNameWithoutExtension() + ") anyway?",
             nullptr,
             juce::ModalCallbackFunction::create([this, fileToOpen](int result) {
+              // Closed by Curve quitting, not answered (see above)
+              if (juce::MessageManager::getInstance()->hasStopMessageBeenSent())
+                return;
+
               SessionRecovery::setShowingStartupAlert(false);
+              askingAfterCrash = false;
 
               if (result == 1 && mainWindow != nullptr) // OK / Load
               {

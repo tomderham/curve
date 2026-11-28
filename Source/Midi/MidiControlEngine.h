@@ -43,6 +43,7 @@ public:
 
     // All called on the message thread
     std::function<void (const File&)> onLoadPreset;
+    std::function<File()> getPendingPreset;                 // one asked for that hasn't loaded yet, if any
     std::function<void (const String&)> onStatusMessage;    // an empty string clears it
     std::function<void()> onLearnStateChanged;
     std::function<void()> onTogglePluginWindows;            // from an app-wide control

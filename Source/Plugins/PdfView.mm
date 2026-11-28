@@ -33,18 +33,28 @@
 
 - (void) scrollWheel: (NSEvent*) event
 {
+    // A new gesture, whose first event often hasn't moved yet, is a new swipe
+    if ([event phase] == NSEventPhaseBegan)
+    {
+        swipeDistance = 0;
+        swipeTurned = NO;
+    }
+
+    // Not the scrolling that carries on after the fingers lift, which could turn another page
+    if ([event momentumPhase] != NSEventPhaseNone)
+    {
+        if (juce::exactlyEqual (swipeDistance, decltype (swipeDistance) {}))
+            [super scrollWheel: event];
+
+        return;
+    }
+
     const bool horizontal = std::abs ([event scrollingDeltaX]) > std::abs ([event scrollingDeltaY]);
 
     if (! [event hasPreciseScrollingDeltas] || (! horizontal && juce::exactlyEqual (swipeDistance, decltype (swipeDistance) {})))
     {
         [super scrollWheel: event];
         return;
-    }
-
-    if ([event phase] == NSEventPhaseBegan)
-    {
-        swipeDistance = 0;
-        swipeTurned = NO;
     }
 
     swipeDistance += [event scrollingDeltaX];
@@ -56,10 +66,10 @@
         onSwipe (swipeDistance < 0 ? 1 : -1);
     }
 
-    if ([event phase] == NSEventPhaseEnded || [event phase] == NSEventPhaseCancelled
-        || [event momentumPhase] == NSEventPhaseEnded)
+    if ([event phase] == NSEventPhaseEnded || [event phase] == NSEventPhaseCancelled)
     {
         swipeDistance = 0;
+        swipeTurned = NO;
     }
 }
 

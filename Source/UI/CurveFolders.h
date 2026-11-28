@@ -59,10 +59,14 @@ namespace CurveFolders
                 return juce::File::isAbsolutePath (path) && juce::File (path).isDirectory();
             };
 
-            if (const auto path = settings->getValue (getSettingKey (kind)); isFolder (path))
-                return juce::File (path);
+            // One chosen that isn't there for now, e.g. on a disk that's unplugged: the default, not
+            // the older shared setting it replaced
+            const auto chosen = settings->getValue (getSettingKey (kind));
 
-            if (kind != Kind::recordings)
+            if (isFolder (chosen))
+                return juce::File (chosen);
+
+            if (kind != Kind::recordings && chosen.isEmpty())
                 if (const auto path = settings->getValue (sharedMediaKey); isFolder (path))
                     return juce::File (path);
         }

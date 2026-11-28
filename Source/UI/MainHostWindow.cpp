@@ -421,7 +421,10 @@ private:
         // Every plug-in that failed to scan cleared, so the next scan tries them again
         void clearFailures()
         {
-            for (const auto& identifier : list.getBlacklistedFiles())
+            // A copy: clearing each takes it out of the list
+            const auto failed = list.getBlacklistedFiles();
+
+            for (const auto& identifier : failed)
                 clearFailure (identifier);
         }
         void sortOrderChanged (int column, bool forwards) override { juceModel.sortOrderChanged (column, forwards); }
@@ -947,6 +950,12 @@ MainHostWindow::MainHostWindow()
     {
         if (safeThis != nullptr)
             safeThis->loadPreset (file);
+    };
+
+    // One waiting to load, e.g. a moment after another, that the next or previous is stepped from
+    graphHolder->midiEngine->getPendingPreset = [safeThis = SafePointer<MainHostWindow> (this)]
+    {
+        return safeThis != nullptr ? safeThis->pendingPresetFile : File();
     };
 
     setContentNonOwned (graphHolder.get(), false);
@@ -1625,6 +1634,11 @@ void MainHostWindow::openPresetPluginWindows (bool afterSettling)
 {
     if (graphHolder == nullptr || graphHolder->graph == nullptr)
         return;
+
+    // Another preset asked for while this one loaded, e.g. as a plug-in ran the event loop: its
+    // windows, not these, which would only open to close again
+    if (pendingPresetFile != juce::File())
+        afterSettling = true;
 
     graphHolder->graph->setPresetWindowsDeferred (afterSettling);
 

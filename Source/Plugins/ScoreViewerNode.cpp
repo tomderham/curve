@@ -149,14 +149,17 @@ public:
         auto r = getLocalBounds();
         auto bar = r.removeFromTop (toolbarHeight()).reduced (8, 5);
 
-        openButton.setBounds (bar.removeFromLeft (70));
-        bar.removeFromLeft (8);
-        twoUpButton.setBounds (bar.removeFromRight (84));
-        bar.removeFromRight (8);
+        // Narrow, the file's name goes first, then the buttons and the page number get narrower,
+        // so the page buttons stay
+        const bool narrow = bar.getWidth() < 70 + 8 + 84 + 8 + 30 + 64 + 30 + 8 + 40;
+        openButton.setBounds (bar.removeFromLeft (narrow ? 56 : 70));
+        bar.removeFromLeft (narrow ? 4 : 8);
+        twoUpButton.setBounds (bar.removeFromRight (narrow ? 56 : 84));
+        bar.removeFromRight (narrow ? 4 : 8);
         nextButton.setBounds (bar.removeFromRight (30));
-        pageLabel.setBounds (bar.removeFromRight (64));
-        previousButton.setBounds (bar.removeFromRight (30));
-        bar.removeFromRight (8);
+        pageLabel.setBounds (bar.removeFromRight (juce::jlimit (0, 64, bar.getWidth() - 30)));
+        previousButton.setBounds (bar.removeFromRight (juce::jmin (30, bar.getWidth())));
+        bar.removeFromRight (juce::jmin (8, bar.getWidth()));
         fileLabel.setBounds (bar);
 
         host.setBounds (r);
@@ -391,14 +394,17 @@ void ScoreViewerNode::setStateInformation (const void* data, int sizeInBytes)
         const auto path = xml->getStringAttribute ("file");
         const auto newFile = juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
 
-        if (newFile != file)
+        // Counted again if it had none, e.g. it was missing, and is there now
+        if (newFile != file || numPages == 0)
         {
             file = newFile;
             numPages = PdfView::countPages (file);
         }
 
+        // A missing file's page is kept, for when it's there again
         twoUp = xml->getBoolAttribute ("twoUp");
-        page = toShownPage (xml->getIntAttribute ("page"), numPages, twoUp);
+        page = numPages > 0 ? toShownPage (xml->getIntAttribute ("page"), numPages, twoUp)
+                            : juce::jmax (0, xml->getIntAttribute ("page"));
         sendChangeMessage();
     }
 }

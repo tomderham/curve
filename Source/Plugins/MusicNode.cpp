@@ -90,7 +90,7 @@ public:
         signalThreadShouldExit();
         cancelDownload();
         notify();
-        stopThread (6000);
+        stopThread (10000); // Longer than a download's timeout, so it's never killed mid-read
     }
 
     void cancelDownload()
@@ -164,7 +164,7 @@ public:
 
         juce::MemoryOutputStream output;
         const auto started = juce::Time::getMillisecondCounter(); // elapsed is right across its wraparound
-        int status = 0;
+        int status = -1; // Not an exit, unless the script's reaped
         bool finished = false;
 
         // All there is to read now, carrying on if a signal interrupts the read
@@ -468,13 +468,15 @@ public:
         if (problem.isNotEmpty())
         {
             g.setColour (Curve::Colours::warning);
-            g.drawFittedText (problem, info.removeFromTop (juce::jmin (54, info.getHeight())), juce::Justification::topLeft,
-                              juce::jlimit (1, 3, info.getHeight() / 16));
+            // The lines from the height before it's taken
+            const auto lines = juce::jlimit (1, 3, info.getHeight() / 16);
+            g.drawFittedText (problem, info.removeFromTop (juce::jmin (54, info.getHeight())), juce::Justification::topLeft, lines);
         }
         else if (now.app == MusicNode::App::none && info.getHeight() >= 16)
         {
+            const auto lines = info.getHeight() >= 32 ? 2 : 1;
             g.drawFittedText ("Play something in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : "")
-                                + " to control it here", info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, info.getHeight() >= 32 ? 2 : 1);
+                                + " to control it here", info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, lines);
         }
         else
         {
@@ -529,8 +531,10 @@ public:
             auto header = r.removeFromLeft (juce::jmin (340, r.getWidth() * 2 / 5));
             r.removeFromLeft (14);
 
+            // The picture smaller, if need be, so the buttons beside it fit
             const auto buttonSize = header.getHeight() < 90 ? 28 : 32;
-            const auto side = juce::jmin (header.getHeight(), 96);
+            const auto buttonsWidth = 3 * buttonSize + 4 + 16;
+            const auto side = juce::jmax (0, juce::jmin (header.getHeight(), 96, header.getWidth() - 12 - buttonsWidth));
             artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
             header.removeFromLeft (12);
 
@@ -907,11 +911,24 @@ MusicNode::~MusicNode()
 
 bool MusicNode::isSpotifyInstalled()
 {
-    for (const auto& dir : { juce::File ("/Applications"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Applications") })
-        if (dir.getChildFile ("Spotify.app").isDirectory())
-            return true;
+    // Looked for at most every few seconds, as it's asked as the editor's drawn
+    static std::atomic<juce::uint32> lastLooked { 0 };
+    static std::atomic<bool> installed { false };
 
-    return false;
+    const auto now = juce::Time::getMillisecondCounter();
+
+    if (const auto last = lastLooked.load(); last == 0 || now - last > 5000)
+    {
+        bool found = false;
+
+        for (const auto& dir : { juce::File ("/Applications"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Applications") })
+            found = found || dir.getChildFile ("Spotify.app").isDirectory();
+
+        installed.store (found);
+        lastLooked.store (juce::jmax (1u, now));
+    }
+
+    return installed.load();
 }
 
 MusicNode::NowPlaying MusicNode::getNowPlaying() const
@@ -1119,13 +1136,11 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
     };
 
     // Not allowed to control them: macOS says so as error -1743
-    const auto denied = [] (const juce::String& output) { return output.contains ("-1743") || output.containsIgnoreCase ("not authori"); };
-
-    juce::String newProblem;
-
-    if (denied (musicOutput) || denied (spotifyOutput))
-        newProblem = "Curve isn't allowed to control " + juce::String (denied (musicOutput) ? "Music" : "Spotify")
-                   + ". Allow it in System Settings > Privacy & Security > Automation.";
+    // Only in an error, not, say, in a track's name
+    const auto denied = [] (const juce::String& output)
+    {
+        return output.startsWith ("error:") && (output.contains ("-1743") || output.containsIgnoreCase ("not authori"));
+    };
 
     const auto fromMusic = parse (musicOutput, App::music);
     const auto fromSpotify = parse (spotifyOutput, App::spotify);
@@ -1133,6 +1148,13 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
     // The one playing, or else the one paused, Music first
     auto chosen = fromMusic.isPlaying ? fromMusic : fromSpotify.isPlaying ? fromSpotify
                 : fromMusic.app != App::none ? fromMusic : fromSpotify;
+
+    // Not while the other app can be controlled and has something to control
+    juce::String newProblem;
+
+    if ((denied (musicOutput) || denied (spotifyOutput)) && chosen.app == App::none)
+        newProblem = "Curve isn't allowed to control " + juce::String (denied (musicOutput) ? "Music" : "Spotify")
+                   + ". Allow it in System Settings > Privacy & Security > Automation.";
 
     bool newTrack = false;
 

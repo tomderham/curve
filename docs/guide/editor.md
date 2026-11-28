@@ -102,7 +102,6 @@ Right-click a node for these options:
 | Configure Audio I/O | Changes a plug-in's channel layouts, and turns off or hides its pins. See below. |
 | Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. While Curve bypasses it, a plug-in with latency isn't delayed by it. |
 | Audio Settings... | Shown on audio input and output nodes. Opens Audio Settings. |
-| Show ARA Host Controls | Shown on ARA plug-ins, such as Melodyne. Opens Curve's controls for the audio the plug-in works on. |
 | Save Plug-in State | Saves the plug-in's settings to a file. |
 | Load Plug-in State | Loads the plug-in's settings from a file. |
 

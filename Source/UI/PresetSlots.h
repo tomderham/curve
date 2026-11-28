@@ -93,6 +93,10 @@ namespace PresetSlots
     /** The preset a slot selects, if any. */
     inline juce::File findPreset (Kind k, int slot, const juce::Array<juce::File>& presets)
     {
+        // Presets past the last slot have none, which isn't one to find
+        if (slot < 0)
+            return {};
+
         const auto slots = resolve (k, presets);
 
         for (size_t i = 0; i < slots.size(); ++i)
