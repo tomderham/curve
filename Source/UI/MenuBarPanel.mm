@@ -1005,7 +1005,9 @@ struct MenuBarPanel::Impl : private juce::Timer
 
         // Curve has no Dock icon by default, so it's made active for the panel to take keys
         [NSApp activateIgnoringOtherApps: YES];
+        joinAllSpaces();
         [popover showRelativeToRect: [button bounds] ofView: button preferredEdge: NSRectEdgeMinY];
+        joinAllSpaces();
         [[root window] makeFirstResponder: root];
         watchForClicksOutside();
 
@@ -1016,6 +1018,17 @@ struct MenuBarPanel::Impl : private juce::Timer
     {
         if (isOpen())
             [popover performClose: nil];
+    }
+
+    // On whichever Space is showing, like the menu bar it hangs from. Otherwise, with Curve
+    // assigned to a desktop in the Dock's Options, macOS puts it on that desktop, out of sight.
+    // Its window is made as it's first shown, then kept, so it's set before and after showing
+    void joinAllSpaces()
+    {
+        if (NSWindow* window = [root window])
+            [window setCollectionBehavior: ([window collectionBehavior] & ~NSWindowCollectionBehaviorMoveToActiveSpace)
+                                               | NSWindowCollectionBehaviorCanJoinAllSpaces
+                                               | NSWindowCollectionBehaviorFullScreenAuxiliary];
     }
 
 private:
