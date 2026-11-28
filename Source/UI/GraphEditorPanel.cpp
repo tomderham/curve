@@ -330,15 +330,23 @@ private:
 class NodeWindowButton final : public Button
 {
 public:
-    NodeWindowButton() : Button ("Open Window")
+    NodeWindowButton() : Button ("Plug-in Window")
     {
         setWantsKeyboardFocus (false);
-        setTooltip ("Open the plug-in's window");
+    }
+
+    // Whether the window's showing, which a click closes, as the menu bar panel's button does
+    std::function<bool()> isOpen;
+
+    String getTooltip() override
+    {
+        return isOpen != nullptr && isOpen() ? "Close the plug-in's window" : "Open the plug-in's window";
     }
 
     void paintButton (Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
     {
-        const auto textColour = findColour (TextEditor::textColourId);
+        const bool open = isOpen != nullptr && isOpen();
+        const auto textColour = open ? Curve::Colours::accent : findColour (TextEditor::textColourId);
 
         if (shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown)
         {
@@ -347,7 +355,7 @@ public:
         }
 
         const auto window = getLocalBounds().toFloat().withSizeKeepingCentre (13.0f, 11.0f);
-        g.setColour (textColour.withAlpha (shouldDrawButtonAsHighlighted ? 0.95f : 0.65f));
+        g.setColour (textColour.withAlpha (shouldDrawButtonAsHighlighted || open ? 0.95f : 0.65f));
         g.drawRoundedRectangle (window, 2.0f, 1.2f);
         g.fillRoundedRectangle (window.withHeight (3.0f), 1.5f);
     }
@@ -388,7 +396,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                     if (processor->hasEditor() && ! PluginGraph::isConfiguredByAudioSettings (*processor))
                     {
                         windowButton = std::make_unique<NodeWindowButton>();
-                        windowButton->onClick = [this] { showWindow (PluginWindow::Type::normal); };
+                        windowButton->isOpen = [this] { return isWindowOpen(); };
+                        windowButton->onClick = [this] { toggleWindow(); };
                         addChildComponent (windowButton.get());
                     }
                 }
@@ -398,7 +407,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 {
                     isTool = true;
                     windowButton = std::make_unique<NodeWindowButton>();
-                    windowButton->onClick = [this] { showWindow (PluginWindow::Type::normal); };
+                    windowButton->isOpen = [this] { return isWindowOpen(); };
+                    windowButton->onClick = [this] { toggleWindow(); };
                     addAndMakeVisible (windowButton.get());
                 }
             }
@@ -1151,6 +1161,25 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         if (auto node = graph.graph.getNodeForId (pluginID))
             if (auto* w = graph.getOrCreateWindowFor (node, type))
                 w->toFront (true);
+    }
+
+    bool isWindowOpen() const
+    {
+        auto* node = graph.graph.getNodeForId (pluginID);
+        return node != nullptr && graph.isWindowShowing (*node, PluginWindow::Type::normal);
+    }
+
+    // The window button: closes the window if it's showing, else opens it or brings it back, e.g.
+    // hidden with the others or minimised. Double-clicking the node only ever opens it
+    void toggleWindow()
+    {
+        if (auto* node = graph.graph.getNodeForId (pluginID); node != nullptr && isWindowOpen())
+            graph.closeWindowFor (*node, PluginWindow::Type::normal);
+        else
+            showWindow (PluginWindow::Type::normal);
+
+        if (windowButton != nullptr)
+            windowButton->repaint();
     }
 
     void timerCallback() override

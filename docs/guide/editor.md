@@ -17,7 +17,7 @@ You can also drag a plug-in file, or an [EQ file](eq-and-autoeq.md), onto the ed
 
 ## Tools
 
-Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so they aren't nodes to connect. The preset's tools are shown as chips in a strip below the top bar. Double-click one, or click its window button, to open its window, and right-click it for its menu. See [Curve Plugins](curve-plugins.md).
+Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so they aren't nodes to connect. The preset's tools are shown as chips in a strip below the top bar. Double-click one, or click its window button, to open its window, and click the button again to close it. Right-click it for its menu. See [Curve Plugins](curve-plugins.md).
 
 ## Connect nodes
 
@@ -60,7 +60,7 @@ The tempo and time signature are saved with the preset, and in [scenes](presets.
 
 ## Open a plug-in's window
 
-Double-click the node, or click the window button on it.
+Double-click the node, or click the window button on it. The button is blue while the window is open: click it again to close the window.
 
 To open the window every time the preset loads, even with the editor closed, right-click the node, select Always Open Plug-in GUI with Preset, then use Save As Preset... The window opens where it was when you saved, on the same display.
 
