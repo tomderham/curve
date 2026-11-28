@@ -194,9 +194,11 @@ public:
             if (column.level <= 0.0f)
                 continue;
 
-            // Louder is taller, on a scale like the ear's, so quiet playing still shows
-            const auto db = juce::Decibels::gainToDecibels (column.level, -60.0f);
-            const auto height = juce::jmax (1.0f, (db + 60.0f) / 60.0f * inner.getHeight() * 0.5f);
+            // Louder is taller, over the top 30 dB: quiet playing still shows, and a few dB below
+            // full scale looks it, rather than nearly full as on a meter's 60 dB scale. -6 dB is
+            // four fifths of the height, -15 dB half
+            const auto db = juce::Decibels::gainToDecibels (column.level, -waveformRangeDb);
+            const auto height = juce::jmax (1.0f, (db + waveformRangeDb) / waveformRangeDb * inner.getHeight() * 0.5f);
 
             g.setColour (column.recorded ? Curve::Colours::danger.withAlpha (0.9f) : Curve::Colours::dimText.withAlpha (0.5f));
             g.fillRoundedRectangle (inner.getX() + (float) i * columnWidth, mid - height,
@@ -557,6 +559,7 @@ private:
     std::unique_ptr<juce::AlertWindow> renameWindow;
 
     juce::Rectangle<int> waveformArea, formArea;
+    static constexpr float waveformRangeDb = 30.0f;
     std::array<Peak, 240> peaks {}; // 8 seconds at 30 a second
     size_t peakIndex = 0;
     bool wasRecording = false;

@@ -57,6 +57,35 @@ int main()
 
     check ("on the main display while its own is away", at (place (onExternal, 600, 400, laptopOnly), Outcome::displaced, 300, 200));
 
+    // Dropping a window near others: lined up with them, contents to contents
+    {
+        const Display lg { "LG", { 0, 0, 2560, 1440 }, { 0, 25, 2560, 1415 }, false };
+        const Rect transport { 2172, 1080, 388, 104 };
+        const Rect musicRemote { 1742, 1080, 429, 360 };
+
+        // The Audio Recorder dropped 2 into the Transport above it, and 2 left of its column
+        const auto recorder = snap ({ 2170, 1182, 388, 133 }, { transport }, lg);
+        check ("dropped a little into the window above, it goes flush below it", recorder.y == 2);
+        check ("and a little out of line, it goes in line", recorder.x == 2);
+
+        // With Music Remote to its left too, ending at 2171: flush against that is nearer, and wins
+        const auto besideRemote = snap ({ 2170, 1182, 388, 133 }, { transport, musicRemote }, lg);
+        check ("the nearest edge wins: flush against the window to its left", besideRemote.x == 1);
+
+        const auto farAway = snap ({ 1000, 600, 300, 200 }, { transport }, lg);
+        check ("too far from anything, it stays where it's dropped", farAway.x == 0 && farAway.y == 0);
+
+        const auto atEdge = snap ({ 2257, 300, 300, 200 }, {}, lg);
+        check ("near the display's edge, it goes against it", atEdge.x == 3);
+
+        const auto underMenu = snap ({ 400, 29, 300, 200 }, {}, lg);
+        check ("near the menu bar, it goes just below it", underMenu.y == -4);
+
+        // A window beside, but not above or below, isn't lined up with across
+        const auto beside = snap ({ 100, 100, 300, 200 }, { Rect { 404, 600, 300, 200 } }, lg);
+        check ("a window far below isn't one to go flush against", beside.x == 0);
+    }
+
     // A layout filling the external display, its windows a little off its edges
     {
         const auto ext = external();

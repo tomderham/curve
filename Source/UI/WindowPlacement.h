@@ -10,6 +10,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -173,6 +174,64 @@ namespace WindowPlacement
 
         if (! isTitleBarReachable ({ display }, x, y, width, titleBar))
             keepOn (display, width, height, x, y, titleBar);
+    }
+
+    struct Offset { int x = 0, y = 0; };
+
+    /** How far to move a window just dropped so it lines up, if it's within distance of lining up:
+        an edge of its content flush with, or in line with, an edge of a window beside it, or with
+        the display's edges or just below its menu bar. Contents rather than frames, as a layout is
+        for its windows locked, with their title bars hidden: one tucked under the window above is
+        flush with it then. The nearest edge wins, across and down separately. */
+    inline Offset snap (const Rect& content, const std::vector<Rect>& others, const Display& display,
+                        int titleBar = titleBarHeight, int distance = 8)
+    {
+        int bestX = distance + 1, bestY = distance + 1;
+
+        const auto consider = [] (int delta, int& best)
+        {
+            if (std::abs (delta) < std::abs (best))
+                best = delta;
+        };
+
+        for (const auto& o : others)
+        {
+            // Beside it, above or below: the edges across that it can be flush with or in line with
+            const bool nearDown = content.y < o.bottom() + distance && o.y < content.bottom() + distance;
+            const bool nearAcross = content.x < o.right() + distance && o.x < content.right() + distance;
+
+            if (nearDown)
+            {
+                consider (o.right() - content.x, bestX);          // its left against their right
+                consider (o.x - content.right(), bestX);          // its right against their left
+                consider (o.x - content.x, bestX);                // in line on the left
+                consider (o.right() - content.right(), bestX);    // in line on the right
+            }
+
+            if (nearAcross)
+            {
+                consider (o.bottom() - content.y, bestY);         // its top against their bottom
+                consider (o.y - content.bottom(), bestY);         // its bottom against their top
+                consider (o.y - content.y, bestY);                // in line at the top
+                consider (o.bottom() - content.bottom(), bestY);  // in line at the bottom
+            }
+        }
+
+        const auto& f = display.frame;
+        const auto& u = display.usable;
+
+        consider (f.x - content.x, bestX);
+        consider (f.right() - content.right(), bestX);
+        consider (u.x - content.x, bestX);
+        consider (u.right() - content.right(), bestX);
+
+        // Just below the menu bar, locked or with its title bar; the bottom of the display, or above the Dock
+        consider (u.y - content.y, bestY);
+        consider (u.y + titleBar - content.y, bestY);
+        consider (f.bottom() - content.bottom(), bestY);
+        consider (u.bottom() - content.bottom(), bestY);
+
+        return { std::abs (bestX) <= distance ? bestX : 0, std::abs (bestY) <= distance ? bestY : 0 };
     }
 
     struct Size { int width = 0, height = 0; };

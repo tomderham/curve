@@ -308,6 +308,13 @@ public:
         stopTimer();
         isDisplaced = false;
         rememberBounds();
+
+        // Dragged: lined up with the others once it's dropped (see dropped())
+        if (! editingCrop && ! dropWatcher.isTimerRunning())
+        {
+            sizeWhenDragged = { getWidth(), getHeight() };
+            dropWatcher.startTimerHz (30);
+        }
     }
 
     /** macOS's screens changed, e.g. the Dock moved onto one, a display's resolution changed, or
@@ -923,6 +930,64 @@ private:
     bool isDisplaced = false; // On the main display while the one it was saved on is away
 
     static inline int stackCounter = 0;
+
+    //==============================================================================
+    // Waits for the mouse to come up after a drag, as macOS moves the window itself while it's dragged
+    struct DropWatcher final : public Timer
+    {
+        explicit DropWatcher (PluginWindow& w) : window (w) {}
+
+        void timerCallback() override
+        {
+            if (WindowArrangement::isMouseButtonDown())
+                return;
+
+            stopTimer();
+            window.dropped();
+        }
+
+        PluginWindow& window;
+    };
+
+    DropWatcher dropWatcher { *this };
+    Point<int> sizeWhenDragged;
+
+    // Dropped after a drag: lined up with the preset's other windows, or the display's edges, if
+    // it's within a few points of lining up (see Curve::WindowPlacement::snap()). Not after a resize,
+    // e.g. from a corner, which a drag also is to macOS, nor while a crop's edited
+    void dropped()
+    {
+        if (node == nullptr || editingCrop || Point<int> (getWidth(), getHeight()) != sizeWhenDragged)
+            return;
+
+        using Curve::WindowPlacement::Rect;
+        const auto titleBar = hasTitleBar() ? titleBarHeight : 0;
+        const Rect content { getX(), getY(), getWidth(), getHeight() };
+
+        std::vector<Rect> others;
+
+        for (auto* w : activeWindowList)
+            if (w != this && w->isLockable() && w->isVisible() && ! w->isMinimised())
+                others.push_back ({ w->getX(), w->getY(), w->getWidth(), w->getHeight() });
+
+        const auto displays = WindowArrangement::getDisplays();
+        const auto* display = Curve::WindowPlacement::findDisplayFor (displays, { content.x, content.y - titleBar, content.w, content.h + titleBar });
+
+        if (display == nullptr)
+            return;
+
+        const auto offset = Curve::WindowPlacement::snap (content, others, *display, titleBarHeight);
+
+        if (offset.x == 0 && offset.y == 0)
+            return;
+
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            setTopLeftPosition (getX() + offset.x, getY() + offset.y);
+        }
+
+        rememberBounds();
+    }
 
     // A move macOS makes within this long of a screen change is taken as made for it
     static constexpr juce::uint32 screenChangeMs = 1500;
