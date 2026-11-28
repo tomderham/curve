@@ -91,6 +91,8 @@ Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitche
 - **Fade Out on Stop:** Stop fades the loop out over 3 seconds. Press Stop again to stop at once.
 - **Save as File...:** saves the loop as a WAV file. Loops aren't saved in presets.
 
+In a smaller window, the Looper keeps the controls you play with, and shows as many of its options as fit, starting with Loop Volume and Start.
+
 A loop can be up to 60 seconds long.
 
 ### Player

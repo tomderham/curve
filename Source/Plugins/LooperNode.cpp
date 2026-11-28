@@ -228,8 +228,8 @@ public:
         }
         }
 
-        // The options, as a card
-        if (! isCompact)
+        // The options, as a card: those there's room for, in a small window
+        if (! optionsArea.isEmpty())
         {
             g.setColour (Curve::Colours::surface);
             g.fillRoundedRectangle (optionsArea.toFloat(), 8.0f);
@@ -304,16 +304,92 @@ public:
     }
 
 private:
-    static constexpr int labelWidth = 92;
+    static constexpr int labelWidth = 92, compactLabelWidth = 84;
 
-    // Below this, only what's played with: the light, the loop and the buttons. The options are
-    // back as soon as there's room for them
+    // Below this, what's played with: the light, the loop and the buttons, then as many of the
+    // options as there's room for, the most used first. All of them are back in the full layout
     static constexpr int fullWidth = 460, fullHeight = 470;
     bool isCompact = false;
 
     void layOutCompact()
     {
         auto r = getLocalBounds().reduced (12, 10);
+
+        // A row is a label and its control, or one or two switches: two side by side if there's room
+        struct Row { juce::Label* label; juce::Component* first; juce::Component* second; };
+        const auto rowWidth = r.getWidth() - 20;
+        const bool pairsFit = (rowWidth - compactLabelWidth - 8) / 2 >= 130;
+
+        std::vector<Row> rows { { &levelLabel, &levelSlider, nullptr }, { &startLabel, &startBox, nullptr } };
+
+        for (auto pair : { std::pair<juce::Component*, juce::Component*> { &reverseButton, &halfSpeedButton },
+                           { &syncButton, &fadeButton } })
+        {
+            if (pairsFit)
+            {
+                rows.push_back ({ nullptr, pair.first, pair.second });
+            }
+            else
+            {
+                rows.push_back ({ nullptr, pair.first, nullptr });
+                rows.push_back ({ nullptr, pair.second, nullptr });
+            }
+        }
+
+        rows.push_back ({ &feedbackLabel, &feedbackSlider, nullptr });
+        rows.push_back ({ nullptr, &saveButton, nullptr });
+
+        // What's played with first, at a comfortable size; the options in what's left
+        constexpr int rowHeight = 30, essentials = 48 + 6 + 60 + 8 + 44 + 8;
+        const auto spare = r.getHeight() - essentials - 12;
+        const auto shown = spare >= rowHeight ? juce::jmin ((int) rows.size(), spare / rowHeight) : 0;
+
+        if (shown > 0)
+        {
+            optionsArea = r.removeFromBottom (shown * rowHeight + 12);
+            r.removeFromBottom (8);
+            auto options = optionsArea.reduced (10, 6);
+
+            for (int i = 0; i < shown; ++i)
+            {
+                const auto& row = rows[(size_t) i];
+                // Switches line up with the controls, after the labels' column
+                auto line = options.removeFromTop (rowHeight);
+                const auto labelArea = line.removeFromLeft (compactLabelWidth);
+                line.removeFromLeft (8);
+
+                if (row.label != nullptr)
+                {
+                    row.label->setBounds (labelArea);
+                    row.label->setVisible (true);
+                }
+
+                const auto control = line.withSizeKeepingCentre (line.getWidth(), 24);
+
+                if (row.first == &saveButton)
+                {
+                    saveButton.setBounds (control.withTrimmedLeft (juce::jmax (0, control.getWidth() - 130)));
+                }
+                else if (row.second != nullptr)
+                {
+                    auto left = control;
+                    const auto right = left.removeFromRight (left.getWidth() / 2);
+                    row.first->setBounds (left);
+                    row.second->setBounds (right);
+                    row.second->setVisible (true);
+                }
+                else
+                {
+                    row.first->setBounds (row.first == &startBox ? control.withWidth (juce::jmin (control.getWidth(), 230)) : control);
+                }
+
+                row.first->setVisible (true);
+            }
+        }
+        else
+        {
+            optionsArea = {};
+        }
 
         auto buttons = r.removeFromBottom (juce::jlimit (36, 52, r.getHeight() / 3));
         r.removeFromBottom (8);
@@ -325,7 +401,6 @@ private:
 
         r.removeFromTop (6);
         waveArea = r;
-        optionsArea = {};
 
         const auto gap = 8;
         const auto small = juce::jmax (44, (buttons.getWidth() - gap * 3) / 5);
