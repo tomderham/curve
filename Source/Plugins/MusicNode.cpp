@@ -468,21 +468,29 @@ public:
         if (problem.isNotEmpty())
         {
             g.setColour (Curve::Colours::warning);
-            g.drawFittedText (problem, info.removeFromTop (54), juce::Justification::topLeft, 3);
+            g.drawFittedText (problem, info.removeFromTop (juce::jmin (54, info.getHeight())), juce::Justification::topLeft,
+                              juce::jlimit (1, 3, info.getHeight() / 16));
         }
-        else if (now.app == MusicNode::App::none)
+        else if (now.app == MusicNode::App::none && info.getHeight() >= 16)
         {
             g.drawFittedText ("Play something in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : "")
-                                + " to control it here", info.removeFromTop (40), juce::Justification::topLeft, 2);
+                                + " to control it here", info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, info.getHeight() >= 32 ? 2 : 1);
         }
         else
         {
-            g.drawFittedText (now.artist, info.removeFromTop (20), juce::Justification::centredLeft, 1);
-            g.drawFittedText (now.album, info.removeFromTop (20), juce::Justification::centredLeft, 1);
+            // As many of these as there's room for, e.g. only the title in a small window
+            if (info.getHeight() >= 20)
+                g.drawFittedText (now.artist, info.removeFromTop (20), juce::Justification::centredLeft, 1);
 
-            g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-            g.setColour (now.app == MusicNode::App::spotify ? Curve::Colours::success : Curve::Colours::danger.brighter (0.3f));
-            g.drawText (now.app == MusicNode::App::spotify ? "SPOTIFY" : "MUSIC", info.removeFromTop (18), juce::Justification::centredLeft);
+            if (info.getHeight() >= 20)
+                g.drawFittedText (now.album, info.removeFromTop (20), juce::Justification::centredLeft, 1);
+
+            if (info.getHeight() >= 18)
+            {
+                g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+                g.setColour (now.app == MusicNode::App::spotify ? Curve::Colours::success : Curve::Colours::danger.brighter (0.3f));
+                g.drawText (now.app == MusicNode::App::spotify ? "SPOTIFY" : "MUSIC", info.removeFromTop (18), juce::Justification::centredLeft);
+            }
         }
 
         // Where it is in the track, which a click moves
@@ -512,28 +520,40 @@ public:
 
         if (isCompact)
         {
+            // Smaller still, a smaller header, and the tabs and search on one row, so the search
+            // and a few results still fit
+            const bool small = showsLibrary && getHeight() < roomyLibraryHeight;
+            const auto headerHeight = small ? smallHeaderHeight : 96;
+            const auto buttonSize = small ? 28 : 32;
+
             auto r = getLocalBounds().reduced (10, 10);
-            auto header = showsLibrary ? r.removeFromTop (96) : r;
+            auto header = showsLibrary ? r.removeFromTop (headerHeight) : r;
             const auto side = juce::jmin (header.getHeight(), 96);
             artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
             header.removeFromLeft (12);
 
-            auto transport = header.removeFromBottom (36);
+            auto transport = header.removeFromBottom (buttonSize + 4);
             infoArea = header;
             positionArea = timesArea = {};
 
             allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
-            previousButton.setBounds (transport.removeFromLeft (32).withSizeKeepingCentre (32, 32));
+            previousButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
             transport.removeFromLeft (8);
-            playButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
+            playButton.setBounds (transport.removeFromLeft (buttonSize + 4).withSizeKeepingCentre (buttonSize + 4, buttonSize + 4));
             transport.removeFromLeft (8);
-            nextButton.setBounds (transport.removeFromLeft (32).withSizeKeepingCentre (32, 32));
+            nextButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
 
             if (showsLibrary)
             {
-                r.removeFromTop (10);
-                layOutLibrary (r, 72, 26, 6);
+                r.removeFromTop (small ? 8 : 10);
+
+                if (small)
+                    layOutLibraryOnOneRow (r);
+                else
+                    layOutLibrary (r, 72, 26, 6);
             }
+
+            list.setRowHeight (small ? smallRowHeight : 40);
         }
         else
         {
@@ -560,6 +580,7 @@ public:
 
             r.removeFromTop (16);
             layOutLibrary (r, 86, 28, 10);
+            list.setRowHeight (40);
         }
 
         if (std::tuple (isCompact, showsLibrary, catalogueFits) != wasLayout)
@@ -585,6 +606,25 @@ public:
         r.removeFromTop (gap > 6 ? 8 : 6);
         list.setBounds (r);
         emptyLabel.setBounds (r.reduced (juce::jmin (20, r.getHeight() / 6)));
+    }
+
+    // The tabs and the search or link field side by side, then the list, for a small window
+    void layOutLibraryOnOneRow (juce::Rectangle<int> r)
+    {
+        auto row = r.removeFromTop (smallFieldHeight);
+        searchTab.setBounds (row.removeFromLeft (smallTabWidth));
+        row.removeFromLeft (4);
+        playlistsTab.setBounds (row.removeFromLeft (smallTabWidth));
+        row.removeFromLeft (8);
+        searchBox.setBounds (row);
+        linkBox.setBounds (row);
+
+        catalogueFits = false; // No room for it beside the tabs; the results say where to look
+        catalogueButton.setBounds ({});
+
+        r.removeFromTop (6);
+        list.setBounds (r);
+        emptyLabel.setBounds (r.reduced (juce::jmin (12, r.getHeight() / 6)));
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -736,14 +776,17 @@ private:
             return;
 
         const auto& item = shown.getReference (row);
-        auto r = juce::Rectangle<int> (12, 4, width - 24, height - 8);
+        auto r = juce::Rectangle<int> (12, 3, width - 24, height - 6);
+
+        // Smaller in a small window's shorter rows
+        const auto scale = juce::jmin (1.0f, (float) height / 40.0f);
 
         g.setColour (Curve::Colours::text);
-        g.setFont (juce::FontOptions (13.5f));
+        g.setFont (juce::FontOptions (13.5f * juce::jmax (0.85f, scale)));
         g.drawText (item.name, r.removeFromTop (r.getHeight() / 2 + 1), juce::Justification::bottomLeft, true);
 
         g.setColour (Curve::Colours::dimText);
-        g.setFont (juce::FontOptions (12.0f));
+        g.setFont (juce::FontOptions (12.0f * juce::jmax (0.85f, scale)));
         g.drawText (item.detail, r.withTrimmedTop (1), juce::Justification::topLeft, true);
     }
 
@@ -775,7 +818,11 @@ private:
     juce::Rectangle<int> artArea, infoArea, positionArea, timesArea;
     // The compact row of what's playing and the transport, with the tabs, a field and three
     // songs below it
-    static constexpr int libraryMinHeight = 10 + 96 + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
+    // The library shows from this tall, with the search and two results beside a small header,
+    // and from roomyLibraryHeight with the full-size compact header and three
+    static constexpr int smallHeaderHeight = 64, smallFieldHeight = 26, smallRowHeight = 34, smallTabWidth = 66;
+    static constexpr int libraryMinHeight = 10 + smallHeaderHeight + 8 + smallFieldHeight + 6 + 2 * smallRowHeight + 10;
+    static constexpr int roomyLibraryHeight = 10 + 96 + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
     static constexpr int catalogueWidth = 140;
     bool isCompact = false, showsLibrary = true, catalogueFits = true;
 
