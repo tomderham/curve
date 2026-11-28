@@ -112,7 +112,7 @@ public:
         addAndMakeVisible (level);
 
         setResizable (true, false);
-        setResizeLimits (300, 52, 1400, 300);
+        setResizeLimits (160, 52, 1400, 600);
         setSize (oneRowWidth, 56);
     }
 
@@ -132,13 +132,22 @@ public:
     {
         auto r = getLocalBounds().reduced (padding, 10);
 
-        // The level down the right, the height of both rows
+        // The level down the right, the height of the rows
         level.setBounds (r.removeFromRight (levelWidth));
         r.removeFromRight (12);
+
+        const auto stack = [this] (bool shouldStack)
+        {
+            if (transport != nullptr)
+                transport->setStacked (shouldStack);
+
+            output.setStacked (shouldStack);
+        };
 
         // One row if it's wide enough, unless it's tall enough for two larger ones
         if (getWidth() >= oneRowWidth && r.getHeight() < 2 * 34 + 6)
         {
+            stack (false);
             const auto row = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), 34));
 
             if (transport != nullptr)
@@ -148,20 +157,28 @@ public:
             return;
         }
 
+        // Too narrow for the output's switches and volume side by side, and tall enough: four rows,
+        // the transport's two above the output's
+        const bool narrow = r.getWidth() < 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth
+                         && r.getHeight() >= 4 * 24 + 3 * 6;
+        const auto rows = narrow ? 4 : 2;
+        stack (narrow);
+
         // Rows as tall as there's room for, up to a limit, larger as they're taller, and as wide as
         // the window, centred down it if it's taller still
-        const auto gap = juce::jlimit (6, 14, r.getHeight() / 12);
-        const auto rowHeight = juce::jmin (maxRowHeight, (r.getHeight() - gap) / 2);
-        r = r.withSizeKeepingCentre (r.getWidth(), 2 * rowHeight + gap);
+        const auto gap = juce::jlimit (6, 14, r.getHeight() / (6 * rows));
+        const auto rowHeight = juce::jmin (maxRowHeight, (r.getHeight() - (rows - 1) * gap) / rows);
+        r = r.withSizeKeepingCentre (r.getWidth(), rows * rowHeight + (rows - 1) * gap);
         level.setBounds (level.getBounds().withY (r.getY()).withHeight (r.getHeight()));
 
-        auto top = r.removeFromTop (rowHeight);
+        const auto stripHeight = (rows / 2) * rowHeight + (rows / 2 - 1) * gap;
+        auto top = r.removeFromTop (stripHeight);
         r.removeFromTop (gap);
 
         if (transport != nullptr)
-            transport->setBounds (top.withWidth (juce::jmin (top.getWidth(), rowHeight > 34 ? top.getWidth() : transportWidth)));
+            transport->setBounds (narrow || rowHeight > 34 ? top : top.withWidth (juce::jmin (top.getWidth(), transportWidth)));
 
-        output.setBounds (r.removeFromTop (rowHeight));
+        output.setBounds (r.removeFromTop (stripHeight));
     }
 
 private:

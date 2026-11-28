@@ -29,6 +29,14 @@
 namespace CurveControls
 {
 
+/** A font of the size given, or smaller if the text wouldn't fit across width at that size */
+inline FontOptions fitting (const String& text, float size, float width)
+{
+    const auto wide = GlyphArrangement::getStringWidth (FontOptions (size), text);
+    return FontOptions (wide > width && wide > 0.0f ? jmax (8.0f, size * width / wide) : size);
+}
+
+
 //==============================================================================
 /*  Mono, Dim and Mute, and the volume, as the menu bar panel's Output section has them, for
     everything Curve plays (see OutputMonitor, VolumeKeyManager). Follows changes made in the panel
@@ -81,25 +89,47 @@ public:
     // As wide as it needs to be, or less: the volume goes first, then the switches
     static constexpr int switchWidth = 44, volumeWidth = 140;
 
+    /** On two rows, the switches above the volume, e.g. in a narrow window */
+    void setStacked (bool shouldStack)
+    {
+        if (std::exchange (stacked, shouldStack) != shouldStack)
+            resized();
+    }
+
     void resized() override
     {
         auto r = getLocalBounds();
-        const bool fitsVolume = r.getWidth() >= 3 * switchWidth + 8 + volumeWidth && kind != VolumeKeyManager::VolumeControl::none;
+        const auto oneRowWidth = 3 * switchWidth + 8 + volumeWidth;
+        const bool hasVolume = kind != VolumeKeyManager::VolumeControl::none;
+        const bool onTwoRows = stacked && hasVolume;
+
+        auto switches = onTwoRows ? r.removeFromTop ((r.getHeight() - 6) / 2) : r;
+
+        if (onTwoRows)
+            r.removeFromTop (6);
+
+        const bool fitsVolume = hasVolume && (onTwoRows || r.getWidth() >= oneRowWidth);
 
         // Taller than the usual row, e.g. in the Transport's own window, larger, as far as there's room
-        const auto scale = jmax (1.0f, (float) getHeight() / 34.0f);
-        const auto room = (getWidth() - (fitsVolume ? 8 + volumeWidth + 70 : 0)) / 3;
-        const auto width = jmax (switchWidth, jmin (roundToInt ((float) switchWidth * scale), room));
+        const auto scale = jmax (1.0f, (float) switches.getHeight() / 34.0f);
+        const auto room = (switches.getWidth() - (fitsVolume && ! onTwoRows ? 8 + volumeWidth + 70 : 0)) / 3;
+        const auto width = onTwoRows ? switches.getWidth() / 3
+                                     : jmax (switchWidth, jmin (roundToInt ((float) switchWidth * scale), room));
 
         volumeLabel.setFont (FontOptions (11.5f * jmin (scale, 1.6f)));
 
         for (auto* b : { &monoButton, &dimButton, &muteButton })
         {
-            b->setBounds (r.removeFromLeft (width).reduced (1, 0));
-            b->setVisible (getWidth() >= 3 * switchWidth);
+            b->setBounds (switches.removeFromLeft (width).reduced (1, 0));
+            b->setVisible (onTwoRows ? width >= 28 : getWidth() >= 3 * switchWidth);
         }
 
-        r.removeFromLeft (8);
+        if (! onTwoRows)
+        {
+            switches.removeFromLeft (8);
+            r = switches;
+        }
+
         volume.setVisible (fitsVolume);
         volumeLabel.setVisible (fitsVolume);
 
@@ -131,7 +161,7 @@ private:
 
             // As Tap's beside them, and Curve's other buttons
             g.setColour (on ? Colours::white : Colours::white.withAlpha (highlighted ? 1.0f : 0.85f));
-            g.setFont (FontOptions (jmin ((float) getHeight() * 0.6f, jmax (14.0f, (float) getHeight() * 0.36f))));
+            g.setFont (fitting (getButtonText(), jmin ((float) getHeight() * 0.6f, jmax (14.0f, (float) getHeight() * 0.36f)), area.getWidth() - 4.0f));
             g.drawText (getButtonText(), area, Justification::centred);
         }
     };
@@ -186,6 +216,7 @@ private:
     }
 
     SwitchButton monoButton, dimButton, muteButton;
+    bool stacked = false;
     Slider volume;
     Label volumeLabel;
     VolumeKeyManager::VolumeControl kind = VolumeKeyManager::VolumeControl::none;
@@ -248,21 +279,49 @@ public:
         startTimerHz (10);
     }
 
+    /** On two rows, the tempo above Start/Stop, the time signature and Tap, e.g. in a narrow window */
+    void setStacked (bool shouldStack)
+    {
+        if (std::exchange (stacked, shouldStack) != shouldStack)
+            resized();
+    }
+
     void resized() override
     {
         auto r = getLocalBounds();
+        auto top = stacked ? r.removeFromTop ((r.getHeight() - 6) / 2) : r;
 
         // Taller than the usual row, e.g. in the Transport's own window, larger
-        const auto scale = jlimit (1.0f, 2.0f, (float) getHeight() / 34.0f);
-        tempoLabel.setFont (FontOptions (15.0f * jmin (scale, 1.6f)));
+        const auto rowHeight = top.getHeight();
+        const auto scale = jlimit (1.0f, 2.0f, (float) rowHeight / 34.0f);
 
-        playButton.setBounds (r.removeFromLeft (getHeight()));
-        r.removeFromLeft (6);
-        tapButton.setBounds (r.removeFromRight (roundToInt (44.0f * scale)));
-        r.removeFromRight (6);
-        signatureButton.setBounds (r.removeFromRight (roundToInt ((float) signatureWidth * scale)));
-        r.removeFromRight (6);
-        tempoLabel.setBounds (r);
+        if (stacked)
+        {
+            // The tempo across the top, the rest in thirds below it
+            r.removeFromTop (6);
+            const auto third = (r.getWidth() - 12) / 3;
+            playButton.setBounds (r.removeFromLeft (third));
+            r.removeFromLeft (6);
+            signatureButton.setBounds (r.removeFromLeft (third));
+            r.removeFromLeft (6);
+            tapButton.setBounds (r);
+        }
+        else
+        {
+            playButton.setBounds (top.removeFromLeft (rowHeight));
+            top.removeFromLeft (6);
+
+            tapButton.setBounds (top.removeFromRight (roundToInt (44.0f * scale)));
+            top.removeFromRight (6);
+            signatureButton.setBounds (top.removeFromRight (roundToInt ((float) signatureWidth * scale)));
+            top.removeFromRight (6);
+        }
+
+        tempoLabel.setBounds (top);
+
+        // As large as the row's height suits, and no larger than fits the widest tempo
+        tempoLabel.setFont (fitting ("888.8 BPM", 15.0f * jmin (scale, 1.6f),
+                                     (float) (top.getWidth() - tempoLabel.getBorderSize().getLeftAndRight() - 4)));
     }
 
     void paintOverChildren (Graphics& g) override
@@ -418,6 +477,7 @@ private:
     PlayButton playButton;
     TempoLabel tempoLabel;
     TextButton signatureButton, tapButton;
+    bool stacked = false;
 };
 
 } // namespace CurveControls
