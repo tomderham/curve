@@ -46,7 +46,8 @@ namespace WindowArrangement
     void setMovable (juce::Component&, bool canMove);
 
     /** Hides the window's title bar, or shows it again, keeping its content where it is. Hidden,
-        the window can't be dragged, closed or minimised from it, so is for a locked layout. */
+        the window can't be dragged, closed or minimised from it, so is for a locked layout.
+        Called again while hidden, it hides any of the title bar's views AppKit has made again. */
     void setTitleBarHidden (juce::Component&, bool shouldHide);
 
     /** Whether the window's edges can be dragged to resize it. Unlike JUCE's setResizable(), it

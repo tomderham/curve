@@ -86,6 +86,29 @@ int main()
         check ("a window far below isn't one to go flush against", beside.x == 0);
     }
 
+    // Resizing a window near others: the edges it was resized by line up, the others stay
+    {
+        const Display lg { "LG", { 0, 0, 2560, 1440 }, { 0, 25, 2560, 1415 }, false };
+        const Rect transport { 327, 1323, 240, 117 };
+
+        // The Recorder's right edge dragged to 2 short of the Transport
+        const Rect recorder { 0, 1323, 325, 117 };
+        const auto right = snapEdges (recorder, { false, false, true, false }, { transport }, lg);
+        check ("a resized edge near a window goes flush against it", right.x == 0 && right.right() == 327);
+        check ("and its other edges stay", right.y == 1323 && right.h == 117);
+
+        // Its left edge, not resized, isn't moved, though it's near the display's edge
+        const auto offEdge = snapEdges ({ 3, 1323, 322, 117 }, { false, false, true, false }, { transport }, lg);
+        check ("an edge it wasn't resized by stays where it is", offEdge.x == 3 && offEdge.right() == 327);
+
+        // Its top dragged up to 3 below the window above
+        const auto top = snapEdges ({ 0, 1203, 325, 237 }, { false, true, false, false }, { Rect { 0, 1100, 325, 100 } }, lg);
+        check ("a resized top goes flush below the window above", top.y == 1200 && top.bottom() == 1440);
+
+        const auto far = snapEdges ({ 0, 600, 300, 200 }, { true, true, true, true }, { transport }, lg);
+        check ("edges too far from anything stay", far.x == 0 && far.y == 600 && far.w == 300 && far.h == 200);
+    }
+
     // A layout filling the external display, its windows a little off its edges
     {
         const auto ext = external();

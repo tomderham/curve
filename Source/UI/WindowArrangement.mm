@@ -232,8 +232,15 @@ void setTitleBarHidden (juce::Component& component, bool shouldHide)
     const auto mask = [window styleMask];
     const bool isHidden = (mask & NSWindowStyleMaskFullSizeContentView) != 0;
 
+    // Already hidden, its title bar's views may have been made again since, e.g. by AppKit as the
+    // window became or stopped being the key window, so they're hidden again
     if (isHidden == shouldHide)
+    {
+        if (shouldHide)
+            [getTitleBarContainer (window) setHidden: YES];
+
         return;
+    }
 
     // The window stays titled. Making it untitled, or titled again, rebuilds its views, which takes
     // a plug-in's view out of the window and back, and some plug-ins' views are then over-released

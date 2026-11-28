@@ -267,7 +267,7 @@ public:
         if (onBoundsChanged != nullptr)
             onBoundsChanged();
 
-        if (node == nullptr || isPlacing)
+        if (node == nullptr || isPlacing || isSnapping)
             return;
 
         // A move without a mouse button down isn't a drag. If the window's display has gone, it's
@@ -309,12 +309,9 @@ public:
         isDisplaced = false;
         rememberBounds();
 
-        // Dragged: lined up with the others once it's dropped (see dropped())
-        if (! editingCrop && ! dropWatcher.isTimerRunning())
-        {
-            sizeWhenDragged = { getWidth(), getHeight() };
-            dropWatcher.startTimerHz (30);
-        }
+        // Dragged, or resized from its left or top edge: lined up with the others once it's
+        // dropped (see dropped()). Before the move, if it's resized, as that changed its size
+        watchForDrop (getWidth() == lastBounds.getWidth() && getHeight() == lastBounds.getHeight() ? getBounds() : lastBounds);
     }
 
     /** macOS's screens changed, e.g. the Dock moved onto one, a display's resolution changed, or
@@ -365,6 +362,10 @@ public:
                      jmax (0, editor.getBottom() - inner.getBottom()), jmax (0, editor.getRight() - inner.getRight()) };
             saveCrop();
         }
+
+        // Resized by its edges, or by the plug-in's own corner: lined up once the mouse is up
+        if (node != nullptr && ! isPlacing && ! isFitting && ! isSnapping && WindowArrangement::isMouseButtonDown())
+            watchForDrop (lastBounds);
 
         lastBounds = getBounds();
 
@@ -657,6 +658,28 @@ public:
         WindowArrangement::setMovable (*this, ! isLocked);
         WindowArrangement::setResizableByEdges (*this, ! isLocked && (editorIsResizable || editingCrop));
         WindowArrangement::setTitleBarHidden (*this, isLocked && areTitleBarsHiddenWhenLocked());
+
+        // AppKit can make the title bar's views again once the style's changed, e.g. of the key
+        // window, which the one last dragged is: hidden again then, too
+        if (isLocked && areTitleBarsHiddenWhenLocked())
+            MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+            {
+                if (safeThis != nullptr)
+                    safeThis->keepTitleBarHidden();
+            });
+    }
+
+    // As above, as it becomes or stops being the key window
+    void activeWindowStatusChanged() override
+    {
+        DocumentWindow::activeWindowStatusChanged();
+        keepTitleBarHidden();
+    }
+
+    void keepTitleBarHidden()
+    {
+        if (isLockable() && arePositionsLocked() && areTitleBarsHiddenWhenLocked())
+            WindowArrangement::setTitleBarHidden (*this, true);
     }
 
     /** The node properties, saved in presets as node attributes, that say how its window of this
@@ -950,19 +973,35 @@ private:
     };
 
     DropWatcher dropWatcher { *this };
-    Point<int> sizeWhenDragged;
+    Rectangle<int> boundsWhenDragged;   // Before the drag or resize
+    bool isSnapping = false;            // Lining it up once it's dropped: not a drag
+
+    void watchForDrop (Rectangle<int> before)
+    {
+        if (dropWatcher.isTimerRunning())
+            return;
+
+        boundsWhenDragged = before;
+        dropWatcher.startTimerHz (30);
+    }
 
     // Dropped after a drag: lined up with the preset's other windows, or the display's edges, if
-    // it's within a few points of lining up (see Curve::WindowPlacement::snap()). Not after a resize,
-    // e.g. from a corner, which a drag also is to macOS, nor while a crop's edited
+    // it's within a few points of lining up (see Curve::WindowPlacement::snap()). After a resize,
+    // the edges it was resized by are, if the plug-in can be that size (see snapResizedEdges())
     void dropped()
     {
-        if (node == nullptr || editingCrop || Point<int> (getWidth(), getHeight()) != sizeWhenDragged)
+        if (node == nullptr)
             return;
 
         using Curve::WindowPlacement::Rect;
         const auto titleBar = hasTitleBar() ? titleBarHeight : 0;
         const Rect content { getX(), getY(), getWidth(), getHeight() };
+
+        const bool wasResized = getWidth() != boundsWhenDragged.getWidth() || getHeight() != boundsWhenDragged.getHeight();
+
+        // A crop's edited by its edges, and the plug-in stays put if the window's dragged
+        if (editingCrop && ! wasResized)
+            return;
 
         std::vector<Rect> others;
 
@@ -976,6 +1015,12 @@ private:
         if (display == nullptr)
             return;
 
+        if (wasResized)
+        {
+            snapResizedEdges (content, others, *display);
+            return;
+        }
+
         const auto offset = Curve::WindowPlacement::snap (content, others, *display, titleBarHeight);
 
         if (offset.x == 0 && offset.y == 0)
@@ -984,6 +1029,34 @@ private:
         {
             const ScopedValueSetter<bool> placingNow (isPlacing, true);
             setTopLeftPosition (getX() + offset.x, getY() + offset.y);
+        }
+
+        rememberBounds();
+    }
+
+    // Its edges that were resized lined up, as the plug-in allows: its constrainer may hold it to
+    // some sizes, e.g. steps, or a fixed shape, and it's left as it was unless they line up exactly
+    void snapResizedEdges (const Curve::WindowPlacement::Rect& content,
+                           const std::vector<Curve::WindowPlacement::Rect>& others,
+                           const Curve::WindowPlacement::Display& display)
+    {
+        const auto before = boundsWhenDragged;
+        const Curve::WindowPlacement::Edges edges { getX() != before.getX(), getY() != before.getY(),
+                                                    getRight() != before.getRight(), getBottom() != before.getBottom() };
+
+        const auto target = Curve::WindowPlacement::snapEdges (content, edges, others, display, titleBarHeight);
+        const Rectangle<int> wanted (target.x, target.y, target.w, target.h);
+        const auto current = getBounds();
+
+        if (wanted == current)
+            return;
+
+        {
+            const ScopedValueSetter<bool> snapping (isSnapping, true);
+            constrainer.setBoundsForComponent (this, wanted, edges.top, edges.left, edges.bottom, edges.right);
+
+            if (getBounds() != wanted && getBounds() != current)
+                setBounds (current);
         }
 
         rememberBounds();

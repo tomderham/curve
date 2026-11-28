@@ -234,6 +234,61 @@ namespace WindowPlacement
         return { std::abs (bestX) <= distance ? bestX : 0, std::abs (bestY) <= distance ? bestY : 0 };
     }
 
+    struct Edges { bool left = false, top = false, right = false, bottom = false; };
+
+    /** Where a window just resized goes so the edges it was resized by line up, if each is within
+        distance of lining up: with the edges of the windows beside it, as snap() lines them up, or
+        the display's. Edges it wasn't resized by stay where they are. Returns its content. */
+    inline Rect snapEdges (const Rect& content, Edges resized, const std::vector<Rect>& others,
+                           const Display& display, int titleBar = titleBarHeight, int distance = 8)
+    {
+        std::vector<int> across, down;
+
+        for (const auto& o : others)
+        {
+            if (content.y < o.bottom() + distance && o.y < content.bottom() + distance)
+                across.insert (across.end(), { o.x, o.right() });
+
+            if (content.x < o.right() + distance && o.x < content.right() + distance)
+                down.insert (down.end(), { o.y, o.bottom() });
+        }
+
+        const auto& f = display.frame;
+        const auto& u = display.usable;
+        across.insert (across.end(), { f.x, f.right(), u.x, u.right() });
+        down.insert (down.end(), { f.bottom(), u.bottom() });
+
+        const auto nearest = [distance] (int edge, const std::vector<int>& lines)
+        {
+            int best = edge, bestDistance = distance + 1;
+
+            for (const auto line : lines)
+                if (std::abs (line - edge) < bestDistance)
+                {
+                    best = line;
+                    bestDistance = std::abs (line - edge);
+                }
+
+            return best;
+        };
+
+        auto tops = down;
+        tops.insert (tops.end(), { u.y, u.y + titleBar });
+
+        int left = content.x, top = content.y, right = content.right(), bottom = content.bottom();
+
+        if (resized.left)   left   = nearest (left, across);
+        if (resized.right)  right  = nearest (right, across);
+        if (resized.top)    top    = nearest (top, tops);
+        if (resized.bottom) bottom = nearest (bottom, down);
+
+        // Not turned inside out, nor made much smaller, by edges that are close together
+        if (right - left < content.w / 2 || bottom - top < content.h / 2)
+            return content;
+
+        return { left, top, right - left, bottom - top };
+    }
+
     struct Size { int width = 0, height = 0; };
     struct Position { int x = 0, y = 0; };
 
