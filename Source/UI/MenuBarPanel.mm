@@ -909,6 +909,7 @@ struct MenuBarPanel::Impl : private juce::Timer
     ~Impl() override
     {
         *alive = false;
+        setPreviousApp (nil);
         source.setMetering (false);
         source.setPluginMetering (false);
         stopWatching();
@@ -948,7 +949,7 @@ struct MenuBarPanel::Impl : private juce::Timer
     {
         if (isOpen())
         {
-            [popover performClose: nil];
+            dismiss();
             return;
         }
 
@@ -967,7 +968,7 @@ struct MenuBarPanel::Impl : private juce::Timer
             controller = [[NSViewController alloc] init];
             root = [[[CurvePanelView alloc] initWithFrame: NSMakeRect (0, 0, panelWidth, 100)] autorelease];
             root->onKey = [this] (NSEvent* e) { return handleKey (e); };
-            root->onEscape = [this] { close(); };
+            root->onEscape = [this] { dismiss(); };
 
             // A solid background's colour is resolved for one appearance when it's set, so it's set
             // again for the new one. After the change, rather than while AppKit is making it
@@ -1004,6 +1005,7 @@ struct MenuBarPanel::Impl : private juce::Timer
         rebuild();
 
         // Curve has no Dock icon by default, so it's made active for the panel to take keys
+        setPreviousApp ([NSApp isActive] ? nil : [[NSWorkspace sharedWorkspace] frontmostApplication]);
         [NSApp activateIgnoringOtherApps: YES];
         joinAllSpaces();
         [popover showRelativeToRect: [button bounds] ofView: button preferredEdge: NSRectEdgeMinY];
@@ -1018,6 +1020,41 @@ struct MenuBarPanel::Impl : private juce::Timer
     {
         if (isOpen())
             [popover performClose: nil];
+    }
+
+    /** Closed without doing anything, from its icon or with Esc: the app that was in front before
+        it opened is again, if it was another app's. Otherwise, as the panel closed, macOS would make
+        another of Curve's windows the key window, e.g. the editor, and go to its Space to show it */
+    void dismiss()
+    {
+        if (! isOpen())
+            return;
+
+        if (previousApp != nil && ! [previousApp isTerminated]
+            && ! [previousApp isEqual: [NSRunningApplication currentApplication]])
+        {
+            [NSApp yieldActivationToApplication: previousApp];
+
+            if ([previousApp activateWithOptions: 0])
+            {
+                // The panel closes as Curve stops being the active app (see watchForClicksOutside()),
+                // or here, if that doesn't happen soon
+                juce::Timer::callAfterDelay (500, [this, weak = std::weak_ptr<bool> (alive)]
+                {
+                    if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
+                        close();
+                });
+                return;
+            }
+        }
+
+        close();
+    }
+
+    void setPreviousApp (NSRunningApplication* app)
+    {
+        [previousApp release];
+        previousApp = [app retain];
     }
 
     // On whichever Space is showing, like the menu bar it hangs from. Otherwise, with Curve
@@ -1176,6 +1213,7 @@ private:
         });
     }
     juce::uint32 lastCloseTime = 0;
+    NSRunningApplication* previousApp = nil;   // In front before the panel opened, if another app
 
     // Closes the panel on a click anywhere outside it: in another app, or in another of Curve's
     // windows (including a plug-in's, once it's been opened), and when Curve stops being active
@@ -2294,7 +2332,7 @@ private:
 
         if ([event keyCode] == kVK_Escape)
         {
-            close();
+            dismiss();
             return true;
         }
 
