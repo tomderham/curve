@@ -79,6 +79,13 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
     newDocument();
     graph.addListener (this);
 
+    // A locked layout's backdrop shows on the Space its windows are on, once that Space is shown
+    backdrop.onActiveSpaceChanged = [weakSelf = WeakReference<PluginGraph> (this)]
+    {
+        if (auto* self = weakSelf.get())
+            self->updateBackdropSoon();
+    };
+
     displayChangeNotifier = createMacOSDisplayChangeNotifier ([weakSelf = WeakReference<PluginGraph> (this)]
     {
         if (auto* self = weakSelf.get())

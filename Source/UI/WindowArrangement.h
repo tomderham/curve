@@ -70,10 +70,16 @@ namespace WindowArrangement
         Backdrop();
         ~Backdrop();
 
-        /** Shows it over the area, in desktop coordinates, with these windows in front of it. */
+        /** Shows it over the area, in desktop coordinates, with these windows in front of it: those
+            on the Space being shown, as its child windows keep to its Space. Windows only on another
+            Space, e.g. moved there in Mission Control, are left there, and if none are on this one
+            it isn't shown until theirs is (see onActiveSpaceChanged). */
         void show (const Curve::WindowPlacement::Rect& area, const juce::Array<juce::Component*>& windows,
                    juce::Colour, bool onAllSpaces);
         void hide();
+
+        /** Called when another Space is shown, to show the backdrop there for windows on it. */
+        std::function<void()> onActiveSpaceChanged;
 
         struct Impl;
 

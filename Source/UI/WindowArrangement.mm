@@ -298,10 +298,39 @@ struct Backdrop::Impl
     }
 
     NSWindow* window = nil;
+
+    id spaceObserver = nil;
+    std::shared_ptr<std::function<void()>> spaceCallback = std::make_shared<std::function<void()>>();
 };
 
-Backdrop::Backdrop() : impl (std::make_unique<Impl>()) {}
-Backdrop::~Backdrop() = default;
+Backdrop::Backdrop() : impl (std::make_unique<Impl>())
+{
+    // The block owns the callback holder, not this, and the destructor empties it
+    auto holder = impl->spaceCallback;
+
+    impl->spaceObserver = [[[[NSWorkspace sharedWorkspace] notificationCenter]
+                              addObserverForName: NSWorkspaceActiveSpaceDidChangeNotification
+                                          object: nil
+                                           queue: [NSOperationQueue mainQueue]
+                                      usingBlock: ^(NSNotification*)
+                              {
+                                  if (*holder)
+                                      (*holder)();
+                              }] retain];
+
+    *impl->spaceCallback = [this] { if (onActiveSpaceChanged != nullptr) onActiveSpaceChanged(); };
+}
+
+Backdrop::~Backdrop()
+{
+    *impl->spaceCallback = nullptr;
+
+    if (impl->spaceObserver != nil)
+    {
+        [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver: impl->spaceObserver];
+        [impl->spaceObserver release];
+    }
+}
 
 void Backdrop::hide()   { impl->hide(); }
 
@@ -314,6 +343,25 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
     {
         hide();
         return;
+    }
+
+    // Only the windows on the Space being shown, or already in front of it: attaching one on another
+    // Space would bring it here, away from where it was put. With none here, it waits for theirs
+    if (! onAllSpaces)
+    {
+        const bool isShowing = impl->window != nil && [impl->window isVisible];
+        bool anyToShowFor = false;
+
+        for (auto* component : windows)
+            if (component != nullptr)
+                if (NSWindow* w = getWindow (*component))
+                    anyToShowFor = anyToShowFor || [w isOnActiveSpace] || (isShowing && [w parentWindow] == impl->window);
+
+        if (! anyToShowFor)
+        {
+            hide();
+            return;
+        }
     }
 
     // From the desktop's y downwards to AppKit's upwards, from the bottom of the primary display
@@ -353,7 +401,8 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
     for (auto* component : windows)
         if (component != nullptr)
             if (NSWindow* w = getWindow (*component))
-                [ordered addObject: w];
+                if (onAllSpaces || [w isOnActiveSpace] || [w parentWindow] == backdrop)
+                    [ordered addObject: w];
 
     NSSet* wanted = [NSSet setWithArray: ordered];
 
