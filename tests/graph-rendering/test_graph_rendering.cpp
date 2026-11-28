@@ -74,6 +74,14 @@ struct IgnoresItsBypass final : public juce::AudioProcessor
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override  { buffer.applyGain (2.0f); }
 
+    // As JUCE's AU host does for an AU with a bypass property: sets it, and renders the plug-in,
+    // which here ignores it
+    void processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+    {
+        bypass->setValueNotifyingHost (1.0f);
+        processBlock (buffer, midi);
+    }
+
     void prepareToPlay (double, int) override {}
     void releaseResources() override {}
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }
@@ -140,8 +148,10 @@ static void testHostBypass()
     node->setBypassed (false);
     node->setUsesHostBypass (true);
     node->setBypassed (true);
-    check ("bypassed by the graph, its own bypass is left off", ! plugin->bypass->get() && node->isBypassed());
-    check ("and what comes in goes straight out", std::abs (play() - 0.25f) < 1.0e-6f);
+    const auto bypassedOut = play();
+    check ("bypassed by the graph, what comes in goes straight out, without the plug-in's own bypassed processing",
+           std::abs (bypassedOut - 0.25f) < 1.0e-6f);
+    check ("and its own bypass is left off", ! plugin->bypass->get() && node->isBypassed());
 
     node->setBypassed (false);
     check ("not bypassed, it processes again", ! node->isBypassed() && std::abs (play() - 0.5f) < 1.0e-6f);

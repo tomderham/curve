@@ -83,7 +83,6 @@ Right-click a node for these options:
 | Item | What it does |
 |---|---|
 | Bypass | Turns bypass on or off. Not shown for I/O nodes and meters. |
-| Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. While Curve bypasses it, a plug-in with latency isn't delayed by it. |
 | Mute | Mutes or unmutes the node. A muted node passes on nothing. See above. For a node that passes nothing on, such as a Meter, it's Turn Off. |
 | Delete This Node | Removes the node. |
 | Disconnect All Pins | Removes all of the node's connections. |
@@ -98,6 +97,7 @@ Right-click a node for these options:
 | Import EQ from AutoEQ... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Changes a plug-in's channel layouts, and turns off or hides its pins. See below. |
+| Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. While Curve bypasses it, a plug-in with latency isn't delayed by it. |
 | Audio Settings... | Shown on audio input and output nodes. Opens Audio Settings. |
 | Save Plug-in State | Saves the plug-in's settings to a file. |
 | Load Plug-in State | Loads the plug-in's settings from a file. |

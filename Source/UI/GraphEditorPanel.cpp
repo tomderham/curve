@@ -883,13 +883,6 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::canBeBypassed (*proc))
         {
             menu->addItem ("Bypass", true, isNodeBypassed(), [this] { toggleBypass(); });
-
-            // For a plug-in with a bypass of its own, which the button uses, unless it doesn't work
-            if (PluginGraph::hasOwnBypass (*proc))
-                menu->addItem ("Use Curve's Bypass", true, graph.doesNodeUseCurveBypass (pluginID), [this]
-                {
-                    graph.setNodeUsesCurveBypass (pluginID, ! graph.doesNodeUseCurveBypass (pluginID));
-                });
         }
         // In MIDI Learn, it picks mute as the target, as the bypass button does bypass. A node that
         // passes nothing on, e.g. a Meter without outputs, has nothing to silence: muting it stops
@@ -1002,6 +995,14 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             menu->addItem ("Audio Settings...", [this] { showWindow (PluginWindow::Type::audioIO); });
         else if (dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (proc) == nullptr)
             menu->addItem ("Configure Audio I/O", [this] { showWindow (PluginWindow::Type::audioIO); });
+
+        // Rarely needed, so with the other ways of making a plug-in fit: for one with a bypass of its
+        // own, which the button uses, that doesn't act on it
+        if (auto* own = getProcessor(); own != nullptr && PluginGraph::canBeBypassed (*own) && PluginGraph::hasOwnBypass (*own))
+            menu->addItem ("Use Curve's Bypass", true, graph.doesNodeUseCurveBypass (pluginID), [this]
+            {
+                graph.setNodeUsesCurveBypass (pluginID, ! graph.doesNodeUseCurveBypass (pluginID));
+            });
 
         menu->addSeparator();
         menu->addItem ("Save Plug-in State", [this] { savePluginState(); });
