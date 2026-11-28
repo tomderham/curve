@@ -6,7 +6,7 @@ Make the window of the Meter, Audio Recorder, Looper, Player or Music Remote sma
 
 ## Tools
 
-Tools have no audio, only a window: the Transport, Score Viewer and Music Remote. They're listed first under Curve Plugins, and in the editor they're shown as chips in a strip at the top, outside the signal flow, rather than as nodes to connect. Double-click a chip, or click its window button, to open its window, and right-click it for the same options as a node. A preset has at most one of each: choosing one it already has, which is ticked in the menu, brings its window to the front. The [menu bar panel](menu-bar-panel.md) has a button for each.
+Tools have no audio, only a window: the Transport, Score Viewer and Music Remote. They're listed first under Curve Plugins, and in the editor they're shown as chips in a strip at the top, outside the signal flow, rather than as nodes to connect. Double-click a chip, or click its window button, to open its window, and right-click it for the same options as a node. A preset has at most one of each: choosing one it already has, which is ticked in the menu, brings its window to the front. The [menu bar panel](menu-bar-panel.md) can have a button for each, in its Tools section, which is off until you turn it on in Preferences > Menu Bar.
 
 ### Transport
 

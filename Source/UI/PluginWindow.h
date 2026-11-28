@@ -224,6 +224,11 @@ public:
 
         node->properties.set (getOpenProp (type), true);
 
+        // Locked before it's shown: shown with a title bar it was placed without, near the top of
+        // a display macOS would move it down to fit the title bar, and that place was remembered
+        if (arePositionsLocked())
+            applyLock (true);
+
         setVisible (true);
 
         // A cropped plug-in's own view is placed partly outside the window
@@ -231,9 +236,6 @@ public:
 
         if (isShownOnAllSpaces())
             WindowArrangement::setOnAllSpaces (*this, true);
-
-        if (arePositionsLocked())
-            applyLock (true);
 
         isPlacing = false;
         lastBounds = getBounds();
@@ -488,6 +490,25 @@ public:
     /** Called after the window's own close button closes it, e.g. for the menu bar panel to follow */
     std::function<void()> onClosed;
 
+    /** Called when the crop stops being edited from the window itself, e.g. with Esc */
+    std::function<void()> onCropEditingFinished;
+
+    // Esc or Return finishes editing a crop, when the window has the keys rather than the plug-in
+    bool keyPressed (const KeyPress& key) override
+    {
+        if (editingCrop && (key == KeyPress::escapeKey || key == KeyPress::returnKey))
+        {
+            setEditingCrop (false);
+
+            if (onCropEditingFinished != nullptr)
+                onCropEditingFinished();
+
+            return true;
+        }
+
+        return DocumentWindow::keyPressed (key);
+    }
+
     /** Called when it moves, changes size, or is minimised or restored, e.g. for the backdrop behind it to follow */
     std::function<void()> onBoundsChanged;
 
@@ -577,7 +598,7 @@ public:
         // Its own placing: the frame moves by the title bar's height, but the content doesn't
         const ScopedValueSetter<bool> placingNow (isPlacing, true);
         WindowArrangement::setMovable (*this, ! isLocked);
-        WindowArrangement::setResizableByEdges (*this, ! isLocked && editorIsResizable);
+        WindowArrangement::setResizableByEdges (*this, ! isLocked && (editorIsResizable || editingCrop));
         WindowArrangement::setTitleBarHidden (*this, isLocked && areTitleBarsHiddenWhenLocked());
     }
 
@@ -744,6 +765,17 @@ private:
             BorderedComponentBoundsConstrainer::checkBounds (bounds, previousBounds, limits,
                                                              isStretchingTop, isStretchingLeft,
                                                              isStretchingBottom, isStretchingRight);
+
+            // Cropped, the editor's smallest size less the crop could leave next to nothing showing
+            if (window.isCropped())
+            {
+                const auto frame = getNativeFrame().addedTo (window.DocumentWindow::getContentComponentBorder());
+                const auto inner = frame.subtractedFrom (bounds);
+
+                if (inner.getWidth() < minCropSize || inner.getHeight() < minCropSize)
+                    bounds = bounds.withSize (jmax (inner.getWidth(), minCropSize) + frame.getLeftAndRight(),
+                                              jmax (inner.getHeight(), minCropSize) + frame.getTopAndBottom());
+            }
         }
 
         BorderSize<int> getAdditionalBorder() const override

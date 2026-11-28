@@ -16,9 +16,10 @@ Click Curve's menu bar icon to open the [menu bar panel](menu-bar-panel.md), whe
 Skip this if you only want macOS's built-in plug-ins, such as AUNBandEQ, or [Curve's own plug-ins](curve-plugins.md).
 
 1. Select Settings > Plug-in Manager.
-2. Click Options... at the bottom left, then select 'Scan for new or updated AudioUnit plug-ins'. This can take a while, and macOS may ask you to allow Curve to access folders that plug-ins use.
-3. If you use VST3 plug-ins, repeat this with 'Scan for new or updated VST3 plug-ins'.
-4. Close the window.
+2. Click Scan for New Plug-ins. It scans for both AudioUnit and VST3 plug-ins, skipping a format with none installed. This can take a while, and macOS may ask you to allow Curve to access folders that plug-ins use.
+3. Close the window.
+
+More..., beside it, has the other options, such as scanning a single format or clearing the list.
 
 ## Choose your audio devices
 

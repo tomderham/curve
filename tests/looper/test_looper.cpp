@@ -170,6 +170,21 @@ static void testSyncedToBars()
     }
 
     {
+        // Stopped at 1.6 bars, it doesn't record on: what was recorded is the loop, which isn't
+        // whole bars, so it doesn't say it is
+        Rig rig (120.0, { 3, 4 });
+        rig.looper.setSyncedToTempo (true);
+        rig.press (rig.looper.getLoopParameter());
+        rig.process (115200, [] (int i) { return 0.25f * std::sin ((float) i * 0.01f); });
+        rig.press (rig.looper.getStopParameter());
+        rig.silence (blockSize * 2);
+
+        check ("3/4: stopped at 1.6 bars, the loop is what was recorded",
+               rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - 115200) <= blockSize);
+        check ("and isn't said to be whole bars", rig.looper.getBars() == 0);
+    }
+
+    {
         Rig rig (120.0);
         rig.press (rig.looper.getLoopParameter());
         rig.process (50000, [] (int) { return 0.1f; });

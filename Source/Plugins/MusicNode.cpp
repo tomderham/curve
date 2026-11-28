@@ -83,7 +83,23 @@ public:
         startThread();
     }
 
-    ~Worker() override { stopThread (6000); }
+    // A download in progress is cancelled, so the thread stops promptly rather than being killed
+    // mid-read once the wait is over
+    ~Worker() override
+    {
+        signalThreadShouldExit();
+        cancelDownload();
+        notify();
+        stopThread (6000);
+    }
+
+    void cancelDownload()
+    {
+        const juce::ScopedLock sl (downloadLock);
+
+        if (currentDownload != nullptr)
+            currentDownload->cancel();
+    }
 
     void add (Job job, Done done)
     {
@@ -110,6 +126,11 @@ public:
 
         if (pipe (fds) != 0)
             return "error: osascript";
+
+        // Not inherited by anything else Curve starts meanwhile, e.g. a plug-in scan; the script's
+        // copy of the write end is made by the spawn below, which clears it for that copy
+        fcntl (fds[0], F_SETFD, FD_CLOEXEC);
+        fcntl (fds[1], F_SETFD, FD_CLOEXEC);
 
         posix_spawn_file_actions_t actions;
         posix_spawn_file_actions_init (&actions);
@@ -142,16 +163,26 @@ public:
         fcntl (fds[0], F_SETFL, fcntl (fds[0], F_GETFL) | O_NONBLOCK);
 
         juce::MemoryOutputStream output;
-        const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+        const auto started = juce::Time::getMillisecondCounter(); // elapsed is right across its wraparound
         int status = 0;
         bool finished = false;
 
+        // All there is to read now, carrying on if a signal interrupts the read
         const auto drain = [&]
         {
             char chunk[4096];
 
-            for (ssize_t n; (n = read (fds[0], chunk, sizeof (chunk))) > 0;)
-                output.write (chunk, (size_t) n);
+            for (;;)
+            {
+                const auto n = read (fds[0], chunk, sizeof (chunk));
+
+                if (n > 0)
+                    output.write (chunk, (size_t) n);
+                else if (n < 0 && errno == EINTR)
+                    continue;
+                else
+                    break;
+            }
         };
 
         while (! finished)
@@ -161,7 +192,7 @@ public:
             const auto waited = waitpid (pid, &status, WNOHANG);
             finished = waited == pid || (waited < 0 && errno != EINTR);
 
-            if (! finished && (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() > deadline))
+            if (! finished && (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() - started > 5000))
             {
                 kill (pid, SIGKILL);
                 while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
@@ -180,25 +211,35 @@ public:
         return WIFEXITED (status) && WEXITSTATUS (status) == 0 ? text.trimEnd() : "error: " + text.trim();
     }
 
-    // A download, given up on after a few seconds, or as the worker stops
+    // A download, given up on after a few seconds, or as the worker stops, which cancels it
     static juce::MemoryBlock download (const juce::String& url)
     {
         juce::MemoryBlock data;
-        auto stream = juce::URL (url).createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
-                                                             .withConnectionTimeoutMs (3000));
+        juce::WebInputStream stream (juce::URL (url), false);
+        stream.withConnectionTimeout (3000);
 
-        if (stream == nullptr)
+        // Where the worker can cancel it from, while this waits on the network
+        auto* worker = dynamic_cast<Worker*> (juce::Thread::getCurrentThread());
+
+        struct Registered
+        {
+            Worker* worker;
+            Registered (Worker* w, juce::WebInputStream* s) : worker (w)  { if (worker != nullptr) worker->setDownload (s); }
+            ~Registered()                                                  { if (worker != nullptr) worker->setDownload (nullptr); }
+        } registered (worker, &stream);
+
+        if (juce::Thread::currentThreadShouldExit() || ! stream.connect (nullptr) || stream.isError())
             return data;
 
-        const auto deadline = juce::Time::getMillisecondCounter() + 8000;
+        const auto started = juce::Time::getMillisecondCounter();
         char chunk[8192];
 
-        while (! stream->isExhausted() && data.getSize() < 10 * 1024 * 1024)
+        while (! stream.isExhausted() && data.getSize() < 10 * 1024 * 1024)
         {
-            if (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() > deadline)
+            if (juce::Thread::currentThreadShouldExit() || juce::Time::getMillisecondCounter() - started > 8000)
                 return {};
 
-            const auto read = stream->read (chunk, (int) sizeof (chunk));
+            const auto read = stream.read (chunk, (int) sizeof (chunk));
 
             if (read <= 0)
                 break;
@@ -232,7 +273,8 @@ private:
             {
                 const auto result = next.first();
 
-                if (next.second != nullptr)
+                // Not once it's stopping, which may be as Curve quits, after the message thread's gone
+                if (next.second != nullptr && ! threadShouldExit())
                     juce::MessageManager::callAsync ([done = std::move (next.second), result] { done (result); });
 
                 continue;
@@ -255,6 +297,15 @@ private:
     const std::function<void()> onWatch;
     juce::CriticalSection queueLock;
     std::deque<std::pair<Job, Done>> queue;
+
+    juce::CriticalSection downloadLock;
+    juce::WebInputStream* currentDownload = nullptr;
+
+    void setDownload (juce::WebInputStream* stream)
+    {
+        const juce::ScopedLock sl (downloadLock);
+        currentDownload = stream;
+    }
 };
 
 //==============================================================================
@@ -680,6 +731,10 @@ private:
         if (selected)
             g.fillAll (Curve::Colours::accent.withAlpha (0.22f));
 
+        // The list can ask for a row that's gone, as it repaints after the results change
+        if (! juce::isPositiveAndBelow (row, shown.size()))
+            return;
+
         const auto& item = shown.getReference (row);
         auto r = juce::Rectangle<int> (12, 4, width - 24, height - 8);
 
@@ -756,6 +811,7 @@ MusicNode::~MusicNode()
     if (worker != nullptr)
     {
         worker->signalThreadShouldExit();
+        worker->cancelDownload();
         worker->notify();
 
         if (! worker->waitForThreadToExit (200))
@@ -803,6 +859,9 @@ MusicNode::Worker& MusicNode::getWorker()
                 return;
 
             const auto spotifyOutput = isSpotifyInstalled() ? Worker::runScript (spotifyNowPlayingScript) : juce::String();
+
+            if (juce::Thread::currentThreadShouldExit())
+                return;
 
             juce::MessageManager::callAsync ([this, weak, musicOutput, spotifyOutput]
             {
@@ -962,7 +1021,8 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
         NowPlaying n;
         const auto lines = juce::StringArray::fromLines (output);
 
-        if (lines.size() < 7 || lines[0] == "stopped")
+        // Only what the script reports: not an error, e.g. the app not answering
+        if (lines.size() < 7 || lines[0] == "stopped" || lines[0].startsWith ("error"))
             return n;
 
         n.app = app;

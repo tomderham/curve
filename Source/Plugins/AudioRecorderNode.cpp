@@ -13,6 +13,7 @@
 */
 
 #include "AudioRecorderNode.h"
+#include <tuple>
 #include "../UI/CurveFolders.h"
 #include "../UI/CurveColours.h"
 
@@ -88,7 +89,7 @@ public:
         nameEditor.setTooltip ("Name for recordings, numbered when set (e.g. Verse 1, Verse 2...)");
         nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
         nameEditor.onTextChange = [this] { recorder.setFileName (nameEditor.getText()); };
-        nameEditor.onReturnKey = [this] { unfocusAllComponents(); };
+        nameEditor.onReturnKey = [] { juce::Component::unfocusAllComponents(); };
         addAndMakeVisible (nameEditor);
 
         formatBox.addItemList (AudioRecorderNode::getFormatNames(), 1);
@@ -359,6 +360,18 @@ private:
         update();
         repaint (waveformArea);
 
+        // A scene switch sets the node's options in place, with its window open: shown as it has
+        // them. The name isn't while it's being typed
+        if (const auto options = std::tuple (recorder.getHistorySeconds(), recorder.getSilenceSeconds(), (int) recorder.getFormat());
+            options != shownOptions)
+        {
+            shownOptions = options;
+            refreshOptions();
+        }
+
+        if (! nameEditor.hasKeyboardFocus (true) && nameEditor.getText() != recorder.getFileName())
+            nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
+
         // A recording just finished: it's the last one
         if (wasRecording != recorder.isRecording())
             refreshRecent();
@@ -395,6 +408,8 @@ private:
         for (auto* c : std::initializer_list<juce::Component*> { &nameEditor, &formatBox, &includeBox })
             c->setEnabled (! rec);
     }
+
+    std::tuple<int, int, int> shownOptions { -1, -1, -1 };
 
     void refreshOptions()
     {
@@ -632,9 +647,13 @@ void AudioRecorderNode::allocateHistory()
 {
     juce::AudioBuffer<float> newBuffer;
 
+    // At most 256 MB, as the FIFO is kept to 64 MB: many channels at a high rate keep less time
     if (historySeconds > 0)
-        newBuffer.setSize (juce::jmax (1, getMainBusNumInputChannels()),
-                           (int) (currentSampleRate * (historySeconds + historyMarginSeconds)));
+    {
+        const auto numChannels = juce::jmax (1, getMainBusNumInputChannels());
+        const auto most = (256 * 1024 * 1024 / (int) sizeof (float)) / numChannels;
+        newBuffer.setSize (numChannels, juce::jmin (most, (int) (currentSampleRate * (historySeconds + historyMarginSeconds))));
+    }
 
     newBuffer.clear();
 
@@ -648,7 +667,7 @@ void AudioRecorderNode::allocateHistory()
 void AudioRecorderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     juce::ignoreUnused (samplesPerBlock);
-    const auto rateChanged = sampleRate > 0.0 && sampleRate != currentSampleRate;
+    const auto rateChanged = sampleRate > 0.0 && ! juce::approximatelyEqual (sampleRate, currentSampleRate);
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 96000.0;
 
     if (isRecording())
@@ -771,8 +790,15 @@ void AudioRecorderNode::startRecording()
 
     auto outStream = lastRecordedFile.createOutputStream();
 
+    // Said, as a write that fails is, rather than nothing happening; Auto doesn't try again until
+    // it's turned off and on, or a recording starts
     if (outStream == nullptr)
+    {
+        writeError = "Couldn't create " + lastRecordedFile.getFileName() + " in " + lastRecordedFile.getParentDirectory().getFullPathName()
+                   + ". Is the folder there, and can Curve write to it?";
+        autoStartFailed = true;
         return;
+    }
 
     const auto options = juce::AudioFormatWriterOptions().withSampleRate (currentSampleRate)
                                                          .withNumChannels (numChans)
@@ -785,8 +811,12 @@ void AudioRecorderNode::startRecording()
     if (newWriter == nullptr)
     {
         lastRecordedFile.deleteFile();
+        writeError = "Couldn't start a recording in this format at " + juce::String (currentSampleRate / 1000.0, 1) + " kHz.";
+        autoStartFailed = true;
         return;
     }
+
+    autoStartFailed = false;
 
     {
         const juce::ScopedLock sl (writerLock);
@@ -881,10 +911,11 @@ void AudioRecorderNode::timerCallback()
     {
         heardSound.store (false);
         startedByAuto = false;
+        autoStartFailed = false;
         return;
     }
 
-    if (! isRecording() && heardSound.exchange (false))
+    if (! isRecording() && heardSound.exchange (false) && ! autoStartFailed)
     {
         startRecording();
         startedByAuto = isRecording();

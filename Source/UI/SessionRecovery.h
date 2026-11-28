@@ -53,7 +53,12 @@ public:
 
     /** While the prompt about changes kept from before is open (or, before it's decided, left open
         last time). Presets aren't loaded meanwhile, as the answer may replace what they'd load */
-    static bool isAsking()                 { return wasLeftUnanswered(); }
+    static bool isAsking()                 { return wasLeftUnanswered() || showingStartupAlert.load(); }
+
+    /** While Curve asks whether to open its last preset after it didn't shut down cleanly, with no
+        changes kept: presets wait, as for the prompt above, but nothing's saved, so it isn't taken
+        as left unanswered next time */
+    static void setShowingStartupAlert (bool isShowing)   { showingStartupAlert.store (isShowing); }
 
     static void setKeepOnQuitEnabled (bool shouldKeep)    { setSetting (keepOnQuitKey, shouldKeep); }
     static void setSaveForCrashesEnabled (bool shouldSave) { setSetting (saveForCrashesKey, shouldSave); }
@@ -178,6 +183,7 @@ public:
 
 private:
     static inline const char* rootTag = "CURVEUNSAVEDCHANGES";
+    static inline std::atomic<bool> showingStartupAlert { false };
 
     std::function<PluginGraph*()> getGraph;
     std::function<juce::String()> getDeviceName;

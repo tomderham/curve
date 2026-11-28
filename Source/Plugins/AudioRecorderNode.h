@@ -163,6 +163,7 @@ private:
 
     bool startedByAuto = false;            // Auto stops only what it started
     std::atomic<bool> writeFailed { false };   // By the writer thread
+    bool autoStartFailed = false;              // Message thread: a recording couldn't start, so Auto waits
     juce::String writeError;
     juce::uint32 startRequestTime = 0;
 

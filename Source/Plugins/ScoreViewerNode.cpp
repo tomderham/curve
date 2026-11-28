@@ -185,6 +185,11 @@ private:
                 if (auto* editor = dynamic_cast<ScoreViewerEditor*> (viewer.getComponent()))
                     if (editor->getTopLevelComponent() == desktop.getComponent (i) && editor->isShowing())
                     {
+                        // With no score, or one page, there's nothing to turn: the key goes on to
+                        // whatever has the keys, e.g. a plug-in's window or a list
+                        if (editor->node.getNumPages() <= 1)
+                            return false;
+
                         editor->node.turn (direction);
                         return true;
                     }

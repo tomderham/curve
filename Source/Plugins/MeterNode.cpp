@@ -1041,8 +1041,11 @@ private:
 
     void updateVuReferenceText()
     {
-        vuReferenceButton.setButtonText ("0 VU = " + juce::String (meterNode.getVuReferenceDb()));
+        shownVuReferenceDb = meterNode.getVuReferenceDb();
+        vuReferenceButton.setButtonText ("0 VU = " + juce::String (shownVuReferenceDb));
     }
+
+    int shownVuReferenceDb = 0;
 
     void showVuReferenceMenu()
     {
@@ -1050,13 +1053,17 @@ private:
 
         for (const auto reference : MeterNode::vuReferences)
             menu.addItem (juce::String (reference) + " dBFS", true, reference == meterNode.getVuReferenceDb(),
-                          [this, reference]
+                          [safeThis = juce::Component::SafePointer<juce::Component> (this), this, reference]
                           {
+                              // The editor may have gone while the menu was open, e.g. on a preset change
+                              if (safeThis == nullptr)
+                                  return;
+
                               meterNode.setVuReferenceDb (reference);
                               updateVuReferenceText();
                           });
 
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (vuReferenceButton));
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (vuReferenceButton).withDeletionCheck (*this));
     }
 
     void showMode (MeterNode::Mode mode)
@@ -1117,8 +1124,28 @@ private:
         }
     }
 
+    // A scene switch sets the node's settings in place, with its window open: shown as it has them
+    void followNodeSettings()
+    {
+        if (const auto mode = meterNode.getMode(); ! buttonFor (mode).getToggleState())
+        {
+            buttonFor (mode).setToggleState (true, juce::dontSendNotification);
+            showMode (mode);
+        }
+
+        if (const auto split = meterNode.getSpectrumSplit(); split != splitButton.getToggleState())
+        {
+            splitButton.setToggleState (split, juce::dontSendNotification);
+            spectrumView.setSplit (split);
+        }
+
+        if (meterNode.getVuReferenceDb() != shownVuReferenceDb)
+            updateVuReferenceText();
+    }
+
     void timerCallback() override
     {
+        followNodeSettings();
         updateHasAudio();
 
         const auto readings = takeReadings();

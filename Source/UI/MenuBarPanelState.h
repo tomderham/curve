@@ -106,6 +106,10 @@ namespace MenuBarPanelState
 
         virtual State getState() const = 0;
 
+        /** As getState(), but only the volume, the output switches, and the tempo and transport,
+            which change while the panel's open, e.g. from the volume keys or MIDI */
+        virtual State getLiveState() const = 0;
+
         /** Starts or stops telling onChange about changes, once per batch. */
         virtual void setListening (bool) = 0;
         std::function<void()> onChange;

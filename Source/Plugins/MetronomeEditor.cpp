@@ -86,9 +86,10 @@ public:
         // One light a beat, in a row as wide as there's room for
         const auto beats = juce::jmax (1, metronome.getBeatsPerBar());
         const auto current = metronome.getBeat();
-        const auto gap = 8.0f;
         const auto area = beatsArea.toFloat();
-        const auto size = juce::jmin (area.getHeight(), (area.getWidth() - gap * (float) (beats - 1)) / (float) beats);
+        const auto gap = juce::jmin (8.0f, area.getWidth() / (float) (beats * 4));
+        // At least a dot each, however many beats and however narrow the window
+        const auto size = juce::jmax (2.0f, juce::jmin (area.getHeight(), (area.getWidth() - gap * (float) (beats - 1)) / (float) beats));
         auto x = area.getCentreX() - (size * (float) beats + gap * (float) (beats - 1)) / 2.0f;
 
         for (int b = 1; b <= beats; ++b, x += size + gap)

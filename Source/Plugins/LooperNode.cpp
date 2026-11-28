@@ -75,7 +75,7 @@ void LooperNode::prepareToPlay (double sampleRate, int)
     const auto samples = (int) (rate * maxSeconds);
 
     // Kept through a re-prepare at the same rate, e.g. a change elsewhere in the graph
-    if (rate != currentSampleRate || loops[0].getNumSamples() != samples)
+    if (! juce::approximatelyEqual (rate, currentSampleRate) || loops[0].getNumSamples() != samples)
     {
         currentSampleRate = rate;
 
@@ -187,6 +187,14 @@ void LooperNode::takePresses()
         }
     }
 
+    // Waiting for the audio thread to take the last: tried again in a moment, unless there's
+    // nothing more to take, e.g. with the audio stopped, when it would try for ever
+    if (pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0)
+    {
+        stopTimer();
+        return;
+    }
+
     startTimer (5);
 }
 
@@ -220,26 +228,25 @@ void LooperNode::finishRecording (bool thenStop, double samplesPerBar)
         return;
     }
 
-    int length = recorded;
+    int length = recorded, numBars = 0;
 
     if (syncToTempo.load() && samplesPerBar > 0.0)
     {
-        const auto numBars = juce::jmax (1, juce::roundToInt (recorded / samplesPerBar));
+        numBars = juce::jmax (1, juce::roundToInt (recorded / samplesPerBar));
         length = juce::jmin (maxLength, (int) (numBars * samplesPerBar));
-        bars = numBars;
 
         if (length > recorded && ! thenStop)
         {
+            bars = numBars;
             targetLength = length;
             return;
         }
     }
-    else
-    {
-        bars = 0;
-    }
 
     loopLength = juce::jmin (length, recorded);
+
+    // Whole bars only if that's what it is: not stopped short of them, or cut at the longest loop
+    bars = numBars > 0 && loopLength.load() == (int) (numBars * samplesPerBar) ? numBars : 0;
     smoothSeam (loopLength.load());
     position = thenStop ? 0 : (recorded - loopLength.load()) % juce::jmax (1, loopLength.load());
     readPosition = position.load();
@@ -719,10 +726,17 @@ bool LooperNode::saveLoop (const juce::File& file)
                                                          .withNumChannels (2)
                                                          .withBitsPerSample (24);
 
+    // A copy, taken at once, so the file is the loop as it was when saved, however long the
+    // writing takes: an overdub, undo or clear meanwhile, e.g. from a footswitch, changes the loop
+    juce::AudioBuffer<float> copy (2, length);
+
+    for (int ch = 0; ch < 2; ++ch)
+        copy.copyFrom (ch, 0, loops[active.load()], juce::jmin (ch, loops[0].getNumChannels() - 1), 0, length);
+
     {
         auto writer = juce::WavAudioFormat().createWriterFor (stream, options);
 
-        if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (loops[active.load()], 0, length))
+        if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (copy, 0, length))
             return false;
     }
 

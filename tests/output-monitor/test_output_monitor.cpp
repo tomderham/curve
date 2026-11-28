@@ -87,12 +87,14 @@ int main()
     }
 
     {
-        std::vector<float> only (64, 0.5f);
-        float* three[] = { only.data(), nullptr, only.data() };
+        // Each channel its own, so the third's being muted is checked, not the first's
+        std::vector<float> first (64, 0.5f), third (64, 0.5f);
+        float* three[] = { first.data(), nullptr, third.data() };
         muted = true;
         p.prepare (rate);
         p.process (three, 3, 64);
-        check ("an odd last output is muted too", only[10] == 0.0f);
+        check ("an odd last output is muted too", third[10] == 0.0f);
+        check ("and so is a pair's output without its other half", first[10] == 0.0f);
         muted = false;
     }
 

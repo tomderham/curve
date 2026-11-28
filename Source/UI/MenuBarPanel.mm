@@ -115,6 +115,13 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 - (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
 @end
 
+// A pop-up that, like the panel's buttons, acts on the first click
+@interface CurvePanelPopUp : NSPopUpButton
+@end
+@implementation CurvePanelPopUp
+- (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
+@end
+
 // An on/off switch drawn here rather than an NSSwitch, which draws grey, as if off, until the panel's
 // window is key: on opening, as Curve isn't made active straight away, though the windows' icons are
 // already blue. As big as a small NSSwitch, and blue when on whether the panel has the keys or not
@@ -455,7 +462,7 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
         const auto db = peaks[i] > 0.0f && std::isfinite (peaks[i]) ? juce::jlimit (meterFloorDb, 0.0f, 20.0f * std::log10 (peaks[i]))
                                                                      : meterFloorDb;
         const auto shown = std::max (db, levelsDb[i] - meterFallPerUpdateDb);
-        changed = changed || shown != levelsDb[i];
+        changed = changed || ! juce::exactlyEqual (shown, levelsDb[i]);
         levelsDb[i] = shown;
     }
 
@@ -909,6 +916,20 @@ struct MenuBarPanel::Impl : private juce::Timer
         source.onChange = nullptr;
         source.setListening (false);
 
+        // Nothing the panel's views or its delegate still hold calls back into this: AppKit can
+        // keep them a moment longer, e.g. in an autorelease pool or a closing animation
+        delegate->onClose = nullptr;
+
+        if (root != nil)
+        {
+            root->onKey = nullptr;
+            root->onEscape = nullptr;
+            root->onAppearanceChange = nullptr;
+
+            for (NSView* v in [[[root subviews] copy] autorelease])
+                [v removeFromSuperview];
+        }
+
         if (popover != nil)
         {
             [popover setDelegate: nil];
@@ -1133,9 +1154,9 @@ private:
     // For callbacks that may run after this has gone
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 
-    void callAsyncWhileAlive (std::function<void()> f)
+    void callAsyncWhileAlive (std::function<void()> function)
     {
-        juce::MessageManager::callAsync ([weak = std::weak_ptr<bool> (alive), f = std::move (f)]
+        juce::MessageManager::callAsync ([weak = std::weak_ptr<bool> (alive), f = std::move (function)]
         {
             if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
                 f();
@@ -1151,7 +1172,7 @@ private:
 
         const auto mask = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
 
-        globalMonitor = [[NSEvent addGlobalMonitorForEventsMatchingMask: mask handler: ^(NSEvent* e)
+        globalMonitor = [[NSEvent addGlobalMonitorForEventsMatchingMask: mask handler: ^(NSEvent*)
         {
             // A click on the panel itself, said to be another app's, e.g. just after Curve's Dock icon
             // has gone, as macOS catches up with that: not outside it, so it stays open
@@ -1227,7 +1248,7 @@ private:
         if ((volumeSlider != nil || tempoField != nil) && ++ticksSinceVolume >= 8)
         {
             ticksSinceVolume = 0;
-            const auto state = source.getState();
+            const auto state = source.getLiveState();
 
             if (volumeSlider != nil && [[NSApp currentEvent] type] != NSEventTypeLeftMouseDragged)
                 updateVolume (state);
@@ -1239,10 +1260,10 @@ private:
     //==============================================================================
     // Each acts only while the panel is alive: a menu or button can outlive it, e.g. a menu still
     // open as Curve quits, and the functions refer to it
-    CurvePanelAction* makeAction (std::function<void (id)> f)
+    CurvePanelAction* makeAction (std::function<void (id)> function)
     {
         auto* action = [[[CurvePanelAction alloc] init] autorelease];
-        action->function = [weak = std::weak_ptr<bool> (alive), f = std::move (f)] (id sender)
+        action->function = [weak = std::weak_ptr<bool> (alive), f = std::move (function)] (id sender)
         {
             if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
                 f (sender);
@@ -2156,7 +2177,7 @@ private:
             updateTempo (source.getState());
         });
 
-        signaturePopUp = [[[NSPopUpButton alloc] initWithFrame: NSZeroRect pullsDown: NO] autorelease];
+        signaturePopUp = [[[CurvePanelPopUp alloc] initWithFrame: NSZeroRect pullsDown: NO] autorelease];
         [signaturePopUp setControlSize: NSControlSizeSmall];
         [signaturePopUp setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightRegular]];
 

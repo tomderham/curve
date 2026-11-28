@@ -694,7 +694,8 @@ void OnlineCalibrationDialog::loadSelectedProfile()
     juce::Component::SafePointer<OnlineCalibrationDialog> safeThis (this);
     AutoEQDataManager::getInstance().fetchProfileAsync (entry, [safeThis, entry, requestedPath] (std::optional<CalibrationProfile> profile, const juce::String& err)
     {
-        if (safeThis == nullptr)
+        // Gone, or closed and waiting to be deleted, e.g. cancelled while this was downloading
+        if (safeThis == nullptr || safeThis->hasNotifiedCompletion)
             return;
 
         // Discard result if user changed selection while request was in-flight
@@ -785,6 +786,10 @@ void OnlineCalibrationDialog::notifyCompletion (bool confirmed)
     if (! hasNotifiedCompletion)
     {
         hasNotifiedCompletion = true;
+
+        // Done: a profile still downloading can't audition over what's been applied or put back
+        auditionCallback = nullptr;
+
         if (completionCallback != nullptr)
             completionCallback (confirmed, loadedProfile);
     }

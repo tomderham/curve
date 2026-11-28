@@ -2,7 +2,7 @@
 
 The editor shows your preset as a graph of nodes. Audio flows from each node's outputs, at the bottom of the node, to the inputs of the next node, at the top of the node. To open it, click Show Editor in the [menu bar panel](menu-bar-panel.md). To close it, click its close button or Hide Editor. Audio keeps running either way.
 
-The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3. At the right, it shows the output interface, sample rate, buffer size and plug-in latency, and says when Mono, Dim, Mute or Bypass Effects is on, or when Curve has released the interface while nothing is playing.
+The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3. At the left, it shows the output interface, sample rate, buffer size and plug-in latency, and says when Mono, Dim, Mute or Bypass Effects is on, or when Curve has released the interface while nothing is playing.
 
 ## Add a node
 

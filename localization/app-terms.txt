@@ -52,6 +52,7 @@ Clear Preset Controls
 Discard and Start New
 Hide their title bars
 Accent the First Beat
+Scan for New Plug-ins
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -149,6 +150,7 @@ Turn Off
 Clipper
 Disable
 Enabled
+More...
 Levels
 Looper
 Player

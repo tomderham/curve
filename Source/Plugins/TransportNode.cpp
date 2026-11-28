@@ -75,7 +75,8 @@ private:
 
         for (int side = 0; side < 2; ++side)
         {
-            const auto db = juce::Decibels::gainToDecibels (peaks[side], floorDb - 1.0f);
+            // No higher than the top, from which it falls, so a loud peak doesn't hold it there
+            const auto db = juce::jmin (topDb, juce::Decibels::gainToDecibels (peaks[side], floorDb - 1.0f));
             const auto shown = juce::jmax (db, shownDb[side] - fallPerTick);
 
             if (std::abs (shown - shownDb[side]) > 0.01f)

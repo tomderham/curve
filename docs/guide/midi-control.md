@@ -32,7 +32,7 @@ Effect plug-ins that respond to MIDI connect the same way. To send MIDI from a p
    - For a plug-in parameter, open the plug-in's window and move the control. On Curve's own plug-ins, such as the Looper, click the button.
    - For a node's bypass, click its power button.
    - To mute a node, right-click it and select Mute.
-   - For the tempo, Tap or Start/Stop, click it at the top right of the editor.
+   - For the tempo, Tap or Start/Stop, click it in the editor's top bar, or in the Transport tool's window.
 3. Move a knob, fader or button on your controller. The mapping is made straight away, and you can carry on mapping other controls.
 4. Press Esc, or select MIDI Learn again, to finish.
 

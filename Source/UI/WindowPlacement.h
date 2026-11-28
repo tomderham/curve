@@ -162,16 +162,20 @@ namespace WindowPlacement
         {
             const int width = size.width, height = size.height + titleBar;
 
+            // Where this layer's rows and its first row start, which a window there is the first of
+            const int rowStart = area.x + gap + layer * 30, layerTop = area.y + gap + layer * 30;
+
             // On to the next row, unless this is the first in its row, which goes in however wide
-            if (x > area.x + gap && x + width > area.right() - gap)
+            if (x > rowStart && x + width > area.right() - gap)
             {
-                x = area.x + gap + layer * 30;
+                x = rowStart;
                 y += rowHeight + gap;
                 rowHeight = 0;
             }
 
-            // Below the area: start again from the top left, a little further in each time
-            if (y > area.y + gap && y + height > area.bottom() - gap)
+            // Below the area: start again from the top left, a little further in each time, unless
+            // this is the first in its layer's first row, which goes in however tall
+            if (y > layerTop && y + height > area.bottom() - gap)
             {
                 ++layer;
                 x = area.x + gap + layer * 30;

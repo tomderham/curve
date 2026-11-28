@@ -431,7 +431,7 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
             return nullptr;
         }
 
-        if (auto* plugin = dynamic_cast<AudioPluginInstance*> (processor))
+        if (dynamic_cast<AudioPluginInstance*> (processor) != nullptr)
         {
             // A plug-in has only one editor. If one of these windows still has it, e.g. one of
             // another type, that's shown rather than opening another with JUCE's generic controls,
@@ -468,6 +468,12 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                     self->sendChangeMessage();
                     self->updateBackdropSoon();
                 }
+            };
+
+            window->onCropEditingFinished = [weakSelf = WeakReference<PluginGraph> (this)]
+            {
+                if (auto* self = weakSelf.get())
+                    self->sendChangeMessage();
             };
 
             window->onBoundsChanged = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -820,8 +826,17 @@ void PluginGraph::setWindowKeptOnTop (NodeID nodeID, bool shouldKeepOnTop)
             node->properties.remove (prop);
 
         for (auto* w : activePluginWindows)
+        {
             if (w->node.get() == node)
+            {
+                // Out of the backdrop first, whose child windows keep its level, so the window
+                // goes above other apps' at once rather than once the backdrop's next updated
+                if (shouldKeepOnTop)
+                    WindowArrangement::detachFromBackdrop (*w);
+
                 w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
+            }
+        }
 
         sendChangeMessage();
         updateBackdropSoon();
@@ -1304,9 +1319,10 @@ Result PluginGraph::loadDocument (const File& file)
         restoreFromXml (*xml, restorePluginWindowsOnLoad);
 
         juce::WeakReference<PluginGraph> weakSelf (this);
-        MessageManager::callAsync ([weakSelf]
+        // Only for this load: one started meanwhile has its own, and its listener is its own to add
+        MessageManager::callAsync ([weakSelf, generation = restoreGeneration]
         {
-            if (auto* self = weakSelf.get())
+            if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
             {
                 self->setChangedFlag (false);
                 self->graph.addChangeListener (self);
@@ -1689,11 +1705,9 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
         juce::WeakReference<PluginGraph> weakSelf (this);
         MessageManager::callAsync ([weakSelf, wasChanged, generation = restoreGeneration]
         {
-            if (auto* self = weakSelf.get())
+            if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
             {
-                if (self->restoreGeneration == generation)
-                    self->setChangedFlag (wasChanged);
-
+                self->setChangedFlag (wasChanged);
                 self->graph.addChangeListener (self);
             }
         });
@@ -2009,11 +2023,9 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
     juce::WeakReference<PluginGraph> weakSelf (this);
     MessageManager::callAsync ([weakSelf, generation = restoreGeneration]
     {
-        if (auto* self = weakSelf.get())
+        if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
-            if (self->restoreGeneration == generation)
-                self->setChangedFlag (true);
-
+            self->setChangedFlag (true);
             self->graph.addChangeListener (self);
         }
     });
@@ -2361,9 +2373,15 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
     // Open windows kept on top as this scene has them. They keep their crops, as their places
     for (auto* w : activePluginWindows)
     {
+        if (w->isKeptOnTop())
+            WindowArrangement::detachFromBackdrop (*w);
+
         w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
         w->rememberCrop();
     }
+
+    // Named as this scene names their nodes
+    updatePluginWindowTitles();
 
     graph.transport.setTempo (scene.getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo));
     graph.transport.setTimeSignature (HostTransport::TimeSignature::parse (scene.getStringAttribute (Curve::Scenes::timeSignatureAttribute, "4/4")));
@@ -2378,11 +2396,12 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
     graph.sendChangeMessage();
     sendChangeMessage();
 
-    // As loadDocument(): after the change messages, which would mark it as changed
+    // As loadDocument(): after the change messages, which would mark it as changed, and only for
+    // this scene
     juce::WeakReference<PluginGraph> weakSelf (this);
-    MessageManager::callAsync ([weakSelf]
+    MessageManager::callAsync ([weakSelf, generation = restoreGeneration]
     {
-        if (auto* self = weakSelf.get())
+        if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
             self->setChangedFlag (false);
             self->graph.addChangeListener (self);

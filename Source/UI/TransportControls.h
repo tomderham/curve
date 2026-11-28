@@ -334,13 +334,17 @@ private:
         const auto current = transport().getTimeSignature();
 
         for (const auto& sig : HostTransport::getCommonTimeSignatures())
-            menu.addItem (sig.describe(), true, sig == current, [this, sig]
+            menu.addItem (sig.describe(), true, sig == current, [safeThis = SafePointer<TransportStrip> (this), sig]
             {
-                graph.setTimeSignature (sig);
-                refresh();
+                // The strip may have gone while the menu was open, e.g. its window closed
+                if (safeThis != nullptr)
+                {
+                    safeThis->graph.setTimeSignature (sig);
+                    safeThis->refresh();
+                }
             });
 
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (signatureButton));
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (signatureButton).withDeletionCheck (*this));
     }
 
     bool learn (MidiMappingTarget::Kind kind)
@@ -372,6 +376,19 @@ private:
             shownPlaying = playing;
             playButton.repaint();
         }
+
+        // MIDI Learn's highlight, which the editor repaints as it changes, but a window of its own,
+        // e.g. the Transport tool's, has to look for
+        auto* engine = getEngine();
+        const auto target = engine != nullptr && engine->isLearning() && engine->getLearnTarget().has_value()
+                                && engine->getLearnTarget()->isHostTarget()
+                              ? (int) engine->getLearnTarget()->kind : -1;
+
+        if (target != shownLearnTarget)
+        {
+            shownLearnTarget = target;
+            repaint();
+        }
     }
 
     void timerCallback() override
@@ -381,6 +398,7 @@ private:
     }
 
     bool shownPlaying = false;
+    int shownLearnTarget = -1; // the host target MIDI Learn has picked, or -1
 
     PluginGraph& graph;
     std::function<MidiControlEngine*()> getEngine;

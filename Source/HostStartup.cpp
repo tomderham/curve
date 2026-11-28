@@ -866,6 +866,10 @@ public:
   void openAsBefore(const File &fileToOpen) {
     if (fileToOpen.existsAsFile()) {
       if (!lastShutdownClean) {
+        // Presets from MIDI, the panel or the interface's default wait meanwhile, as the answer
+        // decides whether this one loads
+        SessionRecovery::setShowingStartupAlert(true);
+
         juce::NativeMessageBox::showOkCancelBox(
             juce::MessageBoxIconType::WarningIcon, "Curve Startup Recovery",
             "It looks like Curve didn't shut down cleanly last time. Would you "
@@ -873,6 +877,8 @@ public:
                 fileToOpen.getFileNameWithoutExtension() + ") anyway?",
             nullptr,
             juce::ModalCallbackFunction::create([this, fileToOpen](int result) {
+              SessionRecovery::setShowingStartupAlert(false);
+
               if (result == 1 && mainWindow != nullptr) // OK / Load
               {
                 mainWindow->loadPreset(fileToOpen);

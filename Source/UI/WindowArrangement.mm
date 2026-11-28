@@ -241,13 +241,14 @@ void setTitleBarHidden (juce::Component& component, bool shouldHide)
     // there reach the plug-in and don't drag or zoom the window.
     // The frame changes by the title bar's height, so the content stays put
     const NSRect content = [window contentRectForFrameRect: [window frame]];
-    NSView* titleBar = getTitleBarContainer (window);
 
     [window setStyleMask: shouldHide ? ((mask | NSWindowStyleMaskFullSizeContentView) & ~(NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable))
                                      : ((mask & ~NSWindowStyleMaskFullSizeContentView) | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable)];
     [window setTitlebarAppearsTransparent: shouldHide];
     [window setTitleVisibility: shouldHide ? NSWindowTitleHidden : NSWindowTitleVisible];
-    [titleBar setHidden: shouldHide];
+
+    // Found after the style changes, which can make the frame's views again
+    [getTitleBarContainer (window) setHidden: shouldHide];
     [window setFrame: [window frameRectForContentRect: content] display: YES];
 
     // Without the title bar's, a shadow sets it apart from the windows beside it

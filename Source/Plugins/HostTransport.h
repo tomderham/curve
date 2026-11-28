@@ -15,6 +15,7 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <cstdint>
 #include <vector>
 
 //==============================================================================
@@ -78,11 +79,10 @@ public:
         if (! sig.isValid())
             sig = {};
 
-        numerator.store (sig.numerator);
-        denominator.store (sig.denominator);
+        signature.store (pack (sig));
     }
 
-    TimeSignature getTimeSignature() const  { return { numerator.load(), denominator.load() }; }
+    TimeSignature getTimeSignature() const  { return unpack (signature.load()); }
 
     void setPlaying (bool shouldPlay)
     {
@@ -137,8 +137,7 @@ public:
         }
 
         blockTempo.store (tempo.load());
-        blockNumerator.store (numerator.load());
-        blockDenominator.store (denominator.load());
+        blockSignature.store (signature.load());
         blockPlaying.store (isPlayingNow);
     }
 
@@ -160,7 +159,7 @@ public:
         const auto samples = samplePosition.load();
 
         // Bars from where it started, in the time signature it has now
-        const TimeSignature sig { blockNumerator.load(), blockDenominator.load() };
+        const auto sig = unpack (blockSignature.load());
         const auto barLength = sig.getQuarterNotesPerBar();
 
         info.setBpm (blockTempo.load());
@@ -179,7 +178,11 @@ public:
 
 private:
     std::atomic<double> tempo { defaultTempo }, blockTempo { defaultTempo };
-    std::atomic<int> numerator { 4 }, denominator { 4 }, blockNumerator { 4 }, blockDenominator { 4 };
+    // Both parts in one, so a change from 4/4 to 6/8 is never read half made, as 6/4
+    static std::uint32_t pack (TimeSignature sig)       { return ((std::uint32_t) sig.numerator << 16) | (std::uint32_t) sig.denominator; }
+    static TimeSignature unpack (std::uint32_t packed)  { return { (int) (packed >> 16), (int) (packed & 0xffff) }; }
+
+    std::atomic<std::uint32_t> signature { pack ({}) }, blockSignature { pack ({}) };
     std::atomic<bool> playing { false }, restartRequested { false }, blockPlaying { false };
     std::atomic<double> ppqPosition { 0.0 }, sampleRate { 0.0 };
     std::atomic<int64_t> samplePosition { 0 };

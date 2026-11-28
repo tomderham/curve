@@ -118,6 +118,23 @@ public:
             state.releasedDeviceName = mainWindow.getDeviceManager().getAudioDeviceSetup().outputDeviceName;
         }
 
+        addLive (state, graph);
+        state.isEditorShowing = mainWindow.isVisible();
+        state.isEditorInView = state.isEditorShowing && WindowArrangement::isInView (mainWindow);
+        return state;
+    }
+
+    // Only the volume, tempo and transport, which the panel follows while it's open, rather than
+    // everything, e.g. every preset file
+    State getLiveState() const override
+    {
+        State state;
+        addLive (state, getGraph());
+        return state;
+    }
+
+    static void addLive (State& state, PluginGraph* graph)
+    {
         using Kind = MenuBarPanelState::State::VolumeKind;
 
         switch (VolumeKeyManager::getVolumeControl())
@@ -140,8 +157,6 @@ public:
         state.volumeSteps = VolumeKeyManager::getVolumeSteps();
         state.isVolumeMuted = VolumeKeyManager::isVolumeMuted();
         state.maxVolumeSteps = OutputVolume::maxSteps;
-        state.isEditorShowing = mainWindow.isVisible();
-        state.isEditorInView = state.isEditorShowing && WindowArrangement::isInView (mainWindow);
 
         if (graph != nullptr)
         {
@@ -153,7 +168,6 @@ public:
         state.isMuted = OutputMonitor::muted.load();
         state.isDimmed = OutputMonitor::dimmed.load();
         state.isMono = OutputMonitor::mono.load();
-        return state;
     }
 
     //==============================================================================
@@ -479,7 +493,7 @@ private:
 
         std::vector<Curve::PanelPlugins::Node> nodes;
         std::map<juce::uint32, Plugin> plugins;
-        std::map<juce::String, Plugin> tools;
+        std::multimap<juce::String, Plugin> tools; // an older preset may have more than one of a tool
 
         for (auto* node : graph.graph.getNodes())
         {
@@ -517,7 +531,7 @@ private:
                 {
                     plugin.label = graph.getNodeDisplayName (node->nodeID);
                     plugin.toolName = processor->getName();
-                    tools[processor->getName()] = plugin;
+                    tools.emplace (processor->getName(), plugin);
                 }
 
                 continue;
@@ -548,8 +562,12 @@ private:
         }
 
         for (const auto& name : PluginGraph::getToolNames())
-            if (auto tool = tools.find (name); tool != tools.end())
+        {
+            const auto [first, last] = tools.equal_range (name);
+
+            for (auto tool = first; tool != last; ++tool)
                 state.tools.push_back (tool->second);
+        }
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override

@@ -67,11 +67,15 @@ class MacOSDisplayChangeNotifier final : public MacOSDisplayChangeNotifierBase
 {
 public:
     explicit MacOSDisplayChangeNotifier (std::function<void()> callbackIn)
-        : callback (std::move (callbackIn))
+        : callback (std::make_shared<std::function<void()>> (std::move (callbackIn)))
     {
         CGDisplayRegisterReconfigurationCallback (displayReconfigurationCallback, this);
 
-        auto addObserver = [this] (NSNotificationCenter* center, NSNotificationName name)
+        // The blocks own a reference to the callback, not this, and the destructor empties it, so
+        // a notification or reconfiguration already queued when this is destroyed does nothing
+        auto cb = callback;
+
+        auto addObserver = [this, cb] (NSNotificationCenter* center, NSNotificationName name)
         {
             if (center == nil || name == nil)
                 return;
@@ -80,7 +84,8 @@ public:
                                          object: nil
                                           queue: [NSOperationQueue mainQueue]
                                      usingBlock: ^(NSNotification*) {
-                triggerCallback();
+                if (*cb)
+                    (*cb)();
             }];
 
             if (obs != nil)
@@ -107,12 +112,7 @@ public:
                 [entry.center removeObserver: entry.observer];
         }
         observers.clear();
-    }
-
-    void triggerCallback()
-    {
-        if (callback)
-            callback();
+        *callback = nullptr;
     }
 
 private:
@@ -124,8 +124,11 @@ private:
         auto* notifier = static_cast<MacOSDisplayChangeNotifier*> (userInfo);
         if (notifier != nullptr)
         {
+            auto cb = notifier->callback;
+
             dispatch_async (dispatch_get_main_queue(), ^{
-                notifier->triggerCallback();
+                if (*cb)
+                    (*cb)();
             });
         }
     }
@@ -136,7 +139,7 @@ private:
         id observer = nil;
     };
 
-    std::function<void()> callback;
+    std::shared_ptr<std::function<void()>> callback;
     std::vector<ObserverEntry> observers;
 };
 

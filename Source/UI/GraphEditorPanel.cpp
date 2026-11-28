@@ -604,8 +604,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             g.fillRect (box.withWidth (3.0f));
         }
 
-        g.setColour (isMidiLearnTarget() ? Curve::Colours::accent : findColour (TextEditor::outlineColourId).withAlpha (0.6f));
-        g.drawRoundedRectangle (box, cornerSize, isMidiLearnTarget() ? 2.0f : 1.0f);
+        const bool highlighted = isMidiLearnTarget() || isCropTarget();
+        g.setColour (highlighted ? Curve::Colours::accent : findColour (TextEditor::outlineColourId).withAlpha (0.6f));
+        g.drawRoundedRectangle (box, cornerSize, highlighted ? 2.0f : 1.0f);
 
         const auto textArea = getLocalBounds().withTrimmedLeft (toolTextInset).withTrimmedRight (bypassSlot + 6);
 
@@ -874,8 +875,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         // In MIDI Learn, it picks mute as the target, as the bypass button does bypass. A node that
         // passes nothing on, e.g. a Meter without outputs, has nothing to silence: muting it stops
         // it, so it's Turn Off, as the menu bar panel's switch for it
-        const auto* proc = getProcessor();
-        const bool passesNothingOn = proc != nullptr && proc->getTotalNumOutputChannels() == 0 && ! proc->producesMidi();
+        const auto* muteable = getProcessor();
+        const bool passesNothingOn = muteable != nullptr && muteable->getTotalNumOutputChannels() == 0 && ! muteable->producesMidi();
         menu->addItem (passesNothingOn ? "Turn Off" : "Mute", true, graph.isNodeMuted (pluginID), [this]
         {
             if (isMidiLearning())
@@ -2630,6 +2631,14 @@ void GraphDocumentComponent::init()
 
         if (graphPanel != nullptr)
             graphPanel->midiLearnStateChanged();
+
+        // MIDI Learn's prompt had the status bar meanwhile, and clears it as it finishes: a crop
+        // still being edited says so again
+        if (! midiEngine->isLearning())
+        {
+            croppingNode = {};
+            updateCropStatus();
+        }
     };
 
     graph->graph.addChangeListener (this);

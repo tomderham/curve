@@ -453,8 +453,9 @@ void IdleReleaseController::armWakeListeners()
         wakeListeners.push_back (IdleReleaseCoreAudio::addRunningSomewhereListener (deviceID, [this, aliveToken, deviceID]
         {
             // Runs on a CoreAudio queue. Our own device closing also changes this property,
-            // so only wake when another process is actually using the device.
-            if (! IdleReleaseCoreAudio::isAnotherProcessUsingDevice (deviceID))
+            // so only wake when another process is actually using the device. Not once the
+            // controller's gone, e.g. as Curve quits, when the message thread may be too
+            if (! aliveToken->load (std::memory_order_acquire) || ! IdleReleaseCoreAudio::isAnotherProcessUsingDevice (deviceID))
                 return;
 
             juce::MessageManager::callAsync ([this, aliveToken]

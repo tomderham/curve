@@ -810,9 +810,18 @@ void PlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 
         level.setTargetValue (levelParam->get());
 
+        // A mono output has both sides of the track, mixed, rather than only the left
+        const bool mono = buffer.getNumChannels() == 1;
+
         for (int i = 0; i < chunk; ++i)
         {
             const auto gain = level.getNextValue();
+
+            if (mono)
+            {
+                buffer.getWritePointer (0)[done + i] += 0.5f * (playBuffer.getSample (0, i) + playBuffer.getSample (1, i)) * gain;
+                continue;
+            }
 
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
                 buffer.getWritePointer (ch)[done + i] += playBuffer.getSample (juce::jmin (ch, 1), i) * gain;

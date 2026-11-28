@@ -487,8 +487,21 @@ public:
 
     ~StabilityTestRunner()
     {
+        *alive = false;
         stopAudioThread();
     }
+
+    // A callback for later that does nothing once the runner's gone, e.g. as the app quits
+    std::function<void()> whileAlive (std::function<void()> f)
+    {
+        return [weak = std::weak_ptr<bool> (alive), f = std::move (f)]
+        {
+            if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
+                f();
+        };
+    }
+
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 
     void start()
     {
@@ -716,7 +729,7 @@ private:
                 {
                     if (editorWindow != nullptr && config.displayUI)
                         editorWindow->sendSyntheticMouseMove();
-                    juce::Timer::callAfterDelay (halfMs, [this] { onCloseUI(); });
+                    juce::Timer::callAfterDelay (halfMs, whileAlive ([this] { onCloseUI(); }));
                 });
                 return;
             }
@@ -746,6 +759,14 @@ private:
         {
             // The window disposes of the AU as it's deleted, as ~PluginWindow does
             stopAudioThread();
+
+            // As the other teardowns do, when asked: before the window takes the instance
+            if (config.releaseBeforeDispose && instance != nullptr)
+            {
+                logPhase (currentCycle, "release_resources");
+                instance->releaseResources();
+            }
+
             logPhase (currentCycle, "remove_node");
             editorWindow->ownedInstance = std::move (instance);
             editorWindow->onInstanceDisposed = [this] { markDisposed(); };
@@ -760,12 +781,12 @@ private:
         if (config.teardown == Teardown::deferred)
         {
             logPhase (currentCycle, "deferred_dispose");
-            juce::MessageManager::callAsync ([this] { onUnloadInstance(); });
+            juce::MessageManager::callAsync (whileAlive ([this] { onUnloadInstance(); }));
         }
         else if (config.postUiDrainMs > 0)
         {
             logPhase (currentCycle, "post_ui_drain");
-            juce::Timer::callAfterDelay (config.postUiDrainMs, [this] { onUnloadInstance(); });
+            juce::Timer::callAfterDelay (config.postUiDrainMs, whileAlive ([this] { onUnloadInstance(); }));
         }
         else
         {
@@ -805,11 +826,11 @@ private:
     {
         logPhase (currentCycle, "post_unload_drain");
 
-        auto next = [this]
+        auto next = whileAlive ([this]
         {
             reportViews();
             startNextCycle();
-        };
+        });
 
         if (config.postUnloadDrainMs > 0)
             juce::Timer::callAfterDelay (config.postUnloadDrainMs, next);

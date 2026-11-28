@@ -110,6 +110,12 @@ int main()
         const auto tooMany = arrange ({ { 900, 500 }, { 900, 500 } }, area, 28, 10);
         check ("those that don't fit start again from the top left, offset", tooMany[1].x == 40 && tooMany[1].y == 30 + 10 + 30 + 28);
 
+        // On a later layer, its first window is the first of its row and of its layer, however
+        // wide or tall: not put on a row of its own below, or on yet another layer
+        const auto layered = arrange ({ { 900, 500 }, { 980, 650 }, { 980, 650 } }, area, 28, 10);
+        check ("a wide window starting a layer stays at that layer's start", layered[1].x == 40 && layered[1].y == 30 + 10 + 30 + 28);
+        check ("and so does the next, on the layer after", layered[2].x == 70 && layered[2].y == 30 + 10 + 60 + 28);
+
         const auto wide = arrange ({ { 1200, 200 } }, area, 28, 10);
         check ("one wider than the area still goes in at the left", wide[0].x == 10);
     }

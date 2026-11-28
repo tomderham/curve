@@ -15,6 +15,19 @@ static juce::File presetFileForName (const juce::File& directory, juce::String l
     return directory.getChildFile (legalName + suffix);
 }
 
+// A name for a preset file, without its suffix, leading dots or spaces: empty if that leaves
+// nothing, so ".filtergraph" can't make a hidden preset without a name
+static juce::String legalPresetName (const juce::String& raw)
+{
+    const juce::String suffix (PluginGraph::getFilenameSuffix());
+    auto name = juce::File::createLegalFileName (raw.trim());
+
+    if (name.endsWithIgnoreCase (suffix))
+        name = name.dropLastCharacters (suffix.length());
+
+    return name.trimCharactersAtStart (". ").trim();
+}
+
 static juce::String quotedName (const juce::String& name)
 {
     return juce::String::fromUTF8 ("\xe2\x80\x9c") + name + juce::String::fromUTF8 ("\xe2\x80\x9d");
@@ -649,7 +662,7 @@ void PresetSaveDialog::promptMakeSeparate (const juce::File& file)
 
 juce::File PresetSaveDialog::getTargetFile() const
 {
-    auto legalName = juce::File::createLegalFileName (nameEditor.getText().trim());
+    auto legalName = legalPresetName (nameEditor.getText());
 
     if (legalName.isEmpty())
         return {};
@@ -914,7 +927,7 @@ void PresetSaveDialog::promptRename (const juce::File& file)
         if (result == 1 && safeThis != nullptr)
         {
             auto rawName = alert->getTextEditorContents ("newName").trim();
-            auto legalName = juce::File::createLegalFileName (rawName);
+            auto legalName = legalPresetName (rawName);
             if (legalName.isNotEmpty())
             {
                 auto newFile = presetFileForName (file.getParentDirectory(), legalName);
@@ -993,7 +1006,7 @@ void PresetSaveDialog::attemptSave()
         return;
     }
 
-    auto legalName = juce::File::createLegalFileName (rawName);
+    auto legalName = legalPresetName (rawName);
     if (legalName.isEmpty())
         legalName = "unnamed";
 

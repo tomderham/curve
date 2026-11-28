@@ -391,12 +391,14 @@ private:
             {
                 chooser = std::make_unique<juce::FileChooser> ("Choose a Folder", CurveFolders::get (kind));
                 chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-                                      [this, kind] (const juce::FileChooser& fc)
+                                      [safeThis = juce::Component::SafePointer<juce::Component> (this), this, kind] (const juce::FileChooser& fc)
                                       {
                                           if (fc.getResult().isDirectory())
                                               CurveFolders::set (kind, fc.getResult());
 
-                                          refresh();
+                                          // Preferences may have closed meanwhile
+                                          if (safeThis != nullptr)
+                                              refresh();
                                       });
             };
 

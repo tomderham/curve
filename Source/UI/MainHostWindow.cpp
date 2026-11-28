@@ -2001,6 +2001,10 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
 
     AudioProcessorGraph::NodeID nodeID = node->nodeID;
 
+    // The node itself, not only its ID, which another preset's node can have: only compared, not
+    // kept alive
+    const auto* nodeAtOpen = node;
+
     // Snapshot initial processor state for rollback on Cancel
     juce::MemoryBlock initialPluginState;
     node->getProcessor()->getStateInformation (initialPluginState);
@@ -2023,25 +2027,25 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
     SafePointer<MainHostWindow> safeThis (this);
 
     // Instant Audition: update existing node each time a profile loads
-    dialogComp->setAuditionCallback ([safeThis, nodeID] (const CalibrationProfile& profile)
+    dialogComp->setAuditionCallback ([safeThis, nodeID, nodeAtOpen] (const CalibrationProfile& profile)
     {
         if (safeThis == nullptr || safeThis->graphHolder == nullptr || safeThis->graphHolder->graph == nullptr)
             return;
 
         auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (nodeID);
-        if (targetNode != nullptr && targetNode->getProcessor() != nullptr)
+        if (targetNode != nullptr && targetNode == nodeAtOpen && targetNode->getProcessor() != nullptr)
         {
             AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), profile);
             safeThis->graphHolder->graph->changed();
         }
     });
 
-    dialogComp->setCompletionCallback ([safeThis, nodeID, initialPluginState] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
+    dialogComp->setCompletionCallback ([safeThis, nodeID, nodeAtOpen, initialPluginState] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
     {
         if (safeThis != nullptr && safeThis->graphHolder != nullptr && safeThis->graphHolder->graph != nullptr)
         {
             auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (nodeID);
-            if (targetNode != nullptr && targetNode->getProcessor() != nullptr)
+            if (targetNode != nullptr && targetNode == nodeAtOpen && targetNode->getProcessor() != nullptr)
             {
                 if (! confirmed)
                 {
