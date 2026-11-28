@@ -115,6 +115,13 @@ public:
         setSize (oneRowWidth, 56);
     }
 
+    // So the node makes a new editor next time, rather than reporting this one as still open, which
+    // left the window it opened next with JUCE's empty generic editor
+    ~TransportEditor() override
+    {
+        processor.editorBeingDeleted (this);
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.fillAll (Curve::Colours::canvas);

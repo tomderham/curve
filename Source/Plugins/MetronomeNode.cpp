@@ -219,6 +219,13 @@ public:
         startTimerHz (30);
     }
 
+    // So the node makes a new editor next time, rather than reporting this one as still open
+    ~MetronomeEditor() override
+    {
+        stopTimer();
+        processor.editorBeingDeleted (this);
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.fillAll (Curve::Colours::canvas);
