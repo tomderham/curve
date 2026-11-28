@@ -516,9 +516,39 @@ public:
         // a very short window has what's playing alone
         const auto wasLayout = std::tuple (isCompact, showsLibrary, catalogueFits);
         isCompact = getWidth() < 360 || getHeight() < 420;
-        showsLibrary = getHeight() >= libraryMinHeight;
 
-        if (isCompact)
+        // Wide and short, e.g. a strip along the bottom of a stage layout: what's playing at the
+        // left, and the library beside it, rather than below, where it wouldn't fit
+        const bool sideBySide = isCompact && getWidth() >= sideBySideMinWidth && getWidth() >= 2 * getHeight()
+                                  && getHeight() < roomyLibraryHeight && getHeight() >= sideBySideMinHeight;
+        showsLibrary = sideBySide || getHeight() >= libraryMinHeight;
+
+        if (sideBySide)
+        {
+            auto r = getLocalBounds().reduced (10, 10);
+            auto header = r.removeFromLeft (juce::jmin (340, r.getWidth() * 2 / 5));
+            r.removeFromLeft (14);
+
+            const auto buttonSize = header.getHeight() < 90 ? 28 : 32;
+            const auto side = juce::jmin (header.getHeight(), 96);
+            artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
+            header.removeFromLeft (12);
+
+            auto transport = header.removeFromBottom (buttonSize + 4);
+            infoArea = header;
+            positionArea = timesArea = {};
+
+            allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
+            previousButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
+            transport.removeFromLeft (8);
+            playButton.setBounds (transport.removeFromLeft (buttonSize + 4).withSizeKeepingCentre (buttonSize + 4, buttonSize + 4));
+            transport.removeFromLeft (8);
+            nextButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
+
+            layOutLibraryOnOneRow (r);
+            list.setRowHeight (smallRowHeight);
+        }
+        else if (isCompact)
         {
             // Smaller still, a smaller header, and the tabs and search on one row, so the search
             // and a few results still fit
@@ -823,6 +853,10 @@ private:
     static constexpr int smallHeaderHeight = 64, smallFieldHeight = 26, smallRowHeight = 34, smallTabWidth = 66;
     static constexpr int libraryMinHeight = 10 + smallHeaderHeight + 8 + smallFieldHeight + 6 + 2 * smallRowHeight + 10;
     static constexpr int roomyLibraryHeight = 10 + 96 + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
+
+    // Side by side from this wide, and twice as wide as tall: the search and a result beside what's playing
+    static constexpr int sideBySideMinWidth = 520;
+    static constexpr int sideBySideMinHeight = 10 + smallFieldHeight + 6 + smallRowHeight + 10;
     static constexpr int catalogueWidth = 140;
     bool isCompact = false, showsLibrary = true, catalogueFits = true;
 
