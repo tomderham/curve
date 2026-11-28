@@ -12,7 +12,7 @@ El menú Settings es el engranaje de la parte superior derecha del [panel de la 
 | About Curve | Muestra la versión y los detalles de la licencia. |
 | Quit Curve | Cierra Curve y detiene su procesamiento de audio. |
 
-## Preferences
+## Preferencias (Preferences)
 
 La ventana Preferences tiene cinco pestañas. Puede quedarse abierta mientras usas Curve.
 
@@ -32,7 +32,7 @@ La ventana Preferences tiene cinco pestañas. Puede quedarse abierta mientras us
 | Auto-Check for App Updates | Busca nuevas versiones automáticamente. | Activado |
 | Check for Updates... | Busca una nueva versión ahora. | |
 
-### Menu Bar
+### Barra de menús (Menu Bar)
 
 | Elemento | Qué hace | Valor predeterminado |
 |---|---|---|
@@ -43,7 +43,7 @@ La ventana Preferences tiene cinco pestañas. Puede quedarse abierta mientras us
 
 Consulta [El panel de la barra de menús](menu-bar-panel.md).
 
-### Files
+### Archivos (Files)
 
 | Elemento | Qué hace | Valor predeterminado |
 |---|---|---|
@@ -53,7 +53,7 @@ Consulta [El panel de la barra de menús](menu-bar-panel.md).
 
 Haz clic en Choose... para elegir una carpeta. Si una carpeta elegida ya no existe, Curve usa la predeterminada. Consulta [Curve Plugins](curve-plugins.md).
 
-### Keyboard
+### Teclado (Keyboard)
 
 | Elemento | Qué hace | Valor predeterminado |
 |---|---|---|

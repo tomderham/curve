@@ -10,7 +10,7 @@
 
 톱니바퀴를 클릭하면 Settings 메뉴가 열립니다: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve, Quit Curve.
 
-## 프리셋
+## 프리셋 (Presets)
 
 프리셋은 알파벳순으로 표시되며, 각 [장면](presets.md) 그룹은 하나의 카드에 함께 묶이고 가장자리에 그룹의 색이 표시됩니다. 현재 프리셋에는 체크 표시가 있습니다. 프리셋을 클릭하면 해당 프리셋으로 전환됩니다.
 
@@ -18,11 +18,11 @@
 
 현재 프리셋에 저장하지 않은 변경 사항이 있으면 제목에 Presets • modified가 표시됩니다. Save...를 클릭하여 저장합니다. [프리셋](presets.md)을 참조하십시오.
 
-## 도구
+## 도구 (Tools)
 
 기본적으로 꺼져 있습니다. Preferences의 Menu Bar 탭에서 켭니다. 프리셋에 Transport나 Score Viewer 같은 도구가 있으면 도구마다 버튼이 있습니다. 도구의 창이 열려 있는 동안 버튼이 켜져 있습니다. 클릭하면 창이 열리거나 닫힙니다. 특정 도구를 빼려면 편집기에서 칩을 오른쪽 클릭하고 Show in Menu Bar Panel을 끕니다. [Curve Plugins](curve-plugins.md)를 참조하십시오.
 
-## 플러그인
+## 플러그인 (Plug-ins)
 
 현재 프리셋의 플러그인이 각각을 켜고 끄는 스위치, 창을 열고 닫는 버튼과 함께 표시됩니다. 바이패스되거나 뮤트된 플러그인은 흐리게 표시되며, 뮤트된 플러그인에는 그렇다고 표시됩니다. Meter 플러그인은 레벨을 보여 줍니다. 옆의 화살표를 클릭하면 창에서처럼 측정값을 볼 수 있습니다.
 
@@ -30,11 +30,11 @@
 
 Bypass Effects를 클릭하면 프리셋의 모든 효과를 한 번에 바이패스하여 효과가 있을 때와 없을 때를 비교할 수 있습니다. 악기, Player, Looper 같은 오디오 소스와 Meter는 계속 작동합니다. 다시 켜려면 Turn Effects On을 클릭합니다. 프리셋은 바뀌지 않습니다.
 
-## 템포
+## 템포 (Tempo)
 
 기본적으로 꺼져 있습니다. Preferences의 Menu Bar 탭에서 켭니다. 클릭하여 입력할 수 있는 프리셋의 템포, 박자, Tap, 트랜스포트의 Play/Stop이 표시됩니다. [템포와 트랜스포트](editor.md)를 참조하십시오.
 
-## 출력
+## 출력 (Output)
 
 다음 항목은 모든 프리셋에서 Curve가 재생하는 모든 소리에 적용됩니다.
 

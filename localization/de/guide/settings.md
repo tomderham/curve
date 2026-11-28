@@ -12,11 +12,11 @@ Das Menü Settings ist das Zahnrad oben rechts im [Menüleisten-Panel](menu-bar-
 | About Curve | Zeigt Version und Lizenzangaben an. |
 | Quit Curve | Beendet Curve und stoppt die Audioverarbeitung. |
 
-## Preferences
+## Einstellungen (Preferences)
 
 Das Fenster Preferences hat fünf Tabs. Es kann geöffnet bleiben, während du Curve verwendest.
 
-### General
+### Allgemein (General)
 
 | Eintrag | Funktion | Standard |
 |---|---|---|
@@ -32,7 +32,7 @@ Das Fenster Preferences hat fünf Tabs. Es kann geöffnet bleiben, während du C
 | Auto-Check for App Updates | Sucht automatisch nach neuen Versionen. | Ein |
 | Check for Updates... | Sucht jetzt nach einer neuen Version. | |
 
-### Menu Bar
+### Menüleiste (Menu Bar)
 
 | Eintrag | Funktion | Standard |
 |---|---|---|
@@ -43,7 +43,7 @@ Das Fenster Preferences hat fünf Tabs. Es kann geöffnet bleiben, während du C
 
 Siehe [Das Menüleisten-Panel](menu-bar-panel.md).
 
-### Files
+### Dateien (Files)
 
 | Eintrag | Funktion | Standard |
 |---|---|---|
@@ -53,7 +53,7 @@ Siehe [Das Menüleisten-Panel](menu-bar-panel.md).
 
 Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ordner nicht mehr, verwendet Curve den Standardordner. Siehe [Curve Plugins](curve-plugins.md).
 
-### Keyboard
+### Tastatur (Keyboard)
 
 | Eintrag | Funktion | Standard |
 |---|---|---|

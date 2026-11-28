@@ -15,7 +15,7 @@ Clique com o botão direito no fundo do editor e selecione entre:
 
 Você também pode arrastar um arquivo de plug-in, ou um [arquivo de EQ](eq-and-autoeq.md), para a janela do editor.
 
-## Tools
+## Ferramentas (Tools)
 
 As ferramentas do Curve, o Transport, o Score Viewer e o Music Remote, não têm áudio, então não são nós a conectar. As ferramentas do preset aparecem como chips em uma faixa abaixo da barra superior. Clique duas vezes em uma, ou clique no botão de janela dela, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nela com o botão direito para abrir o menu dela. Consulte [Curve Plugins](curve-plugins.md).
 

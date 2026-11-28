@@ -12,11 +12,11 @@ Settingsメニューは、[メニューバーパネル](menu-bar-panel.md)の右
 | About Curve | バージョンとライセンスの情報を表示します。 |
 | Quit Curve | Curveを終了し、オーディオ処理を停止します。 |
 
-## Preferences
+## 環境設定 (Preferences)
 
 Preferencesウインドウには5つのタブがあります。Curveを使っている間も開いたままにできます。
 
-### General
+### 一般 (General)
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
@@ -32,7 +32,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Auto-Check for App Updates | 新しいバージョンを自動で確認します。 | オン |
 | Check for Updates... | 今すぐ新しいバージョンを確認します。 | |
 
-### Menu Bar
+### メニューバー (Menu Bar)
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
@@ -43,7 +43,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 
 [メニューバーパネル](menu-bar-panel.md)を参照してください。
 
-### Files
+### ファイル (Files)
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
@@ -53,7 +53,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 
 フォルダを選ぶにはChoose...をクリックします。選んだフォルダがなくなっている場合、Curveはデフォルトを使います。[Curve Plugins](curve-plugins.md)を参照してください。
 
-### Keyboard
+### キーボード (Keyboard)
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|

@@ -12,11 +12,11 @@ Le menu Settings est l’engrenage en haut à droite du [panneau de la barre des
 | About Curve | Affiche la version et les informations de licence. |
 | Quit Curve | Quitte Curve et arrête son traitement audio. |
 
-## Preferences
+## Préférences (Preferences)
 
 La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant que vous utilisez Curve.
 
-### General
+### Général (General)
 
 | Élément | Fonction | Par défaut |
 |---|---|---|
@@ -32,7 +32,7 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 | Auto-Check for App Updates | Recherche automatiquement de nouvelles versions. | Activé |
 | Check for Updates... | Recherche immédiatement une nouvelle version. | |
 
-### Menu Bar
+### Barre des menus (Menu Bar)
 
 | Élément | Fonction | Par défaut |
 |---|---|---|
@@ -43,7 +43,7 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 
 Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 
-### Files
+### Fichiers (Files)
 
 | Élément | Fonction | Par défaut |
 |---|---|---|
@@ -53,7 +53,7 @@ Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 
 Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe plus, Curve utilise l’emplacement par défaut. Voir [Curve Plugins](curve-plugins.md).
 
-### Keyboard
+### Clavier (Keyboard)
 
 | Élément | Fonction | Par défaut |
 |---|---|---|

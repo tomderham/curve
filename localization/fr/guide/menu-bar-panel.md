@@ -18,7 +18,7 @@ La touche affichée à côté de chaque preset le sélectionne tant que le panne
 
 Lorsque le preset actuel comporte des modifications non enregistrées, l’en-tête indique Presets • modified. Cliquez sur Save... pour l’enregistrer. Voir [Presets](presets.md).
 
-## Outils
+## Outils (Tools)
 
 Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plugins](curve-plugins.md).
 ## Plug-ins
@@ -33,7 +33,7 @@ Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset
 
 Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Il affiche le tempo du preset, que vous pouvez cliquer pour le saisir, la signature rythmique, Tap, et Play/Stop pour le transport. Voir [Tempo et transport](editor.md).
 
-## Sortie
+## Sortie (Output)
 
 Ces commandes s’appliquent à tout ce que Curve lit, dans chaque preset :
 

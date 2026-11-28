@@ -6,7 +6,7 @@ Zeige in einem ihrer Fenster auf ein Bedienelement, um zu sehen, was es tut, ega
 
 Verkleinerst du das Fenster von Meter, Audio Recorder, Looper, Player, Metronome oder Music Remote, etwa damit es in ein Bühnenlayout passt, behält es die Bedienelemente, mit denen du spielst, und lässt Optionen weg, je kleiner es wird. Vergrößere es, um sie zurückzubekommen.
 
-## Tools
+## Werkzeuge (Tools)
 
 Tools verarbeiten kein Audio, sie haben nur ein Fenster: Transport, Score Viewer und Music Remote. Sie stehen unter Curve Plugins an erster Stelle und erscheinen im Editor als Chips in einer Leiste oben, außerhalb des Signalflusses, statt als Nodes, die du verbindest. Doppelklicke auf einen Chip oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für dieselben Optionen wie bei einem Node. Ein Preset hat von jedem höchstens eines: Wählst du eines, das es schon hat und das im Menü abgehakt ist, kommt sein Fenster nach vorn. Das [Menüleisten-Panel](menu-bar-panel.md) kann im Bereich Tools für jedes eine Taste haben. Dieser Bereich ist aus, bis du ihn unter Preferences > Menu Bar einschaltest.
 
@@ -41,12 +41,12 @@ Beim ersten Mal fragt macOS, ob Curve die App „Musik“ oder Spotify steuern d
 
 - **Parametric EQ:** eine Abkürzung zu Apples parametrischem Mehrband-EQ AUNBandEQ, der oft zur Kalibrierung verwendet wird. Mehrkanalig. Über dasselbe Menü kannst du [ein Kopfhörerprofil oder eine EQ-Datei importieren](eq-and-autoeq.md).
 
-## Kopfhörer
+## Kopfhörer (Headphones)
 
 - **Headphone Crossfeed:** Crossfeed für eine natürlichere Stereoabbildung auf Kopfhörern, mit einstellbarer Stärke. Stereo.
 - **Headphone Speaker Emulation:** emuliert Mid-Field-Studiolautsprecher auf Kopfhörern, einschließlich Crossfeed. Stereo.
 
-## Pegel
+## Pegel (Level)
 
 - **Gain:** Lautstärkeanpassung von -96 dB bis +24 dB, mit Stummschalter. Mehrkanalig. 0 dB liegt in der Mitte des Reglers. Für mehr Verstärkung füge einen zweiten Gain-Node hinzu.
 - **Clipper:** begrenzt jeden Kanal hart an einem Ceiling zwischen -50 und 0 dBFS, als Schutz vor EQ-Anhebungen, mit Clipping-Anzeige. Zusätzlichen Schutz bietet er nur, wenn das Ceiling unter 0 dBFS liegt. Keine Latenz. Mehrkanalig.
@@ -59,12 +59,12 @@ Beim ersten Mal fragt macOS, ob Curve die App „Musik“ oder Spotify steuern d
 - **Mid/Side Encoder:** wandelt Links und Rechts in Mid auf dem ersten Pin und Side auf dem zweiten um. Stereo.
 - **Mid/Side Decoder:** wandelt Mid und Side zurück in Links und Rechts. Setze Encoder und Decoder um die getrennte Bearbeitung der beiden Pins herum. Der Hin- und Rückweg ist bit-exakt. Stereo.
 
-## Zeit und Phase
+## Zeit und Phase (Time and Phase)
 
 - **Delay:** samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.
 - **Invert Phase:** kehrt die Polarität jedes Kanals um. Mehrkanalig.
 
-## Aufnahme und Wiedergabe
+## Aufnahme und Wiedergabe (Record and Play)
 
 ### Audio Recorder
 

@@ -12,11 +12,11 @@ Settings 메뉴는 [메뉴 막대 패널](menu-bar-panel.md) 오른쪽 위의 �
 | About Curve | 버전 및 라이선스 정보를 표시합니다. |
 | Quit Curve | Curve를 종료하고 오디오 처리를 멈춥니다. |
 
-## Preferences
+## 환경설정 (Preferences)
 
 Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 동안 열어 둘 수 있습니다.
 
-### General
+### 일반 (General)
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
@@ -32,7 +32,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Auto-Check for App Updates | 새 버전을 자동으로 확인합니다. | 켬 |
 | Check for Updates... | 지금 새 버전을 확인합니다. | |
 
-### Menu Bar
+### 메뉴 막대 (Menu Bar)
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
@@ -43,7 +43,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 
 [메뉴 막대 패널](menu-bar-panel.md)을 참조하십시오.
 
-### Files
+### 파일 (Files)
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
@@ -53,7 +53,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 
 폴더를 고르려면 Choose...를 클릭합니다. 선택한 폴더가 더 이상 없으면 Curve는 기본 폴더를 사용합니다. [Curve Plugins](curve-plugins.md)를 참조하십시오.
 
-### Keyboard
+### 키보드 (Keyboard)
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|

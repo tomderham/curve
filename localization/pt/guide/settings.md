@@ -12,11 +12,11 @@ O menu Settings é a engrenagem no canto superior direito do [painel da barra de
 | About Curve | Mostra a versão e os detalhes da licença. |
 | Quit Curve | Encerra o Curve e para o processamento de áudio. |
 
-## Preferences
+## Preferências (Preferences)
 
 A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o Curve.
 
-### General
+### Geral (General)
 
 | Item | O que faz | Padrão |
 |---|---|---|
@@ -32,7 +32,7 @@ A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o 
 | Auto-Check for App Updates | Procura novas versões automaticamente. | Ativado |
 | Check for Updates... | Procura uma nova versão agora. | |
 
-### Menu Bar
+### Barra de menus (Menu Bar)
 
 | Item | O que faz | Padrão |
 |---|---|---|
@@ -43,7 +43,7 @@ A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o 
 
 Consulte [O painel da barra de menus](menu-bar-panel.md).
 
-### Files
+### Arquivos (Files)
 
 | Item | O que faz | Padrão |
 |---|---|---|
@@ -53,7 +53,7 @@ Consulte [O painel da barra de menus](menu-bar-panel.md).
 
 Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir mais, o Curve usa a padrão. Consulte [Curve Plugins](curve-plugins.md).
 
-### Keyboard
+### Teclado (Keyboard)
 
 | Item | O que faz | Padrão |
 |---|---|---|

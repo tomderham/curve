@@ -10,7 +10,7 @@
 
 点按齿轮图标可打开 Settings 菜单：Audio Settings...、Plug-in Manager、Preferences...、Lock Plug-in Windows for This Preset、Curve Help、About Curve 和 Quit Curve。
 
-## 预设
+## 预设 (Presets)
 
 你的预设按字母顺序列出，每组[场景](presets.md)会一起放在一张卡片上，并在边缘用其颜色标出。当前预设带有勾号。点按某个预设即可切换到它。
 
@@ -18,11 +18,11 @@
 
 当前预设有未存储的更改时，标题会显示 Presets • modified。点按 Save... 即可存储。请参阅[预设](presets.md)。
 
-## Tools
+## 工具 (Tools)
 
 默认关闭。在 Preferences 的 Menu Bar 标签页中打开。如果预设包含工具（例如 Transport 或 Score Viewer），每个工具都会有一个按钮。工具窗口打开时，按钮会亮起。点按按钮可打开或关闭窗口。要隐藏某个工具，请在编辑器中右键点按它的标签，然后关闭 Show in Menu Bar Panel。请参阅 [Curve Plugins](curve-plugins.md)。
 
-## 插件
+## 插件 (Plug-ins)
 
 当前预设的插件会列在这里，每个插件都有一个用于打开或关闭它的开关，以及一个用于打开或关闭其窗口的按钮。被旁通和被静音的插件显示为暗色，被静音的插件还会注明。Meter 插件会显示其电平。点按旁边的箭头可显示其读数，与其窗口中显示的一致。
 
@@ -30,11 +30,11 @@
 
 点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
 
-## 速度
+## 速度 (Tempo)
 
 默认关闭。在 Preferences 的 Menu Bar 标签页中打开。它显示预设的速度（可点按后输入）、拍号、Tap，以及用于走带的 Play/Stop。请参阅[速度和走带](editor.md)。
 
-## 输出
+## 输出 (Output)
 
 这些设置作用于 Curve 在所有预设中播放的所有内容：
 

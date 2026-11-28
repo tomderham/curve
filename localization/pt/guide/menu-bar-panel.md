@@ -18,7 +18,7 @@ A tecla ao lado de cada preset o seleciona enquanto o painel está aberto. Cliqu
 
 Quando o preset atual tem alterações não salvas, o título mostra Presets • modified. Clique em Save... para salvá-lo. Consulte [Presets](presets.md).
 
-## Tools
+## Ferramentas (Tools)
 
 Desativado por padrão. Ative-o na aba Menu Bar das Preferences. Se o preset tiver ferramentas, como o Transport ou o Score Viewer, há um botão para cada uma. Ele fica aceso enquanto a janela da ferramenta está aberta. Clique nele para abrir ou fechar a janela. Para deixar uma de fora, clique com o botão direito no chip dela no editor e desative Show in Menu Bar Panel. Consulte [Curve Plugins](curve-plugins.md).
 
@@ -34,7 +34,7 @@ Clique em Bypass Effects para ignorar todos os efeitos do preset de uma vez, par
 
 Desativado por padrão. Ative-o na aba Menu Bar das Preferences. Mostra o tempo do preset, no qual você pode clicar para digitar um valor, a fórmula de compasso, Tap e Play/Stop para o transporte. Consulte [Tempo e transporte](editor.md).
 
-## Saída
+## Saída (Output)
 
 Estes controles se aplicam a tudo o que o Curve reproduz, em todos os presets:
 

@@ -15,7 +15,7 @@ Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle dann
 
 Du kannst auch eine Plug-in-Datei oder eine [EQ-Datei](eq-and-autoeq.md) auf das Editorfenster ziehen.
 
-## Tools
+## Werkzeuge (Tools)
 
 Curves Tools, also Transport, Score Viewer und Music Remote, verarbeiten kein Audio und sind daher keine Nodes, die du verbindest. Die Tools des Presets erscheinen als Chips in einer Leiste unterhalb der oberen Leiste. Doppelklicke auf eines oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für sein Menü. Siehe [Curve Plugins](curve-plugins.md).
 

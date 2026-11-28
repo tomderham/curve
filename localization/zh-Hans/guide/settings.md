@@ -12,11 +12,11 @@ Settings 菜单是[菜单栏面板](menu-bar-panel.md)右上角的齿轮，也�
 | About Curve | 显示版本和许可证信息。 |
 | Quit Curve | 退出 Curve 并停止其音频处理。 |
 
-## Preferences
+## 偏好设置 (Preferences)
 
 Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 
-### General
+### 通用 (General)
 
 | 项目 | 作用 | 默认值 |
 |---|---|---|
@@ -32,7 +32,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Auto-Check for App Updates | 自动检查新版本。 | 开 |
 | Check for Updates... | 立即检查新版本。 | |
 
-### Menu Bar
+### 菜单栏 (Menu Bar)
 
 | 项目 | 作用 | 默认值 |
 |---|---|---|
@@ -43,7 +43,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 
 请参阅[菜单栏面板](menu-bar-panel.md)。
 
-### Files
+### 文件 (Files)
 
 | 项目 | 作用 | 默认值 |
 |---|---|---|
@@ -53,7 +53,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 
 点按 Choose... 来选取文件夹。如果所选文件夹已不存在，Curve 会使用默认位置。请参阅 [Curve Plugins](curve-plugins.md)。
 
-### Keyboard
+### 键盘 (Keyboard)
 
 | 项目 | 作用 | 默认值 |
 |---|---|---|

@@ -18,7 +18,7 @@ Die Taste neben jedem Preset wählt es aus, solange das Panel geöffnet ist. Kli
 
 Wenn das aktuelle Preset ungesicherte Änderungen hat, lautet die Überschrift Presets • modified. Klicke auf Save..., um es zu sichern. Siehe [Presets](presets.md).
 
-## Tools
+## Werkzeuge (Tools)
 
 Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein. Wenn das Preset Tools wie Transport oder Score Viewer enthält, gibt es für jedes eine Taste. Sie leuchtet, solange das Fenster des Tools geöffnet ist. Klicke darauf, um das Fenster zu öffnen oder zu schließen. Um ein Tool auszulassen, klicke im Editor mit der rechten Maustaste auf seinen Chip und deaktiviere Show in Menu Bar Panel. Siehe [Curve Plugins](curve-plugins.md).
 
@@ -34,7 +34,7 @@ Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und s
 
 Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein. Er zeigt das Tempo des Presets, das du anklicken und eintippen kannst, die Taktart, Tap sowie Play/Stop für den Transport. Siehe [Tempo und Transport](editor.md).
 
-## Ausgabe
+## Ausgabe (Output)
 
 Diese Regler gelten für alles, was Curve abspielt, in jedem Preset:
 

@@ -6,7 +6,7 @@ Aponte para um controle em uma das janelas deles para ver o que ele faz, com o e
 
 Diminua a janela do Meter, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
 
-## Tools
+## Ferramentas (Tools)
 
 As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o Music Remote. Elas aparecem primeiro em Curve Plugins e, no editor, aparecem como chips em uma faixa no topo, fora do fluxo do sinal, em vez de nós a conectar. Clique duas vezes em um chip, ou clique no botão de janela dele, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nele com o botão direito para ter as mesmas opções de um nó. Um preset tem no máximo uma de cada: escolher uma que ele já tem, que fica marcada no menu, traz a janela dela para a frente. O [painel da barra de menus](menu-bar-panel.md) pode ter um botão para cada uma, na seção Tools, que fica desativada até você ativá-la em Preferences > Menu Bar.
 
@@ -41,30 +41,30 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 
 - **Parametric EQ:** um atalho para o AUNBandEQ da Apple, um EQ paramétrico multibanda, muito usado para calibração. Multicanal. O mesmo menu pode [importar um perfil de fone de ouvido ou um arquivo de EQ](eq-and-autoeq.md).
 
-## Headphones
+## Fones de ouvido (Headphones)
 
 - **Headphone Crossfeed:** crossfeed para uma imagem estéreo mais natural nos fones de ouvido, com quantidade ajustável. Estéreo.
 - **Headphone Speaker Emulation:** emula monitores de estúdio de campo médio nos fones de ouvido, incluindo crossfeed. Estéreo.
 
-## Level
+## Nível (Level)
 
 - **Gain:** ajuste de volume de -96 dB a +24 dB, com um botão de mute. Multicanal. 0 dB fica no meio do botão giratório. Para mais ganho, adicione um segundo nó Gain.
 - **Clipper:** faz clipping rígido de cada canal em um teto de -50 a 0 dBFS, como proteção contra reforços de EQ, com indicador de clipping. Só adiciona proteção quando o teto está abaixo de 0 dBFS. Sem latência. Multicanal.
 - **Meter:** mostra uma de quatro visualizações do que você conectar a ele. Levels mostra RMS, com média de cerca de 300 ms (uma senoide marca 3 dB abaixo do pico), true peak em dBTP e correlação estéreo, em que +1 é mono e -1 é fora de fase. VU mostra medidores de ponteiro com subida de 300 ms, e você pode escolher o nível que marca 0 VU: -20, -18, -14 ou -10 dBFS. Loudness mostra LUFS momentâneo, de curto prazo e integrado (ITU-R BS.1770 / EBU R128), com o histórico do último minuto. Spectrum mostra a potência combinada dos dois canais, e L/R os sobrepõe separadamente. Clip acende quando uma amostra passa de 0 dBFS e fica aceso até você clicar nele. Ele mede enquanto a janela está aberta, ou enquanto o [painel da barra de menus](menu-bar-panel.md) o mostra, e o loudness integrado recomeça cada vez que a janela abre. Por padrão ele não tem saídas, então conecte-o como uma derivação a partir de qualquer pino. Para colocá-lo em linha, adicione saídas com Configure Audio I/O, e o áudio então passa por ele sem alteração. Sem latência. Mono ou estéreo.
 
-## Stereo
+## Estéreo (Stereo)
 
 - **Pan:** posiciona uma entrada mono na saída estéreo, com uma lei de pan de 0, -3, -4,5 ou -6 dB no centro. Com uma entrada estéreo, definida em Configure Audio I/O, funciona como controle de balanço.
 - **Stereo Utility:** troca esquerda e direita, soma mono, só esquerda ou só direita, e largura estéreo de 0 a 200%. Estéreo.
 - **Mid/Side Encoder:** converte esquerda e direita em Mid no primeiro pino e Side no segundo. Estéreo.
 - **Mid/Side Decoder:** converte Mid e Side de volta em esquerda e direita. Coloque um encoder e um decoder em volta de um processamento separado dos dois pinos. A ida e volta é bit a bit exata. Estéreo.
 
-## Time and Phase
+## Tempo e fase (Time and Phase)
 
 - **Delay:** atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegundos ou centímetros, para alinhar alto-falantes ou sincronizar áudio com vídeo. Alterá-lo durante a reprodução pode causar um clique breve. Multicanal.
 - **Invert Phase:** inverte a polaridade de cada canal. Multicanal.
 
-## Record and Play
+## Gravação e reprodução (Record and Play)
 
 ### Audio Recorder
 

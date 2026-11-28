@@ -15,7 +15,7 @@
 
 你也可以将插件文件或 [EQ 文件](eq-and-autoeq.md)拖到编辑器窗口上。
 
-## Tools
+## 工具 (Tools)
 
 Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因此它们不是需要连接的节点。预设的工具以标签的形式显示在顶栏下方的一条区域中。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可打开其菜单。请参阅 [Curve Plugins](curve-plugins.md)。
 
