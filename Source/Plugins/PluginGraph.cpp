@@ -83,8 +83,15 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
     {
         if (auto* self = weakSelf.get())
         {
+            // Those macOS moves to fit, e.g. around the Dock, go back where they were, now and as
+            // it moves them, as do those it put on the main display while theirs was away
+            PluginWindow::screenParametersChanged();
+
             for (auto* w : self->activePluginWindows)
+            {
                 w->returnToSavedDisplay();
+                w->returnToSavedPlace();
+            }
 
             self->updateBackdropSoon();
         }

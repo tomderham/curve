@@ -158,7 +158,8 @@ private:
 /**
     A desktop window containing a plugin's GUI.
 */
-class PluginWindow final : public DocumentWindow
+class PluginWindow final : public DocumentWindow,
+                           private Timer
 {
 public:
     enum class Type
@@ -284,10 +285,53 @@ public:
                 isDisplaced = true;
                 return;
             }
+
+            // macOS moving it out of the way of a screen's change, e.g. the Dock moving onto this
+            // display: not where it was put, so put back where it was
+            if (Time::getMillisecondCounter() - lastScreenChangeMs < screenChangeMs)
+            {
+                stopTimer();
+                MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+                {
+                    if (safeThis != nullptr)
+                        safeThis->returnToSavedPlace();
+                });
+                return;
+            }
+
+            // Otherwise, e.g. moved by a window manager app, remembered once it's settled, unless a
+            // screen change turns out to have caused it (see screenParametersChanged())
+            startTimer (screenChangeMs);
+            return;
         }
 
+        stopTimer();
         isDisplaced = false;
         rememberBounds();
+    }
+
+    /** macOS's screens changed, e.g. the Dock moved onto one, a display's resolution changed, or
+        one was connected: windows macOS moves meanwhile, to fit, aren't remembered there, and are
+        put back where they were, as are those it's already moved. */
+    static void screenParametersChanged()   { lastScreenChangeMs = Time::getMillisecondCounter(); }
+
+    /** Puts the window back where it was saved, on its display, if that's connected and it isn't
+        there already, e.g. after macOS moved it to make room for the Dock. Its size is kept. */
+    void returnToSavedPlace()
+    {
+        stopTimer();
+
+        if (node == nullptr || isDisplaced)
+            return;
+
+        const auto result = Curve::WindowPlacement::place (getSaved(), getWidth(), getHeight(), WindowArrangement::getDisplays(),
+                                                           hasTitleBar() ? titleBarHeight : 0);
+
+        if (result.outcome == Curve::WindowPlacement::Outcome::onSavedDisplay && getPosition() != Point<int> (result.x, result.y))
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            setTopLeftPosition (result.x, result.y);
+        }
     }
 
     // JUCE's windows take the keys as they're shown (TopLevelWindow::visibilityChanged()), which
@@ -415,8 +459,14 @@ public:
         crop = {};
         saveCrop();
 
-        const ScopedValueSetter<bool> fitting (isFitting, true);
-        setBounds (DocumentWindow::getContentComponentBorder().addedTo (editor));
+        {
+            const ScopedValueSetter<bool> fitting (isFitting, true);
+            setBounds (DocumentWindow::getContentComponentBorder().addedTo (editor));
+        }
+
+        // Where the whole plug-in is now, at once, as moves that aren't drags are remembered later
+        stopTimer();
+        rememberBounds();
     }
 
     /** Sets the node's properties to the crop this window has, e.g. after a scene's replaced them:
@@ -873,6 +923,21 @@ private:
     bool isDisplaced = false; // On the main display while the one it was saved on is away
 
     static inline int stackCounter = 0;
+
+    // A move macOS makes within this long of a screen change is taken as made for it
+    static constexpr juce::uint32 screenChangeMs = 1500;
+    static inline juce::uint32 lastScreenChangeMs = 0;
+
+    // A move that wasn't a drag, settled: where it is now, as a window manager app put it
+    void timerCallback() override
+    {
+        stopTimer();
+
+        if (node != nullptr && ! isDisplaced && Time::getMillisecondCounter() - lastScreenChangeMs >= screenChangeMs)
+            rememberBounds();
+        else
+            returnToSavedPlace();
+    }
     static int nextStackValue()    { return ++stackCounter; }
 
     Curve::WindowPlacement::Saved getSaved() const

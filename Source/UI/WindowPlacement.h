@@ -146,6 +146,35 @@ namespace WindowPlacement
         y = std::max (top, std::min (y, u.bottom() - height));
     }
 
+    /** Moves a window as little as its title bar needs to be on the display's usable area: below
+        the menu bar, and with enough of it across to drag. A locked window, without a title bar,
+        only needs to be on the display at all, as it isn't dragged. Wholly on it, as keepOn()
+        does, only if that's not enough. (x, y) and the size are of its content. */
+    inline void bringTitleBarOn (const Display& display, int width, int height, int& x, int& y, int titleBar = titleBarHeight)
+    {
+        const auto& u = display.usable;
+        const int needed = std::min (minVisibleWidth, width);
+
+        if (titleBar == 0)
+        {
+            const auto& f = display.frame;
+
+            if (x + width - needed >= f.x && x + needed <= f.right() && y + height - needed >= f.y && y + needed <= f.bottom())
+                return;
+        }
+
+        // Down from under the menu bar, or up from below the usable area
+        y = std::max (y, u.y + titleBar);
+        y = std::min (y, u.bottom() - std::max (titleBar, 1));
+
+        // In from the side only if too little of it is across
+        if (std::min (x + width, u.right()) - std::max (x, u.x) < needed)
+            x = std::max (u.x, std::min (x, u.right() - width));
+
+        if (! isTitleBarReachable ({ display }, x, y, width, titleBar))
+            keepOn (display, width, height, x, y, titleBar);
+    }
+
     struct Size { int width = 0, height = 0; };
     struct Position { int x = 0, y = 0; };
 
@@ -231,9 +260,11 @@ namespace WindowPlacement
                 result.x = display->frame.x + saved.offsetX;
                 result.y = display->frame.y + saved.offsetY;
 
-                // The display may be at a lower resolution than it was
+                // The display may be at a lower resolution than it was. Moved only as far as its
+                // title bar needs to be reachable, so a window placed a little off an edge, e.g. in
+                // a layout filling the screen, stays where it was put
                 if (! isTitleBarReachable (displays, result.x, result.y, width, titleBar))
-                    keepOn (*display, width, height, result.x, result.y, titleBar);
+                    bringTitleBarOn (*display, width, height, result.x, result.y, titleBar);
 
                 return result;
             }

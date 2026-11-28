@@ -57,6 +57,39 @@ int main()
 
     check ("on the main display while its own is away", at (place (onExternal, 600, 400, laptopOnly), Outcome::displaced, 300, 200));
 
+    // A layout filling the external display, its windows a little off its edges
+    {
+        const auto ext = external();
+
+        Saved offRight;
+        offRight.displayId = "EXTERNAL";
+        offRight.offsetX = 2560 - 600 + 6;     // 6 past the right edge
+        offRight.offsetY = 1440 - 400 + 4;     // and 4 past the bottom
+        check ("a window a little off the right and bottom edges stays there",
+               at (place (offRight, 600, 400, both), Outcome::onSavedDisplay, ext.frame.x + offRight.offsetX, ext.frame.y + offRight.offsetY));
+
+        Saved underMenuBar;
+        underMenuBar.displayId = "EXTERNAL";
+        underMenuBar.offsetX = 2560 - 600 + 6;
+        underMenuBar.offsetY = 25 + 28 - 10;   // its title bar 10 under the menu bar
+        check ("a title bar under the menu bar comes down just below it, and the window isn't moved in from the side",
+               at (place (underMenuBar, 600, 400, both), Outcome::onSavedDisplay, ext.frame.x + underMenuBar.offsetX, ext.usable.y + 28));
+
+        Saved lockedAtTop;
+        lockedAtTop.displayId = "EXTERNAL";
+        lockedAtTop.offsetX = -5;               // 5 off the left
+        lockedAtTop.offsetY = 10;               // its content under the menu bar
+        check ("a locked window under the menu bar, a little off the left, stays where it was put",
+               at (place (lockedAtTop, 600, 400, both, 0), Outcome::onSavedDisplay, ext.frame.x - 5, ext.frame.y + 10));
+
+        Saved lockedOff;
+        lockedOff.displayId = "EXTERNAL";
+        lockedOff.offsetX = 2600;               // wholly off the right, at a lower resolution
+        lockedOff.offsetY = 100;
+        check ("a locked window off its display altogether is brought back onto it",
+               at (place (lockedOff, 600, 400, both, 0), Outcome::onSavedDisplay, ext.frame.right() - 600, ext.frame.y + 100));
+    }
+
     Saved farOnExternal = onExternal;
     farOnExternal.offsetX = 2200;
     farOnExternal.offsetY = 1300;
