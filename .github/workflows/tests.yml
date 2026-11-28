@@ -1,0 +1,27 @@
+name: Tests
+
+# Every automated test suite (tests/run_all.sh), on macOS, as Curve is macOS only
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/**"
+      - "localization/**"
+      - "*.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Run the test suites
+        run: sh tests/run_all.sh

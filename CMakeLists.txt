@@ -52,8 +52,10 @@ target_sources(Curve PRIVATE
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp
     Source/Plugins/LooperNode.cpp
+    Source/Plugins/LooperEditor.cpp
     Source/Plugins/PlayerNode.cpp
     Source/Plugins/MetronomeNode.cpp
+    Source/Plugins/MetronomeEditor.cpp
     Source/Plugins/MusicNode.cpp
     Source/Plugins/PdfView.mm
     Source/Plugins/SpeakerEmulationNode.cpp

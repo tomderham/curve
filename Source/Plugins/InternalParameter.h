@@ -142,6 +142,9 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InternalParameter)
 };
 
+// The bindings to controls need JUCE's UI, which tests of the nodes' processing build without
+#if JUCE_MODULE_AVAILABLE_juce_gui_basics
+
 //==============================================================================
 /**
     Keeps a Slider and an InternalParameter in sync both ways, reporting gestures
@@ -301,3 +304,5 @@ private:
     juce::ComboBox& comboBox;
     bool updatingComboBox = false;
 };
+
+#endif // JUCE_MODULE_AVAILABLE_juce_gui_basics
