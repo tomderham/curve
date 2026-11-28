@@ -460,7 +460,7 @@ private:
         {
             const bool usesMenu = MenuBarPanel::getSetting (MenuBarPanel::useMenuSetting, false);
             useMenu.setToggleState (usesMenu, juce::dontSendNotification);
-            showTools.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showToolsSetting, true), juce::dontSendNotification);
+            showTools.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showToolsSetting, false), juce::dontSendNotification);
             showPlugins.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showPluginsSetting, true), juce::dontSendNotification);
             showOutput.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showOutputSetting, true), juce::dontSendNotification);
             showVolume.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showVolumeSetting, true), juce::dontSendNotification);
