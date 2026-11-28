@@ -451,11 +451,14 @@ namespace
 
             thread.join();
             running = false;
+
+            CFRelease (runLoop);
+            runLoop = nullptr;
         }
 
     private:
         std::thread thread;
-        CFRunLoopRef runLoop = nullptr; // the tap thread's, valid while it runs
+        CFRunLoopRef runLoop = nullptr; // the tap thread's, retained until stop() has joined it
         CFMachPortRef tap = nullptr;    // used only on the tap thread
         std::atomic<bool> stopRequested { false };
         bool running = false;
@@ -475,7 +478,9 @@ namespace
             }
 
             auto* source = CFMachPortCreateRunLoopSource (kCFAllocatorDefault, tap, 0);
-            runLoop = CFRunLoopGetCurrent();
+            // Retained, as the thread can finish, and its run loop go, between stop() asking it to
+            // and stop() waking it
+            runLoop = (CFRunLoopRef) CFRetain (CFRunLoopGetCurrent());
             CFRunLoopAddSource (runLoop, source, kCFRunLoopDefaultMode);
             CGEventTapEnable (tap, true);
 

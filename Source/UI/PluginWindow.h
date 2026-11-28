@@ -191,7 +191,14 @@ public:
 
         if (auto* ui = createProcessorEditor (*node->getProcessor(), type))
         {
-            clampCrop (ui->getLocalBounds());
+            // Against the size it'll be: a resizable editor's saved size is the cropped window's,
+            // and it opens at its default size, which may be smaller than the crop allows
+            const auto savedWidth  = (int) node->properties.getWithDefault (getLastWidthProp (type), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getLastHeightProp (type), 0);
+
+            clampCrop (ui->isResizable() && savedWidth > 0 && savedHeight > 0
+                         ? Rectangle<int> (savedWidth + crop.getLeftAndRight(), savedHeight + crop.getTopAndBottom())
+                         : ui->getLocalBounds());
             setContentOwned (ui, true);
             editorIsResizable = ui->isResizable();
             setResizable (editorIsResizable, false);
@@ -383,7 +390,17 @@ public:
         if (editingCrop)
             uncroppedName = getName();
 
-        setName (editingCrop ? uncroppedName + String::fromUTF8 (" \u2014 Cropping: drag the window\u2019s edges") : uncroppedName);
+        setName (editingCrop ? uncroppedName + croppingSuffix() : uncroppedName);
+    }
+
+    /** Names the window, as its node is named, keeping the cropping hint while it's cropped. */
+    void setBaseName (const String& name)
+    {
+        if (editingCrop)
+            uncroppedName = name;
+
+        if (const auto title = editingCrop ? name + croppingSuffix() : name; getName() != title)
+            setName (title);
     }
 
     /** Shows the whole plug-in again, where it is on the screen. */
@@ -414,7 +431,31 @@ public:
         return false;
     }
 
+    /** For a window that isn't open: the whole plug-in where it was on the screen, as removing it
+        from an open window leaves it, so it doesn't reopen squeezed into the cropped size. */
     static void removeCrop (NamedValueSet& properties, Type type)
+    {
+        const auto props = getCropProps (type);
+        const auto get = [&] (int i) { return jmax (0, (int) properties[Identifier (props[i])]); };
+        const auto left = get (0), top = get (1), right = get (2), bottom = get (3);
+
+        const auto adjust = [&] (const String& prop, int by)
+        {
+            if (properties.contains (prop))
+                properties.set (prop, (int) properties[Identifier (prop)] + by);
+        };
+
+        adjust (getLastWidthProp (type), left + right);
+        adjust (getLastHeightProp (type), top + bottom);
+        adjust (getLastXProp (type), -left);
+        adjust (getLastYProp (type), -top);
+        adjust (getDisplayXProp (type), -left);
+        adjust (getDisplayYProp (type), -top);
+
+        clearCropProps (properties, type);
+    }
+
+    static void clearCropProps (NamedValueSet& properties, Type type)
     {
         for (const auto& prop : getCropProps (type))
             properties.remove (prop);
@@ -748,6 +789,8 @@ private:
     Rectangle<int> lastBounds;       // Before a resize, to keep the plug-in where it was while cropping
     String uncroppedName;
 
+    static String croppingSuffix()  { return String::fromUTF8 (" \u2014 Cropping: drag the window\u2019s edges"); }
+
     // Where the editor's area would be without a crop
     Rectangle<int> getInnerBounds (Rectangle<int> windowBounds) const
     {
@@ -779,9 +822,10 @@ private:
 
         const auto props = getCropProps (type);
 
+        // The window's own size and place are remembered as it changes
         if (! isCropped())
         {
-            removeCrop (node->properties, type);
+            clearCropProps (node->properties, type);
             return;
         }
 

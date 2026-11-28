@@ -50,6 +50,10 @@ static NSColor* toNS (juce::Colour c)
 @implementation CurvePanelAction
 - (void) perform: (id) sender
 {
+    // Kept until the event's done: the function may rebuild the panel, which releases this, and a
+    // plug-in loading meanwhile may run the event loop (the panel isn't built with ARC)
+    [[self retain] autorelease];
+
     if (function)
         function (sender);
 }
@@ -272,6 +276,9 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 
 - (void) mouseUp: (NSEvent*) e
 {
+    // Kept until the event's done, as a rebuild may remove it (see CurvePanelAction)
+    [[self retain] autorelease];
+
     const bool inside = NSPointInRect ([self convertPoint: [e locationInWindow] fromView: nil], [self bounds]);
     isPressed = NO;
     [self setNeedsDisplay: YES];
@@ -349,7 +356,7 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 - (BOOL) isAccessibilityElement             { return YES; }
 - (NSAccessibilityRole) accessibilityRole   { return NSAccessibilityButtonRole; }
 - (NSString*) accessibilityLabel            { return name; }
-- (BOOL) accessibilityPerformPress          { if (onClick) onClick(); return YES; }
+- (BOOL) accessibilityPerformPress          { [[self retain] autorelease]; if (onClick) onClick(); return YES; }
 
 @end
 
@@ -773,18 +780,19 @@ static NSColor* levelColour (float db)
 
 - (void) mouseUp: (NSEvent*) e
 {
+    // Kept until the event's done, as a rebuild may remove it (see CurvePanelAction)
+    [[self retain] autorelease];
+
     const bool inside = NSPointInRect ([self convertPoint: [e locationInWindow] fromView: nil], [self bounds]);
     isPressed = NO;
 
     if (inside)
-    {
         isOn = ! isOn;
 
-        if (onChange)
-            onChange (isOn);
-    }
-
     [self setNeedsDisplay: YES];
+
+    if (inside && onChange)
+        onChange (isOn);
 }
 
 - (void) drawRect: (NSRect) dirty
@@ -843,7 +851,7 @@ static NSColor* levelColour (float db)
 - (NSAccessibilityRole) accessibilityRole   { return NSAccessibilityCheckBoxRole; }
 - (NSString*) accessibilityLabel            { return title; }
 - (id) accessibilityValue                   { return @(isOn ? 1 : 0); }
-- (BOOL) accessibilityPerformPress          { isOn = ! isOn; if (onChange) onChange (isOn); [self setNeedsDisplay: YES]; return YES; }
+- (BOOL) accessibilityPerformPress          { [[self retain] autorelease]; isOn = ! isOn; [self setNeedsDisplay: YES]; if (onChange) onChange (isOn); return YES; }
 
 @end
 
@@ -1593,7 +1601,8 @@ private:
             tile->name = [toNS (preset.name) retain];
             tile->shortcut = preset.shortcut.isNotEmpty() ? [toNS (preset.shortcut) retain] : nil;
             tile->isCurrent = preset.isCurrent;
-            tile->onClick = [this, file = preset.file] { source.loadPreset (file); };
+            // After the click, rather than in it: a preset loads plug-ins, which may run the event loop
+            tile->onClick = [this, file = preset.file] { callAsyncWhileAlive ([this, file] { source.loadPreset (file); }); };
             tile->makeMenu = [this, preset, keyUsers] { return makeKeyMenu (preset, keyUsers); };
             [tile setToolTip: toNS (preset.name)];
             [[[tile heightAnchor] constraintEqualToConstant: tileHeight] setActive: YES];
@@ -1758,7 +1767,7 @@ private:
             {
                 NSButton* edit = makeSymbolButton (@"macwindow",
                                                    plugin.isWindowOpen ? @"Close the plug-in's window" : @"Open the plug-in's window",
-                                                   [this, nodeID] (id) { source.toggleEditor (nodeID); });
+                                                   [this, nodeID] (id) { callAsyncWhileAlive ([this, nodeID] { source.toggleEditor (nodeID); }); });
 
                 if (plugin.isWindowOpen)
                     [edit setContentTintColor: [NSColor controlAccentColor]];
@@ -1827,7 +1836,7 @@ private:
                     [menu addItem: item];
                 };
 
-                add (plugin.isWindowOpen ? @"Close Plug-in Window" : @"Open Plug-in Window", plugin.hasEditor, [this, nodeID] { source.toggleEditor (nodeID); });
+                add (plugin.isWindowOpen ? @"Close Plug-in Window" : @"Open Plug-in Window", plugin.hasEditor, [this, nodeID] { callAsyncWhileAlive ([this, nodeID] { source.toggleEditor (nodeID); }); });
 
                 if (plugin.hasEditor)
                 {
@@ -1964,7 +1973,7 @@ private:
 
             toggle->onColour = [[NSColor controlAccentColor] retain];
             toggle->isOn = tool.isWindowOpen;
-            toggle->onChange = [this, id = tool.id] (bool) { source.toggleEditor (id); };
+            toggle->onChange = [this, id = tool.id] (bool) { callAsyncWhileAlive ([this, id] { source.toggleEditor (id); }); };
             [toggle setToolTip: toNS ((tool.isWindowOpen ? "Close the " : "Open the ") + tool.label + " window")];
             [[[toggle heightAnchor] constraintEqualToConstant: 26] setActive: YES];
             [buttons addObject: toggle];

@@ -2,6 +2,8 @@
 // Build and run: tests/meter-dsp/run.sh
 
 #include "../../Source/Plugins/MeterDsp.h"
+#include <limits>
+#include <vector>
 
 #include <cstdio>
 #include <cstdlib>
@@ -234,6 +236,30 @@ int main()
         meter = makeMeter (rate);
         feed (*meter, rate, 1000.0, -23.0, 5.0, -1.0);
         check ("anti-phase integrated", meter->getIntegratedLufs(), -23.0, 0.1);
+
+        // A plug-in that puts out NaN or infinity: measured as silence, so the readings stay
+        // numbers, and the loudness histogram isn't indexed outside itself (the sanitizer checks)
+        meter = makeMeter (rate);
+        feed (*meter, rate, 1000.0, -23.0, 3.0);
+        {
+            std::vector<float> bad ((size_t) rate, 0.0f);
+
+            for (size_t i = 0; i < bad.size(); ++i)
+                bad[i] = i % 3 == 0 ? std::numeric_limits<float>::quiet_NaN()
+                       : i % 3 == 1 ? std::numeric_limits<float>::infinity() : 0.25f;
+
+            const float* channels[] = { bad.data(), bad.data() };
+            meter->process (channels, 2, (int) bad.size());
+        }
+        feed (*meter, rate, 1000.0, -23.0, 3.0);
+        check ("integrated stays a number after NaN and infinity", std::isfinite (meter->getIntegratedLufs()) ? 1.0 : 0.0, 1.0, 0.0);
+        check ("momentary recovers after NaN and infinity", meter->getMomentaryLufs(), -23.0, 0.2);
+        check ("RMS, VU and correlation stay numbers after NaN and infinity", std::isfinite (meter->getRms (0)) && std::isfinite (meter->getVu (0)) && std::isfinite (meter->getCorrelation()) ? 1.0 : 0.0, 1.0, 0.0);
+
+        // A rate of 0, e.g. from a device that hasn't said, keeps the one it had
+        meter->prepare (0.0);
+        feed (*meter, rate, 1000.0, -23.0, 1.0);
+        check ("a rate of 0 is ignored", meter->getMomentaryLufs(), -23.0, 0.2);
     }
 
     std::printf (failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);

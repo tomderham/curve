@@ -23,6 +23,7 @@
 #include "PresetSlots.h"
 #include "WindowArrangement.h"
 #include "IdleReleaseController.h"
+#include "SessionRecovery.h"
 #include "../Plugins/MeterNode.h"
 
 //==============================================================================
@@ -156,13 +157,32 @@ public:
     }
 
     //==============================================================================
-    void loadPreset (const juce::File& file) override  { mainWindow.loadPreset (file); }
+    /** While a dialog is open, or Curve is asking about unsaved changes kept from before, the
+        panel's presets, Save and Audio Settings wait: a preset loaded under a dialog would replace
+        what it's working on, and a second dialog would open on top of the first. The dialog is
+        brought forward instead. MIDI and launch loads wait in the same way */
+    static bool isBusy()
+    {
+        if (auto* modal = juce::Component::getCurrentlyModalComponent())
+        {
+            modal->toFront (true);
+            return true;
+        }
+
+        return SessionRecovery::isAsking();
+    }
+
+    void loadPreset (const juce::File& file) override
+    {
+        if (! isBusy())
+            mainWindow.loadPreset (file);
+    }
     void assignKey (const juce::File& file, int slot) override { PresetSlots::assign (PresetSlots::Kind::key, file, slot); }
 
     void setTempo (double bpm) override
     {
         if (auto* graph = getGraph())
-            graph->getTransport().setTempo (bpm);
+            graph->setTempo (bpm); // as the editor's, a change to the preset
     }
 
     // Part of the preset, as the editor's menu sets it
@@ -175,13 +195,13 @@ public:
     void tapTempo() override
     {
         if (auto* graph = getGraph())
-            graph->getTransport().tap();
+            graph->tapTempo();
     }
 
     void setTransportPlaying (bool shouldPlay) override
     {
         if (auto* graph = getGraph())
-            graph->getTransport().setPlaying (shouldPlay);
+            graph->setTransportPlaying (shouldPlay);
     }
 
     // A Meter plug-in measures only while something shows it, so the panel asks it to while it's open
@@ -253,7 +273,11 @@ public:
         reading.correlation = std::isfinite (reading.correlation) ? juce::jlimit (-1.0f, 1.0f, reading.correlation) : 0.0f;
         return reading;
     }
-    void saveAsPreset() override                       { mainWindow.saveAsPreset(); }
+    void saveAsPreset() override
+    {
+        if (! isBusy())
+            mainWindow.saveAsPreset();
+    }
 
     void setBypassed (juce::uint32 id, bool shouldBypass) override
     {

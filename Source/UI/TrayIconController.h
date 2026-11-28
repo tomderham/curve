@@ -89,7 +89,10 @@ public:
     juce::Component::SafePointer<TrayIconController> safeSelf(this);
     juce::Component::SafePointer<MainHostWindow> safeWindow(&mainWindow);
     MenuBarPanel::Callbacks callbacks;
-    callbacks.showAudioSettings = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showAudioSettings(); };
+    callbacks.showAudioSettings = [safeWindow] {
+      if (auto *w = safeWindow.getComponent(); w != nullptr && !MenuBarPanelModel::isBusy())
+        w->showAudioSettings();
+    };
     callbacks.showPluginManager = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showPluginListWindow(); };
     callbacks.showPreferences = [safeSelf] { if (auto *self = safeSelf.getComponent()) self->showPreferences(); };
     callbacks.showHelp = [] { HelpBookManager::showHelp(); };

@@ -81,6 +81,7 @@ private:
 
     std::atomic<bool> isCapturing { false };
     std::atomic<bool> isPrimed { false };
+    std::atomic<bool> discardRequested { false }; // set when the tap is made again, taken by processBlock
     std::atomic<bool> hadUnderrunLastBlock { false };
     std::atomic<bool> isActiveInGraph { true };
     std::atomic<int> lastTapChunk { 0 }; // frames in the tap's latest delivery (LoopbackFifo)

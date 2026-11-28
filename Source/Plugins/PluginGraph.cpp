@@ -491,8 +491,7 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
 void PluginGraph::updatePluginWindowTitles()
 {
     for (auto* w : activePluginWindows)
-        if (const auto name = getNodeDisplayName (w->node->nodeID); w->getName() != name)
-            w->setName (name);
+        w->setBaseName (getNodeDisplayName (w->node->nodeID));
 }
 
 bool PluginGraph::closeAnyOpenPluginWindows()
@@ -1949,6 +1948,13 @@ bool PluginGraph::differsFromSaved (const XmlElement& current) const
     {
         auto copy = std::make_unique<XmlElement> (xml);
         copy->removeAttribute (Curve::Scenes::groupAttribute);
+
+        // Presets from before the tempo or time signature were saved have none, which is the default
+        if (approximatelyEqual (copy->getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo), HostTransport::defaultTempo))
+            copy->removeAttribute (Curve::Scenes::tempoAttribute);
+
+        if (HostTransport::TimeSignature::parse (copy->getStringAttribute (Curve::Scenes::timeSignatureAttribute, "4/4")) == HostTransport::TimeSignature {})
+            copy->removeAttribute (Curve::Scenes::timeSignatureAttribute);
 
         for (auto* node : copy->getChildWithTagNameIterator ("FILTER"))
         {

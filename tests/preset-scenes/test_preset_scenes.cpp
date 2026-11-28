@@ -433,6 +433,19 @@ static void testTempoIsEachScenes()
     CHECK (! hasSharedChangesForTest (describeChanges (*fast, *slow)));
 }
 
+// A plug-in window's crop is part of its layout, which each scene has its own of: not a change
+// to what's shared, and kept by each scene when another's saved
+static void testWindowCropIsEachScenes()
+{
+    auto cropped = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4" uiCropL_Normal="40" uiCropT_Normal="10" uiCropR_Normal="0" uiCropB_Normal="0"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto whole = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+
+    CHECK (shareGraph (*cropped, *whole));
+    CHECK (! hasSharedChangesForTest (describeChanges (*cropped, *whole)));
+    CHECK (! node (*createOtherScene (*cropped, *whole), 2)->hasAttribute ("uiCropL_Normal"));
+    CHECK (node (*createOtherScene (*whole, *cropped), 2)->getIntAttribute ("uiCropL_Normal") == 40);
+}
+
 // The time signature is each scene's own too, and none is 4/4
 static void testTimeSignatureIsEachScenes()
 {
@@ -516,6 +529,7 @@ int main()
     testOpenWithPresetIsEachScenes();
     testTempoIsEachScenes();
     testTimeSignatureIsEachScenes();
+    testWindowCropIsEachScenes();
     testShareStructureIgnoresState();
     testPluginVersionIsIgnored();
 

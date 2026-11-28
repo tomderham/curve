@@ -52,6 +52,10 @@ public:
         that integrated loudness survives the device stopping and restarting. */
     void prepare (double newSampleRate)
     {
+        // No rate yet, e.g. from a device that hasn't said: as it was, rather than dividing by it
+        if (! (newSampleRate > 0.0) || ! std::isfinite (newSampleRate))
+            newSampleRate = sampleRate;
+
         if (std::abs (sampleRate - newSampleRate) > 0.001)
         {
             sampleRate = newSampleRate;
@@ -101,24 +105,26 @@ public:
         if (resetRequested.exchange (false, std::memory_order_relaxed))
             resetLoudness();
 
-        for (int ch = 0; ch < numChannels; ++ch)
-            measureLevels (ch, data[ch], numSamples);
-
-        if (numChannels == 2)
-            measureCorrelation (data[0], data[1], numSamples);
-
-        for (int done = 0; done < numSamples;)
+        // A sample that isn't a number, e.g. from a misbehaving plug-in, would stay in every
+        // filter's state for good, and its loudness isn't one: measured as silence, from a copy,
+        // so audio passed through is left as it is
+        for (int start = 0; start < numSamples; start += chunkLength)
         {
-            const auto count = std::min (numSamples - done, samplesPer100Ms - blockSamplesDone);
+            const auto length = std::min (chunkLength, numSamples - start);
+            const float* chunk[maxChannels] {};
 
             for (int ch = 0; ch < numChannels; ++ch)
-                blockEnergy += weightedEnergy (channels[(size_t) ch], data[ch] + done, count);
+            {
+                auto& copy = sanitised[(size_t) ch];
+                const auto* in = data[ch] + start;
 
-            done += count;
-            blockSamplesDone += count;
+                for (int i = 0; i < length; ++i)
+                    copy[(size_t) i] = std::isfinite (in[i]) ? in[i] : 0.0f;
 
-            if (blockSamplesDone == samplesPer100Ms)
-                finish100MsBlock();
+                chunk[ch] = copy.data();
+            }
+
+            processChunk (chunk, numChannels, length);
         }
     }
 
@@ -403,11 +409,38 @@ private:
         return energy > 0.0 ? std::max (noLoudness, (float) energyToLufs (energy)) : noLoudness;
     }
 
+    static constexpr int chunkLength = 512;
+    std::array<std::array<float, chunkLength>, maxChannels> sanitised {};
+
+    void processChunk (const float* const* data, int numChannels, int numSamples) noexcept
+    {
+        for (int ch = 0; ch < numChannels; ++ch)
+            measureLevels (ch, data[ch], numSamples);
+
+        if (numChannels == 2)
+            measureCorrelation (data[0], data[1], numSamples);
+
+        for (int done = 0; done < numSamples;)
+        {
+            const auto count = std::min (numSamples - done, samplesPer100Ms - blockSamplesDone);
+
+            for (int ch = 0; ch < numChannels; ++ch)
+                blockEnergy += weightedEnergy (channels[(size_t) ch], data[ch] + done, count);
+
+            done += count;
+            blockSamplesDone += count;
+
+            if (blockSamplesDone == samplesPer100Ms)
+                finish100MsBlock();
+        }
+    }
+
     // Keeps gating blocks in a fixed histogram, so a long session needs no allocation.
     // Each bin keeps its exact energy, so only the relative gate is quantised, to 0.02 LU.
     void addGatingBlock (double energy) noexcept
     {
-        if (energy <= 0.0)
+        // Not a number, or infinite, isn't a loudness, and would index outside the histogram
+        if (! std::isfinite (energy) || energy <= 0.0)
             return;
 
         const auto lufs = energyToLufs (energy);
@@ -415,7 +448,7 @@ private:
         if (lufs <= absoluteGateLufs)
             return;
 
-        const auto bin = std::min ((int) ((lufs - absoluteGateLufs) / lufsPerBin), numBins - 1);
+        const auto bin = (int) std::clamp ((lufs - absoluteGateLufs) / lufsPerBin, 0.0, (double) (numBins - 1));
         histogramCounts[(size_t) bin] += 1;
         histogramEnergy[(size_t) bin] += energy;
         aboveAbsoluteGateCount += 1;

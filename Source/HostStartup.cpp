@@ -839,10 +839,12 @@ public:
                              icon, "Restore Unsaved Changes?", message, "Restore Changes", openText);
 
     SessionRecovery::setAsking(true);
+    askingAfterCrash = reason == Reason::didntShutDownCleanly;
 
     // Plain button indices: Restore, Open (or Discard), Don't Open
     juce::NativeMessageBox::showAsync(options, [this, kept, fileToOpen](int button) {
       SessionRecovery::setAsking(false);
+      askingAfterCrash = false;
 
       if (mainWindow == nullptr)
         return;
@@ -940,11 +942,12 @@ public:
     // subprocesses exit early without initializing appProperties
     if (appProperties != nullptr) {
       // Quit while asking about changes kept from before: they're kept, and asked about again next
-      // time for the reason they were, not as if Curve had crashed
+      // time for the reason they were, not as if Curve had crashed. If it was asking because Curve
+      // had crashed, that's still so, so the next launch warns again rather than restoring them
       if (SessionRecovery::wasLeftUnanswered())
         SessionRecovery::setAsking(false);
 
-      appProperties->getUserSettings()->setValue("lastShutdownClean", true);
+      appProperties->getUserSettings()->setValue("lastShutdownClean", !askingAfterCrash);
       appProperties->getUserSettings()->saveIfNeeded();
     }
 
@@ -1068,6 +1071,7 @@ private:
   std::unique_ptr<IdleReleaseController> idleReleaseController;
   std::unique_ptr<TrayIconController> trayIcon;
   bool lastShutdownClean = true;
+  bool askingAfterCrash = false; // the restore prompt is open because Curve didn't shut down cleanly
 };
 
 static PluginHostApp &getApp() {

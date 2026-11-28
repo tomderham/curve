@@ -36,24 +36,28 @@ class MacOSSleepWakeNotifier final : public MacOSSleepWakeNotifierBase
 {
 public:
     explicit MacOSSleepWakeNotifier (std::function<void(bool)> callbackIn)
-        : callback (std::move (callbackIn))
+        : callback (std::make_shared<std::function<void(bool)>> (std::move (callbackIn)))
     {
         NSNotificationCenter* center = [[NSWorkspace sharedWorkspace] notificationCenter];
-        
+
+        // The blocks own a reference to the callback, not this, and the destructor empties it, so a
+        // notification already queued on the main queue when this is destroyed does nothing
+        auto cb = callback;
+
         wakeObserver = [center addObserverForName:NSWorkspaceDidWakeNotification
                                            object:nil
                                             queue:[NSOperationQueue mainQueue]
                                        usingBlock:^(NSNotification*) {
-            if (callback)
-                callback (true);
+            if (*cb)
+                (*cb) (true);
         }];
-        
+
         sleepObserver = [center addObserverForName:NSWorkspaceWillSleepNotification
                                             object:nil
                                              queue:[NSOperationQueue mainQueue]
                                         usingBlock:^(NSNotification*) {
-            if (callback)
-                callback (false);
+            if (*cb)
+                (*cb) (false);
         }];
     }
 
@@ -64,10 +68,12 @@ public:
             [center removeObserver:wakeObserver];
         if (sleepObserver != nil)
             [center removeObserver:sleepObserver];
+
+        *callback = nullptr;
     }
 
 private:
-    std::function<void(bool)> callback;
+    std::shared_ptr<std::function<void(bool)>> callback;
     id wakeObserver = nil;
     id sleepObserver = nil;
 };
@@ -175,7 +181,8 @@ public:
     explicit MacOSDefaultOutputChangeNotifier (std::function<void()> callbackIn)
         : callback (std::make_shared<std::function<void()>> (std::move (callbackIn)))
     {
-        // The block owns a reference, so a notification already queued when this is destroyed is harmless
+        // The block owns a reference, and the destructor empties it, so a notification already
+        // queued when this is destroyed does nothing
         auto cb = callback;
         // Copied explicitly: Curve is built without ARC
         listenerBlock = Block_copy (^(UInt32, const AudioObjectPropertyAddress*) {
@@ -190,6 +197,7 @@ public:
     {
         AudioObjectRemovePropertyListenerBlock (kAudioObjectSystemObject, &address, dispatch_get_main_queue(), listenerBlock);
         Block_release (listenerBlock);
+        *callback = nullptr;
     }
 
 private:
@@ -416,6 +424,8 @@ struct SharedTapSession {
             return;
         }
 
+        // The session's state is read under its lock, as it's changed under it
+        const juce::ScopedLock sl (lock);
         CATapMuteBehavior targetBehavior = CATapMutedWhenTapped;
         if (tapID != 0 && currentMuteBehavior != targetBehavior)
         {
@@ -937,11 +947,11 @@ struct SharedTapSession {
                         currentMuteBehavior = targetMute;
                         return true;
                     } else {
-                        if (ioProcID != nullptr) { AudioDeviceDestroyIOProcID (aggregateDeviceID, ioProcID); ioProcID = nullptr; }
-                        if (aggregateDeviceID != 0) { AudioHardwareDestroyAggregateDevice (aggregateDeviceID); aggregateDeviceID = 0; }
+                        // The tap too, which mutes the output while it's there
+                        stopAndDestroy();
                     }
                 } else {
-                    if (aggregateDeviceID != 0) { AudioHardwareDestroyAggregateDevice (aggregateDeviceID); aggregateDeviceID = 0; }
+                    stopAndDestroy();
                 }
             }
         return false;
@@ -990,7 +1000,14 @@ void OutputInterfaceLoopbackNode::setTargetOutputDeviceName (const juce::String&
     {
         targetOutputDeviceName = name;
         auto& session = getSharedTapSession();
-        if (session.currentDeviceName.isNotEmpty() && session.currentDeviceName != name && session.tapID != 0)
+        bool tappingAnother = false;
+
+        {
+            const juce::ScopedLock sl (session.lock);
+            tappingAnother = session.currentDeviceName.isNotEmpty() && session.currentDeviceName != name && session.tapID != 0;
+        }
+
+        if (tappingAnother)
         {
             session.stopAndDestroy();
             refreshCapture();
@@ -1081,14 +1098,16 @@ bool OutputInterfaceLoopbackNode::ensureTapHealthy (const juce::String& targetDe
         if (session.ensureInitialized (targetDevice, sampleRate, bufferSize, true /* forceReinit */))
         {
             session.updateMuteBehavior (true);
+
+            // Each node's audio thread discards what it had from the old tap, as the FIFO's reader:
+            // the tap's thread takes this lock for every chunk, so nothing that blocks is done here
             const juce::SpinLock::ScopedLockType sl (session.listenerLock);
             for (size_t i = 0; i < session.numListeners; ++i)
             {
                 if (auto* node = session.listeners[i])
                 {
-                    node->resetBuffers();
+                    node->discardRequested.store (true, std::memory_order_release);
                     node->isCapturing.store (true, std::memory_order_release);
-                    node->isPrimed.store (false, std::memory_order_release);
                 }
             }
             return true;
@@ -1108,11 +1127,12 @@ void OutputInterfaceLoopbackNode::teardownTap()
     getSharedTapSession().stopAndDestroy();
 }
 
+// What's in the ring buffer past a reset is never read, so it isn't cleared
 void OutputInterfaceLoopbackNode::resetBuffers()
 {
     juce::ScopedLock lock (getCallbackLock());
     fifo.reset();
-    ringBuffer.clear();
+    discardRequested.store (false, std::memory_order_relaxed);
     dropCrossfade.stop();
     isPrimed.store (false, std::memory_order_release);
     hadUnderrunLastBlock.store (false, std::memory_order_release);
@@ -1167,10 +1187,6 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
     {
         // Lock only around buffer reset so hot-swapping does not block the audio thread
         juce::ScopedLock lock (getCallbackLock());
-        fifo.reset();
-        ringBuffer.clear();
-        isPrimed.store (false, std::memory_order_release);
-        hadUnderrunLastBlock.store (false, std::memory_order_release);
         volumeGain.reset (sampleRate > 0.0 ? sampleRate : Curve::AudioConstants::defaultSampleRate, 0.05);
         const auto volume = OutputVolume::setting.load (std::memory_order_relaxed);
         volumeGain.setCurrentAndTargetValue (volume.loopbackGain());
@@ -1193,11 +1209,6 @@ void OutputInterfaceLoopbackNode::releaseResources()
     getSharedTapSession().removeListener (this);
 
     // Reset buffer tracking without destroying the underlying OS CoreAudio tap stream.
-    juce::ScopedLock lock (getCallbackLock());
-    fifo.reset();
-    ringBuffer.clear();
-    isPrimed.store (false, std::memory_order_release);
-    hadUnderrunLastBlock.store (false, std::memory_order_release);
     resetBuffers();
 }
 
@@ -1407,7 +1418,21 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
     double sr = getSampleRate();
     if (sr <= 0.0) sr = Curve::AudioConstants::defaultSampleRate;
 
+    // The tap was made again: what came from the old one is dropped, and it primes afresh
+    if (discardRequested.exchange (false, std::memory_order_acq_rel))
+    {
+        fifo.finishedRead (fifo.getNumReady());
+        dropCrossfade.stop();
+        isPrimed.store (false, std::memory_order_release);
+        hadUnderrunLastBlock.store (false, std::memory_order_release);
+    }
+
     const int numSamplesNeeded = buffer.getNumSamples();
+
+    // Nothing asked for isn't an underrun
+    if (numSamplesNeeded == 0)
+        return;
+
     const int currentReady = fifo.getNumReady();
     const bool wasPrimed = isPrimed.load (std::memory_order_relaxed);
 
