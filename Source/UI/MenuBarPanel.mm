@@ -1023,36 +1023,81 @@ struct MenuBarPanel::Impl : private juce::Timer
             [popover performClose: nil];
     }
 
-    /** Closed without doing anything, from its icon or with Esc: the keys go back where they were.
-        Left to macOS, as the panel closed it would make another of Curve's windows the key window,
-        e.g. the editor, and go to its Space to show it. So unless one of Curve's windows had them
-        on the Space being shown, Curve stops being the active app, and the one that was, if any,
-        is again */
+    /** Closed without doing anything, from its icon or with Esc: the keys go to a window on the
+        Space being shown. Left to macOS, as the panel closed it would make another of Curve's
+        windows the key window, e.g. the editor, and go to its Space to show it; and handing them to
+        an app whose windows are on another Space would go there. So, in turn: Curve's window that
+        had them, if it's here; the app in front before, if it has a window here; Curve's frontmost
+        window here; or, with none, Curve stops being the active app */
     void dismiss()
     {
         if (! isOpen())
             return;
 
-        NSWindow* before = previousKeyWindow != 0 ? [NSApp windowWithWindowNumber: previousKeyWindow] : nil;
-
-        if (before != nil && [before isVisible] && [before isOnActiveSpace] && ! [before isMiniaturized])
+        const auto isHere = [this] (NSWindow* w)
         {
-            // First, so macOS doesn't choose another as the panel closes
+            return w != nil && w != [root window] && [w isVisible] && [w isOnActiveSpace] && ! [w isMiniaturized]
+                && [w level] == NSNormalWindowLevel && [w canBecomeKeyWindow];
+        };
+
+        // First, so macOS doesn't choose another as the panel closes
+        if (NSWindow* before = previousKeyWindow != 0 ? [NSApp windowWithWindowNumber: previousKeyWindow] : nil; isHere (before))
+        {
             [before makeKeyWindow];
             close();
             return;
         }
 
         if (previousApp != nil && ! [previousApp isTerminated]
-            && ! [previousApp isEqual: [NSRunningApplication currentApplication]])
+            && ! [previousApp isEqual: [NSRunningApplication currentApplication]]
+            && hasWindowOnActiveSpace ([previousApp processIdentifier]))
         {
             [NSApp yieldActivationToApplication: previousApp];
             [previousApp activateWithOptions: 0];
+            [NSApp deactivate];
+            close();
+            return;
         }
 
-        // The panel closes as Curve stops being active (see watchForClicksOutside()), and here too
+        for (NSWindow* w in [NSApp orderedWindows])
+        {
+            if (isHere (w))
+            {
+                [w makeKeyAndOrderFront: nil];
+                close();
+                return;
+            }
+        }
+
         [NSApp deactivate];
         close();
+    }
+
+    // Whether the app has an ordinary window on screen, i.e. on a Space that's being shown
+    static bool hasWindowOnActiveSpace (pid_t pid)
+    {
+        bool found = false;
+
+        if (CFArrayRef list = CGWindowListCopyWindowInfo (kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID))
+        {
+            for (CFIndex i = 0; i < CFArrayGetCount (list) && ! found; ++i)
+            {
+                auto info = (CFDictionaryRef) CFArrayGetValueAtIndex (list, i);
+                int owner = 0, layer = 0;
+
+                if (auto n = (CFNumberRef) CFDictionaryGetValue (info, kCGWindowOwnerPID))
+                    CFNumberGetValue (n, kCFNumberIntType, &owner);
+
+                if (auto n = (CFNumberRef) CFDictionaryGetValue (info, kCGWindowLayer))
+                    CFNumberGetValue (n, kCFNumberIntType, &layer);
+
+                found = owner == pid && layer == 0;
+            }
+
+            CFRelease (list);
+        }
+
+        return found;
     }
 
     void setPreviousApp (NSRunningApplication* app)
