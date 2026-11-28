@@ -457,10 +457,13 @@ public:
         auto info = infoArea;
         const auto problem = music.getProblem();
 
-        g.setColour (Curve::Colours::text);
-        g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
-        g.drawFittedText (now.app == MusicNode::App::none ? juce::String ("Nothing playing") : now.title,
-                          info.removeFromTop (24), juce::Justification::centredLeft, 1);
+        // Nothing playing: no title, only how to start, below
+        if (now.app != MusicNode::App::none)
+        {
+            g.setColour (Curve::Colours::text);
+            g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
+            g.drawFittedText (now.title, info.removeFromTop (24), juce::Justification::centredLeft, 1);
+        }
 
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (13.0f));
@@ -475,8 +478,7 @@ public:
         else if (now.app == MusicNode::App::none && info.getHeight() >= 16)
         {
             const auto lines = info.getHeight() >= 32 ? 2 : 1;
-            g.drawFittedText ("Start playback in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : "")
-                                + " to control it here", info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, lines);
+            g.drawFittedText ("Start playback in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : ""), info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, lines);
         }
         else
         {

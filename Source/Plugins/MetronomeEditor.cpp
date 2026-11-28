@@ -150,9 +150,6 @@ private:
 
     juce::String describeState() const
     {
-        if (metronome.getBeat() == 0 && ! metronome.isPastCountIn())
-            return "Start the transport to hear clicks";
-
         if (metronome.isPastCountIn())
             return "Count-in complete";
 

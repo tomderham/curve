@@ -217,12 +217,11 @@ public:
             g.setColour (juce::Colours::white.withAlpha (s == State::stopped ? 0.4f : 1.0f));
             g.fillRoundedRectangle (x - 1.0f, wave.getY() + 3.0f, 2.0f, wave.getHeight() - 6.0f, 1.0f);
         }
-        else if ((s == State::empty || aboutToRecord) && waveArea.getHeight() >= 24)
+        else if (aboutToRecord && waveArea.getHeight() >= 24)
         {
             g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
             g.setFont (juce::FontOptions (13.0f));
-            g.drawText (s == State::waiting ? "Play to begin recording" : s == State::countIn ? "Recording starts after the count-in"
-                                            : "The loop appears here as you record it",
+            g.drawText (s == State::waiting ? "Play to begin recording" : "Recording starts after the count-in",
                         wave.toNearestInt(), juce::Justification::centred);
         }
         }
@@ -465,7 +464,7 @@ private:
     {
         switch (looper.getState())
         {
-            case State::empty:       return "Ready to record";
+            case State::empty:       return "Ready to loop";
             case State::waiting:     return "Waiting for sound";
             case State::countIn:     return "Counting in";
             case State::recording:   return "Recording";
@@ -488,10 +487,11 @@ private:
 
         if (s == State::empty || s == State::waiting || s == State::countIn)
         {
-            juce::String detail = s == State::empty ? "Press Record or trigger it via MIDI" : "Press Cancel to stop waiting";
+            // Only the tempo, when it matters, and how to stop waiting
+            juce::String detail = s == State::empty ? juce::String() : juce::String ("Press Cancel to stop waiting");
 
             if (looper.isSyncedToTempo() || s == State::countIn)
-                detail << dot << tempo;
+                detail << (detail.isEmpty() ? juce::String() : juce::String (dot)) << tempo;
 
             return detail;
         }
