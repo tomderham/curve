@@ -40,7 +40,7 @@ namespace DockIconManager
         to the Dock and back, and would leave a window shown meanwhile behind other apps'. */
     void setEditorOpen (bool isOpen, std::function<void()> onceDone = nullptr);
 
-    /** Told whether any plug-in windows are showing, for whileWindowsOpen. The icon follows a
+    /** Told whether any plug-in windows are open, shown or hidden, for whileWindowsOpen. The icon follows a
         moment later, so switching presets, which closes windows and opens others, leaves it. */
     void setPluginWindowsOpen (bool areOpen);
 
@@ -52,4 +52,13 @@ namespace DockIconManager
         kAEReopenApplication Apple Event.
     */
     void setReopenCallback (std::function<void()> onReopen);
+
+    /** What the Dock icon's menu offers, asked each time it's opened, above macOS's own items. */
+    struct MenuItem
+    {
+        juce::String title;
+        std::function<void()> action;
+    };
+
+    void setMenuItems (std::function<std::vector<MenuItem>()> getItems);
 }

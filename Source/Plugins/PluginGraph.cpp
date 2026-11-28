@@ -691,9 +691,9 @@ void PluginGraph::updateBackdrop()
 {
     using namespace Curve::WindowPlacement;
 
-    // With a Dock icon while any are showing, if that's set, to find them by and bring them forward
-    DockIconManager::setPluginWindowsOpen (std::any_of (activePluginWindows.begin(), activePluginWindows.end(),
-                                                        [] (PluginWindow* w) { return w->isVisible() && ! w->isMinimised(); }));
+    // With a Dock icon while any are open, if that's set, to bring them forward by, or show them
+    // again if they're hidden
+    DockIconManager::setPluginWindowsOpen (! activePluginWindows.isEmpty());
 
     if (! PluginWindow::arePositionsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
     {

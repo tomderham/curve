@@ -15,6 +15,7 @@
 #include "DockIconManager.h"
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 juce::PropertiesFile* getUserSettings();
 
@@ -33,6 +34,53 @@ static std::function<void()> dockReopenCallback;
         dockReopenCallback();
 }
 @end
+
+//==============================================================================
+static std::function<std::vector<DockIconManager::MenuItem>()> dockMenuItems;
+
+@interface CurveDockMenuAction : NSObject
+{
+@public
+    std::function<void()> action;
+}
+- (void) perform: (id) sender;
+@end
+
+@implementation CurveDockMenuAction
+- (void) perform: (id) sender
+{
+    juce::ignoreUnused (sender);
+
+    // After the menu's closed, and held meanwhile, as the menu owning it may go first
+    auto f = action;
+    juce::MessageManager::callAsync ([f] { if (f) f(); });
+}
+@end
+
+// Added to JUCE's app delegate, which has no Dock menu of its own
+static NSMenu* applicationDockMenu (id, SEL, NSApplication*)
+{
+    if (! dockMenuItems)
+        return nil;
+
+    NSMenu* menu = [[[NSMenu alloc] init] autorelease];
+
+    for (const auto& item : dockMenuItems())
+    {
+        CurveDockMenuAction* target = [[[CurveDockMenuAction alloc] init] autorelease];
+        target->action = item.action;
+
+        NSString* title = [NSString stringWithUTF8String: item.title.toRawUTF8()];
+        NSMenuItem* menuItem = [[[NSMenuItem alloc] initWithTitle: title != nil ? title : @""
+                                                           action: @selector (perform:)
+                                                    keyEquivalent: @""] autorelease];
+        [menuItem setTarget: target];
+        [menuItem setRepresentedObject: target]; // A menu item doesn't keep its target
+        [menu addItem: menuItem];
+    }
+
+    return menu;
+}
 
 // Counts changes to the Dock icon, so one superseded while it waits to finish doesn't
 static unsigned int dockChangeGeneration = 0;
@@ -240,6 +288,37 @@ namespace DockIconManager
         // Called at launch, before AppKit finishes launching: setting the policy now
         // is enough, and Curve shouldn't take focus when it opens at login.
         setActivationPolicy (isWanted());
+    }
+
+    void setMenuItems (std::function<std::vector<MenuItem>()> getItems)
+    {
+        dockMenuItems = std::move (getItems);
+
+        const auto install = []
+        {
+            if (id delegate = [NSApp delegate])
+                class_addMethod ([delegate class], @selector (applicationDockMenu:), (IMP) applicationDockMenu, "@@:@");
+        };
+
+        if ([NSApp delegate] != nil)
+        {
+            install();
+            return;
+        }
+
+        static id observer = nil;
+
+        if (observer != nil)
+            return;
+
+        observer = [[NSNotificationCenter defaultCenter] addObserverForName: NSApplicationDidFinishLaunchingNotification
+                                                                     object: nil
+                                                                      queue: [NSOperationQueue mainQueue]
+                                                                 usingBlock: ^(NSNotification*) {
+            install();
+            [[NSNotificationCenter defaultCenter] removeObserver: observer];
+            observer = nil;
+        }];
     }
 
     void setReopenCallback (std::function<void()> onReopen)

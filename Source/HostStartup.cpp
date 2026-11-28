@@ -61,6 +61,7 @@
 #include "UI/SystemSleepManager.h"
 #include "UI/VolumeKeyManager.h"
 #include "UI/DockIconManager.h"
+#include "UI/WindowArrangement.h"
 #include "UI/TrayIconController.h"
 #include "UI/DefaultPresets.h"
 #include "UI/SessionRecovery.h"
@@ -607,23 +608,62 @@ public:
     // initialize menu bar controller
     trayIcon.reset(new TrayIconController(*mainWindow, *githubUpdater));
 
-    // optional Dock icon; clicking it brings the plug-in windows that are showing to the front,
-    // and the editor if it's open, or opens the editor if no window is
+    // optional Dock icon; clicking it brings the plug-in windows to the front, showing them if
+    // they're hidden, and the editor if it's open, or opens the editor if no window is
     DockIconManager::applyCurrentSetting();
     DockIconManager::setReopenCallback(
         [weakWin =
              juce::Component::SafePointer<MainHostWindow>(mainWindow.get())] {
           if (auto *w = weakWin.getComponent()) {
             auto *graph = w->graphHolder != nullptr ? w->graphHolder->graph.get() : nullptr;
-            const bool pluginWindowsShowing = graph != nullptr && graph->getNumPluginWindows() > 0
-                                              && !graph->arePluginWindowsHidden();
+            const bool hasPluginWindows = graph != nullptr && graph->getNumPluginWindows() > 0;
 
-            if (pluginWindowsShowing)
-              graph->bringPluginWindowsToFront();
+            if (hasPluginWindows) {
+              if (graph->arePluginWindowsHidden())
+                graph->showPluginWindows();
+              else
+                graph->bringPluginWindowsToFront();
+            }
 
-            if (w->isVisible() || !pluginWindowsShowing)
+            if (w->isVisible() || !hasPluginWindows)
               w->showWindow();
           }
+        });
+
+    // and its menu has the menu bar panel's buttons for the editor and the plug-in windows
+    DockIconManager::setMenuItems(
+        [weakWin =
+             juce::Component::SafePointer<MainHostWindow>(mainWindow.get())] {
+          std::vector<DockIconManager::MenuItem> items;
+          auto *w = weakWin.getComponent();
+
+          if (w == nullptr)
+            return items;
+
+          const bool showing = w->isVisible();
+          const bool inView = showing && WindowArrangement::isInView(*w);
+
+          items.push_back({!showing ? "Show Editor" : inView ? "Hide Editor" : "Bring Editor to Front",
+                           [weakWin] {
+                             if (auto *window = weakWin.getComponent()) {
+                               if (window->isVisible() && WindowArrangement::isInView(*window))
+                                 window->hideWindow();
+                               else
+                                 window->showWindow();
+                             }
+                           }});
+
+          auto *graph = w->graphHolder != nullptr ? w->graphHolder->graph.get() : nullptr;
+
+          if (graph != nullptr && graph->getNumPluginWindows() > 0)
+            items.push_back({graph->arePluginWindowsHidden() ? "Show Plug-in Windows" : "Hide Plug-in Windows",
+                             [weakWin] {
+                               if (auto *window = weakWin.getComponent())
+                                 if (window->graphHolder != nullptr && window->graphHolder->graph != nullptr)
+                                   window->graphHolder->graph->togglePluginWindows();
+                             }});
+
+          return items;
         });
 
     mainWindow->onShowAppMenu = [this](juce::Component *target) {

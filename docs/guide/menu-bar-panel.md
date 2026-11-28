@@ -51,6 +51,8 @@ The slider sets the output interface's own volume, as macOS's volume menu does. 
 - **Show Editor:** opens the editor. When it's open, the button hides it, or brings it to the front if it's behind other windows or on another Space.
 - **Hide Plug-in Windows:** hides the preset's open plug-in windows together, and Show Plug-in Windows brings them back. See [Plug-in windows](editor.md).
 
+While Curve has a Dock icon, these are also in the icon's menu: right-click it.
+
 ## Customise the panel
 
 Select Settings > Preferences..., then the Menu Bar tab:
