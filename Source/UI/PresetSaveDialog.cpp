@@ -1028,8 +1028,8 @@ void PresetSaveDialog::attemptSave()
         auto options = juce::MessageBoxOptions::makeOptionsOkCancel (
             juce::MessageBoxIconType::WarningIcon,
             "Replace Scene?",
-            "Replace the scene '" + legalName + "' with this one? It loses its own tempo, bypass and mute, and its "
-            "settings on nodes with Vary by Scene enabled. It stays a scene of the group.",
+            "Replace the scene '" + legalName + "' with this one? It loses its own tempo, time signature, window "
+            "layout, bypass and mute, and its settings on nodes with Vary by Scene enabled. It stays a scene of the group.",
             "Replace",
             "Cancel");
 

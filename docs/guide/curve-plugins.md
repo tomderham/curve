@@ -2,7 +2,7 @@
 
 Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below, with the tools first.
 
-Make the window of the Meter, Audio Recorder, Looper, Player or Music Remote smaller, for example to fit a stage layout, and it hides its options and keeps the controls you play with. Make it bigger to get the options back.
+Make the window of the Meter, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
 ## Tools
 
@@ -12,7 +12,7 @@ Tools have no audio, only a window: the Transport, Score Viewer and Music Remote
 
 The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. In a narrow window, it puts the output controls on a second row.
 
-The tempo is the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
+The tempo and time signature are the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
 
 ### Score Viewer
 
@@ -75,7 +75,7 @@ Records whatever you connect to it. Multi-channel. Click the record button to st
 
 The last recording is shown at the bottom. Double-click it to open it, drag it into another app, or right-click it to open it, show it in Finder, rename it or move it to the Trash. Click Show in Finder to see it in the recordings folder.
 
-Recordings are saved to your Desktop, or to the folder chosen in Preferences, in the Files tab. If a recording can't be written, for example because the disk is full, it stops and says so.
+Recordings are saved to your Desktop, or to the folder chosen in Preferences, in the Files tab. If a recording can't be written, for example because the disk is full, it stops and says so. If one can't start, for example because its folder has gone, it says so, and Start on sound waits until you turn it off and on again.
 
 ### Looper
 
@@ -97,7 +97,7 @@ A loop can be up to 60 seconds long.
 
 ### Player
 
-Plays backing tracks, or any audio files, from a playlist. It has outputs only, like an instrument, so connect it to the Audio Output node alongside your other audio. Stereo.
+Plays backing tracks, or any audio files, from a playlist. It has outputs only, like an instrument, so connect it to the Audio Output node alongside your other audio. Stereo, or mono with both sides of the track mixed.
 
 - Click Add..., or drag files onto its window, to add WAV, AIFF, FLAC, MP3, M4A, AAC, CAF or Ogg files. Drag tracks to reorder them.
 - Use the play/pause, stop, previous and next buttons, and click the waveform to move through the track.

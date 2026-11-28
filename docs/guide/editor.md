@@ -35,6 +35,8 @@ To arrange the whole graph by signal flow, right-click the background and select
 
 Click the power button on the node. Click it again to re-enable the node. You can also right-click the node and select Bypass.
 
+A bypassed node passes its input straight through, fading over 15 ms so it doesn't click. A plug-in with a bypass of its own is bypassed with that instead. If such a plug-in stays on when bypassed, right-click its node and select Use Curve's Bypass.
+
 ## Mute a node
 
 Right-click the node and select Mute. A muted node passes on nothing and isn't processed, so it cuts the path it's on, where a bypassed node passes its input straight through. It's dimmed, with a dashed outline and red crosses on its outputs. To unmute it, click its power button, or select Mute again. In [scenes](presets.md), each scene has its own.
@@ -72,7 +74,7 @@ A preset's plug-in windows come to the front together when it loads or switches 
 - **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
 - **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
 - **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is. While you crop, the editor has a coloured border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. Select Show Whole Plug-in Window to undo it. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
-- **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them.
+- **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved or resized from their edges, though a plug-in can still resize itself, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them.
 
 In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
 
@@ -99,6 +101,7 @@ Right-click a node for these options:
 | Configure Audio I/O | Changes a plug-in's channel layouts, and turns off or hides its pins. See below. |
 | Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. While Curve bypasses it, a plug-in with latency isn't delayed by it. |
 | Audio Settings... | Shown on audio input and output nodes. Opens Audio Settings. |
+| Show ARA Host Controls | Shown on ARA plug-ins, such as Melodyne. Opens Curve's controls for the audio the plug-in works on. |
 | Save Plug-in State | Saves the plug-in's settings to a file. |
 | Load Plug-in State | Loads the plug-in's settings from a file. |
 

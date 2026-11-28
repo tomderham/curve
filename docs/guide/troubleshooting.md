@@ -37,6 +37,10 @@ Another app may be changing the hardware's sample rate. To make Curve force it b
 
 Release audio interface when idle is on, and Curve has let the interface go because nothing was playing. It takes the interface back when sound starts. See [Audio settings and devices](audio-settings.md).
 
+## A plug-in stays on when it's bypassed
+
+Some plug-ins have a bypass of their own, which the bypass button on their node uses, but don't act on it. The button then shows the plug-in as bypassed while it goes on processing. Right-click the node and select Use Curve's Bypass: Curve then bypasses the plug-in itself. See [Node menu](editor.md).
+
 ## A plug-in doesn't turn off with Bypass Effects
 
 Bypass Effects only bypasses effects. Audio sources, such as instruments, the Player and the Looper, and Meters keep running, as bypassing them would only make them go silent. To turn one off, use its own switch.

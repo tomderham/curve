@@ -10,6 +10,8 @@ If you're using Curve's [Interface Loopback (In) node](loopback.md), you don't n
 
 Curve remembers the sample rate, buffer size and enabled output channels for each output interface, and restores them when you switch back to it.
 
+A preset's connections to channels the interface doesn't have, or that you've turned off, are kept, and are silent until the channels are there again. Turning all inputs off, for example, silences what the Audio Input node fed, and turning them back on restores it.
+
 ## Follow macOS's output
 
 Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is greyed out while this is on.

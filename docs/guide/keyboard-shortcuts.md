@@ -32,7 +32,7 @@ By default, Curve's volume applies to everything Curve outputs, after your plug-
 
 Curve's volume applies only while the keys set it. Curve remembers it when you quit. At full volume the audio is left untouched.
 
-To hide the overlay, turn off Show Volume Overlay in the same menu.
+To hide the overlay, turn off Show Volume Overlay in the Keyboard tab.
 
 ## Switch presets from the keyboard
 
@@ -48,9 +48,11 @@ For example, press the global shortcut and then 2 to switch to your second prese
 
 By default, keys go down the list in the order the panel shows the presets, so a preset's key changes when presets are added or renamed. To give a preset a key of its own, right-click it in the menu bar panel or the Save Preset window, select Key, then choose a key. The other presets take the keys that are left. Select Automatic, from Its Place in the List to go back.
 
-## In the editor during MIDI Learn
+## In the editor during MIDI Learn or cropping
 
 | Key | Action |
 |---|---|
-| Esc | Finish MIDI Learn |
-| Delete | Remove the mapping for the selected control |
+| Esc | Finish MIDI Learn, or finish cropping a plug-in window |
+| Delete | Remove the mapping for the selected control, during MIDI Learn |
+
+Esc or Return also finishes cropping in the plug-in window itself, unless the plug-in takes the key. See [Plug-in windows](editor.md).
