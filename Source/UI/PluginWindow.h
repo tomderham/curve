@@ -410,7 +410,13 @@ public:
     void moveContentTo (int x, int y)
     {
         isDisplaced = false;
-        setTopLeftPosition (x, y);
+
+        {
+            // Curve's own move, not a drag or macOS's, which it remembers itself below
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            setTopLeftPosition (x, y);
+        }
+
         rememberBounds();
     }
 
@@ -477,9 +483,24 @@ public:
         rememberBounds();
     }
 
-    /** Sets the node's properties to the crop this window has, e.g. after a scene's replaced them:
-        an open window keeps its crop, as it keeps its place. */
-    void rememberCrop()     { if (isLockable()) saveCrop(); }
+    /** Sets the node's properties to this window's crop, place and size, e.g. after a scene's
+        replaced them: an open window stays as it is, so the scene, saved, has it that way. */
+    void rememberArrangement()
+    {
+        if (node == nullptr)
+            return;
+
+        if (isLockable())
+            saveCrop();
+
+        rememberBounds();
+
+        if (isResizable())
+        {
+            node->properties.set (getLastWidthProp (type), getWidth());
+            node->properties.set (getLastHeightProp (type), getHeight());
+        }
+    }
 
     /** As a node's properties have its crop, e.g. one that's never had its window open. */
     static bool hasCrop (const NamedValueSet& properties, Type type)
@@ -774,7 +795,9 @@ public:
 
         if (child == getContentComponent())
         {
-            if (isCropped())
+            // Not as it's opened, e.g. a resizable editor added at its default size before it's
+            // given its saved one, which would cut the crop down to fit the default
+            if (isCropped() && ! isPlacing)
             {
                 const auto before = crop;
                 clampCrop (child->getLocalBounds());
@@ -1050,6 +1073,25 @@ private:
 
         if (wanted == current)
             return;
+
+        // Only if the plug-in can be that size, or while cropping, the crop can be: tried first, so
+        // the window and its crop aren't changed and changed back
+        {
+            BorderSize<int> frame;
+
+            if (auto* peer = getPeer())
+                if (const auto size = peer->getFrameSizeIfPresent())
+                    frame = *size;
+
+            auto tried = frame.addedTo (wanted);
+            const auto* screen = Desktop::getInstance().getDisplays().getDisplayForRect (wanted);
+            const auto limits = screen != nullptr ? screen->userBounds.toNearestInt() : Rectangle<int> (std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
+
+            constrainer.checkBounds (tried, frame.addedTo (current), limits, edges.top, edges.left, edges.bottom, edges.right);
+
+            if (frame.subtractedFrom (tried) != wanted)
+                return;
+        }
 
         {
             const ScopedValueSetter<bool> snapping (isSnapping, true);

@@ -159,8 +159,9 @@ namespace WindowPlacement
         if (titleBar == 0)
         {
             const auto& f = display.frame;
+            const int neededDown = std::min (minVisibleWidth, height); // as much down as across, of a short one
 
-            if (x + width - needed >= f.x && x + needed <= f.right() && y + height - needed >= f.y && y + needed <= f.bottom())
+            if (x + width - needed >= f.x && x + needed <= f.right() && y + height - neededDown >= f.y && y + neededDown <= f.bottom())
                 return;
         }
 

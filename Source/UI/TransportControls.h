@@ -113,15 +113,18 @@ public:
         // Taller than the usual row, e.g. in the Transport's own window, larger, as far as there's room
         const auto scale = jmax (1.0f, (float) switches.getHeight() / 34.0f);
         const auto room = (switches.getWidth() - (fitsVolume && ! onTwoRows ? 8 + volumeWidth + 70 : 0)) / 3;
+        // On a row of their own, or without the volume, as wide as fits; beside it, larger as there's room
         const auto width = onTwoRows ? switches.getWidth() / 3
-                                     : jmax (switchWidth, jmin (roundToInt ((float) switchWidth * scale), room));
+                         : fitsVolume ? jmax (switchWidth, jmin (roundToInt ((float) switchWidth * scale), room))
+                                      : jmin (room, jmax (switchWidth, roundToInt ((float) switchWidth * scale)));
 
-        volumeLabel.setFont (FontOptions (11.5f * jmin (scale, 1.6f)));
+        // Larger as the row is, but leaving the slider most of the row
+        volumeLabel.setFont (fitting ("-88.8 dB", 11.5f * jmin (scale, 1.6f), (float) r.getWidth() * 0.4f));
 
         for (auto* b : { &monoButton, &dimButton, &muteButton })
         {
             b->setBounds (switches.removeFromLeft (width).reduced (1, 0));
-            b->setVisible (onTwoRows ? width >= 28 : getWidth() >= 3 * switchWidth);
+            b->setVisible (width >= 28);
         }
 
         if (! onTwoRows)
@@ -298,6 +301,8 @@ public:
         if (stacked)
         {
             // The tempo across the top, the rest in thirds below it
+            tapButton.setVisible (true);
+            signatureButton.setVisible (true);
             r.removeFromTop (6);
             const auto third = (r.getWidth() - 12) / 3;
             playButton.setBounds (r.removeFromLeft (third));
@@ -311,10 +316,20 @@ public:
             playButton.setBounds (top.removeFromLeft (rowHeight));
             top.removeFromLeft (6);
 
-            tapButton.setBounds (top.removeFromRight (roundToInt (44.0f * scale)));
-            top.removeFromRight (6);
-            signatureButton.setBounds (top.removeFromRight (roundToInt ((float) signatureWidth * scale)));
-            top.removeFromRight (6);
+            // In a narrow row, the time signature goes, then Tap, before the tempo's too narrow to read
+            const auto tapWidth = roundToInt (44.0f * scale) + 6, signatureRoom = roundToInt ((float) signatureWidth * scale) + 6;
+            constexpr int minTempoWidth = 56;
+            const bool showTap = top.getWidth() - tapWidth >= minTempoWidth;
+            const bool showSignature = showTap && top.getWidth() - tapWidth - signatureRoom >= minTempoWidth;
+
+            tapButton.setVisible (showTap);
+            signatureButton.setVisible (showSignature);
+
+            if (showTap)
+                tapButton.setBounds (top.removeFromRight (tapWidth).withTrimmedLeft (6));
+
+            if (showSignature)
+                signatureButton.setBounds (top.removeFromRight (signatureRoom).withTrimmedLeft (6));
         }
 
         tempoLabel.setBounds (top);

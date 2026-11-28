@@ -494,9 +494,11 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         panel.setDraggingNode (false);
 
+        // A tool's chip isn't moved by dragging it, so that's no change
         if (e.mouseWasDraggedSinceMouseDown())
         {
-            graph.setChangedFlag (true);
+            if (! isTool)
+                graph.setChangedFlag (true);
         }
         else if (e.getNumberOfClicks() == 2)
         {
@@ -899,7 +901,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         menu->addSeparator();
         menu->addItem ("Delete This Node", [this] { graph.removeNode (pluginID); });
-        menu->addItem ("Disconnect All Pins", [this] { graph.graph.disconnectNode (pluginID); });
+        // A tool's chip has no pins
+        if (! isTool)
+            menu->addItem ("Disconnect All Pins", [this] { graph.graph.disconnectNode (pluginID); });
         menu->addItem ("Rename This Node", [this]
         {
             promptRenameNode();
@@ -995,7 +999,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         // MIDI I/O nodes have no audio buses to configure
         if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::isConfiguredByAudioSettings (*proc))
             menu->addItem ("Audio Settings...", [this] { showWindow (PluginWindow::Type::audioIO); });
-        else if (dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (proc) == nullptr)
+        else if (dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (proc) == nullptr && ! isTool)
             menu->addItem ("Configure Audio I/O", [this] { showWindow (PluginWindow::Type::audioIO); });
 
         // Rarely needed, so with the other ways of making a plug-in fit: for one with a bypass of its
@@ -1010,7 +1014,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         menu->addItem ("Save Plug-in State", [this] { savePluginState(); });
         menu->addItem ("Load Plug-in State", [this] { loadPluginState(); });
 
-        menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localPos))));
+        // Closed with the node, e.g. as a preset loads from MIDI while it's open, whose items refer to it
+        menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localPos)))
+                                                 .withDeletionCheck (*this));
     }
 
     void toggleVaryByScene()

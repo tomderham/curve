@@ -488,7 +488,7 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
             window->onCropEditingFinished = [weakSelf = WeakReference<PluginGraph> (this)]
             {
                 if (auto* self = weakSelf.get())
-                    self->sendChangeMessage();
+                    self->changed();
             };
 
             window->onBoundsChanged = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -858,7 +858,7 @@ void PluginGraph::setWindowKeptOnTop (NodeID nodeID, bool shouldKeepOnTop)
             }
         }
 
-        sendChangeMessage();
+        changed();
         updateBackdropSoon();
     }
 }
@@ -888,10 +888,8 @@ void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
     if (node == nullptr || (shouldEdit && PluginWindow::arePositionsLocked()))
         return;
 
-    auto* window = findOpenWindowFor (nodeID);
-
-    if (window == nullptr && shouldEdit)
-        window = getOrCreateWindowFor (node, PluginWindow::Type::normal);
+    // Shown, if it's hidden or minimised, to be cropped
+    auto* window = shouldEdit ? getOrCreateWindowFor (node, PluginWindow::Type::normal) : findOpenWindowFor (nodeID);
 
     if (window == nullptr)
         return;
@@ -945,7 +943,8 @@ void PluginGraph::removeWindowCrop (NodeID nodeID)
         PluginWindow::removeCrop (node->properties, PluginWindow::Type::normal);
     }
 
-    sendChangeMessage();
+    // A change to the preset, as the window's place is
+    changed();
     updateBackdropSoon();
 }
 
@@ -1005,6 +1004,10 @@ void PluginGraph::setPluginWindowsFloating (bool shouldFloat)
 
     for (auto* w : activePluginWindows)
     {
+        // Out of the backdrop first, whose child windows keep its level
+        if (shouldFloat)
+            WindowArrangement::detachFromBackdrop (*w);
+
         w->setAlwaysOnTop (shouldFloat || w->isKeptOnTop());
 
         // Bring back any that the editor covered when learning was switched on
@@ -2436,7 +2439,7 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
             WindowArrangement::detachFromBackdrop (*w);
 
         w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
-        w->rememberCrop();
+        w->rememberArrangement();
     }
 
     // Named as this scene names their nodes
