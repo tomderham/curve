@@ -56,6 +56,100 @@ struct AddsToInput final : public juce::AudioProcessor
     void setStateInformation (const void*, int) override {}
 };
 
+// A plug-in that reports a bypass parameter of its own, but goes on processing when it's set, as
+// some do: it doubles what comes in
+struct IgnoresItsBypass final : public juce::AudioProcessor
+{
+    juce::AudioParameterBool* bypass = nullptr;
+
+    IgnoresItsBypass() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
+                                                          .withOutput ("Out", juce::AudioChannelSet::stereo()))
+    {
+        auto p = std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false);
+        bypass = p.get();
+        addParameter (p.release());
+    }
+
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypass; }
+
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override  { buffer.applyGain (2.0f); }
+
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    const juce::String getName() const override { return "Ignores its bypass"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+// Bypassing it with its own bypass leaves it processing; with the graph's, what comes in goes out
+static void testHostBypass()
+{
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 256;
+
+    juce::AudioProcessorGraph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto node = graph.addNode (std::make_unique<IgnoresItsBypass>(), {}, Update::none);
+    auto* plugin = dynamic_cast<IgnoresItsBypass*> (node->getProcessor());
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { node->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { node->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+    }
+
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+
+    // Long enough for the bypass crossfade to finish
+    const auto play = [&]
+    {
+        for (int b = 0; b < 20; ++b)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 0.25f, blockSize);
+
+            graph.processBlock (buffer, midi);
+        }
+
+        return buffer.getSample (0, blockSize - 1);
+    };
+
+    node->setBypassed (true);
+    check ("bypassed with its own bypass, the plug-in's parameter is set", plugin->bypass->get());
+    check ("and this plug-in goes on processing", std::abs (play() - 0.5f) < 1.0e-6f);
+
+    node->setBypassed (false);
+    node->setUsesHostBypass (true);
+    node->setBypassed (true);
+    check ("bypassed by the graph, its own bypass is left off", ! plugin->bypass->get() && node->isBypassed());
+    check ("and what comes in goes straight out", std::abs (play() - 0.25f) < 1.0e-6f);
+
+    node->setBypassed (false);
+    check ("not bypassed, it processes again", ! node->isBypassed() && std::abs (play() - 0.5f) < 1.0e-6f);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -107,6 +201,9 @@ int main()
 
     graph.releaseResources();
     graph.clear();
+
+    testHostBypass();
+
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();
 

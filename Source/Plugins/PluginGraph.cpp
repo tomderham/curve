@@ -1010,7 +1010,7 @@ void PluginGraph::setNodeBypassed (NodeID nodeID, bool shouldBeBypassed)
         auto saved = statesAsSaved.find (nodeID.uid);
         bool wasAsSaved = false;
 
-        if (saved != statesAsSaved.end() && node->getProcessor()->getBypassParameter() != nullptr)
+        if (saved != statesAsSaved.end() && node->getProcessor()->getBypassParameter() != nullptr && ! node->usesHostBypass())
         {
             MemoryBlock before;
             node->getProcessor()->getStateInformation (before);
@@ -1028,6 +1028,34 @@ void PluginGraph::setNodeBypassed (NodeID nodeID, bool shouldBeBypassed)
 
         graph.sendChangeMessage();
     }
+}
+
+void PluginGraph::setNodeUsesCurveBypass (NodeID nodeID, bool shouldUseCurves)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (node == nullptr || ! hasOwnBypass (*node->getProcessor()) || node->usesHostBypass() == shouldUseCurves)
+        return;
+
+    // Bypassed the other way from now on, if it's bypassed: the plug-in's own bypass is turned off
+    // first when Curve's takes over, so the plug-in isn't left bypassed by it as well
+    const bool wasBypassed = node->isBypassed();
+    applyBypass (*node, false);
+    node->setUsesHostBypass (shouldUseCurves);
+    applyBypass (*node, wasBypassed);
+
+    if (shouldUseCurves)
+        node->properties.set (usesCurveBypassProp, true);
+    else
+        node->properties.remove (usesCurveBypassProp);
+
+    changed();
+}
+
+bool PluginGraph::doesNodeUseCurveBypass (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr && node->usesHostBypass();
 }
 
 String PluginGraph::getNodeDisplayName (NodeID nodeID) const
@@ -1442,6 +1470,9 @@ static XmlElement* createNodeXml (AudioProcessorGraph::Node* const node, bool in
         if (node->isBypassed())
             e->setAttribute ("bypassed", true);
 
+        if (node->properties[PluginGraph::usesCurveBypassProp])
+            e->setAttribute (PluginGraph::usesCurveBypassProp, true);
+
         if (node->properties[PluginGraph::mutedProp])
             e->setAttribute (PluginGraph::mutedProp, true);
 
@@ -1747,6 +1778,13 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
             m.fromBase64Encoding (state->getAllSubText());
 
             node->getProcessor()->setStateInformation (m.getData(), (int) m.getSize());
+        }
+
+        // Which bypass it uses, before it's bypassed
+        if (xml.getBoolAttribute (usesCurveBypassProp) && hasOwnBypass (*node->getProcessor()))
+        {
+            node->properties.set (usesCurveBypassProp, true);
+            node->setUsesHostBypass (true);
         }
 
         // After STATE, so it overrides any bypass in the plugin's own state, either way: a plug-in
@@ -2117,7 +2155,8 @@ void PluginGraph::resetProcessor (AudioProcessor& processor)
 void PluginGraph::applyBypass (AudioProcessorGraph::Node& node, bool shouldBeBypassed)
 {
     auto& processor = *node.getProcessor();
-    const bool resetsWhenUnbypassed = node.isBypassed() && ! shouldBeBypassed && processor.getBypassParameter() == nullptr;
+    // Bypassed by the graph, rather than by the plug-in, it wasn't processed meanwhile
+    const bool resetsWhenUnbypassed = node.isBypassedByGraph() && ! shouldBeBypassed;
 
     // Reset first, as it's not yet being processed again
     if (resetsWhenUnbypassed)

@@ -178,6 +178,10 @@ public:
 
     // Left out of the menu bar panel's plug-in list. Shared by a preset's scenes, as its graph is
     static inline const Identifier hiddenFromPanelProp { "hiddenFromPanel" };
+
+    // Bypassed by Curve rather than by the plug-in's own bypass, which some plug-ins report but
+    // don't act on. Only for plug-ins that have their own: the others are always bypassed by Curve
+    static inline const Identifier usesCurveBypassProp { "curveBypass" };
     static inline const Identifier varyBySceneProp { Curve::Scenes::varyAttribute };
     static inline const Identifier mutedProp { Curve::Scenes::mutedAttribute };
 
@@ -356,6 +360,13 @@ public:
     HostTransport& getTransport()                { return graph.transport; }
     void setTempo (double bpm);
     void setTimeSignature (HostTransport::TimeSignature);
+
+    /** A plug-in that reports a bypass of its own, which the node's bypass button uses, unless the
+        node is set to use Curve's (see usesCurveBypassProp). */
+    static bool hasOwnBypass (AudioProcessor& processor)   { return processor.getBypassParameter() != nullptr; }
+
+    void setNodeUsesCurveBypass (NodeID, bool shouldUseCurves);
+    bool doesNodeUseCurveBypass (NodeID) const;
     void tapTempo();
     void setTransportPlaying (bool);
 

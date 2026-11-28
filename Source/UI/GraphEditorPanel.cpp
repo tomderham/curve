@@ -881,7 +881,16 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         // Bypass passes the input straight through; mute passes on nothing
         if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::canBeBypassed (*proc))
+        {
             menu->addItem ("Bypass", true, isNodeBypassed(), [this] { toggleBypass(); });
+
+            // For a plug-in with a bypass of its own, which the button uses, unless it doesn't work
+            if (PluginGraph::hasOwnBypass (*proc))
+                menu->addItem ("Use Curve's Bypass", true, graph.doesNodeUseCurveBypass (pluginID), [this]
+                {
+                    graph.setNodeUsesCurveBypass (pluginID, ! graph.doesNodeUseCurveBypass (pluginID));
+                });
+        }
         // In MIDI Learn, it picks mute as the target, as the bypass button does bypass. A node that
         // passes nothing on, e.g. a Meter without outputs, has nothing to silence: muting it stops
         // it, so it's Turn Off, as the menu bar panel's switch for it
