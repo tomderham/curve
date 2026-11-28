@@ -38,6 +38,7 @@ target_sources(Curve PRIVATE
     Source/Midi/MidiControlEngine.cpp
     Source/Midi/MidiMapping.cpp
     Source/Plugins/AudioRecorderNode.cpp
+    Source/Plugins/AudioRecorderEditor.cpp
     Source/Plugins/ClipperNode.cpp
     Source/Plugins/CrossfeedNode.cpp
     Source/Plugins/DelayNode.cpp

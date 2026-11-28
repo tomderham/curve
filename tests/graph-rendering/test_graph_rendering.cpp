@@ -160,6 +160,141 @@ static void testHostBypass()
     graph.clear();
 }
 
+// Like the Audio Recorder or a Meter: inputs and no outputs. Says the loudest input it's had
+struct OnlyListens final : public juce::AudioProcessor
+{
+    OnlyListens() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())) {}
+
+    float loudestInput = 0.0f;
+
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        for (int ch = 0; ch < getTotalNumInputChannels(); ++ch)
+            loudestInput = std::max (loudestInput, buffer.getMagnitude (ch, 0, buffer.getNumSamples()));
+    }
+
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    const juce::String getName() const override { return "Only listens"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+// A node with no outputs, connected from one that's also going to the output, hears what it puts out
+static void testListenerHearsItsSource()
+{
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 256;
+
+    juce::AudioProcessorGraph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto source = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+    auto listener = graph.addNode (std::make_unique<OnlyListens>(), {}, Update::none);
+    auto* listening = dynamic_cast<OnlyListens*> (listener->getProcessor());
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { source->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { source->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { source->nodeID, ch }, { listener->nodeID, ch } }, Update::none);
+    }
+
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+
+    for (int b = 0; b < 10; ++b)
+    {
+        buffer.clear();
+        graph.processBlock (buffer, midi);
+    }
+
+    std::printf ("        (the listener's loudest input: %.3f)\n", listening->loudestInput);
+    check ("a node with no outputs hears the node it's connected from", std::abs (listening->loudestInput - 0.25f) < 1.0e-6f);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
+// Like a Meter turned off beside an Audio Recorder: two nodes with no outputs connected from the same
+// one. Muting, then suspending, the first leaves what the second hears alone
+static void testTurnedOffListenerLeavesOthersAlone()
+{
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 256;
+
+    juce::AudioProcessorGraph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto source = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+    auto meter = graph.addNode (std::make_unique<OnlyListens>(), {}, Update::none);
+    auto recorder = graph.addNode (std::make_unique<OnlyListens>(), {}, Update::none);
+    auto* recording = dynamic_cast<OnlyListens*> (recorder->getProcessor());
+    auto* metering = dynamic_cast<OnlyListens*> (meter->getProcessor());
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { source->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { source->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { source->nodeID, ch }, { meter->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { source->nodeID, ch }, { recorder->nodeID, ch } }, Update::none);
+    }
+
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+
+    const auto play = [&]
+    {
+        recording->loudestInput = 0.0f;
+        metering->loudestInput = 0.0f;
+
+        for (int b = 0; b < 10; ++b)
+        {
+            buffer.clear();
+            graph.processBlock (buffer, midi);
+        }
+    };
+
+    // Muted: still processed, ringing out, on silence
+    meter->setOutputMuted (true);
+    play();
+    check ("muted, a node with no outputs gets silence", metering->loudestInput == 0.0f);
+    check ("and the node beside it still hears its source", std::abs (recording->loudestInput - 0.25f) < 1.0e-6f);
+    check ("and so does the output", std::abs (buffer.getSample (0, 10) - 0.25f) < 1.0e-6f);
+
+    // Then suspended, once it's rung out, as Curve does
+    meter->getProcessor()->suspendProcessing (true);
+    play();
+    check ("suspended, the node beside it still hears its source", std::abs (recording->loudestInput - 0.25f) < 1.0e-6f);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -213,6 +348,8 @@ int main()
     graph.clear();
 
     testHostBypass();
+    testListenerHearsItsSource();
+    testTurnedOffListenerLeavesOthersAlone();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();
