@@ -2157,11 +2157,11 @@ private:
 
         NSStackView* row = makeRow (@[
             make (@"Mono", @"circle.lefthalf.filled", [NSColor systemBlueColor],
-                  @"Mixes each pair of outputs to mono", S::mono, state.isMono),
+                  @"Mix each pair of outputs to mono", S::mono, state.isMono),
             make (@"Dim", @"speaker.wave.1.fill", [NSColor systemOrangeColor],
-                  @"Reduces Curve output volume by 20 dB", S::dim, state.isDimmed),
+                  @"Turn Curve's output down by 20 dB", S::dim, state.isDimmed),
             make (@"Mute", @"speaker.slash.fill", [NSColor systemRedColor],
-                  @"Mutes Curve's output", S::mute, state.isMuted)
+                  @"Mute Curve's output", S::mute, state.isMuted)
         ]);
         [row setDistribution: NSStackViewDistributionFillEqually];
         [row setSpacing: 8];
@@ -2195,8 +2195,8 @@ private:
         [volumeSlider setContinuous: YES];
         [volumeSlider setControlSize: NSControlSizeSmall];
         [volumeSlider setAccessibilityLabel: isInterface ? @"Interface volume" : @"Curve's volume"];
-        [volumeSlider setToolTip: isInterface ? @"Output interface's volume"
-                                              : @"Curve's output volume"];
+        [volumeSlider setToolTip: isInterface ? @"Output interface volume"
+                                              : @"Curve output volume"];
 
         volumeLabel = makeLabel (@"", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
         [volumeLabel setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightRegular]];
@@ -2279,7 +2279,7 @@ private:
         [tempoField setControlSize: NSControlSizeSmall];
         [tempoField setTarget: typed];
         [tempoField setAction: @selector (perform:)];
-        [tempoField setToolTip: @"Tempo (controls host-synced plug-ins and the Looper)"];
+        [tempoField setToolTip: @"Preset tempo (for host-synced plug-ins, the Looper and the Metronome)"];
         [[[tempoField widthAnchor] constraintEqualToConstant: 54] setActive: YES];
 
         auto* tapped = makeAction ([this] (id)
@@ -2308,7 +2308,7 @@ private:
 
         [signaturePopUp setTarget: chosen];
         [signaturePopUp setAction: @selector (perform:)];
-        [signaturePopUp setToolTip: @"Time signature (for host-synced plug-ins, the Looper and the Metronome)"];
+        [signaturePopUp setToolTip: @"Preset time signature (for host-synced plug-ins, the Looper and the Metronome)"];
 
         NSStackView* row = makeRow (@[ makeSectionHeader (@"Tempo"), makeSpacer(), playButton, tempoField,
                                        makeLabel (@"BPM", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]),
@@ -2343,7 +2343,7 @@ private:
         [playButton setImage: [NSImage imageWithSystemSymbolName: playing ? @"stop.fill" : @"play.fill"
                                         accessibilityDescription: playing ? @"Stop" : @"Play"]];
         [playButton setContentTintColor: playing ? [NSColor controlAccentColor] : [NSColor secondaryLabelColor]];
-        [playButton setToolTip: playing ? @"Stops transport (controls some plug-ins)" : @"Starts transport (controls some plug-ins)"];
+        [playButton setToolTip: playing ? @"Stop the transport (for host-synced plug-ins and the Metronome)" : @"Start the transport (for host-synced plug-ins and the Metronome)"];
     }
 
     void updateVolume (const MenuBarPanelState::State& state)

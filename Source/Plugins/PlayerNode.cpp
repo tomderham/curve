@@ -86,15 +86,15 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (previousButton, player.getPreviousParameter(), Glyph::previous, "Back to start, or previous track");
-        setUp (playButton,     player.getPlayParameter(),     Glyph::play,     "Play/pause");
-        setUp (stopButton,     player.getStopParameter(),     Glyph::stop,     "Stops and returns to start");
-        setUp (nextButton,     player.getNextParameter(),     Glyph::next,     "Next track");
+        setUp (previousButton, player.getPreviousParameter(), Glyph::previous, "Restart the track, or go to the previous one");
+        setUp (playButton,     player.getPlayParameter(),     Glyph::play,     "Play or pause");
+        setUp (stopButton,     player.getStopParameter(),     Glyph::stop,     "Stop and return to the start");
+        setUp (nextButton,     player.getNextParameter(),     Glyph::next,     "Go to the next track");
         playButton.large = true;
 
-        atEndBox.addItemList ({ "Then Stop", "Then Next Track", "Repeat Track" }, 1);
+        atEndBox.addItemList ({ "Stop at End", "Play Next Track", "Repeat Track" }, 1);
         atEndBox.setSelectedItemIndex ((int) player.getAtEnd(), juce::dontSendNotification);
-        atEndBox.setTooltip ("What happens when a track ends");
+        atEndBox.setTooltip ("What happens when the track ends");
         atEndBox.onChange = [this] { player.setAtEnd ((PlayerNode::AtEnd) atEndBox.getSelectedItemIndex()); };
         addAndMakeVisible (atEndBox);
 
@@ -114,6 +114,7 @@ public:
         addAndMakeVisible (volumeLabel);
 
         addButton.setButtonText ("Add...");
+        addButton.setTooltip ("Add audio files to the playlist");
         addButton.onClick = [this] { chooseFiles(); };
         addAndMakeVisible (addButton);
 
@@ -156,7 +157,7 @@ public:
         const auto file = player.getCurrentFile();
         g.setColour (Curve::Colours::text);
         g.setFont (juce::FontOptions (17.0f, juce::Font::bold));
-        g.drawFittedText (file == juce::File() ? juce::String ("No tracks yet") : file.getFileNameWithoutExtension(),
+        g.drawFittedText (file == juce::File() ? juce::String ("No tracks loaded") : file.getFileNameWithoutExtension(),
                           title.removeFromTop (24), juce::Justification::centredLeft, 1);
 
         const auto count = player.getPlaylist().size();
@@ -172,7 +173,7 @@ public:
 
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (13.0f));
-        g.drawText (count == 0 ? juce::String ("Drop audio files here, or Add...")
+        g.drawText (count == 0 ? juce::String ("Drag audio files here, or click Add...")
                                : "Track " + juce::String (player.getCurrentIndex() + 1) + " of " + juce::String (count),
                     title, juce::Justification::centredLeft);
 
@@ -380,7 +381,7 @@ private:
 
     void chooseFiles()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Add Backing Tracks", CurveFolders::get (CurveFolders::Kind::backingTracks),
+        chooser = std::make_unique<juce::FileChooser> ("Add Audio Files", CurveFolders::get (CurveFolders::Kind::backingTracks),
                                                        player.getFormatManager().getWildcardForAllFormats());
 
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
@@ -902,7 +903,7 @@ juce::AudioProcessorEditor* PlayerNode::createEditor()
 void PlayerNode::describe (juce::PluginDescription& description)
 {
     description.name = "Player";
-    description.descriptiveName = "Plays backing tracks from a playlist";
+    description.descriptiveName = "Plays audio files from a playlist";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = "Player";

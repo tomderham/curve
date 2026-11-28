@@ -31,11 +31,13 @@ public:
         addAndMakeVisible (titleLabel);
 
         modeBox.addItemList (StereoUtilityNode::getModeNames(), 1);
+        modeBox.setTooltip ("How the channels are routed");
         addAndMakeVisible (modeBox);
 
         widthSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         widthSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         widthSlider.setDoubleClickReturnValue (true, 100.0);
+        widthSlider.setTooltip ("Stereo width, from 0% (mono) to 200% (double-click for 100%)");
         addAndMakeVisible (widthSlider);
 
         modeBinding = std::make_unique<InternalComboBoxBinding> (stereoNode.getModeParameter(), modeBox);
@@ -92,7 +94,7 @@ StereoUtilityNode::StereoUtilityNode()
 
     InternalParameter::Options widthOptions;
     widthOptions.label = "%";
-    widthOptions.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + " % width"; };
+    widthOptions.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "% width"; };
 
     auto widthParameter = std::make_unique<InternalParameter> ("width", "Width", juce::NormalisableRange<float> (0.0f, 200.0f, 1.0f), 100.0f, widthOptions);
     widthParam = widthParameter.get();
@@ -102,7 +104,7 @@ StereoUtilityNode::StereoUtilityNode()
 juce::StringArray StereoUtilityNode::getModeNames()
 {
     // In Mode order
-    return { "Stereo", "Swap L/R", "Mono (L+R)", "Left only", "Right only" };
+    return { "Stereo", "Swap L/R", "Mono (L+R)", "Left Only", "Right Only" };
 }
 
 StereoUtilityNode::~StereoUtilityNode() = default;

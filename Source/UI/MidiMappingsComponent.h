@@ -185,9 +185,10 @@ private:
         auto text = param.getText (normalised, 64).trim();
         const auto label = param.getLabel().trim();
 
-        // Unless the text has it already, e.g. "100 % width"
+        // Unless the text has it already, e.g. "100% width"
         if (label.isNotEmpty() && ! text.endsWithIgnoreCase (label)
-            && ! juce::StringArray::fromTokens (text, " ", {}).contains (label, true))
+            && ! juce::StringArray::fromTokens (text, " ", {}).contains (label, true)
+            && ! (label == "%" && text.contains ("%")))
             text << " " << label;
 
         return text;

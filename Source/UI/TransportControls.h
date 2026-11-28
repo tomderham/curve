@@ -57,9 +57,9 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (monoButton, "Mono", Curve::Colours::accent, "Mixes each pair of outputs to mono", OutputMonitor::mono);
-        setUp (dimButton,  "Dim",  Colour (0xfff59e0b),   "Reduces Curve output volume by 20 dB", OutputMonitor::dimmed);
-        setUp (muteButton, "Mute", Curve::Colours::danger, "Mutes Curve's output", OutputMonitor::muted);
+        setUp (monoButton, "Mono", Curve::Colours::accent, "Mix each pair of outputs to mono", OutputMonitor::mono);
+        setUp (dimButton,  "Dim",  Colour (0xfff59e0b),   "Turn Curve's output down by 20 dB", OutputMonitor::dimmed);
+        setUp (muteButton, "Mute", Curve::Colours::danger, "Mute Curve's output", OutputMonitor::muted);
 
         volume.setSliderStyle (Slider::LinearHorizontal);
         volume.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
@@ -195,8 +195,8 @@ private:
                 volume.setRange (0.0, (double) OutputVolume::maxSteps, 1.0);
 
             volume.setTooltip (kind == VolumeKeyManager::VolumeControl::interface
-                                 ? "Output interface's volume"
-                                 : "Curve's output volume");
+                                 ? "Output interface volume"
+                                 : "Curve output volume");
             resized();
         }
 
@@ -246,13 +246,13 @@ public:
             if (! learn (MidiMappingTarget::Kind::transport))
                 graph.setTransportPlaying (! transport().isPlaying());
         };
-        playButton.setTooltip ("Starts/stops transport (controls some plug-ins)");
+        playButton.setTooltip ("Start or stop the transport (for host-synced plug-ins and the Metronome)");
         addAndMakeVisible (playButton);
 
         tempoLabel.setEditable (true, true, false);
         tempoLabel.setJustificationType (Justification::centred);
         tempoLabel.setColour (Label::outlineColourId, Colours::white.withAlpha (0.2f));
-        tempoLabel.setTooltip ("Tempo (controls host-synced plug-ins and the Looper)");
+        tempoLabel.setTooltip ("Preset tempo (for host-synced plug-ins, the Looper and the Metronome)");
         tempoLabel.onTextChange = [this]
         {
             if (const auto bpm = tempoLabel.getText().retainCharacters ("0123456789.").getDoubleValue(); bpm > 0.0)
@@ -263,7 +263,7 @@ public:
         tempoLabel.onLearnClick = [this] { return learn (MidiMappingTarget::Kind::tempo); };
         addAndMakeVisible (tempoLabel);
 
-        signatureButton.setTooltip ("Time signature (for host-synced plug-ins, the Looper and the Metronome)");
+        signatureButton.setTooltip ("Preset time signature (for host-synced plug-ins, the Looper and the Metronome)");
         signatureButton.onClick = [this] { showSignatureMenu(); };
         addAndMakeVisible (signatureButton);
 

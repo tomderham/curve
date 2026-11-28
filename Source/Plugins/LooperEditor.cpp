@@ -62,7 +62,7 @@ public:
         };
 
         mainButton.onClick = press (looper.getLoopParameter());
-        mainButton.setTooltip ("Main control: records, plays, overdubs and plays again, in turn (MIDI-learnable)");
+        mainButton.setTooltip ("Record, play, overdub and play again, in turn (MIDI-learnable)");
         addAndMakeVisible (mainButton);
 
         const auto setUp = [&] (juce::TextButton& b, InternalParameter& p, const char* tip)
@@ -72,9 +72,9 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (stopButton,  looper.getStopParameter(),  "Stops the loop (press again during fade-out to stop at once). When stopped, plays it again");
-        setUp (undoButton,  looper.getUndoParameter(),  "Undoes the last overdub, or redoes it");
-        setUp (clearButton, looper.getClearParameter(), "Clears the loop");
+        setUp (stopButton,  looper.getStopParameter(),  "Stop the loop. Press again while it fades out to stop at once");
+        setUp (undoButton,  looper.getUndoParameter(),  "Undo or redo the last overdub");
+        setUp (clearButton, looper.getClearParameter(), "Clear the loop");
 
         stopButton.setButtonText ("Stop");
         clearButton.setButtonText ("Clear");
@@ -92,31 +92,31 @@ public:
 
         setUpSlider (levelSlider, levelLabel, "Loop Volume", "Loop playback volume");
         setUpSlider (feedbackSlider, feedbackLabel, "Older Layers",
-                     "How much of earlier layers each overdub pass keeps (lower values fade them out)");
+                     "How much of the earlier layers each overdub keeps. Lower values fade them out");
         levelBinding = std::make_unique<InternalSliderBinding> (looper.getLevelParameter(), levelSlider);
         feedbackBinding = std::make_unique<InternalSliderBinding> (looper.getFeedbackParameter(), feedbackSlider);
 
         setUpLabel (startLabel, "Start");
-        startBox.addItemList ({ "Recording at once", "After a bar's count-in", "When you start playing" }, 1);
+        startBox.addItemList ({ "Immediately", "After a 1-Bar Count-in", "When Sound Starts" }, 1);
         startBox.setSelectedItemIndex ((int) looper.getStart(), juce::dontSendNotification);
-        startBox.setTooltip ("How the first recording starts: immediately, after a one-bar count-in, or when sound begins");
+        startBox.setTooltip ("When the first recording starts: immediately, after a one-bar count-in, or when sound comes in");
         startBox.onChange = [this] { looper.setStart ((LooperNode::Start) startBox.getSelectedItemIndex()); update(); };
         addAndMakeVisible (startBox);
 
         syncButton.setButtonText ("Sync to Tempo");
-        syncButton.setTooltip ("Rounds the first loop to whole bars at the preset's tempo");
+        syncButton.setTooltip ("Round the first loop to whole bars at the preset's tempo");
         syncButton.setToggleState (looper.isSyncedToTempo(), juce::dontSendNotification);
         syncButton.onClick = [this] { looper.setSyncedToTempo (syncButton.getToggleState()); };
 
         fadeButton.setButtonText ("Fade Out on Stop");
-        fadeButton.setTooltip ("Fades the loop out over 3 s on Stop (press Stop again to stop at once)");
+        fadeButton.setTooltip ("Fade the loop out over 3 seconds on Stop. Press Stop again to stop at once");
         fadeButton.setToggleState (looper.isFadingOnStop(), juce::dontSendNotification);
         fadeButton.onClick = [this] { looper.setFadingOnStop (fadeButton.getToggleState()); };
 
         reverseButton.setButtonText ("Reverse");
-        reverseButton.setTooltip ("Plays the loop backwards (MIDI-learnable)");
+        reverseButton.setTooltip ("Play the loop in reverse (MIDI-learnable)");
         halfSpeedButton.setButtonText ("Half Speed");
-        halfSpeedButton.setTooltip ("Plays the loop at half speed, an octave down (MIDI-learnable)");
+        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower (MIDI-learnable)");
         reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
         halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
 
@@ -127,7 +127,7 @@ public:
             addAndMakeVisible (b);
 
         saveButton.setButtonText ("Save as File...");
-        saveButton.setTooltip ("Saves the loop as a WAV file (loops aren't saved in presets)");
+        saveButton.setTooltip ("Export the loop as a 24-bit WAV file. Loops aren't saved with presets");
         saveButton.onClick = [this] { save(); };
         addAndMakeVisible (saveButton);
 
@@ -221,7 +221,7 @@ public:
         {
             g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
             g.setFont (juce::FontOptions (13.0f));
-            g.drawText (s == State::waiting ? "Start playing to record" : s == State::countIn ? "Recording after the count-in"
+            g.drawText (s == State::waiting ? "Play to begin recording" : s == State::countIn ? "Recording starts after the count-in"
                                             : "The loop appears here as you record it",
                         wave.toNearestInt(), juce::Justification::centred);
         }
@@ -466,7 +466,7 @@ private:
         switch (looper.getState())
         {
             case State::empty:       return "Ready to record";
-            case State::waiting:     return "Waiting for you to play";
+            case State::waiting:     return "Waiting for sound";
             case State::countIn:     return "Counting in";
             case State::recording:   return "Recording";
             case State::playing:     return looper.isFadingOut() && looper.isFadingOnStop() ? "Fading out" : "Playing";
@@ -488,7 +488,7 @@ private:
 
         if (s == State::empty || s == State::waiting || s == State::countIn)
         {
-            juce::String detail = s == State::empty ? "Press Record, or its footswitch" : "Press Cancel to stop waiting";
+            juce::String detail = s == State::empty ? "Press Record or trigger it via MIDI" : "Press Cancel to stop waiting";
 
             if (looper.isSyncedToTempo() || s == State::countIn)
                 detail << dot << tempo;
@@ -529,16 +529,16 @@ private:
         {
             case State::empty:
                 mainButton.title = "Record";
-                mainButton.hint = start == LooperNode::Start::countIn ? "after a bar's count-in"
-                                : start == LooperNode::Start::onSound ? "when you start playing" : "the first loop";
+                mainButton.hint = start == LooperNode::Start::countIn ? "after a 1-bar count-in"
+                                : start == LooperNode::Start::onSound ? "when sound starts" : "the first loop";
                 mainButton.colour = Curve::Colours::danger;
                 break;
             case State::waiting:
-            case State::countIn:     mainButton.title = "Cancel";  mainButton.hint = "not recording after all"; mainButton.colour = Curve::Colours::control.brighter (0.3f); break;
-            case State::recording:   mainButton.title = "Play";    mainButton.hint = "closes the loop and plays it"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
-            case State::playing:     mainButton.title = "Overdub"; mainButton.hint = "records over the loop"; mainButton.colour = Curve::Colours::warning.darker (0.35f); break;
-            case State::overdubbing: mainButton.title = "Play";    mainButton.hint = "ends the overdub"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
-            case State::stopped:     mainButton.title = "Play";    mainButton.hint = "plays the loop from the start"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
+            case State::countIn:     mainButton.title = "Cancel";  mainButton.hint = "cancel the recording"; mainButton.colour = Curve::Colours::control.brighter (0.3f); break;
+            case State::recording:   mainButton.title = "Play";    mainButton.hint = "close the loop and play"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
+            case State::playing:     mainButton.title = "Overdub"; mainButton.hint = "layer over the loop"; mainButton.colour = Curve::Colours::warning.darker (0.35f); break;
+            case State::overdubbing: mainButton.title = "Play";    mainButton.hint = "finish the overdub"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
+            case State::stopped:     mainButton.title = "Play";    mainButton.hint = "play from the start"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
         }
 
         mainButton.repaint();
@@ -565,7 +565,7 @@ private:
         const auto suggested = CurveFolders::get (CurveFolders::Kind::recordings)
                                  .getChildFile ("Curve Loop " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S") + ".wav");
 
-        chooser = std::make_unique<juce::FileChooser> ("Save the Loop", suggested, "*.wav");
+        chooser = std::make_unique<juce::FileChooser> ("Save Loop", suggested, "*.wav");
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                                 | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safeThis = SafePointer<LooperEditor> (this)] (const juce::FileChooser& fc)
@@ -577,7 +577,7 @@ private:
 
                                   if (! safeThis->looper.saveLoop (file.withFileExtension (".wav")))
                                       juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't Save the Loop",
-                                                                                   "Check that the folder can be written to.");
+                                                                                   "Check that Curve can write to the folder, and that the disk has space.");
                               });
     }
 

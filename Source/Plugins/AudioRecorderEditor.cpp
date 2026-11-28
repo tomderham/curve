@@ -68,7 +68,7 @@ public:
 
         // The form: a label down the left of each row
         for (auto [label, text] : { std::pair { &nameLabel, "Name" }, { &formatLabel, "Format" },
-                                    { &includeLabel, "Include" }, { &autoLabel, "Auto" } })
+                                    { &includeLabel, "Pre-roll" }, { &autoLabel, "Auto" } })
         {
             label->setText (text, juce::dontSendNotification);
             label->setFont (juce::FontOptions (13.0f));
@@ -77,28 +77,25 @@ public:
             addAndMakeVisible (label);
         }
 
-        nameEditor.setTextToShowWhenEmpty ("Curve Recording, then the date and time", Curve::Colours::dimText.withAlpha (0.7f));
+        nameEditor.setTextToShowWhenEmpty ("Curve Recording YYYY-MM-DD HH.MM.SS", Curve::Colours::dimText.withAlpha (0.7f));
         nameEditor.setFont (juce::FontOptions (13.5f));
         nameEditor.setIndents (8, 5);
-        nameEditor.setTooltip ("Name for recordings, numbered when set (e.g. Verse 1, Verse 2...)");
+        nameEditor.setTooltip ("Recordings are named this, numbered: Verse 1, Verse 2... Left empty, they're named Curve Recording and the date and time");
         nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
         nameEditor.onTextChange = [this] { recorder.setFileName (nameEditor.getText()); };
         nameEditor.onReturnKey = [] { juce::Component::unfocusAllComponents(); };
         addAndMakeVisible (nameEditor);
 
         formatBox.addItemList (AudioRecorderNode::getFormatNames(), 1);
-        formatBox.setTooltip ("WAV and AIFF open anywhere. FLAC is lossless and about half the size");
+        formatBox.setTooltip ("Audio file format. WAV and AIFF are uncompressed; FLAC is lossless at about half the size");
         formatBox.onChange = [this]
         {
             recorder.setFormat ((AudioRecorderNode::Format) formatBox.getSelectedItemIndex());
         };
         addAndMakeVisible (formatBox);
 
-        includeBox.addItemList ({ "Only what's played after Record",
-                                  "Also the 10 seconds before Record",
-                                  "Also the 30 seconds before Record",
-                                  "Also the 60 seconds before Record" }, 1);
-        includeBox.setTooltip ("Keeps listening, so a recording can include up to 60 s before you press Record");
+        includeBox.addItemList ({ "Off", "10 Seconds", "30 Seconds", "60 Seconds" }, 1);
+        includeBox.setTooltip ("Keeps the last minute of audio, so a recording can start up to 60 seconds before you press Record");
         includeBox.onChange = [this]
         {
             static const int seconds[] = { 0, 10, 30, 60 };
@@ -108,7 +105,7 @@ public:
 
         autoSwitch.setButtonText ("Start on sound, stop after");
         autoSwitch.setClickingTogglesState (false);
-        autoSwitch.setTooltip ("Starts recording when sound begins (including the seconds kept before it), and stops after a silence (MIDI-learnable)");
+        autoSwitch.setTooltip ("Start recording when sound begins, including any pre-roll, and stop after the chosen length of silence (MIDI-learnable)");
         autoSwitch.onClick = [this]
         {
             auto& p = recorder.getAutoParameter();
@@ -119,7 +116,7 @@ public:
         addAndMakeVisible (autoSwitch);
 
         silenceBox.addItemList ({ "2 s", "5 s", "10 s", "30 s", "60 s" }, 1);
-        silenceBox.setTooltip ("Length of silence that stops the recording");
+        silenceBox.setTooltip ("Length of silence before an automatic recording stops");
         silenceBox.onChange = [this]
         {
             static const int seconds[] = { 2, 5, 10, 30, 60 };
@@ -138,7 +135,7 @@ public:
         addAndMakeVisible (recentHeader);
 
         revealFolder.setButtonText ("Show in Finder");
-        revealFolder.setTooltip ("Shows the last recording, or the recordings folder (set in Preferences > Files), in the Finder");
+        revealFolder.setTooltip ("Show the last recording, or the recordings folder (set in Preferences > Files), in Finder");
         revealFolder.onClick = [this]
         {
             if (lastRow.file.existsAsFile())
@@ -148,7 +145,7 @@ public:
         };
         addAndMakeVisible (revealFolder);
 
-        lastRow.setTooltip ("Double-click to open, drag into another app, or right-click for more");
+        lastRow.setTooltip ("Double-click to open, drag to another app, or right-click for options");
         addAndMakeVisible (lastRow);
 
         refreshOptions();
@@ -312,7 +309,7 @@ private:
     //==============================================================================
     struct RecordButton final : public juce::Button
     {
-        RecordButton() : Button ("Record") { setTooltip ("Starts/stops recording (MIDI-learnable)"); }
+        RecordButton() : Button ("Record") { setTooltip ("Start or stop recording (MIDI-learnable)"); }
         std::function<bool()> isRecording;
         float pulse = 0.0f;
 
@@ -382,7 +379,7 @@ private:
         const bool autoOn = recorder.getAutoParameter().isOn();
 
         const auto error = rec ? juce::String() : recorder.getWriteError();
-        statusLabel.setText (rec ? "Recording" : error.isNotEmpty() ? "Recording stopped" : autoOn ? "Waiting for sound" : "Ready to record",
+        statusLabel.setText (rec ? "Recording" : error.isNotEmpty() ? "Recording failed" : autoOn ? "Waiting for sound" : "Ready to record",
                              juce::dontSendNotification);
         statusLabel.setColour (juce::Label::textColourId, rec || error.isNotEmpty() ? Curve::Colours::danger
                                                           : autoOn ? Curve::Colours::warning : Curve::Colours::text);
@@ -451,7 +448,7 @@ private:
             {
                 g.setFont (juce::FontOptions (13.0f));
                 g.setColour (Curve::Colours::dimText);
-                g.drawText ("None yet", r, juce::Justification::centredLeft);
+                g.drawText ("No recordings yet", r, juce::Justification::centredLeft);
                 return;
             }
 
@@ -542,7 +539,7 @@ private:
             else
             {
                 juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't Rename the Recording",
-                                                             "There may already be a file called that in its folder.");
+                                                             "A file with that name may already be in its folder.");
             }
         }), false);
     }

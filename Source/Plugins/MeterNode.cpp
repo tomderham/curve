@@ -246,7 +246,7 @@ private:
     {
         g.setFont (fontOf (10.5f));
         g.setColour (Palette::dimText);
-        g.drawText ("Stereo correlation", strip.removeFromLeft (98.0f), juce::Justification::centredLeft);
+        g.drawText ("Stereo Correlation", strip.removeFromLeft (98.0f), juce::Justification::centredLeft);
 
         g.setColour (Palette::text);
         g.setFont (fontOf (12.0f, true));
@@ -486,7 +486,7 @@ public:
 
         drawTile (g, tiles.removeFromLeft (tileWidth), "Momentary", readings.hasAudio ? readings.momentary : noReading, Palette::text);
         tiles.removeFromLeft (gap);
-        drawTile (g, tiles.removeFromLeft (tileWidth), "Short-term", readings.hasAudio ? readings.shortTerm : noReading, Palette::text);
+        drawTile (g, tiles.removeFromLeft (tileWidth), "Short-Term", readings.hasAudio ? readings.shortTerm : noReading, Palette::text);
         tiles.removeFromLeft (gap);
         drawTile (g, tiles, "Integrated", readings.integrated, Palette::teal);
 
@@ -887,6 +887,12 @@ public:
         addMode (loudnessButton, MeterNode::Mode::loudness);
         addMode (spectrumButton, MeterNode::Mode::spectrum);
 
+        levelsButton.setTooltip ("RMS, true peak and stereo correlation");
+        vuButton.setTooltip ("VU needle meters");
+        loudnessButton.setTooltip ("Loudness in LUFS (ITU-R BS.1770 / EBU R128)");
+        spectrumButton.setTooltip ("Frequency spectrum");
+        clipButton.setTooltip ("Lights when a sample goes over 0 dBFS. Click to reset");
+
         clipButton.onClick = [this]
         {
             dsp.clearOvers();
@@ -894,11 +900,11 @@ public:
         };
         addAndMakeVisible (clipButton);
 
-        vuReferenceButton.setTooltip ("Sine level that reads 0 VU");
+        vuReferenceButton.setTooltip ("The sine level that reads 0 VU");
         vuReferenceButton.onClick = [this] { showVuReferenceMenu(); };
         addChildComponent (vuReferenceButton);
 
-        splitButton.setTooltip ("Shows left and right channels separately");
+        splitButton.setTooltip ("Show the left and right channels separately");
         splitButton.setClickingTogglesState (true);
         splitButton.setToggleState (meterNode.getSpectrumSplit(), juce::dontSendNotification);
         splitButton.onClick = [this]
@@ -909,7 +915,7 @@ public:
         addChildComponent (splitButton);
         spectrumView.setSplit (meterNode.getSpectrumSplit());
 
-        resetButton.setTooltip ("Restarts loudness measurement");
+        resetButton.setTooltip ("Restart the loudness measurement");
         resetButton.onClick = [this]
         {
             dsp.requestLoudnessReset();
@@ -1175,7 +1181,6 @@ private:
     LoudnessView loudnessView;
     SpectrumView spectrumView { meterNode };
 
-    juce::TooltipWindow tooltipWindow { this };
 
     bool hasAudio = false;
     int framesWithoutAudio = timerHz;

@@ -34,9 +34,10 @@ public:
         ceilingSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         ceilingSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         ceilingSlider.setDoubleClickReturnValue (true, -1.0);
+        ceilingSlider.setTooltip ("Ceiling (double-click for -1 dBFS)");
         addAndMakeVisible (ceilingSlider);
 
-        infoLabel.setText ("Hard clip at ceiling, 0 latency.\nOnly protects when set below 0 dBFS.",
+        infoLabel.setText ("Hard clips at the ceiling, with no latency.\nHas no effect at 0 dBFS.",
                            juce::dontSendNotification);
         infoLabel.setFont (juce::FontOptions (11.0f));
         infoLabel.setJustificationType (juce::Justification::centred);

@@ -352,6 +352,7 @@ public:
         amountSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         amountSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         amountSlider.setDoubleClickReturnValue (true, 100.0);
+        amountSlider.setTooltip ("How much of each channel is blended into the other (double-click for 100%)");
         addAndMakeVisible (amountSlider);
 
         titleLabel.setText ("Crossfeed Amount", juce::dontSendNotification);

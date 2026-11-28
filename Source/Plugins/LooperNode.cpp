@@ -45,7 +45,7 @@ LooperNode::LooperNode()
     addHostedParameter (std::move (levelP));
 
     InternalParameter::Options feedbackOptions;
-    feedbackOptions.valueToText = [] (float v) { return v >= 0.995f ? juce::String ("Kept") : juce::String (juce::roundToInt (v * 100.0f)) + "%"; };
+    feedbackOptions.valueToText = [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; };
     feedbackOptions.textToValue = [] (const juce::String& t) { return t.equalsIgnoreCase ("kept") ? 1.0f : t.getFloatValue() / 100.0f; };
     auto feedbackP = std::make_unique<InternalParameter> ("feedback", "Older Layers", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 1.0f, feedbackOptions);
     feedbackParam = feedbackP.get();
@@ -825,7 +825,7 @@ bool LooperNode::isBusesLayoutSupported (const BusesLayout& layouts) const
 void LooperNode::fillInPluginDescription (juce::PluginDescription& description) const
 {
     description.name = getName();
-    description.descriptiveName = "Loops what comes in, as a looper pedal does";
+    description.descriptiveName = "Records, plays back and overdubs loops";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = getName();

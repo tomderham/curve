@@ -26,7 +26,7 @@ public:
     {
         setSize (260, 200);
 
-        titleLabel.setText (panNode.hasMonoInput() ? "Pan (mono to stereo)" : "Balance (stereo)",
+        titleLabel.setText (panNode.hasMonoInput() ? "Pan (Mono to Stereo)" : "Balance (Stereo)",
                             juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -35,9 +35,10 @@ public:
         panSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         panSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         panSlider.setDoubleClickReturnValue (true, 0.0);
+        panSlider.setTooltip (panNode.hasMonoInput() ? "Pan position (double-click to centre)" : "Balance (double-click to centre)");
         addAndMakeVisible (panSlider);
 
-        lawLabel.setText ("Pan law", juce::dontSendNotification);
+        lawLabel.setText ("Pan Law", juce::dontSendNotification);
         lawLabel.setFont (juce::FontOptions (12.0f));
         lawLabel.setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (lawLabel);
@@ -48,6 +49,7 @@ public:
         lawBox.addItem ("-6 dB", 1 + (int) PanNode::PanLaw::minus6Db);
         lawBox.setSelectedId (1 + (int) panNode.getPanLaw(), juce::dontSendNotification);
         lawBox.setEnabled (panNode.hasMonoInput());
+        lawBox.setTooltip ("The level of a mono input panned to the centre");
         lawBox.addListener (this);
         addAndMakeVisible (lawBox);
     }

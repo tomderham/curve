@@ -1327,3 +1327,19 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginWindow)
 };
+
+//==============================================================================
+/** Tooltips for the controls in plug-in windows, beside the pointer. The editor shows its own in
+    its bottom bar, which isn't there when it's hidden, e.g. on a stage layout, so only for a
+    component in a plug-in window: Curve's own plug-ins' controls, and generic editors'. */
+class PluginWindowTooltips final : public TooltipWindow
+{
+public:
+    PluginWindowTooltips() : TooltipWindow (nullptr, 700) {}
+
+    String getTipFor (Component& c) override
+    {
+        return c.findParentComponentOfClass<PluginWindow>() != nullptr ? TooltipWindow::getTipFor (c) : String();
+    }
+};
+

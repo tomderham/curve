@@ -48,6 +48,7 @@ public:
         delaySlider.valueFromTextFunction = [this] (const juce::String& text) { return parseDelay (text); };
         delaySlider.setValue (delayNode.getDelaySamples(), juce::dontSendNotification);
         delaySlider.setDoubleClickReturnValue (true, 0.0);
+        delaySlider.setTooltip ("Delay, up to 2 seconds (double-click for none)");
         delaySlider.addListener (this);
         addAndMakeVisible (delaySlider);
 
@@ -55,6 +56,7 @@ public:
         unitBox.addItem ("Milliseconds", 1 + (int) DelayNode::DisplayUnit::milliseconds);
         unitBox.addItem ("Centimeters", 1 + (int) DelayNode::DisplayUnit::centimeters);
         unitBox.setSelectedId (1 + (int) delayNode.getDisplayUnit(), juce::dontSendNotification);
+        unitBox.setTooltip ("The unit the delay is shown in");
         unitBox.addListener (this);
         addAndMakeVisible (unitBox);
 
@@ -125,7 +127,7 @@ private:
         switch (delayNode.getDisplayUnit())
         {
             case DelayNode::DisplayUnit::samples:
-                return juce::String (samples) + " samples (" + juce::String (ms, 2) + " ms)";
+                return juce::String (samples) + (samples == 1 ? " sample (" : " samples (") + juce::String (ms, 2) + " ms)";
             case DelayNode::DisplayUnit::centimeters:
                 return juce::String (ms * speedOfSoundMetresPerSecond / 10.0, 1) + " cm (" + juce::String (samples) + " smp)";
             case DelayNode::DisplayUnit::milliseconds:

@@ -330,19 +330,19 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (previousButton, music.getPreviousParameter(), 0, "Previous track");
-        setUp (playButton, music.getPlayPauseParameter(), 1, "Play/pause");
-        setUp (nextButton, music.getNextParameter(), 3, "Next track");
+        setUp (previousButton, music.getPreviousParameter(), 0, "Go to the previous track");
+        setUp (playButton, music.getPlayPauseParameter(), 1, "Play or pause");
+        setUp (nextButton, music.getNextParameter(), 3, "Go to the next track");
         playButton.large = true;
 
-        searchBox.setTextToShowWhenEmpty ("Search the songs in your library", Curve::Colours::dimText);
+        searchBox.setTextToShowWhenEmpty ("Search your Music library", Curve::Colours::dimText);
         searchBox.setFont (juce::FontOptions (13.5f));
         searchBox.setIndents (8, 6);
         searchBox.onReturnKey = [this] { runSearch(); };
         searchBox.onTextChange = [this] { searchPending = juce::Time::getMillisecondCounter(); };
         addAndMakeVisible (searchBox);
 
-        linkBox.setTextToShowWhenEmpty ("Paste a Spotify link, then press Return", Curve::Colours::dimText);
+        linkBox.setTextToShowWhenEmpty ("Paste a Spotify link and press Return", Curve::Colours::dimText);
         linkBox.setFont (juce::FontOptions (13.5f));
         linkBox.setIndents (8, 6);
         linkBox.onReturnKey = [this]
@@ -361,13 +361,13 @@ public:
         }
 
         searchTab.setButtonText ("Library");
-        searchTab.setTooltip ("Search your Apple Music library");
+        searchTab.setTooltip ("Search your Music library");
         playlistsTab.setButtonText ("Playlists");
-        playlistsTab.setTooltip ("Your Apple Music playlists");
+        playlistsTab.setTooltip ("Browse your Music playlists");
 
         // AppleScript reaches only the library, so the catalogue is searched in Music itself
         catalogueButton.setButtonText ("Search Apple Music");
-        catalogueButton.setTooltip ("Searches Apple Music in the Music app, for songs not in your library (add them to your library to play them here)");
+        catalogueButton.setTooltip ("Search the Apple Music catalogue in the Music app, for songs not in your library. Add them to your library to play them here");
         catalogueButton.onClick = [this]
         {
             juce::URL ("music://music.apple.com/search").withParameter ("term", searchBox.getText().trim()).launchInDefaultBrowser();
@@ -475,7 +475,7 @@ public:
         else if (now.app == MusicNode::App::none && info.getHeight() >= 16)
         {
             const auto lines = info.getHeight() >= 32 ? 2 : 1;
-            g.drawFittedText ("Play something in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : "")
+            g.drawFittedText ("Start playback in Music" + juce::String (MusicNode::isSpotifyInstalled() ? " or Spotify" : "")
                                 + " to control it here", info.removeFromTop (juce::jmin (40, info.getHeight())), juce::Justification::topLeft, lines);
         }
         else
@@ -784,14 +784,14 @@ private:
         juce::String text;
 
         if (spotify)
-            text = "Spotify can't be searched from here: copy a song's, album's or playlist's link in Spotify (Share > Copy Link), "
+            text = "Spotify can't be searched from here. Copy a track, album or playlist link in Spotify (Share > Copy Link) "
                    "and paste it above";
         else if (shown.isEmpty() && playlistsTab.getToggleState())
             text = "No playlists of your own in Music";
         else if (shown.isEmpty() && searchBox.getText().trim().isEmpty())
-            text = "Type to search the songs in your library, then double-click one to play it";
+            text = "Search your Music library, then double-click a track to play it";
         else if (shown.isEmpty())
-            text = "No songs in your library match. Search Apple Music to find others";
+            text = "No matching tracks in your library. Use Search Apple Music to find others";
 
         emptyLabel.setText (text, juce::dontSendNotification);
         emptyLabel.setVisible (showsLibrary && text.isNotEmpty());
@@ -1098,10 +1098,15 @@ void MusicNode::getPlaylists (std::function<void (juce::Array<Item>)> onResults)
 tell application "Music"
     set out to ""
     repeat with p in user playlists
-        if special kind of p is none then set out to out & (persistent ID of p) & tab & (name of p) & tab & (count of tracks of p) & " songs" & linefeed
+        if special kind of p is none then set out to out & (persistent ID of p) & tab & (name of p) & tab & (count of tracks of p) & (my songWord (count of tracks of p)) & linefeed
     end repeat
     return out
 end tell
+
+on songWord (n)
+    if n is 1 then return " song"
+    return " songs"
+end songWord
 )";
 
     run (script, [onResults] (const juce::String& output) { onResults (parseItems (output, true)); });
@@ -1153,8 +1158,8 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
     juce::String newProblem;
 
     if ((denied (musicOutput) || denied (spotifyOutput)) && chosen.app == App::none)
-        newProblem = "Curve isn't allowed to control " + juce::String (denied (musicOutput) ? "Music" : "Spotify")
-                   + ". Allow it in System Settings > Privacy & Security > Automation.";
+        newProblem = "Curve doesn't have permission to control " + juce::String (denied (musicOutput) ? "Music" : "Spotify")
+                   + ". Turn it on in System Settings > Privacy & Security > Automation.";
 
     bool newTrack = false;
 
@@ -1280,7 +1285,7 @@ juce::AudioProcessorEditor* MusicNode::createEditor()
 void MusicNode::fillInPluginDescription (juce::PluginDescription& description) const
 {
     description.name = getName();
-    description.descriptiveName = "Controls Music or Spotify: what's playing, play and pause, search";
+    description.descriptiveName = "Controls Music or Spotify apps: playback and search";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = getName();

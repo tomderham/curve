@@ -32,7 +32,7 @@ MetronomeNode::MetronomeNode()
     accentParam = accent.get();
     addHostedParameter (std::move (accent));
 
-    auto clicks = InternalParameter::makeChoice ("clicks", "Clicks", { "While the transport plays", "First bar only (count-in)" }, 0);
+    auto clicks = InternalParameter::makeChoice ("clicks", "Clicks", { "Continuous", "Count-in (First Bar Only)" }, 0);
     clicksParam = clicks.get();
     addHostedParameter (std::move (clicks));
 }
@@ -159,7 +159,7 @@ bool MetronomeNode::isBusesLayoutSupported (const BusesLayout& layouts) const
 void MetronomeNode::describe (juce::PluginDescription& description)
 {
     description.name = "Metronome";
-    description.descriptiveName = "Clicks on each beat while the transport plays";
+    description.descriptiveName = "Generates a tempo-synced click";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = "Metronome";

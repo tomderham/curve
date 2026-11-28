@@ -56,7 +56,7 @@ public:
         addAndMakeVisible (host);
 
         openButton.setButtonText ("Open...");
-        openButton.setTooltip ("Opens a PDF or image (score, chart or lyrics)");
+        openButton.setTooltip ("Open a PDF or image, such as a score, chart or lyrics");
         openButton.onClick = [this] { chooseFile(); };
 
         // As parameters, with a gesture, so MIDI Learn picks them up when they're clicked
@@ -68,14 +68,15 @@ public:
         };
 
         previousButton.setButtonText (juce::String::fromUTF8 ("\xe2\x97\x80")); // ◀
-        previousButton.setTooltip ("Previous page (MIDI-learnable)");
+        previousButton.setTooltip ("Go to the previous page (MIDI-learnable)");
         previousButton.onClick = [this, pressButton] { pressButton (node.getPreviousPageParameter()); };
 
         nextButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6")); // ▶
-        nextButton.setTooltip ("Next page (MIDI-learnable)");
+        nextButton.setTooltip ("Go to the next page (MIDI-learnable)");
         nextButton.onClick = [this, pressButton] { pressButton (node.getNextPageParameter()); };
 
         twoUpButton.setButtonText ("Two Pages");
+        twoUpButton.setTooltip ("Show two pages side by side");
         twoUpButton.setClickingTogglesState (true);
         twoUpButton.setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
         twoUpButton.onClick = [this] { node.setTwoUp (twoUpButton.getToggleState()); };
@@ -134,9 +135,9 @@ public:
         if (! isLoaded)
         {
             const auto& f = node.getFile();
-            const auto message = f == juce::File()  ? juce::String ("Open a PDF or an image of a score, or drop one here")
-                               : ! f.existsAsFile() ? "Can't find " + f.getFullPathName()
-                                                    : "Can't read " + f.getFileName() + " as a PDF or an image";
+            const auto message = f == juce::File()  ? juce::String ("Open a PDF or image, or drag one here")
+                               : ! f.existsAsFile() ? "File not found: " + f.getFullPathName()
+                                                    : "Can't open " + f.getFileName() + " as a PDF or image";
 
             g.setColour (Curve::Colours::dimText);
             g.setFont (juce::FontOptions (14.0f));
@@ -206,7 +207,7 @@ private:
         const auto start = node.getFile().getParentDirectory().isDirectory() ? node.getFile().getParentDirectory()
                                                                              : CurveFolders::get (CurveFolders::Kind::scores);
 
-        chooser = std::make_unique<juce::FileChooser> ("Open a Score", start,
+        chooser = std::make_unique<juce::FileChooser> ("Open Score", start,
                                                        "*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.gif;*.heic");
 
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -412,7 +413,7 @@ void ScoreViewerNode::setStateInformation (const void* data, int sizeInBytes)
 void ScoreViewerNode::fillInPluginDescription (juce::PluginDescription& description) const
 {
     description.name = getName();
-    description.descriptiveName = "Shows a score, chart or lyrics, with pages turned by MIDI or a page turner";
+    description.descriptiveName = "Shows a PDF or image, such as a score, chart or lyrics, with pages turned by MIDI or a page turner";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = getName();

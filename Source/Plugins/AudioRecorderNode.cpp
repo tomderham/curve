@@ -255,7 +255,7 @@ void AudioRecorderNode::startRecording()
     if (outStream == nullptr)
     {
         writeError = "Couldn't create " + lastRecordedFile.getFileName() + " in " + lastRecordedFile.getParentDirectory().getFullPathName()
-                   + ". Is the folder there, and can Curve write to it?";
+                   + ". Check that the folder exists and Curve can write to it.";
         autoStartFailed = true;
         return;
     }
@@ -361,7 +361,7 @@ void AudioRecorderNode::timerCallback()
     if (writeFailed.exchange (false) && isRecording())
     {
         stopRecording();
-        writeError = "Couldn't write to " + lastRecordedFile.getFileName() + ". Is the disk full, or gone?";
+        writeError = "Couldn't write to " + lastRecordedFile.getFileName() + ". The disk may be full or disconnected.";
         startedByAuto = false;
 
         // Auto doesn't start another at once, onto the same disk, which would hide the error

@@ -202,13 +202,13 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "MIDI Input: MIDI inputs enabled in Audio Settings";
 
     if (name == "Interface Loopback (In)")
-        return "Interface Loopback (In): Audio that macOS and other apps send to the output interface";
+        return "Interface Loopback (In): Captures the audio that macOS and other apps send to the output interface";
 
     if (name == "Headphone Speaker Emulation")
         return "Headphone Speaker Emulation: Simulates studio monitor speakers (including crossfeed) on headphones";
 
     if (name == "Headphone Crossfeed")
-        return "Headphone Crossfeed: Blends some of each channel into the other, for more natural stereo on headphones (adjustable amount)";
+        return "Headphone Crossfeed: Blends the left and right channels, for more natural stereo on headphones";
 
     if (name == "Gain")
         return "Gain: Volume trim (-96 dB to +24 dB) and mute";
@@ -217,46 +217,46 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Invert Phase: Inverts the polarity of each channel";
 
     if (name == "Clipper")
-        return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS) as a safety guard";
+        return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS), with no latency";
 
     if (name == "Meter")
-        return "Meter: Shows levels, VU, loudness or the frequency-domain spectrum";
+        return "Meter: Shows RMS and true peak levels, VU, LUFS loudness or the frequency spectrum";
 
     if (name == "Pan")
         return "Pan: Positions a mono input in stereo (selectable pan law), or balances a stereo input";
 
     if (name == "Stereo Utility")
-        return "Stereo Utility: Swap L/R, mono, left or right only, and stereo width (0-200%)";
+        return "Stereo Utility: Swaps L/R, mixes to mono, keeps the left or right only, and sets stereo width (0-200%)";
 
     if (name == "Mid/Side Encoder")
-        return "Mid/Side Encoder: Converts L/R to Mid (pin 1) and Side (pin 2), to process them separately (pair with a decoder)";
+        return "Mid/Side Encoder: Encodes L/R into Mid (pin 1) and Side (pin 2), to process them separately (pair it with a decoder)";
 
     if (name == "Mid/Side Decoder")
-        return "Mid/Side Decoder: Converts Mid (pin 1) and Side (pin 2) back to L/R";
+        return "Mid/Side Decoder: Decodes Mid (pin 1) and Side (pin 2) back to L/R";
 
     if (name == "Delay")
-        return "Delay: Delays each channel by whole samples (up to 2 s), for time alignment";
+        return "Delay: Delays each channel by whole samples, up to 2 seconds";
 
     if (name == "Audio Recorder")
-        return "Audio Recorder: Records to WAV, AIFF or FLAC (folder set in Preferences > Files)";
+        return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
 
     if (name == "Looper")
-        return "Looper: Records, plays back and overdubs loops; MIDI-controllable";
+        return "Looper: Records, plays back and overdubs loops (MIDI-learnable)";
 
     if (name == "Player")
-        return "Player: Plays a playlist of audio files (e.g. backing tracks)";
+        return "Player: Plays audio files from a playlist (MIDI-learnable)";
 
     if (name == "Metronome")
-        return "Metronome: Clicks on each beat while the transport plays (connect it to the outputs to hear it)";
+        return "Metronome: A tempo-synced click (connect it to Audio Output to hear it)";
 
     if (name == "Music Remote")
-        return "Music Remote: UI to find and play songs in Apple Music, or play a Spotify link in the Spotify app";
+        return "Music Remote: Controls the Music or Spotify app: playback and search";
 
     if (name == "Transport")
-        return "Transport: The preset's tempo and transport, and Curve's output switches, volume and level, in a window of their own";
+        return "Transport: The preset's tempo and transport, and Curve's output controls, in a window";
 
     if (name == "Score Viewer")
-        return "Score Viewer: UI to display a PDF or image of a score, chart or lyrics, with MIDI-controllable page turns";
+        return "Score Viewer: Shows a PDF or image, such as a score, chart or lyrics, with pages turned by MIDI or a page turner";
 
     return name;
 }

@@ -205,7 +205,7 @@ juce::AudioProcessorEditor* TransportNode::createEditor()
 void TransportNode::fillInPluginDescription (juce::PluginDescription& description) const
 {
     description.name = getName();
-    description.descriptiveName = "The preset's tempo and transport, and Curve's output switches and volume, in a window of their own";
+    description.descriptiveName = "The preset's tempo and transport, and Curve's output controls, in a window";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = getName();

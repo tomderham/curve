@@ -50,19 +50,19 @@ public:
         levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
         levelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 22);
         levelSlider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        levelSlider.setTooltip ("Click volume (MIDI-learnable)");
+        levelSlider.setTooltip ("Click volume");
         levelSlider.setDoubleClickReturnValue (true, 0.0);
         addAndMakeVisible (levelSlider);
         levelBinding = std::make_unique<InternalSliderBinding> (metronome.getLevelParameter(), levelSlider);
 
         setUpLabel (clicksLabel, "Clicks");
-        clicksBox.addItemList ({ "While the transport plays", "First bar only (count-in)" }, 1);
-        clicksBox.setTooltip ("Clicks on every beat while the transport plays, or only for the first bar after it starts");
+        clicksBox.addItemList ({ "Continuous", "Count-in (First Bar Only)" }, 1);
+        clicksBox.setTooltip ("Click on every beat while the transport plays, or only for the first bar, as a count-in (MIDI-learnable)");
         addAndMakeVisible (clicksBox);
         clicksBinding = std::make_unique<InternalComboBoxBinding> (metronome.getClicksParameter(), clicksBox);
 
-        accentButton.setButtonText ("Accent the First Beat");
-        accentButton.setTooltip ("The first beat of each bar clicks higher (MIDI-learnable)");
+        accentButton.setButtonText ("Accent First Beat");
+        accentButton.setTooltip ("Click higher on the first beat of each bar (MIDI-learnable)");
         addAndMakeVisible (accentButton);
         accentBinding = std::make_unique<InternalButtonBinding> (metronome.getAccentParameter(), accentButton);
 
@@ -151,10 +151,10 @@ private:
     juce::String describeState() const
     {
         if (metronome.getBeat() == 0 && ! metronome.isPastCountIn())
-            return "Clicks when the transport plays";
+            return "Start the transport to hear clicks";
 
         if (metronome.isPastCountIn())
-            return "Count-in done";
+            return "Count-in complete";
 
         return {};
     }
