@@ -97,14 +97,14 @@ private:
             name.setBounds (r);
         }
 
-        void show (const juce::File& f, int slot, bool assigned, const std::map<int, juce::String>& users)
+        void show (const juce::File& f, int slot, bool isAssigned, const std::map<int, juce::String>& programUsers)
         {
             const juce::ScopedValueSetter<bool> svs (updating, true);
             file = f;
             name.setText (f.getFileNameWithoutExtension(), juce::dontSendNotification);
 
             number.clear (juce::dontSendNotification);
-            number.addItem ("Automatic" + (slot >= 0 && ! assigned ? ": " + PresetSlots::describeProgram (slot) : juce::String()), automaticId);
+            number.addItem ("Automatic" + (slot >= 0 && ! isAssigned ? ": " + PresetSlots::describeProgram (slot) : juce::String()), automaticId);
             number.addSeparator();
 
             for (int p = 0; p < PresetSlots::getNumSlots (PresetSlots::Kind::program); ++p)
@@ -112,13 +112,13 @@ private:
                 juce::String text = PresetSlots::describeProgram (p);
 
                 // Whose it is now, as giving it to this one takes it from them
-                if (auto user = users.find (p); user != users.end() && user->second != name.getText())
+                if (auto user = programUsers.find (p); user != programUsers.end() && user->second != name.getText())
                     text << "    " << user->second;
 
                 number.addItem (text, firstId + p);
             }
 
-            number.setSelectedId (assigned ? firstId + slot : automaticId, juce::dontSendNotification);
+            number.setSelectedId (isAssigned ? firstId + slot : automaticId, juce::dontSendNotification);
         }
 
         static constexpr int automaticId = 1, firstId = 2;

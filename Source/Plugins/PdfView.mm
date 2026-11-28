@@ -35,7 +35,7 @@
 {
     const bool horizontal = std::abs ([event scrollingDeltaX]) > std::abs ([event scrollingDeltaY]);
 
-    if (! [event hasPreciseScrollingDeltas] || (! horizontal && swipeDistance == 0))
+    if (! [event hasPreciseScrollingDeltas] || (! horizontal && juce::exactlyEqual (swipeDistance, decltype (swipeDistance) {})))
     {
         [super scrollWheel: event];
         return;
@@ -66,7 +66,7 @@
 // A three-finger swipe, where it's set to swipe between pages
 - (void) swipeWithEvent: (NSEvent*) event
 {
-    if ([event deltaX] != 0 && onSwipe)
+    if (! juce::exactlyEqual ([event deltaX], (CGFloat) 0) && onSwipe)
         onSwipe ([event deltaX] < 0 ? 1 : -1);
 }
 
@@ -75,7 +75,12 @@
 //==============================================================================
 static PDFDocument* createDocument (const juce::File& file)
 {
-    NSURL* url = [NSURL fileURLWithPath: [NSString stringWithUTF8String: file.getFullPathName().toRawUTF8()]];
+    NSString* path = [NSString stringWithUTF8String: file.getFullPathName().toRawUTF8()];
+
+    if (path == nil)
+        return nil;
+
+    NSURL* url = [NSURL fileURLWithPath: path];
 
     if (file.hasFileExtension ("pdf"))
         return [[PDFDocument alloc] initWithURL: url];

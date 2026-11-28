@@ -84,8 +84,10 @@ namespace PanelPlugins
         {
             const auto da = depth.at (a->id), db = depth.at (b->id);
 
-            if (da != db)   return da < db;
-            if (a->y != b->y) return a->y < b->y;
+            if (da != db) return da < db;
+
+            // Positions are doubles: ordered, without asking whether they're exactly equal
+            if (a->y < b->y || b->y < a->y) return a->y < b->y;
             return a->x < b->x;
         });
 

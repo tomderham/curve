@@ -273,8 +273,8 @@ private:
                 return;
 
             auto& dm = safeThis->deviceManager;
-            auto* device = dm.getCurrentAudioDevice();
-            if (device == nullptr || device->getName() != name)
+            auto* openDevice = dm.getCurrentAudioDevice();
+            if (openDevice == nullptr || openDevice->getName() != name)
                 return;
 
             juce::AudioDeviceManager::AudioDeviceSetup setup;

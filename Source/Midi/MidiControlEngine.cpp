@@ -309,7 +309,7 @@ void MidiControlEngine::handleAsyncUpdate()
         {
             if (p.message.isController() && ! MidiMapping::isPress (MidiMapping::getControlValue (p.message)))
                 heldPresetStepControls.erase (std::remove_if (heldPresetStepControls.begin(), heldPresetStepControls.end(),
-                                                              [&p] (const MidiTrigger& t) { return t.matches (p.message); }),
+                                                              [&p] (const MidiTrigger& held) { return held.matches (p.message); }),
                                               heldPresetStepControls.end());
             continue;
         }
