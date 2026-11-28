@@ -492,9 +492,9 @@ public:
     }
 
     // A callback for later that does nothing once the runner's gone, e.g. as the app quits
-    std::function<void()> whileAlive (std::function<void()> f)
+    std::function<void()> whileAlive (std::function<void()> function)
     {
-        return [weak = std::weak_ptr<bool> (alive), f = std::move (f)]
+        return [weak = std::weak_ptr<bool> (alive), f = std::move (function)]
         {
             if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive)
                 f();
