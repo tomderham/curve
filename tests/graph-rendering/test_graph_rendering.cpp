@@ -343,6 +343,7 @@ int main()
     std::printf ("        (the loudest input the node had: %.3f)\n", ampProcessor->loudestInput);
     check ("a node fed from an input that's gone hears silence, not its own output", ampProcessor->loudestInput == 0.0f);
     check ("and what comes out is only what it adds", std::abs (buffer.getSample (0, 10) - 0.25f) < 1.0e-6f);
+    check ("nor does it get back the MIDI it sent on, from a MIDI input with nothing coming in", ! ampProcessor->sawStaleMidi);
 
     graph.releaseResources();
     graph.clear();

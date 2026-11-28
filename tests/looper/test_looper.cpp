@@ -250,6 +250,50 @@ static void testPlayOverdubUndoClear()
     check ("empty, it passes what comes in straight through", std::abs (rig.out[2400] - 0.5f) < 1.0e-6f);
 }
 
+// At half speed each sample of the loop is played twice: overdubbed, what came in over both is
+// added once, so none is lost with nothing kept of what was there, and none is heard again
+static void testHalfSpeedOverdub()
+{
+    Rig rig (120.0);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int) { return 0.2f; });
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+
+    rig.looper.getHalfSpeedParameter().set (1.0f);
+    rig.looper.getFeedbackParameter().set (0.0f);
+
+    // Overdubbed for more than once round, which at half speed is two seconds
+    rig.press (rig.looper.getLoopParameter());
+    rig.out.clear();
+    rig.process (96000 + 9600, [] (int i) { return 0.1f + (i % 2 == 0 ? 0.01f : 0.0f); });
+    const auto heard = rig.out;
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+
+    // What came out while overdubbing, once round: what came in and the loop it was overdubbed onto,
+    // not what had just come in again
+    bool noEcho = true;
+
+    for (size_t i = 4800; i < 90000; ++i)
+        noEcho = noEcho && std::abs (heard[i] - (0.1f + (i % 2 == 0 ? 0.01f : 0.0f)) - 0.2f) < 0.002f;
+
+    rig.out.clear();
+    rig.silence (96000);
+
+    float lowest = 1.0f, highest = 0.0f;
+
+    for (size_t i = 0; i < rig.out.size(); ++i)
+    {
+        lowest = std::min (lowest, rig.out[i]);
+        highest = std::max (highest, rig.out[i]);
+    }
+
+    check ("half speed, overdubbing doesn't play back what just came in", noEcho);
+    check ("half speed, with nothing kept, the overdub replaces the loop, every sample of it",
+           lowest > 0.1f && highest < 0.111f);
+}
+
 static void testState()
 {
     LooperNode a;
@@ -276,6 +320,7 @@ int main()
     testCountIns();
     testSyncedToBars();
     testPlayOverdubUndoClear();
+    testHalfSpeedOverdub();
     testState();
 
     juce::MessageManager::deleteInstance();

@@ -155,6 +155,8 @@ private:
     std::atomic<juce::int64> historyMark { -1 };            // Where the recording starts, once marked
     std::atomic<bool> markRequested { false };
     static constexpr int historyMarginSeconds = 5;           // Room for the writer to copy it
+    std::atomic<bool> writingHistory { false };             // Not added to meanwhile, so it isn't overwritten as it's copied
+    bool historyCutShort = false;                           // By the writer thread
 
     // What the audio thread hears, for Auto and the waveform
     std::atomic<float> peakSinceRead { 0.0f };

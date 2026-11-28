@@ -184,6 +184,12 @@ private:
     double readPosition = 0.0;              // Where it plays, between samples at half speed
     float fadeGain = 1.0f, fadeStep = 0.0f; // Stopping: down to nothing, then it stops
     float fadeInStep = 0.0f;                // Starting: up from nothing, so it doesn't click
+    juce::uint32 waitingSince = 0;          // Message thread: presses waiting for the audio thread since
+
+    // Overdubbing: what came in while it played this sample of that loop, added once it's moved on.
+    // At half speed each sample plays twice, and added on the first, it'd be heard again on the second
+    int dubIndex = -1, dubLoop = 0;
+    float dubSum[2] = {};
     int countInLength = 0, countInDone = 0, countInBeats = 4;
 
     juce::LinearSmoothedValue<float> level { 1.0f };

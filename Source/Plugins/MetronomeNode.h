@@ -87,6 +87,7 @@ private:
     double sampleRate = 48000.0;
     juce::int64 lastBeat = -1;      // The beat last started, counted from the transport's start
     double clickPosition = -1.0;    // Samples into the click sounding, or -1 for none
+    float lastGain = -1.0f;         // The level at the end of the last block, or -1 before the first
     bool clickIsFirstBeat = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MetronomeNode)

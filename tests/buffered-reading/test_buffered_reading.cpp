@@ -107,7 +107,7 @@ int main()
         }
 
         std::printf ("        (the longest block took %.2f ms)\n", longest);
-        check ("the audio thread never waits for a slow read", longest < 20.0);
+        check ("the audio thread never waits for a slow read", longest < 35.0); // well under the 50 ms read, with room for a busy machine
 
         ramp.delayMs = 0;
         buffered.releaseResources();

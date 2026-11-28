@@ -197,7 +197,7 @@ public:
             // Louder is taller, over the top 30 dB: quiet playing still shows, and a few dB below
             // full scale looks it, rather than nearly full as on a meter's 60 dB scale. -6 dB is
             // four fifths of the height, -15 dB half
-            const auto db = juce::Decibels::gainToDecibels (column.level, -waveformRangeDb);
+            const auto db = juce::jmin (0.0f, juce::Decibels::gainToDecibels (column.level, -waveformRangeDb));
             const auto height = juce::jmax (1.0f, (db + waveformRangeDb) / waveformRangeDb * inner.getHeight() * 0.5f);
 
             g.setColour (column.recorded ? Curve::Colours::danger.withAlpha (0.9f) : Curve::Colours::dimText.withAlpha (0.5f));

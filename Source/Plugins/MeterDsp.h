@@ -119,7 +119,7 @@ public:
                 const auto* in = data[ch] + start;
 
                 for (int i = 0; i < length; ++i)
-                    copy[(size_t) i] = std::isfinite (in[i]) ? in[i] : 0.0f;
+                    copy[(size_t) i] = std::isfinite (in[i]) ? std::clamp (in[i], -1.0e6f, 1.0e6f) : 0.0f;
 
                 chunk[ch] = copy.data();
             }
@@ -281,21 +281,17 @@ private:
         vuLevels[(size_t) ch].store (vu2 * 1.5707963f, std::memory_order_relaxed);
 
         const auto truePeak = std::max (peak, measureTruePeak (state, samples, numSamples));
-        auto& storedTruePeak = truePeaks[(size_t) ch];
+        // Raised only if higher, and not lost if a reader takes it meanwhile
+        const auto raise = [] (std::atomic<float>& stored, float value)
+        {
+            auto held = stored.load (std::memory_order_relaxed);
+            while (value > held && ! stored.compare_exchange_weak (held, value, std::memory_order_relaxed)) {}
+        };
 
-        if (truePeak > storedTruePeak.load (std::memory_order_relaxed))
-            storedTruePeak.store (truePeak, std::memory_order_relaxed);
-
-        if (auto& second = secondTruePeaks[(size_t) ch]; truePeak > second.load (std::memory_order_relaxed))
-            second.store (truePeak, std::memory_order_relaxed);
-
-        auto& storedPeak = peaks[(size_t) ch];
-
-        if (peak > storedPeak.load (std::memory_order_relaxed))
-            storedPeak.store (peak, std::memory_order_relaxed);
-
-        if (auto& second = secondPeaks[(size_t) ch]; peak > second.load (std::memory_order_relaxed))
-            second.store (peak, std::memory_order_relaxed);
+        raise (truePeaks[(size_t) ch], truePeak);
+        raise (secondTruePeaks[(size_t) ch], truePeak);
+        raise (peaks[(size_t) ch], peak);
+        raise (secondPeaks[(size_t) ch], peak);
 
         if (peak > 1.0f)
             overFlags[(size_t) ch].store (true, std::memory_order_relaxed);

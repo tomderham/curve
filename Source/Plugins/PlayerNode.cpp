@@ -653,7 +653,15 @@ void PlayerNode::load (int index)
         transport.setSource (readerSource.get(), 32768, &readAhead, rate, 2);
     }
 
+    shownLength.store (transport.getLengthInSeconds());
+    shownPosition.store (0.0);
     sendChangeMessage();
+}
+
+void PlayerNode::setPosition (double seconds)
+{
+    transport.setPosition (seconds);
+    shownPosition.store (transport.getCurrentPosition());
 }
 
 void PlayerNode::selectTrack (int index, bool andPlay)
@@ -673,7 +681,7 @@ void PlayerNode::play()
         return;
 
     if (transport.hasStreamFinished())
-        transport.setPosition (0.0);
+        setPosition (0.0);
 
     playingToEnd = true;
     transport.start();
@@ -690,7 +698,7 @@ void PlayerNode::pause()
 void PlayerNode::stop()
 {
     pause();
-    transport.setPosition (0.0);
+    setPosition (0.0);
 }
 
 void PlayerNode::next()
@@ -711,7 +719,7 @@ void PlayerNode::previous()
     const bool wasPlaying = isPlaying();
 
     if (getPosition() > 3.0)
-        transport.setPosition (0.0);
+        setPosition (0.0);
     else
         selectTrack ((currentIndex + playlist.size() - 1) % playlist.size(), wasPlaying);
 }
@@ -735,7 +743,7 @@ void PlayerNode::changeListenerCallback (juce::ChangeBroadcaster*)
         if (atEnd == AtEnd::next && currentIndex + 1 < playlist.size())
             selectTrack (currentIndex + 1, true);
         else
-            transport.setPosition (0.0);
+            setPosition (0.0);
     }
 
     sendChangeMessage();
@@ -779,6 +787,10 @@ void PlayerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     currentBlockSize = juce::jmax (1, samplesPerBlock);
     playBuffer.setSize (2, currentBlockSize);
+
+    // Twice: the transport prepares its resampler before setting the ratio for the new rate, so a
+    // track at a higher rate than the interface's would otherwise resize it on the audio thread
+    transport.prepareToPlay (currentBlockSize, currentSampleRate);
     transport.prepareToPlay (currentBlockSize, currentSampleRate);
     level.reset (currentSampleRate, 0.05);
     level.setCurrentAndTargetValue (levelParam->get());
@@ -829,6 +841,9 @@ void PlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 
         done += chunk;
     }
+
+    // For the editor, which reads it rather than the transport (see getPosition())
+    shownPosition.store (transport.getCurrentPosition(), std::memory_order_relaxed);
 }
 
 void PlayerNode::getStateInformation (juce::MemoryBlock& destData)

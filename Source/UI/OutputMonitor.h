@@ -54,6 +54,17 @@ namespace OutputMonitor
             if (gain == 1.0f && toGain == 1.0f && monoAmount == 0.0f && toMono == 0.0f)
                 return;
 
+            // Muted: cleared, as multiplying by nothing would leave a sample that isn't a number
+            if (gain == 0.0f && toGain == 0.0f)
+            {
+                for (int ch = 0; ch < numChannels; ++ch)
+                    if (channels[ch] != nullptr)
+                        std::fill (channels[ch], channels[ch] + numSamples, 0.0f);
+
+                monoAmount = toMono;
+                return;
+            }
+
             for (int i = 0; i < numSamples; ++i)
             {
                 gain = moveTowards (gain, toGain);

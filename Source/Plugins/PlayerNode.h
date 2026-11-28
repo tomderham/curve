@@ -58,9 +58,11 @@ public:
     void next();
     void previous();
 
-    double getPosition() const                                      { return transport.getCurrentPosition(); }
-    double getLength() const                                        { return transport.getLengthInSeconds(); }
-    void setPosition (double seconds)                               { transport.setPosition (seconds); }
+    // As last played, and as loaded: asking the transport takes its lock, which the audio thread
+    // would then wait for, many times a second as the editor's drawn
+    double getPosition() const                                      { return shownPosition.load(); }
+    double getLength() const                                        { return shownLength.load(); }
+    void setPosition (double seconds);
 
     AtEnd getAtEnd() const noexcept                                 { return atEnd; }
     void setAtEnd (AtEnd);
@@ -117,6 +119,7 @@ private:
     int currentIndex = 0;
     AtEnd atEnd = AtEnd::stop;
     bool playingToEnd = false; // Playing, rather than stopped, paused or newly loaded: it goes on when the track ends
+    std::atomic<double> shownPosition { 0.0 }, shownLength { 0.0 };
 
     InternalParameter* playParam = nullptr;
     InternalParameter* stopParam = nullptr;

@@ -20,7 +20,7 @@ for script in "$here"/*/run.sh; do
         echo "passed  $suite: $(tail -1 "$log")"
     else
         echo "FAILED  $suite"
-        sed 's/^/    /' "$log" | grep -v "^      ok  " | tail -40
+        sed 's/^/    /' "$log" | grep -v "^ *ok  " | tail -40
         failed="$failed $suite"
     fi
 

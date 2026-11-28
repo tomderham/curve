@@ -87,6 +87,11 @@ private:
     std::atomic<int> lastTapChunk { 0 }; // frames in the tap's latest delivery (LoopbackFifo)
     LoopbackFifo::Crossfade dropCrossfade; // audio thread, or under the callback lock
 
+    // What a drop skipped, copied as it's dropped: once it's taken from the FIFO the tap can write
+    // over it, while the crossfade still reads it. 2 ms at up to 384 kHz
+    static constexpr int maxDropFade = 1024;
+    juce::AudioBuffer<float> dropFadeBuffer { maxTapChannels, maxDropFade };
+
     // The volume keys' gain, when they control the loopback volume (OutputVolume::blockLoopbackGain)
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
     std::uint32_t seenTargetSwitches = 0; // audio thread only

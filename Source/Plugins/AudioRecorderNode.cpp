@@ -125,11 +125,12 @@ void AudioRecorderNode::allocateHistory()
 void AudioRecorderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     juce::ignoreUnused (samplesPerBlock);
-    const auto rateChanged = sampleRate > 0.0 && ! juce::approximatelyEqual (sampleRate, currentSampleRate);
-    currentSampleRate = sampleRate > 0.0 ? sampleRate : 96000.0;
-
+    // Stopped first, as the writer thread reads the rate
     if (isRecording())
         stopRecording();
+
+    const auto rateChanged = sampleRate > 0.0 && ! juce::approximatelyEqual (sampleRate, currentSampleRate);
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 96000.0;
 
     allocateFifo();
 
@@ -175,8 +176,9 @@ void AudioRecorderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     if (markRequested.exchange (false, std::memory_order_acq_rel))
         historyMark.store (historyWritten.load (std::memory_order_relaxed), std::memory_order_release);
 
-    // What it hears, round and round
-    if (const auto size = historyBuffer.getNumSamples(); size > 0)
+    // What it hears, round and round. Not while what's kept is copied into a recording that's
+    // starting, as a slow disk could otherwise be overtaken, and it isn't needed until that stops
+    if (const auto size = historyBuffer.getNumSamples(); size > 0 && ! writingHistory.load (std::memory_order_acquire))
     {
         const auto written = historyWritten.load (std::memory_order_relaxed);
         auto pos = (int) (written % size);
@@ -335,9 +337,15 @@ void AudioRecorderNode::stopRecording()
     if (! isRecordingFlag.load (std::memory_order_acquire))
         return;
 
-    isRecordingFlag.store (false, std::memory_order_release);
-    markRequested.store (false, std::memory_order_release);
-    stopThread (4000);
+    // Under the audio thread's lock, so a block that's adding to the FIFO finishes first, and none
+    // does while it's drained, or reset by the next recording
+    {
+        const juce::ScopedLock sl (getCallbackLock());
+        isRecordingFlag.store (false, std::memory_order_release);
+        markRequested.store (false, std::memory_order_release);
+    }
+
+    stopThread (6000);
 
     {
         const juce::ScopedLock sl (writerLock);
@@ -355,6 +363,10 @@ void AudioRecorderNode::timerCallback()
         stopRecording();
         writeError = "Couldn't write to " + lastRecordedFile.getFileName() + ". Is the disk full, or gone?";
         startedByAuto = false;
+
+        // Auto doesn't start another at once, onto the same disk, which would hide the error
+        autoStartFailed = true;
+        heardSound.store (false);
     }
 
     // Without audio running, nothing marks where the recording starts: soon, it starts anyway, without
@@ -390,6 +402,8 @@ void AudioRecorderNode::timerCallback()
 // What was kept from before the recording started, from the mark back
 void AudioRecorderNode::writeHistory()
 {
+    historyCutShort = false;
+
     const auto mark = historyMark.load (std::memory_order_acquire);
     const auto size = (juce::int64) historyBuffer.getNumSamples();
 
@@ -409,9 +423,26 @@ void AudioRecorderNode::writeHistory()
     if (writer == nullptr)
         return;
 
-    // In chunks, so it stops soon if the recording does, and a minute of FLAC doesn't hold it for long
-    while (length > 0 && ! threadShouldExit())
+    writingHistory.store (true, std::memory_order_release);
+    historyCutShort = true; // Until it's all written
+    struct Resume { std::atomic<bool>& flag; ~Resume() { flag.store (false, std::memory_order_release); } } resume { writingHistory };
+
+    // In chunks. Finished if the recording stops meanwhile, for a couple of seconds more, so what
+    // follows doesn't start partway through it
+    juce::uint32 stopAsked = 0;
+
+    while (length > 0)
     {
+        if (threadShouldExit())
+        {
+            const auto now = juce::Time::getMillisecondCounter();
+
+            if (stopAsked == 0)
+                stopAsked = now;
+            else if (now - stopAsked > 2000)
+                return;
+        }
+
         const auto pos = (int) (from % size);
         const auto chunk = (int) juce::jmin (length, size - pos, (juce::int64) 8192);
 
@@ -425,6 +456,8 @@ void AudioRecorderNode::writeHistory()
         length -= chunk;
         samplesRecorded.fetch_add (chunk, std::memory_order_relaxed);
     }
+
+    historyCutShort = false;
 }
 
 void AudioRecorderNode::writeFromFifo (int numSamples)
@@ -464,8 +497,8 @@ void AudioRecorderNode::run()
             wait (5);
     }
 
-    // What's left as it stops
-    if (const auto remaining = fifo.getNumReady(); remaining > 0)
+    // What's left as it stops, unless what was kept was cut short, which it would follow on from
+    if (const auto remaining = fifo.getNumReady(); remaining > 0 && ! historyCutShort)
         writeFromFifo (remaining);
 }
 

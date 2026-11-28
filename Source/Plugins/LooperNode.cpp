@@ -90,8 +90,10 @@ void LooperNode::prepareToPlay (double sampleRate, int)
         hasUndo = undone = false;
         readPosition = 0.0;
         fadeGain = 1.0f;
-        fadeStep = 0.0f;
+        fadeStep = fadeInStep = 0.0f;
         fadingOut = false;
+        dubIndex = -1;
+        pendingRequest.store (none);
     }
 
     level.reset (rate, 0.05);
@@ -183,19 +185,27 @@ void LooperNode::takePresses()
         else
         {
             stopTimer();
+            waitingSince = 0;
             return;
         }
     }
 
     // Waiting for the audio thread to take the last: tried again in a moment, unless there's
-    // nothing more to take, e.g. with the audio stopped, when it would try for ever
+    // nothing more to take. Less often after a while, e.g. with the audio stopped, when it could
+    // be a long wait
     if (pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0)
     {
         stopTimer();
+        waitingSince = 0;
         return;
     }
 
-    startTimer (5);
+    const auto now = juce::Time::getMillisecondCounter();
+
+    if (waitingSince == 0)
+        waitingSince = now;
+
+    startTimer (now - waitingSince > 1000 ? 250 : 5);
 }
 
 //==============================================================================
@@ -330,8 +340,10 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
         case overdub:
             if (s == State::playing)
             {
-                // Overdubbing as it fades out brings it back
-                fadeGain = 1.0f;
+                // Overdubbing as it fades out brings it back, up from where it had got to
+                if (fadeStep > 0.0f)
+                    fadeInStep = 1.0f / (float) juce::jmax (1.0, currentSampleRate * 0.005);
+
                 fadeStep = 0.0f;
                 fadingOut = false;
                 hasUndo = true;     // The copy from before it, made as it was asked for
@@ -392,6 +404,7 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
             break;
 
         case undo:
+            dubIndex = -1; // Not added to the loop it goes back from, or to
             if (s == State::overdubbing)
             {
                 state = (int) State::playing;
@@ -407,6 +420,7 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
             break;
 
         case clear:
+            dubIndex = -1;
             state = (int) State::empty;
             loopLength = recordedLength = position = targetLength = layers = bars = countInBeat = 0;
             hasUndo = undone = false;
@@ -464,8 +478,8 @@ int LooperNode::recordInto (juce::AudioBuffer<float>& buffer, int start, int num
         // As long as it can be: closed there
         loopLength = maxLength;
         smoothSeam (maxLength);
-        position = 0;
-        readPosition = 0.0;
+        readPosition = reverseParam->isOn() ? (double) (maxLength - 1) : 0.0;
+        position = (int) readPosition;
         layers = 1;
         bars = 0;
         state = (int) State::playing;
@@ -478,7 +492,8 @@ int LooperNode::recordInto (juce::AudioBuffer<float>& buffer, int start, int num
 // it faded out and stopped
 int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
 {
-    auto& loop = loops[active.load (std::memory_order_relaxed)];
+    const auto activeLoop = active.load (std::memory_order_relaxed);
+    auto& loop = loops[activeLoop];
     const auto length = loopLength.load();
 
     if (length <= 0)
@@ -488,8 +503,30 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
     const auto rate = (halfSpeedParam->isOn() ? 0.5 : 1.0) * (reverseParam->isOn() ? -1.0 : 1.0);
     const auto speed = (float) std::abs (rate);
 
-    // What's there is kept this much each time round; at half speed, it's passed twice
-    const auto keep = dubbing ? std::pow (feedbackParam->get(), speed) : 1.0f;
+    // What's there is kept this much each time round, as what came in over a sample is added
+    const auto keep = feedbackParam->get();
+
+    const auto addDub = [this, keep]
+    {
+        if (dubIndex >= 0)
+        {
+            auto& dubbed = loops[dubLoop];
+
+            if (dubIndex < dubbed.getNumSamples())
+                for (int ch = 0; ch < juce::jmin (2, dubbed.getNumChannels()); ++ch)
+                {
+                    auto& sample = dubbed.getWritePointer (ch)[dubIndex];
+                    sample = sample * keep + dubSum[ch];
+                }
+        }
+
+        dubIndex = -1;
+        dubSum[0] = dubSum[1] = 0.0f;
+    };
+
+    // Overdubbing's ended: what came in last is added
+    if (! dubbing)
+        addDub();
 
     const auto numOut = juce::jmin (2, buffer.getNumChannels());
 
@@ -503,6 +540,14 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
         const auto index = juce::jlimit (0, length - 1, (int) readPosition);
         const auto next = index + 1 < length ? index + 1 : 0;
         const auto frac = (float) (readPosition - (double) index);
+
+        // On to another sample, overdubbing: what came in over the last is added to it
+        if (dubbing && (index != dubIndex || activeLoop != dubLoop))
+        {
+            addDub();
+            dubIndex = index;
+            dubLoop = activeLoop;
+        }
 
         // What came in, before the loop's added to it
         float in[2] = {};
@@ -521,8 +566,8 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
 
             // Mono in, onto both sides of the loop. At half speed each sample is passed twice, so
             // each pass adds half
-            if (dubbing && ch < numLoop)
-                stored[index] = stored[index] * keep + input * speed;
+            if (dubbing && ch < numLoop && ch < 2)
+                dubSum[ch] += input * speed;
         }
 
         if (fadeInStep > 0.0f)

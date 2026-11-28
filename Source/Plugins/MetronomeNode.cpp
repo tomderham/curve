@@ -78,7 +78,11 @@ void MetronomeNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         pastCountIn.store (false, std::memory_order_relaxed);
     }
 
+    // From the last block's level to this one's across it, so a change mid-click doesn't step
     const auto gain = juce::Decibels::decibelsToGain (levelParam->get());
+    const auto fromGain = lastGain < 0.0f ? gain : lastGain;
+    const auto gainStep = (gain - fromGain) / (float) juce::jmax (1, buffer.getNumSamples());
+    lastGain = gain;
     const bool accent = accentParam->isOn();
     const bool firstBarOnly = clicksParam->getIndex() == (int) Clicks::firstBar;
     const auto beatLength = 4.0 / sig.denominator;               // In quarter notes, as ppq is
@@ -95,7 +99,8 @@ void MetronomeNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
             if (thisBeat != lastBeat)
             {
                 lastBeat = thisBeat;
-                const auto inBar = (int) (thisBeat % sig.numerator);
+                // Before the start, as a pre-roll can be, counted back from the bar that starts there
+                const auto inBar = (int) (((thisBeat % sig.numerator) + sig.numerator) % sig.numerator);
                 const bool sounds = ! firstBarOnly || thisBeat < sig.numerator;
 
                 if (sounds)
@@ -112,7 +117,7 @@ void MetronomeNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         if (clickPosition < 0.0)
             continue;
 
-        const auto sample = Curve::Click::sample (clickPosition, sampleRate, clickIsFirstBeat) * gain;
+        const auto sample = Curve::Click::sample (clickPosition, sampleRate, clickIsFirstBeat) * (fromGain + gainStep * (float) i);
 
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             buffer.getWritePointer (ch)[i] = sample;

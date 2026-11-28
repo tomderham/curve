@@ -1197,9 +1197,10 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
     if (! isActiveInGraph.load (std::memory_order_acquire))
         return;
 
+    // The tap made for this rate and device first, so one left from before can't push its audio
     auto& session = getSharedTapSession();
-    session.addListener (this);
     session.ensureInitialized (targetOutputDeviceName, sampleRate, samplesPerBlock);
+    session.addListener (this);
     session.updateMuteBehavior (true);
     isCapturing.store (true, std::memory_order_release);
 }
@@ -1451,11 +1452,27 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
         session.fifoTroubleEvents.fetch_add (1, std::memory_order_relaxed);
         int start1, size1, start2, size2;
         fifo.prepareToRead (plan.drop, start1, size1, start2, size2);
-        fifo.finishedRead (size1 + size2);
 
-        // While playing, blend over the jump instead of cutting (a new drop mid-fade restarts it)
+        // While playing, blend over the jump instead of cutting (a new drop mid-fade restarts it),
+        // from a copy of what it skips, taken before the tap can write over it
         if (wasPrimed)
-            dropCrossfade.start (start1, (int) std::ceil (sr * 0.002));
+        {
+            const int fadeLength = juce::jmin (maxDropFade, (int) std::ceil (sr * 0.002));
+            const int channels = juce::jmin (buffer.getNumChannels(), ringBuffer.getNumChannels());
+
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                const auto* ring = ringBuffer.getReadPointer (ch);
+                auto* copy = dropFadeBuffer.getWritePointer (ch);
+
+                for (int i = 0; i < fadeLength; ++i)
+                    copy[i] = ring[(start1 + i) % ringBufferCapacity];
+            }
+
+            dropCrossfade.start (0, fadeLength);
+        }
+
+        fifo.finishedRead (size1 + size2);
     }
 
     if (! wasPrimed)
@@ -1493,7 +1510,7 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
             {
                 const int channels = juce::jmin (buffer.getNumChannels(), ringBuffer.getNumChannels());
                 for (int ch = 0; ch < channels; ++ch)
-                    dropCrossfade.apply (buffer.getWritePointer (ch), ringBuffer.getReadPointer (ch), ringBufferCapacity, numSamplesToRead);
+                    dropCrossfade.apply (buffer.getWritePointer (ch), dropFadeBuffer.getReadPointer (ch), maxDropFade, numSamplesToRead);
                 dropCrossfade.advance (numSamplesToRead);
             }
 
