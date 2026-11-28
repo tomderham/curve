@@ -14,6 +14,7 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "MenuBarPanel.h"
 #include "PresetSlots.h"
+#include "DockIconManager.h"
 #include "../Plugins/HostTransport.h"
 
 #import <AppKit/AppKit.h>
@@ -975,7 +976,12 @@ struct MenuBarPanel::Impl : private juce::Timer
             root->onAppearanceChange = [this]
             {
                 if (MenuBarPanel::getBackground() == MenuBarPanel::Background::solid)
-                    callAsyncWhileAlive ([this] { if (isOpen()) rebuild(); });
+                    callAsyncWhileAlive ([this]
+                    {
+                        // Not for the appearance it was just built in, e.g. set as it opened
+                        if (isOpen() && juce::String::fromUTF8 ([[[root effectiveAppearance] name] UTF8String]) != builtAppearance)
+                            rebuild();
+                    });
             };
             [controller setView: root];
 
@@ -1005,6 +1011,11 @@ struct MenuBarPanel::Impl : private juce::Timer
         rebuild();
 
         // Curve has no Dock icon by default, so it's made active for the panel to take keys
+        // While it's open, the Dock icon stays as it is: adding or taking it away hands the focus
+        // to the Dock and back, which would close the panel, e.g. as a plug-in window opens from it
+        DockIconManager::setChangesDeferred (true);
+        statusButtonWindow = [button window];
+
         setPreviousApp ([NSApp isActive] ? nil : [[NSWorkspace sharedWorkspace] frontmostApplication]);
         previousKeyWindow = [NSApp isActive] && [NSApp keyWindow] != nil ? [[NSApp keyWindow] windowNumber] : 0;
         [NSApp activateIgnoringOtherApps: YES];
@@ -1262,6 +1273,8 @@ private:
         });
     }
     juce::uint32 lastCloseTime = 0;
+    NSWindow* statusButtonWindow = nil;        // The menu bar icon's, while the panel's open
+    juce::String builtAppearance;              // The appearance the panel was last built in
     NSRunningApplication* previousApp = nil;   // In front before the panel opened, if another app
     NSInteger previousKeyWindow = 0;           // Curve's window with the keys then, if it was in front
 
@@ -1285,8 +1298,10 @@ private:
 
         localMonitor = [[NSEvent addLocalMonitorForEventsMatchingMask: mask handler: ^NSEvent* (NSEvent* e)
         {
-            // Within the panel, and its own menus, which are windows of their own
-            if ([e window] != [root window] && ! [[e window] isKindOfClass: NSClassFromString (@"NSMenuWindowManagerWindow")]
+            // Within the panel, and its own menus, which are windows of their own. Not its icon,
+            // whose click closes it as Esc does (see toggle()), with the keys handed back
+            if ([e window] != [root window] && [e window] != statusButtonWindow
+                && ! [[e window] isKindOfClass: NSClassFromString (@"NSMenuWindowManagerWindow")]
                 && [[e window] level] < NSPopUpMenuWindowLevel)
                 close();
 
@@ -1323,6 +1338,10 @@ private:
         source.setPluginMetering (false);
         meter = nil;
         lastCloseTime = juce::Time::getMillisecondCounter();
+        statusButtonWindow = nil;
+
+        // Once it's closed: adding or taking away the Dock icon meanwhile would close it
+        callAsyncWhileAlive ([] { DockIconManager::setChangesDeferred (false); });
     }
 
     void timerCallback() override
@@ -1429,6 +1448,7 @@ private:
             return;
 
         const auto state = source.getState();
+        builtAppearance = juce::String::fromUTF8 ([[[root effectiveAppearance] name] UTF8String]);
 
         for (NSView* v in [[[root subviews] copy] autorelease])
             [v removeFromSuperview];
@@ -2394,7 +2414,9 @@ private:
 
         const auto flags = [event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
 
-        if ((flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) != 0)
+        // Shift and Option together aren't a bank
+        if ((flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) != 0
+            || (flags & (NSEventModifierFlagShift | NSEventModifierFlagOption)) == (NSEventModifierFlagShift | NSEventModifierFlagOption))
             return false;
 
         const int bank = (flags & NSEventModifierFlagShift) != 0 ? 2 : (flags & NSEventModifierFlagOption) != 0 ? 1 : 0;
@@ -2403,7 +2425,8 @@ private:
         if (! juce::isPositiveAndBelow (index, presetFiles.size()) || presetFiles[index] == juce::File())
             return false;
 
-        source.loadPreset (presetFiles[index]);
+        // Once the key's been handled: loading a plug-in can run the event loop
+        callAsyncWhileAlive ([this, file = presetFiles[index]] { source.loadPreset (file); });
         return true;
     }
 

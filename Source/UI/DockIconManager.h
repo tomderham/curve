@@ -44,6 +44,10 @@ namespace DockIconManager
         moment later, so switching presets, which closes windows and opens others, leaves it. */
     void setPluginWindowsOpen (bool areOpen);
 
+    /** While set, e.g. while the menu bar panel's open, the icon isn't added or taken away, as that
+        hands the focus to the Dock and back; it is once it's cleared, if it should have been. */
+    void setChangesDeferred (bool shouldDefer);
+
     /** Applies the current setting from user preferences. */
     void applyCurrentSetting();
 

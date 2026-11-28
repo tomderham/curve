@@ -213,7 +213,7 @@ namespace DockIconManager
         }
     }
 
-    static bool editorOpen = false, pluginWindowsOpen = false;
+    static bool editorOpen = false, pluginWindowsOpen = false, changesDeferred = false, changeWaiting = false;
     static unsigned int pluginWindowsGeneration = 0;
 
     Mode getMode()
@@ -278,9 +278,22 @@ namespace DockIconManager
         const auto generation = ++pluginWindowsGeneration;
 
         dispatch_after (dispatch_time (DISPATCH_TIME_NOW, (int64_t) (0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (generation == pluginWindowsGeneration)
+            if (generation != pluginWindowsGeneration)
+                return;
+
+            if (changesDeferred)
+                changeWaiting = true;
+            else
                 setShowInDock (isWanted());
         });
+    }
+
+    void setChangesDeferred (bool shouldDefer)
+    {
+        changesDeferred = shouldDefer;
+
+        if (! shouldDefer && std::exchange (changeWaiting, false))
+            setShowInDock (isWanted());
     }
 
     void applyCurrentSetting()
