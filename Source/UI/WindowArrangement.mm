@@ -413,6 +413,22 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
 
     NSSet* wanted = [NSSet setWithArray: ordered];
 
+    // Another of Curve's windows in front here, e.g. the editor just brought forward, which took
+    // macOS to this Space: the backdrop and its windows go in behind it, not over it
+    NSWindow* front = [NSApp keyWindow] != nil ? [NSApp keyWindow] : [NSApp mainWindow];
+
+    if (front == backdrop || [wanted containsObject: front] || [front parentWindow] == backdrop
+        || ! [front isVisible] || ! [front isOnActiveSpace] || [front level] != NSNormalWindowLevel)
+        front = nil;
+
+    const auto orderIn = [front] (NSWindow* w)
+    {
+        if (front != nil)
+            [w orderWindow: NSWindowBelow relativeTo: [front windowNumber]];
+        else
+            [w orderFrontRegardless];
+    };
+
     for (NSWindow* child in [[[backdrop childWindows] copy] autorelease])
         if (! [wanted containsObject: child])
             [backdrop removeChildWindow: child];
@@ -420,7 +436,7 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
     const bool wasShowing = [backdrop isVisible];
 
     if (! wasShowing)
-        [backdrop orderFrontRegardless];
+        orderIn (backdrop);
 
     // Windows that came to the Space being shown, e.g. as a scene opened more of them there, take
     // the backdrop with them, rather than it taking them back to its own
@@ -435,7 +451,7 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
         {
             const auto behaviour = [backdrop collectionBehavior];
             [backdrop setCollectionBehavior: behaviour | NSWindowCollectionBehaviorCanJoinAllSpaces];
-            [backdrop orderFrontRegardless];
+            orderIn (backdrop);
             [backdrop setCollectionBehavior: behaviour];
         }
     }
@@ -457,7 +473,7 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
     // Attaching puts each in front of the others, so they're put back in the order they were stacked
     if (attached)
         for (NSWindow* w in ordered)
-            [w orderFrontRegardless];
+            orderIn (w);
 }
 
 bool isMouseButtonDown()
