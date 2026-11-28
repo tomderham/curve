@@ -34,7 +34,8 @@ Always enforce sample rate
 Auto-Check for App Updates
 Keep Plug-in Window on Top
 Start on sound, stop after
-Show Whole Plug-in Window
+Remove Plug-in Window Crop
+Change Plug-in Window Crop
 First bar only (count-in)
 While the transport plays
 Hide from Menu Bar Panel
@@ -128,6 +129,8 @@ Show Editor
 Use this EQ
 Volume Keys
 Crop Window
+Change Window Crop
+Remove Window Crop
 Curve Help
 MIDI Input
 MIDI Learn

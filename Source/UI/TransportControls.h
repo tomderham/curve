@@ -86,9 +86,16 @@ public:
         auto r = getLocalBounds();
         const bool fitsVolume = r.getWidth() >= 3 * switchWidth + 8 + volumeWidth && kind != VolumeKeyManager::VolumeControl::none;
 
+        // Taller than the usual row, e.g. in the Transport's own window, larger, as far as there's room
+        const auto scale = jmax (1.0f, (float) getHeight() / 34.0f);
+        const auto room = (getWidth() - (fitsVolume ? 8 + volumeWidth + 70 : 0)) / 3;
+        const auto width = jmax (switchWidth, jmin (roundToInt ((float) switchWidth * scale), room));
+
+        volumeLabel.setFont (FontOptions (11.5f * jmin (scale, 1.6f)));
+
         for (auto* b : { &monoButton, &dimButton, &muteButton })
         {
-            b->setBounds (r.removeFromLeft (switchWidth).reduced (1, 0));
+            b->setBounds (r.removeFromLeft (width).reduced (1, 0));
             b->setVisible (getWidth() >= 3 * switchWidth);
         }
 
@@ -124,7 +131,7 @@ private:
 
             // As Tap's beside them, and Curve's other buttons
             g.setColour (on ? Colours::white : Colours::white.withAlpha (highlighted ? 1.0f : 0.85f));
-            g.setFont (FontOptions (jmin (14.0f, (float) getHeight() * 0.6f)));
+            g.setFont (FontOptions (jmin ((float) getHeight() * 0.6f, jmax (14.0f, (float) getHeight() * 0.36f))));
             g.drawText (getButtonText(), area, Justification::centred);
         }
     };
@@ -244,11 +251,16 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
+
+        // Taller than the usual row, e.g. in the Transport's own window, larger
+        const auto scale = jlimit (1.0f, 2.0f, (float) getHeight() / 34.0f);
+        tempoLabel.setFont (FontOptions (15.0f * jmin (scale, 1.6f)));
+
         playButton.setBounds (r.removeFromLeft (getHeight()));
         r.removeFromLeft (6);
-        tapButton.setBounds (r.removeFromRight (44));
+        tapButton.setBounds (r.removeFromRight (roundToInt (44.0f * scale)));
         r.removeFromRight (6);
-        signatureButton.setBounds (r.removeFromRight (signatureWidth));
+        signatureButton.setBounds (r.removeFromRight (roundToInt ((float) signatureWidth * scale)));
         r.removeFromRight (6);
         tempoLabel.setBounds (r);
     }
@@ -287,7 +299,8 @@ private:
                 g.fillRoundedRectangle (b, 4.0f);
             }
 
-            const auto glyph = b.withSizeKeepingCentre (10.0f, 10.0f);
+            const auto size = jlimit (10.0f, 18.0f, b.getHeight() * 0.3f);
+            const auto glyph = b.withSizeKeepingCentre (size, size);
             const bool playing = isPlaying != nullptr && isPlaying();
 
             if (playing)

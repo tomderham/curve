@@ -136,7 +136,8 @@ public:
         level.setBounds (r.removeFromRight (levelWidth));
         r.removeFromRight (12);
 
-        if (getWidth() >= oneRowWidth)
+        // One row if it's wide enough, unless it's tall enough for two larger ones
+        if (getWidth() >= oneRowWidth && r.getHeight() < 2 * 34 + 6)
         {
             const auto row = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), 34));
 
@@ -147,17 +148,24 @@ public:
             return;
         }
 
-        const auto rowHeight = juce::jmin (34, (r.getHeight() - 6) / 2);
+        // Rows as tall as there's room for, up to a limit, larger as they're taller, and as wide as
+        // the window, centred down it if it's taller still
+        const auto gap = juce::jlimit (6, 14, r.getHeight() / 12);
+        const auto rowHeight = juce::jmin (maxRowHeight, (r.getHeight() - gap) / 2);
+        r = r.withSizeKeepingCentre (r.getWidth(), 2 * rowHeight + gap);
+        level.setBounds (level.getBounds().withY (r.getY()).withHeight (r.getHeight()));
+
         auto top = r.removeFromTop (rowHeight);
-        r.removeFromTop (6);
+        r.removeFromTop (gap);
 
         if (transport != nullptr)
-            transport->setBounds (top.withWidth (juce::jmin (top.getWidth(), transportWidth)));
+            transport->setBounds (top.withWidth (juce::jmin (top.getWidth(), rowHeight > 34 ? top.getWidth() : transportWidth)));
 
         output.setBounds (r.removeFromTop (rowHeight));
     }
 
 private:
+    static constexpr int maxRowHeight = 60;
     static constexpr int padding = 12, transportWidth = 220 + CurveControls::TransportStrip::signatureWidth + 6, levelWidth = 12;
     static constexpr int oneRowWidth = 2 * padding + transportWidth + 16
                                      + 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth + 70

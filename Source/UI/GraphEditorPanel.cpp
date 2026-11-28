@@ -939,13 +939,15 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 });
 
                 // Not while the windows are locked, when their edges can't be dragged
+                // Once it's cropped, named so it's plain the crop can be changed or undone
                 const auto editing = graph.isEditingWindowCrop (pluginID);
-                menu->addItem (editing ? "Done Cropping Plug-in Window" : "Crop Plug-in Window",
+                const auto cropped = graph.isWindowCropped (pluginID);
+                menu->addItem (editing ? "Done Cropping Plug-in Window" : cropped ? "Change Plug-in Window Crop" : "Crop Plug-in Window",
                                editing || ! PluginWindow::arePositionsLocked(), false,
                                [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
 
-                if (graph.isWindowCropped (pluginID))
-                    menu->addItem ("Show Whole Plug-in Window", [this] { graph.removeWindowCrop (pluginID); });
+                if (cropped)
+                    menu->addItem ("Remove Plug-in Window Crop", [this] { graph.removeWindowCrop (pluginID); });
             }
 
             // The plug-ins the menu bar panel lists, to bypass them and open their windows
@@ -2813,7 +2815,7 @@ void GraphDocumentComponent::updateCropStatus()
 
     if (midiEngine == nullptr || ! midiEngine->isLearning())
         showStatusMessage (node != AudioProcessorGraph::NodeID() ? "Cropping " + graph->getNodeDisplayName (node)
-                                                + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in  "
+                                                + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in, or out to show more  "
                                                 + String::fromUTF8 ("\xe2\x80\xa2") + "  Esc to finish"
                                             : String());
 
