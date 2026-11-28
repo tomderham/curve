@@ -26,7 +26,10 @@ if [ "$1" = "--frameworks" ]; then
     exit 0
 fi
 
+# JUCE's commit, and any changes to it not committed yet, so a change being tried is built
 version="$(git -C "$here/../../JUCE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+changes="$(git -C "$here/../../JUCE" diff HEAD -- modules 2>/dev/null | shasum | cut -c1-8)"
+version="$version-$changes"
 cache="${TMPDIR:-/tmp}/curve-test-juce/$version-$(echo "$flags" | shasum | cut -c1-8)"
 mkdir -p "$cache"
 
