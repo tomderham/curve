@@ -21,7 +21,6 @@ Show plug-in windows on all Spaces
 Control Interface Loopback Volume
 Release audio interface when idle
 Unsaved changes to current preset
-Only what's played after Record
 Allow Accessibility Access...
 Control Curve's Output Volume
 Frosted (same as macOS menus)
@@ -36,23 +35,20 @@ Keep Plug-in Window on Top
 Start on sound, stop after
 Remove Plug-in Window Crop
 Change Plug-in Window Crop
-First bar only (count-in)
-While the transport plays
+Count-in (First Bar Only)
 Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
-While a Window Is Open
 Arrange Plug-in Windows
 Interface Loopback (In)
 Previous Preset Control
-After a bar's count-in
+While a Window Is Open
 Import EQ from file...
 Show in Menu Bar Panel
-When you start playing
+After a 1-Bar Count-in
 Clear Preset Controls
 Discard and Start New
 Hide their title bars
-Accent the First Beat
 Scan for New Plug-ins
 Check for Updates...
 Global Menu Shortcut
@@ -74,10 +70,14 @@ Program Numbers...
 Save Plug-in State
 Search Apple Music
 Use Curve's Bypass
+Change Window Crop
+Remove Window Crop
 Audio Settings...
-Recording at once
 Save As Preset...
 Show/Hide Windows
+When Sound Starts
+Accent First Beat
+Count-in complete
 Delete This Node
 Fade Out on Stop
 Mid/Side Decoder
@@ -87,12 +87,14 @@ Panel Background
 Remove from List
 Rename This Node
 Reset to Default
+Recording failed
 Plug-in Manager
 Record Shortcut
 Save as File...
-Then Next Track
 Turn Effects On
 Use legacy menu
+Play Next Track
+Curve Recording
 Audio Recorder
 Audio Settings
 Bypass Effects
@@ -129,8 +131,8 @@ Show Editor
 Use this EQ
 Volume Keys
 Crop Window
-Change Window Crop
-Remove Window Crop
+Immediately
+Stop at End
 Curve Help
 MIDI Input
 MIDI Learn
@@ -139,10 +141,10 @@ Options...
 Quit Curve
 Retry Scan
 Sync Index
+Continuous
 Audio I/O
 Change...
 MIDI Port
-Then Stop
 Transport
 Two Pages
 Metronome
@@ -151,6 +153,7 @@ MIDI I/O
 Settings
 Spectrum
 Turn Off
+Pre-roll
 Clipper
 Disable
 Enabled

@@ -2,6 +2,8 @@
 
 Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below, with the tools first.
 
+Point at a control in one of their windows to see what it does, whether or not the editor is open.
+
 Make the window of the Meter, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
 ## Tools
@@ -68,28 +70,28 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 
 Records whatever you connect to it. Multi-channel. Click the record button to start and stop. The window shows the time and a scrolling waveform while it records.
 
-- **Name:** what recordings are called. With a name, such as Verse, they're numbered Verse 1, Verse 2 and so on. Without one, they're named by date and time.
+- **Name:** what recordings are called. With a name, such as Verse, they're numbered Verse 1, Verse 2 and so on. Without one, they're named Curve Recording and the date and time.
 - **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit or AIFF 24-bit. FLAC is lossless and about half the size of WAV.
-- **Include:** Only what's played after Record, or also the 10, 30 or 60 seconds before Record. Curve then keeps listening, so if you play something you like before pressing Record, the recording still includes it.
-- **Start on sound, stop after:** records by itself, starting when sound begins, including what was kept before it, and stopping after the chosen length of silence, from 2 to 60 seconds.
+- **Pre-roll:** Off, or the 10, 30 or 60 seconds before Record. Curve then keeps the last minute of what it hears, so if you play something you like before pressing Record, the recording still includes it.
+- **Start on sound, stop after:** records by itself, starting when sound begins, including any pre-roll, and stopping after the chosen length of silence, from 2 to 60 seconds.
 
 The last recording is shown at the bottom. Double-click it to open it, drag it into another app, or right-click it to open it, show it in Finder, rename it or move it to the Trash. Click Show in Finder to see it in the recordings folder.
 
-Recordings are saved to your Desktop, or to the folder chosen in Preferences, in the Files tab. If a recording can't be written, for example because the disk is full, it stops and says so. If one can't start, for example because its folder has gone, it says so, and Start on sound waits until you turn it off and on again.
+Recordings are saved to your Desktop, or to the folder chosen in Preferences, in the Files tab. If a recording can't be written, for example because the disk is full, it stops and says Recording failed, with the reason when you point at it. If one can't start, for example because its folder has gone, it says so, and Start on sound waits until you turn it off and on again.
 
 ### Looper
 
 Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitches with [MIDI Learn](midi-control.md) to play it hands-free.
 
 - **The main button** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. It shows what it does next.
-- **Stop** stops the loop, and plays it again when it's stopped. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
-- **Start:** whether the first recording starts at once (Recording at once), after a bar's count-in at the preset's tempo and time signature (After a bar's count-in), or when you start playing (When you start playing).
+- **Stop** stops the loop. Mapped to a controller, it also plays a stopped loop again. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
+- **Start:** whether the first recording starts at once (Immediately), after a one-bar count-in at the preset's tempo and time signature (After a 1-Bar Count-in), or when sound comes in (When Sound Starts).
 - **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo and time signature](editor.md).
 - **Loop Volume:** how loud the loop plays.
-- **Older Layers:** how much of what's already there each overdub keeps. Lower values let older layers fade away.
+- **Older Layers:** how much of what's already there each overdub keeps, from 100% down. Lower values let older layers fade away.
 - **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down.
 - **Fade Out on Stop:** Stop fades the loop out over 3 seconds. Press Stop again to stop at once.
-- **Save as File...:** saves the loop as a WAV file. Loops aren't saved in presets.
+- **Save as File...:** saves the loop as a 24-bit WAV file. Loops aren't saved with presets.
 
 In a smaller window, the Looper keeps the controls you play with, and shows as many of its options as fit, starting with Loop Volume and Start.
 
@@ -97,11 +99,11 @@ A loop can be up to 60 seconds long.
 
 ### Player
 
-Plays backing tracks, or any audio files, from a playlist. It has outputs only, like an instrument, so connect it to the Audio Output node alongside your other audio. Stereo, or mono with both sides of the track mixed.
+Plays audio files from a playlist, such as backing tracks. It has outputs only, like an instrument, so connect it to the Audio Output node alongside your other audio. Stereo, or mono with both sides of the track mixed.
 
 - Click Add..., or drag files onto its window, to add WAV, AIFF, FLAC, MP3, M4A, AAC, CAF or Ogg files. Drag tracks to reorder them.
 - Use the play/pause, stop, previous and next buttons, and click the waveform to move through the track.
-- The menu over the playlist sets what happens when a track ends: Then Stop, Then Next Track, or Repeat Track.
+- The menu over the playlist sets what happens when a track ends: Stop at End, Play Next Track, or Repeat Track.
 
 The playlist and the current track are saved with the preset. Set the Player to Vary by Scene to give each [scene](presets.md) its own. Add... opens your Music folder, or the folder chosen in Preferences, in the Files tab.
 
@@ -112,8 +114,8 @@ Clicks on each beat while the transport plays, at the preset's tempo and in its 
 Its window shows the beats of the bar, with the one it's on lit, and has the [tempo and transport](editor.md), so you can start and stop it there.
 
 - **Volume:** how loud the click is.
-- **Clicks:** on every beat While the transport plays, or for the First bar only (count-in) after the transport starts.
-- **Accent the First Beat:** the first beat of each bar clicks higher. Off, every beat clicks the same.
+- **Clicks:** on every beat while the transport plays (Continuous), or only for the first bar after it starts (Count-in (First Bar Only)). After a count-in, the window says Count-in complete.
+- **Accent First Beat:** the first beat of each bar clicks higher. Off, every beat clicks the same.
 
 The transport starts from the beginning of bar 1, so the first click is the first beat of a bar. In a small window, the Metronome shows only the beats and the transport.
 
