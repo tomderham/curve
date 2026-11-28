@@ -1343,7 +1343,7 @@ private:
         addPresets (state, addFullWidth);
 
         // The preset's tools, with no audio, each a button for its window
-        if (! state.tools.empty())
+        if (getSetting (showToolsSetting, true) && ! state.tools.empty())
         {
             addFullWidth (makeSeparator());
             addFullWidth (makeTools (state));

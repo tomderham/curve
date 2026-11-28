@@ -20,7 +20,7 @@ When the current preset has unsaved changes, the heading says Presets • modifi
 
 ## Tools
 
-If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. See [Curve Plugins](curve-plugins.md).
+If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. To leave one out, right-click its chip in the editor and turn off Show in Menu Bar Panel. To leave out the whole section, turn off Tools in the Menu Bar tab of Preferences. See [Curve Plugins](curve-plugins.md).
 
 ## Plug-ins
 
@@ -58,6 +58,6 @@ Select Settings > Preferences..., then the Menu Bar tab:
 | Item | What it does | Default |
 |---|---|---|
 | Use legacy menu | Clicking the menu bar icon opens Curve's menu instead of the panel. | Off |
-| Menu Bar Panel Shows | Choose which sections to show: Plug-ins, Output controls, Output volume, Output level meter, and Tempo and transport. | All except Tempo and transport |
+| Menu Bar Panel Shows | Choose which sections to show: Tools, Plug-ins, Output controls, Output volume, Output level meter, and Tempo and transport. | All except Tempo and transport |
 | Panel Background | Frosted (same as macOS menus), Liquid Glass, which follows the Liquid Glass setting in System Settings > Appearance, or Solid. | Frosted |
 | Panel Appearance | Follow System, Light or Dark. | Follow System |

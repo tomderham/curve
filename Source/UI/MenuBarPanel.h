@@ -43,6 +43,7 @@ public:
     bool isOpen() const;
 
     // Settings for which sections the panel shows
+    static constexpr const char* showToolsSetting   = "menuBarPanelShowsTools"; // the preset's Transport, Score Viewer and Music Remote
     static constexpr const char* showPluginsSetting = "menuBarPanelShowsPlugins";
     static constexpr const char* showVolumeSetting  = "menuBarPanelShowsVolume";
     static constexpr const char* showMeterSetting   = "menuBarPanelShowsMeter";

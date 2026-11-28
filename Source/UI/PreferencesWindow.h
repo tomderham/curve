@@ -430,6 +430,7 @@ private:
                 b.onClick = [&b, key] { MenuBarPanel::setSetting (key, b.getToggleState()); };
             };
 
+            setUp (showTools,   "Tools",               MenuBarPanel::showToolsSetting);
             setUp (showPlugins, "Plug-ins",            MenuBarPanel::showPluginsSetting);
             setUp (showOutput,  "Output controls",     MenuBarPanel::showOutputSetting);
             setUp (showVolume,  "Output volume",       MenuBarPanel::showVolumeSetting);
@@ -450,7 +451,7 @@ private:
             appearance.setTooltip ("Light or dark, or follows macOS");
             appearance.onChange = [this] { MenuBarPanel::setAppearance ((MenuBarPanel::Appearance) (appearance.getSelectedId() - 1)); };
 
-            for (auto* c : std::initializer_list<juce::Component*> { &useMenu, &showsLabel, &showPlugins, &showOutput, &showVolume, &showMeter,
+            for (auto* c : std::initializer_list<juce::Component*> { &useMenu, &showsLabel, &showTools, &showPlugins, &showOutput, &showVolume, &showMeter,
                                                                     &showTempo, &backgroundLabel, &background, &appearanceLabel, &appearance })
                 addAndMakeVisible (c);
         }
@@ -459,6 +460,7 @@ private:
         {
             const bool usesMenu = MenuBarPanel::getSetting (MenuBarPanel::useMenuSetting, false);
             useMenu.setToggleState (usesMenu, juce::dontSendNotification);
+            showTools.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showToolsSetting, true), juce::dontSendNotification);
             showPlugins.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showPluginsSetting, true), juce::dontSendNotification);
             showOutput.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showOutputSetting, true), juce::dontSendNotification);
             showVolume.setToggleState (MenuBarPanel::getSetting (MenuBarPanel::showVolumeSetting, true), juce::dontSendNotification);
@@ -468,7 +470,7 @@ private:
             appearance.setSelectedId ((int) MenuBarPanel::getAppearance() + 1, juce::dontSendNotification);
 
             // The panel's options, which the legacy menu doesn't have
-            for (auto* c : std::initializer_list<juce::Component*> { &showsLabel, &showPlugins, &showOutput, &showVolume, &showMeter, &showTempo,
+            for (auto* c : std::initializer_list<juce::Component*> { &showsLabel, &showTools, &showPlugins, &showOutput, &showVolume, &showMeter, &showTempo,
                                                                     &backgroundLabel, &background, &appearanceLabel, &appearance })
                 c->setEnabled (! usesMenu);
         }
@@ -482,9 +484,9 @@ private:
 
             auto row = r.removeFromTop (rowHeight);
             showsLabel.setBounds (row.removeFromLeft (labelWidth));
-            showPlugins.setBounds (row);
+            showTools.setBounds (row);
 
-            for (auto* t : { &showOutput, &showVolume, &showMeter, &showTempo })
+            for (auto* t : { &showPlugins, &showOutput, &showVolume, &showMeter, &showTempo })
                 t->setBounds (r.removeFromTop (rowHeight).withTrimmedLeft (labelWidth));
 
             r.removeFromTop (8);
@@ -497,7 +499,7 @@ private:
             appearance.setBounds (row.removeFromLeft (250).reduced (0, 3));
         }
 
-        juce::ToggleButton useMenu, showPlugins, showOutput, showVolume, showMeter, showTempo;
+        juce::ToggleButton useMenu, showTools, showPlugins, showOutput, showVolume, showMeter, showTempo;
         juce::Label showsLabel, backgroundLabel, appearanceLabel;
         juce::ComboBox background, appearance;
     };

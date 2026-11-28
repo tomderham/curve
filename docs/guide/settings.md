@@ -37,7 +37,7 @@ The Preferences window has five tabs. It can stay open while you use Curve.
 | Item | What it does | Default |
 |---|---|---|
 | Use legacy menu | Clicking the menu bar icon opens Curve's menu instead of the panel. | Off |
-| Menu Bar Panel Shows | Which sections the panel shows: Plug-ins, Output controls, Output volume, Output level meter, and Tempo and transport. | All except Tempo and transport |
+| Menu Bar Panel Shows | Which sections the panel shows: Tools, Plug-ins, Output controls, Output volume, Output level meter, and Tempo and transport. | All except Tempo and transport |
 | Panel Background | Frosted (same as macOS menus), Liquid Glass, which follows the Liquid Glass setting in System Settings > Appearance, or Solid. | Frosted |
 | Panel Appearance | Follow System, Light or Dark. | Follow System |
 
