@@ -611,6 +611,9 @@ public:
     // optional Dock icon; clicking it brings the plug-in windows to the front, showing them if
     // they're hidden, and the editor if it's open, or opens the editor if no window is
     DockIconManager::applyCurrentSetting();
+
+    // An alert, such as About Curve, or an Open or Save panel, on the Space being shown
+    WindowArrangement::keepPanelsOnActiveSpace();
     DockIconManager::setReopenCallback(
         [weakWin =
              juce::Component::SafePointer<MainHostWindow>(mainWindow.get())] {

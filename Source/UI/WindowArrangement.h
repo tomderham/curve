@@ -39,6 +39,12 @@ namespace WindowArrangement
         opened with it appear on this one, which is where macOS opens new windows. */
     void moveToActiveSpace (juce::Component&);
 
+    /** From now on, a panel of Curve's that becomes the key window on a Space that isn't shown,
+        e.g. an alert such as About Curve, or an Open or Save panel, comes to the one that is: with
+        Curve assigned to a desktop in the Dock's Options, macOS puts its new windows on that
+        desktop, where one opened from another seems to have gone. Call once. */
+    void keepPanelsOnActiveSpace();
+
     /** Shows the window on every Space, or only on the one it's on. */
     void setOnAllSpaces (juce::Component&, bool shouldBeOnAll);
 

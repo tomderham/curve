@@ -138,6 +138,39 @@ void moveToActiveSpace (juce::Component& component)
     [window setCollectionBehavior: behaviour];
 }
 
+// As moveToActiveSpace(), for any of Curve's windows
+static void moveWindowToActiveSpace (NSWindow* window)
+{
+    if (window == nil || [window isOnActiveSpace] || [window isMiniaturized] || ! [window isVisible])
+        return;
+
+    const auto behaviour = [window collectionBehavior];
+    [window setCollectionBehavior: (behaviour & ~(NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorStationary))
+                                       | NSWindowCollectionBehaviorCanJoinAllSpaces];
+    [window orderFrontRegardless];
+    [window setCollectionBehavior: behaviour];
+}
+
+void keepPanelsOnActiveSpace()
+{
+    static id observer = nil;
+
+    if (observer != nil)
+        return;
+
+    observer = [[[NSNotificationCenter defaultCenter] addObserverForName: NSWindowDidBecomeKeyNotification
+                                                                  object: nil
+                                                                   queue: nil
+                                                              usingBlock: ^(NSNotification* note)
+    {
+        NSWindow* window = [note object];
+
+        // Panels only: alerts, Open and Save. A plug-in window or the editor is where it was put
+        if ([window isKindOfClass: [NSPanel class]] && [window level] < NSPopUpMenuWindowLevel)
+            moveWindowToActiveSpace (window);
+    }] retain];
+}
+
 void setOnAllSpaces (juce::Component& component, bool shouldBeOnAll)
 {
     NSWindow* window = getWindow (component);
