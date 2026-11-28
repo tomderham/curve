@@ -2,3 +2,4 @@ NSMicrophoneUsageDescription = "Curve가 작동하려면 오디오 인터페이�
 NSAudioCaptureUsageDescription = "Curve가 시스템 오디오를 캡처하고 처리하려면 오디오 접근 권한이 필요합니다.";
 NSBluetoothAlwaysUsageDescription = "Curve가 Bluetooth MIDI 기기에 연결하려면 Bluetooth 접근 권한이 필요합니다.";
 NSBluetoothPeripheralUsageDescription = "Curve가 Bluetooth MIDI 기기에 연결하려면 Bluetooth 접근 권한이 필요합니다.";
+NSAppleEventsUsageDescription = "Curve는 Music Remote 플러그인에서 Music과 Spotify를 제어합니다: 재생 중인 항목 확인, 재생 및 일시 정지, 보관함 검색.";

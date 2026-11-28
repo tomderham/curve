@@ -3,3 +3,4 @@ NSMicrophoneUsageDescription = "Curve requires access to your audio interface to
 NSAudioCaptureUsageDescription = "Curve needs audio access to capture and process system audio.";
 NSBluetoothAlwaysUsageDescription = "Curve requires access to Bluetooth to connect to Bluetooth MIDI devices.";
 NSBluetoothPeripheralUsageDescription = "Curve requires access to Bluetooth to connect to Bluetooth MIDI devices.";
+NSAppleEventsUsageDescription = "Curve controls Music and Spotify from its Music Remote plug-in: what is playing, playing and pausing, and searching your library.";

@@ -4,20 +4,22 @@ Un preset stocke un graphe entier : ses plug-ins et leurs réglages, ses connexi
 
 ## Enregistrer un preset
 
-1. Sélectionnez Save As Preset... dans le menu de Curve.
+1. Cliquez sur Save... dans le [panneau de la barre des menus](menu-bar-panel.md), ou sélectionnez Save As Preset... dans le menu de Curve.
 2. Saisissez un nom et cliquez sur Save.
 
-Les modifications ne sont pas enregistrées automatiquement. Utilisez Save As Preset... chaque fois que vous souhaitez les conserver.
+Les modifications ne sont pas enregistrées automatiquement dans le preset. Utilisez Save As Preset... chaque fois que vous souhaitez les conserver. Tant que le preset actuel comporte des modifications non enregistrées, l’en-tête Presets du panneau indique modified.
+
+Par défaut, si vous quittez Curve avec des modifications non enregistrées, il les conserve et les restaure à la prochaine ouverture, sans modifier le fichier du preset. Charger un autre preset les abandonne. Vous pouvez aussi demander à Curve de les sauvegarder toutes les 5 minutes, pour pouvoir les restaurer après une fermeture inattendue. Voir [Référence des réglages](settings.md).
 
 ## Modifier un preset existant
 
-1. Chargez le preset en le sélectionnant dans le menu de Curve.
+1. Chargez le preset en cliquant dessus dans le panneau de la barre des menus.
 2. Effectuez vos modifications.
 3. Sélectionnez Save As Preset..., choisissez le nom existant, puis confirmez que vous souhaitez le remplacer.
 
 ## Changer de preset
 
-Vos presets sont répertoriés dans le menu de Curve, par ordre alphabétique, et le preset actuel est coché. Sélectionnez-en un pour y passer immédiatement. Curve ne demande pas de confirmation : enregistrez les modifications que vous voulez garder avant de changer.
+Vos presets sont listés dans le [panneau de la barre des menus](menu-bar-panel.md), par ordre alphabétique, chaque groupe de scènes étant réuni, et le preset actuel est coché. Cliquez sur l’un d’eux pour y passer immédiatement. Curve ne demande pas de confirmation : enregistrez les modifications que vous voulez garder avant de changer. Ils sont aussi listés dans le menu de Curve.
 
 Vous pouvez aussi changer de preset [au clavier](keyboard-shortcuts.md) ou [depuis un contrôleur MIDI](midi-control.md). Pour charger directement un fichier de preset, faites-le glisser sur la fenêtre de l’éditeur.
 
@@ -31,16 +33,17 @@ Sauf si le graphe ne contient que ces nœuds, Curve demande d’abord confirmati
 
 Si plusieurs presets ont des parties en commun, vous pouvez en faire des scènes. Par exemple, des scènes peuvent partager la même correction d’enceintes mais utiliser des instruments ou des chemins de signal différents, ou utiliser les mêmes instruments avec une correction d’enceintes différente. Les scènes partagent leurs plug-ins et leurs connexions : il suffit de faire une modification une fois pour toutes les mettre à jour. Chaque scène reste dans le menu de Curve comme n’importe quel autre preset, et vous y passez de la même façon.
 
-Les scènes qui partagent entre elles sont marquées de la même couleur dans le menu de Curve et dans la fenêtre Save Preset.
+Les scènes qui partagent entre elles sont marquées de la même couleur dans le panneau de la barre des menus, le menu de Curve et la fenêtre Save Preset.
 
 Passer à une autre scène est rapide : Curve ne recharge pas ses plug-ins, mais règle chacun comme la scène l’a, y compris les réglages partagés modifiés depuis le chargement, de sorte que vous retrouvez la scène telle qu’enregistrée. Si vous avez ajouté ou supprimé des nœuds ou des connexions depuis l’enregistrement, ou si un plug-in manque, la scène est chargée entièrement.
 
 Ce que chaque scène conserve pour elle-même :
 
-- Son tempo. Voir [Tempo et transport](editor.md).
+- Son tempo et sa signature rythmique. Voir [Tempo et transport](editor.md).
 - Si chaque nœud est contourné ou coupé. Un nœud contourné laisse passer son entrée telle quelle. Un nœud coupé ne laisse rien passer : il coupe le chemin sur lequel il se trouve. Voir [Couper le son d’un nœud](editor.md).
 - Les réglages des nœuds réglés sur Vary by Scene. Cliquez sur un nœud avec le bouton droit et sélectionnez Vary by Scene : il affiche un petit badge de cartes empilées.
-- Les fenêtres de plug-ins qui s’ouvrent avec elle (Always Open Plug-in GUI with Preset), et leur position. Un nœud ajouté à une scène ne s’ouvre pas avec les autres.
+- Les fenêtres de plug-ins qui s’ouvrent avec elle (Always Open Plug-in GUI with Preset), leur position et le recadrage de chacune. Un nœud ajouté à une scène ne s’ouvre pas avec les autres. Voir [Fenêtres des plug-ins](editor.md).
+- Si ses fenêtres de plug-ins sont verrouillées.
 
 Tout le reste est partagé : les autres nœuds et leurs réglages, les connexions, le routage des canaux et les assignations MIDI. Si vous modifiez un nœud partagé dans n’importe quelle scène et l’enregistrez, toutes les scènes reçoivent la modification. Un nœud réglé sur Vary by Scene partage toujours ses canaux et ses connexions.
 
@@ -49,7 +52,7 @@ Pour créer une scène :
 1. Chargez le preset dont la nouvelle scène doit partir.
 2. Pour chaque plug-in qui doit être réglé différemment dans la nouvelle scène, cliquez dessus avec le bouton droit et sélectionnez Vary by Scene.
 3. Faites les modifications pour la nouvelle scène. Pour écarter un chemin, coupez le son d’un nœud de ce chemin.
-4. Sélectionnez Save As Preset..., saisissez un nouveau nom, choisissez l’option de scène et cliquez sur Save.
+4. Sélectionnez Save As Preset..., saisissez un nouveau nom, choisissez l’option Scene et cliquez sur Save.
 
 Avant l’enregistrement, la fenêtre Save Preset indique quelles autres scènes l’enregistrement met à jour et nomme les nœuds partagés dont les réglages y changeront. Si une modification ne concerne que cette scène, annulez, cliquez sur le nœud avec le bouton droit, sélectionnez Vary by Scene, puis enregistrez de nouveau. Chaque scène garde alors ses propres réglages pour ce nœud. Elle reste une scène, et les scènes partagent toujours tout le reste.
 
@@ -57,8 +60,12 @@ Pour modifier une scène, chargez-la, faites vos modifications, puis enregistrez
 
 Pour qu’une scène cesse de partager avec les autres, cliquez dessus avec le bouton droit dans la fenêtre Save Preset et sélectionnez Convert to Standalone Preset. Elle conserve ses réglages actuels.
 
+## Touches et numéros de programme
+
+Chaque preset a une touche qui le sélectionne lorsque le panneau ou le menu de Curve est ouvert, et un numéro de programme MIDI. Par défaut, ils suivent l’ordre des presets et changent donc lorsque vous ajoutez ou renommez des presets. Pour fixer la touche d’un preset, cliquez dessus avec le bouton droit dans le panneau de la barre des menus ou dans la fenêtre Save Preset et sélectionnez Key. Pour fixer son numéro de programme, sélectionnez Settings > Preferences..., puis l’onglet MIDI, et cliquez sur Program Numbers.... Voir [Raccourcis clavier](keyboard-shortcuts.md) et [Contrôle MIDI](midi-control.md).
+
 ## Renommer ou supprimer un preset
 
-Dans la fenêtre Save Preset, cliquez avec le bouton droit sur un preset pour le renommer, le placer dans la Corbeille ou l’afficher dans le Finder.
+Dans la fenêtre Save Preset, cliquez avec le bouton droit sur un preset pour le renommer, le placer dans la Corbeille ou l’afficher dans le Finder. La touche et le numéro de programme d’un preset le suivent lorsque vous le renommez.
 
 Les presets sont des fichiers `.filtergraph` situés dans `~/Library/Application Support/Curve/Presets/`, vous pouvez donc aussi les gérer dans le Finder.

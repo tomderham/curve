@@ -1,34 +1,123 @@
 # Curve Plugins
 
-Curve enthält die folgenden Plug-ins. Um ein Plug-in zu einem Preset hinzuzufügen, klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plugins.
+Curve enthält die folgenden Plug-ins. Um ein Plug-in zu einem Preset hinzuzufügen, klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plugins. Dort sind sie unter denselben Überschriften wie unten gruppiert, die Tools zuerst.
+
+Zeige in einem ihrer Fenster auf ein Bedienelement, um zu sehen, was es tut, egal ob der Editor geöffnet ist oder nicht.
+
+Verkleinerst du das Fenster von Meter, Audio Recorder, Looper, Player, Metronome oder Music Remote, etwa damit es in ein Bühnenlayout passt, behält es die Bedienelemente, mit denen du spielst, und lässt Optionen weg, je kleiner es wird. Vergrößere es, um sie zurückzubekommen.
+
+## Tools
+
+Tools verarbeiten kein Audio, sie haben nur ein Fenster: Transport, Score Viewer und Music Remote. Sie stehen unter Curve Plugins an erster Stelle und erscheinen im Editor als Chips in einer Leiste oben, außerhalb des Signalflusses, statt als Nodes, die du verbindest. Doppelklicke auf einen Chip oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für dieselben Optionen wie bei einem Node. Ein Preset hat von jedem höchstens eines: Wählst du eines, das es schon hat und das im Menü abgehakt ist, kommt sein Fenster nach vorn. Das [Menüleisten-Panel](menu-bar-panel.md) kann im Bereich Tools für jedes eine Taste haben. Dieser Bereich ist aus, bis du ihn unter Preferences > Menu Bar einschaltest.
+
+### Transport
+
+Tempo, Taktart, Tap und Play/Stop des Presets sowie Mono, Dim, Mute, die Lautstärke und der Ausgangspegel in einem eigenen Fenster. Es entspricht der oberen Leiste des Editors und den Bereichen Tempo und Output im [Menüleisten-Panel](menu-bar-panel.md), für ein Bühnenlayout, bei dem der Editor nicht geöffnet sein soll. Es verarbeitet kein Audio. In einem schmalen Fenster legt es die Ausgabe-Regler in eine zweite Reihe, in einem schmalen, hohen Fenster verwendet es vier Reihen. Seine Bedienelemente wachsen mit, um ein höheres Fenster zu füllen.
+
+Tempo und Taktart gehören zum Preset und die Ausgabe-Regler zu Curve, sie sind also gleich, egal wo du sie änderst. Sein Fenster öffnet sich mit dem Preset und bleibt dort, wo du es hinlegst, wie die Fenster anderer Plug-ins.
+
+### Score Viewer
+
+Zeigt ein PDF oder ein Bild von Noten, einem Leadsheet oder einem Songtext. Es verarbeitet kein Audio. Klicke auf Open... oder ziehe eine Datei auf sein Fenster. PDF-, PNG-, JPEG-, TIFF-, GIF- und HEIC-Dateien werden unterstützt.
+
+Blättere mit seinen Tasten, mit einer Wischgeste auf dem Trackpad oder, solange Curve die aktive App ist, mit den Pfeiltasten, Bild auf und Bild ab oder der Leertaste, die die meisten Bluetooth-Umblätterpedale senden. Mit [MIDI Learn](midi-control.md) kannst du Next Page und Previous Page auch einem Controller zuweisen. Klicke auf Two Pages, um zwei Seiten nebeneinander anzuzeigen.
+
+Datei und Seite werden mit dem Preset gespeichert. Setze es auf Vary by Scene, damit jede [Szene](presets.md) ihre eigene Seite hat. Wenn die Plug-in-Fenster des Presets [gesperrt](editor.md) und ihre Titelleisten ausgeblendet sind, zeigt es nur die Noten. Open... beginnt in deinem Ordner „Dokumente“ oder in dem Ordner, der in den Preferences im Tab Files gewählt ist.
+
+### Music Remote
+
+Steuert die App „Musik“ oder Spotify, sodass du zu einem Song mitspielen kannst, ohne Curve zu verlassen. Es hat selbst kein Audio. Um die App über deine Plug-ins zu hören, verwende [Loopback](loopback.md).
+
+Sein Fenster zeigt, was gerade läuft, mit Cover, startet und pausiert die Wiedergabe, springt zum nächsten oder vorherigen Titel und bewegt sich durch den Song.
+
+- **Musik:** Durchsuche deine Mediathek im Tab Library oder spiele eine deiner Playlists ab. Search Apple Music öffnet die Suche in der App „Musik“, für Songs, die nicht in deiner Mediathek sind.
+- **Spotify:** Curve kann Spotify nicht durchsuchen. Wähle in Spotify bei einem Song, Album oder einer Playlist Teilen > Link kopieren, füge den Link dann in Music Remote ein und drücke den Zeilenschalter.
+
+In einem kleineren Fenster teilen sich die Anzeige, was gerade läuft, und die Bedienelemente eine Reihe, die Mediathek bleibt darunter. Noch kleiner, bis etwa 200 Punkte Höhe, teilen sich die Tabs und die Suche eine Reihe neben einem kleineren Bild, mit einer kurzen Ergebnisliste. Ein breites, niedriges Fenster, etwa ein Streifen am unteren Rand eines Bühnenlayouts, zeigt die Mediathek stattdessen neben dem, was gerade läuft. Nur ein sehr niedriges, schmales Fenster zeigt allein, was gerade läuft.
+
+Beim ersten Mal fragt macOS, ob Curve die App „Musik“ oder Spotify steuern darf. Erlaube es, sonst kann Music Remote nicht funktionieren.
 
 ## EQ
 
 - **Parametric EQ:** eine Abkürzung zu Apples parametrischem Mehrband-EQ AUNBandEQ, der oft zur Kalibrierung verwendet wird. Mehrkanalig. Über dasselbe Menü kannst du [ein Kopfhörerprofil oder eine EQ-Datei importieren](eq-and-autoeq.md).
 
-## Kopfhörerbearbeitung
+## Kopfhörer
 
 - **Headphone Crossfeed:** Crossfeed für eine natürlichere Stereoabbildung auf Kopfhörern, mit einstellbarer Stärke. Stereo.
 - **Headphone Speaker Emulation:** emuliert Mid-Field-Studiolautsprecher auf Kopfhörern, einschließlich Crossfeed. Stereo.
 
-## Pegel und Sicherheit
+## Pegel
 
 - **Gain:** Lautstärkeanpassung von -96 dB bis +24 dB, mit Stummschalter. Mehrkanalig. 0 dB liegt in der Mitte des Reglers. Für mehr Verstärkung füge einen zweiten Gain-Node hinzu.
-- **Clipper:** begrenzt jeden Kanal hart an einem Ceiling zwischen -50 und 0 dBFS, als Schutz vor EQ-Anhebungen, mit Clipping-Anzeige. Einen zusätzlichen Schutz bietet er nur, wenn das Ceiling unter 0 dBFS liegt. Keine Latenz. Mehrkanalig.
-- **Meter:** zeigt für alles, was Sie damit verbinden, eine von vier Ansichten. Levels zeigt RMS, gemittelt über etwa 300 ms (ein Sinus liegt 3 dB unter seinem Spitzenwert), True Peak in dBTP und die Stereokorrelation, wobei +1 Mono und -1 gegenphasig bedeutet. VU zeigt Zeigerinstrumente mit 300 ms Anstiegszeit, und Sie können wählen, welcher Pegel 0 VU anzeigt: -20, -18, -14 oder -10 dBFS. Loudness zeigt Momentary, Short-term und Integrated LUFS (ITU-R BS.1770 / EBU R128) mit dem Verlauf der letzten Minute. Spectrum zeigt die kombinierte Leistung beider Kanäle, und L/R legt sie getrennt übereinander. Clip leuchtet, wenn ein Sample 0 dBFS überschreitet, und bleibt bis zum Anklicken an. Es misst nur, solange sein Fenster geöffnet ist, und die integrierte Lautheit beginnt bei jedem Öffnen des Fensters neu. Standardmäßig hat es keine Ausgänge, verbinden Sie es also als Abzweig von einem beliebigen Pin. Um es in die Kette einzufügen, ergänzen Sie mit Configure Audio I/O Ausgänge; der Ton läuft dann unverändert durch. Keine Latenz. Mono oder Stereo.
-- **Invert Phase:** kehrt die Polarität jedes Kanals um. Mehrkanalig.
+- **Clipper:** begrenzt jeden Kanal hart an einem Ceiling zwischen -50 und 0 dBFS, als Schutz vor EQ-Anhebungen, mit Clipping-Anzeige. Zusätzlichen Schutz bietet er nur, wenn das Ceiling unter 0 dBFS liegt. Keine Latenz. Mehrkanalig.
+- **Meter:** zeigt für alles, was du damit verbindest, eine von vier Ansichten. Levels zeigt RMS, gemittelt über etwa 300 ms (ein Sinus liegt 3 dB unter seinem Spitzenwert), True Peak in dBTP und die Stereokorrelation, wobei +1 Mono und -1 gegenphasig bedeutet. VU zeigt Zeigerinstrumente mit 300 ms Anstiegszeit, und du kannst wählen, welcher Pegel 0 VU anzeigt: -20, -18, -14 oder -10 dBFS. Loudness zeigt Momentary, Short-term und Integrated LUFS (ITU-R BS.1770 / EBU R128) mit dem Verlauf der letzten Minute. Spectrum zeigt die kombinierte Leistung beider Kanäle, und L/R legt sie getrennt übereinander. Clip leuchtet, wenn ein Sample 0 dBFS überschreitet, und bleibt an, bis du darauf klickst. Es misst, solange sein Fenster geöffnet ist oder das [Menüleisten-Panel](menu-bar-panel.md) es anzeigt, und die integrierte Lautheit beginnt bei jedem Öffnen des Fensters neu. Standardmäßig hat es keine Ausgänge, verbinde es also als Abzweig von einem beliebigen Pin. Um es in die Kette einzufügen, ergänze mit Configure Audio I/O Ausgänge. Der Ton läuft dann unverändert durch. Keine Latenz. Mono oder Stereo.
 
-## Routing und Stereo
+## Stereo
 
 - **Pan:** platziert einen Mono-Eingang im Stereoausgang, mit einem Pan-Gesetz von 0, -3, -4,5 oder -6 dB in der Mitte. Mit einem Stereoeingang, eingestellt über Configure Audio I/O, wirkt es als Balance-Regler.
 - **Stereo Utility:** Links und Rechts tauschen, Mono-Summe, nur links oder rechts, und Stereobreite von 0 bis 200 %. Stereo.
 - **Mid/Side Encoder:** wandelt Links und Rechts in Mid auf dem ersten Pin und Side auf dem zweiten um. Stereo.
 - **Mid/Side Decoder:** wandelt Mid und Side zurück in Links und Rechts. Setze Encoder und Decoder um die getrennte Bearbeitung der beiden Pins herum. Der Hin- und Rückweg ist bit-exakt. Stereo.
+
+## Zeit und Phase
+
 - **Delay:** samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.
+- **Invert Phase:** kehrt die Polarität jedes Kanals um. Mehrkanalig.
 
-## Aufnahme
+## Aufnahme und Wiedergabe
 
-- **Audio Recorder:** nimmt WAV-Dateien auf deinem Schreibtisch auf. Mehrkanalig.
+### Audio Recorder
+
+Nimmt alles auf, was du damit verbindest. Mehrkanalig. Klicke auf die Aufnahmetaste, um zu starten und zu stoppen. Während der Aufnahme zeigt das Fenster die Zeit und eine laufende Wellenform.
+
+- **Name:** wie Aufnahmen heißen. Mit einem Namen wie Verse werden sie als Verse 1, Verse 2 und so weiter nummeriert. Ohne Namen heißen sie Curve Recording mit Datum und Uhrzeit.
+- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit oder AIFF 24-bit. FLAC ist verlustfrei und etwa halb so groß wie WAV.
+- **Pre-roll:** Off oder die 10, 30 oder 60 Sekunden vor Record. Curve behält dann die letzte Minute dessen, was es hört. Spielst du also etwas, das dir gefällt, bevor du Record drückst, ist es trotzdem in der Aufnahme.
+- **Start on sound, stop after:** nimmt von selbst auf, beginnt, sobald Ton anliegt, einschließlich eines etwaigen Pre-roll, und stoppt nach der gewählten Dauer Stille, zwischen 2 und 60 Sekunden.
+
+Die letzte Aufnahme wird unten angezeigt. Doppelklicke darauf, um sie zu öffnen, ziehe sie in eine andere App, oder klicke mit der rechten Maustaste darauf, um sie zu öffnen, im Finder anzuzeigen, umzubenennen oder in den Papierkorb zu legen. Klicke auf Show in Finder, um sie im Aufnahmeordner zu sehen.
+
+Aufnahmen werden auf deinem Schreibtisch gespeichert oder in dem Ordner, der in den Preferences im Tab Files gewählt ist. Kann eine Aufnahme nicht geschrieben werden, etwa weil das Volume voll ist, stoppt sie und zeigt Recording failed an, mit dem Grund, wenn du darauf zeigst. Kann eine nicht starten, etwa weil ihr Ordner nicht mehr existiert, wird das angezeigt, und Start on sound wartet, bis du es aus- und wieder einschaltest.
+
+### Looper
+
+Loopt, was hereinkommt, wie ein Looper-Pedal. Stereo. Weise seine Tasten mit [MIDI Learn](midi-control.md) Fußschaltern zu, um ihn freihändig zu spielen.
+
+- **Die Haupttaste** übernimmt der Reihe nach: aufnehmen, den Loop schließen und abspielen, ein Overdub aufnehmen und wieder abspielen. Sie zeigt, was sie als Nächstes tut.
+- **Stop** stoppt den Loop. Einem Controller zugewiesen, spielt es einen gestoppten Loop auch wieder ab. **Undo** macht das letzte Overdub rückgängig, und Redo stellt es wieder her. **Clear** löscht den Loop.
+- **Start:** ob die erste Aufnahme sofort beginnt (Immediately), nach einem eintaktigen Einzähler im Tempo und in der Taktart des Presets (After a 1-Bar Count-in) oder wenn Ton hereinkommt (When Sound Starts).
+- **Sync to Tempo:** rundet den ersten Loop auf eine ganze Anzahl Takte im [Tempo und in der Taktart](editor.md) des Presets.
+- **Loop Volume:** wie laut der Loop spielt.
+- **Older Layers:** wie viel vom Vorhandenen jedes Overdub behält, von 100 % abwärts. Niedrigere Werte lassen ältere Schichten ausklingen.
+- **Reverse** und **Half Speed:** spielen den Loop rückwärts oder mit halber Geschwindigkeit, eine Oktave tiefer.
+- **Fade Out on Stop:** Stop blendet den Loop über 3 Sekunden aus. Drücke erneut Stop, um sofort anzuhalten.
+- **Save as File...:** speichert den Loop als 24-Bit-WAV-Datei. Loops werden nicht mit Presets gespeichert.
+
+In einem kleineren Fenster behält der Looper die Bedienelemente, mit denen du spielst, und zeigt so viele seiner Optionen, wie hineinpassen, beginnend mit Loop Volume und Start.
+
+Ein Loop kann bis zu 60 Sekunden lang sein.
+
+### Player
+
+Spielt Audiodateien aus einer Playlist ab, etwa Backing Tracks. Er hat wie ein Instrument nur Ausgänge, verbinde ihn also neben deinem übrigen Audio mit dem Node Audio Output. Stereo, oder Mono mit beiden Seiten des Titels gemischt.
+
+- Klicke auf Add... oder ziehe Dateien auf sein Fenster, um WAV-, AIFF-, FLAC-, MP3-, M4A-, AAC-, CAF- oder Ogg-Dateien hinzuzufügen. Ziehe Titel, um sie neu anzuordnen.
+- Verwende die Tasten für Wiedergabe/Pause, Stopp, Zurück und Weiter, und klicke auf die Wellenform, um dich durch den Titel zu bewegen.
+- Das Menü über der Playlist legt fest, was am Ende eines Titels passiert: Stop at End, Play Next Track oder Repeat Track.
+
+Die Playlist und der aktuelle Titel werden mit dem Preset gespeichert. Setze den Player auf Vary by Scene, damit jede [Szene](presets.md) ihre eigene hat. Add... öffnet deinen Ordner „Musik“ oder den Ordner, der in den Preferences im Tab Files gewählt ist.
+
+### Metronome
+
+Klickt auf jeden Schlag, während der Transport läuft, im Tempo und in der Taktart des Presets, wobei der erste Schlag jedes Takts höher klingt. Wie der Player hat es nur Ausgänge, verbinde es also mit dem Node Audio Output, um es zu hören. Verbinde es nur mit einigen Ausgängen, etwa denen für deine In-Ear-Monitore oder Kopfhörer, um den Klick aus dem Hauptmix herauszuhalten.
+
+Sein Fenster zeigt die Schläge des Takts, wobei der aktuelle leuchtet, und enthält [Tempo und Transport](editor.md), sodass du es dort starten und stoppen kannst.
+
+- **Volume:** wie laut der Klick ist.
+- **Clicks:** auf jedem Schlag, während der Transport läuft (Continuous), oder nur im ersten Takt nach dem Start (Count-in (First Bar Only)). Nach einem Einzähler zeigt das Fenster Count-in complete.
+- **Accent First Beat:** der erste Schlag jedes Takts klingt höher. Ist die Option aus, klingt jeder Schlag gleich.
+
+Der Transport startet am Anfang von Takt 1, der erste Klick ist also der erste Schlag eines Takts. In einem kleinen Fenster zeigt das Metronome nur die Schläge und den Transport.
 
 ## Per MIDI Learn steuerbare Regler
 

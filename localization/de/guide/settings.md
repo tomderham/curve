@@ -1,30 +1,57 @@
 # Einstellungen im Überblick
 
-Öffne Settings in Curves Menü.
+Das Menü Settings ist das Zahnrad oben rechts im [Menüleisten-Panel](menu-bar-panel.md) sowie das Untermenü Settings in Curves Menü oben links im Editor.
 
 | Eintrag | Funktion |
 |---|---|
-| Audio Settings | Audio- und MIDI-Geräte auswählen. Siehe [Audioeinstellungen und Geräte](audio-settings.md). |
+| Audio Settings... | Audio- und MIDI-Geräte auswählen. Siehe [Audioeinstellungen und Geräte](audio-settings.md). |
 | Plug-in Manager | Nach Plug-ins suchen und sie verwalten. Siehe [Erste Schritte](getting-started.md). |
 | Preferences... | Öffnet das Fenster Preferences (siehe unten). |
+| Lock Plug-in Windows for This Preset | Im Menü des Panels. Sperrt die Plug-in-Fenster des Presets an ihrem Platz. Siehe [Plug-in-Fenster](editor.md). |
 | Curve Help | Öffnet diese Anleitung. |
-| About... | Zeigt Version und Lizenzangaben an. |
-| Quit | Beendet Curve und stoppt die Audioverarbeitung. |
+| About Curve | Zeigt Version und Lizenzangaben an. |
+| Quit Curve | Beendet Curve und stoppt die Audioverarbeitung. |
 
 ## Preferences
 
-Das Fenster Preferences hat drei Tabs. Es kann geöffnet bleiben, während du Curve verwendest.
+Das Fenster Preferences hat fünf Tabs. Es kann geöffnet bleiben, während du Curve verwendest.
 
 ### General
 
 | Eintrag | Funktion | Standard |
 |---|---|---|
 | Open at Login | Startet Curve bei der Anmeldung. | |
-| Show in Dock | Zeigt Curve im Dock und im Befehl-Tab-Umschalter an. | Aus |
-| Prevent macOS from automatically sleeping | Verhindert, dass dein Mac in den Ruhezustand wechselt, solange Curve Audio verarbeitet. | Aus |
+| Prevent macOS from automatically sleeping | Verhindert, dass dein Mac bei Inaktivität in den Ruhezustand wechselt, solange Curve Audio verarbeitet. | Aus |
 | Release audio interface when idle | Gibt das Interface nach 5 Sekunden Stille frei, damit AirPods automatisch umschalten können. Siehe [Audioeinstellungen](audio-settings.md). | Aus |
+| Show plug-in windows on all Spaces | Zeigt Plug-in-Fenster in jedem Space statt nur in dem, in dem sie liegen. | Aus |
+| Show Dock Icon | Never, While a Window Is Open oder Always. While a Window Is Open umfasst den Editor und Plug-in-Fenster, auch ausgeblendete. Mit Dock-Symbol erscheint Curve auch im Befehl-Tab-Umschalter, und ein Klick auf das Symbol holt seine Plug-in-Fenster nach vorn, blendet sie ein, falls sie ausgeblendet sind, und ebenso den Editor, wenn er geöffnet ist. Ist kein Fenster geöffnet, öffnet es den Editor. Klicke mit der rechten Maustaste auf das Symbol für die Tasten für Editor und Plug-in-Fenster, die unten im Menüleisten-Panel stehen. | While a Window Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | Gesperrte Plug-in-Fenster zeigen nur das Plug-in. Siehe [Plug-in-Fenster](editor.md). | Ein |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | Verdeckt den Schreibtisch hinter gesperrten Plug-in-Fenstern. | Ein |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | Behält ungespeicherte Änderungen am geladenen Preset, einschließlich Plug-in-Einstellungen, und stellt sie beim nächsten Öffnen von Curve wieder her. Die Preset-Datei wird nur geändert, wenn du sie speicherst, und die Änderungen werden verworfen, wenn ein anderes Preset geladen wird. Curve fragt vor dem Wiederherstellen nach, wenn es nicht sauber beendet wurde, wenn es ein anderes Preset öffnen sollte oder wenn das verwendete Interface ein anderes Standard-Preset hat. | Ein |
+| Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Speichert sie zusätzlich, während Curve läuft, damit sie nach einem Absturz wiederhergestellt werden können. Einige wenige Plug-ins halten ihr Audio kurz an, während ihre Einstellungen gespeichert werden. | Aus |
 | Auto-Check for App Updates | Sucht automatisch nach neuen Versionen. | Ein |
 | Check for Updates... | Sucht jetzt nach einer neuen Version. | |
+
+### Menu Bar
+
+| Eintrag | Funktion | Standard |
+|---|---|---|
+| Use legacy menu | Ein Klick auf das Menüleistensymbol öffnet Curves Menü statt des Panels. | Aus |
+| Menu Bar Panel Shows | Welche Bereiche das Panel zeigt: Tools, Plug-ins, Output controls, Output volume, Output level meter sowie Tempo and transport. | Alle außer Tools sowie Tempo and transport |
+| Panel Background | Frosted (same as macOS menus), Liquid Glass, das der Einstellung für Liquid Glass unter Systemeinstellungen > Erscheinungsbild folgt, oder Solid. | Frosted |
+| Panel Appearance | Follow System, Light oder Dark. | Follow System |
+
+Siehe [Das Menüleisten-Panel](menu-bar-panel.md).
+
+### Files
+
+| Eintrag | Funktion | Standard |
+|---|---|---|
+| Recordings | Wo der Audio Recorder Aufnahmen speichert und der Looper zuerst anbietet, Loops zu speichern. | Schreibtisch |
+| Scores | Wo der Score Viewer zuerst sucht, wenn du Noten öffnest. | Dokumente |
+| Backing Tracks | Wo der Player zuerst sucht, wenn du Titel hinzufügst. | Musik |
+
+Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ordner nicht mehr, verwendet Curve den Standardordner. Siehe [Curve Plugins](curve-plugins.md).
 
 ### Keyboard
 
@@ -32,14 +59,17 @@ Das Fenster Preferences hat drei Tabs. Es kann geöffnet bleiben, während du Cu
 |---|---|---|
 | Volume Keys | Lässt die Lautstärketasten der Tastatur Curves Ausgangslautstärke oder nur die Lautstärke von Interface Loopback (In) einstellen, für Interfaces ohne eigene Lautstärkeregelung. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Aus |
 | Show Volume Overlay | Zeigt Curves Lautstärke unter dem Ton-Symbol in der Menüleiste an, wenn die Lautstärketasten sie ändern. | Ein |
-| Global Menu Shortcut | Legt eine Tastenkombination fest, die Curves Menü von überall öffnet. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Aus |
+| Global Menu Shortcut | Legt eine Tastenkombination fest, die das Menüleisten-Panel von überall öffnet. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Aus |
+| Plug-in Windows Shortcut | Legt eine Tastenkombination fest, die die Plug-in-Fenster des Presets von überall ein- oder ausblendet. | Aus |
 
 ### MIDI
 
 | Eintrag | Funktion | Standard |
 |---|---|---|
-| Program Change Selects Preset | Program-Change-Befehle von einem Controller laden Presets. Siehe [MIDI-Steuerung](midi-control.md). | Aus |
+| Program Change Selects Preset | Program Changes von einem Controller laden Presets. Siehe [MIDI-Steuerung](midi-control.md). | Aus |
+| Program Numbers... | Gibt Presets eigene Programmnummern. | Automatisch |
 | Next Preset Control, Previous Preset Control | Tasten an einem Controller, mit denen du durch die Presets schaltest. | |
-| Clear Preset Controls | Entfernt beide Tastenzuordnungen. | |
+| Clear Preset Controls | Entfernt beide Tastenzuweisungen. | |
+| Show/Hide Windows, Mono, Dim, Mute Output | Tasten an einem Controller, die die Plug-in-Fenster ein- oder ausblenden oder Curves Ausgabeschalter umschalten. Siehe [App-weite Bedienelemente](midi-control.md). | |
 
-Die MIDI-Zuordnungen des geladenen Presets findest du unter MIDI Mappings for Current Preset... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).
+Die MIDI-Zuweisungen des geladenen Presets findest du unter MIDI Mappings for Current Preset... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).

@@ -1,85 +1,120 @@
 # O editor
 
-O editor mostra seu preset como um grafo de nós. O áudio flui das saídas de cada nó, na parte inferior do nó, para as entradas do nó seguinte, na parte superior. Para abri-lo, selecione Show Editor no menu do Curve. Para fechá-lo, clique no botão de fechar ou selecione Hide Editor. O áudio continua funcionando em ambos os casos.
+O editor mostra seu preset como um grafo de nós. O áudio flui das saídas de cada nó, na parte de baixo do nó, para as entradas do nó seguinte, na parte de cima do nó. Para abri-lo, clique em Show Editor no [painel da barra de menus](menu-bar-panel.md). Para fechá-lo, clique no botão de fechar dele ou em Hide Editor. O áudio continua funcionando em ambos os casos.
 
-A barra de status na parte inferior do editor mostra dicas e descreve o que estiver sob o ponteiro. Para um plug-in, ela também mostra o fabricante e o formato, por exemplo AudioUnit ou VST3.
+A barra de status na parte inferior do editor dá dicas e descreve o que estiver sob o ponteiro. Para um plug-in, isso inclui o fabricante e o formato, como AudioUnit ou VST3. À esquerda, ela mostra a interface de saída, a taxa de amostragem, o tamanho do buffer e a latência dos plug-ins, e indica quando Mono, Dim, Mute ou Bypass Effects está ativo, ou quando o Curve liberou a interface enquanto nada está tocando.
 
 ## Adicionar um nó
 
-Clique com o botão direito no fundo do editor e escolha entre:
+Clique com o botão direito no fundo do editor e selecione entre:
 
 - **Audio I/O:** nós de entrada de áudio, saída de áudio e Interface Loopback (In).
 - **MIDI I/O:** nós de entrada e saída MIDI.
 - **Curve Plugins:** [os plug-ins integrados do Curve](curve-plugins.md).
-- **Seus plug-ins verificados:** listados abaixo desses menus, organizados por fabricante.
+- **Os plug-ins que você escaneou:** listados abaixo desses menus, organizados por fabricante.
 
 Você também pode arrastar um arquivo de plug-in, ou um [arquivo de EQ](eq-and-autoeq.md), para a janela do editor.
+
+## Tools
+
+As ferramentas do Curve, o Transport, o Score Viewer e o Music Remote, não têm áudio, então não são nós a conectar. As ferramentas do preset aparecem como chips em uma faixa abaixo da barra superior. Clique duas vezes em uma, ou clique no botão de janela dela, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nela com o botão direito para abrir o menu dela. Consulte [Curve Plugins](curve-plugins.md).
 
 ## Conectar nós
 
 Arraste de um pino de um nó até um pino de outro. Os pinos de áudio são cinza e os pinos MIDI são âmbar. Você pode conectar uma saída a várias entradas e montar a cadeia que quiser.
 
-Canais consecutivos entre os mesmos dois nós, como um par estéreo, são desenhados como uma única linha mais grossa que se divide até cada pino. Os canais continuam separados e nada é mixado. Arraste a linha para reconectar um canal de cada vez.
+Canais consecutivos que vão entre os mesmos dois nós, como um par estéreo, são desenhados como uma única linha mais grossa que se divide até cada pino. Os canais continuam separados, nada é mixado. Arraste a linha para reconectar um canal de cada vez.
 
 ## Organizar os nós
 
-Arraste um nó para movê-lo. Os nós se ajustam a uma grade, de modo que nós alinhados têm conexões retas. Segure a tecla Option enquanto arrasta para posicionar um nó livremente. Arrastá-lo de novo sem Option o devolve à grade.
+Arraste um nó para movê-lo. Os nós se encaixam em uma grade, então nós alinhados ficam com fios retos. Mantenha Option pressionada enquanto arrasta para posicionar um nó livremente. Arrastá-lo de novo sem Option o devolve à grade.
 
-Para organizar o grafo inteiro pelo fluxo do sinal, clique com o botão direito no fundo e selecione Tidy Up Layout. Se o grafo precisar de mais espaço, a janela cresce para acomodá-lo, até o tamanho da sua tela. Depois, Undo Tidy Up restaura seu layout e o tamanho da janela, até você mover um nó novamente.
+Para organizar o grafo inteiro pelo fluxo do sinal, clique com o botão direito no fundo e selecione Tidy Up Layout. Se o grafo precisar de mais espaço, a janela cresce para caber, até o tamanho da sua tela. Undo Tidy Up restaura então seu layout e o tamanho da janela, até você mover um nó de novo.
 
-## Ignorar um nó
+## Bypass de um nó
 
-Clique no botão liga/desliga do nó. Clique novamente para reativá-lo. Você também pode clicar com o botão direito no nó e selecionar Bypass.
+Clique no botão liga/desliga do nó. Clique de novo para reativar o nó. Você também pode clicar com o botão direito no nó e selecionar Bypass.
+
+Um nó em bypass passa sua entrada direto adiante, com um fade de 15 ms para não gerar cliques. Um plug-in que tem bypass próprio é colocado em bypass por meio dele. Se um plug-in desses continuar atuando quando em bypass, clique com o botão direito no nó dele e selecione Use Curve's Bypass.
 
 ## Silenciar um nó
 
-Clique com o botão direito no nó e selecione Mute. Um nó mudo não deixa passar nada e não é processado, então corta o caminho em que está, enquanto um nó em bypass deixa sua entrada passar sem alteração. Ele fica esmaecido, com contorno tracejado e cruzes vermelhas nas saídas. Para tirar o mudo, clique no botão liga/desliga dele ou selecione Mute de novo. Nas [cenas](presets.md), cada cena tem seu próprio estado.
+Clique com o botão direito no nó e selecione Mute. Um nó silenciado não passa nada adiante e não é processado, então corta o caminho em que está, enquanto um nó em bypass passa sua entrada direto adiante. Ele fica esmaecido, com contorno tracejado e cruzes vermelhas nas saídas. Para tirar o silêncio, clique no botão liga/desliga dele ou selecione Mute de novo. Em [cenas](presets.md), cada cena tem o seu.
 
-## Andamento e transporte
+## Barra superior
 
-A barra no canto superior direito do editor define o andamento que os plug-ins sincronizados seguem, como delays, e inicia e para o transporte para os plug-ins que tocam junto com o host, como baterias eletrônicas.
+Na parte superior do editor ficam:
 
-- Para definir o andamento, clique nele e digite um valor, ou clique em Tap no ritmo pelo menos duas vezes.
-- Clique no botão de reprodução para iniciar o transporte do começo do compasso 1, e clique de novo para pará-lo.
+- **O menu do Curve**, à esquerda.
+- **O cadeado**, que bloqueia as janelas de plug-in do preset. Consulte Janelas de plug-ins, abaixo.
+- **O tempo e o transporte**, abaixo.
+- **Mono, Dim, Mute e o volume**, à direita, como na seção de saída do painel. Consulte [O painel da barra de menus](menu-bar-panel.md).
 
-O andamento é salvo com o preset, e nas [cenas](presets.md) cada cena tem o seu. A fórmula de compasso é 4/4. O transporte não é salvo e fica parado quando o Curve inicia.
+## Tempo e transporte
+
+Os controles de tempo e transporte na barra superior do editor definem o tempo que os plug-ins sincronizados seguem, como delays, e iniciam e param o transporte para plug-ins que tocam junto com o host, como baterias eletrônicas.
+
+- Para definir o tempo, clique nele e digite um valor, ou clique em Tap no ritmo pelo menos duas vezes.
+- Para definir a fórmula de compasso, clique nela, ao lado do tempo, e escolha uma. Ela é 4/4, a menos que você escolha outra.
+- Clique no botão de play para iniciar o transporte do começo do compasso 1, e clique de novo para pará-lo.
+
+O tempo e a fórmula de compasso são salvos com o preset, e em [cenas](presets.md) cada cena tem os seus. Os plug-ins que seguem os compassos do host usam a fórmula de compasso, e o Looper e o Metronome contam seus tempos nela. O transporte não é salvo e fica parado quando o Curve inicia.
 
 ## Abrir a janela de um plug-in
 
-Clique duas vezes no nó.
+Clique duas vezes no nó ou clique no botão de janela dele. O botão fica azul enquanto a janela está aberta: clique nele de novo para fechar a janela.
 
-Para que a janela abra sempre que o preset for carregado, mesmo com o editor fechado, clique com o botão direito no nó, selecione Always Open Plug-in GUI with Preset e use Save As Preset... A janela abre na posição em que estava ao salvar.
+Para abrir a janela toda vez que o preset carregar, mesmo com o editor fechado, clique com o botão direito no nó, selecione Always Open Plug-in GUI with Preset e depois use Save As Preset... A janela abre onde estava quando você salvou, na mesma tela.
+
+## Janelas de plug-ins
+
+As janelas de plug-in de um preset vêm juntas para a frente quando ele carrega ou troca de cena.
+
+- **Ocultar e mostrar todas juntas:** clique em Hide Plug-in Windows no [painel da barra de menus](menu-bar-panel.md), ou use o Plug-in Windows Shortcut ([Atalhos de teclado](keyboard-shortcuts.md)) ou um [controle MIDI](midi-control.md).
+- **Organizá-las:** selecione Arrange Plug-in Windows no menu do Curve para arrumá-las em fileiras na tela delas.
+- **Alinhá-las:** solte uma janela a poucos pontos de alinhar e ela se encaixa: rente à janela ao lado, acima ou abaixo, alinhada às bordas dela, ou às bordas da tela ou logo abaixo da barra de menus. Redimensione uma janela e as bordas que você arrastou se encaixam da mesma forma, se o plug-in puder ter esse tamanho. As janelas se alinham pelo conteúdo, não pelas barras de título, então um layout fica rente quando está bloqueado e as barras de título estão ocultas. Você pode esconder a barra de título de uma janela sob a janela acima dela.
+- **Manter uma por cima:** clique com o botão direito no nó dela e selecione Keep Plug-in Window on Top. Ela fica acima das janelas de outros apps.
+- **Recortar uma:** para mostrar só parte de um plug-in, por exemplo para deixar de fora o navegador de presets no palco, clique com o botão direito no nó dele e selecione Crop Plug-in Window. Arraste as bordas da janela para dentro para recortar o plug-in, que fica onde está, ou para fora para mostrar mais dele. Enquanto você recorta, o editor tem uma borda colorida e o nó fica destacado, como no MIDI Learn. Para terminar, pressione Esc no editor ou selecione Done Cropping Plug-in Window. O plug-in em si não muda. Para alterar o recorte depois, selecione Change Plug-in Window Crop. Para desfazê-lo, selecione Remove Plug-in Window Crop. O recorte é salvo com o preset, assim como a posição da janela. Um plug-in que pode ser redimensionado continua podendo, com a mesma parte recortada. Não é possível recortar janelas enquanto estão bloqueadas.
+- **Bloqueá-las:** clique no cadeado na barra superior do editor ou selecione Lock Plug-in Windows for This Preset no menu de engrenagem do painel. Janelas bloqueadas não podem ser movidas nem redimensionadas pelas bordas, embora um plug-in ainda possa se redimensionar sozinho, e por padrão as barras de título ficam ocultas, então só os plug-ins aparecem, como em um palco. O bloqueio é salvo com o preset, e em [cenas](presets.md) cada cena tem o seu. Clique no cadeado de novo para desbloqueá-las. As janelas que você moveu para outro Space ficam lá quando você as bloqueia, e o fundo delas aparece quando você vai para esse Space.
+
+Na aba General das Preferences, você pode escolher se as janelas bloqueadas ocultam as barras de título, se mostram um fundo atrás delas que cobre a mesa, e se as janelas de plug-in aparecem em todos os Spaces. Consulte a [Referência de ajustes](settings.md).
 
 ## Menu do nó
 
-Clique com o botão direito em um nó para ver estas opções:
+Clique com o botão direito em um nó para estas opções:
 
-| Item | Função |
+| Item | O que faz |
 |---|---|
-| Bypass | Ativa ou desativa o bypass. Não aparece nos nós de E/S nem nos medidores. |
-| Mute | Silencia o nó ou tira o mudo. Um nó mudo não deixa passar nada. Veja acima. |
+| Bypass | Ativa ou desativa o bypass. Não aparece para nós de E/S e medidores. |
+| Mute | Silencia o nó ou tira o silêncio. Um nó silenciado não passa nada adiante. Veja acima. Para um nó que não passa nada adiante, como um Meter, o item é Turn Off. |
 | Delete This Node | Remove o nó. |
 | Disconnect All Pins | Remove todas as conexões do nó. |
-| Rename This Node | Altera o nome mostrado no nó. |
+| Rename This Node | Muda o nome mostrado no nó. |
 | Clear MIDI Mappings | Remove os mapeamentos MIDI do nó. Só aparece se ele tiver algum. |
-| Always Open Plug-in GUI with Preset | Abre a janela do plug-in sempre que o preset é carregado. Nas [cenas](presets.md), cada cena tem seu próprio ajuste. |
-| Import EQ from AutoEQ... | Aparece nos nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
-| Import EQ from file... | Aparece nos nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
+| Vary by Scene | Dá a cada [cena](presets.md) seus próprios ajustes para o nó. |
+| Always Open Plug-in GUI with Preset | Abre a janela do plug-in sempre que o preset carrega. Em [cenas](presets.md), cada cena tem o seu. |
+| Keep Plug-in Window on Top | Mantém a janela do plug-in acima das janelas de outros apps. |
+| Crop Plug-in Window | Mostra só parte da janela do plug-in. Arraste as bordas para dentro e selecione Done Cropping Plug-in Window. Depois de recortada, o item passa a ser Change Plug-in Window Crop. Veja acima. |
+| Remove Plug-in Window Crop | Remove o recorte. Só aparece se a janela estiver recortada. |
+| Show in Menu Bar Panel | Lista o plug-in no [painel da barra de menus](menu-bar-panel.md). Ativado por padrão. |
+| Import EQ from AutoEQ... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
+| Import EQ from file... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Altera os layouts de canais de um plug-in e desativa ou oculta os pinos dele. Veja abaixo. |
-| Audio Settings... | Aparece nos nós de entrada e saída de áudio. Abre Audio Settings. |
+| Use Curve's Bypass | Aparece para plug-ins que têm bypass próprio, que o botão de bypass usa. Alguns plug-ins não respeitam o seu: ative esta opção, e o Curve coloca o plug-in em bypass por conta própria, passando a entrada direto adiante. Enquanto o Curve o mantém em bypass, a latência do plug-in não atrasa o sinal. |
+| Audio Settings... | Aparece em nós de entrada e saída de áudio. Abre Audio Settings. |
 | Save Plug-in State | Salva os ajustes do plug-in em um arquivo. |
 | Load Plug-in State | Carrega os ajustes do plug-in de um arquivo. |
 
 ## Configurar as entradas e saídas de um plug-in
 
-Clique com o botão direito no nó de um plug-in e selecione Configure Audio I/O. Os pinos de um plug-in são agrupados em buses, como uma entrada estéreo principal e uma entrada de sidechain. Selecione um bus pelo número e use:
+Clique com o botão direito no nó de um plug-in e selecione Configure Audio I/O. Os pinos de um plug-in vêm em barramentos, como uma entrada estéreo principal e uma entrada de sidechain. Selecione um barramento pelo número e use:
 
-- **Channel Layout:** define quantos canais o bus tem. Layouts com mais de dois canais são agrupados por número de canais. Um plug-in surround ou ambissônico pode tratar de forma diferente dois layouts com o mesmo número de canais, então escolha o que corresponde ao seu áudio.
-- **Enabled:** desativa o bus, o que remove os pinos dele. Fica esmaecido se o plug-in não puder funcionar sem o bus.
-- **Shown:** oculta os pinos do bus no grafo, mas o bus continua funcionando. Use para tirar do caminho um bus que você não usa e que não pode ser desativado. Ocultar um bus remove as conexões dele, e uma entrada oculta recebe silêncio. Shown fica esmaecido enquanto o bus está desativado.
+- **Channel Layout:** define quantos canais o barramento tem. Layouts com mais de dois canais são agrupados pelo número de canais. Um plug-in surround ou ambisônico pode tratar de forma diferente dois layouts com o mesmo número de canais, então escolha o que corresponde ao seu áudio.
+- **Enabled:** desativa o barramento, o que remove os pinos dele. Fica esmaecido se o plug-in não puder funcionar sem o barramento.
+- **Shown:** oculta os pinos do barramento no grafo, mas o barramento continua funcionando. Use para arrumar um barramento que você não usa e que não pode ser desativado. Ocultar um barramento remove as conexões dele, e uma entrada oculta recebe silêncio. Shown fica esmaecido enquanto o barramento está desativado.
 
-Um plug-in com várias saídas, como um instrumento multissaída, começa só com a saída principal ativada, como na maioria das DAWs. Ative as outras aqui. Se um plug-in não puder desativá-las, elas ficam ocultas. Todas as entradas, como um sidechain, começam ativadas.
+Um plug-in com várias saídas, como um instrumento multissaída, começa só com a saída principal ativa, como na maioria das DAWs. Ative as outras aqui. Se um plug-in não puder desativá-las, elas ficam ocultas. As entradas, como um sidechain, começam todas ativas.
 
-Se o plug-in tiver um pino MIDI, MIDI Port tem a própria configuração Shown. Um lado que só tem MIDI, como a entrada de um instrumento, tem apenas essa configuração.
+Se o plug-in tiver um pino MIDI, MIDI Port tem seu próprio ajuste Shown. Um lado só com MIDI, como a entrada de um instrumento, tem apenas esse ajuste.
 
-Alterar um layout ou ativar ou desativar um bus desconecta todos os pinos do nó. As configurações são salvas com o preset. Ao apontar para um nó com pinos ocultos, a barra de status indica isso.
+Alterar um layout ou ativar ou desativar um barramento desconecta todos os pinos do nó. Os ajustes são salvos com o preset. Quando você aponta para um nó com pinos ocultos, a barra de status indica isso.

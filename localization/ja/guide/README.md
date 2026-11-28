@@ -7,8 +7,9 @@ Curveは、macOS用の無料で軽量なオーディオプラグインホスト�
 ## はじめに
 
 - [Curveを使い始める](getting-started.md): Curveのインストール、プラグインのスキャン、最初のプリセットの作成。
+- [メニューバーパネル](menu-bar-panel.md): メニューバーからプリセットを切り替え、プラグインをオン/オフし、Curveの出力を設定する方法。
 - [プリセット](presets.md): プリセットの保存、読み込み、切り替え、名前変更、削除。
-- [エディタ](editor.md): ノードの追加、接続、バイパス、プラグインウインドウの表示。
+- [エディタ](editor.md): ノードの追加、接続、バイパスと、プラグインウインドウの表示と配置。
 
 ## オーディオ
 
@@ -17,15 +18,15 @@ Curveは、macOS用の無料で軽量なオーディオプラグインホスト�
 
 ## プラグインとEQ
 
-- [Curve Plugins](curve-plugins.md): すべての内蔵プラグインとその機能。
+- [Curve Plugins](curve-plugins.md): Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer、Music Remoteを含む、すべての内蔵プラグインとその機能。
 - [ヘッドフォンEQとAutoEQ](eq-and-autoeq.md): ヘッドフォンプロファイルの検索、ファイルからのEQカーブの読み込み。
 
 ## コントロール
 
 - [MIDIコントロール](midi-control.md): インストゥルメントプラグインの演奏と、MIDIコントローラによるパラメータ、バイパス、プリセットの操作。
-- [キーボードショートカット](keyboard-shortcuts.md): どこからでもCurveのメニューを開き、キーボードでプリセットを切り替え、音量キーでCurveの音量を調整する方法。
+- [キーボードショートカット](keyboard-shortcuts.md): どこからでもメニューバーパネルを開いたりプラグインウインドウを表示/非表示にしたりする方法、キーボードでのプリセットの切り替え、音量キーでのCurveの音量調整。
 
 ## リファレンス
 
-- [設定リファレンス](settings.md): SettingsメニューとPreferencesウインドウのすべての項目。
+- [設定リファレンス](settings.md): SettingsメニューとPreferencesウインドウのすべての項目と、そのデフォルト値。
 - [トラブルシューティング](troubleshooting.md): よくある問題の解決方法。

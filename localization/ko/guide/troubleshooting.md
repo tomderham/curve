@@ -2,48 +2,64 @@
 
 ## 소리가 나지 않거나 일부 채널이 음소거됨
 
-- 노드가 Audio Output까지 끝까지 연결되어 있는지 확인합니다.
-- Interface Loopback (In) 노드가 프리셋에 있지만 사용하지 않는 경우 제거하거나 핀을 연결하지 않은 상태로 둡니다. [루프백](loopback.md)을 참조하십시오.
-- 선택한 인터페이스를 분리한 경우 Curve는 다른 출력을 사용하지 않고 인터페이스가 돌아올 때까지 무음 상태를 유지합니다. 다른 인터페이스를 사용하려면 Audio Settings에서 선택합니다.
-- 바이패스되거나 음소거된 노드가 없는지, [Audio Settings](audio-settings.md)에서 올바른 채널이 활성화되어 있는지 확인합니다.
+- 노드가 Audio Output까지 끝까지 연결되어 있는지 확인하십시오.
+- 프리셋에 Interface Loopback (In) 노드가 있지만 사용하지 않는다면, 노드를 제거하거나 핀을 연결하지 않은 상태로 두십시오. [루프백](loopback.md)을 참조하십시오.
+- 선택한 인터페이스를 분리했다면, Curve는 다른 출력을 사용하지 않고 인터페이스가 돌아올 때까지 무음 상태로 있습니다. 다른 인터페이스를 사용하려면 Audio Settings에서 선택하십시오.
+- 바이패스되거나 뮤트된 노드가 없는지, [Audio Settings](audio-settings.md)에서 올바른 채널이 활성화되어 있는지 확인하십시오.
 
 ## Curve Help에 콘텐츠를 사용할 수 없다고 표시됨
 
-Curve Help는 Curve가 응용 프로그램 폴더에 있을 때만 열립니다. 그곳으로 옮긴 후 다시 시도하십시오.
+Curve Help는 Curve가 응용 프로그램 폴더에 있을 때만 열립니다. Curve를 그곳으로 옮긴 다음 다시 시도하십시오.
 
-## 연 후에 Curve를 찾을 수 없음
+## Curve를 연 뒤 찾을 수 없음
 
-Curve는 메뉴 막대에서 실행되며 일반적으로 창을 열지 않습니다. 메뉴 막대 아이콘을 클릭한 다음 Show Editor를 선택합니다. Dock에도 표시하려면 Settings > Preferences...를 선택하고 Show in Dock을 켭니다.
+Curve는 메뉴 막대에서 실행되며 보통 창을 열지 않습니다. 메뉴 막대 아이콘을 클릭한 다음 패널 아래쪽의 Show Editor를 클릭하십시오. 기본적으로 Curve는 편집기나 플러그인 창이 열려 있는 동안에만 Dock에 나타납니다. Dock에 계속 두려면 Settings > Preferences...를 선택하고 Show Dock Icon을 Always로 설정하십시오.
 
-## 프리셋 변경 사항이 사라짐
+## Curve의 메뉴 막대 아이콘을 클릭하면 다른 Space로 이동함
 
-Curve는 변경 사항을 자동으로 저장하지 않습니다. Save As Preset...를 사용하여 기존 프리셋을 대치하십시오. [프리셋](presets.md)을 참조하십시오.
+Show Dock Icon이 Never로 설정되어 있으면 Curve에는 자체 메뉴 막대가 없으므로, Curve가 활성 앱인 동안에도 메뉴 막대는 이전에 사용한 앱의 것입니다. 메뉴 막대를 클릭하면 그 앱이 다시 활성화되며, 시스템 설정 > 데스크탑 및 Dock에서 "응용 프로그램으로 전환할 때 해당 응용 프로그램의 윈도우가 열려 있는 Space로 전환"이 켜져 있으면 macOS가 그 앱의 Space로 이동합니다. Settings > Preferences...에서 Show Dock Icon을 While a Window Is Open 또는 Always로 설정하십시오.
 
-## 플러그인이 메뉴에 없음
+## 프리셋에 대한 변경 사항이 사라짐
 
-Settings > Plug-in Manager를 선택하고 해당 플러그인 포맷의 스캔을 실행합니다. [Curve 시작하기](getting-started.md)를 참조하십시오.
+Curve는 변경 사항을 프리셋에 자동으로 저장하지 않습니다. Save As Preset...을 사용하여 기존 프리셋을 덮어쓰십시오. Curve는 종료할 때 저장하지 않은 변경 사항을 보관하지만, 다른 프리셋을 불러오면 변경 사항은 버려집니다. [프리셋](presets.md)을 참조하십시오.
 
-Plug-in Manager 목록 맨 아래에 빨간색으로 표시되고 카테고리가 Scan failed이면, 플러그인이 충돌했거나 로드하는 데 30초 넘게 걸린 것이며 이후 스캔에서는 건너뜁니다. 해당 항목을 오른쪽 클릭하고 Retry Scan을 선택하거나, 제거하려면 Remove from List를 선택하십시오.
+## 메뉴에 플러그인이 없음
+
+Settings > Plug-in Manager를 선택하고 Scan for New Plug-ins를 클릭하십시오. [Curve 시작하기](getting-started.md)를 참조하십시오.
+
+Plug-in Manager 목록 아래쪽에 Scan failed 카테고리로 빨간색으로 표시된다면, 플러그인이 충돌했거나 불러오는 데 30초 넘게 걸린 것이며 이후 스캔에서는 건너뜁니다. 오른쪽 클릭하고 Retry Scan을 선택하거나, Remove from List를 선택하여 목록에서 지우십시오.
 
 ## 플러그인의 핀 수가 잘못됨
 
-노드를 오른쪽 클릭하고 Configure Audio I/O를 선택합니다.
+노드를 오른쪽 클릭하고 Configure Audio I/O를 선택하십시오.
 
 ## 샘플레이트가 계속 바뀜
 
-다른 앱이 하드웨어의 샘플레이트를 변경하고 있을 수 있습니다. Curve가 강제로 되돌리게 하려면 [Audio Settings](audio-settings.md)에서 Always enforce sample rate를 켭니다.
+다른 앱이 하드웨어의 샘플레이트를 바꾸고 있을 수 있습니다. Curve가 샘플레이트를 되돌리게 하려면 [Audio Settings](audio-settings.md)에서 Always enforce sample rate를 켜십시오.
+
+## 상태 막대에 Released while idle이 표시됨
+
+Release audio interface when idle이 켜져 있고, 재생 중인 소리가 없어 Curve가 인터페이스를 놓아 준 상태입니다. 소리가 시작되면 인터페이스를 다시 가져옵니다. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오.
+
+## 플러그인이 바이패스해도 계속 작동함
+
+일부 플러그인은 노드의 바이패스 버튼이 사용하는 자체 바이패스가 있지만 이에 반응하지 않습니다. 그러면 버튼에는 플러그인이 바이패스된 것으로 표시되지만 처리는 계속됩니다. 노드를 오른쪽 클릭하고 Use Curve's Bypass를 선택하십시오. 그러면 Curve가 직접 플러그인을 바이패스합니다. [노드 메뉴](editor.md)를 참조하십시오.
+
+## Bypass Effects로 플러그인이 꺼지지 않음
+
+Bypass Effects는 이펙트만 바이패스합니다. 악기, Player, Looper 같은 오디오 소스와 Meter는 바이패스해 봤자 소리가 나지 않게 될 뿐이므로 계속 작동합니다. 이런 플러그인을 끄려면 각자의 스위치를 사용하십시오.
 
 ## AirPods가 자동으로 전환되지 않음
 
-Settings > Preferences...를 선택하고 Release audio interface when idle을 켭니다. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오.
+Settings > Preferences...를 선택하고 Release audio interface when idle을 켜십시오. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오.
 
 ## 음량 키로 Curve의 음량이 바뀌지 않음
 
 - Settings > Preferences...의 Keyboard 탭에서 Volume Keys가 Off로 설정되어 있지 않은지 확인하십시오.
-- Keyboard 탭에 Allow Accessibility Access...가 보이면 클릭한 다음 손쉬운 사용에서 Curve를 켭니다. 이미 켜져 있으면 껐다가 다시 켭니다.
-- When macOS Can't Control the Interface's Volume에서는 Curve가 소리를 내는 채널의 음량을 macOS가 조절할 수 있거나 macOS의 출력이 Curve의 출력 인터페이스가 아니면 macOS가 키를 처리합니다. Audio Settings에서 Force macOS system output to this interface를 켜거나 Always를 선택하십시오. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오.
-- Control Interface Loopback Volume에서는 프리셋에 연결된 Interface Loopback (In) 노드가 있는 동안에만 Curve가 키를 처리합니다. [루프백](loopback.md)을 참조하십시오.
+- Keyboard 탭에 Allow Accessibility Access...가 표시되면 클릭하고 손쉬운 사용에서 Curve를 켜십시오. Curve가 이미 켜져 있다면 껐다가 다시 켜십시오.
+- When macOS Can't Control the Interface's Volume에서는 macOS가 Curve가 재생하는 채널의 음량을 조절할 수 있거나 macOS의 출력이 Curve의 출력 인터페이스가 아니면 macOS가 키를 유지합니다. Audio Settings에서 Force macOS system output to this interface를 켜거나 Always를 선택하십시오. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오.
+- Control Interface Loopback Volume에서는 프리셋에 연결된 Interface Loopback (In) 노드가 있을 때만 Curve가 키를 가져옵니다. [루프백](loopback.md)을 참조하십시오.
 
 ## Curve가 MIDI 컨트롤러에 반응하지 않음
 
-Audio Settings의 MIDI 입력에서 컨트롤러가 활성화되어 있고 매핑이 프리셋과 함께 저장되었는지 확인합니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.
+Audio Settings의 MIDI 입력에서 컨트롤러가 활성화되어 있는지, 매핑이 프리셋과 함께 저장되었는지 확인하십시오. [MIDI 컨트롤](midi-control.md)을 참조하십시오.

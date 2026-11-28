@@ -5,7 +5,7 @@
 - Vérifiez que les nœuds sont connectés jusqu’à Audio Output.
 - Si le nœud Interface Loopback (In) se trouve dans un preset mais que vous ne l’utilisez pas, supprimez-le ou laissez ses broches non connectées. Voir [Loopback](loopback.md).
 - Si vous avez débranché l’interface sélectionnée, Curve reste silencieux jusqu’à son retour, au lieu d’utiliser une autre sortie. Pour en utiliser une autre, sélectionnez-la dans Audio Settings.
-- Vérifiez qu’aucun nœud n’est contourné ou en sourdine, et que les bons canaux sont activés dans [Audio Settings](audio-settings.md).
+- Vérifiez qu’aucun nœud n’est contourné ou coupé, et que les bons canaux sont activés dans [Audio Settings](audio-settings.md).
 
 ## Curve Help indique que le contenu n’est pas disponible
 
@@ -13,15 +13,19 @@ Curve Help ne s’ouvre que si Curve se trouve dans votre dossier Applications. 
 
 ## Je ne trouve plus Curve après l’avoir ouvert
 
-Curve s’exécute dans la barre des menus et n’ouvre normalement aucune fenêtre. Cliquez sur son icône dans la barre des menus, puis sélectionnez Show Editor. Pour l’afficher aussi dans le Dock, sélectionnez Settings > Preferences... et activez Show in Dock.
+Curve s’exécute dans la barre des menus et n’ouvre normalement aucune fenêtre. Cliquez sur son icône dans la barre des menus, puis sur Show Editor en bas du panneau. Par défaut, Curve n’apparaît dans le Dock que lorsque l’éditeur ou une fenêtre de plug-in est ouvert. Pour l’y garder, sélectionnez Settings > Preferences... et réglez Show Dock Icon sur Always.
+
+## Un clic sur l’icône de Curve dans la barre des menus m’envoie sur un autre Space
+
+Lorsque Show Dock Icon est réglé sur Never, Curve n’a pas de barre des menus propre : tant qu’il est l’app active, la barre des menus appartient encore à l’app utilisée juste avant. Un clic sur la barre des menus réactive cette app, et si l’option « Lors du passage à une application, basculer vers un Space contenant des fenêtres ouvertes de l’application » est activée dans Réglages Système > Bureau et Dock, macOS passe sur le Space de cette app. Réglez Show Dock Icon sur While a Window Is Open ou Always dans Settings > Preferences....
 
 ## Mes modifications d’un preset ont disparu
 
-Curve n’enregistre pas les modifications automatiquement. Utilisez Save As Preset... et remplacez le preset existant. Voir [Presets](presets.md).
+Curve n’enregistre pas automatiquement les modifications dans le preset. Utilisez Save As Preset... et remplacez le preset existant. Curve conserve les modifications non enregistrées lorsqu’il quitte, mais charger un autre preset les abandonne. Voir [Presets](presets.md).
 
 ## Un plug-in est absent du menu
 
-Sélectionnez Settings > Plug-in Manager et lancez la recherche pour le format de ce plug-in. Voir [Prise en main](getting-started.md).
+Sélectionnez Settings > Plug-in Manager et cliquez sur Scan for New Plug-ins. Voir [Prise en main](getting-started.md).
 
 S’il apparaît en rouge en bas de la liste du Plug-in Manager, avec Scan failed comme catégorie, le plug-in a planté ou a mis plus de 30 secondes à se charger, et les recherches l’ignorent désormais. Cliquez dessus avec le bouton droit et sélectionnez Retry Scan, ou sélectionnez Remove from List pour le retirer.
 
@@ -32,6 +36,18 @@ Cliquez avec le bouton droit sur son nœud et sélectionnez Configure Audio I/O.
 ## La fréquence d’échantillonnage change sans cesse
 
 Une autre app modifie peut-être la fréquence d’échantillonnage du matériel. Pour que Curve la rétablisse, activez Always enforce sample rate dans [Audio Settings](audio-settings.md).
+
+## La barre d’état indique Released while idle
+
+Release audio interface when idle est activé, et Curve a libéré l’interface parce que rien n’était lu. Il la reprend dès que le son commence. Voir [Réglages audio et appareils](audio-settings.md).
+
+## Un plug-in reste actif lorsqu’il est contourné
+
+Certains plug-ins ont leur propre contournement, qu’utilise le bouton de contournement de leur nœud, mais ne l’appliquent pas. Le bouton indique alors le plug-in comme contourné alors qu’il continue de traiter le son. Cliquez avec le bouton droit sur le nœud et sélectionnez Use Curve's Bypass : Curve contourne alors lui-même le plug-in. Voir [Menu du nœud](editor.md).
+
+## Un plug-in ne s’arrête pas avec Bypass Effects
+
+Bypass Effects ne contourne que les effets. Les sources audio, comme les instruments, le Player et le Looper, ainsi que les Meters, continuent de fonctionner, car les contourner ne ferait que les rendre silencieux. Pour en arrêter un, utilisez son propre interrupteur.
 
 ## Les AirPods ne basculent pas automatiquement
 

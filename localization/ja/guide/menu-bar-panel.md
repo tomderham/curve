@@ -1,0 +1,65 @@
+# メニューバーパネル
+
+メニューバーのCurveのアイコンをクリックすると、パネルが開きます。エディタを開かずに、プリセットの切り替え、プラグインのオン/オフ、Curveの出力の設定ができます。閉じるには、パネルの外側をクリックするか、Escキーを押します。
+
+以前のバージョンのように代わりにCurveのメニューを開くには、Settings > Preferences...を選択し、Menu Barタブを開いてUse legacy menuをオンにします。
+
+## ヘッダ
+
+ヘッダには、出力インターフェイスとそのサンプルレートが表示されます。ポインタを合わせると、バッファサイズとプラグインのレイテンシが表示されます。何も再生していない間にCurveがインターフェイスを解放している場合は、Released while idleと表示されます。[AirPodsと自動切り替え](audio-settings.md)を参照してください。
+
+歯車をクリックするとSettingsメニューが開き、Audio Settings...、Plug-in Manager、Preferences...、Lock Plug-in Windows for This Preset、Curve Help、About Curve、Quit Curveがあります。
+
+## プリセット
+
+プリセットはアルファベット順に表示されます。[シーン](presets.md)のグループはそれぞれ1枚のカードにまとめられ、端にそのグループの色が付きます。現在のプリセットにはチェックマークが付きます。プリセットをクリックすると、そのプリセットに切り替わります。
+
+各プリセットの横にあるキーを押すと、パネルが開いている間にそのプリセットを選択できます。プリセットを右クリックしてKeyを選択すると、専用のキーを割り当てられます。[キーボードでプリセットを切り替える](keyboard-shortcuts.md)を参照してください。
+
+現在のプリセットに未保存の変更があると、見出しにPresets • modifiedと表示されます。保存するにはSave...をクリックします。[プリセット](presets.md)を参照してください。
+
+## Tools
+
+デフォルトではオフです。PreferencesのMenu Barタブでオンにします。プリセットにTransportやScore Viewerなどのツールがある場合は、それぞれにボタンが表示されます。ツールのウインドウが開いている間はボタンが点灯します。クリックするとウインドウを開閉します。表示から外すには、エディタでそのチップを右クリックし、Show in Menu Bar Panelをオフにします。[Curve Plugins](curve-plugins.md)を参照してください。
+
+## プラグイン
+
+現在のプリセットのプラグインが一覧表示され、それぞれにオン/オフを切り替えるスイッチと、ウインドウを開閉するボタンがあります。バイパスまたはミュートされたプラグインは薄く表示され、ミュートされたものにはその旨が表示されます。Meterプラグインはレベルを表示します。横の矢印をクリックすると、ウインドウと同じ測定値が表示されます。
+
+プラグインを右クリックすると、その他のオプションがあります。ウインドウの開閉、Keep Window on Top、Crop Window、クロップ後のChange Window CropとRemove Window Crop([プラグインウインドウ](editor.md)を参照)、Bypass、Mute、Hide from Menu Bar Panelです。非表示にしたプラグインを再び表示するには、エディタでそのノードを右クリックし、Show in Menu Bar Panelを選択します。
+
+Bypass Effectsをクリックすると、プリセット内のすべてのエフェクトを一度にバイパスして、エフェクトの有無を聴き比べられます。インストゥルメント、Player、Looperなどのオーディオソースと、Meterは動作し続けます。元に戻すにはTurn Effects Onをクリックします。これによってプリセットは変更されません。
+
+## テンポ
+
+デフォルトではオフです。PreferencesのMenu Barタブでオンにします。プリセットのテンポ(クリックして入力できます)、拍子、Tap、トランスポートのPlay/Stopが表示されます。[テンポとトランスポート](editor.md)を参照してください。
+
+## 出力
+
+これらは、すべてのプリセットで、Curveが再生するすべての音に適用されます。
+
+- **Mono:** 出力のペアをそれぞれモノラルにミックスします。
+- **Dim:** Curveの出力を20 dB下げます。
+- **Mute:** Curveの出力をミュートします。
+
+これらはオフにするまでオンのままで、オンになっている間はエディタのステータスバーに表示されます。MIDIコントローラに割り当てることもできます。[MIDIコントロール](midi-control.md)を参照してください。
+
+スライダは、macOSの音量メニューと同じように、出力インターフェイス自体の音量を設定します。音量キーがCurve独自の音量を設定している間は、スライダもその音量を設定します。[音量キーでCurveの音量を設定する](keyboard-shortcuts.md)を参照してください。設定できる音量がない場合、スライダは表示されません。右側のメーターはCurveの出力レベルを示します。
+
+## フッタ
+
+- **Show Editor:** エディタを開きます。エディタが開いているときは、エディタを隠すか、他のウインドウの後ろや別の操作スペースにある場合は最前面に移動します。
+- **Hide Plug-in Windows:** プリセットの開いているプラグインウインドウをまとめて隠します。Show Plug-in Windowsで再び表示します。[プラグインウインドウ](editor.md)を参照してください。
+
+CurveにDockアイコンがある間は、これらの項目はアイコンのメニューにもあります。アイコンを右クリックしてください。
+
+## パネルをカスタマイズする
+
+Settings > Preferences...を選択し、Menu Barタブを開きます。
+
+| 項目 | 機能 | デフォルト |
+|---|---|---|
+| Use legacy menu | メニューバーアイコンをクリックすると、パネルの代わりにCurveのメニューが開きます。 | オフ |
+| Menu Bar Panel Shows | 表示するセクションを選びます。Tools、Plug-ins、Output controls、Output volume、Output level meter、Tempo and transportです。 | ToolsとTempo and transport以外すべて |
+| Panel Background | Frosted (same as macOS menus)、Liquid Glass(システム設定 > 外観のLiquid Glassの設定に従います)、またはSolid。 | Frosted |
+| Panel Appearance | Follow System、Light、またはDark。 | Follow System |

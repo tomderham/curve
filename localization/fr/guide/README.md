@@ -7,8 +7,9 @@ Curve est un hôte de plug-ins audio gratuit et léger pour macOS. Il s’exécu
 ## Pour commencer
 
 - [Prise en main](getting-started.md) : installer Curve, rechercher des plug-ins et créer votre premier preset.
+- [Le panneau de la barre des menus](menu-bar-panel.md) : changer de preset, activer et désactiver des plug-ins et choisir la sortie de Curve depuis la barre des menus.
 - [Presets](presets.md) : enregistrer, charger, changer, renommer et supprimer des presets.
-- [L’éditeur](editor.md) : ajouter des nœuds, les connecter, les contourner et ouvrir les fenêtres des plug-ins.
+- [L’éditeur](editor.md) : ajouter des nœuds, les connecter, les contourner, et ouvrir et disposer les fenêtres des plug-ins.
 
 ## Audio
 
@@ -17,15 +18,15 @@ Curve est un hôte de plug-ins audio gratuit et léger pour macOS. Il s’exécu
 
 ## Plug-ins et EQ
 
-- [Curve Plugins](curve-plugins.md) : tous les plug-ins intégrés et leur rôle.
+- [Curve Plugins](curve-plugins.md) : tous les plug-ins intégrés et leur rôle, dont Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer et Music Remote.
 - [EQ de casque et AutoEQ](eq-and-autoeq.md) : trouver un profil de casque ou importer une courbe d’EQ depuis un fichier.
 
 ## Contrôle
 
 - [Contrôle MIDI](midi-control.md) : jouer des plug-ins d’instrument et contrôler les paramètres, le contournement et les presets depuis un contrôleur MIDI.
-- [Raccourcis clavier](keyboard-shortcuts.md) : ouvrir le menu de Curve depuis n’importe où, changer de preset au clavier et régler le volume de Curve avec les touches de volume.
+- [Raccourcis clavier](keyboard-shortcuts.md) : ouvrir le panneau de la barre des menus ou afficher et masquer les fenêtres des plug-ins depuis n’importe où, changer de preset au clavier et régler le volume de Curve avec les touches de volume.
 
 ## Référence
 
-- [Référence des réglages](settings.md) : tous les éléments du menu Settings et de la fenêtre Preferences.
+- [Référence des réglages](settings.md) : tous les éléments du menu Settings et de la fenêtre Preferences, avec leurs valeurs par défaut.
 - [Dépannage](troubleshooting.md) : solutions aux problèmes courants.

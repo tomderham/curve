@@ -4,20 +4,22 @@ Um preset armazena um grafo inteiro: seus plug-ins e os ajustes deles, conexões
 
 ## Salvar um preset
 
-1. Selecione Save As Preset... no menu do Curve.
+1. Clique em Save... no [painel da barra de menus](menu-bar-panel.md) ou selecione Save As Preset... no menu do Curve.
 2. Digite um nome e clique em Save.
 
-As alterações não são salvas automaticamente. Use Save As Preset... sempre que quiser mantê-las.
+As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified.
+
+Por padrão, se você sair do Curve com alterações não salvas, ele as mantém e as restaura quando abrir de novo, sem alterar o arquivo do preset. Carregar outro preset as descarta. Você também pode fazer o Curve criar um backup delas a cada 5 minutos, para que possam ser restauradas após um encerramento inesperado. Consulte a [Referência de ajustes](settings.md).
 
 ## Alterar um preset existente
 
-1. Carregue o preset selecionando-o no menu do Curve.
+1. Carregue o preset clicando nele no painel da barra de menus.
 2. Faça suas alterações.
 3. Selecione Save As Preset..., escolha o nome existente e confirme que deseja substituí-lo.
 
 ## Alternar presets
 
-Seus presets aparecem no menu do Curve em ordem alfabética, e o atual tem uma marca de seleção. Selecione um para passar a ele imediatamente. O Curve não pergunta antes, então salve as alterações que quiser manter antes de alternar.
+Seus presets aparecem no [painel da barra de menus](menu-bar-panel.md), em ordem alfabética, com cada grupo de cenas reunido, e o atual tem uma marca de seleção. Clique em um para passar a ele imediatamente. O Curve não pergunta antes, então salve as alterações que quiser manter antes de alternar. Eles também aparecem no menu do Curve.
 
 Você também pode alternar presets [pelo teclado](keyboard-shortcuts.md) ou [a partir de um controlador MIDI](midi-control.md). Para carregar diretamente um arquivo de preset, arraste-o para a janela do editor.
 
@@ -25,40 +27,45 @@ Você também pode alternar presets [pelo teclado](keyboard-shortcuts.md) ou [a 
 
 Para recomeçar com um grafo vazio, clique no ícone de menu no canto superior esquerdo da janela do editor e selecione New Preset. Todos os nós são removidos, exceto Audio Input, Interface Loopback (In) e Audio Output, que ficam desconectados, então não há som até você conectá-los.
 
-A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque as configurações alteradas na janela de um plug-in não são registradas como alterações. Selecione Save As Preset... para manter a configuração atual, ou Discard and Start New.
+A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque os ajustes alterados na janela de um plug-in não são registrados como alterações. Selecione Save As Preset... para manter a configuração atual, ou Discard and Start New.
 
 ## Cenas
 
-Se vários presets têm partes em comum, você pode transformá-los em cenas. Por exemplo, as cenas podem compartilhar a mesma correção de alto-falantes mas usar instrumentos ou caminhos de sinal diferentes, ou usar os mesmos instrumentos com correções de alto-falantes diferentes. As cenas compartilham seus plug-ins e conexões, então você só precisa fazer uma alteração uma vez para atualizar todas. Cada cena continua no menu do Curve como qualquer outro preset, e você troca para ela da mesma forma.
+Se vários presets têm partes em comum, você pode transformá-los em cenas. Por exemplo, as cenas podem compartilhar a mesma correção de alto-falantes, mas usar instrumentos ou caminhos de sinal diferentes, ou usar os mesmos instrumentos com correções de alto-falantes diferentes. As cenas compartilham seus plug-ins e conexões, então você só faz uma alteração uma vez para atualizar todas. Cada cena continua no menu do Curve como qualquer outro preset, e você alterna para ela da mesma forma.
 
-As cenas que compartilham entre si são marcadas com a mesma cor no menu do Curve e na janela Save Preset.
+Cenas que compartilham entre si são marcadas com a mesma cor no painel da barra de menus, no menu do Curve e na janela Save Preset.
 
-Trocar para outra cena é rápido: o Curve não carrega seus plug-ins de novo, mas ajusta cada um como a cena o tem, incluindo os ajustes compartilhados que você mudou desde que carregou, então você recebe a cena como foi salva. Se você adicionou ou removeu nós ou conexões desde que salvou, ou se falta um plug-in, a cena é carregada por completo.
+Alternar para outra cena é rápido: o Curve não carrega os plug-ins de novo, mas ajusta cada um como a cena o define, incluindo qualquer ajuste compartilhado que você tenha alterado desde o carregamento, para que você tenha a cena como foi salva. Se você adicionou ou removeu nós ou conexões desde que salvou, ou se falta um plug-in, a cena é carregada por completo.
 
 O que cada cena guarda para si:
 
-- Seu andamento. Consulte [Andamento e transporte](editor.md).
-- Se cada nó está em bypass ou mudo. Um nó em bypass deixa sua entrada passar sem alteração. Um nó mudo não deixa passar nada, então corta o caminho em que está. Consulte [Silenciar um nó](editor.md).
-- Os ajustes dos nós definidos como Vary by Scene. Clique com o botão direito em um nó e selecione Vary by Scene; ele mostra um pequeno selo de cartões empilhados.
-- Quais janelas de plug-ins abrem com ela (Always Open Plug-in GUI with Preset), e onde ficam. Um nó que você adiciona a uma cena não abre com as outras.
+- Seu tempo e sua fórmula de compasso. Consulte [Tempo e transporte](editor.md).
+- Se cada nó está em bypass ou silenciado. Um nó em bypass passa sua entrada direto adiante. Um nó silenciado não passa nada, então corta o caminho em que está. Consulte [Silenciar um nó](editor.md).
+- Os ajustes dos nós definidos como Vary by Scene. Clique com o botão direito em um nó e selecione Vary by Scene, e ele mostra um pequeno selo de cartões empilhados.
+- Quais janelas de plug-in abrem com ela (Always Open Plug-in GUI with Preset), onde ficam e como cada uma está recortada. Um nó que você adiciona a uma cena não abre com os outros. Consulte [Janelas de plug-ins](editor.md).
+- Se as janelas de plug-in dela estão bloqueadas.
 
-Todo o resto é compartilhado: os outros nós e seus ajustes, as conexões, o roteamento de canais e os mapeamentos MIDI. Altere um nó compartilhado em qualquer cena, salve, e todas as cenas recebem a alteração. Um nó definido como Vary by Scene continua compartilhando seus canais e conexões.
+Todo o resto é compartilhado: os outros nós e seus ajustes, conexões, roteamento de canais e mapeamentos MIDI. Altere um nó compartilhado em qualquer cena, salve, e todas as cenas recebem a alteração. Um nó definido como Vary by Scene continua compartilhando seus canais e conexões.
 
 Para criar uma cena:
 
 1. Carregue o preset do qual a nova cena deve partir.
-2. Para cada plug-in que deve ser ajustado de outra forma na nova cena, clique nele com o botão direito e selecione Vary by Scene.
-3. Faça as alterações para a nova cena. Para deixar um caminho de fora, silencie um nó dele.
-4. Selecione Save As Preset..., digite um novo nome, escolha a opção de cena e clique em Save.
+2. Para cada plug-in que deve ter ajustes diferentes na nova cena, clique nele com o botão direito e selecione Vary by Scene.
+3. Faça as alterações da nova cena. Para deixar um caminho de fora, silencie um nó nele.
+4. Selecione Save As Preset..., digite um novo nome, escolha a opção Scene e clique em Save.
 
-Antes de salvar, a janela Save Preset mostra quais outras cenas serão atualizadas e cita os nós compartilhados cujos ajustes mudarão nelas. Se uma alteração é só para esta cena, cancele, clique com o botão direito no nó, selecione Vary by Scene e salve de novo. Assim, cada cena mantém seus próprios ajustes para esse nó. Ela continua sendo uma cena, e as cenas continuam compartilhando todo o resto.
+Antes de salvar, a janela Save Preset informa quais outras cenas serão atualizadas e cita os nós compartilhados cujos ajustes vão mudar nelas. Se uma alteração for só para esta cena, cancele, clique com o botão direito no nó e selecione Vary by Scene, depois salve de novo. Cada cena passa a guardar seus próprios ajustes para esse nó. Ela continua sendo uma cena, e as cenas continuam compartilhando todo o resto.
 
-Para alterar uma cena, carregue-a, faça as alterações e salve-a com o mesmo nome. Salvar por cima de outra cena com a qual ela compartilha substitui essa cena, que continua sendo uma cena. Um nó que você adiciona também aparece nas outras cenas, em bypass, para que soem igual até você ativá-lo nelas. Um nó em bypass ainda deixa sua entrada passar, então, para que um caminho novo fique em silêncio nas outras cenas, silencie nelas um dos nós dele.
+Para alterar uma cena, carregue-a, faça as alterações e salve-a com o mesmo nome. Salvar por cima de outra cena com a qual ela compartilha substitui essa cena, e ela continua sendo uma cena. Um nó que você adiciona aparece também nas outras cenas, em bypass, para que soem igual até você ativá-lo nelas. Um nó em bypass continua passando sua entrada adiante, então, para manter um caminho novo em silêncio nas outras cenas, silencie um dos nós dele nelas.
 
 Para que uma cena deixe de compartilhar com as outras, clique nela com o botão direito na janela Save Preset e selecione Convert to Standalone Preset. Ela mantém seus ajustes atuais.
 
+## Teclas e números de programa
+
+Cada preset tem uma tecla que o seleciona enquanto o painel ou o menu do Curve está aberto, e um número de programa MIDI. Por padrão, eles seguem a ordem dos presets, então mudam quando você adiciona ou renomeia presets. Para fixar a tecla de um preset, clique nele com o botão direito no painel da barra de menus ou na janela Save Preset e selecione Key. Para fixar o número de programa, selecione Settings > Preferences..., depois a aba MIDI, e clique em Program Numbers.... Consulte [Atalhos de teclado](keyboard-shortcuts.md) e [Controle MIDI](midi-control.md).
+
 ## Renomear ou apagar um preset
 
-Na janela Save Preset, clique com o botão direito em um preset para renomeá-lo, movê-lo para o Lixo ou mostrá-lo no Finder.
+Na janela Save Preset, clique com o botão direito em um preset para renomeá-lo, movê-lo para o Lixo ou mostrá-lo no Finder. A tecla e o número de programa de um preset vão junto com ele quando você o renomeia.
 
-Os presets são arquivos `.filtergraph` em `~/Library/Application Support/Curve/Presets/`, portanto você também pode gerenciá-los no Finder.
+Os presets são arquivos `.filtergraph` em `~/Library/Application Support/Curve/Presets/`, então você também pode gerenciá-los no Finder.

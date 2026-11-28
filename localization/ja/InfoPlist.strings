@@ -2,3 +2,4 @@ NSMicrophoneUsageDescription = "Curveの動作にはオーディオインター�
 NSAudioCaptureUsageDescription = "Curveはシステムオーディオをキャプチャして処理するためにオーディオへのアクセスを必要とします。";
 NSBluetoothAlwaysUsageDescription = "CurveはBluetooth MIDIデバイスに接続するためにBluetoothへのアクセスを必要とします。";
 NSBluetoothPeripheralUsageDescription = "CurveはBluetooth MIDIデバイスに接続するためにBluetoothへのアクセスを必要とします。";
+NSAppleEventsUsageDescription = "CurveはMusic Remoteプラグインから、ミュージックとSpotifyを操作します。再生中の曲の表示、再生と一時停止、ライブラリの検索に使用します。";

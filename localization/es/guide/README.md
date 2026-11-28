@@ -7,8 +7,9 @@ Curve es un host de plug-ins de audio gratuito y ligero para macOS. Se ejecuta e
 ## Primeros pasos
 
 - [Primeros pasos](getting-started.md): instala Curve, busca plug-ins y crea tu primer preset.
+- [El panel de la barra de menús](menu-bar-panel.md): cambia de preset, activa y desactiva plug-ins y elige la salida de Curve desde la barra de menús.
 - [Presets](presets.md): guarda, carga, cambia, renombra y elimina presets.
-- [El editor](editor.md): añade nodos, conéctalos, omítelos y abre las ventanas de los plug-ins.
+- [El editor](editor.md): añade nodos, conéctalos, omítelos, y abre y organiza las ventanas de los plug-ins.
 
 ## Audio
 
@@ -17,15 +18,15 @@ Curve es un host de plug-ins de audio gratuito y ligero para macOS. Se ejecuta e
 
 ## Plug-ins y EQ
 
-- [Curve Plugins](curve-plugins.md): todos los plug-ins integrados y lo que hace cada uno.
+- [Curve Plugins](curve-plugins.md): todos los plug-ins integrados y lo que hace cada uno, incluidos Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer y Music Remote.
 - [EQ para auriculares y AutoEQ](eq-and-autoeq.md): busca un perfil de auriculares o importa una curva de EQ desde un archivo.
 
 ## Control
 
 - [Control MIDI](midi-control.md): toca plug-ins de instrumento y controla parámetros, omisión y presets desde un controlador MIDI.
-- [Atajos de teclado](keyboard-shortcuts.md): abre el menú de Curve desde cualquier lugar, cambia de preset con el teclado y ajusta el volumen de Curve con las teclas de volumen.
+- [Atajos de teclado](keyboard-shortcuts.md): abre el panel de la barra de menús o muestra y oculta las ventanas de los plug-ins desde cualquier lugar, cambia de preset con el teclado y ajusta el volumen de Curve con las teclas de volumen.
 
 ## Referencia
 
-- [Referencia de ajustes](settings.md): todos los elementos del menú Settings y de la ventana Preferences.
+- [Referencia de ajustes](settings.md): todos los elementos del menú Settings y de la ventana Preferences, con sus valores predeterminados.
 - [Solución de problemas](troubleshooting.md): soluciones a problemas habituales.

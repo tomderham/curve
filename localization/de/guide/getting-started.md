@@ -7,22 +7,23 @@ Curve benötigt macOS Sonoma 14.2 oder neuer auf Apple Silicon oder Intel.
 1. Lade Curve von der [neuesten Version](https://github.com/tomderham/curve/releases) herunter.
 2. Kopiere `Curve.app` in deinen Ordner „Programme“ und öffne die App.
 
-Curve läuft in der Menüleiste, sein Symbol erscheint daher standardmäßig dort und nicht im Dock. Das Editorfenster öffnet sich beim ersten Start. Danach startet Curve ohne geöffnete Fenster.
+Curve läuft in der Menüleiste. Das Editorfenster öffnet sich beim ersten Start. Danach startet Curve ohne geöffnete Fenster und erscheint nur im Dock, solange der Editor oder ein Plug-in-Fenster geöffnet ist.
 
-Um Curves Menü zu öffnen, klicke auf das Symbol in der Menüleiste oder auf das Menüsymbol oben links im Editorfenster.
+Klicke auf Curves Symbol in der Menüleiste, um das [Menüleisten-Panel](menu-bar-panel.md) zu öffnen. Dort wechselst du Presets und öffnest den Editor. Curves Menü ist das Menüsymbol oben links im Editorfenster. Die Einstellungen wie Audio Settings... und Preferences... findest du im Untermenü Settings und im Zahnradmenü oben rechts im Panel.
 
 ## Nach Plug-ins suchen
 
 Überspringe diesen Schritt, wenn du nur die integrierten Plug-ins von macOS wie AUNBandEQ oder [Curves eigene Plug-ins](curve-plugins.md) verwenden möchtest.
 
 1. Wähle Settings > Plug-in Manager.
-2. Klicke unten links auf Options... und wähle dann 'Scan for new or updated AudioUnit plug-ins'. Das kann eine Weile dauern, und macOS fragt möglicherweise, ob Curve auf Ordner zugreifen darf, die von Plug-ins verwendet werden.
-3. Wenn du VST3-Plug-ins verwendest, wiederhole das mit 'Scan for new or updated VST3 plug-ins'.
-4. Schließe das Fenster.
+2. Klicke auf Scan for New Plug-ins. Damit wird nach AudioUnit- und VST3-Plug-ins gesucht, wobei ein Format übersprungen wird, wenn davon keine installiert sind. Das kann eine Weile dauern, und macOS fragt möglicherweise, ob Curve auf Ordner zugreifen darf, die von Plug-ins verwendet werden.
+3. Schließe das Fenster.
+
+Daneben bietet More... weitere Optionen, etwa die Suche nach nur einem Format oder das Leeren der Liste.
 
 ## Audiogeräte auswählen
 
-1. Wähle Settings > Audio Settings.
+1. Wähle Settings > Audio Settings...
 2. Wähle das Ausgabe-Interface und, sofern du kein [Loopback](loopback.md) verwendest, das Eingabe-Interface.
 3. Wähle die gewünschten Kanäle sowie Samplerate und Puffergröße.
 4. Wenn du MIDI verwendest, wähle deine MIDI-Interfaces aus.
@@ -30,7 +31,7 @@ Um Curves Menü zu öffnen, klicke auf das Symbol in der Menüleiste oder auf da
 
 ## Dein erstes Preset erstellen
 
-Ein Preset ist eine Kette verbundener Nodes im Editor. Wenn der Editor nicht geöffnet ist, wähle Show Editor in Curves Menü.
+Ein Preset ist eine Kette verbundener Nodes im Editor. Wenn der Editor nicht geöffnet ist, klicke unten im Menüleisten-Panel auf Show Editor.
 
 1. Du siehst die Nodes Audio Input, Interface Loopback (In) und Audio Output mit grauen Pins für die aktivierten Kanäle.
 2. Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle ein Plug-in aus. Sein Node erscheint mit Eingängen oben und Ausgängen unten.
@@ -50,6 +51,7 @@ Sei vorsichtig mit ungewöhnlichem Routing. Curve bietet einen gewissen Schutz v
 
 ## Nächste Schritte
 
+- [Das Menüleisten-Panel](menu-bar-panel.md)
 - [Presets](presets.md)
 - [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md)
 - [Loopback und Systemaudio](loopback.md)

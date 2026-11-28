@@ -1,45 +1,75 @@
 # Referência de ajustes
 
-Abra Settings no menu do Curve.
+O menu Settings é a engrenagem no canto superior direito do [painel da barra de menus](menu-bar-panel.md) e o submenu Settings do menu do Curve, no canto superior esquerdo do editor.
 
-| Item | Função |
+| Item | O que faz |
 |---|---|
-| Audio Settings | Escolhe dispositivos de áudio e MIDI. Consulte [Ajustes de áudio e dispositivos](audio-settings.md). |
+| Audio Settings... | Escolhe os dispositivos de áudio e MIDI. Consulte [Ajustes de áudio e dispositivos](audio-settings.md). |
 | Plug-in Manager | Procura e gerencia plug-ins. Consulte [Primeiros passos](getting-started.md). |
-| Preferences... | Abre a janela Preferences (veja abaixo). |
+| Preferences... | Abre a janela Preferences, abaixo. |
+| Lock Plug-in Windows for This Preset | No menu do painel. Trava no lugar as janelas de plug-in do preset. Consulte [Janelas de plug-ins](editor.md). |
 | Curve Help | Abre este guia. |
-| About... | Mostra a versão e os detalhes da licença. |
-| Quit | Encerra o Curve e interrompe o processamento de áudio. |
+| About Curve | Mostra a versão e os detalhes da licença. |
+| Quit Curve | Encerra o Curve e para o processamento de áudio. |
 
 ## Preferences
 
-A janela Preferences tem três abas. Ela pode ficar aberta enquanto você usa o Curve.
+A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o Curve.
 
 ### General
 
-| Item | Função | Padrão |
+| Item | O que faz | Padrão |
 |---|---|---|
 | Open at Login | Inicia o Curve quando você faz login. | |
-| Show in Dock | Mostra o Curve no Dock e no alternador Command-Tab. | Desativado |
-| Prevent macOS from automatically sleeping | Impede que o Mac entre em repouso enquanto o áudio do Curve estiver em execução. | Desativado |
+| Prevent macOS from automatically sleeping | Impede que o Mac entre em repouso por inatividade enquanto o áudio do Curve está funcionando. | Desativado |
 | Release audio interface when idle | Libera a interface após 5 segundos de silêncio, o que permite a troca automática dos AirPods. Consulte [Ajustes de áudio](audio-settings.md). | Desativado |
-| Auto-Check for App Updates | Verifica automaticamente se há novas versões. | Ativado |
-| Check for Updates... | Verifica agora se há uma nova versão. | |
+| Show plug-in windows on all Spaces | Mostra as janelas de plug-in em todos os Spaces, em vez de só naquele em que estão. | Desativado |
+| Show Dock Icon | Never, While a Window Is Open ou Always. While a Window Is Open vale para o editor e as janelas de plug-in, incluindo as ocultas. Com um ícone no Dock, o Curve também aparece no alternador Command-Tab, e clicar no ícone traz para a frente as janelas de plug-in, mostrando-as se estiverem ocultas, e o editor, se estiver aberto. Se nenhuma janela estiver aberta, abre o editor. Clique no ícone com o botão direito para ter os botões do editor e das janelas de plug-in da parte inferior do painel da barra de menus. | While a Window Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | As janelas de plug-in bloqueadas mostram só o plug-in. Consulte [Janelas de plug-ins](editor.md). | Ativado |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | Cobre a mesa atrás das janelas de plug-in bloqueadas. | Ativado |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | Mantém as alterações não salvas do preset carregado, incluindo os ajustes dos plug-ins, e as restaura na próxima vez que o Curve abrir. O arquivo do preset não é alterado a menos que você o salve, e as alterações são descartadas se outro preset for carregado. O Curve pergunta antes de restaurar se não tiver sido encerrado corretamente, se tiver sido solicitado a abrir outro preset ou se a interface em uso tiver outro preset padrão. | Ativado |
+| Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Também as salva enquanto o Curve está em execução, para que possam ser restauradas após uma falha. Alguns plug-ins seguram o áudio por um instante enquanto seus ajustes são salvos. | Desativado |
+| Auto-Check for App Updates | Procura novas versões automaticamente. | Ativado |
+| Check for Updates... | Procura uma nova versão agora. | |
+
+### Menu Bar
+
+| Item | O que faz | Padrão |
+|---|---|---|
+| Use legacy menu | Clicar no ícone da barra de menus abre o menu do Curve em vez do painel. | Desativado |
+| Menu Bar Panel Shows | Quais seções o painel mostra: Tools, Plug-ins, Output controls, Output volume, Output level meter e Tempo and transport. | Todas, exceto Tools e Tempo and transport |
+| Panel Background | Frosted (same as macOS menus), Liquid Glass, que segue o ajuste Liquid Glass em Ajustes do Sistema > Aparência, ou Solid. | Frosted |
+| Panel Appearance | Follow System, Light ou Dark. | Follow System |
+
+Consulte [O painel da barra de menus](menu-bar-panel.md).
+
+### Files
+
+| Item | O que faz | Padrão |
+|---|---|---|
+| Recordings | Onde o Audio Recorder salva as gravações e onde o Looper primeiro sugere salvar os loops. | Mesa |
+| Scores | Onde o Score Viewer procura primeiro quando você abre uma partitura. | Documentos |
+| Backing Tracks | Onde o Player procura primeiro quando você adiciona faixas. | Música |
+
+Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir mais, o Curve usa a padrão. Consulte [Curve Plugins](curve-plugins.md).
 
 ### Keyboard
 
-| Item | Função | Padrão |
+| Item | O que faz | Padrão |
 |---|---|---|
-| Volume Keys | Permite que as teclas de volume do teclado ajustem o volume de saída do Curve, ou só o volume do Interface Loopback (In), para interfaces sem controle de volume próprio. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Desativado |
-| Show Volume Overlay | Mostra o volume do Curve abaixo do ícone de Som na barra de menus quando as teclas de volume o alteram. | Ativado |
-| Global Menu Shortcut | Define uma combinação de teclas que abre o menu do Curve de qualquer lugar. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Desativado |
+| Volume Keys | Permite que as teclas de volume do teclado ajustem o volume de saída do Curve, ou só o volume do Interface Loopback (In), em interfaces sem controle de volume próprio. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Desativado |
+| Show Volume Overlay | Mostra o volume do Curve sob o ícone de Som na barra de menus quando as teclas de volume o alteram. | Ativado |
+| Global Menu Shortcut | Define uma combinação de teclas que abre o painel da barra de menus de qualquer lugar. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Desativado |
+| Plug-in Windows Shortcut | Define uma combinação de teclas que mostra ou oculta as janelas de plug-in do preset de qualquer lugar. | Desativado |
 
 ### MIDI
 
-| Item | Função | Padrão |
+| Item | O que faz | Padrão |
 |---|---|---|
-| Program Change Selects Preset | Mudanças de programa de um controlador carregam presets. Consulte [Controle MIDI](midi-control.md). | Desativado |
+| Program Change Selects Preset | Os program changes de um controlador carregam presets. Consulte [Controle MIDI](midi-control.md). | Desativado |
+| Program Numbers... | Dá aos presets números de programa próprios. | Automático |
 | Next Preset Control, Previous Preset Control | Botões de um controlador que percorrem os presets. | |
-| Clear Preset Controls | Remove essas duas atribuições de botões. | |
+| Clear Preset Controls | Remove essas duas atribuições de botão. | |
+| Show/Hide Windows, Mono, Dim, Mute Output | Botões de um controlador que mostram ou ocultam as janelas de plug-in, ou acionam os interruptores de saída do Curve. Consulte [Controles para todo o app](midi-control.md). | |
 
-Os mapeamentos MIDI do preset carregado ficam em MIDI Mappings for Current Preset..., no menu do editor. Consulte [Controle MIDI](midi-control.md).
+Os mapeamentos MIDI do próprio preset carregado ficam em MIDI Mappings for Current Preset..., no menu do editor. Consulte [Controle MIDI](midi-control.md).

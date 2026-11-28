@@ -1,29 +1,33 @@
 # Solução de problemas
 
-## Não há som ou alguns canais estão mudos
+## Não há som, ou alguns canais estão mudos
 
-- Verifique se os nós estão conectados até Audio Output.
+- Verifique se os nós estão conectados por todo o caminho até o Audio Output.
 - Se o nó Interface Loopback (In) estiver em um preset mas você não o estiver usando, remova-o ou deixe os pinos dele desconectados. Consulte [Loopback](loopback.md).
 - Se você desconectou a interface selecionada, o Curve fica em silêncio até ela voltar, em vez de usar outra saída. Para usar outra, selecione-a em Audio Settings.
-- Verifique se nenhum nó está em bypass ou mudo e se os canais certos estão ativados em [Audio Settings](audio-settings.md).
+- Verifique se nenhum nó está em bypass ou silenciado, e se os canais certos estão ativados em [Audio Settings](audio-settings.md).
 
-## Curve Help informa que o conteúdo não está disponível
+## O Curve Help diz que o conteúdo não está disponível
 
-Curve Help só abre quando o Curve está na pasta Aplicativos. Mova-o para lá e tente novamente.
+O Curve Help só abre quando o Curve está na pasta Aplicativos. Mova-o para lá e tente de novo.
 
 ## Não encontro o Curve depois de abri-lo
 
-O Curve fica na barra de menus e normalmente não abre nenhuma janela. Clique no ícone dele na barra de menus e selecione Show Editor. Para mostrá-lo também no Dock, selecione Settings > Preferences... e ative Show in Dock.
+O Curve fica na barra de menus e normalmente não abre nenhuma janela. Clique no ícone dele na barra de menus e depois em Show Editor, na parte inferior do painel. Por padrão, o Curve só fica no Dock enquanto o editor ou uma janela de plug-in estiver aberta. Para mantê-lo lá, selecione Settings > Preferences... e defina Show Dock Icon como Always.
+
+## Clicar no ícone do Curve na barra de menus me leva para outro Space
+
+Com Show Dock Icon definido como Never, o Curve não tem barra de menus própria, então, enquanto ele é o app ativo, a barra de menus continua pertencendo ao app que você usou antes. Clicar na barra de menus torna esse app ativo de novo e, se a opção "Ao alternar para um aplicativo, ir para um Espaço com janelas abertas do aplicativo" estiver ativa em Ajustes do Sistema > Mesa e Dock, o macOS vai para o Space desse app. Defina Show Dock Icon como While a Window Is Open ou Always em Settings > Preferences....
 
 ## Minhas alterações em um preset sumiram
 
-O Curve não salva alterações automaticamente. Use Save As Preset... e substitua o preset existente. Consulte [Presets](presets.md).
+O Curve não salva as alterações no preset automaticamente. Use Save As Preset... e substitua o preset existente. O Curve mantém as alterações não salvas quando é encerrado, mas carregar outro preset as descarta. Consulte [Presets](presets.md).
 
 ## Um plug-in não aparece no menu
 
-Selecione Settings > Plug-in Manager e execute a verificação para o formato desse plug-in. Consulte [Primeiros passos](getting-started.md).
+Selecione Settings > Plug-in Manager e clique em Scan for New Plug-ins. Consulte [Primeiros passos](getting-started.md).
 
-Se ele aparecer em vermelho no fim da lista do Plug-in Manager, com Scan failed como categoria, o plug-in travou ou levou mais de 30 segundos para carregar, e as verificações agora o ignoram. Clique nele com o botão direito e selecione Retry Scan, ou selecione Remove from List para removê-lo.
+Se ele aparecer em vermelho no fim da lista do Plug-in Manager, com Scan failed como categoria, o plug-in travou ou levou mais de 30 segundos para carregar, e as buscas agora o ignoram. Clique nele com o botão direito e selecione Retry Scan, ou selecione Remove from List para tirá-lo da lista.
 
 ## Um plug-in tem o número errado de pinos
 
@@ -31,7 +35,19 @@ Clique com o botão direito no nó dele e selecione Configure Audio I/O.
 
 ## A taxa de amostragem fica mudando
 
-Outro app pode estar alterando a taxa de amostragem do hardware. Para que o Curve force o retorno, ative Always enforce sample rate em [Audio Settings](audio-settings.md).
+Outro app pode estar mudando a taxa de amostragem do hardware. Para que o Curve a force de volta, ative Always enforce sample rate em [Audio Settings](audio-settings.md).
+
+## A barra de status mostra Released while idle
+
+Release audio interface when idle está ativado, e o Curve liberou a interface porque nada estava tocando. Ele retoma a interface quando o som começa. Consulte [Ajustes de áudio e dispositivos](audio-settings.md).
+
+## Um plug-in continua atuando quando está em bypass
+
+Alguns plug-ins têm um bypass próprio, que o botão de bypass do nó usa, mas não o respeitam. O botão então mostra o plug-in em bypass enquanto ele continua processando. Clique com o botão direito no nó e selecione Use Curve's Bypass: o Curve passa a colocar o plug-in em bypass por conta própria. Consulte [Menu do nó](editor.md).
+
+## Um plug-in não desliga com Bypass Effects
+
+Bypass Effects só coloca efeitos em bypass. Fontes de áudio, como instrumentos, o Player e o Looper, e os Meters continuam funcionando, pois colocá-los em bypass só os deixaria em silêncio. Para desligar um deles, use o interruptor dele.
 
 ## Os AirPods não trocam automaticamente
 
@@ -39,11 +55,11 @@ Selecione Settings > Preferences... e ative Release audio interface when idle. C
 
 ## As teclas de volume não mudam o volume do Curve
 
-- Verifique se Volume Keys, na aba Keyboard de Settings > Preferences..., não está em Off.
-- Se a aba Keyboard mostrar Allow Accessibility Access..., clique nessa opção e ative o Curve em Acessibilidade. Se o Curve já estiver ativado lá, desative e ative de novo.
-- Com When macOS Can't Control the Interface's Volume, o macOS fica com as teclas se puder ajustar o volume dos canais pelos quais o Curve toca, ou se a saída do macOS não for a interface de saída do Curve. Ative Force macOS system output to this interface em Audio Settings ou selecione Always. Consulte [Atalhos de teclado](keyboard-shortcuts.md).
-- Com Control Interface Loopback Volume, o Curve só fica com as teclas enquanto o preset tiver um nó Interface Loopback (In) conectado. Consulte [Loopback](loopback.md).
+- Verifique se Volume Keys, na aba Keyboard de Settings > Preferences..., não está definido como Off.
+- Se a aba Keyboard mostrar Allow Accessibility Access..., clique nele e ative o Curve em Acessibilidade. Se o Curve já estiver ativado lá, desative-o e ative-o de novo.
+- Com When macOS Can't Control the Interface's Volume, o macOS fica com as teclas se puder ajustar o volume dos canais pelos quais o Curve toca, ou se a saída do macOS não for a interface de saída do Curve. Ative Force macOS system output to this interface em Audio Settings, ou selecione Always. Consulte [Atalhos de teclado](keyboard-shortcuts.md).
+- Com Control Interface Loopback Volume, o Curve só usa as teclas enquanto o preset tiver um nó Interface Loopback (In) conectado. Consulte [Loopback](loopback.md).
 
 ## O Curve não responde ao meu controlador MIDI
 
-Verifique se o controlador está ativado nas entradas MIDI em Audio Settings e se o mapeamento foi salvo com o preset. Consulte [Controle MIDI](midi-control.md).
+Verifique se o controlador está ativado em MIDI inputs em Audio Settings e se o mapeamento foi salvo com o preset. Consulte [Controle MIDI](midi-control.md).

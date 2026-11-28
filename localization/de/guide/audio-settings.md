@@ -1,6 +1,6 @@
 # Audioeinstellungen und Geräte
 
-Wähle Settings > Audio Settings, um deine Audio- und MIDI-Geräte auszuwählen.
+Wähle Settings > Audio Settings..., um deine Audio- und MIDI-Geräte auszuwählen.
 
 ## Interfaces und Kanäle wählen
 
@@ -9,6 +9,8 @@ Wähle ein Ausgabe-Interface und, falls dein Preset eines verwendet, ein Eingabe
 Wenn du Curves [Node Interface Loopback (In)](loopback.md) verwendest, brauchst du kein Eingabe-Interface.
 
 Curve merkt sich für jedes Ausgabe-Interface die Samplerate, die Puffergröße und die aktivierten Ausgangskanäle und stellt sie wieder her, wenn du zu diesem Interface zurückwechselst.
+
+Verbindungen eines Presets zu Kanälen, die das Interface nicht hat oder die du ausgeschaltet hast, bleiben erhalten und sind stumm, bis die Kanäle wieder da sind. Schaltest du zum Beispiel alle Eingänge aus, verstummt, was der Node Audio Input gespeist hat, und schaltest du sie wieder ein, ist es wieder da.
 
 ## Dem Ausgang von macOS folgen
 
@@ -44,7 +46,7 @@ Curve kümmert sich selbst um häufige Geräteänderungen:
 
 macOS schaltet AirPods möglicherweise nicht automatisch um, solange Curve ein Audio-Interface geöffnet hält. Um das zu ermöglichen, wähle Settings > Preferences... und aktiviere Release audio interface when idle.
 
-Curve gibt das Interface dann nach 5 Sekunden Stille frei und öffnet es wieder, sobald eine andere App es verwendet. Das geschieht nur, wenn Curve zuverlässig wieder aufwachen kann. In diesen Fällen wird das Interface daher nicht freigegeben:
+Curve gibt das Interface dann nach 5 Sekunden Stille frei und öffnet es wieder, sobald eine andere App es verwendet. Solange es freigegeben ist, steht im Menüleisten-Panel und in der Statusleiste des Editors Released while idle. Das geschieht nur, wenn Curve zuverlässig wieder aufwachen kann. In diesen Fällen wird das Interface daher nicht freigegeben:
 
 - Dein Eingang ist ein physisches Mikrofon oder ein Line-Eingang an einem separaten Gerät. Virtuelle Geräte wie BlackHole sind kein Problem. Das Gleiche gilt für einen Eingang deines Ausgabe-Interfaces, wenn der Node Audio Input in deinem Preset verbunden ist.
 - Eine andere App verwendet das Gerät.

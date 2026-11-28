@@ -2,3 +2,4 @@ NSMicrophoneUsageDescription = "O Curve precisa acessar sua interface de áudio 
 NSAudioCaptureUsageDescription = "O Curve precisa de acesso ao áudio para capturar e processar o áudio do sistema.";
 NSBluetoothAlwaysUsageDescription = "O Curve precisa acessar o Bluetooth para se conectar a dispositivos MIDI Bluetooth.";
 NSBluetoothPeripheralUsageDescription = "O Curve precisa acessar o Bluetooth para se conectar a dispositivos MIDI Bluetooth.";
+NSAppleEventsUsageDescription = "O Curve controla o Music e o Spotify a partir do seu plug-in Music Remote: o que está tocando, reproduzir e pausar, e buscar na sua biblioteca.";

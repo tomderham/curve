@@ -29,10 +29,10 @@ Effekt-Plug-ins, die auf MIDI reagieren, werden genauso verbunden. Um MIDI von e
 
 1. Klicke auf das Menüsymbol oben links im Editor und wähle MIDI Learn. Der Editor erhält einen hervorgehobenen Rahmen, und die Statusleiste führt dich durch die Schritte.
 2. Wähle aus, was gesteuert werden soll:
-   - Für einen Plug-in-Parameter öffne das Fenster des Plug-ins und bewege das Bedienelement.
+   - Für einen Plug-in-Parameter öffne das Fenster des Plug-ins und bewege das Bedienelement. Bei Curves eigenen Plug-ins wie dem Looper klicke auf die Taste.
    - Für den Bypass eines Nodes klicke auf dessen Ein/Aus-Taste.
    - Zum Stummschalten eines Nodes klicke mit der rechten Maustaste darauf und wähle Mute.
-   - Für Tempo, Tap oder Start/Stop klicke oben rechts im Editor darauf.
+   - Für Tempo, Tap oder Start/Stop klicke in der oberen Leiste des Editors oder im Fenster des Tools Transport darauf.
 3. Bewege einen Regler, Fader oder Taster an deinem Controller. Die Zuweisung erfolgt sofort, und du kannst weitere Bedienelemente zuweisen.
 4. Drücke Esc oder wähle erneut MIDI Learn, um den Vorgang zu beenden.
 
@@ -49,32 +49,42 @@ Zuweisungen werden mit dem Preset gespeichert. Verwende also Save As Preset..., 
 - Regler und Fader (CC) decken den gesamten Bereich eines Parameters ab. In MIDI Mappings for Current Preset... kannst du ihn eingrenzen (siehe unten).
 - Noten und Program Changes schalten das Ziel um.
 - Bei Bypass und Stummschaltung und bei Ein/Aus-Parametern wie Record erkennt Curve, ob ein CC-Taster als Taster arbeitet, bei dem jeder Druck umschaltet, oder als Schalter, bei dem der Zustand des Tasters übernommen wird.
-- Ein Bedienelement kann mehrere Ziele steuern: Weise es mit MIDI Learn erneut zu, um ein weiteres hinzuzufügen. Ein Bedienelement mit mehreren Zielen lässt die Parameter stummgeschalteter Nodes unverändert, sodass in [Szenen](presets.md) ein Regler das Instrument steuern kann, das die Szene verwendet.
-- Ein Regler oder Fader für das Tempo deckt 40 bis 240 BPM ab; du kannst den Bereich in MIDI Mappings for Current Preset... eingrenzen. Eine Taste für Tap tippt das Tempo, eine für Start/Stop startet und stoppt den Transport.
+- Ein Bedienelement kann mehrere Ziele steuern: Weise es mit MIDI Learn erneut zu, um ein weiteres hinzuzufügen. Ein Bedienelement mit mehreren Zielen lässt die Parameter stummgeschalteter Nodes unverändert, sodass in [Szenen](presets.md) ein Regler das Instrument steuern kann, das die jeweilige Szene verwendet.
+- Ein Regler oder Fader für das Tempo deckt 40 bis 240 BPM ab. Du kannst den Bereich in MIDI Mappings for Current Preset... eingrenzen. Eine Taste für Tap tippt das Tempo, eine für Start/Stop startet und stoppt den Transport.
 
 Nodes mit Zuweisungen zeigen ein kleines MIDI-Buchsensymbol. Bewege den Mauszeiger über den Node, um seine Zuweisungen in der Statusleiste zu sehen.
 
 Zugewiesene MIDI-Nachrichten werden nicht über den Node MIDI Input an Plug-ins weitergegeben. Alle anderen MIDI-Daten schon.
 
-## Eine Zuordnung anpassen
+## Eine Zuweisung anpassen
 
-Klicke auf das Menüsymbol oben links im Editorfenster und wähle MIDI Mappings for Current Preset..., um die Zuordnungen des geladenen Presets zu sehen. Das Fenster kann geöffnet bleiben, während du MIDI Learn verwendest oder Presets wechselst. Für jede Zuordnung kannst du Folgendes einstellen:
+Klicke auf das Menüsymbol oben links im Editorfenster und wähle MIDI Mappings for Current Preset..., um die Zuweisungen des geladenen Presets zu sehen. Das Fenster kann geöffnet bleiben, während du MIDI Learn verwendest oder Presets wechselst. Für jede Zuweisung kannst du Folgendes einstellen:
 
 - **Mode:** Range, bei dem ein Regler oder Fader den Wert setzt; Toggle, bei dem jeder Druck zwischen zwei Werten wechselt; oder Follow, bei dem das Ziel einer Taste folgt und eingeschaltet ist, solange sie gedrückt oder eingerastet ist.
 - **From und To:** die Werte, zwischen denen sich ein Regler oder Fader bewegt. Ein engerer Bereich ergibt feinere Schritte, zum Beispiel -20 dB bis +6 dB bei einem Gain-Node. Bei Toggle und Follow sind es der Aus- und der Ein-Wert. Gib einen Wert in der Einheit des Parameters ein oder einen Prozentwert wie 25%.
 - **Invert:** kehrt die Steuerung um.
 
-Zuordnungen für Bypass und Stummschaltung haben kein From und To. Klicke auf ×, um eine Zuordnung zu entfernen. Zuordnungen werden mit dem Preset gespeichert, verwende also Save As Preset..., um deine Änderungen zu behalten.
+Zuweisungen für Bypass und Stummschaltung haben kein From und To. Klicke auf ×, um eine Zuweisung zu entfernen. Zuweisungen werden mit dem Preset gespeichert, verwende also Save As Preset..., um deine Änderungen zu behalten.
 
 ## Presets über einen Controller wechseln
 
 Wähle Settings > Preferences... und öffne den Tab MIDI. Diese Einstellungen gelten für alle Presets:
 
-- **Program Change Selects Preset:** standardmäßig deaktiviert. Program Change 0 lädt das erste Preset im Menü, 1 das zweite und so weiter, in derselben Reihenfolge wie bei den [Zifferntasten-Kurzbefehlen](keyboard-shortcuts.md).
-- **Next Preset Control** und **Previous Preset Control:** klicke neben einer der beiden auf MIDI Learn... und drücke dann die gewünschte Taste an deinem Controller.
+- **Program Change Selects Preset:** standardmäßig deaktiviert. Program Changes wählen Presets in alphabetischer Reihenfolge: Programm 1 lädt das erste Preset, 2 das zweite und so weiter. Die Nummern sind so angegeben, wie die meisten Controller sie anzeigen, ab 1. MIDI selbst sendet eins weniger, ein Controller, der 0 bis 127 anzeigt, wählt das erste Preset also mit 0.
+- **Program Numbers...:** gibt einem Preset eine eigene Nummer, damit sie sich nicht ändert, wenn Presets hinzugefügt oder umbenannt werden. Die übrigen Presets erhalten die restlichen Nummern.
+- **Next Preset Control** und **Previous Preset Control:** Klicke neben einer der beiden auf MIDI Learn... und drücke dann die gewünschte Taste an deinem Controller.
 - **Clear Preset Controls:** entfernt diese beiden Tastenzuweisungen.
 
 Wenn das geladene Preset dasselbe Bedienelement selbst zuweist, wird stattdessen die Zuweisung des Presets verwendet. Solange ein Fenster wie Save As Preset... oder Audio Settings geöffnet ist, wechselt MIDI keine Presets.
+
+## App-weite Bedienelemente
+
+Unter Plug-in Windows und Output im selben Tab kannst du Tasten zuweisen, die in jedem Preset funktionieren:
+
+- **Show/Hide Windows:** blendet die Plug-in-Fenster des Presets gemeinsam ein oder aus. Siehe [Plug-in-Fenster](editor.md).
+- **Mono**, **Dim** und **Mute Output:** die Ausgabeschalter im [Menüleisten-Panel](menu-bar-panel.md).
+
+Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem Controller. Jeder Druck schaltet es ein oder aus. Klicke auf Clear, um die Zuweisung zu entfernen.
 
 ## Bedienelemente von Curves eigenen Plug-ins
 
@@ -85,6 +95,11 @@ Wenn das geladene Preset dasselbe Bedienelement selbst zuweist, wird stattdessen
 | Clipper | Ceiling |
 | Stereo Utility | Modus und Breite |
 | Headphone Crossfeed | Stärke |
-| Audio Recorder | Aufnahme starten und stoppen |
+| Audio Recorder | Aufnahme starten und stoppen sowie Auto (Start bei Ton) |
+| Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse und Half Speed |
+| Player | Play/Pause, Stop, Next Track, Previous und Level |
+| Metronome | Volume, Accent und Clicks |
+| Music Remote | Play/Pause, Next Track und Previous Track |
+| Score Viewer | Next Page und Previous Page |
 
-Headphone Speaker Emulation, Invert Phase sowie Mid/Side Encoder und Mid/Side Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Delay lässt sich nicht zuweisen.
+Headphone Speaker Emulation, Invert Phase sowie Mid/Side Encoder und Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Delay lässt sich nicht zuweisen.

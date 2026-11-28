@@ -7,8 +7,9 @@ Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메�
 ## 시작하기
 
 - [Curve 시작하기](getting-started.md): Curve를 설치하고, 플러그인을 스캔하고, 첫 프리셋을 만듭니다.
+- [메뉴 막대 패널](menu-bar-panel.md): 메뉴 막대에서 프리셋을 전환하고, 플러그인을 켜고 끄고, Curve의 출력을 설정합니다.
 - [프리셋](presets.md): 프리셋을 저장, 불러오기, 전환, 이름 변경 및 삭제합니다.
-- [편집기](editor.md): 노드를 추가하고, 연결하고, 바이패스하고, 플러그인 창을 엽니다.
+- [편집기](editor.md): 노드를 추가하고, 연결하고, 바이패스하고, 플러그인 창을 열고 정렬합니다.
 
 ## 오디오
 
@@ -17,15 +18,15 @@ Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메�
 
 ## 플러그인 및 EQ
 
-- [Curve Plugins](curve-plugins.md): 모든 내장 플러그인과 그 기능.
+- [Curve Plugins](curve-plugins.md): Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer, Music Remote를 비롯한 모든 내장 플러그인과 그 기능.
 - [헤드폰 EQ 및 AutoEQ](eq-and-autoeq.md): 헤드폰 프로필을 찾거나 파일에서 EQ 곡선을 가져옵니다.
 
 ## 컨트롤
 
-- [MIDI 컨트롤](midi-control.md): 악기 플러그인을 연주하고 MIDI 컨트롤러로 파라미터, 바이패스, 프리셋을 제어합니다.
-- [키보드 단축키](keyboard-shortcuts.md): 어디서나 Curve 메뉴를 열고, 키보드로 프리셋을 전환하고, 음량 키로 Curve의 음량을 조절합니다.
+- [MIDI 컨트롤](midi-control.md): 악기 플러그인을 연주하고, MIDI 컨트롤러로 파라미터, 바이패스, 프리셋을 제어합니다.
+- [키보드 단축키](keyboard-shortcuts.md): 어디서나 메뉴 막대 패널을 열거나 플러그인 창을 보이고 숨기며, 키보드로 프리셋을 전환하고 음량 키로 Curve의 음량을 조절합니다.
 
 ## 참고 자료
 
-- [설정 참고 자료](settings.md): Settings 메뉴와 Preferences 창의 모든 항목.
+- [설정 참고 자료](settings.md): Settings 메뉴와 Preferences 창의 모든 항목과 기본값.
 - [문제 해결](troubleshooting.md): 일반적인 문제의 해결 방법.

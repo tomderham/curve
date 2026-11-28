@@ -1,8 +1,8 @@
 # L’éditeur
 
-L’éditeur affiche votre preset sous forme de graphe de nœuds. L’audio circule des sorties de chaque nœud, en bas du nœud, vers les entrées du nœud suivant, en haut du nœud. Pour l’ouvrir, sélectionnez Show Editor dans le menu de Curve. Pour le fermer, cliquez sur son bouton de fermeture ou sélectionnez Hide Editor. L’audio continue de fonctionner dans les deux cas.
+L’éditeur affiche votre preset sous forme de graphe de nœuds. L’audio circule des sorties de chaque nœud, en bas du nœud, vers les entrées du nœud suivant, en haut du nœud. Pour l’ouvrir, cliquez sur Show Editor dans le [panneau de la barre des menus](menu-bar-panel.md). Pour le fermer, cliquez sur son bouton de fermeture ou sur Hide Editor. L’audio continue de fonctionner dans les deux cas.
 
-La barre d’état en bas de l’éditeur donne des conseils et décrit ce qui se trouve sous le pointeur. Pour un plug-in, elle indique aussi le fabricant et le format, par exemple AudioUnit ou VST3.
+La barre d’état en bas de l’éditeur donne des conseils et décrit ce qui se trouve sous le pointeur. Pour un plug-in, elle indique aussi le fabricant et le format, par exemple AudioUnit ou VST3. À gauche, elle affiche l’interface de sortie, la fréquence d’échantillonnage, la taille de la mémoire tampon et la latence des plug-ins, et indique quand Mono, Dim, Mute ou Bypass Effects est actif, ou quand Curve a libéré l’interface pendant que rien n’est lu.
 
 ## Ajouter un nœud
 
@@ -11,9 +11,13 @@ Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur, puis choisis
 - **Audio I/O :** les nœuds d’entrée audio, de sortie audio et Interface Loopback (In).
 - **MIDI I/O :** les nœuds d’entrée et de sortie MIDI.
 - **Curve Plugins :** [les plug-ins intégrés de Curve](curve-plugins.md).
-- **Vos plug-ins analysés :** répertoriés sous ces menus, classés par fabricant.
+- **Vos plug-ins analysés :** listés sous ces menus, classés par fabricant.
 
 Vous pouvez aussi faire glisser un fichier de plug-in, ou un [fichier d’EQ](eq-and-autoeq.md), sur la fenêtre de l’éditeur.
+
+## Outils
+
+Les outils de Curve, Transport, Score Viewer et Music Remote, n’ont pas d’audio : ce ne sont donc pas des nœuds à connecter. Les outils du preset apparaissent sous forme de puces dans une bande sous la barre supérieure (Tools). Double-cliquez sur l’une d’elles, ou cliquez sur son bouton de fenêtre, pour ouvrir sa fenêtre, et cliquez de nouveau sur le bouton pour la fermer. Cliquez dessus avec le bouton droit pour afficher son menu. Voir [Curve Plugins](curve-plugins.md).
 
 ## Connecter des nœuds
 
@@ -25,30 +29,55 @@ Les canaux consécutifs reliant les deux mêmes nœuds, comme une paire stéréo
 
 Faites glisser un nœud pour le déplacer. Les nœuds s’alignent sur une grille, de sorte que les nœuds alignés ont des connexions droites. Maintenez la touche Option enfoncée pendant le déplacement pour placer un nœud librement. Si vous le déplacez à nouveau sans Option, il revient sur la grille.
 
-Pour organiser tout le graphe selon le flux du signal, faites un clic droit sur l’arrière-plan et sélectionnez Tidy Up Layout. Si le graphe a besoin de plus de place, la fenêtre s’agrandit pour le contenir, jusqu’à la taille de votre écran. Undo Tidy Up restaure ensuite votre disposition et la taille de la fenêtre, jusqu’à ce que vous déplaciez de nouveau un nœud.
+Pour organiser tout le graphe selon le flux du signal, cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Tidy Up Layout. Si le graphe a besoin de plus de place, la fenêtre s’agrandit pour le contenir, jusqu’à la taille de votre écran. Undo Tidy Up restaure ensuite votre disposition et la taille de la fenêtre, jusqu’à ce que vous déplaciez de nouveau un nœud.
 
 ## Contourner un nœud
 
 Cliquez sur le bouton d’alimentation du nœud. Cliquez de nouveau pour le réactiver. Vous pouvez aussi cliquer avec le bouton droit sur le nœud et sélectionner Bypass.
 
+Un nœud contourné laisse passer son entrée telle quelle, avec un fondu de 15 ms pour éviter les clics. Un plug-in qui a son propre contournement est contourné avec celui-ci. Si un tel plug-in reste actif lorsqu’il est contourné, cliquez avec le bouton droit sur son nœud et sélectionnez Use Curve's Bypass.
+
 ## Couper le son d’un nœud
 
-Cliquez sur le nœud avec le bouton droit et sélectionnez Mute. Un nœud coupé ne laisse rien passer et n’est pas traité : il coupe le chemin sur lequel il se trouve, alors qu’un nœud contourné laisse passer son entrée telle quelle. Il est grisé, avec un contour en pointillés et des croix rouges sur ses sorties. Pour rétablir le son, cliquez sur son bouton d’alimentation ou sélectionnez de nouveau Mute. Dans les [scènes](presets.md), chaque scène a son propre état.
+Cliquez sur le nœud avec le bouton droit et sélectionnez Mute. Un nœud coupé ne laisse rien passer et n’est pas traité : il coupe le chemin sur lequel il se trouve, alors qu’un nœud contourné laisse passer son entrée telle quelle. Il est estompé, avec un contour en pointillés et des croix rouges sur ses sorties. Pour rétablir le son, cliquez sur son bouton d’alimentation ou sélectionnez de nouveau Mute. Dans les [scènes](presets.md), chaque scène a son propre état.
+
+## Barre supérieure
+
+En haut de l’éditeur se trouvent :
+
+- **Le menu de Curve**, à gauche.
+- **Le cadenas**, qui verrouille les fenêtres de plug-ins du preset. Voir Fenêtres des plug-ins, ci-dessous.
+- **Le tempo et le transport**, ci-dessous.
+- **Mono, Dim, Mute et le volume**, à droite, comme dans la section Sortie du panneau. Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 
 ## Tempo et transport
 
-La barre en haut à droite de l’éditeur règle le tempo que suivent les plug-ins synchronisés, comme les delays, et démarre et arrête le transport pour les plug-ins qui jouent avec l’hôte, comme les boîtes à rythmes.
+Les commandes de tempo et de transport de la barre supérieure de l’éditeur règlent le tempo que suivent les plug-ins synchronisés, comme les delays, et démarrent et arrêtent le transport pour les plug-ins qui jouent avec l’hôte, comme les boîtes à rythmes.
 
 - Pour régler le tempo, cliquez dessus et saisissez une valeur, ou cliquez sur Tap en rythme au moins deux fois.
+- Pour régler la signature rythmique, cliquez dessus, à côté du tempo, et choisissez-en une. Elle est à 4/4 sauf si vous en choisissez une autre.
 - Cliquez sur le bouton de lecture pour démarrer le transport au début de la mesure 1, et cliquez de nouveau pour l’arrêter.
 
-Le tempo est enregistré avec le preset, et dans les [scènes](presets.md) chaque scène a le sien. La mesure est à 4/4. Le transport n’est pas enregistré et il est arrêté au démarrage de Curve.
+Le tempo et la signature rythmique sont enregistrés avec le preset, et dans les [scènes](presets.md) chaque scène a les siens. Les plug-ins qui suivent les mesures de l’hôte utilisent la signature rythmique, et le Looper et le Metronome y comptent leurs temps. Le transport n’est pas enregistré et il est arrêté au démarrage de Curve.
 
 ## Ouvrir la fenêtre d’un plug-in
 
-Double-cliquez sur le nœud.
+Double-cliquez sur le nœud, ou cliquez sur son bouton de fenêtre. Le bouton est bleu tant que la fenêtre est ouverte : cliquez de nouveau dessus pour fermer la fenêtre.
 
-Pour que la fenêtre s’ouvre à chaque chargement du preset, même si l’éditeur est fermé, cliquez avec le bouton droit sur le nœud, sélectionnez Always Open Plug-in GUI with Preset, puis utilisez Save As Preset... La fenêtre s’ouvre à l’emplacement qu’elle occupait lors de l’enregistrement.
+Pour que la fenêtre s’ouvre à chaque chargement du preset, même si l’éditeur est fermé, cliquez avec le bouton droit sur le nœud, sélectionnez Always Open Plug-in GUI with Preset, puis utilisez Save As Preset... La fenêtre s’ouvre à l’emplacement qu’elle occupait lors de l’enregistrement, sur le même écran.
+
+## Fenêtres des plug-ins
+
+Les fenêtres de plug-ins d’un preset passent ensemble au premier plan lorsqu’il est chargé ou change de scène.
+
+- **Les masquer et les afficher ensemble :** cliquez sur Hide Plug-in Windows dans le [panneau de la barre des menus](menu-bar-panel.md), ou utilisez le Plug-in Windows Shortcut ([Raccourcis clavier](keyboard-shortcuts.md)) ou une [commande MIDI](midi-control.md).
+- **Les disposer :** sélectionnez Arrange Plug-in Windows dans le menu de Curve pour les ranger en rangées sur leur écran.
+- **Les aligner :** déposez une fenêtre à quelques points d’un alignement et elle s’aligne d’elle-même : bord à bord avec la fenêtre voisine, au-dessus ou en dessous, alignée sur ses bords, ou contre les bords de l’écran ou juste sous la barre des menus. Redimensionnez une fenêtre et les bords que vous avez fait glisser s’alignent de la même façon, si le plug-in accepte cette taille. Les fenêtres s’alignent selon leur contenu et non leur barre de titre, de sorte qu’une disposition est bord à bord une fois verrouillée et les barres de titre masquées. Vous pouvez glisser la barre de titre d’une fenêtre sous la fenêtre placée au-dessus.
+- **En garder une au premier plan :** cliquez avec le bouton droit sur son nœud et sélectionnez Keep Plug-in Window on Top. Elle reste au-dessus des fenêtres des autres apps.
+- **En recadrer une :** pour n’afficher qu’une partie d’un plug-in, par exemple pour masquer son navigateur de presets sur scène, cliquez avec le bouton droit sur son nœud et sélectionnez Crop Plug-in Window. Faites glisser les bords de la fenêtre vers l’intérieur pour recadrer le plug-in, qui reste en place, ou vers l’extérieur pour en montrer davantage. Pendant le recadrage, l’éditeur a une bordure de couleur et le nœud est entouré, comme en MIDI Learn. Pour terminer, appuyez sur Échap dans l’éditeur ou sélectionnez Done Cropping Plug-in Window. Le plug-in lui-même ne change pas. Pour modifier le recadrage plus tard, sélectionnez Change Plug-in Window Crop. Pour l’annuler, sélectionnez Remove Plug-in Window Crop. Le recadrage est enregistré avec le preset, comme l’emplacement de la fenêtre. Un plug-in redimensionnable le reste, avec la même partie recadrée. Vous ne pouvez pas recadrer les fenêtres tant qu’elles sont verrouillées.
+- **Les verrouiller :** cliquez sur le cadenas dans la barre supérieure de l’éditeur, ou sélectionnez Lock Plug-in Windows for This Preset dans le menu en forme d’engrenage du panneau. Les fenêtres verrouillées ne peuvent pas être déplacées ni redimensionnées par leurs bords, même si un plug-in peut toujours se redimensionner lui-même, et par défaut leurs barres de titre sont masquées, de sorte que seuls les plug-ins sont visibles, comme sur scène. Le verrouillage est enregistré avec le preset, et dans les [scènes](presets.md) chaque scène a le sien. Cliquez de nouveau sur le cadenas pour les déverrouiller. Les fenêtres que vous avez déplacées vers un autre Space y restent lorsque vous les verrouillez, et leur arrière-plan apparaît lorsque vous allez sur ce Space.
+
+Dans l’onglet General des Preferences, vous pouvez choisir si les fenêtres verrouillées masquent leurs barres de titre, affichent derrière elles un arrière-plan qui couvre le bureau, et si les fenêtres de plug-ins apparaissent sur tous les Spaces. Voir [Référence des réglages](settings.md).
 
 ## Menu du nœud
 
@@ -57,15 +86,21 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 | Élément | Fonction |
 |---|---|
 | Bypass | Active ou désactive le contournement. Absent pour les nœuds d’E/S et les indicateurs de niveau. |
-| Mute | Coupe ou rétablit le son du nœud. Un nœud coupé ne laisse rien passer. Voir ci-dessus. |
+| Mute | Coupe ou rétablit le son du nœud. Un nœud coupé ne laisse rien passer. Voir ci-dessus. Pour un nœud qui ne transmet rien, comme un Meter, l’élément s’appelle Turn Off. |
 | Delete This Node | Supprime le nœud. |
 | Disconnect All Pins | Supprime toutes les connexions du nœud. |
 | Rename This Node | Modifie le nom affiché sur le nœud. |
 | Clear MIDI Mappings | Supprime les assignations MIDI du nœud. Affiché uniquement s’il en a. |
+| Vary by Scene | Donne à chaque [scène](presets.md) ses propres réglages pour le nœud. |
 | Always Open Plug-in GUI with Preset | Ouvre la fenêtre du plug-in à chaque chargement du preset. Dans les [scènes](presets.md), chaque scène a son propre réglage. |
+| Keep Plug-in Window on Top | Garde la fenêtre du plug-in au-dessus des fenêtres des autres apps. |
+| Crop Plug-in Window | N’affiche qu’une partie de la fenêtre du plug-in. Faites glisser ses bords vers l’intérieur, puis sélectionnez Done Cropping Plug-in Window. Une fois la fenêtre recadrée, l’élément devient Change Plug-in Window Crop. Voir ci-dessus. |
+| Remove Plug-in Window Crop | Supprime le recadrage. Affiché uniquement si la fenêtre est recadrée. |
+| Show in Menu Bar Panel | Liste le plug-in dans le [panneau de la barre des menus](menu-bar-panel.md). Activé par défaut. |
 | Import EQ from AutoEQ... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Modifie les dispositions de canaux d’un plug-in, et désactive ou masque ses broches. Voir ci-dessous. |
+| Use Curve's Bypass | Affiché pour les plug-ins qui ont leur propre contournement, utilisé par le bouton de contournement. Certains plug-ins n’appliquent pas le leur : activez cette option, et Curve contourne lui-même le plug-in en laissant passer son entrée telle quelle. Tant que Curve le contourne, un plug-in ayant de la latence ne retarde pas le signal. |
 | Audio Settings... | Affiché sur les nœuds d’entrée et de sortie audio. Ouvre Audio Settings. |
 | Save Plug-in State | Enregistre les réglages du plug-in dans un fichier. |
 | Load Plug-in State | Charge les réglages du plug-in depuis un fichier. |
@@ -74,9 +109,9 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 
 Cliquez avec le bouton droit sur le nœud d’un plug-in et sélectionnez Configure Audio I/O. Les broches d’un plug-in sont regroupées en bus, comme une entrée stéréo principale et une entrée sidechain. Sélectionnez un bus par son numéro, puis utilisez :
 
-- **Channel Layout:** définit le nombre de canaux du bus. Les dispositions de plus de deux canaux sont regroupées par nombre de canaux. Un plug-in surround ou ambisonique peut traiter différemment deux dispositions ayant le même nombre de canaux : choisissez celle qui correspond à votre audio.
-- **Enabled:** désactive le bus, ce qui retire ses broches. L’option est grisée si le plug-in ne peut pas fonctionner sans ce bus.
-- **Shown:** masque les broches du bus dans le graphe, mais le bus continue de fonctionner. Servez-vous-en pour ranger un bus que vous n’utilisez pas et qui ne peut pas être désactivé. Masquer un bus supprime ses connexions, et une entrée masquée reçoit du silence. Shown est grisé tant que le bus est désactivé.
+- **Channel Layout :** définit le nombre de canaux du bus. Les dispositions de plus de deux canaux sont regroupées par nombre de canaux. Un plug-in surround ou ambisonique peut traiter différemment deux dispositions ayant le même nombre de canaux : choisissez celle qui correspond à votre audio.
+- **Enabled :** désactive le bus, ce qui retire ses broches. L’option est grisée si le plug-in ne peut pas fonctionner sans ce bus.
+- **Shown :** masque les broches du bus dans le graphe, mais le bus continue de fonctionner. Servez-vous-en pour ranger un bus que vous n’utilisez pas et qui ne peut pas être désactivé. Masquer un bus supprime ses connexions, et une entrée masquée reçoit du silence. Shown est grisé tant que le bus est désactivé.
 
 Un plug-in à plusieurs sorties, comme un instrument multisortie, démarre avec seulement sa sortie principale activée, comme dans la plupart des DAW. Activez les autres ici. Si un plug-in ne peut pas les désactiver, elles sont masquées. Toutes les entrées, comme un sidechain, démarrent activées.
 

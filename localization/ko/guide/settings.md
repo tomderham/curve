@@ -1,45 +1,75 @@
 # 설정 참고 자료
 
-Curve 메뉴에서 Settings를 엽니다.
+Settings 메뉴는 [메뉴 막대 패널](menu-bar-panel.md) 오른쪽 위의 톱니바퀴와, 편집기 왼쪽 위에 있는 Curve 메뉴의 Settings 하위 메뉴에 있습니다.
 
 | 항목 | 기능 |
 |---|---|
-| Audio Settings | 오디오 및 MIDI 기기를 선택합니다. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오. |
+| Audio Settings... | 오디오 및 MIDI 기기를 선택합니다. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오. |
 | Plug-in Manager | 플러그인을 스캔하고 관리합니다. [Curve 시작하기](getting-started.md)를 참조하십시오. |
-| Preferences... | Preferences 창을 엽니다(아래 참조). |
-| Curve Help | 이 가이드를 엽니다. |
-| About... | 버전 및 라이선스 정보를 표시합니다. |
-| Quit | Curve를 종료하고 오디오 처리를 중지합니다. |
+| Preferences... | 아래의 Preferences 창을 엽니다. |
+| Lock Plug-in Windows for This Preset | 패널의 메뉴에 있습니다. 프리셋의 플러그인 창을 제자리에 잠급니다. [플러그인 창](editor.md)을 참조하십시오. |
+| Curve Help | 이 도움말을 엽니다. |
+| About Curve | 버전 및 라이선스 정보를 표시합니다. |
+| Quit Curve | Curve를 종료하고 오디오 처리를 멈춥니다. |
 
 ## Preferences
 
-Preferences 창에는 탭이 세 개 있습니다. Curve를 사용하는 동안 열어 둘 수 있습니다.
+Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 동안 열어 둘 수 있습니다.
 
 ### General
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
 | Open at Login | 로그인할 때 Curve를 시작합니다. | |
-| Show in Dock | Dock과 Command-Tab 전환기에 Curve를 표시합니다. | 끔 |
-| Prevent macOS from automatically sleeping | Curve의 오디오가 실행되는 동안 Mac이 잠자기 상태로 전환되지 않도록 합니다. | 끔 |
-| Release audio interface when idle | 5초간 무음이 지속되면 인터페이스를 해제하여 AirPods 자동 전환을 허용합니다. [오디오 설정](audio-settings.md)을 참조하십시오. | 끔 |
+| Prevent macOS from automatically sleeping | Curve의 오디오가 작동하는 동안 Mac이 유휴 상태로 잠자기에 들어가지 않게 합니다. | 끔 |
+| Release audio interface when idle | 5초 동안 소리가 없으면 인터페이스를 놓아 주어 AirPods 자동 전환을 허용합니다. [오디오 설정](audio-settings.md)을 참조하십시오. | 끔 |
+| Show plug-in windows on all Spaces | 플러그인 창을 해당 Space뿐 아니라 모든 Space에 표시합니다. | 끔 |
+| Show Dock Icon | Never, While a Window Is Open 또는 Always. While a Window Is Open은 숨겨진 창을 포함하여 편집기와 플러그인 창에 적용됩니다. Dock 아이콘이 있으면 Curve가 Command-Tab 전환기에도 나타나며, 아이콘을 클릭하면 플러그인 창이 앞으로 나오고(숨겨져 있으면 표시됨) 편집기가 열려 있으면 편집기도 앞으로 나옵니다. 열린 창이 없으면 편집기를 엽니다. 아이콘을 오른쪽 클릭하면 메뉴 막대 패널 하단에 있는 편집기 및 플러그인 창 버튼을 사용할 수 있습니다. | While a Window Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | 잠긴 플러그인 창에 플러그인만 표시합니다. [플러그인 창](editor.md)을 참조하십시오. | 켬 |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | 잠긴 플러그인 창 뒤의 데스크탑을 가립니다. | 켬 |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | 불러온 프리셋에서 저장하지 않은 변경 사항을 플러그인 설정까지 포함하여 보관하고, 다음에 Curve를 열 때 복원합니다. 저장하지 않는 한 프리셋 파일은 바뀌지 않으며, 다른 프리셋을 불러오면 변경 사항은 버려집니다. Curve가 정상적으로 종료되지 않았거나, 다른 프리셋을 열도록 요청받았거나, 사용 중인 인터페이스에 다른 기본 프리셋이 있으면 복원하기 전에 묻습니다. | 켬 |
+| Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curve가 작동하는 동안에도 변경 사항을 저장하여 충돌 후에도 복원할 수 있게 합니다. 일부 플러그인은 설정이 저장되는 동안 오디오가 잠깐 멈출 수 있습니다. | 끔 |
 | Auto-Check for App Updates | 새 버전을 자동으로 확인합니다. | 켬 |
 | Check for Updates... | 지금 새 버전을 확인합니다. | |
+
+### Menu Bar
+
+| 항목 | 기능 | 기본값 |
+|---|---|---|
+| Use legacy menu | 메뉴 막대 아이콘을 클릭하면 패널 대신 Curve의 메뉴가 열립니다. | 끔 |
+| Menu Bar Panel Shows | 패널에 표시할 섹션: Tools, Plug-ins, Output controls, Output volume, Output level meter, Tempo and transport. | Tools, Tempo and transport를 제외한 모두 |
+| Panel Background | Frosted (same as macOS menus), 시스템 설정 > 화면 모드의 Liquid Glass 설정을 따르는 Liquid Glass, 또는 Solid. | Frosted |
+| Panel Appearance | Follow System, Light 또는 Dark. | Follow System |
+
+[메뉴 막대 패널](menu-bar-panel.md)을 참조하십시오.
+
+### Files
+
+| 항목 | 기능 | 기본값 |
+|---|---|---|
+| Recordings | Audio Recorder가 녹음을 저장하고, Looper가 루프를 저장할 때 처음 제안하는 위치입니다. | 데스크탑 |
+| Scores | 악보를 열 때 Score Viewer가 처음 찾는 위치입니다. | 문서 |
+| Backing Tracks | 트랙을 추가할 때 Player가 처음 찾는 위치입니다. | 음악 |
+
+폴더를 고르려면 Choose...를 클릭합니다. 선택한 폴더가 더 이상 없으면 Curve는 기본 폴더를 사용합니다. [Curve Plugins](curve-plugins.md)를 참조하십시오.
 
 ### Keyboard
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
-| Volume Keys | 자체 음량 조절이 없는 인터페이스를 위해 키보드의 음량 키로 Curve의 출력 음량 또는 Interface Loopback (In)의 음량만 조절할 수 있게 합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
-| Show Volume Overlay | 음량 키로 Curve의 음량을 바꾸면 메뉴 막대의 사운드 아이콘 아래에 음량을 표시합니다. | 켬 |
-| Global Menu Shortcut | 어디서나 Curve 메뉴를 여는 키 조합을 설정합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
+| Volume Keys | 자체 음량 컨트롤이 없는 인터페이스에서 키보드의 음량 키로 Curve의 출력 음량, 또는 Interface Loopback (In)의 음량만 조절하게 합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
+| Show Volume Overlay | 음량 키로 Curve의 음량을 바꿀 때 메뉴 막대의 사운드 아이콘 아래에 음량을 표시합니다. | 켬 |
+| Global Menu Shortcut | 어디서나 메뉴 막대 패널을 여는 키 조합을 설정합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
+| Plug-in Windows Shortcut | 어디서나 프리셋의 플러그인 창을 보이거나 숨기는 키 조합을 설정합니다. | 끔 |
 
 ### MIDI
 
 | 항목 | 기능 | 기본값 |
 |---|---|---|
 | Program Change Selects Preset | 컨트롤러의 프로그램 체인지로 프리셋을 불러옵니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오. | 끔 |
-| Next Preset Control, Previous Preset Control | 프리셋을 차례로 전환하는 컨트롤러 버튼입니다. | |
-| Clear Preset Controls | 이 두 버튼 할당을 제거합니다. | |
+| Program Numbers... | 프리셋에 고정 프로그램 번호를 줍니다. | 자동 |
+| Next Preset Control, Previous Preset Control | 프리셋을 차례로 넘기는 컨트롤러의 버튼입니다. | |
+| Clear Preset Controls | 두 버튼 할당을 모두 제거합니다. | |
+| Show/Hide Windows, Mono, Dim, Mute Output | 플러그인 창을 보이거나 숨기거나, Curve의 출력 스위치를 전환하는 컨트롤러의 버튼입니다. [앱 전체 컨트롤](midi-control.md)을 참조하십시오. | |
 
-불러온 프리셋의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.
+불러온 프리셋 자체의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.

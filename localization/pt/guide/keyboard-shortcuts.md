@@ -1,38 +1,42 @@
 # Atalhos de teclado
 
-## Abrir o menu do Curve de qualquer lugar
+## Abrir o painel da barra de menus de qualquer lugar
 
-O atalho global abre o menu do Curve mesmo quando outro app está em primeiro plano. Ele fica desativado até você configurá-lo.
+O atalho global abre o [painel da barra de menus](menu-bar-panel.md), ou o menu do Curve se você usa o menu antigo, mesmo quando outro app está em primeiro plano. Ele fica desativado até você configurá-lo.
 
-1. Selecione Settings > Preferences..., abra a aba Keyboard e clique em Change... ao lado de Global Menu Shortcut.
+1. Selecione Settings > Preferences..., depois a aba Keyboard, e clique em Change... ao lado de Global Menu Shortcut.
 2. Clique em Record Shortcut e pressione uma combinação de teclas que inclua Command, Option ou Control. Pressione Esc para cancelar.
 3. Clique em Save.
 
-Clique em Reset to Default para usar ⌥⇧C, ou em Disable para desligar o atalho.
+Clique em Reset to Default para usar ⌥⇧C, ou em Disable para desativar o atalho.
+
+## Mostrar ou ocultar as janelas de plug-in de qualquer lugar
+
+O Plug-in Windows Shortcut mostra ou oculta juntas as janelas de plug-in do preset atual, mesmo quando outro app está em primeiro plano. Ele fica desativado até você configurá-lo: clique em Change... ao lado de Plug-in Windows Shortcut na aba Keyboard e grave um atalho como acima. Ele não tem valor padrão. Consulte [Janelas de plug-ins](editor.md).
 
 ## Ajustar o volume do Curve com as teclas de volume
 
-Algumas interfaces de áudio não têm um controle de volume que o macOS possa usar, então as teclas de volume do teclado não fazem nada. O Curve pode usar as teclas para ajustar o próprio volume de saída.
+Algumas interfaces de áudio não têm um controle de volume que o macOS possa usar, então as teclas de volume do teclado não fazem nada. Em vez disso, o Curve pode usar as teclas para ajustar o próprio volume de saída.
 
-1. Selecione Settings > Preferences..., abra a aba Keyboard e defina Volume Keys como When macOS Can't Control the Interface's Volume.
-2. Quando o macOS pedir, dê acesso ao Curve em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. O Curve precisa disso para captar as teclas.
+1. Selecione Settings > Preferences..., depois a aba Keyboard. Defina Volume Keys como When macOS Can't Control the Interface's Volume.
+2. Quando o macOS pedir, dê ao Curve acesso de Acessibilidade em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. O Curve precisa disso para capturar as teclas.
 
-O Curve então mostra o próprio indicador de volume abaixo do ícone de Som na barra de menus, como o macOS faz.
+O Curve então mostra seu próprio indicador de volume sob o ícone de Som na barra de menus, como o macOS faz.
 
-- As teclas de volume passam por 16 níveis, como no macOS. Mantenha Shift e Option pressionadas com uma tecla de volume para passos mais finos.
+- As teclas de volume avançam em 16 níveis, como no macOS. Mantenha Shift e Option pressionadas com uma tecla de volume para passos mais finos.
 - A tecla de silenciar desliga e liga a saída do Curve.
 
-O Curve só usa as teclas enquanto a saída do macOS for a interface de saída do Curve e o macOS não puder ajustar o volume dos canais pelos quais o Curve toca. Isso inclui interfaces sem nenhum controle de volume e interfaces cujo controle de volume no macOS cobre só alguns dos seus canais, não os que o Curve usa. Caso contrário, as teclas funcionam normalmente no macOS. Para que as teclas sempre ajustem o volume do Curve, selecione Always.
+O Curve só usa as teclas enquanto a saída do macOS for a interface de saída do Curve e o macOS não puder ajustar o volume dos canais pelos quais o Curve toca. Isso inclui interfaces sem nenhum controle de volume e interfaces cujo controle de volume do macOS cobre só alguns dos canais, não aqueles pelos quais o Curve toca. Caso contrário, as teclas funcionam normalmente no macOS. Para que as teclas sempre ajustem o volume do Curve, selecione Always.
 
-Por padrão, o volume do Curve vale para tudo o que o Curve envia à saída, depois dos seus plug-ins. Para ajustar só o volume do áudio do macOS e de outros apps, selecione Control Interface Loopback Volume no menu abaixo de Volume Keys. As teclas então abaixam só o nó [Interface Loopback (In)](loopback.md), e o áudio do Audio Input e dos plug-ins de instrumento no Curve mantém o seu nível. Se o preset não tiver nenhum nó Interface Loopback (In) conectado, as teclas funcionam normalmente no macOS. Selecione Control Curve's Output Volume para voltar.
+Por padrão, o volume do Curve se aplica a tudo o que o Curve envia para a saída, depois dos seus plug-ins. Para ajustar só o volume do áudio do macOS e de outros apps, selecione Control Interface Loopback Volume no menu abaixo de Volume Keys. As teclas então abaixam apenas o nó [Interface Loopback (In)](loopback.md), de modo que o áudio do Audio Input e dos plug-ins de instrumento no Curve mantém seu nível. Se o preset não tiver um nó Interface Loopback (In) conectado, as teclas funcionam normalmente no macOS. Selecione Control Curve's Output Volume para voltar.
 
-O volume do Curve só vale enquanto as teclas o ajustam. O Curve se lembra dele quando você o encerra. No volume máximo, o áudio não é alterado.
+O volume do Curve só se aplica enquanto as teclas o controlam. O Curve o lembra quando você sai. No volume máximo, o áudio fica intacto.
 
-Para ocultar o indicador, desative Show Volume Overlay no mesmo menu.
+Para ocultar o indicador, desative Show Volume Overlay na aba Keyboard.
 
 ## Alternar presets pelo teclado
 
-Com o menu do Curve aberto, pressione uma tecla para selecionar um preset. A tecla aparece ao lado de cada preset.
+Enquanto o painel da barra de menus ou o menu do Curve estiver aberto, pressione uma tecla para selecionar um preset. A tecla aparece ao lado de cada preset.
 
 | Presets | Teclas |
 |---|---|
@@ -40,11 +44,15 @@ Com o menu do Curve aberto, pressione uma tecla para selecionar um preset. A tec
 | 11 a 20 | Option com 1 a 0 |
 | 21 a 30 | Shift com 1 a 0 |
 
-Por exemplo, pressione o atalho global e depois 2 para passar ao segundo preset a partir de qualquer app.
+Por exemplo, pressione o atalho global e depois 2 para passar para o seu segundo preset a partir de qualquer app.
 
-## No editor durante o MIDI Learn
+Por padrão, as teclas seguem a lista na ordem em que o painel mostra os presets, então a tecla de um preset muda quando presets são adicionados ou renomeados. Para dar a um preset uma tecla própria, clique nele com o botão direito no painel da barra de menus ou na janela Save Preset, selecione Key e escolha uma tecla. Os outros presets ficam com as teclas que sobrarem. Selecione Automatic, from Its Place in the List para voltar.
+
+## No editor, durante o MIDI Learn ou o recorte
 
 | Tecla | Ação |
 |---|---|
-| Esc | Concluir o MIDI Learn |
-| Delete | Remover o mapeamento do controle selecionado |
+| Esc | Termina o MIDI Learn ou o recorte de uma janela de plug-in |
+| Delete | Remove o mapeamento do controle selecionado, durante o MIDI Learn |
+
+Esc ou Return também terminam o recorte na própria janela do plug-in, a menos que o plug-in use a tecla. Consulte [Janelas de plug-ins](editor.md).

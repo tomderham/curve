@@ -1,21 +1,25 @@
 # Raccourcis clavier
 
-## Ouvrir le menu de Curve depuis n’importe où
+## Ouvrir le panneau de la barre des menus depuis n’importe où
 
-Le raccourci global ouvre le menu de Curve même lorsqu’une autre app est au premier plan. Il reste désactivé tant que vous ne l’avez pas configuré.
+Le raccourci global ouvre le [panneau de la barre des menus](menu-bar-panel.md), ou le menu de Curve si vous utilisez l’ancien menu, même lorsqu’une autre app est au premier plan. Il reste désactivé tant que vous ne l’avez pas configuré.
 
-1. Sélectionnez Settings > Preferences..., ouvrez l’onglet Keyboard et cliquez sur Change... à côté de Global Menu Shortcut.
-2. Cliquez sur Record Shortcut, puis appuyez sur une combinaison de touches comprenant Command, Option ou Control. Appuyez sur Esc pour annuler.
+1. Sélectionnez Settings > Preferences..., puis l’onglet Keyboard, et cliquez sur Change... à côté de Global Menu Shortcut.
+2. Cliquez sur Record Shortcut, puis appuyez sur une combinaison de touches comprenant Command, Option ou Control. Appuyez sur Échap pour annuler.
 3. Cliquez sur Save.
 
 Cliquez sur Reset to Default pour utiliser ⌥⇧C, ou sur Disable pour désactiver le raccourci.
+
+## Afficher ou masquer les fenêtres des plug-ins depuis n’importe où
+
+Le Plug-in Windows Shortcut affiche ou masque ensemble les fenêtres de plug-ins du preset actuel, même lorsqu’une autre app est au premier plan. Il reste désactivé tant que vous ne l’avez pas configuré : cliquez sur Change... à côté de Plug-in Windows Shortcut dans l’onglet Keyboard, puis enregistrez un raccourci comme ci-dessus. Il n’a pas de valeur par défaut. Voir [Fenêtres des plug-ins](editor.md).
 
 ## Régler le volume de Curve avec les touches de volume
 
 Certaines interfaces audio n’ont pas de réglage de volume que macOS peut utiliser : les touches de volume du clavier ne font donc rien. Curve peut utiliser ces touches pour régler son propre volume de sortie.
 
-1. Sélectionnez Settings > Preferences..., ouvrez l’onglet Keyboard et réglez Volume Keys sur When macOS Can't Control the Interface's Volume.
-2. Quand macOS le demande, donnez l’accès à Curve dans Réglages Système > Confidentialité et sécurité > Accessibilité. Curve en a besoin pour intercepter les touches.
+1. Sélectionnez Settings > Preferences..., puis l’onglet Keyboard. Réglez Volume Keys sur When macOS Can't Control the Interface's Volume.
+2. Quand macOS le demande, donnez à Curve l’accès Accessibilité dans Réglages Système > Confidentialité et sécurité > Accessibilité. Curve en a besoin pour intercepter les touches.
 
 Curve affiche alors son propre indicateur de volume sous l’icône Son de la barre des menus, comme macOS.
 
@@ -28,11 +32,11 @@ Par défaut, le volume de Curve s’applique à tout ce que Curve envoie en sort
 
 Le volume de Curve ne s’applique que tant que les touches le règlent. Curve le mémorise quand vous le quittez. À plein volume, l’audio n’est pas modifié.
 
-Pour masquer l’indicateur, désactivez Show Volume Overlay dans le même menu.
+Pour masquer l’indicateur, désactivez Show Volume Overlay dans l’onglet Keyboard.
 
 ## Changer de preset au clavier
 
-Lorsque le menu de Curve est ouvert, appuyez sur une touche pour sélectionner un preset. La touche est indiquée à côté de chaque preset.
+Lorsque le panneau de la barre des menus ou le menu de Curve est ouvert, appuyez sur une touche pour sélectionner un preset. La touche est indiquée à côté de chaque preset.
 
 | Presets | Touches |
 |---|---|
@@ -42,9 +46,13 @@ Lorsque le menu de Curve est ouvert, appuyez sur une touche pour sélectionner u
 
 Par exemple, appuyez sur le raccourci global puis sur 2 pour passer à votre deuxième preset depuis n’importe quelle app.
 
-## Dans l’éditeur pendant MIDI Learn
+Par défaut, les touches suivent la liste dans l’ordre où le panneau affiche les presets : la touche d’un preset change donc lorsque des presets sont ajoutés ou renommés. Pour donner à un preset sa propre touche, cliquez dessus avec le bouton droit dans le panneau de la barre des menus ou dans la fenêtre Save Preset, sélectionnez Key, puis choisissez une touche. Les autres presets prennent les touches restantes. Sélectionnez Automatic, from Its Place in the List pour revenir au fonctionnement par défaut.
+
+## Dans l’éditeur pendant MIDI Learn ou un recadrage
 
 | Touche | Action |
 |---|---|
-| Esc | Terminer MIDI Learn |
-| Delete | Supprimer l’assignation de la commande sélectionnée |
+| Échap | Terminer MIDI Learn, ou terminer le recadrage d’une fenêtre de plug-in |
+| Delete | Supprimer l’assignation de la commande sélectionnée, pendant MIDI Learn |
+
+Échap ou Retour termine aussi le recadrage dans la fenêtre du plug-in elle-même, sauf si le plug-in utilise la touche. Voir [Fenêtres des plug-ins](editor.md).

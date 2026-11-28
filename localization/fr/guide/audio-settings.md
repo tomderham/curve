@@ -1,6 +1,6 @@
 # Réglages audio et appareils
 
-Sélectionnez Settings > Audio Settings pour choisir vos appareils audio et MIDI.
+Sélectionnez Settings > Audio Settings... pour choisir vos appareils audio et MIDI.
 
 ## Choisir les interfaces et les canaux
 
@@ -9,6 +9,8 @@ Sélectionnez une interface de sortie, ainsi qu’une interface d’entrée si v
 Si vous utilisez le [nœud Interface Loopback (In)](loopback.md) de Curve, vous n’avez pas besoin d’interface d’entrée.
 
 Curve mémorise la fréquence d’échantillonnage, la taille de la mémoire tampon et les canaux de sortie activés de chaque interface de sortie, et les rétablit lorsque vous revenez à cette interface.
+
+Les connexions d’un preset vers des canaux que l’interface ne possède pas, ou que vous avez désactivés, sont conservées et restent silencieuses jusqu’à ce que ces canaux soient de nouveau disponibles. Désactiver toutes les entrées, par exemple, rend silencieux ce qu’alimentait le nœud Audio Input, et les réactiver le rétablit.
 
 ## Suivre la sortie de macOS
 
@@ -44,7 +46,7 @@ Curve gère pour vous les changements d’appareils courants :
 
 macOS peut ne pas basculer automatiquement les AirPods tant que Curve garde une interface audio ouverte. Pour l’autoriser, sélectionnez Settings > Preferences... et activez Release audio interface when idle.
 
-Curve libère alors l’interface après 5 secondes de silence et la rouvre lorsqu’une autre app commence à l’utiliser. Cela ne se produit que si Curve peut se réveiller de façon fiable. L’interface n’est donc pas libérée dans les cas suivants :
+Curve libère alors l’interface après 5 secondes de silence et la rouvre lorsqu’une autre app commence à l’utiliser. Tant qu’elle est libérée, le panneau de la barre des menus et la barre d’état de l’éditeur indiquent Released while idle. Cela ne se produit que si Curve peut se réveiller de façon fiable. L’interface n’est donc pas libérée dans les cas suivants :
 
 - Votre entrée est un microphone physique ou une entrée ligne sur un appareil distinct. Les appareils virtuels comme BlackHole ne posent pas de problème. Il en va de même pour une entrée de votre interface de sortie si le nœud Audio Input est connecté dans votre preset.
 - Une autre app utilise l’appareil.

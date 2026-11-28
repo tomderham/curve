@@ -1,8 +1,8 @@
 # Der Editor
 
-Der Editor zeigt dein Preset als Graph aus Nodes. Der Ton fließt von den Ausgängen eines Nodes, unten am Node, zu den Eingängen des nächsten Nodes, oben am Node. Um ihn zu öffnen, wähle Show Editor in Curves Menü. Um ihn zu schließen, klicke auf die Schließen-Taste oder wähle Hide Editor. Die Audioverarbeitung läuft in beiden Fällen weiter.
+Der Editor zeigt dein Preset als Graph aus Nodes. Der Ton fließt von den Ausgängen eines Nodes, unten am Node, zu den Eingängen des nächsten Nodes, oben am Node. Um ihn zu öffnen, klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Show Editor. Um ihn zu schließen, klicke auf die Schließen-Taste oder auf Hide Editor. Die Audioverarbeitung läuft in beiden Fällen weiter.
 
-Die Statusleiste unten im Editor gibt Hinweise und beschreibt, was sich gerade unter dem Mauszeiger befindet. Bei einem Plug-in zeigt sie auch Hersteller und Format, zum Beispiel AudioUnit oder VST3.
+Die Statusleiste unten im Editor gibt Hinweise und beschreibt, was sich gerade unter dem Mauszeiger befindet. Bei einem Plug-in zeigt sie auch Hersteller und Format, zum Beispiel AudioUnit oder VST3. Links zeigt sie Ausgabe-Interface, Samplerate, Puffergröße und Plug-in-Latenz und weist darauf hin, wenn Mono, Dim, Mute oder Bypass Effects aktiv ist oder wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird.
 
 ## Einen Node hinzufügen
 
@@ -14,6 +14,10 @@ Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle dann
 - **Deine gescannten Plug-ins:** unter diesen Menüs aufgeführt, nach Hersteller geordnet.
 
 Du kannst auch eine Plug-in-Datei oder eine [EQ-Datei](eq-and-autoeq.md) auf das Editorfenster ziehen.
+
+## Tools
+
+Curves Tools, also Transport, Score Viewer und Music Remote, verarbeiten kein Audio und sind daher keine Nodes, die du verbindest. Die Tools des Presets erscheinen als Chips in einer Leiste unterhalb der oberen Leiste. Doppelklicke auf eines oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für sein Menü. Siehe [Curve Plugins](curve-plugins.md).
 
 ## Nodes verbinden
 
@@ -31,24 +35,49 @@ Um den gesamten Graphen nach Signalfluss anzuordnen, klicke mit der rechten Maus
 
 Klicke auf die Ein/Aus-Taste am Node. Klicke erneut darauf, um den Node wieder zu aktivieren. Du kannst auch mit der rechten Maustaste auf den Node klicken und Bypass wählen.
 
+Ein umgangener Node reicht sein Eingangssignal direkt durch und blendet dabei über 15 ms über, damit es nicht knackt. Hat ein Plug-in einen eigenen Bypass, wird stattdessen dieser verwendet. Bleibt ein solches Plug-in beim Umgehen aktiv, klicke mit der rechten Maustaste auf seinen Node und wähle Use Curve's Bypass.
+
 ## Einen Node stummschalten
 
-Klicke mit der rechten Maustaste auf den Node und wähle Mute. Ein stummgeschalteter Node gibt nichts weiter und wird nicht verarbeitet. Er unterbricht so den Signalweg, auf dem er liegt, während ein umgangener Node sein Eingangssignal unverändert weitergibt. Er ist abgeblendet, mit gestricheltem Rahmen und roten Kreuzen an seinen Ausgängen. Um die Stummschaltung aufzuheben, klicke auf seine Ein/Aus-Taste oder wähle erneut Mute. In [Szenen](presets.md) hat jede Szene ihren eigenen Zustand.
+Klicke mit der rechten Maustaste auf den Node und wähle Mute. Ein stummgeschalteter Node gibt nichts weiter und wird nicht verarbeitet. Er unterbricht so den Signalweg, auf dem er liegt, während ein umgangener Node sein Eingangssignal direkt durchreicht. Er ist abgeblendet, mit gestricheltem Rahmen und roten Kreuzen an seinen Ausgängen. Um die Stummschaltung aufzuheben, klicke auf seine Ein/Aus-Taste oder wähle erneut Mute. In [Szenen](presets.md) hat jede Szene ihren eigenen Zustand.
+
+## Obere Leiste
+
+Oben im Editor findest du:
+
+- **Curves Menü** ganz links.
+- **Das Schloss**, das die Plug-in-Fenster des Presets sperrt. Siehe Plug-in-Fenster weiter unten.
+- **Tempo und Transport**, siehe unten.
+- **Mono, Dim, Mute und die Lautstärke** rechts, wie im Bereich Output des Panels. Siehe [Das Menüleisten-Panel](menu-bar-panel.md).
 
 ## Tempo und Transport
 
-Die Leiste oben rechts im Editor legt das Tempo fest, dem tempo-synchronisierte Plug-ins wie Delays folgen, und startet und stoppt den Transport für Plug-ins, die mit dem Host mitspielen, etwa Drumcomputer.
+Mit den Tempo- und Transportreglern in der oberen Leiste des Editors legst du das Tempo fest, dem tempo-synchronisierte Plug-ins wie Delays folgen, und startest und stoppst den Transport für Plug-ins, die mit dem Host mitspielen, etwa Drumcomputer.
 
 - Um das Tempo festzulegen, klicke darauf und gib einen Wert ein, oder klicke mindestens zweimal im Takt auf Tap.
+- Um die Taktart festzulegen, klicke neben dem Tempo darauf und wähle eine aus. Sie ist 4/4, solange du keine andere wählst.
 - Klicke auf die Wiedergabetaste, um den Transport am Anfang von Takt 1 zu starten, und erneut, um ihn zu stoppen.
 
-Das Tempo wird mit dem Preset gespeichert, und in [Szenen](presets.md) hat jede Szene ihr eigenes. Die Taktart ist 4/4. Der Transport wird nicht gespeichert und ist beim Start von Curve gestoppt.
+Tempo und Taktart werden mit dem Preset gespeichert, und in [Szenen](presets.md) hat jede Szene ihre eigenen. Plug-ins, die den Takten des Hosts folgen, verwenden die Taktart, und der Looper und das Metronome zählen ihre Schläge darin. Der Transport wird nicht gespeichert und ist beim Start von Curve gestoppt.
 
 ## Das Fenster eines Plug-ins öffnen
 
-Doppelklicke auf den Node.
+Doppelklicke auf den Node oder klicke auf seine Fenstertaste. Die Taste ist blau, solange das Fenster geöffnet ist: Klicke erneut darauf, um das Fenster zu schließen.
 
-Damit sich das Fenster bei jedem Laden des Presets öffnet, auch wenn der Editor geschlossen ist, klicke mit der rechten Maustaste auf den Node, wähle Always Open Plug-in GUI with Preset und verwende dann Save As Preset... Das Fenster öffnet sich an der Position, die es beim Speichern hatte.
+Damit sich das Fenster bei jedem Laden des Presets öffnet, auch wenn der Editor geschlossen ist, klicke mit der rechten Maustaste auf den Node, wähle Always Open Plug-in GUI with Preset und verwende dann Save As Preset... Das Fenster öffnet sich an der Position, die es beim Speichern hatte, auf demselben Bildschirm.
+
+## Plug-in-Fenster
+
+Die Plug-in-Fenster eines Presets kommen gemeinsam nach vorn, wenn es geladen wird oder die Szene wechselt.
+
+- **Gemeinsam aus- und einblenden:** Klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Hide Plug-in Windows oder verwende den Plug-in Windows Shortcut ([Tastaturkurzbefehle](keyboard-shortcuts.md)) oder eine [MIDI-Steuerung](midi-control.md).
+- **Anordnen:** Wähle Arrange Plug-in Windows in Curves Menü, um sie auf ihrem Bildschirm ordentlich in Reihen anzuordnen.
+- **Ausrichten:** Lässt du ein Fenster wenige Punkte von einer Ausrichtung entfernt los, rastet es ein: bündig am Fenster daneben, darüber oder darunter, auf einer Linie mit dessen Kanten oder an den Bildschirmrändern bzw. direkt unter der Menüleiste. Wenn du die Größe eines Fensters änderst, rasten die gezogenen Kanten genauso ein, sofern das Plug-in diese Größe haben kann. Fenster richten sich nach ihrem Inhalt aus, nicht nach ihren Titelleisten, sodass ein Layout bündig ist, sobald es gesperrt ist und die Titelleisten ausgeblendet sind. Du kannst die Titelleiste eines Fensters unter das Fenster darüber schieben.
+- **Eines im Vordergrund halten:** Klicke mit der rechten Maustaste auf seinen Node und wähle Keep Plug-in Window on Top. Es bleibt über den Fenstern anderer Apps.
+- **Eines zuschneiden:** Um nur einen Teil eines Plug-ins zu zeigen, etwa um auf der Bühne seinen Preset-Browser wegzulassen, klicke mit der rechten Maustaste auf seinen Node und wähle Crop Plug-in Window. Ziehe die Fensterkanten nach innen, um das Plug-in zuzuschneiden, das an seinem Platz bleibt, oder nach außen, um mehr davon zu zeigen. Während des Zuschneidens hat der Editor einen farbigen Rahmen und der Node ist umrandet, wie bei MIDI Learn. Zum Abschließen drücke Esc im Editor oder wähle Done Cropping Plug-in Window. Das Plug-in selbst ändert sich nicht. Um den Zuschnitt später zu ändern, wähle Change Plug-in Window Crop. Um ihn rückgängig zu machen, wähle Remove Plug-in Window Crop. Der Zuschnitt wird wie die Position des Fensters mit dem Preset gespeichert. Ein Plug-in, dessen Größe sich ändern lässt, bleibt in der Größe veränderbar, mit demselben zugeschnittenen Anteil. Gesperrte Fenster kannst du nicht zuschneiden.
+- **Sperren:** Klicke auf das Schloss in der oberen Leiste des Editors oder wähle Lock Plug-in Windows for This Preset im Zahnradmenü des Panels. Gesperrte Fenster lassen sich nicht verschieben oder an ihren Kanten in der Größe ändern, ein Plug-in kann seine Größe aber weiterhin selbst ändern. Standardmäßig sind ihre Titelleisten ausgeblendet, sodass wie auf der Bühne nur die Plug-ins zu sehen sind. Die Sperre wird mit dem Preset gespeichert, und in [Szenen](presets.md) hat jede Szene ihre eigene. Klicke erneut auf das Schloss, um sie zu entsperren. Fenster, die du in einen anderen Space verschoben hast, bleiben beim Sperren dort, und ihr Hintergrund erscheint, wenn du zu diesem Space wechselst.
+
+Im Tab General der Preferences kannst du wählen, ob gesperrte Fenster ihre Titelleisten ausblenden, ob hinter ihnen ein Hintergrund den Schreibtisch verdeckt und ob Plug-in-Fenster in allen Spaces erscheinen. Siehe [Einstellungen im Überblick](settings.md).
 
 ## Node-Menü
 
@@ -57,15 +86,21 @@ Klicke mit der rechten Maustaste auf einen Node, um diese Optionen zu sehen:
 | Eintrag | Funktion |
 |---|---|
 | Bypass | Schaltet den Bypass ein oder aus. Nicht für I/O-Nodes und Meter. |
-| Mute | Schaltet den Node stumm oder hebt die Stummschaltung auf. Ein stummgeschalteter Node gibt nichts weiter. Siehe oben. |
+| Mute | Schaltet den Node stumm oder hebt die Stummschaltung auf. Ein stummgeschalteter Node gibt nichts weiter. Siehe oben. Bei einem Node, der nichts weitergibt, etwa einem Meter, heißt der Eintrag Turn Off. |
 | Delete This Node | Entfernt den Node. |
 | Disconnect All Pins | Entfernt alle Verbindungen des Nodes. |
 | Rename This Node | Ändert den auf dem Node angezeigten Namen. |
 | Clear MIDI Mappings | Entfernt die MIDI-Zuweisungen des Nodes. Wird nur angezeigt, wenn es welche gibt. |
+| Vary by Scene | Gibt jeder [Szene](presets.md) eigene Einstellungen für den Node. |
 | Always Open Plug-in GUI with Preset | Öffnet das Fenster des Plug-ins bei jedem Laden des Presets. In [Szenen](presets.md) hat jede Szene ihre eigene Einstellung. |
+| Keep Plug-in Window on Top | Hält das Fenster des Plug-ins über den Fenstern anderer Apps. |
+| Crop Plug-in Window | Zeigt nur einen Teil des Plug-in-Fensters. Ziehe seine Kanten nach innen und wähle dann Done Cropping Plug-in Window. Sobald es zugeschnitten ist, heißt der Eintrag Change Plug-in Window Crop. Siehe oben. |
+| Remove Plug-in Window Crop | Entfernt den Zuschnitt. Wird nur angezeigt, wenn das Fenster zugeschnitten ist. |
+| Show in Menu Bar Panel | Führt das Plug-in im [Menüleisten-Panel](menu-bar-panel.md) auf. Standardmäßig an. |
 | Import EQ from AutoEQ... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Ändert die Kanal-Layouts eines Plug-ins und schaltet seine Pins aus oder blendet sie aus. Siehe unten. |
+| Use Curve's Bypass | Wird bei Plug-ins mit eigenem Bypass angezeigt, den die Bypass-Taste verwendet. Manche Plug-ins reagieren nicht auf ihren eigenen: Schalte diese Option ein, dann umgeht Curve das Plug-in selbst und reicht sein Eingangssignal direkt durch. Solange Curve es umgeht, wird das Signal durch die Latenz des Plug-ins nicht verzögert. |
 | Audio Settings... | Wird bei Audioeingangs- und -ausgangs-Nodes angezeigt. Öffnet Audio Settings. |
 | Save Plug-in State | Speichert die Einstellungen des Plug-ins in einer Datei. |
 | Load Plug-in State | Lädt die Einstellungen des Plug-ins aus einer Datei. |
@@ -76,9 +111,9 @@ Klicke mit der rechten Maustaste auf den Node eines Plug-ins und wähle Configur
 
 - **Channel Layout:** legt fest, wie viele Kanäle der Bus hat. Layouts mit mehr als zwei Kanälen sind nach Kanalanzahl gruppiert. Ein Surround- oder Ambisonics-Plug-in kann zwei Layouts mit derselben Kanalanzahl unterschiedlich behandeln, wähle also das, das zu deinem Audio passt.
 - **Enabled:** schaltet den Bus aus, wodurch seine Pins verschwinden. Die Option ist ausgegraut, wenn das Plug-in ohne den Bus nicht laufen kann.
-- **Shown:** blendet die Pins des Busses im Graph aus, der Bus läuft aber weiter. Damit räumst du einen Bus weg, den du nicht verwendest und der sich nicht ausschalten lässt. Beim Ausblenden werden die Verbindungen des Busses entfernt, und ein ausgeblendeter Eingang erhält Stille. Shown ist ausgegraut, solange der Bus aus ist.
+- **Shown:** blendet die Pins des Busses im Graphen aus, der Bus läuft aber weiter. Damit räumst du einen Bus weg, den du nicht verwendest und der sich nicht ausschalten lässt. Beim Ausblenden werden die Verbindungen des Busses entfernt, und ein ausgeblendeter Eingang erhält Stille. Shown ist ausgegraut, solange der Bus aus ist.
 
-Ein Plug-in mit mehreren Ausgängen, etwa ein Instrument mit mehreren Ausgängen, startet wie in den meisten DAWs nur mit eingeschaltetem Hauptausgang. Schalte die anderen hier ein. Kann ein Plug-in sie nicht ausschalten, werden sie stattdessen ausgeblendet. Eingänge, etwa ein Sidechain, sind anfangs alle eingeschaltet.
+Ein Plug-in mit mehreren Ausgängen, etwa ein Multi-Out-Instrument, startet wie in den meisten DAWs nur mit eingeschaltetem Hauptausgang. Schalte die anderen hier ein. Kann ein Plug-in sie nicht ausschalten, werden sie stattdessen ausgeblendet. Eingänge, etwa ein Sidechain, sind anfangs alle eingeschaltet.
 
 Wenn das Plug-in einen MIDI-Pin hat, hat MIDI Port eine eigene Shown-Einstellung. Eine Seite, die nur MIDI hat, etwa der Eingang eines Instruments, hat nur diese Einstellung.
 

@@ -2,3 +2,4 @@ NSMicrophoneUsageDescription = "Curve 需要访问你的音频接口才能运行
 NSAudioCaptureUsageDescription = "Curve 需要音频访问权限才能捕获和处理系统音频。";
 NSBluetoothAlwaysUsageDescription = "Curve 需要访问蓝牙才能连接蓝牙 MIDI 设备。";
 NSBluetoothPeripheralUsageDescription = "Curve 需要访问蓝牙才能连接蓝牙 MIDI 设备。";
+NSAppleEventsUsageDescription = "Curve 通过其 Music Remote 插件控制“音乐”和 Spotify：显示正在播放的内容、播放和暂停，以及搜索你的资料库。";

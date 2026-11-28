@@ -1,29 +1,33 @@
 # 故障排除
 
-## 没有声音，或部分通道被静音
+## 没有声音，或某些通道被静音
 
-- 检查节点是否一路连接到 Audio Output。
-- 如果预设中有 Interface Loopback (In) 节点但你没有使用它，请将其移除或不要连接其引脚。请参阅[环回](loopback.md)。
-- 如果你拔掉了所选接口，Curve 会保持静音直到接口恢复，而不是使用其他输出。要使用其他接口，请在 Audio Settings 中选择它。
-- 检查是否没有节点被旁通或静音，以及 [Audio Settings](audio-settings.md) 中是否启用了正确的通道。
+- 检查节点是否一直连接到 Audio Output。
+- 如果预设中有 Interface Loopback (In) 节点但你并未使用它，请将其移除或不要连接其引脚。请参阅[环回](loopback.md)。
+- 如果你拔下了所选的接口，Curve 会保持静音，直到接口重新连接，而不会改用其他输出。要使用其他接口，请在 Audio Settings 中选择它。
+- 检查是否有节点被旁通或静音，以及是否在 [Audio Settings](audio-settings.md) 中启用了正确的通道。
 
-## Curve Help 提示内容不可用
+## Curve Help 显示内容不可用
 
-只有当 Curve 位于“应用程序”文件夹中时，Curve Help 才能打开。请将其移到该文件夹后重试。
+只有当 Curve 位于“应用程序”文件夹中时，Curve Help 才能打开。请将它移到那里，然后再试一次。
 
 ## 打开 Curve 后找不到它
 
-Curve 运行在菜单栏中，通常不打开任何窗口。点按其菜单栏图标，然后选择 Show Editor。要同时在程序坞中显示，请选择 Settings > Preferences...，然后打开 Show in Dock。
+Curve 运行在菜单栏中，通常不会打开任何窗口。点按它的菜单栏图标，然后点按面板底部的 Show Editor。默认情况下，只有在编辑器或插件窗口打开时，Curve 才会出现在程序坞中。要让它一直留在程序坞中，请选择 Settings > Preferences...，然后将 Show Dock Icon 设为 Always。
+
+## 点按 Curve 的菜单栏图标会跳到另一个空间
+
+当 Show Dock Icon 设为 Never 时，Curve 没有自己的菜单栏，因此即使它是当前活跃的 App，菜单栏仍属于你之前使用的 App。点按菜单栏会让那个 App 重新变为活跃状态；如果在“系统设置”>“桌面与程序坞”中打开了“切换到某个应用程序时，会切换到包含该应用程序已打开窗口的空间”，macOS 就会跳到那个 App 所在的空间。请在 Settings > Preferences... 中将 Show Dock Icon 设为 While a Window Is Open 或 Always。
 
 ## 我对预设的更改不见了
 
-Curve 不会自动存储更改。请使用 Save As Preset... 并替换现有预设。请参阅[预设](presets.md)。
+Curve 不会自动将更改存储到预设中。请使用 Save As Preset... 并替换现有预设。Curve 退出时会保留未存储的更改，但载入其他预设会将其丢弃。请参阅[预设](presets.md)。
 
 ## 菜单中缺少某个插件
 
-选择 Settings > Plug-in Manager 并对该插件的格式运行扫描。请参阅[入门指南](getting-started.md)。
+选择 Settings > Plug-in Manager，然后点按 Scan for New Plug-ins。请参阅[入门指南](getting-started.md)。
 
-如果它以红色显示在 Plug-in Manager 列表底部，且类别为 Scan failed，说明该插件崩溃了或加载时间超过 30 秒，之后的扫描会跳过它。右键点按它并选择 Retry Scan，或选择 Remove from List 将其清除。
+如果它以红色显示在 Plug-in Manager 列表底部，类别为 Scan failed，说明该插件崩溃了或载入时间超过 30 秒，之后的扫描会跳过它。右键点按它并选择 Retry Scan，或选择 Remove from List 将其清除。
 
 ## 插件的引脚数量不对
 
@@ -31,19 +35,31 @@ Curve 不会自动存储更改。请使用 Save As Preset... 并替换现有预�
 
 ## 采样率不断变化
 
-可能是其他 App 正在更改硬件的采样率。要让 Curve 强制恢复，请在 [Audio Settings](audio-settings.md) 中打开 Always enforce sample rate。
+可能有其他 App 正在更改硬件的采样率。要让 Curve 强制将其改回，请在 [Audio Settings](audio-settings.md) 中打开 Always enforce sample rate。
+
+## 状态栏显示 Released while idle
+
+Release audio interface when idle 已打开，并且由于没有播放任何内容，Curve 已释放了接口。声音开始时，它会重新占用接口。请参阅[音频设置和设备](audio-settings.md)。
+
+## 插件被旁通后仍在工作
+
+有些插件有自己的旁通功能（其节点上的旁通按钮会使用它），但并不响应。这时按钮会显示插件已被旁通，而插件仍在继续处理。右键点按节点并选择 Use Curve's Bypass：Curve 就会自行旁通该插件。请参阅[节点菜单](editor.md)。
+
+## 插件不会随 Bypass Effects 关闭
+
+Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）以及 Meter 会继续运行，因为旁通它们只会让它们变得无声。要关闭其中某个，请使用它自己的开关。
 
 ## AirPods 无法自动切换
 
 选择 Settings > Preferences...，然后打开 Release audio interface when idle。请参阅[音频设置和设备](audio-settings.md)。
 
-## 音量键无法改变 Curve 的音量
+## 音量键无法更改 Curve 的音量
 
-- 检查 Settings > Preferences... 的 Keyboard 标签页中 Volume Keys 是否未设为 Off。
-- 如果 Keyboard 标签页显示 Allow Accessibility Access...，请点按它，并在“辅助功能”中打开 Curve。如果 Curve 已经打开，请先关闭再重新打开。
-- 使用 When macOS Can't Control the Interface's Volume 时，如果 macOS 能设置 Curve 所用声道的音量，或者 macOS 的输出不是 Curve 的输出接口，按键会由 macOS 处理。请在 Audio Settings 中打开 Force macOS system output to this interface，或选择 Always。请参阅[键盘快捷键](keyboard-shortcuts.md)。
-- 使用 Control Interface Loopback Volume 时，只有当预设中有已连接的 Interface Loopback (In) 节点时，Curve 才会处理按键。请参阅[环回](loopback.md)。
+- 检查 Settings > Preferences... 的 Keyboard 标签页中的 Volume Keys 是否没有设为 Off。
+- 如果 Keyboard 标签页显示 Allow Accessibility Access...，请点按它，然后在“辅助功能”中打开 Curve。如果 Curve 已经打开，请将其关闭再重新打开。
+- 选择 When macOS Can't Control the Interface's Volume 时，如果 macOS 可以设置 Curve 所用通道的音量，或者 macOS 的输出不是 Curve 的输出接口，macOS 会保留这些按键。请在 Audio Settings 中打开 Force macOS system output to this interface，或选择 Always。请参阅[键盘快捷键](keyboard-shortcuts.md)。
+- 选择 Control Interface Loopback Volume 时，只有当预设中有已连接的 Interface Loopback (In) 节点时，Curve 才会接管这些按键。请参阅[环回](loopback.md)。
 
-## Curve 对我的 MIDI 控制器没有响应
+## Curve 对我的 MIDI 控制器没有反应
 
-检查是否已在 Audio Settings 的 MIDI 输入下启用控制器，以及映射是否已随预设一起存储。请参阅 [MIDI 控制](midi-control.md)。
+检查是否已在 Audio Settings 的 MIDI 输入中启用该控制器，以及映射是否已随预设一起存储。请参阅 [MIDI 控制](midi-control.md)。

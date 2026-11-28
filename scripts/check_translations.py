@@ -17,7 +17,8 @@ CODE = re.compile(r"`([^`]+)`")
 # Only on each language's home page, in the note that the translation is machine made
 CORRECTIONS_LINK = "https://github.com/tomderham/curve/issues"
 PLIST_KEYS = ("NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription",
-              "NSBluetoothAlwaysUsageDescription", "NSBluetoothPeripheralUsageDescription")
+              "NSBluetoothAlwaysUsageDescription", "NSBluetoothPeripheralUsageDescription",
+              "NSAppleEventsUsageDescription")
 
 
 def labels():

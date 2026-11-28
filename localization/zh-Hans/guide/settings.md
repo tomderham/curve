@@ -1,45 +1,75 @@
 # 设置参考
 
-从 Curve 菜单中打开 Settings。
+Settings 菜单是[菜单栏面板](menu-bar-panel.md)右上角的齿轮，也是编辑器左上角 Curve 菜单中的 Settings 子菜单。
 
-| 项目 | 功能 |
+| 项目 | 作用 |
 |---|---|
-| Audio Settings | 选择音频和 MIDI 设备。请参阅[音频设置和设备](audio-settings.md)。 |
+| Audio Settings... | 选择音频和 MIDI 设备。请参阅[音频设置和设备](audio-settings.md)。 |
 | Plug-in Manager | 扫描和管理插件。请参阅[入门指南](getting-started.md)。 |
 | Preferences... | 打开 Preferences 窗口，见下文。 |
+| Lock Plug-in Windows for This Preset | 位于面板的菜单中。将预设的插件窗口锁定在原位。请参阅[插件窗口](editor.md)。 |
 | Curve Help | 打开本指南。 |
-| About... | 显示版本和许可详情。 |
-| Quit | 退出 Curve 并停止其音频处理。 |
+| About Curve | 显示版本和许可证信息。 |
+| Quit Curve | 退出 Curve 并停止其音频处理。 |
 
 ## Preferences
 
-Preferences 窗口有三个标签页。使用 Curve 时它可以保持打开。
+Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 
 ### General
 
-| 项目 | 功能 | 默认值 |
+| 项目 | 作用 | 默认值 |
 |---|---|---|
 | Open at Login | 在你登录时启动 Curve。 | |
-| Show in Dock | 在程序坞和 Command-Tab 切换器中显示 Curve。 | 关闭 |
-| Prevent macOS from automatically sleeping | 在 Curve 的音频运行时阻止 Mac 进入空闲睡眠。 | 关闭 |
-| Release audio interface when idle | 静音 5 秒后释放接口，以便 AirPods 自动切换。请参阅[音频设置](audio-settings.md)。 | 关闭 |
-| Auto-Check for App Updates | 自动检查新版本。 | 打开 |
+| Prevent macOS from automatically sleeping | 在 Curve 的音频运行时，阻止 Mac 因闲置而睡眠。 | 关 |
+| Release audio interface when idle | 静音 5 秒后释放接口，以便 AirPods 自动切换。请参阅[音频设置](audio-settings.md)。 | 关 |
+| Show plug-in windows on all Spaces | 在每个空间中显示插件窗口，而不是只在窗口所在的空间中显示。 | 关 |
+| Show Dock Icon | Never、While a Window Is Open 或 Always。While a Window Is Open 涵盖编辑器和插件窗口，包括已隐藏的窗口。有程序坞图标时，Curve 也会出现在 Command-Tab 切换器中，点按该图标会将它的插件窗口移到最前面（如果已隐藏则会显示），如果编辑器已打开，也会将编辑器移到最前面。如果没有打开任何窗口，则会打开编辑器。右键点按图标可使用菜单栏面板底部的编辑器和插件窗口按钮。 | While a Window Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | 锁定的插件窗口只显示插件本身。请参阅[插件窗口](editor.md)。 | 开 |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | 在锁定的插件窗口后面覆盖桌面。 | 开 |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | 保留对已载入预设所做但尚未存储的更改（包括插件设置），并在下次打开 Curve 时恢复。除非你存储，否则预设文件不会更改；如果载入了其他预设，这些更改会被丢弃。如果 Curve 上次未正常关闭、被要求打开其他预设，或当前使用的接口有不同的默认预设，Curve 会在恢复前询问。 | 开 |
+| Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | 在 Curve 运行期间也会存储这些更改，以便在崩溃后恢复。少数插件在存储其设置时会短暂中断音频。 | 关 |
+| Auto-Check for App Updates | 自动检查新版本。 | 开 |
 | Check for Updates... | 立即检查新版本。 | |
+
+### Menu Bar
+
+| 项目 | 作用 | 默认值 |
+|---|---|---|
+| Use legacy menu | 点按菜单栏图标时打开 Curve 的菜单，而不是面板。 | 关 |
+| Menu Bar Panel Shows | 面板显示的部分：Tools、Plug-ins、Output controls、Output volume、Output level meter，以及 Tempo and transport。 | 除 Tools 以及 Tempo and transport 外全部显示 |
+| Panel Background | Frosted (same as macOS menus)、Liquid Glass（跟随“系统设置”>“外观”中的 Liquid Glass 设置）或 Solid。 | Frosted |
+| Panel Appearance | Follow System、Light 或 Dark。 | Follow System |
+
+请参阅[菜单栏面板](menu-bar-panel.md)。
+
+### Files
+
+| 项目 | 作用 | 默认值 |
+|---|---|---|
+| Recordings | Audio Recorder 存储录音的位置，也是 Looper 首先建议存储循环的位置。 | 桌面 |
+| Scores | Score Viewer 打开乐谱时首先查找的位置。 | 文稿 |
+| Backing Tracks | Player 添加音轨时首先查找的位置。 | 音乐 |
+
+点按 Choose... 来选取文件夹。如果所选文件夹已不存在，Curve 会使用默认位置。请参阅 [Curve Plugins](curve-plugins.md)。
 
 ### Keyboard
 
-| 项目 | 功能 | 默认值 |
+| 项目 | 作用 | 默认值 |
 |---|---|---|
-| Volume Keys | 让键盘的音量键调节 Curve 的输出音量，或仅调节 Interface Loopback (In) 的音量，适用于自身没有音量控制的接口。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关闭 |
-| Show Volume Overlay | 当音量键改变 Curve 的音量时，在菜单栏的声音图标下方显示音量。 | 打开 |
-| Global Menu Shortcut | 设置可从任何位置打开 Curve 菜单的组合键。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关闭 |
+| Volume Keys | 对于本身没有音量控制的接口，让键盘的音量键设置 Curve 的输出音量，或只设置 Interface Loopback (In) 的音量。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关 |
+| Show Volume Overlay | 音量键更改 Curve 的音量时，在菜单栏的声音图标下方显示音量。 | 开 |
+| Global Menu Shortcut | 设置一个可以从任何位置打开菜单栏面板的组合键。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关 |
+| Plug-in Windows Shortcut | 设置一个可以从任何位置显示或隐藏预设插件窗口的组合键。 | 关 |
 
 ### MIDI
 
-| 项目 | 功能 | 默认值 |
+| 项目 | 作用 | 默认值 |
 |---|---|---|
-| Program Change Selects Preset | 来自控制器的程序变更会载入预设。请参阅 [MIDI 控制](midi-control.md)。 | 关闭 |
-| Next Preset Control, Previous Preset Control | 控制器上用于依次切换预设的按钮。 | |
+| Program Change Selects Preset | 来自控制器的程序变更会载入预设。请参阅 [MIDI 控制](midi-control.md)。 | 关 |
+| Program Numbers... | 为预设指定专属的程序编号。 | 自动 |
+| Next Preset Control, Previous Preset Control | 控制器上用于逐个切换预设的按钮。 | |
 | Clear Preset Controls | 移除这两个按钮分配。 | |
+| Show/Hide Windows, Mono, Dim, Mute Output | 控制器上用于显示或隐藏插件窗口，或切换 Curve 输出开关的按钮。请参阅[全局控制](midi-control.md)。 | |
 
-当前载入预设的 MIDI 映射位于编辑器菜单中的 MIDI Mappings for Current Preset...。请参阅 [MIDI 控制](midi-control.md)。
+已载入预设自己的 MIDI 映射位于编辑器菜单的 MIDI Mappings for Current Preset... 中。请参阅 [MIDI 控制](midi-control.md)。

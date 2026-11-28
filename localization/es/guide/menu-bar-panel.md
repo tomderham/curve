@@ -1,0 +1,65 @@
+# El panel de la barra de menús
+
+Haz clic en el icono de Curve en la barra de menús para abrir el panel. Desde él cambias de preset, activas y desactivas plug-ins y eliges la salida de Curve sin abrir el editor. Para cerrarlo, haz clic en cualquier lugar fuera de él o pulsa Esc.
+
+Si prefieres que se abra el menú de Curve, como en versiones anteriores, selecciona Settings > Preferences..., luego la pestaña Menu Bar, y activa Use legacy menu.
+
+## Cabecera
+
+La cabecera muestra la interfaz de salida y su frecuencia de muestreo. Sitúa el puntero sobre ella para ver el tamaño de búfer y la latencia de los plug-ins. Si Curve ha liberado la interfaz mientras no suena nada, indica Released while idle. Consulta [AirPods y cambio automático](audio-settings.md).
+
+Haz clic en el engranaje para abrir el menú Settings: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve y Quit Curve.
+
+## Presets
+
+Tus presets aparecen en orden alfabético, y cada grupo de [escenas](presets.md) está junto en una misma tarjeta, marcada con su color en el borde. El preset actual tiene una marca de verificación. Haz clic en un preset para cambiar a él.
+
+La tecla que aparece junto a cada preset lo selecciona mientras el panel está abierto. Haz clic con el botón derecho en un preset y selecciona Key para asignarle una tecla propia. Consulta [Cambiar de preset con el teclado](keyboard-shortcuts.md).
+
+Cuando el preset actual tiene cambios sin guardar, el encabezado indica Presets • modified. Haz clic en Save... para guardarlo. Consulta [Presets](presets.md).
+
+## Tools
+
+Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Si el preset tiene herramientas, como Transport o Score Viewer, hay un botón para cada una. Está iluminado mientras la ventana de la herramienta está abierta. Haz clic en él para abrir o cerrar la ventana. Para excluir una, haz clic con el botón derecho en su chip en el editor y desactiva Show in Menu Bar Panel. Consulta [Curve Plugins](curve-plugins.md).
+
+## Plug-ins
+
+Los plug-ins del preset actual aparecen con un interruptor para activar o desactivar cada uno y un botón para abrir o cerrar su ventana. Los plug-ins omitidos y silenciados aparecen atenuados, y los silenciados lo indican. Un plug-in Meter muestra su nivel. Haz clic en la flecha que tiene al lado para ver sus lecturas, tal como las muestra su ventana.
+
+Haz clic con el botón derecho en un plug-in para ver más opciones: abrir o cerrar su ventana, Keep Window on Top, Crop Window, y Change Window Crop y Remove Window Crop una vez recortada (consulta [Ventanas de plug-ins](editor.md)), Bypass, Mute o Hide from Menu Bar Panel. Para volver a mostrar un plug-in oculto, haz clic con el botón derecho en su nodo en el editor y selecciona Show in Menu Bar Panel.
+
+Haz clic en Bypass Effects para omitir todos los efectos del preset a la vez y comparar con y sin ellos. Las fuentes de audio, como los instrumentos, Player y Looper, y los Meter siguen funcionando. Haz clic en Turn Effects On para volver a activarlos. Esto no modifica el preset.
+
+## Tempo
+
+Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Muestra el tempo del preset, en el que puedes hacer clic para escribirlo, el compás, Tap y Play/Stop para el transporte. Consulta [Tempo y transporte](editor.md).
+
+## Salida
+
+Estos controles se aplican a todo lo que reproduce Curve, en todos los presets:
+
+- **Mono:** mezcla cada par de salidas en mono.
+- **Dim:** baja la salida de Curve 20 dB.
+- **Mute:** silencia la salida de Curve.
+
+Siguen activados hasta que los desactivas, y la barra de estado del editor indica cuándo hay alguno activado. También puedes asignarlos a un controlador MIDI. Consulta [Control MIDI](midi-control.md).
+
+El deslizador ajusta el volumen propio de la interfaz de salida, como hace el menú de volumen de macOS. Mientras las teclas de volumen ajustan el volumen propio de Curve, el deslizador ajusta ese. Consulta [Ajustar el volumen de Curve con las teclas de volumen](keyboard-shortcuts.md). Si no hay ningún volumen que pueda ajustar, no se muestra. El medidor de la derecha muestra el nivel de salida de Curve.
+
+## Pie
+
+- **Show Editor:** abre el editor. Si ya está abierto, el botón lo oculta, o lo trae al frente si está detrás de otras ventanas o en otro Espacio.
+- **Hide Plug-in Windows:** oculta a la vez las ventanas de plug-ins abiertas del preset, y Show Plug-in Windows las vuelve a mostrar. Consulta [Ventanas de plug-ins](editor.md).
+
+Mientras Curve tiene icono en el Dock, estas opciones también están en el menú del icono: haz clic en él con el botón derecho.
+
+## Personalizar el panel
+
+Selecciona Settings > Preferences... y luego la pestaña Menu Bar:
+
+| Elemento | Qué hace | Valor predeterminado |
+|---|---|---|
+| Use legacy menu | Al hacer clic en el icono de la barra de menús se abre el menú de Curve en lugar del panel. | Desactivado |
+| Menu Bar Panel Shows | Elige qué secciones mostrar: Tools, Plug-ins, Output controls, Output volume, Output level meter y Tempo and transport. | Todas excepto Tools y Tempo and transport |
+| Panel Background | Frosted (same as macOS menus), Liquid Glass, que sigue el ajuste de Liquid Glass de Ajustes del Sistema > Apariencia, o Solid. | Frosted |
+| Panel Appearance | Follow System, Light o Dark. | Follow System |

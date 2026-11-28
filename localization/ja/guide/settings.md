@@ -1,45 +1,75 @@
 # 設定リファレンス
 
-CurveのメニューからSettingsを開きます。
+Settingsメニューは、[メニューバーパネル](menu-bar-panel.md)の右上にある歯車と、エディタ左上にあるCurveのメニューのSettingsサブメニューにあります。
 
 | 項目 | 機能 |
 |---|---|
-| Audio Settings | オーディオデバイスとMIDIデバイスを選択します。[オーディオ設定とデバイス](audio-settings.md)を参照してください。 |
+| Audio Settings... | オーディオデバイスとMIDIデバイスを選択します。[オーディオ設定とデバイス](audio-settings.md)を参照してください。 |
 | Plug-in Manager | プラグインをスキャンして管理します。[Curveを使い始める](getting-started.md)を参照してください。 |
-| Preferences... | Preferencesウインドウを開きます(下記を参照)。 |
+| Preferences... | 後述のPreferencesウインドウを開きます。 |
+| Lock Plug-in Windows for This Preset | パネルのメニューにあります。プリセットのプラグインウインドウをその場所に固定します。[プラグインウインドウ](editor.md)を参照してください。 |
 | Curve Help | このガイドを開きます。 |
-| About... | バージョンとライセンスの詳細を表示します。 |
-| Quit | Curveを終了し、オーディオ処理を停止します。 |
+| About Curve | バージョンとライセンスの情報を表示します。 |
+| Quit Curve | Curveを終了し、オーディオ処理を停止します。 |
 
 ## Preferences
 
-Preferencesウインドウには3つのタブがあります。Curveを使っている間も開いたままにできます。
+Preferencesウインドウには5つのタブがあります。Curveを使っている間も開いたままにできます。
 
 ### General
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
 | Open at Login | ログイン時にCurveを起動します。 | |
-| Show in Dock | DockとCommand-TabスイッチャーにCurveを表示します。 | オフ |
-| Prevent macOS from automatically sleeping | Curveのオーディオ動作中にMacがスリープしないようにします。 | オフ |
-| Release audio interface when idle | 5秒間の無音の後にインターフェイスを解放し、AirPodsの自動切り替えを可能にします。[オーディオ設定](audio-settings.md)を参照してください。 | オフ |
+| Prevent macOS from automatically sleeping | Curveのオーディオが動作している間、Macがアイドル状態でスリープしないようにします。 | オフ |
+| Release audio interface when idle | 5秒間無音が続くとインターフェイスを解放し、AirPodsの自動切り替えを可能にします。[オーディオ設定](audio-settings.md)を参照してください。 | オフ |
+| Show plug-in windows on all Spaces | プラグインウインドウを、それがある操作スペースだけでなく、すべての操作スペースに表示します。 | オフ |
+| Show Dock Icon | Never、While a Window Is Open、またはAlways。While a Window Is Openは、非表示のものを含め、エディタとプラグインウインドウが対象です。Dockアイコンがあると、CurveはCommand-Tabの切り替えにも表示されます。アイコンをクリックするとプラグインウインドウが最前面に移動し(非表示の場合は表示され)、エディタが開いていればエディタも最前面に移動します。ウインドウが1つも開いていない場合は、エディタが開きます。アイコンを右クリックすると、メニューバーパネル下部にあるエディタとプラグインウインドウのボタンが使えます。 | While a Window Is Open |
+| When a preset's plug-in windows are locked: Hide their title bars | ロックされたプラグインウインドウにプラグインだけを表示します。[プラグインウインドウ](editor.md)を参照してください。 | オン |
+| When a preset's plug-in windows are locked: Show a backdrop behind them | ロックされたプラグインウインドウの背後のデスクトップを覆います。 | オン |
+| Unsaved changes to current preset: Save when Curve quits and restore on re-open | 読み込まれているプリセットへの未保存の変更を、プラグインの設定も含めて保持し、次にCurveを開いたときに復元します。保存しない限りプリセットファイルは変更されず、別のプリセットを読み込むと変更は破棄されます。Curveが正常に終了しなかった場合、別のプリセットを開くよう求められた場合、または使用中のインターフェイスに別のデフォルトプリセットがある場合は、復元する前に確認します。 | オン |
+| Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curveの動作中にも変更を保存し、クラッシュ後に復元できるようにします。一部のプラグインでは、設定の保存中にオーディオが一瞬途切れることがあります。 | オフ |
 | Auto-Check for App Updates | 新しいバージョンを自動で確認します。 | オン |
-| Check for Updates... | 新しいバージョンを今すぐ確認します。 | |
+| Check for Updates... | 今すぐ新しいバージョンを確認します。 | |
+
+### Menu Bar
+
+| 項目 | 機能 | デフォルト |
+|---|---|---|
+| Use legacy menu | メニューバーアイコンをクリックすると、パネルの代わりにCurveのメニューが開きます。 | オフ |
+| Menu Bar Panel Shows | パネルに表示するセクション。Tools、Plug-ins、Output controls、Output volume、Output level meter、Tempo and transportです。 | ToolsとTempo and transport以外すべて |
+| Panel Background | Frosted (same as macOS menus)、Liquid Glass(システム設定 > 外観のLiquid Glassの設定に従います)、またはSolid。 | Frosted |
+| Panel Appearance | Follow System、Light、またはDark。 | Follow System |
+
+[メニューバーパネル](menu-bar-panel.md)を参照してください。
+
+### Files
+
+| 項目 | 機能 | デフォルト |
+|---|---|---|
+| Recordings | Audio Recorderが録音を保存し、Looperがループの保存先として最初に提示する場所。 | デスクトップ |
+| Scores | スコアを開くときにScore Viewerが最初に参照する場所。 | 書類 |
+| Backing Tracks | トラックを追加するときにPlayerが最初に参照する場所。 | ミュージック |
+
+フォルダを選ぶにはChoose...をクリックします。選んだフォルダがなくなっている場合、Curveはデフォルトを使います。[Curve Plugins](curve-plugins.md)を参照してください。
 
 ### Keyboard
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
-| Volume Keys | 独自の音量調整を持たないインターフェイス向けに、キーボードの音量キーでCurveの出力音量、またはInterface Loopback (In)の音量だけを調整できるようにします。[キーボードショートカット](keyboard-shortcuts.md)を参照してください。 | オフ |
-| Show Volume Overlay | 音量キーでCurveの音量を変えたときに、メニューバーのサウンドアイコンの下に音量を表示します。 | オン |
-| Global Menu Shortcut | どこからでもCurveのメニューを開くキーの組み合わせを設定します。[キーボードショートカット](keyboard-shortcuts.md)を参照してください。 | オフ |
+| Volume Keys | 独自の音量コントロールがないインターフェイスで、キーボードの音量キーによってCurveの出力音量、またはInterface Loopback (In)の音量だけを設定できるようにします。[キーボードショートカット](keyboard-shortcuts.md)を参照してください。 | オフ |
+| Show Volume Overlay | 音量キーで音量を変えたときに、メニューバーのサウンドアイコンの下にCurveの音量を表示します。 | オン |
+| Global Menu Shortcut | どこからでもメニューバーパネルを開くキーの組み合わせを設定します。[キーボードショートカット](keyboard-shortcuts.md)を参照してください。 | オフ |
+| Plug-in Windows Shortcut | どこからでもプリセットのプラグインウインドウを表示/非表示にするキーの組み合わせを設定します。 | オフ |
 
 ### MIDI
 
 | 項目 | 機能 | デフォルト |
 |---|---|---|
 | Program Change Selects Preset | コントローラからのプログラムチェンジでプリセットを読み込みます。[MIDIコントロール](midi-control.md)を参照してください。 | オフ |
-| Next Preset Control, Previous Preset Control | プリセットを順に切り替えるコントローラのボタンです。 | |
-| Clear Preset Controls | これら2つのボタンの割り当てを削除します。 | |
+| Program Numbers... | プリセットに専用のプログラム番号を割り当てます。 | 自動 |
+| Next Preset Control、Previous Preset Control | プリセットを順に切り替えるコントローラのボタン。 | |
+| Clear Preset Controls | これら両方のボタンの割り当てを削除します。 | |
+| Show/Hide Windows、Mono、Dim、Mute Output | プラグインウインドウを表示/非表示にしたり、Curveの出力スイッチを切り替えたりするコントローラのボタン。[アプリ全体のコントロール](midi-control.md)を参照してください。 | |
 
-読み込まれているプリセットのMIDI割り当ては、エディタのメニューのMIDI Mappings for Current Preset...にあります。[MIDIコントロール](midi-control.md)を参照してください。
+読み込まれているプリセット自体のMIDIマッピングは、エディタのメニューのMIDI Mappings for Current Preset...にあります。[MIDIコントロール](midi-control.md)を参照してください。

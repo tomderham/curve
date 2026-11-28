@@ -7,8 +7,9 @@ O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele fica na
 ## Comece aqui
 
 - [Primeiros passos](getting-started.md): instale o Curve, procure plug-ins e crie seu primeiro preset.
+- [O painel da barra de menus](menu-bar-panel.md): alterne presets, ligue e desligue plug-ins e defina a saída do Curve pela barra de menus.
 - [Presets](presets.md): salve, carregue, alterne, renomeie e apague presets.
-- [O editor](editor.md): adicione nós, conecte-os, ignore-os e abra as janelas dos plug-ins.
+- [O editor](editor.md): adicione nós, conecte-os, ignore-os (bypass) e abra e organize as janelas dos plug-ins.
 
 ## Áudio
 
@@ -17,15 +18,15 @@ O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele fica na
 
 ## Plug-ins e EQ
 
-- [Curve Plugins](curve-plugins.md): todos os plug-ins integrados e o que cada um faz.
+- [Curve Plugins](curve-plugins.md): todos os plug-ins integrados e o que cada um faz, incluindo Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer e Music Remote.
 - [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md): encontre um perfil de fone de ouvido ou importe uma curva de EQ de um arquivo.
 
 ## Controle
 
 - [Controle MIDI](midi-control.md): toque plug-ins de instrumento e controle parâmetros, bypass e presets a partir de um controlador MIDI.
-- [Atalhos de teclado](keyboard-shortcuts.md): abra o menu do Curve de qualquer lugar, alterne presets pelo teclado e ajuste o volume do Curve com as teclas de volume.
+- [Atalhos de teclado](keyboard-shortcuts.md): abra o painel da barra de menus ou mostre e oculte as janelas dos plug-ins de qualquer lugar, alterne presets pelo teclado e ajuste o volume do Curve com as teclas de volume.
 
 ## Referência
 
-- [Referência de ajustes](settings.md): todos os itens do menu Settings e da janela Preferences.
+- [Referência de ajustes](settings.md): todos os itens do menu Settings e da janela Preferences, com seus valores padrão.
 - [Solução de problemas](troubleshooting.md): correções para problemas comuns.

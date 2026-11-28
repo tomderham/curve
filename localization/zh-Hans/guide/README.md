@@ -7,8 +7,9 @@ Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单�
 ## 入门
 
 - [入门指南](getting-started.md)：安装 Curve、扫描插件并创建你的第一个预设。
+- [菜单栏面板](menu-bar-panel.md)：在菜单栏中切换预设、打开或关闭插件，并设置 Curve 的输出。
 - [预设](presets.md)：存储、载入、切换、重命名和删除预设。
-- [编辑器](editor.md)：添加节点、连接节点、旁通节点并打开插件窗口。
+- [编辑器](editor.md)：添加节点、连接节点、旁通节点，以及打开和排列插件窗口。
 
 ## 音频
 
@@ -17,15 +18,15 @@ Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单�
 
 ## 插件和 EQ
 
-- [Curve Plugins](curve-plugins.md)：所有内置插件及其功能。
+- [Curve Plugins](curve-plugins.md)：所有内置插件及其功能，包括 Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer 和 Music Remote。
 - [耳机 EQ 和 AutoEQ](eq-and-autoeq.md)：查找耳机配置文件，或从文件导入 EQ 曲线。
 
 ## 控制
 
 - [MIDI 控制](midi-control.md)：演奏乐器插件，并通过 MIDI 控制器控制参数、旁通和预设。
-- [键盘快捷键](keyboard-shortcuts.md)：从任何位置打开 Curve 菜单，用键盘切换预设，并用音量键调节 Curve 的音量。
+- [键盘快捷键](keyboard-shortcuts.md)：从任何位置打开菜单栏面板或显示和隐藏插件窗口，用键盘切换预设，并用音量键调节 Curve 的音量。
 
 ## 参考
 
-- [设置参考](settings.md)：Settings 菜单和 Preferences 窗口中的所有项目。
+- [设置参考](settings.md)：Settings 菜单和 Preferences 窗口中的所有项目及其默认值。
 - [故障排除](troubleshooting.md)：常见问题的解决方法。
