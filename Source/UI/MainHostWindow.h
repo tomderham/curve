@@ -75,6 +75,24 @@ constexpr int pluginScanTimeoutMs = 30000;
 constexpr int pluginScanHardLimitMs = pluginScanTimeoutMs + 5000;
 
 //==============================================================================
+/** Tooltips beside the pointer, for every window but the editor: plug-in windows, Preferences,
+    Audio Settings and other dialogs, which can be open without it. The editor describes what's
+    under the pointer in its bottom bar instead. */
+class TooltipsOutsideEditor final : public TooltipWindow
+{
+public:
+    explicit TooltipsOutsideEditor (Component& editorWindow) : TooltipWindow (nullptr, 700), editor (editorWindow) {}
+
+    String getTipFor (Component& c) override
+    {
+        return c.getTopLevelComponent() != &editor ? TooltipWindow::getTipFor (c) : String();
+    }
+
+private:
+    Component& editor;
+};
+
+//==============================================================================
 class MainHostWindow final : public DocumentWindow,
                              public ApplicationCommandTarget,
                              public ChangeListener,
@@ -166,6 +184,7 @@ private:
     std::unique_ptr<PluginListWindow> pluginListWindow;
     std::unique_ptr<juce::DocumentWindow> midiMappingsWindow;   // refers to graphHolder's graph
     ScopedMessageBox messageBox;
+    TooltipsOutsideEditor tooltips { *this };
 
     // Fades out and suspends the audio around a change that replaces the whole graph
     void replaceGraph (const std::function<void()>& replace);

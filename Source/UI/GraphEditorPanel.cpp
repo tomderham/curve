@@ -2526,8 +2526,10 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
 
         if (auto* underMouse = Desktop::getInstance().getMainMouseSource().getComponentUnderMouse())
             if (auto* ttc = dynamic_cast<TooltipClient*> (underMouse))
-                if (! (underMouse->isMouseButtonDown() || underMouse->isCurrentlyBlockedByAnotherModalComponent()))
-                    newTip = ttc->getTooltip();
+                // Other windows show their own, beside the pointer
+                if (underMouse->getTopLevelComponent() == getTopLevelComponent())
+                    if (! (underMouse->isMouseButtonDown() || underMouse->isCurrentlyBlockedByAnotherModalComponent()))
+                        newTip = ttc->getTooltip();
 
         const auto newAudio = describeAudio != nullptr ? describeAudio() : String();
 

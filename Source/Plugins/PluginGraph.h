@@ -388,7 +388,6 @@ private:
     bool arePresetWindowsDeferred = false;
 
     WindowArrangement::Backdrop backdrop;
-    PluginWindowTooltips pluginWindowTooltips;
     void applyWindowLock (bool shouldLock); // As a scene has it, without changing the preset
     bool backdropUpdatePending = false;
     void updateBackdrop();

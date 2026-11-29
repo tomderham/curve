@@ -279,6 +279,32 @@ public:
         setColour (juce::PopupMenu::headerTextColourId, C::dimText);
     }
 
+    // Tooltips in the regular weight, as the editor's bottom bar has them, rather than JUCE's bold
+    juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override
+    {
+        const auto layout = layOutTooltip (text);
+        const int w = juce::roundToInt (std::ceil (layout.getWidth())) + 2 * tooltipMarginX;
+        const int h = juce::roundToInt (std::ceil (layout.getHeight())) + 2 * tooltipMarginY;
+
+        // Placed about the pointer as JUCE places them
+        return juce::Rectangle<int> (screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 24,
+                                     screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6)  : screenPos.y + 6,
+                                     w, h)
+                 .constrainedWithin (parentArea);
+    }
+
+    void drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height) override
+    {
+        const auto r = juce::Rectangle<float> ((float) width, (float) height);
+
+        g.setColour (findColour (juce::TooltipWindow::backgroundColourId));
+        g.fillRoundedRectangle (r, 5.0f);
+        g.setColour (findColour (juce::TooltipWindow::outlineColourId));
+        g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+
+        layOutTooltip (text).draw (g, r.reduced ((float) tooltipMarginX, (float) tooltipMarginY));
+    }
+
     void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area,
                             const bool isSeparator, const bool isActive,
                             const bool isHighlighted, const bool isTicked,
@@ -517,6 +543,20 @@ public:
 
     void drawTabbedButtonBarBackground (juce::TabbedButtonBar&, juce::Graphics&) override {}
     void drawTabAreaBehindFrontButton (juce::TabbedButtonBar&, juce::Graphics&, int, int) override {}
+
+private:
+    static constexpr int tooltipMarginX = 8, tooltipMarginY = 5;
+
+    juce::TextLayout layOutTooltip (const juce::String& text) const
+    {
+        juce::AttributedString s;
+        s.setJustification (juce::Justification::centredLeft);
+        s.append (text, juce::FontOptions (12.5f), findColour (juce::TooltipWindow::textColourId));
+
+        juce::TextLayout layout;
+        layout.createLayoutWithBalancedLineLengths (s, 360.0f);
+        return layout;
+    }
 };
 
 //==============================================================================
