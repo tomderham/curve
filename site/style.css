@@ -263,3 +263,37 @@ footer p + p { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Curve Help */
+.doc { width: 100%; max-width: 1120px; margin-inline: auto; padding: 8px var(--gutter) 64px; }
+.doc-side { display: none; }
+.doc-menu { margin-bottom: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--node); }
+.doc-menu summary { padding: 10px 14px; cursor: pointer; font-weight: 650; }
+.doc-menu .doc-toc { padding: 0 6px 10px; }
+
+.doc-toc { font-size: 15px; line-height: 1.35; }
+.doc-toc ul { margin: 0 0 14px; padding: 0; list-style: none; }
+.doc-toc p { margin: 10px 10px 4px; color: var(--muted); font-size: 12.5px; font-weight: 650; }
+.doc-toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.doc-toc a:hover { background: var(--node); }
+.doc-toc a[aria-current="page"] { background: var(--canvas); box-shadow: inset 3px 0 0 var(--signal); }
+
+.doc-body { min-width: 0; max-width: 46em; }
+.doc-body h1 { font-size: clamp(30px, 4.5vw, 42px); }
+.doc-body h2 { margin-top: 1.8em; font-size: 24px; line-height: 1.25; }
+.doc-body h3 { margin-top: 1.5em; font-size: 18px; }
+.doc-body p, .doc-body ul, .doc-body ol { margin-top: 0.85em; }
+.doc-body ul, .doc-body ol { padding-left: 1.4em; }
+.doc-body li { margin-top: 0.35em; }
+.doc-body li > ul, .doc-body li > ol { margin-top: 0.35em; }
+.doc-body img { margin-top: 1em; }
+.doc-body code { font: 0.9em ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.doc-body pre { margin-top: 1em; padding: 12px 14px; overflow-x: auto; border-radius: 8px; background: var(--node); }
+.doc-body table { display: block; margin-top: 1em; overflow-x: auto; border-collapse: collapse; font-size: 15.5px; }
+.doc-body th, .doc-body td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+
+@media (min-width: 860px) {
+  .doc { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; align-items: start; }
+  .doc-menu { display: none; }
+  .doc-side { display: block; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+}

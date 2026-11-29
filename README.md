@@ -2,6 +2,8 @@
 
 # Curve
 
+[Website](https://tomderham.github.io/curve/) · [Download](https://github.com/tomderham/curve/releases/latest) · [Help](https://tomderham.github.io/curve/help/)
+
 Curve is a free, lightweight, background audio plugin host for macOS (Sonoma 14.2 and above), running natively on both Apple Silicon and Intel-based Macs.
 It runs in the macOS system menu bar and provides a stable way to run a chain of audio plugins (effects and/or instruments) with a focus on a fast, preset-based workflow and audio device resilience.
 
@@ -9,7 +11,7 @@ A primary use case for this app is to host equalizer (EQ) plugins for real-time 
 
 ## Curve Help
 
-[Curve Help](docs/guide/README.md) explains how to use everything in Curve, from your first preset to loopback, AutoEQ and MIDI control. It's also in the app: select Settings -> 'Curve Help'.
+[Curve Help](https://tomderham.github.io/curve/help/) explains how to use everything in Curve, from your first preset to loopback, AutoEQ and MIDI control. It's also in the app: select Settings -> 'Curve Help'.
 
 ## Features
 
@@ -47,10 +49,10 @@ Curve's icon is added to the macOS menu bar as shown below. The editor window op
 
 1. If you use third-party plugins, select Settings -> 'Plug-in Manager', click Options... and scan for AU and VST3 plugins.
 2. Select Settings -> 'Audio Settings' and choose your interfaces, channels, sample rate and buffer size.
-3. In the editor, right-click the background to add plugins, then drag between the grey pins to connect them.
+3. In the editor, right-click the background to add plugins, then drag between the gray pins to connect them.
 4. Select 'Save As Preset...' from Curve's menu. Your presets then appear in the menu bar panel, ready to switch between.
 
-The [Getting started](docs/guide/getting-started.md) page has the full walkthrough.
+The [Getting started](https://tomderham.github.io/curve/help/getting-started.html) page has the full walkthrough.
 
 <img width="282" height="338" alt="MainMenu" src="https://github.com/user-attachments/assets/899a10a6-071f-45e0-ab74-0988ea2d8695" />
 <img width="282" height="338" alt="AudioSettings" src="https://github.com/user-attachments/assets/09f7eace-a963-40a3-9709-a286135bab95" />

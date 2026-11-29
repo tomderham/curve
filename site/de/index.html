@@ -36,7 +36,7 @@
   </a>
   <nav aria-label="Hauptmenü">
     <a href="#features">Funktionen</a>
-    <a href="https://github.com/tomderham/curve/blob/main/localization/de/guide/README.md">Hilfe</a>
+    <a href="help/">Hilfe</a>
     <a href="https://github.com/tomderham/curve">GitHub</a>
     <details class="languages" aria-label="Sprache">
       <summary>Deutsch</summary>
@@ -60,7 +60,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1>Plug-ins auf allem, was dein Mac abspielt.</h1>
-      <p class="lede">Curve ist eine kostenlose Menüleisten-App, die Audio-Unit- und VST3-Plug-ins auf den gesamten Ton deines Macs anwendet, per Loopback mit niedriger Latenz und ohne Treiberinstallation. AutoEQ-Kopfhörerkorrektur ist integriert.</p>
+      <p class="lede">Curve ist eine kostenlose Menüleisten-App für Audio-Unit- und VST3-Plug-ins. Korrigiere deine Kopfhörer mit der integrierten AutoEQ, bearbeite den gesamten Ton deines Macs ohne Treiberinstallation oder spiele live mit Instrumenten, Loops und Backing-Tracks.</p>
       <p class="actions">
         <a class="button" href="https://github.com/tomderham/curve/releases/latest">Für den Mac laden</a>
         <a class="quiet" href="#start">So funktioniert es</a>
@@ -77,10 +77,10 @@
 
     <section class="use" id="headphones">
       <div class="copy">
-        <h2 class="node"><span>Kopfhörerkorrektur</span></h2>
+        <h2 class="node"><span>Kopfhörer- und Lautsprecherkorrektur</span></h2>
         <p>Suche in der AutoEQ-Datenbank nach deinen Kopfhörern, wähle ein Ergebnis, und Curve erstellt den Parametric EQ für dich. Du kannst auch eine Kurve aus AutoEQ, Squig.link oder REW importieren.</p>
-        <p>Füge Crossfeed für natürlicheres Stereo hinzu oder emuliere Midfield-Studiolautsprecher auf Kopfhörern.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/de/guide/eq-and-autoeq.md">Kopfhörer-EQ und AutoEQ</a>
+        <p>Füge Crossfeed für natürlicheres Stereo hinzu oder emuliere Midfield-Studiolautsprecher auf Kopfhörern. Für Lautsprecher importierst du eine in REW gemessene Korrektur.</p>
+        <a href="help/eq-and-autoeq.html">Kopfhörer-EQ und AutoEQ</a>
       </div>
       <figure>
         <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Der AutoEQ-Dialog von Curve mit ausgewähltem Sennheiser HD 650, seiner Korrekturkurve und seinen Filtern.">
@@ -92,9 +92,9 @@
         <h2 class="node"><span>Deine Plug-ins auf allem</span></h2>
         <p>Die Plug-ins, die du schon besitzt, können Musik, Filme, Anrufe und alles andere bearbeiten, was dein Mac abspielt.</p>
         <p><strong>Für niedrige Latenz gebaut.</strong> Curve greift den Ausgang deines Audiogeräts direkt ab, ohne virtuelles Gerät im Signalweg, und du bestimmst die Puffergröße.</p>
-        <p>Speichere jedes Setup als Preset und wechsle dann über die Menüleiste, einen globalen Kurzbefehl oder einen MIDI-Controller.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/de/guide/loopback.md">Loopback und Systemton</a>
-        <img class="menu-inline" src="../assets/presets-menu.png" width="626" height="418" loading="lazy" alt="Das Menü von Curve mit den Presets Monitors + Headphones correction, Piano, Rhodes sowie Synth and Guitar, jeweils mit einer Zifferntaste.">
+        <p>Speichere jedes Setup als Preset und wechsle dann über das Menüleisten-Panel, einen globalen Kurzbefehl oder einen MIDI-Controller. Im Panel kannst du auch Plug-ins umgehen und die Lautstärke einstellen.</p>
+        <p>Curve kann der in macOS gewählten Ausgabe folgen, mit einem eigenen Preset für jedes Gerät.</p>
+        <a href="help/loopback.html">Loopback und Systemton</a>
       </div>
       <figure>
         <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="Ein Preset von Curve, das Systemton über mehrere EQs und Headphone Crossfeed an getrennte Ausgänge sendet.">
@@ -104,10 +104,11 @@
 
     <section class="use wide" id="instruments">
       <div class="copy">
-        <h2 class="node"><span>Instrumente und Amp-Simulationen</span></h2>
+        <h2 class="node"><span>Üben und live spielen</span></h2>
         <p>Halte ein Piano, einen Synth oder ein Gitarren-Rig bereit, ohne eine DAW zu öffnen. Curve führt Instrument-Plug-ins im Hintergrund aus und mischt sie mit deinem Systemton.</p>
-        <p>Weise Plug-in-Parameter, Bypass und Preset-Wechsel mit MIDI Learn deinem Controller zu.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/de/guide/midi-control.md">MIDI-Steuerung</a>
+        <p>Nimm Loops auf und overdubbe, spiele Backing-Tracks ab, lass ein Metronom klicken und blättere Noten per Pedal um.</p>
+        <p>Fixiere deine Plug-in-Fenster in einem festen Layout, wechsle Szenen, ohne Plug-ins neu zu laden, und steuere sie mit MIDI Learn über deinen Controller.</p>
+        <a href="help/midi-control.html">MIDI-Steuerung</a>
       </div>
       <figure>
         <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="Fenster der Plug-ins Genome (Amp-Simulation) und ZENOLOGY (Synth), daneben der VU-Meter von Curve.">
@@ -126,24 +127,29 @@
       <li><h3>AutoEQ integriert</h3><p>Finde ein Kopfhörerprofil nach Name oder importiere eine EQ-Datei.</p></li>
       <li><h3>Loopback mit niedriger Latenz</h3><p>Ein direkter Abgriff an deinem Audiogerät, mit selbst gewählter Puffergröße.</p></li>
       <li><h3>Keine Treiber</h3><p>Bitgenaues Loopback funktioniert mit der Audio-Hardware, die du schon hast.</p></li>
-      <li><h3>Schneller Preset-Wechsel</h3><p>Wechsle Setups über die Menüleiste, einen Kurzbefehl oder einen MIDI-Controller.</p></li>
+      <li><h3>Schneller Preset-Wechsel</h3><p>Wechsle Setups über das Menüleisten-Panel, einen Kurzbefehl oder einen MIDI-Controller.</p></li>
+      <li><h3>Szenen</h3><p>Wechsle zwischen Varianten eines Presets, ohne dessen Plug-ins neu zu laden.</p></li>
+      <li><h3>Folgt der Mac-Ausgabe</h3><p>Auf Wunsch wechselt Curve mit dem Ausgabegerät, das du in macOS wählst.</p></li>
+      <li><h3>Fensterlayouts</h3><p>Plug-in-Fenster fixieren, einrasten lassen und zuschneiden; das Layout wird mit jedem Preset gespeichert.</p></li>
       <li><h3>Automatische Wiederverbindung</h3><p>Der Ton kommt von selbst zurück, wenn du dein Interface wieder anschließt oder deinen Mac aufweckst.</p></li>
-      <li><h3>Hilfe in neun Sprachen</h3><p>Das vollständige Handbuch ist in die App integriert.</p></li>
+      <li><h3>Hilfe in neun Sprachen</h3><p>Das vollständige Handbuch gibt es in der App und auf dieser Website.</p></li>
     </ul>
   </section>
 
   <section class="builtin">
     <div class="copy">
-      <h2>Dienstprogramm-Plug-ins inklusive</h2>
+      <h2>Plug-ins inklusive</h2>
       <p>Curve bringt eigene Plug-ins mit, sodass du auch ohne weitere Plug-ins loslegen kannst.</p>
       <dl>
         <dt>Kopfhörer</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
         <dt>Pegel</dt><dd>Gain, Clipper, Invert Phase</dd>
         <dt>Messung</dt><dd>Levels, VU, Lautheit in LUFS, Spektrum</dd>
         <dt>Routing</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>Aufnahme</dt><dd>Audio Recorder, als WAV</dd>
+        <dt>Aufnahme</dt><dd>Audio Recorder, Looper</dd>
+        <dt>Üben</dt><dd>Player, Metronome</dd>
+        <dt>Werkzeuge</dt><dd>Transport, Score Viewer, Music Remote</dd>
       </dl>
-      <a href="https://github.com/tomderham/curve/blob/main/localization/de/guide/curve-plugins.md">Alle Plug-ins von Curve</a>
+      <a href="help/curve-plugins.html">Alle Plug-ins von Curve</a>
     </div>
     <figure>
       <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Das Plug-in-Menü von Curve mit Parametric EQ, Headphone Crossfeed, Headphone Speaker Emulation, Gain, Clipper, Invert Phase, Meter, Pan, Stereo Utility, Mid/Side Encoder und Decoder, Delay und Audio Recorder.">
@@ -166,11 +172,11 @@
       <li><strong>Installieren.</strong> Lade Curve herunter und kopiere es in deinen Programme-Ordner. Es ist signiert und notarisiert und liegt in deiner Menüleiste als <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Menüleistensymbol von Curve">.</li>
       <li><strong>Ausgabe wählen.</strong> Wähle deine Kopfhörer, Lautsprecher oder dein Interface in Audio Settings.</li>
       <li><strong>Kette aufbauen.</strong> Füge dem Editor Plug-ins hinzu und verbinde sie von Interface Loopback bis Audio Output.</li>
-      <li><strong>Preset speichern.</strong> Es erscheint im Menü und steht zum Wechseln bereit.</li>
+      <li><strong>Preset speichern.</strong> Es erscheint im Menüleisten-Panel und steht zum Wechseln bereit.</li>
     </ol>
     <p class="actions">
       <a class="button" href="https://github.com/tomderham/curve/releases/latest">Für den Mac laden</a>
-      <a class="quiet" href="https://github.com/tomderham/curve/blob/main/localization/de/guide/getting-started.md">Vollständiges Handbuch lesen</a>
+      <a class="quiet" href="help/getting-started.html">Vollständiges Handbuch lesen</a>
     </p>
     <p class="fine">Erfordert macOS Sonoma 14.2 oder neuer. macOS fragt nach deiner Erlaubnis, wenn Curve zum ersten Mal Systemton aufnimmt.</p>
   </section>

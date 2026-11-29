@@ -36,7 +36,7 @@
   </a>
   <nav aria-label="主导航">
     <a href="#features">功能</a>
-    <a href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/README.md">帮助</a>
+    <a href="help/">帮助</a>
     <a href="https://github.com/tomderham/curve">GitHub</a>
     <details class="languages" aria-label="语言">
       <summary>简体中文</summary>
@@ -60,7 +60,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1>让插件作用于 Mac 播放的一切声音。</h1>
-      <p class="lede">Curve 是一款免费的菜单栏应用，通过低延迟环回在 Mac 的所有音频上运行 Audio Unit 和 VST3 插件，无需安装驱动程序。内置 AutoEQ 耳机校正。</p>
+      <p class="lede">Curve 是一款免费的菜单栏应用，用于运行 Audio Unit 和 VST3 插件。用内置的 AutoEQ 校正耳机，无需安装驱动即可处理 Mac 的所有音频，或用乐器、循环和伴奏进行现场演奏。</p>
       <p class="actions">
         <a class="button" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a>
         <a class="quiet" href="#start">工作原理</a>
@@ -77,10 +77,10 @@
 
     <section class="use" id="headphones">
       <div class="copy">
-        <h2 class="node"><span>耳机校正</span></h2>
+        <h2 class="node"><span>耳机与音箱校正</span></h2>
         <p>在 AutoEQ 数据库中搜索你的耳机并选择结果，Curve 就会为你创建 Parametric EQ。你还可以从 AutoEQ、Squig.link 或 REW 导入曲线。</p>
-        <p>添加交叉馈送以获得更自然的立体声，或在耳机上模拟中场录音室音箱。</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/eq-and-autoeq.md">耳机 EQ 和 AutoEQ</a>
+        <p>加入串音馈送（crossfeed）让立体声更自然，或在耳机上模拟中场录音室监听音箱。对于音箱，可导入用 REW 测量得到的校正。</p>
+        <a href="help/eq-and-autoeq.html">耳机 EQ 和 AutoEQ</a>
       </div>
       <figure>
         <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Curve 的 AutoEQ 对话框，已选择 Sennheiser HD 650，显示其校正曲线和滤波器。">
@@ -92,9 +92,9 @@
         <h2 class="node"><span>让你的插件作用于一切</span></h2>
         <p>你已有的插件可以处理音乐、电影、通话以及 Mac 播放的任何其他声音。</p>
         <p><strong>为低延迟而生。</strong> Curve 直接从音频设备的输出取音，路径中没有虚拟设备，缓冲区大小由你选择。</p>
-        <p>将每种设置存储为预设，然后通过菜单栏、全局快捷键或 MIDI 控制器切换。</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/loopback.md">环回和系统音频</a>
-        <img class="menu-inline" src="../assets/presets-menu.png" width="626" height="418" loading="lazy" alt="Curve 的菜单，列出预设 Monitors + Headphones correction、Piano、Rhodes 以及 Synth and Guitar，每项都有一个数字键。">
+        <p>将每套配置存储为预设，然后通过菜单栏面板、全局快捷键或 MIDI 控制器切换。面板还可以旁通插件和调节音量。</p>
+        <p>Curve 可以跟随你在 macOS 中选择的输出，并为每个设备使用各自的预设。</p>
+        <a href="help/loopback.html">环回和系统音频</a>
       </div>
       <figure>
         <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="一个 Curve 预设，将系统音频经过多个 EQ 和 Headphone Crossfeed 发送到不同的输出。">
@@ -104,10 +104,11 @@
 
     <section class="use wide" id="instruments">
       <div class="copy">
-        <h2 class="node"><span>乐器和音箱模拟</span></h2>
+        <h2 class="node"><span>练习与现场演奏</span></h2>
         <p>无需打开 DAW，就能随时使用钢琴、合成器或吉他效果链。Curve 在后台运行乐器插件，并将它们与系统音频混合。</p>
-        <p>使用 MIDI Learn 将插件参数、旁通和预设切换映射到你的控制器。</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/midi-control.md">MIDI 控制</a>
+        <p>循环录音与叠录、播放伴奏、使用节拍器，还能用踏板翻乐谱。</p>
+        <p>将插件窗口锁定为固定布局，无需重新载入插件即可切换场景，并通过 MIDI Learn 用控制器操控它们。</p>
+        <a href="help/midi-control.html">MIDI 控制</a>
       </div>
       <figure>
         <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="Genome 音箱模拟和 ZENOLOGY 合成器的插件窗口，旁边是 Curve 的 VU 表。">
@@ -126,24 +127,29 @@
       <li><h3>内置 AutoEQ</h3><p>按名称查找耳机配置文件，或导入 EQ 文件。</p></li>
       <li><h3>低延迟环回</h3><p>直接从音频设备取音，缓冲区大小由你控制。</p></li>
       <li><h3>无需驱动</h3><p>比特完美的环回可配合你现有的音频硬件使用。</p></li>
-      <li><h3>快速切换预设</h3><p>通过菜单栏、键盘快捷键或 MIDI 控制器切换设置。</p></li>
+      <li><h3>快速切换预设</h3><p>通过菜单栏面板、键盘快捷键或 MIDI 控制器切换配置。</p></li>
+      <li><h3>场景</h3><p>无需重新载入插件，即可在预设的不同变体之间切换。</p></li>
+      <li><h3>跟随 Mac 的输出</h3><p>可选让 Curve 随你在 macOS 中选择的输出设备一起切换。</p></li>
+      <li><h3>窗口布局</h3><p>锁定、吸附和裁剪插件窗口，布局随每个预设一起存储。</p></li>
       <li><h3>自动重新连接</h3><p>重新连接音频接口或唤醒 Mac 时，音频会自动恢复。</p></li>
-      <li><h3>九种语言的帮助</h3><p>完整指南已内置于应用中。</p></li>
+      <li><h3>九种语言的帮助</h3><p>完整指南可在应用内和本网站查阅。</p></li>
     </ul>
   </section>
 
   <section class="builtin">
     <div class="copy">
-      <h2>内含实用插件</h2>
+      <h2>内置插件</h2>
       <p>Curve 自带插件，因此无需其他插件即可开始使用。</p>
       <dl>
         <dt>耳机</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
         <dt>电平</dt><dd>Gain, Clipper, Invert Phase</dd>
         <dt>测量</dt><dd>电平、VU、LUFS 响度、频谱</dd>
         <dt>路由</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>录音</dt><dd>Audio Recorder，录制为 WAV</dd>
+        <dt>录音</dt><dd>Audio Recorder, Looper</dd>
+        <dt>练习</dt><dd>Player, Metronome</dd>
+        <dt>工具</dt><dd>Transport, Score Viewer, Music Remote</dd>
       </dl>
-      <a href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/curve-plugins.md">Curve 的所有插件</a>
+      <a href="help/curve-plugins.html">Curve 的所有插件</a>
     </div>
     <figure>
       <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Curve 的插件菜单，列出 Parametric EQ、Headphone Crossfeed、Headphone Speaker Emulation、Gain、Clipper、Invert Phase、Meter、Pan、Stereo Utility、Mid/Side Encoder 和 Decoder、Delay 以及 Audio Recorder。">
@@ -166,11 +172,11 @@
       <li><strong>安装。</strong> 下载 Curve 并将其拷贝到“应用程序”文件夹。它已签名并经过公证，会以 <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Curve 的菜单栏图标"> 显示在菜单栏中。</li>
       <li><strong>选择输出。</strong> 在 Audio Settings 中选择你的耳机、音箱或音频接口。</li>
       <li><strong>构建链路。</strong> 将插件添加到编辑器，并从 Interface Loopback 连接到 Audio Output。</li>
-      <li><strong>存储预设。</strong> 它会出现在菜单中，随时可以切换。</li>
+      <li><strong>存储预设。</strong>它会出现在菜单栏面板中，随时可以切换。</li>
     </ol>
     <p class="actions">
       <a class="button" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a>
-      <a class="quiet" href="https://github.com/tomderham/curve/blob/main/localization/zh-Hans/guide/getting-started.md">阅读完整指南</a>
+      <a class="quiet" href="help/getting-started.html">阅读完整指南</a>
     </p>
     <p class="fine">需要 macOS Sonoma 14.2 或更高版本。Curve 首次捕获系统音频时，macOS 会请求权限。</p>
   </section>

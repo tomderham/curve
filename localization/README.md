@@ -8,7 +8,7 @@ Each language has a folder named after its `.lproj` folder, holding:
 
 `en/` holds only `InfoPlist.strings`, whose text must match `CMakeLists.txt`. The English guide stays in `docs/guide/`.
 
-`scripts/build_help.py` builds these into the app when it's compiled.
+`scripts/build_help.py` builds these into the app when it's compiled. `scripts/build_web_guide.py` builds the same guide pages for the website when it's published; run it to preview them, but don't commit its output.
 
 ## Rules for translating the guide
 

@@ -2,3 +2,7 @@
 prepare_publish.sh
 build/
 
+site/help/
+site/*/help/
+site/sitemap.xml
+__pycache__/

@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 LOCALIZATION = ROOT / "localization"
 BASE_URL = "https://tomderham.github.io/curve/"
-GUIDE_URL = "/blob/main/docs/guide/"
 NOTE_KEY = "_note"
 
 # Names used as they are in every language
@@ -25,6 +24,7 @@ KEEP = {
     "हिन्दी", "日本語", "한국어", "Português", "简体中文",
     "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Clipper, Invert Phase",
     "Pan, Stereo Utility, Mid/Side, Delay",
+    "Audio Recorder, Looper", "Player, Metronome", "Transport, Score Viewer, Music Remote",
 }
 NATIVE_NAMES = {"de": "Deutsch", "es": "Español", "fr": "Français", "hi": "हिन्दी", "ja": "日本語",
                 "ko": "한국어", "pt": "Português", "zh-Hans": "简体中文"}
@@ -100,8 +100,8 @@ def localize(source, language, strings):
     text = re.sub(rf'(<link rel="canonical" href=")[^"]*', rf"\g<1>{url}", text)
     text = re.sub(rf'(<meta property="og:url" content=")[^"]*', rf"\g<1>{url}", text)
     text = text.replace("<summary>English</summary>", f"<summary>{NATIVE_NAMES[language]}</summary>")
-    text = text.replace(GUIDE_URL, f"/blob/main/localization/{language}/guide/")
-    text = re.sub(r'(<(?:a|img|link) [^>]*?(?:href|src)=")(?!https?:|#|\.\./)',
+    # help/ stays as it is: each language has its own, built by build_web_guide.py
+    text = re.sub(r'(<(?:a|img|link) [^>]*?(?:href|src)=")(?!https?:|#|\.\./|help/)',
                   r"\g<1>../", text).replace('href=".././"', 'href="../"')
     text = text.replace("<footer>\n", f"<footer>\n  <p>{strings[NOTE_KEY]}</p>\n")
 

@@ -36,7 +36,7 @@
   </a>
   <nav aria-label="기본">
     <a href="#features">기능</a>
-    <a href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/README.md">도움말</a>
+    <a href="help/">도움말</a>
     <a href="https://github.com/tomderham/curve">GitHub</a>
     <details class="languages" aria-label="언어">
       <summary>한국어</summary>
@@ -60,7 +60,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1>Mac에서 재생되는 모든 소리에 플러그인을.</h1>
-      <p class="lede">Curve는 저지연 루프백을 통해 Mac의 모든 오디오에 Audio Unit 및 VST3 플러그인을 적용하는 무료 메뉴 막대 앱입니다. 드라이버를 설치할 필요가 없으며 AutoEQ 헤드폰 보정이 내장되어 있습니다.</p>
+      <p class="lede">Curve는 Audio Unit 및 VST3 플러그인을 위한 무료 메뉴 막대 앱입니다. 내장 AutoEQ로 헤드폰을 보정하고, 드라이버 설치 없이 Mac의 모든 오디오를 처리하거나, 악기, 루프, 반주 트랙으로 라이브 연주를 하세요.</p>
       <p class="actions">
         <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a>
         <a class="quiet" href="#start">작동 방식</a>
@@ -77,10 +77,10 @@
 
     <section class="use" id="headphones">
       <div class="copy">
-        <h2 class="node"><span>헤드폰 보정</span></h2>
+        <h2 class="node"><span>헤드폰 및 스피커 보정</span></h2>
         <p>AutoEQ 데이터베이스에서 헤드폰을 검색하고 결과를 선택하면 Curve가 Parametric EQ를 만들어 줍니다. AutoEQ, Squig.link 또는 REW에서 곡선을 가져올 수도 있습니다.</p>
-        <p>크로스피드를 추가해 더 자연스러운 스테레오를 만들거나, 헤드폰에서 미드필드 스튜디오 스피커를 에뮬레이션할 수 있습니다.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/eq-and-autoeq.md">헤드폰 EQ 및 AutoEQ</a>
+        <p>크로스피드로 더 자연스러운 스테레오를 만들거나, 헤드폰에서 미드필드 스튜디오 스피커를 에뮬레이션하세요. 스피커에는 REW에서 측정한 보정을 가져오세요.</p>
+        <a href="help/eq-and-autoeq.html">헤드폰 EQ 및 AutoEQ</a>
       </div>
       <figure>
         <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Sennheiser HD 650을 선택해 보정 곡선과 필터를 표시한 Curve의 AutoEQ 대화상자.">
@@ -92,9 +92,9 @@
         <h2 class="node"><span>내 플러그인을 모든 소리에</span></h2>
         <p>이미 가지고 있는 플러그인으로 음악, 영화, 통화 등 Mac에서 재생되는 모든 소리를 처리할 수 있습니다.</p>
         <p><strong>저지연을 위한 설계.</strong> Curve는 오디오 장치의 출력을 직접 탭합니다. 경로에 가상 장치가 없으며 버퍼 크기는 직접 선택합니다.</p>
-        <p>각 설정을 프리셋으로 저장한 다음 메뉴 막대, 전역 단축키 또는 MIDI 컨트롤러에서 전환하십시오.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/loopback.md">루프백 및 시스템 오디오</a>
-        <img class="menu-inline" src="../assets/presets-menu.png" width="626" height="418" loading="lazy" alt="프리셋 Monitors + Headphones correction, Piano, Rhodes, Synth and Guitar가 숫자 키와 함께 표시된 Curve 메뉴.">
+        <p>각 구성을 프리셋으로 저장한 다음 메뉴 막대 패널, 전역 단축키 또는 MIDI 컨트롤러로 전환하세요. 패널에서 플러그인을 바이패스하고 음량도 설정할 수 있습니다.</p>
+        <p>Curve는 macOS에서 선택한 출력을 따라가며, 기기마다 고유한 프리셋을 사용할 수 있습니다.</p>
+        <a href="help/loopback.html">루프백 및 시스템 오디오</a>
       </div>
       <figure>
         <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="시스템 오디오를 여러 EQ와 Headphone Crossfeed를 거쳐 별도의 출력으로 보내는 Curve 프리셋.">
@@ -104,10 +104,11 @@
 
     <section class="use wide" id="instruments">
       <div class="copy">
-        <h2 class="node"><span>악기 및 앰프 시뮬레이터</span></h2>
+        <h2 class="node"><span>연습과 라이브 연주</span></h2>
         <p>DAW를 열지 않고도 피아노, 신스, 기타 장비를 바로 쓸 수 있습니다. Curve는 악기 플러그인을 백그라운드에서 실행하고 시스템 오디오와 믹스합니다.</p>
-        <p>MIDI Learn으로 플러그인 파라미터, 바이패스, 프리셋 변경을 컨트롤러에 매핑하십시오.</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/midi-control.md">MIDI 컨트롤</a>
+        <p>루프 녹음과 오버더빙, 반주 트랙 재생, 메트로놈, 페달로 악보 넘기기를 할 수 있습니다.</p>
+        <p>플러그인 창을 고정된 레이아웃으로 잠그고, 플러그인을 다시 불러오지 않고 장면을 전환하며, MIDI Learn으로 컨트롤러에서 제어하세요.</p>
+        <a href="help/midi-control.html">MIDI 컨트롤</a>
       </div>
       <figure>
         <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="앰프 시뮬레이터 Genome과 신스 ZENOLOGY의 플러그인 창, 그리고 Curve의 VU 미터.">
@@ -126,24 +127,29 @@
       <li><h3>AutoEQ 내장</h3><p>이름으로 헤드폰 프로필을 찾거나 EQ 파일을 가져올 수 있습니다.</p></li>
       <li><h3>저지연 루프백</h3><p>오디오 장치를 직접 탭하며 버퍼 크기를 직접 조절할 수 있습니다.</p></li>
       <li><h3>드라이버 불필요</h3><p>비트 퍼펙트 루프백이 이미 가지고 있는 오디오 하드웨어에서 작동합니다.</p></li>
-      <li><h3>빠른 프리셋 전환</h3><p>메뉴 막대, 키보드 단축키 또는 MIDI 컨트롤러에서 설정을 전환할 수 있습니다.</p></li>
+      <li><h3>빠른 프리셋 전환</h3><p>메뉴 막대 패널, 키보드 단축키 또는 MIDI 컨트롤러로 구성을 바꾸세요.</p></li>
+      <li><h3>장면</h3><p>플러그인을 다시 불러오지 않고 프리셋의 변형 사이를 전환합니다.</p></li>
+      <li><h3>Mac의 출력을 따라감</h3><p>원하면 macOS에서 선택한 출력 기기로 Curve도 함께 옮겨 갑니다.</p></li>
+      <li><h3>창 레이아웃</h3><p>플러그인 창을 잠그고, 맞추고, 자를 수 있으며 레이아웃은 프리셋마다 저장됩니다.</p></li>
       <li><h3>자동 재연결</h3><p>인터페이스를 다시 연결하거나 Mac을 깨우면 오디오가 자동으로 돌아옵니다.</p></li>
-      <li><h3>9개 언어 도움말</h3><p>전체 가이드가 앱에 내장되어 있습니다.</p></li>
+      <li><h3>9개 언어 도움말</h3><p>전체 안내서는 앱과 이 웹사이트에 있습니다.</p></li>
     </ul>
   </section>
 
   <section class="builtin">
     <div class="copy">
-      <h2>유틸리티 플러그인 포함</h2>
+      <h2>기본 제공 플러그인</h2>
       <p>Curve에는 자체 플러그인이 포함되어 있어 다른 플러그인 없이도 시작할 수 있습니다.</p>
       <dl>
         <dt>헤드폰</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
         <dt>레벨</dt><dd>Gain, Clipper, Invert Phase</dd>
         <dt>미터링</dt><dd>레벨, VU, LUFS 라우드니스, 스펙트럼</dd>
         <dt>라우팅</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>녹음</dt><dd>Audio Recorder, WAV로 저장</dd>
+        <dt>녹음</dt><dd>Audio Recorder, Looper</dd>
+        <dt>연습</dt><dd>Player, Metronome</dd>
+        <dt>도구</dt><dd>Transport, Score Viewer, Music Remote</dd>
       </dl>
-      <a href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/curve-plugins.md">Curve의 모든 플러그인</a>
+      <a href="help/curve-plugins.html">Curve의 모든 플러그인</a>
     </div>
     <figure>
       <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Parametric EQ, Headphone Crossfeed, Headphone Speaker Emulation, Gain, Clipper, Invert Phase, Meter, Pan, Stereo Utility, Mid/Side Encoder 및 Decoder, Delay, Audio Recorder가 표시된 Curve의 플러그인 메뉴.">
@@ -166,11 +172,11 @@
       <li><strong>설치합니다.</strong> Curve를 다운로드하여 응용 프로그램 폴더에 복사합니다. 서명 및 공증을 마쳤으며 메뉴 막대에 <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Curve 메뉴 막대 아이콘">로 표시됩니다.</li>
       <li><strong>출력을 선택합니다.</strong> Audio Settings에서 헤드폰, 스피커 또는 인터페이스를 선택합니다.</li>
       <li><strong>체인을 만듭니다.</strong> 편집기에 플러그인을 추가하고 Interface Loopback에서 Audio Output까지 연결합니다.</li>
-      <li><strong>프리셋을 저장합니다.</strong> 메뉴에 표시되어 바로 전환할 수 있습니다.</li>
+      <li><strong>프리셋 저장.</strong> 메뉴 막대 패널에 표시되며 바로 전환할 수 있습니다.</li>
     </ol>
     <p class="actions">
       <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a>
-      <a class="quiet" href="https://github.com/tomderham/curve/blob/main/localization/ko/guide/getting-started.md">전체 가이드 읽기</a>
+      <a class="quiet" href="help/getting-started.html">전체 가이드 읽기</a>
     </p>
     <p class="fine">macOS Sonoma 14.2 이상이 필요합니다. Curve가 시스템 오디오를 처음 캡처할 때 macOS에서 권한을 요청합니다.</p>
   </section>

@@ -36,7 +36,7 @@
   </a>
   <nav aria-label="मुख्य">
     <a href="#features">सुविधाएँ</a>
-    <a href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/README.md">सहायता</a>
+    <a href="help/">सहायता</a>
     <a href="https://github.com/tomderham/curve">GitHub</a>
     <details class="languages" aria-label="भाषा">
       <summary>हिन्दी</summary>
@@ -60,7 +60,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1>आपका Mac जो कुछ भी बजाता है, उस सब पर प्लग-इन चलाएँ।</h1>
-      <p class="lede">Curve एक मुफ़्त मेनू बार ऐप है जो आपके Mac के सारे ऑडियो पर Audio Unit और VST3 प्लग-इन चलाता है, कम लेटेंसी वाले लूपबैक के ज़रिए और बिना कोई ड्राइवर इंस्टॉल किए। AutoEQ हेडफ़ोन करेक्शन इसमें पहले से शामिल है।</p>
+      <p class="lede">Curve Audio Unit और VST3 प्लग-इन के लिए एक मुफ़्त मेनू बार ऐप है। बिल्ट-इन AutoEQ से अपने हेडफ़ोन को करेक्ट करें, बिना कोई ड्राइवर इंस्टॉल किए अपने Mac के पूरे ऑडियो को प्रोसेस करें, या इंस्ट्रूमेंट, लूप और बैकिंग ट्रैक के साथ लाइव बजाएँ।</p>
       <p class="actions">
         <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac के लिए डाउनलोड करें</a>
         <a class="quiet" href="#start">यह कैसे काम करता है</a>
@@ -77,10 +77,10 @@
 
     <section class="use" id="headphones">
       <div class="copy">
-        <h2 class="node"><span>हेडफ़ोन करेक्शन</span></h2>
+        <h2 class="node"><span>हेडफ़ोन और स्पीकर करेक्शन</span></h2>
         <p>AutoEQ डेटाबेस में अपने हेडफ़ोन खोजें, कोई परिणाम चुनें, और Curve आपके लिए Parametric EQ बना देता है। आप AutoEQ, Squig.link या REW से कर्व भी इंपोर्ट कर सकते हैं।</p>
-        <p>ज़्यादा स्वाभाविक स्टीरियो के लिए क्रॉसफ़ीड जोड़ें, या हेडफ़ोन पर मिड-फ़ील्ड स्टूडियो स्पीकर का अनुकरण करें।</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/eq-and-autoeq.md">हेडफ़ोन EQ और AutoEQ</a>
+        <p>अधिक स्वाभाविक स्टीरियो के लिए क्रॉसफ़ीड जोड़ें, या हेडफ़ोन पर मिड-फ़ील्ड स्टूडियो स्पीकर का अनुकरण करें। स्पीकर के लिए REW में मापा गया करेक्शन इम्पोर्ट करें।</p>
+        <a href="help/eq-and-autoeq.html">हेडफ़ोन EQ और AutoEQ</a>
       </div>
       <figure>
         <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Curve का AutoEQ डायलॉग, जिसमें Sennheiser HD 650 चुना गया है और उसका करेक्शन कर्व और फ़िल्टर दिख रहे हैं।">
@@ -92,9 +92,9 @@
         <h2 class="node"><span>आपके प्लग-इन, हर चीज़ पर</span></h2>
         <p>जो प्लग-इन आपके पास पहले से हैं, वे संगीत, फ़िल्मों, कॉल और आपके Mac पर बजने वाली हर चीज़ को प्रोसेस कर सकते हैं।</p>
         <p><strong>कम लेटेंसी के लिए बना।</strong> Curve आपके ऑडियो डिवाइस के आउटपुट से सीधे ऑडियो लेता है, रास्ते में कोई वर्चुअल डिवाइस नहीं होता, और बफ़र साइज़ आप चुनते हैं।</p>
-        <p>हर सेटअप को प्रीसेट के रूप में सेव करें, फिर मेनू बार, ग्लोबल शॉर्टकट या MIDI कंट्रोलर से स्विच करें।</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/loopback.md">लूपबैक और सिस्टम ऑडियो</a>
-        <img class="menu-inline" src="../assets/presets-menu.png" width="626" height="418" loading="lazy" alt="Curve का मेनू, जिसमें प्रीसेट Monitors + Headphones correction, Piano, Rhodes और Synth and Guitar सूचीबद्ध हैं, हर एक के साथ एक नंबर की।">
+        <p>हर सेटअप को प्रीसेट के रूप में सेव करें, फिर मेनू बार पैनल, ग्लोबल शॉर्टकट या MIDI कंट्रोलर से स्विच करें। पैनल से प्लग-इन बायपास करें और वॉल्यूम भी सेट करें।</p>
+        <p>Curve macOS में चुने गए आउटपुट के साथ बदल सकता है, और हर डिवाइस का अपना प्रीसेट हो सकता है।</p>
+        <a href="help/loopback.html">लूपबैक और सिस्टम ऑडियो</a>
       </div>
       <figure>
         <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="Curve का एक प्रीसेट, जो सिस्टम ऑडियो को कई EQ और Headphone Crossfeed से होकर अलग-अलग आउटपुट पर भेजता है।">
@@ -104,10 +104,11 @@
 
     <section class="use wide" id="instruments">
       <div class="copy">
-        <h2 class="node"><span>इंस्ट्रूमेंट और एम्प सिम</span></h2>
+        <h2 class="node"><span>अभ्यास करें और लाइव बजाएँ</span></h2>
         <p>DAW खोले बिना पियानो, सिंथ या गिटार रिग तैयार रखें। Curve इंस्ट्रूमेंट प्लग-इन को बैकग्राउंड में चलाता है और उन्हें आपके सिस्टम ऑडियो के साथ मिलाता है।</p>
-        <p>MIDI Learn से प्लग-इन पैरामीटर, बायपास और प्रीसेट बदलाव को अपने कंट्रोलर पर मैप करें।</p>
-        <a href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/midi-control.md">MIDI कंट्रोल</a>
+        <p>लूप और ओवरडब करें, बैकिंग ट्रैक चलाएँ, मेट्रोनोम बजाएँ और पेडल से स्कोर के पन्ने पलटें।</p>
+        <p>प्लग-इन विंडो को एक स्थिर लेआउट में लॉक करें, प्लग-इन दोबारा लोड किए बिना सीन बदलें, और MIDI Learn से उन्हें अपने कंट्रोलर से नियंत्रित करें।</p>
+        <a href="help/midi-control.html">MIDI कंट्रोल</a>
       </div>
       <figure>
         <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="Genome एम्प सिम और ZENOLOGY सिंथ प्लग-इन की विंडो, साथ में Curve का VU मीटर।">
@@ -126,24 +127,29 @@
       <li><h3>AutoEQ बिल्ट-इन</h3><p>नाम से हेडफ़ोन प्रोफ़ाइल खोजें, या EQ फ़ाइल इंपोर्ट करें।</p></li>
       <li><h3>कम लेटेंसी वाला लूपबैक</h3><p>आपके ऑडियो डिवाइस से सीधा टैप, और बफ़र साइज़ आपके नियंत्रण में।</p></li>
       <li><h3>कोई ड्राइवर नहीं</h3><p>बिट-परफ़ेक्ट लूपबैक आपके मौजूदा ऑडियो हार्डवेयर के साथ काम करता है।</p></li>
-      <li><h3>तेज़ प्रीसेट स्विचिंग</h3><p>मेनू बार, कीबोर्ड शॉर्टकट या MIDI कंट्रोलर से सेटअप बदलें।</p></li>
+      <li><h3>तेज़ प्रीसेट स्विचिंग</h3><p>मेनू बार पैनल, कीबोर्ड शॉर्टकट या MIDI कंट्रोलर से सेटअप बदलें।</p></li>
+      <li><h3>सीन</h3><p>प्लग-इन दोबारा लोड किए बिना प्रीसेट के अलग-अलग रूपों के बीच स्विच करें।</p></li>
+      <li><h3>Mac के आउटपुट के साथ चलता है</h3><p>चाहें तो Curve macOS में चुने गए आउटपुट डिवाइस पर अपने-आप चला जाता है।</p></li>
+      <li><h3>विंडो लेआउट</h3><p>प्लग-इन विंडो लॉक करें, स्नैप करें और क्रॉप करें, और लेआउट हर प्रीसेट के साथ सेव करें।</p></li>
       <li><h3>अपने आप फिर से कनेक्ट</h3><p>जब आप अपना इंटरफ़ेस फिर से जोड़ते हैं या Mac को जगाते हैं, तो ऑडियो अपने आप लौट आता है।</p></li>
-      <li><h3>नौ भाषाओं में सहायता</h3><p>पूरी गाइड ऐप में ही शामिल है।</p></li>
+      <li><h3>नौ भाषाओं में सहायता</h3><p>पूरी गाइड ऐप में और इस वेबसाइट पर है।</p></li>
     </ul>
   </section>
 
   <section class="builtin">
     <div class="copy">
-      <h2>यूटिलिटी प्लग-इन शामिल</h2>
+      <h2>प्लग-इन शामिल</h2>
       <p>Curve के साथ उसके अपने प्लग-इन आते हैं, इसलिए आप बिना किसी और प्लग-इन के शुरू कर सकते हैं।</p>
       <dl>
         <dt>हेडफ़ोन</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
         <dt>लेवल</dt><dd>Gain, Clipper, Invert Phase</dd>
         <dt>मीटरिंग</dt><dd>लेवल, VU, LUFS में लाउडनेस, स्पेक्ट्रम</dd>
         <dt>रूटिंग</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>रिकॉर्डिंग</dt><dd>Audio Recorder, WAV में</dd>
+        <dt>रिकॉर्डिंग</dt><dd>Audio Recorder, Looper</dd>
+        <dt>अभ्यास</dt><dd>Player, Metronome</dd>
+        <dt>टूल</dt><dd>Transport, Score Viewer, Music Remote</dd>
       </dl>
-      <a href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/curve-plugins.md">Curve के सभी प्लग-इन</a>
+      <a href="help/curve-plugins.html">Curve के सभी प्लग-इन</a>
     </div>
     <figure>
       <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Curve का प्लग-इन मेनू, जिसमें Parametric EQ, Headphone Crossfeed, Headphone Speaker Emulation, Gain, Clipper, Invert Phase, Meter, Pan, Stereo Utility, Mid/Side Encoder और Decoder, Delay और Audio Recorder सूचीबद्ध हैं।">
@@ -166,11 +172,11 @@
       <li><strong>इंस्टॉल करें।</strong> Curve डाउनलोड करें और उसे अपने Applications फ़ोल्डर में कॉपी करें। यह साइन और नोटराइज़ किया हुआ है, और आपके मेनू बार में <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Curve का मेनू बार आइकन"> के रूप में रहता है।</li>
       <li><strong>अपना आउटपुट चुनें।</strong> Audio Settings में अपने हेडफ़ोन, स्पीकर या इंटरफ़ेस चुनें।</li>
       <li><strong>चेन बनाएँ।</strong> एडिटर में प्लग-इन जोड़ें और उन्हें Interface Loopback से Audio Output तक कनेक्ट करें।</li>
-      <li><strong>प्रीसेट सेव करें।</strong> यह मेनू में दिखता है, स्विच करने के लिए तैयार।</li>
+      <li><strong>प्रीसेट सेव करें।</strong> यह मेनू बार पैनल में दिखता है, स्विच करने के लिए तैयार।</li>
     </ol>
     <p class="actions">
       <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac के लिए डाउनलोड करें</a>
-      <a class="quiet" href="https://github.com/tomderham/curve/blob/main/localization/hi/guide/getting-started.md">पूरी गाइड पढ़ें</a>
+      <a class="quiet" href="help/getting-started.html">पूरी गाइड पढ़ें</a>
     </p>
     <p class="fine">macOS Sonoma 14.2 या बाद का संस्करण आवश्यक है। जब Curve पहली बार सिस्टम ऑडियो कैप्चर करता है, तो macOS अनुमति माँगता है।</p>
   </section>
