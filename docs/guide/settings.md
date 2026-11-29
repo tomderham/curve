@@ -9,7 +9,7 @@ The Settings menu is the gear at the top right of the [menu bar panel](menu-bar-
 | Preferences... | Opens the Preferences window, below. |
 | Lock Plug-in Windows for This Preset | In the panel's menu. Locks the preset's plug-in windows in place. See [Plug-in windows](editor.md). |
 | Curve Help | Opens this guide. |
-| About Curve | Shows version and licence details. |
+| About Curve | Shows version and license details. |
 | Quit Curve | Quits Curve and stops its audio processing. |
 
 ## Preferences

@@ -54,7 +54,7 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 
 ## Stereo
 
-- **Pan:** places a mono input in the stereo output, with a pan law of 0, -3, -4.5 or -6 dB at centre. With a stereo input, set using Configure Audio I/O, it acts as a balance control.
+- **Pan:** places a mono input in the stereo output, with a pan law of 0, -3, -4.5 or -6 dB at center. With a stereo input, set using Configure Audio I/O, it acts as a balance control.
 - **Stereo Utility:** swap left and right, mono sum, left or right only, and stereo width from 0 to 200%. Stereo.
 - **Mid/Side Encoder:** converts left and right to Mid on the first pin and Side on the second. Stereo.
 - **Mid/Side Decoder:** converts Mid and Side back to left and right. Put an encoder and decoder around separate processing of the two pins. The round trip is bit-exact. Stereo.

@@ -35,7 +35,7 @@ public:
         panSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         panSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         panSlider.setDoubleClickReturnValue (true, 0.0);
-        panSlider.setTooltip (panNode.hasMonoInput() ? "Pan position (double-click to centre)" : "Balance (double-click to centre)");
+        panSlider.setTooltip (panNode.hasMonoInput() ? "Pan position (double-click to center)" : "Balance (double-click to center)");
         addAndMakeVisible (panSlider);
 
         lawLabel.setText ("Pan Law", juce::dontSendNotification);
@@ -49,7 +49,7 @@ public:
         lawBox.addItem ("-6 dB", 1 + (int) PanNode::PanLaw::minus6Db);
         lawBox.setSelectedId (1 + (int) panNode.getPanLaw(), juce::dontSendNotification);
         lawBox.setEnabled (panNode.hasMonoInput());
-        lawBox.setTooltip ("The level of a mono input panned to the centre");
+        lawBox.setTooltip ("The level of a mono input panned to the center");
         lawBox.addListener (this);
         addAndMakeVisible (lawBox);
     }
@@ -214,7 +214,7 @@ void PanNode::updateTargetGains()
 {
     const float p = getPan();
 
-    // Balance: full level at centre, opposite side fades out
+    // Balance: full level at center, opposite side fades out
     float gainL = juce::jmin (1.0f, 1.0f - p);
     float gainR = juce::jmin (1.0f, 1.0f + p);
 

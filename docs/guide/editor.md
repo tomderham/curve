@@ -11,7 +11,7 @@ Right-click the editor background, then select from:
 - **Audio I/O:** audio input, audio output and Interface Loopback (In) nodes.
 - **MIDI I/O:** MIDI input and output nodes.
 - **Curve Plugins:** [Curve's built-in plug-ins](curve-plugins.md).
-- **Your scanned plug-ins:** listed below those menus, organised by manufacturer.
+- **Your scanned plug-ins:** listed below those menus, organized by manufacturer.
 
 You can also drag a plug-in file, or an [EQ file](eq-and-autoeq.md), onto the editor window.
 
@@ -21,7 +21,7 @@ Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so t
 
 ## Connect nodes
 
-Drag from a pin on one node to a pin on another. Audio pins are grey and MIDI pins are amber. You can connect one output to several inputs and build any chain you like.
+Drag from a pin on one node to a pin on another. Audio pins are gray and MIDI pins are amber. You can connect one output to several inputs and build any chain you like.
 
 Consecutive channels running between the same two nodes, such as a stereo pair, are drawn as one thicker line that forks out to each pin. The channels stay separate, nothing is mixed down. Drag the line to reconnect one channel at a time.
 
@@ -74,7 +74,7 @@ A preset's plug-in windows come to the front together when it loads or switches 
 - **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
 - **Line them up:** drop a window within a few points of lining up and it snaps into line: flush against the window beside, above or below it, in line with its edges, or against the display's edges or just below the menu bar. Resize a window and the edges you dragged snap into line the same way, if the plug-in can be that size. Windows line up by their contents, not their title bars, so a layout is flush once it's locked and the title bars are hidden. You can tuck a window's title bar under the window above it.
 - **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
-- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, or out to show more of it. While you crop, the editor has a coloured border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. To change the crop later, select Change Plug-in Window Crop. To undo it, select Remove Plug-in Window Crop. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
+- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, or out to show more of it. While you crop, the editor has a colored border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. To change the crop later, select Change Plug-in Window Crop. To undo it, select Remove Plug-in Window Crop. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
 - **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved or resized from their edges, though a plug-in can still resize itself, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them. Windows you've moved to another Space stay there when you lock them, and their backdrop appears when you go to that Space.
 
 In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
@@ -110,8 +110,8 @@ Right-click a node for these options:
 Right-click a plug-in's node and select Configure Audio I/O. A plug-in's pins come in buses, such as a main stereo input and a sidechain input. Select a bus by its number, then use:
 
 - **Channel Layout:** sets how many channels the bus has. Layouts with more than two channels are grouped by channel count. A surround or ambisonic plug-in can treat two layouts with the same number of channels differently, so choose the one that matches your audio.
-- **Enabled:** turns the bus off, which removes its pins. It's greyed out if the plug-in can't run without the bus.
-- **Shown:** hides the bus's pins from the graph, but the bus keeps running. Use it to tidy away a bus you don't use that can't be turned off. Hiding a bus removes its connections, and a hidden input receives silence. Shown is greyed out while the bus is off.
+- **Enabled:** turns the bus off, which removes its pins. It's grayed out if the plug-in can't run without the bus.
+- **Shown:** hides the bus's pins from the graph, but the bus keeps running. Use it to tidy away a bus you don't use that can't be turned off. Hiding a bus removes its connections, and a hidden input receives silence. Shown is grayed out while the bus is off.
 
 A plug-in with several outputs, such as a multi-output instrument, starts with only its main output on, as in most DAWs. Turn the others on here. If a plug-in can't turn them off, they're hidden instead. Inputs, such as a sidechain, all start on.
 

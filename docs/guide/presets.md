@@ -33,7 +33,7 @@ Unless the graph has only those nodes, Curve asks first, because settings change
 
 If several presets have parts in common, you can make them scenes. For example, scenes can share the same speaker correction but use different instruments or signal paths, or use the same instruments with different speaker correction. Scenes share their plug-ins and connections, so you only make a change once to update them all. Each scene stays in Curve's menu like any other preset, and you switch to it the same way.
 
-Scenes that share with each other are marked in the same colour in the menu bar panel, Curve's menu and the Save Preset window.
+Scenes that share with each other are marked in the same color in the menu bar panel, Curve's menu and the Save Preset window.
 
 Switching to another scene is quick: Curve doesn't load its plug-ins again, but sets each one as the scene has it, including any shared setting you've changed since loading, so you get the scene as saved. If you've added or removed nodes or connections since saving, or a plug-in is missing, the scene loads in full instead.
 

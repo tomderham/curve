@@ -4,7 +4,7 @@ Select Settings > Audio Settings... to choose your audio and MIDI devices.
 
 ## Choose interfaces and channels
 
-Select an output interface, and an input interface if your preset uses one. Then enable the channels you want. They appear as grey pins on the Audio Input and Audio Output nodes.
+Select an output interface, and an input interface if your preset uses one. Then enable the channels you want. They appear as gray pins on the Audio Input and Audio Output nodes.
 
 If you're using Curve's [Interface Loopback (In) node](loopback.md), you don't need an input interface.
 
@@ -14,7 +14,7 @@ A preset's connections to channels the interface doesn't have, or that you've tu
 
 ## Follow macOS's output
 
-Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is greyed out while this is on.
+Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is grayed out while this is on.
 
 Your preset's connections to outputs the new interface doesn't have are kept, but they're silent until you switch back to an interface that has them. Correction made for one interface, such as EQ for particular headphones, is applied to whatever macOS switches to.
 
@@ -22,7 +22,7 @@ While it's on, select **Default Presets for each output interface...** to choose
 
 ## Keep macOS on Curve's interface
 
-**Force macOS system output to this interface** is on by default. It keeps macOS's system output set to Curve's output interface, so that the [Interface Loopback (In) node](loopback.md) receives all system audio. Turn it off if you want to choose the system output yourself. It's greyed out while Use output interface selected in macOS is on, because macOS's output is then always Curve's.
+**Force macOS system output to this interface** is on by default. It keeps macOS's system output set to Curve's output interface, so that the [Interface Loopback (In) node](loopback.md) receives all system audio. Turn it off if you want to choose the system output yourself. It's grayed out while Use output interface selected in macOS is on, because macOS's output is then always Curve's.
 
 ## Sample rate and buffer size
 

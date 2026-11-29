@@ -12,7 +12,7 @@ Click the gear for the Settings menu: Audio Settings..., Plug-in Manager, Prefer
 
 ## Presets
 
-Your presets are listed in alphabetical order, with each group of [scenes](presets.md) together on one card, marked with its colour down the edge. The current preset has a check mark. Click a preset to switch to it.
+Your presets are listed in alphabetical order, with each group of [scenes](presets.md) together on one card, marked with its color down the edge. The current preset has a check mark. Click a preset to switch to it.
 
 The key beside each preset selects it while the panel is open. Right-click a preset and select Key to give it a key of its own. See [Switch presets from the keyboard](keyboard-shortcuts.md).
 
@@ -53,7 +53,7 @@ The slider sets the output interface's own volume, as macOS's volume menu does. 
 
 While Curve has a Dock icon, these are also in the icon's menu: right-click it.
 
-## Customise the panel
+## Customize the panel
 
 Select Settings > Preferences..., then the Menu Bar tab:
 

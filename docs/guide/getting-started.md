@@ -33,9 +33,9 @@ More..., beside it, has the other options, such as scanning a single format or c
 
 A preset is a chain of connected nodes in the editor. If the editor isn't open, click Show Editor at the bottom of the menu bar panel.
 
-1. You'll see the Audio Input, Interface Loopback (In) and Audio Output nodes, with grey pins for the channels you enabled.
+1. You'll see the Audio Input, Interface Loopback (In) and Audio Output nodes, with gray pins for the channels you enabled.
 2. Right-click the editor background and select a plug-in. Its node appears with inputs at the top and outputs at the bottom.
-3. Drag from a grey pin on the input node to an input pin on the plug-in.
+3. Drag from a gray pin on the input node to an input pin on the plug-in.
 4. Drag from the plug-in's output pins to the Audio Output node.
 5. Double-click the plug-in node to open its window and adjust it.
 6. Select Save As Preset... from Curve's menu and give the preset a name.

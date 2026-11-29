@@ -19,8 +19,8 @@ Use one method for each knob or button. A control mapped with Curve's MIDI Learn
 
 1. Right-click the editor background and add your instrument plug-in.
 2. Right-click the editor background and select MIDI I/O > MIDI Input.
-3. Drag from the amber pin on the MIDI Input node to the amber pin at the top of the instrument. MIDI pins and connections are amber, and audio pins and connections are grey.
-4. Drag from the instrument's grey output pins to the Audio Output node.
+3. Drag from the amber pin on the MIDI Input node to the amber pin at the top of the instrument. MIDI pins and connections are amber, and audio pins and connections are gray.
+4. Drag from the instrument's gray output pins to the Audio Output node.
 5. Select Save As Preset... to keep the setup.
 
 Effect plug-ins that respond to MIDI connect the same way. To send MIDI from a plug-in to an external device, enable the device as the MIDI output in Audio Settings, then connect the plug-in's amber output pin to a MIDI Output node.
