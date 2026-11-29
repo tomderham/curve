@@ -4,62 +4,54 @@
 
 [Website](https://tomderham.github.io/curve/) · [Download](https://github.com/tomderham/curve/releases/latest) · [Help](https://tomderham.github.io/curve/help/)
 
-Curve is a free, lightweight, background audio plugin host for macOS (Sonoma 14.2 and above), running natively on both Apple Silicon and Intel-based Macs.
-It runs in the macOS system menu bar and provides a stable way to run a chain of audio plugins (effects and/or instruments) with a focus on a fast, preset-based workflow and audio device resilience.
+Curve is a free, open-source menu bar app that runs Audio Unit and VST3 plug-ins on everything your Mac plays, with no drivers to install. macOS 14.2 (Sonoma) or later, on Apple silicon or Intel.
 
-A primary use case for this app is to host equalizer (EQ) plugins for real-time headphone and/or speaker calibration, allowing you to apply system-wide audio correction without needing hardware-based solutions or additional loopback drivers. Other use cases include always-active host for instrument plugins, which might be MIDI enabled. See the examples below.
+<img src="site/assets/hero.png" width="900" alt="Curve's menu bar panel with presets and plug-in switches, beside the editor showing a chain from Interface Loopback, through crossfeed and EQ, to Audio Output.">
 
-## Curve Help
+## Headphone and speaker correction
 
-[Curve Help](https://tomderham.github.io/curve/help/) explains how to use everything in Curve, from your first preset to loopback, AutoEQ and MIDI control. It's also in the app: select Settings -> 'Curve Help'.
+Search the AutoEQ database for your headphones and Curve builds the EQ for you, or import a curve from AutoEQ, Squig.link or REW. Add crossfeed, or emulate studio speakers on headphones.
+
+<img src="site/assets/headphones.png" width="900" alt="The AutoEQ search with Sennheiser HD 650 selected, beside the Parametric EQ made from it.">
+
+## Your plug-ins on everything
+
+Process music, films and calls through the plug-ins you already own. Curve taps your audio device's output directly, with no virtual device in the path, and can send separately corrected audio to each set of outputs.
+
+<img src="site/assets/everything.png" width="900" alt="A preset sending system audio through several EQs to separate outputs, beside the loudness meter.">
+
+## Practice and play live
+
+Keep a piano, synth or guitar rig ready without opening a DAW. Loop, play backing tracks, click a metronome and read your score, then lock the windows into a layout and switch scenes without reloading plug-ins.
+
+<img src="site/assets/stage-piano.jpg" width="900" alt="A locked window layout with a piano, the Looper, Transport, Metronome and a chord chart.">
 
 ## Features
 
-- Supported external plugin formats: Audio Units (AU) and VST3.
-- Universal 2 Binary, natively supporting both Apple Silicon and Intel based macOS Macs.
-- Stable plugin hosting based on JUCE 8.0.16, with backported fixes.
-- Discrete menu bar app with quick preset change control; create, load and save presets comprising an arbitrary chain of plugins.
-- Menu bar panel to switch presets, bypass and open plugins, and set Mono, Dim, Mute and the output volume, without opening the editor.
-- Fast preset switching from the menu bar panel, a global keyboard shortcut and number keys, or a MIDI controller, and scenes that switch between variations of a preset without reloading its plugins.
-- Plugin window layouts saved with each preset: lock them in place with their title bars hidden, snap them into line, crop a plugin's window to the part you need, and keep any window on top.
-- Automatic handling of preferred audio interfaces, recovery after audio interface disconnect/reconnect and device sleep, etc.
-- Full control over audio device settings, including channel selection on input and output interfaces, sample rate, and buffer latency.
-- Native bit-perfect loopback support (without additional drivers); also an (optional) feature to force system audio output to the loopback.
-- Headphone EQ from the AutoEQ database, or imported from AutoEQ, Squig.link and REW files.
-- Native (internal) plugins for headphone crosstalk and studio monitor emulation when using headphones.
-- Native (internal) utility plugins for gain, safety clipping, phase inversion, panning, stereo/mid-side processing, sample-accurate delay and metering (levels, VU, loudness and spectrum).
-- Native (internal) plugins to record to WAV, AIFF or FLAC with pre-roll, loop and overdub, play audio files from a playlist, and click a metronome, with a preset tempo, time signature and transport for host-synced plugins.
-- Tools for a stage layout: a Transport window, a Score Viewer that turns pages from MIDI or a page-turner pedal, and a Music Remote that controls the Music app or Spotify.
-- MIDI Learn: control plugin parameters, node bypass and preset switching from a MIDI controller.
-- Optional release of the audio interface when idle, which allows AirPods automatic switching.
-- Optional control of Curve's output volume, or only the system audio from the Interface Loopback (In) node, from the keyboard's volume keys, for interfaces without a volume control of their own, with an on-screen volume overlay.
-- Dock icon while a window is open (or always, or never), open at login and automatic update checks.
-
+- Audio Units and VST3 effects and instruments, in chains with any routing.
+- Bit-perfect, low-latency system audio loopback without drivers, with full control of device, channels, sample rate and buffer size.
+- Menu bar panel for presets, plug-in bypass, Mono, Dim, Mute and volume.
+- Presets and scenes, switched from the panel, keyboard or MIDI, with MIDI Learn for plug-in controls.
+- Plug-in window layouts saved with each preset: lock, snap, crop and keep on top.
+- Built-in plug-ins for EQ, crossfeed, metering, routing, recording, looping and playback, plus Transport, Score Viewer and Music Remote.
+- Follows your Mac's output device if you like, and recovers by itself after sleep or reconnecting an interface.
+- Stable hosting based on JUCE 8.0.16 with backported fixes. Help in nine languages.
 
 ## Quick start
 
-Download the pre-built `Curve.app` from the latest [GitHub Release](https://github.com/tomderham/curve/releases), copy it to your Applications folder and open it. Curve needs macOS Sonoma 14.2 or later.
+1. Download Curve from the [latest release](https://github.com/tomderham/curve/releases/latest), copy it to your Applications folder and open it. It lives in your menu bar:
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-icon-white.png">
+     <img src="docs/images/menu-bar-icon-black.png" width="22" height="22" alt="Curve's menu bar icon, a disc with a curve cut out of it">
+   </picture>
+2. If you use third-party plug-ins, select Settings > Plug-in Manager and click Scan for New Plug-ins.
+3. Select Settings > Audio Settings... and choose your interfaces, channels, sample rate and buffer size.
+4. In the editor, right-click the background to add plug-ins, then drag between the gray pins to connect them.
+5. Select Save As Preset... from Curve's menu. Your presets then appear in the menu bar panel, ready to switch between.
 
-Curve's icon is added to the macOS menu bar as shown below. The editor window opens on first use, but after that Curve starts with no windows open, and has a Dock icon only while a window is open. Click the menu bar icon to open the menu bar panel, or, when the editor is open, use the burger icon at the top left of its window for Curve's menu.
-</br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-icon-white.png">
-  <img src="docs/images/menu-bar-icon-black.png" width="22" height="22" alt="Curve's menu bar icon, a disc with a curve cut out of it">
-</picture>
+The editor opens on first use. Click the menu bar icon for the panel, or the menu icon at the top left of the editor for Curve's menu.
 
-1. If you use third-party plugins, select Settings -> 'Plug-in Manager', click Options... and scan for AU and VST3 plugins.
-2. Select Settings -> 'Audio Settings' and choose your interfaces, channels, sample rate and buffer size.
-3. In the editor, right-click the background to add plugins, then drag between the gray pins to connect them.
-4. Select 'Save As Preset...' from Curve's menu. Your presets then appear in the menu bar panel, ready to switch between.
-
-The [Getting started](https://tomderham.github.io/curve/help/getting-started.html) page has the full walkthrough.
-
-<img width="282" height="338" alt="MainMenu" src="https://github.com/user-attachments/assets/899a10a6-071f-45e0-ab74-0988ea2d8695" />
-<img width="282" height="338" alt="AudioSettings" src="https://github.com/user-attachments/assets/09f7eace-a963-40a3-9709-a286135bab95" />
-<br>
-<img width="740" height="610" alt="Preset 1" src="docs/images/preset-1.png" />
-<img width="740" height="610" alt="Preset 2" src="docs/images/preset-2.png" />
-<img width="740" height="610" alt="Preset 3" src="docs/images/preset-3.png" />
+[Curve Help](https://tomderham.github.io/curve/help/) covers everything, starting with [Getting started](https://tomderham.github.io/curve/help/getting-started.html). It's also in the app, under Settings > Curve Help.
 
 
 # Building from source code on macOS

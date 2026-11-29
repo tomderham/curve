@@ -24,7 +24,7 @@
 <meta property="og:title" content="Curve: Mac에서 재생되는 모든 소리에 플러그인을">
 <meta property="og:description" content="무료, 오픈 소스, 드라이버 불필요. AutoEQ 헤드폰 보정 내장.">
 <meta property="og:url" content="https://tomderham.github.io/curve/ko/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/instruments.jpg">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -68,14 +68,14 @@
       <p class="fine">완전 무료 오픈 소스. macOS 14.2 이상, Apple silicon 또는 Intel 지원.</p>
     </div>
     <figure class="hero-shot">
-      <img src="../assets/headphone-eq.png" width="960" height="1090" alt="Interface Loopback에서 Headphone Crossfeed와 AUNBandEQ를 거쳐 Audio Output으로 이어지는 체인을 보여 주는 Curve 편집기.">
-      <figcaption>시스템 오디오를 크로스피드와 EQ를 거쳐 헤드폰으로.</figcaption>
+      <img src="../assets/hero.png" width="2240" height="1246" alt="프리셋, 장면, 플러그인 스위치, 출력 컨트롤이 있는 Curve의 메뉴 막대 패널과, Interface Loopback에서 Headphone Crossfeed와 AUNBandEQ를 거쳐 Audio Output으로 이어지는 체인을 보여 주는 편집기.">
+      <figcaption>프리셋은 메뉴 막대에, 그 안의 체인은 편집기에.</figcaption>
     </figure>
   </section>
 
   <div class="signal">
 
-    <section class="use" id="headphones">
+    <section class="use wide" id="headphones">
       <div class="copy">
         <h2 class="node"><span>헤드폰 및 스피커 보정</span></h2>
         <p>AutoEQ 데이터베이스에서 헤드폰을 검색하고 결과를 선택하면 Curve가 Parametric EQ를 만들어 줍니다. AutoEQ, Squig.link 또는 REW에서 곡선을 가져올 수도 있습니다.</p>
@@ -83,11 +83,12 @@
         <a href="help/eq-and-autoeq.html">헤드폰 EQ 및 AutoEQ</a>
       </div>
       <figure>
-        <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Sennheiser HD 650을 선택해 보정 곡선과 필터를 표시한 Curve의 AutoEQ 대화상자.">
+        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Sennheiser HD 650을 선택한 Curve의 AutoEQ 검색 창과, 이를 바탕으로 만든 10밴드 Parametric EQ.">
+        <figcaption>헤드폰을 고르면 Curve가 EQ를 만들어 줍니다.</figcaption>
       </figure>
     </section>
 
-    <section class="use" id="plug-ins">
+    <section class="use wide" id="plug-ins">
       <div class="copy">
         <h2 class="node"><span>내 플러그인을 모든 소리에</span></h2>
         <p>이미 가지고 있는 플러그인으로 음악, 영화, 통화 등 Mac에서 재생되는 모든 소리를 처리할 수 있습니다.</p>
@@ -97,12 +98,13 @@
         <a href="help/loopback.html">루프백 및 시스템 오디오</a>
       </div>
       <figure>
-        <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="시스템 오디오를 여러 EQ와 Headphone Crossfeed를 거쳐 별도의 출력으로 보내는 Curve 프리셋.">
+        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="시스템 오디오를 여러 EQ와 Headphone Crossfeed를 거쳐 별도의 출력으로 보내는 Curve 프리셋과, 라우드니스를 표시하는 Meter.">
         <figcaption>프리셋 하나로 출력별 보정을 따로 적용합니다.</figcaption>
       </figure>
     </section>
 
     <section class="use wide" id="instruments">
+      <div class="use-row">
       <div class="copy">
         <h2 class="node"><span>연습과 라이브 연주</span></h2>
         <p>DAW를 열지 않고도 피아노, 신스, 기타 장비를 바로 쓸 수 있습니다. Curve는 악기 플러그인을 백그라운드에서 실행하고 시스템 오디오와 믹스합니다.</p>
@@ -110,9 +112,22 @@
         <p>플러그인 창을 고정된 레이아웃으로 잠그고, 플러그인을 다시 불러오지 않고 장면을 전환하며, MIDI Learn으로 컨트롤러에서 제어하세요.</p>
         <a href="help/midi-control.html">MIDI 컨트롤</a>
       </div>
-      <figure>
-        <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="앰프 시뮬레이터 Genome과 신스 ZENOLOGY의 플러그인 창, 그리고 Curve의 VU 미터.">
-        <figcaption>프리셋마다 플러그인 창을 열어 마지막 위치로 되돌릴 수 있습니다.</figcaption>
+      <figure class="plain">
+        <img src="../assets/panel-tools.png" width="722" height="1583" loading="lazy" alt="공연 중의 Curve 메뉴 막대 패널. 장면 3개로 된 그룹, Transport와 Score Viewer 버튼, 플러그인 스위치, 템포, 출력 컨트롤이 있습니다.">
+      </figure>
+      </div>
+      <figure class="scenes">
+        <div class="scene-shots">
+          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="피아노 장면: 피아노, Looper, Transport, Metronome, Score Viewer의 코드 악보를 배치해 잠근 창 레이아웃.">
+          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="신스 장면: 같은 레이아웃에 피아노 대신 신스.">
+          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="기타 장면: 같은 레이아웃에 피아노 대신 기타 앰프 시뮬레이터.">
+        </div>
+        <div class="scene-buttons" role="group" aria-label="장면" hidden>
+          <button type="button" aria-pressed="true">피아노</button>
+          <button type="button" aria-pressed="false">신스</button>
+          <button type="button" aria-pressed="false">기타</button>
+        </div>
+        <figcaption>한 프리셋의 세 장면: 악기는 바뀌고 나머지 레이아웃은 그대로입니다.</figcaption>
       </figure>
     </section>
 
@@ -151,8 +166,8 @@
       </dl>
       <a href="help/curve-plugins.html">Curve의 모든 플러그인</a>
     </div>
-    <figure>
-      <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Parametric EQ, Headphone Crossfeed, Headphone Speaker Emulation, Gain, Clipper, Invert Phase, Meter, Pan, Stereo Utility, Mid/Side Encoder 및 Decoder, Delay, Audio Recorder가 표시된 Curve의 플러그인 메뉴.">
+    <figure class="plain">
+      <img src="../assets/curve-plugins.png" width="670" height="1277" loading="lazy" alt="Tools, EQ, Headphones, Level, Stereo, Time and Phase, Record and Play 제목이 있는 Curve의 플러그인 메뉴.">
     </figure>
   </section>
 
@@ -160,9 +175,10 @@
     <h2>듣는 소리를 눈으로 확인하십시오</h2>
     <p>Curve의 Meter를 체인의 어느 지점에나 연결할 수 있습니다. 레벨과 트루 피크, 바늘 VU, LUFS 라우드니스, 스펙트럼을 표시합니다.</p>
     <div class="meter-row">
-      <figure><img src="../assets/meter-levels.png" width="1200" height="589" loading="lazy" alt="RMS, 트루 피크, 스테레오 상관도를 표시하는 Levels 보기."><figcaption>레벨</figcaption></figure>
-      <figure><img src="../assets/meter-loudness.png" width="1200" height="589" loading="lazy" alt="순간, 단기, 통합 LUFS와 최근 1분 기록을 표시하는 Loudness 보기."><figcaption>라우드니스</figcaption></figure>
-      <figure><img src="../assets/meter-spectrum.png" width="1200" height="589" loading="lazy" alt="왼쪽과 오른쪽 채널을 겹쳐 표시하는 Spectrum 보기."><figcaption>스펙트럼</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="RMS, 트루 피크, 스테레오 상관도를 표시하는 Levels 보기."><figcaption>레벨</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="왼쪽과 오른쪽 채널의 바늘 미터를 표시하는 VU 보기."><figcaption>VU</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="순간, 단기, 통합 LUFS와 최근 1분 기록을 표시하는 Loudness 보기."><figcaption>라우드니스</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="왼쪽과 오른쪽 채널을 겹쳐 표시하는 Spectrum 보기."><figcaption>스펙트럼</figcaption></figure>
     </div>
   </section>
 
@@ -188,6 +204,27 @@
   <p>버그를 발견했거나 아이디어가 있으신가요? <a href="https://github.com/tomderham/curve/issues">GitHub에서 이슈를 등록</a>하십시오.</p>
   <p>Curve는 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 라이선스의 오픈 소스 소프트웨어이며 <a href="https://juce.com">JUCE</a>로 만들어졌습니다. 헤드폰 프로필은 <a href="https://autoeq.app">AutoEQ</a> 프로젝트에서 제공합니다. 표시된 플러그인은 각 소유자의 자산입니다. 이 사이트는 분석 도구나 쿠키를 사용하지 않습니다.</p>
 </footer>
+
+<script>
+// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
+for (const figure of document.querySelectorAll(".scenes")) {
+  const shots = figure.querySelectorAll("img");
+  const buttons = figure.querySelectorAll("button");
+  let current = 0, timer;
+
+  const show = (next) => {
+    current = next;
+    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
+  };
+
+  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
+  figure.querySelector(".scene-buttons").hidden = false;
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    timer = setInterval(() => show((current + 1) % shots.length), 4000);
+}
+</script>
 
 </body>
 </html>

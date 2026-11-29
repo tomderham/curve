@@ -24,7 +24,7 @@
 <meta property="og:title" content="Curve：让插件作用于 Mac 播放的一切声音">
 <meta property="og:description" content="免费、开源、无需驱动，内置 AutoEQ 耳机校正。">
 <meta property="og:url" content="https://tomderham.github.io/curve/zh-Hans/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/instruments.jpg">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -68,14 +68,14 @@
       <p class="fine">完全免费开源。需要 macOS 14.2 或更高版本，支持 Apple 芯片或 Intel。</p>
     </div>
     <figure class="hero-shot">
-      <img src="../assets/headphone-eq.png" width="960" height="1090" alt="Curve 的编辑器，显示从 Interface Loopback 经过 Headphone Crossfeed 和 AUNBandEQ 到 Audio Output 的链路。">
-      <figcaption>系统音频经过交叉馈送和 EQ，输出到你的耳机。</figcaption>
+      <img src="../assets/hero.png" width="2240" height="1246" alt="Curve 的菜单栏面板，包含预设、场景、插件开关和输出控制；旁边的编辑器显示从 Interface Loopback 经过 Headphone Crossfeed 和 AUNBandEQ 到 Audio Output 的链路。">
+      <figcaption>预设在菜单栏中，背后的链路在编辑器里。</figcaption>
     </figure>
   </section>
 
   <div class="signal">
 
-    <section class="use" id="headphones">
+    <section class="use wide" id="headphones">
       <div class="copy">
         <h2 class="node"><span>耳机与音箱校正</span></h2>
         <p>在 AutoEQ 数据库中搜索你的耳机并选择结果，Curve 就会为你创建 Parametric EQ。你还可以从 AutoEQ、Squig.link 或 REW 导入曲线。</p>
@@ -83,11 +83,12 @@
         <a href="help/eq-and-autoeq.html">耳机 EQ 和 AutoEQ</a>
       </div>
       <figure>
-        <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Curve 的 AutoEQ 对话框，已选择 Sennheiser HD 650，显示其校正曲线和滤波器。">
+        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Curve 的 AutoEQ 搜索窗口，已选择 Sennheiser HD 650；旁边是据此生成的 10 段 Parametric EQ。">
+        <figcaption>选择你的耳机，Curve 就会生成 EQ。</figcaption>
       </figure>
     </section>
 
-    <section class="use" id="plug-ins">
+    <section class="use wide" id="plug-ins">
       <div class="copy">
         <h2 class="node"><span>让你的插件作用于一切</span></h2>
         <p>你已有的插件可以处理音乐、电影、通话以及 Mac 播放的任何其他声音。</p>
@@ -97,12 +98,13 @@
         <a href="help/loopback.html">环回和系统音频</a>
       </div>
       <figure>
-        <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="一个 Curve 预设，将系统音频经过多个 EQ 和 Headphone Crossfeed 发送到不同的输出。">
+        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="一个 Curve 预设，将系统音频经过多个 EQ 和 Headphone Crossfeed 发送到不同的输出；旁边的 Meter 显示响度。">
         <figcaption>一个预设，为每组输出提供各自的校正。</figcaption>
       </figure>
     </section>
 
     <section class="use wide" id="instruments">
+      <div class="use-row">
       <div class="copy">
         <h2 class="node"><span>练习与现场演奏</span></h2>
         <p>无需打开 DAW，就能随时使用钢琴、合成器或吉他效果链。Curve 在后台运行乐器插件，并将它们与系统音频混合。</p>
@@ -110,9 +112,22 @@
         <p>将插件窗口锁定为固定布局，无需重新载入插件即可切换场景，并通过 MIDI Learn 用控制器操控它们。</p>
         <a href="help/midi-control.html">MIDI 控制</a>
       </div>
-      <figure>
-        <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="Genome 音箱模拟和 ZENOLOGY 合成器的插件窗口，旁边是 Curve 的 VU 表。">
-        <figcaption>每个预设都可以打开插件窗口，并将它们放回你上次离开时的位置。</figcaption>
+      <figure class="plain">
+        <img src="../assets/panel-tools.png" width="722" height="1583" loading="lazy" alt="演出中的 Curve 菜单栏面板，包含一组三个场景、Transport 和 Score Viewer 按钮、插件开关、速度和输出控制。">
+      </figure>
+      </div>
+      <figure class="scenes">
+        <div class="scene-shots">
+          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="钢琴场景：锁定的窗口布局，包含钢琴、Looper、Transport、Metronome，以及 Score Viewer 中的和弦谱。">
+          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="合成器场景：同样的布局，钢琴换成了合成器。">
+          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="吉他场景：同样的布局，钢琴换成了吉他音箱模拟。">
+        </div>
+        <div class="scene-buttons" role="group" aria-label="场景" hidden>
+          <button type="button" aria-pressed="true">钢琴</button>
+          <button type="button" aria-pressed="false">合成器</button>
+          <button type="button" aria-pressed="false">吉他</button>
+        </div>
+        <figcaption>同一预设的三个场景：乐器改变，布局的其余部分保持原位。</figcaption>
       </figure>
     </section>
 
@@ -151,8 +166,8 @@
       </dl>
       <a href="help/curve-plugins.html">Curve 的所有插件</a>
     </div>
-    <figure>
-      <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Curve 的插件菜单，列出 Parametric EQ、Headphone Crossfeed、Headphone Speaker Emulation、Gain、Clipper、Invert Phase、Meter、Pan、Stereo Utility、Mid/Side Encoder 和 Decoder、Delay 以及 Audio Recorder。">
+    <figure class="plain">
+      <img src="../assets/curve-plugins.png" width="670" height="1277" loading="lazy" alt="Curve 的插件菜单，分为 Tools、EQ、Headphones、Level、Stereo、Time and Phase 和 Record and Play 几组。">
     </figure>
   </section>
 
@@ -160,9 +175,10 @@
     <h2>看见你听到的声音</h2>
     <p>将 Curve 的 Meter 连接到链路中的任意位置。它可显示电平和真峰值、指针 VU、LUFS 响度以及频谱。</p>
     <div class="meter-row">
-      <figure><img src="../assets/meter-levels.png" width="1200" height="589" loading="lazy" alt="Levels 视图，显示 RMS、真峰值和立体声相关性。"><figcaption>电平</figcaption></figure>
-      <figure><img src="../assets/meter-loudness.png" width="1200" height="589" loading="lazy" alt="Loudness 视图，显示瞬时、短期和综合 LUFS，以及最近一分钟的历史记录。"><figcaption>响度</figcaption></figure>
-      <figure><img src="../assets/meter-spectrum.png" width="1200" height="589" loading="lazy" alt="Spectrum 视图，叠加显示左右声道。"><figcaption>频谱</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="Levels 视图，显示 RMS、真峰值和立体声相关性。"><figcaption>电平</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="VU 视图，以指针表显示左右声道。"><figcaption>VU</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="Loudness 视图，显示瞬时、短期和综合 LUFS，以及最近一分钟的历史记录。"><figcaption>响度</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="Spectrum 视图，叠加显示左右声道。"><figcaption>频谱</figcaption></figure>
     </div>
   </section>
 
@@ -188,6 +204,27 @@
   <p>发现错误或有好的想法？<a href="https://github.com/tomderham/curve/issues">在 GitHub 上提交问题</a>。</p>
   <p>Curve 依据 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 开源，使用 <a href="https://juce.com">JUCE</a> 构建。耳机配置文件来自 <a href="https://autoeq.app">AutoEQ</a> 项目。所示插件归各自所有者所有。本网站不使用分析工具或 Cookie。</p>
 </footer>
+
+<script>
+// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
+for (const figure of document.querySelectorAll(".scenes")) {
+  const shots = figure.querySelectorAll("img");
+  const buttons = figure.querySelectorAll("button");
+  let current = 0, timer;
+
+  const show = (next) => {
+    current = next;
+    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
+  };
+
+  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
+  figure.querySelector(".scene-buttons").hidden = false;
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    timer = setInterval(() => show((current + 1) % shots.length), 4000);
+}
+</script>
 
 </body>
 </html>

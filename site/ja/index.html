@@ -24,7 +24,7 @@
 <meta property="og:title" content="Curve: Macで再生するすべての音にプラグインを">
 <meta property="og:description" content="無料、オープンソース、ドライバ不要。AutoEQヘッドフォン補正を内蔵。">
 <meta property="og:url" content="https://tomderham.github.io/curve/ja/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/instruments.jpg">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -68,14 +68,14 @@
       <p class="fine">完全に無料のオープンソース。macOS 14.2以降、Apple siliconまたはIntelに対応。</p>
     </div>
     <figure class="hero-shot">
-      <img src="../assets/headphone-eq.png" width="960" height="1090" alt="Interface LoopbackからHeadphone CrossfeedとAUNBandEQを経由してAudio Outputに至るチェーンを表示したCurveのエディタ。">
-      <figcaption>システムオーディオをクロスフィードとEQに通して、ヘッドフォンへ。</figcaption>
+      <img src="../assets/hero.png" width="2240" height="1246" alt="プリセット、シーン、プラグインのスイッチ、出力コントロールを表示したCurveのメニューバーパネルと、Interface LoopbackからHeadphone CrossfeedとAUNBandEQを経由してAudio Outputに至るチェーンを表示したエディタ。">
+      <figcaption>プリセットはメニューバーに、その中身のチェーンはエディタに。</figcaption>
     </figure>
   </section>
 
   <div class="signal">
 
-    <section class="use" id="headphones">
+    <section class="use wide" id="headphones">
       <div class="copy">
         <h2 class="node"><span>ヘッドホンとスピーカーの補正</span></h2>
         <p>AutoEQデータベースでヘッドフォンを検索して結果を選ぶと、CurveがParametric EQを作成します。AutoEQ、Squig.link、REWから補正カーブを読み込むこともできます。</p>
@@ -83,11 +83,12 @@
         <a href="help/eq-and-autoeq.html">ヘッドフォンEQとAutoEQ</a>
       </div>
       <figure>
-        <img src="../assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Sennheiser HD 650を選択し、補正カーブとフィルタを表示したCurveのAutoEQダイアログ。">
+        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Sennheiser HD 650を選択したCurveのAutoEQ検索画面と、そこから作成した10バンドのParametric EQ。">
+        <figcaption>ヘッドホンを選ぶだけで、CurveがEQを作成します。</figcaption>
       </figure>
     </section>
 
-    <section class="use" id="plug-ins">
+    <section class="use wide" id="plug-ins">
       <div class="copy">
         <h2 class="node"><span>お手持ちのプラグインを、すべての音に</span></h2>
         <p>すでに持っているプラグインで、音楽、映画、通話など、Macで再生するあらゆる音を処理できます。</p>
@@ -97,12 +98,13 @@
         <a href="help/loopback.html">ループバックとシステムオーディオ</a>
       </div>
       <figure>
-        <img src="../assets/multi-output.png" width="1400" height="895" loading="lazy" alt="システムオーディオを複数のEQとHeadphone Crossfeedに通して別々の出力へ送るCurveのプリセット。">
+        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="システムオーディオを複数のEQとHeadphone Crossfeedに通して別々の出力へ送るCurveのプリセットと、ラウドネスを表示するMeter。">
         <figcaption>1つのプリセットで、出力ごとに別々の補正を。</figcaption>
       </figure>
     </section>
 
     <section class="use wide" id="instruments">
+      <div class="use-row">
       <div class="copy">
         <h2 class="node"><span>練習もライブ演奏も</span></h2>
         <p>DAWを開かなくても、ピアノ、シンセ、ギターリグをすぐに使えます。Curveはインストゥルメントプラグインをバックグラウンドで動かし、システムオーディオとミックスします。</p>
@@ -110,9 +112,22 @@
         <p>プラグインウインドウを固定レイアウトにロックし、プラグインを再読み込みせずにシーンを切り替え、MIDI Learnでコントローラから操作できます。</p>
         <a href="help/midi-control.html">MIDIコントロール</a>
       </div>
-      <figure>
-        <img src="../assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="アンプシミュレーターGenomeとシンセZENOLOGYのプラグインウインドウ、およびCurveのVUメーター。">
-        <figcaption>プリセットごとにプラグインウインドウを開き、前回の位置に戻せます。</figcaption>
+      <figure class="plain">
+        <img src="../assets/panel-tools.png" width="722" height="1583" loading="lazy" alt="演奏中のCurveのメニューバーパネル。3つのシーンのグループ、TransportとScore Viewerのボタン、プラグインのスイッチ、テンポ、出力コントロールが並んでいます。">
+      </figure>
+      </div>
+      <figure class="scenes">
+        <div class="scene-shots">
+          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="ピアノのシーン：ピアノ、Looper、Transport、Metronome、Score Viewerのコード譜を配置してロックしたウインドウレイアウト。">
+          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="シンセのシーン：同じレイアウトで、ピアノの代わりにシンセ。">
+          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="ギターのシーン：同じレイアウトで、ピアノの代わりにギターアンプシミュレーター。">
+        </div>
+        <div class="scene-buttons" role="group" aria-label="シーン" hidden>
+          <button type="button" aria-pressed="true">ピアノ</button>
+          <button type="button" aria-pressed="false">シンセ</button>
+          <button type="button" aria-pressed="false">ギター</button>
+        </div>
+        <figcaption>1つのプリセットの3つのシーン。楽器が切り替わっても、ほかのレイアウトはそのままです。</figcaption>
       </figure>
     </section>
 
@@ -151,8 +166,8 @@
       </dl>
       <a href="help/curve-plugins.html">Curveのすべてのプラグイン</a>
     </div>
-    <figure>
-      <img src="../assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Parametric EQ、Headphone Crossfeed、Headphone Speaker Emulation、Gain、Clipper、Invert Phase、Meter、Pan、Stereo Utility、Mid/Side EncoderとDecoder、Delay、Audio Recorderが並ぶCurveのプラグインメニュー。">
+    <figure class="plain">
+      <img src="../assets/curve-plugins.png" width="670" height="1277" loading="lazy" alt="Tools、EQ、Headphones、Level、Stereo、Time and Phase、Record and Playの見出しがあるCurveのプラグインメニュー。">
     </figure>
   </section>
 
@@ -160,9 +175,10 @@
     <h2>聴いている音を、目で確かめる</h2>
     <p>CurveのMeterをチェーンの任意の位置に接続できます。レベルとトゥルーピーク、針式VU、LUFSラウドネス、スペクトラムを表示します。</p>
     <div class="meter-row">
-      <figure><img src="../assets/meter-levels.png" width="1200" height="589" loading="lazy" alt="RMS、トゥルーピーク、ステレオ相関を表示するLevelsビュー。"><figcaption>レベル</figcaption></figure>
-      <figure><img src="../assets/meter-loudness.png" width="1200" height="589" loading="lazy" alt="モーメンタリー、ショートターム、インテグレーテッドのLUFSと直近1分間の履歴を表示するLoudnessビュー。"><figcaption>ラウドネス</figcaption></figure>
-      <figure><img src="../assets/meter-spectrum.png" width="1200" height="589" loading="lazy" alt="左右のチャンネルを重ねて表示するSpectrumビュー。"><figcaption>スペクトラム</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="RMS、トゥルーピーク、ステレオ相関を表示するLevelsビュー。"><figcaption>レベル</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="左右のチャンネルの針式メーターを表示するVUビュー。"><figcaption>VU</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="モーメンタリー、ショートターム、インテグレーテッドのLUFSと直近1分間の履歴を表示するLoudnessビュー。"><figcaption>ラウドネス</figcaption></figure>
+      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="左右のチャンネルを重ねて表示するSpectrumビュー。"><figcaption>スペクトラム</figcaption></figure>
     </div>
   </section>
 
@@ -188,6 +204,27 @@
   <p>バグの発見やアイデアがありますか?<a href="https://github.com/tomderham/curve/issues">GitHubでIssueを作成</a>してください。</p>
   <p>Curveは<a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>のもとで公開されているオープンソースソフトウェアで、<a href="https://juce.com">JUCE</a>で構築されています。ヘッドフォンのプロファイルは<a href="https://autoeq.app">AutoEQ</a>プロジェクトのものです。掲載されているプラグインはそれぞれの所有者に帰属します。このサイトはアクセス解析もCookieも使用していません。</p>
 </footer>
+
+<script>
+// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
+for (const figure of document.querySelectorAll(".scenes")) {
+  const shots = figure.querySelectorAll("img");
+  const buttons = figure.querySelectorAll("button");
+  let current = 0, timer;
+
+  const show = (next) => {
+    current = next;
+    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
+  };
+
+  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
+  figure.querySelector(".scene-buttons").hidden = false;
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    timer = setInterval(() => show((current + 1) % shots.length), 4000);
+}
+</script>
 
 </body>
 </html>

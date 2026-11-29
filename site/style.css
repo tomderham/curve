@@ -98,6 +98,7 @@ h1 {
   text-wrap: balance;
 }
 
+.hero-copy { max-width: 46em; }
 .lede { margin-top: 20px; max-width: 34em; color: var(--muted); font-size: 19px; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 28px; }
@@ -122,6 +123,7 @@ figcaption { margin-top: 10px; color: var(--muted); font-size: 14.5px; }
 .signal { position: relative; display: grid; gap: 64px; padding-block: 8px 24px; }
 
 .use { display: grid; gap: 24px; align-items: center; }
+.use-row { display: grid; gap: 28px; align-items: center; }
 .use h2 { margin-bottom: 18px; }
 .use p + p, .builtin p + dl { margin-top: 12px; }
 .copy > a { display: inline-block; margin-top: 16px; }
@@ -144,11 +146,32 @@ figcaption { margin-top: 10px; color: var(--muted); font-size: 14.5px; }
 
 .use.wide { grid-template-columns: 1fr; }
 .use.wide .copy { max-width: 42em; }
+.use-row figure { justify-self: center; width: min(100%, 320px); }
+
+/* The scenes of the stage layout, stacked so that one fades into the next */
+.scene-shots { display: grid; }
+.scene-shots img { grid-area: 1 / 1; opacity: 0; transition: opacity 0.6s; }
+.scene-shots img.current { opacity: 1; }
+.scene-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+.scene-buttons[hidden] { display: none; }
+.scene-buttons button {
+  padding: 7px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--node);
+  color: var(--muted);
+  font: 600 15px var(--sans);
+  cursor: pointer;
+}
+.scene-buttons button:hover { color: var(--text); }
+.scene-buttons button[aria-pressed="true"] { border-color: var(--signal); background: var(--signal); color: var(--on-signal); }
+
+/* Single windows carry their own shadow and rounded corners */
+figure.plain img { border: 0; border-radius: 0; background: none; }
 
 .meters { padding-block: 72px 0; }
 .meters > p { margin-top: 12px; max-width: 40em; color: var(--muted); }
 .meter-row { display: grid; gap: 20px; margin-top: 26px; }
-.meter-row img { background: #15151a; }
 
 .features { padding-block: 72px 0; }
 .features h2, .builtin h2, .meters h2, .start h2 {
@@ -175,7 +198,6 @@ h3 { font-size: 17px; line-height: 1.3; }
 .builtin { display: grid; gap: 28px; align-items: center; padding-block: 72px 0; }
 .builtin h2 { margin-bottom: 14px; }
 .builtin figure { justify-self: center; width: min(100%, 340px); }
-.builtin figure img { background: #232323; }
 
 dl { display: grid; gap: 8px; margin-top: 18px; font-size: 15.5px; }
 dt { font-weight: 650; }
@@ -223,10 +245,11 @@ footer p + p { margin-top: 8px; }
   .features ul { grid-template-columns: repeat(2, 1fr); }
   dl { grid-template-columns: max-content 1fr; gap: 8px 20px; }
   .start ol { grid-template-columns: repeat(2, 1fr); gap: 22px 32px; }
+  .meter-row { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (min-width: 940px) {
-  .hero { grid-template-columns: 1fr 1.08fr; gap: 56px; align-items: center; padding-block: 56px 88px; }
+  .hero { gap: 48px; padding-block: 56px 88px; }
   .features ul { grid-template-columns: repeat(3, 1fr); }
   .start ol { grid-template-columns: repeat(4, 1fr); }
   .start li { padding: 40px 0 0; }
@@ -254,14 +277,14 @@ footer p + p { margin-top: 8px; }
   .node::before { left: -50px; width: 50px; }
   .node::after { left: -38px; width: 38px; margin-top: 8px; }
 
-  .use { grid-template-columns: 1fr 1.08fr; gap: 56px; }
-  .use.wide { grid-template-columns: 1fr; gap: 28px; }
-  .meter-row { grid-template-columns: repeat(3, 1fr); }
+  .use { gap: 28px; }
+  .use-row { grid-template-columns: 1fr 320px; gap: 56px; }
   .builtin { grid-template-columns: 1.2fr 1fr; gap: 56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .scene-shots img { transition: none; }
 }
 
 /* Curve Help */

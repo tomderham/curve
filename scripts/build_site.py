@@ -20,7 +20,7 @@ NOTE_KEY = "_note"
 
 # Names used as they are in every language
 KEEP = {
-    "Curve", "GitHub", "AGPLv3", "JUCE", "AutoEQ", "English", "Deutsch", "Español", "Français",
+    "Curve", "GitHub", "AGPLv3", "JUCE", "AutoEQ", "VU", "English", "Deutsch", "Español", "Français",
     "हिन्दी", "日本語", "한국어", "Português", "简体中文",
     "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Clipper, Invert Phase",
     "Pan, Stereo Utility, Mid/Side, Delay",

@@ -24,7 +24,7 @@
 <meta property="og:title" content="Curve: plug-ins on everything your Mac plays">
 <meta property="og:description" content="Free, open source and driver-free, with AutoEQ headphone correction built in.">
 <meta property="og:url" content="https://tomderham.github.io/curve/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/instruments.jpg">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -68,14 +68,14 @@
       <p class="fine">Completely free and open source. macOS 14.2 or later, on Apple silicon or Intel.</p>
     </div>
     <figure class="hero-shot">
-      <img src="assets/headphone-eq.png" width="960" height="1090" alt="Curve's editor showing a chain from Interface Loopback, through Headphone Crossfeed and AUNBandEQ, to Audio Output.">
-      <figcaption>System audio, through crossfeed and EQ, out to your headphones.</figcaption>
+      <img src="assets/hero.png" width="2240" height="1246" alt="Curve's menu bar panel with presets, scenes, plug-in switches and output controls, beside the editor showing a chain from Interface Loopback, through Headphone Crossfeed and AUNBandEQ, to Audio Output.">
+      <figcaption>Your presets in the menu bar, and the chain behind them in the editor.</figcaption>
     </figure>
   </section>
 
   <div class="signal">
 
-    <section class="use" id="headphones">
+    <section class="use wide" id="headphones">
       <div class="copy">
         <h2 class="node"><span>Headphone and speaker correction</span></h2>
         <p>Search the AutoEQ database for your headphones, pick a result, and Curve builds the Parametric EQ for you. You can also import a curve from AutoEQ, Squig.link or REW.</p>
@@ -83,11 +83,12 @@
         <a href="help/eq-and-autoeq.html">Headphone EQ and AutoEQ</a>
       </div>
       <figure>
-        <img src="assets/autoeq.png" width="1200" height="861" loading="lazy" alt="Curve's AutoEQ dialog with Sennheiser HD 650 selected, showing its correction curve and filters.">
+        <img src="assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Curve's AutoEQ search with Sennheiser HD 650 selected, beside the 10-band Parametric EQ made from it.">
+        <figcaption>Pick your headphones, and Curve builds the EQ.</figcaption>
       </figure>
     </section>
 
-    <section class="use" id="plug-ins">
+    <section class="use wide" id="plug-ins">
       <div class="copy">
         <h2 class="node"><span>Your plug-ins on everything</span></h2>
         <p>The plug-ins you already own can process music, films, calls and anything else your Mac plays.</p>
@@ -97,12 +98,13 @@
         <a href="help/loopback.html">Loopback and system audio</a>
       </div>
       <figure>
-        <img src="assets/multi-output.png" width="1400" height="895" loading="lazy" alt="A Curve preset sending system audio through several EQs and Headphone Crossfeed to separate outputs.">
+        <img src="assets/everything.png" width="2240" height="922" loading="lazy" alt="A Curve preset sending system audio through several EQs and Headphone Crossfeed to separate outputs, beside the Meter showing loudness.">
         <figcaption>One preset, with separate correction for each set of outputs.</figcaption>
       </figure>
     </section>
 
     <section class="use wide" id="instruments">
+      <div class="use-row">
       <div class="copy">
         <h2 class="node"><span>Practice and play live</span></h2>
         <p>Keep a piano, synth or guitar rig ready without opening a DAW. Curve runs instrument plug-ins in the background and mixes them with your system audio.</p>
@@ -110,9 +112,22 @@
         <p>Lock your plug-in windows into a fixed layout, switch scenes without reloading plug-ins, and use MIDI Learn to control them from your controller.</p>
         <a href="help/midi-control.html">MIDI control</a>
       </div>
-      <figure>
-        <img src="assets/instruments.jpg" width="2000" height="778" loading="lazy" alt="Genome amp sim and ZENOLOGY synth plug-in windows open alongside Curve's VU meter.">
-        <figcaption>Each preset can open your plug-in windows and put them back where you left them.</figcaption>
+      <figure class="plain">
+        <img src="assets/panel-tools.png" width="722" height="1583" loading="lazy" alt="Curve's menu bar panel during a set, with a group of three scenes, buttons for the Transport and Score Viewer, plug-in switches, tempo and output controls.">
+      </figure>
+      </div>
+      <figure class="scenes">
+        <div class="scene-shots">
+          <img class="current" src="assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="The Piano scene: a locked window layout with a piano, the Looper, Transport, Metronome and a chord chart in the Score Viewer.">
+          <img src="assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="The Synth scene: the same layout with a synth in place of the piano.">
+          <img src="assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="The Guitar scene: the same layout with a guitar amp sim in place of the piano.">
+        </div>
+        <div class="scene-buttons" role="group" aria-label="Scene" hidden>
+          <button type="button" aria-pressed="true">Piano</button>
+          <button type="button" aria-pressed="false">Synth</button>
+          <button type="button" aria-pressed="false">Guitar</button>
+        </div>
+        <figcaption>Three scenes of one preset: the instrument changes, and the rest of the layout stays where it is.</figcaption>
       </figure>
     </section>
 
@@ -151,8 +166,8 @@
       </dl>
       <a href="help/curve-plugins.html">All of Curve's plug-ins</a>
     </div>
-    <figure>
-      <img src="assets/curve-plugins.png" width="632" height="768" loading="lazy" alt="Curve's plug-in menu listing Parametric EQ, Headphone Crossfeed, Headphone Speaker Emulation, Gain, Clipper, Invert Phase, Meter, Pan, Stereo Utility, Mid/Side Encoder and Decoder, Delay and Audio Recorder.">
+    <figure class="plain">
+      <img src="assets/curve-plugins.png" width="670" height="1277" loading="lazy" alt="Curve's plug-in menu, with headings for Tools, EQ, Headphones, Level, Stereo, Time and Phase, and Record and Play.">
     </figure>
   </section>
 
@@ -160,9 +175,10 @@
     <h2>See what you're hearing</h2>
     <p>Connect Curve's Meter to any point in a chain. It shows levels and true peak, needle VU, loudness in LUFS, and a spectrum.</p>
     <div class="meter-row">
-      <figure><img src="assets/meter-levels.png" width="1200" height="589" loading="lazy" alt="Levels view with RMS, true peak and stereo correlation."><figcaption>Levels</figcaption></figure>
-      <figure><img src="assets/meter-loudness.png" width="1200" height="589" loading="lazy" alt="Loudness view with momentary, short-term and integrated LUFS and the last minute of history."><figcaption>Loudness</figcaption></figure>
-      <figure><img src="assets/meter-spectrum.png" width="1200" height="589" loading="lazy" alt="Spectrum view with left and right channels overlaid."><figcaption>Spectrum</figcaption></figure>
+      <figure class="plain"><img src="assets/meter-levels.png" width="964" height="549" loading="lazy" alt="Levels view with RMS, true peak and stereo correlation."><figcaption>Levels</figcaption></figure>
+      <figure class="plain"><img src="assets/meter-vu.png" width="964" height="549" loading="lazy" alt="VU view with needle meters for the left and right channels."><figcaption>VU</figcaption></figure>
+      <figure class="plain"><img src="assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="Loudness view with momentary, short-term and integrated LUFS and the last minute of history."><figcaption>Loudness</figcaption></figure>
+      <figure class="plain"><img src="assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="Spectrum view with left and right channels overlaid."><figcaption>Spectrum</figcaption></figure>
     </div>
   </section>
 
@@ -187,6 +203,27 @@
   <p>Found a bug or have an idea? <a href="https://github.com/tomderham/curve/issues">Open an issue on GitHub</a>.</p>
   <p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> and built with <a href="https://juce.com">JUCE</a>. Headphone profiles come from the <a href="https://autoeq.app">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.</p>
 </footer>
+
+<script>
+// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
+for (const figure of document.querySelectorAll(".scenes")) {
+  const shots = figure.querySelectorAll("img");
+  const buttons = figure.querySelectorAll("button");
+  let current = 0, timer;
+
+  const show = (next) => {
+    current = next;
+    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
+  };
+
+  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
+  figure.querySelector(".scene-buttons").hidden = false;
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    timer = setInterval(() => show((current + 1) % shots.length), 4000);
+}
+</script>
 
 </body>
 </html>
