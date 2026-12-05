@@ -144,12 +144,15 @@ Sync Index
 Continuous
 Analog Delay
 Modulation
+High Decay
 Audio I/O
 Change...
 MIDI Port
 Transport
 Two Pages
 Metronome
+Low Decay
+Pre-delay
 Loudness
 MIDI I/O
 Settings
@@ -157,9 +160,11 @@ Spectrum
 Turn Off
 Rise Time
 Pre-roll
+High Cut
 Vibrato
 Flanger
 Clipper
+Low Cut
 Chorus
 Disable
 Enabled
@@ -168,6 +173,8 @@ Smooth
 Levels
 Looper
 Player
+Reverb
+Freeze
 Delay
 Meter
 Shown

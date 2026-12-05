@@ -73,6 +73,13 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
   - **Vibrato** dá só o sinal processado: a afinação de todo o som oscila. **Rate** define a velocidade, de 2 a 14 oscilações por segundo, e a oscilação fica mais estreita em velocidades altas, como no pedal. **Depth** define o quanto a afinação oscila; perto do máximo fica muito profunda. **Rise Time** define quanto tempo o vibrato leva para chegar ao máximo cada vez que o efeito é ligado, de imediato até uns 3 segundos, como no pedal.
   - Os quatro têm **Drive**, que define com que força o sinal excita o circuito, para mais ou menos saturação, sem mudar o nível de saída. Mais alto comprime e colore mais o som, como uma guitarra com sinal forte no pedal; no chorus isso se ouve mais do que no flanger. **Noise** define o chiado do chip de atraso, de desligado, o padrão, até 0 dB, o nível do próprio pedal. **Bypass** na janela faz o mesmo que o botão de bypass do próprio nó.
   - Sem latência. Multicanal, com um único LFO ou clock para todos os canais, para que a imagem estéreo não se mova.
+- **Reverb:** uma reverberação estéreo suave para o dia a dia, de uma sala pequena a um grande salão, ajustada para sintetizadores e outros sons sustentados. A saída é estéreo, com entrada mono ou estéreo, então um sintetizador mono também ganha reverberação estéreo.
+  - **Mix** define quanto de reverberação você ouve, do som seco a só reverberação. Quando o Reverb está em um ramo próprio, mixado de volta ao lado do som seco, coloque-o em 100%.
+  - **Pre-delay** deixa um intervalo de até 250 ms antes de a reverberação começar, o que mantém claro o ataque de cada nota. **Size** define o tamanho do espaço, e **Decay** quanto tempo a reverberação leva para sumir, de 0,2 a 30 segundos (o tempo para cair 60 dB).
+  - **Modulation** adiciona um movimento lento à cauda, que suaviza o som metálico. Abaixe-o se notas sustentadas oscilarem na afinação.
+  - **Low Cut** e **High Cut** filtram o que entra na reverberação. **Low Decay** e **High Decay** definem por quanto tempo os graves, abaixo de cerca de 200 Hz, e os agudos, acima de cerca de 4 kHz, soam, como fração de Decay. Um Low Decay mais baixo evita que o baixo e os pads fiquem embolados, e um High Decay mais baixo dá uma cauda mais escura e suave. **Width** estreita a reverberação, do estéreo completo ao mono.
+  - **Freeze** congela a reverberação como está, enquanto estiver ligado, e não deixa entrar nada novo, para um drone ou pad sob o que você toca. **Bypass** na janela faz o mesmo que o botão de bypass do próprio nó. Ao ser ligado de novo, o Reverb começa sem cauda.
+  - Sem latência. Usa muito pouca CPU, e quase nenhuma enquanto não há som.
 
 ## Gravação e reprodução (Record and Play)
 

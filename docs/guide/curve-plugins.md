@@ -73,6 +73,13 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
   - **Vibrato** gives only the effect, so the pitch of the whole sound wavers. **Rate** sets the speed, from 2 to 14 a second, and the swing narrows at fast rates, as on the pedal. **Depth** sets how far the pitch swings; near the top it gets very deep. **Rise Time** sets how long the vibrato takes to come up each time the effect is switched on, from at once to about 3 seconds, as on the pedal.
   - All four have **Drive**, which sets how hard the signal drives the circuit, for more or less of its saturation, without changing the output level. Higher compresses and colors the sound more, like a hot guitar into the pedal; the chorus shows it more than the flanger. **Noise** sets the delay chip's hiss, from off, the default, up to 0 dB, the pedal's own level. **Bypass** in the window does the same as the node's own bypass button.
   - No latency. Multi-channel, with one LFO or clock for every channel so the stereo image stays put.
+- **Reverb:** a smooth stereo reverb for everyday use, from a small room to a large hall, tuned for synths and other sustained sounds. Its output is stereo, from a mono or stereo input, so a mono synth gets a stereo reverb.
+  - **Mix** sets how much reverb you hear, from dry to all reverb. When the Reverb is on a branch of its own, mixed back in beside the dry sound, set it to 100%.
+  - **Pre-delay** leaves a gap of up to 250 ms before the reverb starts, which keeps the attack of each note clear. **Size** sets how big the space is, and **Decay** how long the reverb takes to die away, from 0.2 to 30 seconds (the time to fall by 60 dB).
+  - **Modulation** adds slow movement to the tail, which smooths out metallic ringing. Turn it down if held notes waver in pitch.
+  - **Low Cut** and **High Cut** filter what goes into the reverb. **Low Decay** and **High Decay** set how long the lows, below about 200 Hz, and the highs, above about 4 kHz, ring, as a share of Decay. A lower Low Decay keeps bass and pads from turning to mud, and a lower High Decay gives a darker, softer tail. **Width** narrows the reverb from full stereo to mono.
+  - **Freeze** holds the reverb as it is, for as long as it's on, and lets nothing new in, for a drone or pad under what you play. **Bypass** in the window does the same as the node's own bypass button. Switched back on, the Reverb starts with no tail.
+  - No latency. It uses very little CPU, and almost none while there's no sound.
 
 ## Record and Play
 

@@ -240,6 +240,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Modulation")
         return "Modulation: A flanger, a stereo chorus, an analog delay and a vibrato, each modeled on a classic 1980s BBD pedal";
 
+    if (name == "Reverb")
+        return "Reverb: A smooth stereo reverb, from a small room to a large hall, with Freeze";
+
     if (name == "Audio Recorder")
         return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
 

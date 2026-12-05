@@ -67,6 +67,7 @@
 #include "OutputInterfaceLoopbackNode.h"
 #include "PanNode.h"
 #include "PluginGraph.h"
+#include "ReverbNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
 #include "../AudioConstants.h"
@@ -238,6 +239,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ModulationNode().fillInPluginDescription (modu);
         result.push_back (modu);
 
+        PluginDescription revb;
+        ReverbNode().fillInPluginDescription (revb);
+        result.push_back (revb);
+
         PluginDescription metr;
         metr.name = "Meter";
         metr.descriptiveName = "Meter";
@@ -340,6 +345,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::decode); },
         [] { return std::make_unique<DelayNode>(); },
         [] { return std::make_unique<ModulationNode>(); },
+        [] { return std::make_unique<ReverbNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },
