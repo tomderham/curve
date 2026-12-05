@@ -49,9 +49,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/MeterNode.cpp
     Source/Plugins/MidSideNode.cpp
     Source/Plugins/ModulationNode.cpp
-    Source/Plugins/ReverbNode.cpp
     Source/Plugins/PanNode.cpp
     Source/Plugins/PluginGraph.cpp
+    Source/Plugins/ReverbNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp
     Source/Plugins/LooperNode.cpp

@@ -232,7 +232,9 @@ public:
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         const double maxScale = sizeScale (1.0);
-        const auto samples = [this] (double ms) { return (int) std::ceil (ms * 0.001 * sampleRate) + 4; };
+        // 8 spare: lengths are whole samples at the target Size, stretched while Size glides, so a
+        // jump from the top to the bottom scales a half-sample rounding by 10; the cubic reads 2 more
+        const auto samples = [this] (double ms) { return (int) std::ceil (ms * 0.001 * sampleRate) + 8; };
         const int excursion = samples (maxModulationMs);
 
         for (size_t s = 0; s < 2; ++s)
@@ -254,6 +256,10 @@ public:
         gainSmoothing = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate))); // 20 ms for gains
         lowSplit = onePole (lowCrossoverHz, sampleRate);
         highSplit = onePole (highCrossoverHz, sampleRate);
+
+        for (size_t s = 0; s < 2; ++s)
+            for (size_t i = 0; i < 4; ++i)
+                diffusionLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? Lengths::inputLeft : Lengths::inputRight)[i] * 0.001 * sampleRate));
 
         maxModulation = (float) (maxModulationMs * 0.001 * sampleRate);
         for (size_t i = 0; i < lanes; ++i)
@@ -299,6 +305,7 @@ public:
         modulationSamples = modulationTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
+        width = widthTarget;
         quietSamples = 0;
         asleep = true;
     }
@@ -309,7 +316,8 @@ public:
         updateTargets();
 
         // Asleep: the tail has died away and nothing has come in, so the reverb has nothing to add
-        if (asleep && ! controls.freeze && peak (left, right, monoInput, numSamples) < silence)
+        // (frozen too: there's nothing to hold)
+        if (asleep && peak (left, right, monoInput, numSamples) < silence)
         {
             settleSmoothing();
             for (int n = 0; n < numSamples; ++n)
@@ -394,20 +402,17 @@ public:
             const float wetL = tapSum (leftTaps), wetR = tapSum (rightTaps);
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * width * (wetL - wetR);
             const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
-            wetPeak = std::max (wetPeak, std::max (std::abs (outL), std::abs (outR)));
+            wetPeak = std::max (wetPeak, std::max (std::abs (wetL), std::abs (wetR)));     // the tank's own level, whatever the Mix
 
             left[n] = dryGain * inL + outL;
             right[n] = dryGain * inR + outR;
         }
 
-        // Fall asleep once the tail is inaudible and the input silent for a while
+        // Fall asleep once the tail has died away and the input has been silent for a while
         const bool quiet = wetPeak < silence && inputPeak < silence && ! controls.freeze;
         quietSamples = quiet ? quietSamples + numSamples : 0;
         if (quietSamples > (int) (0.5 * sampleRate))
-        {
-            reset();
-            settleSmoothing();
-        }
+            reset();     // asleep, at the controls as they are
     }
 
     bool isAsleep() const noexcept    { return asleep; }
@@ -446,7 +451,7 @@ private:
         const double m = std::clamp (controls.mix, 0.0, 1.0);
         dryTarget = (float) std::cos (0.5 * pi * m);
         wetTarget = (float) std::sin (0.5 * pi * m);
-        width = (float) std::clamp (controls.width, 0.0, 1.0);
+        widthTarget = (float) std::clamp (controls.width, 0.0, 1.0);
         // Frozen, the modulation fades out: its fractional reads lose a little treble on each pass
         modulationTarget = controls.freeze ? 0.0f
                                            : (float) (std::clamp (controls.modulation, 0.0, 1.0) * maxModulationMs * 0.001 * sampleRate);
@@ -459,9 +464,6 @@ private:
             highCut[s].setCutoff (highCutHz, sampleRate);
         }
 
-        for (size_t s = 0; s < 2; ++s)
-            for (size_t i = 0; i < 4; ++i)
-                diffusionLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? Lengths::inputLeft : Lengths::inputRight)[i] * 0.001 * sampleRate));
 
         setLengths (x);
     }
@@ -526,6 +528,7 @@ private:
         glide (modulationSamples, modulationTarget);
         glide (dryGain, dryTarget);
         glide (wetGain, wetTarget);
+        glide (width, widthTarget);
     }
 
     void glide (float& value, float target) const noexcept
@@ -546,6 +549,7 @@ private:
         modulationSamples = modulationTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
+        width = widthTarget;
         asleep = true;
     }
 
@@ -600,7 +604,7 @@ private:
     float scale = 1.0f, preDelaySamples = 0.0f;
     float injection = 0.0f, injectionTarget = 0.0f;
     float dryGain = 1.0f, dryTarget = 1.0f, wetGain = 0.0f, wetTarget = 0.0f;
-    float width = 1.0f, modulationSamples = 0.0f, modulationTarget = 0.0f, maxModulation = 0.0f;
+    float width = 1.0f, widthTarget = 1.0f, modulationSamples = 0.0f, modulationTarget = 0.0f, maxModulation = 0.0f;
     float smoothing = 0.0f, gainSmoothing = 0.0f;
     int quietSamples = 0;
     bool asleep = true;

@@ -389,6 +389,27 @@ int main()
         for (size_t n = 0; n < rest.left.size(); n += 512)
             r.process (rest.left.data() + n, rest.right.data() + n, false, (int) std::min<size_t> (512, rest.left.size() - n));
         checkTrue ("Asleep once the tail has died away", r.isAsleep());
+
+        // Freeze on while asleep in silence: nothing to hold, so it stays asleep
+        k.freeze = true;
+        r.setControls (k);
+        auto still = silence (rate, 0.1);
+        r.process (still.left.data(), still.right.data(), false, (int) still.left.size());
+        checkTrue ("Freeze on in silence stays asleep", r.isAsleep());
+
+        // Mix at 0 for a while in silence: the tail is still there when Mix comes back up
+        Controls m;
+        m.decaySeconds = 6.0;
+        auto burst4 = noise (rate, 4.0);
+        for (size_t n = (size_t) (0.5 * rate); n < burst4.left.size(); ++n)
+            burst4.left[n] = burst4.right[n] = 0.0f;
+        const auto held = run (m, burst4, rate, false, [] (Reverb& rv, Controls& c, double t)
+        {
+            c.mix = t >= 1.0 && t < 3.0 ? 0.0 : 1.0;
+            rv.setControls (c);
+        });
+        checkRange ("Tail after 2 s at Mix 0, 3.2-3.6 s (dB re 0.6-1.0 s)",
+                    db (power (held.left, rate, 3.2, 3.6) / power (held.left, rate, 0.6, 1.0)), -40.0, -10.0);
     }
 
     std::printf ("\nCost\n");
