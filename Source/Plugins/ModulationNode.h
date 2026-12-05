@@ -1,0 +1,137 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "ModulationDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor for modulation effects, each modeled on the circuit of a
+    classic BBD pedal:
+
+    - Flanger: Manual, Depth, Rate and Resonance.
+    - Chorus: Rate, Depth and Mode. Left gives the pedal's output A and right output B:
+      Mode I is chorus and inverted chorus, Mode II wet and dry.
+    - Analog Delay: Repeat Rate, Echo and Intensity, with the pedal's compander.
+    - Vibrato: Rate, Depth and Rise Time (how long the depth takes to come up when switched on).
+
+    All have Drive, which sets how hard the circuit is driven (the output is compensated, so
+    it doesn't change the level), and Noise, the BBD's hiss from off to the pedal's level. Each channel has
+    its own circuit, swept by one LFO. No latency.
+
+    It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms, and switching back on starts the model afresh, so the
+    vibrato's Rise Time runs again.
+*/
+class ModulationNode : public juce::AudioPluginInstance
+{
+public:
+    enum class Model { flanger = 0, chorus = 1, delay = 2, vibrato = 3 };
+
+    ModulationNode();
+    ~ModulationNode() override;
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Modulation"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return getModel() == Model::delay ? 30.0 : 2.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    InternalParameter& getModelParameter() noexcept       { return *modelParam; }
+    InternalParameter& getManualParameter() noexcept      { return *manualParam; }
+    InternalParameter& getDepthParameter() noexcept       { return *depthParam; }
+    InternalParameter& getRateParameter() noexcept        { return *rateParam; }
+    InternalParameter& getResonanceParameter() noexcept   { return *resonanceParam; }
+    InternalParameter& getChorusRateParameter() noexcept  { return *chorusRateParam; }
+    InternalParameter& getChorusDepthParameter() noexcept { return *chorusDepthParam; }
+    InternalParameter& getChorusModeParameter() noexcept  { return *chorusModeParam; }
+    InternalParameter& getRepeatRateParameter() noexcept  { return *repeatRateParam; }
+    InternalParameter& getEchoParameter() noexcept        { return *echoParam; }
+    InternalParameter& getIntensityParameter() noexcept   { return *intensityParam; }
+    InternalParameter& getDriveParameter() noexcept       { return *driveParam; }
+    InternalParameter& getNoiseParameter() noexcept       { return *noiseParam; }
+    InternalParameter& getSmoothParameter() noexcept      { return *smoothParam; }
+    InternalParameter& getVibratoRateParameter() noexcept { return *vibratoRateParam; }
+    InternalParameter& getVibratoDepthParameter() noexcept { return *vibratoDepthParam; }
+    InternalParameter& getRiseTimeParameter() noexcept    { return *riseTimeParam; }
+    InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
+
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
+
+    /** The BBD delay right now, in milliseconds, for the editor. */
+    float getDelayMs() const noexcept { return delayMs.load (std::memory_order_relaxed); }
+
+private:
+    InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
+    InternalParameter* addRate (const juce::String& id, const juce::String& name, float defaultPercent, double (*hz) (double));
+    void updateControls();
+    void resetModel (Model);
+    void processModel (Model, float* const* data, int numChannels, int numSamples);
+    double delaySeconds (Model) const noexcept;
+    double noiseGain() const;
+
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* manualParam = nullptr;
+    InternalParameter* depthParam = nullptr;
+    InternalParameter* rateParam = nullptr;
+    InternalParameter* resonanceParam = nullptr;
+    InternalParameter* chorusRateParam = nullptr;
+    InternalParameter* chorusDepthParam = nullptr;
+    InternalParameter* chorusModeParam = nullptr;
+    InternalParameter* repeatRateParam = nullptr;
+    InternalParameter* echoParam = nullptr;
+    InternalParameter* intensityParam = nullptr;
+    InternalParameter* driveParam = nullptr;
+    InternalParameter* noiseParam = nullptr;
+    InternalParameter* smoothParam = nullptr;
+    InternalParameter* vibratoRateParam = nullptr;
+    InternalParameter* vibratoDepthParam = nullptr;
+    InternalParameter* riseTimeParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+
+    ModulationDsp::Flanger flanger;
+    ModulationDsp::Chorus chorus;
+    ModulationDsp::AnalogDelay delay;
+    ModulationDsp::Vibrato vibrato;
+    Model runningModel = Model::flanger;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
+    std::atomic<float> delayMs { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModulationNode)
+};

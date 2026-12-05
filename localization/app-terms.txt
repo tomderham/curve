@@ -142,6 +142,8 @@ Quit Curve
 Retry Scan
 Sync Index
 Continuous
+Analog Delay
+Modulation
 Audio I/O
 Change...
 MIDI Port
@@ -153,11 +155,16 @@ MIDI I/O
 Settings
 Spectrum
 Turn Off
+Rise Time
 Pre-roll
+Vibrato
+Flanger
 Clipper
+Chorus
 Disable
 Enabled
 More...
+Smooth
 Levels
 Looper
 Player

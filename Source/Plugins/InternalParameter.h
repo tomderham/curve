@@ -305,4 +305,65 @@ private:
     bool updatingComboBox = false;
 };
 
+/**
+    Keeps a row of radio buttons and a choice InternalParameter in sync both ways:
+    button i is option i. The buttons need no items added first, so the binding
+    can be a member. onParameterChanged runs on the message thread after the
+    buttons have been updated, however the parameter was changed.
+*/
+class InternalChoiceButtonsBinding final : private juce::AudioProcessorParameter::Listener,
+                                           private juce::AsyncUpdater
+{
+public:
+    InternalChoiceButtonsBinding (InternalParameter& p, std::initializer_list<juce::Button*> b, int radioGroupId)
+        : parameter (p), buttons (b)
+    {
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            auto* button = buttons[i];
+            button->setClickingTogglesState (true);
+            button->setRadioGroupId (radioGroupId);
+            button->setToggleState ((int) i == parameter.getIndex(), juce::dontSendNotification);
+            button->onClick = [this, i]
+            {
+                if (! buttons[i]->getToggleState() || parameter.getIndex() == (int) i)
+                    return;
+
+                parameter.beginChangeGesture();
+                parameter.set ((float) i);
+                parameter.endChangeGesture();
+            };
+        }
+
+        parameter.addListener (this);
+    }
+
+    ~InternalChoiceButtonsBinding() override
+    {
+        cancelPendingUpdate();
+        parameter.removeListener (this);
+        for (auto* button : buttons)
+            button->onClick = nullptr;
+    }
+
+    std::function<void()> onParameterChanged;
+
+private:
+    void parameterValueChanged (int, float) override    { triggerAsyncUpdate(); }
+    void parameterGestureChanged (int, bool) override   {}
+
+    void handleAsyncUpdate() override
+    {
+        const auto index = parameter.getIndex();
+        if (juce::isPositiveAndBelow (index, (int) buttons.size()))
+            buttons[(size_t) index]->setToggleState (true, juce::dontSendNotification);
+
+        if (onParameterChanged != nullptr)
+            onParameterChanged();
+    }
+
+    InternalParameter& parameter;
+    std::vector<juce::Button*> buttons;
+};
+
 #endif // JUCE_MODULE_AVAILABLE_juce_gui_basics

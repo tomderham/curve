@@ -63,6 +63,7 @@
 #include "InvertPhaseNode.h"
 #include "MeterNode.h"
 #include "MidSideNode.h"
+#include "ModulationNode.h"
 #include "OutputInterfaceLoopbackNode.h"
 #include "PanNode.h"
 #include "PluginGraph.h"
@@ -233,6 +234,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         dlay.numOutputChannels = 2;
         result.push_back (dlay);
 
+        PluginDescription modu;
+        ModulationNode().fillInPluginDescription (modu);
+        result.push_back (modu);
+
         PluginDescription metr;
         metr.name = "Meter";
         metr.descriptiveName = "Meter";
@@ -334,6 +339,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::encode); },
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::decode); },
         [] { return std::make_unique<DelayNode>(); },
+        [] { return std::make_unique<ModulationNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },

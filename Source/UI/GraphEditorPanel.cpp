@@ -237,6 +237,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Delay")
         return "Delay: Delays each channel by whole samples, up to 2 seconds";
 
+    if (name == "Modulation")
+        return "Modulation: A flanger, a stereo chorus, an analog delay and a vibrato, each modeled on a classic 1980s BBD pedal";
+
     if (name == "Audio Recorder")
         return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
 

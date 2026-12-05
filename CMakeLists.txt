@@ -48,6 +48,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/InvertPhaseNode.cpp
     Source/Plugins/MeterNode.cpp
     Source/Plugins/MidSideNode.cpp
+    Source/Plugins/ModulationNode.cpp
     Source/Plugins/PanNode.cpp
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/ScoreViewerNode.cpp

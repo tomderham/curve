@@ -64,6 +64,16 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 - **Delay:** whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.
 - **Invert Phase:** inverts the polarity of each channel. Multi-channel.
 
+## Effects
+
+- **Modulation:** a flanger, a stereo chorus, an analog delay and a vibrato, each modeled on the circuit of a classic 1980s BBD (bucket-brigade delay) pedal. Choose one with the buttons at the top.
+  - **Flanger** has the pedal's four controls. **Manual** sets the delay, from 6.4 ms down to 0.5 ms. **Depth** sets how far the LFO sweeps it; at 100%, Manual has no effect, as on the pedal. **Rate** sets the LFO's speed, from one sweep every 14 seconds to 12 a second, and the sweep narrows at fast rates. **Res** (resonance) adds feedback for a ringing, metallic sound. Near the top of its range it can oscillate by itself at short delays, so turn it down if it whistles.
+  - **Chorus** has **Rate**, from one sweep every 3 seconds to almost 4 a second, and **Depth**, how far the LFO sweeps the delay around 5 ms. **Mode** sets what the pedal's two outputs give, on left and right: in **I**, dry plus chorus on the left and dry minus chorus on the right, for a wide stereo chorus that's still a plain chorus in mono; in **II**, only the chorus on the left, for vibrato, and the dry sound on the right. Odd channels get the left output and even channels the right.
+  - **Analog Delay** has **Repeat Rate**, the delay from 300 ms down to 20 ms, with most of the change near the top of the knob, as on the pedal; **Echo**, the level of the echoes; and **Intensity**, how many repeats. Each repeat is darker than the last. From about 90%, the echoes build up and run away by themselves, so turn Intensity down if it takes off. As on the pedal, a compander keeps the delay chip's hiss down: you hear it only under the echoes. At long delays the chip also adds a faint metallic hash above the echoes, which a guitar amp's speaker would normally hide. **Smooth** removes it. It isn't on the pedal, so it's off by default.
+  - **Vibrato** gives only the effect, so the pitch of the whole sound wavers. **Rate** sets the speed, from 2 to 14 a second, and the swing narrows at fast rates, as on the pedal. **Depth** sets how far the pitch swings; near the top it gets very deep. **Rise Time** sets how long the vibrato takes to come up each time the effect is switched on, from at once to about 3 seconds, as on the pedal.
+  - All four have **Drive**, which sets how hard the signal drives the circuit, for more or less of its saturation, without changing the output level. Higher compresses and colors the sound more, like a hot guitar into the pedal; the chorus shows it more than the flanger. **Noise** sets the delay chip's hiss, from off, the default, up to 0 dB, the pedal's own level. **Bypass** in the window does the same as the node's own bypass button.
+  - No latency. Multi-channel, with one LFO or clock for every channel so the stereo image stays put.
+
 ## Record and Play
 
 ### Audio Recorder
