@@ -108,7 +108,8 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 录制连接到它的任何信号。多通道。点按录音按钮可开始和停止录音。录音时，窗口会显示时间和滚动的波形。
 
 - **名称：** 录音的命名方式。如果设置了名称（例如 Verse），录音会编号为 Verse 1、Verse 2，依此类推。如果没有设置名称，录音会以 Curve Recording 加日期和时间命名。
-- **格式：** WAV 16-bit、WAV 24-bit、WAV 32-bit Float、FLAC 16-bit、FLAC 24-bit 或 AIFF 24-bit。FLAC 是无损格式，大小约为 WAV 的一半。
+- **格式：** WAV 16-bit、WAV 24-bit、WAV 32-bit Float、FLAC 16-bit、FLAC 24-bit 或 AIFF 24-bit。FLAC 是无损格式，大小约为 WAV 的一半。16 位和 24 位格式会加入抖动（dither），因此最微弱的声音会融入轻微而稳定的嘶声，而不会变得粗糙；静音则保持完全无声。
+- **Normalize：** 保存每段录音时，将其最响的峰值调到 −1 dBFS，必要时调高或调低音量。Curve 会先录到一个隐藏文件中，停止后再以所选格式保存录音，期间窗口显示 Normalizing。静音的录音不会被调高。如果某段录音无法标准化（例如磁盘已满），会按录制时的原样保留，存为名称中带有 (not normalized) 的 WAV 32-bit Float 文件，窗口显示 Not normalized。如果 Curve 意外退出时正在录制或标准化某段录音，下次打开时也会同样处理。
 - **Pre-roll：** 关闭，或按下 Record 之前的 10、30 或 60 秒。这样 Curve 会保留它听到的最后一分钟内容，因此如果你在按下 Record 之前弹出了满意的段落，录音中仍会包含它。
 - **Start on sound, stop after：** 自动录音，在声音开始时开始（包括任何预录内容），并在经过所选时长（2 到 60 秒）的静音后停止。
 

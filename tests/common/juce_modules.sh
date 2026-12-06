@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compiles JUCE's core, events, audio basics, audio formats and headless processor modules once,
+# Compiles JUCE's core, events, data structures, audio basics, audio formats and headless processor modules once,
 # sanitized as the tests are, and prints the objects to link. Kept between runs, by JUCE's commit,
 # so each test that needs them doesn't build them again.
 #
@@ -35,7 +35,7 @@ mkdir -p "$cache"
 
 objects=""
 
-for module in juce_core juce_events juce_audio_basics juce_audio_formats juce_audio_processors_headless; do
+for module in juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats juce_audio_processors_headless; do
     object="$cache/$module.o"
 
     if [ ! -f "$object" ]; then

@@ -59,6 +59,28 @@ juce::StringArray AudioRecorderNode::getFormatNames()
     return { "WAV 16-bit", "WAV 24-bit", "WAV 32-bit Float", "FLAC 16-bit", "FLAC 24-bit", "AIFF 24-bit" };
 }
 
+RecordingFormat AudioRecorderNode::getRecordingFormat (Format f)
+{
+    using Codec = RecordingFormat::Codec;
+
+    switch (f)
+    {
+        case Format::wav16:      return { Codec::wav,  16, false };
+        case Format::wav24:      return { Codec::wav,  24, false };
+        case Format::wav32Float: return { Codec::wav,  32, true };
+        case Format::flac16:     return { Codec::flac, 16, false };
+        case Format::flac24:     return { Codec::flac, 24, false };
+        case Format::aiff24:     return { Codec::aiff, 24, false };
+    }
+
+    return {};
+}
+
+float AudioRecorderNode::getNormalizeProgress() const
+{
+    return normalizeProgress != nullptr ? normalizeProgress->fraction.load() : -1.0f;
+}
+
 void AudioRecorderNode::handleAsyncUpdate()
 {
     if (recordParam->isOn() && ! isRecording())
@@ -223,6 +245,7 @@ void AudioRecorderNode::startRecording()
         return;
 
     writeError.clear();
+    writeErrorTitle.clear();
     writeFailed = false;
 
     const auto numChans = juce::jlimit (1, maxRecorderChannels, getMainBusNumInputChannels());
@@ -230,53 +253,63 @@ void AudioRecorderNode::startRecording()
     fifoBuffer.clear();
     samplesRecorded.store (0, std::memory_order_release);
 
-    // In the folder chosen in Preferences > Files, by default the Desktop
-    std::unique_ptr<juce::AudioFormat> audioFormat;
-    int bits = 24;
-    auto sampleFormat = juce::AudioFormatWriterOptions::SampleFormat::integral;
+    // In the folder chosen in Preferences > Files, by default the Desktop. Normalized, it's recorded
+    // to a temporary file beside it first, as 32-bit float
+    recordingFormat = getRecordingFormat (format);
+    recordingToNormalize = normalize;
+    recordedPeak = 0.0f;
+    // Set as the last recording only once it's started
+    const auto next = getNextFile();
+    const auto file = recordingToNormalize ? RecordingNormalizer::getTemporaryFile (next) : next;
+    const auto fileFormat = recordingToNormalize ? RecordingFormat::temporary() : recordingFormat;
 
-    switch (format)
+    // Not only the rate: FLAC has at most 8 channels
+    const auto formatError = "Couldn't start a " + getFormatNames()[(int) format] + " recording with " + juce::String (numChans)
+                           + (numChans == 1 ? " channel" : " channels") + " at " + juce::String (currentSampleRate / 1000.0, 1) + " kHz.";
+
+    // Normalized, the format it's saved in is checked now, rather than once it's recorded
+    if (recordingToNormalize && ! recordingFormat.canWrite (currentSampleRate, numChans))
     {
-        case Format::wav16:      audioFormat = std::make_unique<juce::WavAudioFormat>();  bits = 16; break;
-        case Format::wav24:      audioFormat = std::make_unique<juce::WavAudioFormat>();  bits = 24; break;
-        case Format::wav32Float: audioFormat = std::make_unique<juce::WavAudioFormat>();  bits = 32;
-                                 sampleFormat = juce::AudioFormatWriterOptions::SampleFormat::floatingPoint; break;
-        case Format::flac16:     audioFormat = std::make_unique<juce::FlacAudioFormat>(); bits = 16; break;
-        case Format::flac24:     audioFormat = std::make_unique<juce::FlacAudioFormat>(); bits = 24; break;
-        case Format::aiff24:     audioFormat = std::make_unique<juce::AiffAudioFormat>(); bits = 24; break;
+        writeError = formatError;
+        writeErrorTitle = "Recording failed";
+        autoStartFailed = true;
+        return;
     }
 
-    lastRecordedFile = getNextFile();
-
-    auto outStream = lastRecordedFile.createOutputStream();
+    auto outStream = file.createOutputStream();
 
     // Said, as a write that fails is, rather than nothing happening; Auto doesn't try again until
     // it's turned off and on, or a recording starts
     if (outStream == nullptr)
     {
-        writeError = "Couldn't create " + lastRecordedFile.getFileName() + " in " + lastRecordedFile.getParentDirectory().getFullPathName()
+        writeError = "Couldn't create " + next.getFileName() + " in " + next.getParentDirectory().getFullPathName()
                    + ". Check that the folder exists and Curve can write to it.";
+        writeErrorTitle = "Recording failed";
         autoStartFailed = true;
         return;
     }
 
-    const auto options = juce::AudioFormatWriterOptions().withSampleRate (currentSampleRate)
-                                                         .withNumChannels (numChans)
-                                                         .withBitsPerSample (bits)
-                                                         .withSampleFormat (sampleFormat);
-
     std::unique_ptr<juce::OutputStream> stream (outStream.release());
-    auto newWriter = audioFormat->createWriterFor (stream, options);
+    auto newWriter = fileFormat.createWriter (stream, currentSampleRate, numChans);
 
     if (newWriter == nullptr)
     {
-        lastRecordedFile.deleteFile();
-        writeError = "Couldn't start a recording in this format at " + juce::String (currentSampleRate / 1000.0, 1) + " kHz.";
+        stream.reset();
+        file.deleteFile();
+        writeError = formatError;
+        writeErrorTitle = "Recording failed";
         autoStartFailed = true;
         return;
     }
 
     autoStartFailed = false;
+    lastRecordedFile = next;
+    temporaryFile = recordingToNormalize ? file : juce::File();
+
+    dither.prepare (fileFormat.bits, fileFormat.isFloat, currentSampleRate);
+
+    if (dither.isActive())
+        ditherBuffer.setSize (numChans, ditherChunk, false, false, true);
 
     {
         const juce::ScopedLock sl (writerLock);
@@ -295,36 +328,52 @@ void AudioRecorderNode::startRecording()
         recordParam->set (1.0f);
 }
 
-namespace
-{
-    juce::String getExtension (AudioRecorderNode::Format f)
-    {
-        using F = AudioRecorderNode::Format;
-        return f == F::flac16 || f == F::flac24 ? ".flac" : f == F::aiff24 ? ".aif" : ".wav";
-    }
-}
-
 juce::File AudioRecorderNode::getNextFile() const
 {
     const auto folder = CurveFolders::get (CurveFolders::Kind::recordings);
-    const auto extension = getExtension (format);
+    const auto extension = getRecordingFormat (format).getExtension();
+
+    // A name's taken while a recording to it is being normalized, as the file isn't there yet
+    const auto isTaken = [] (const juce::File& f) { return f.exists() || RecordingNormalizer::getTemporaryFile (f).exists(); };
 
     if (fileName.isEmpty())
-        return folder.getChildFile ("Curve Recording " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S") + extension)
-                     .getNonexistentSibling();
+    {
+        const auto base = "Curve Recording " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S");
+        auto candidate = folder.getChildFile (base + extension);
 
-    // The number after the highest there is, whatever its format, so takes count up in order
+        for (int n = 2; isTaken (candidate); ++n)
+            candidate = folder.getChildFile (base + " (" + juce::String (n) + ")" + extension);
+
+        return candidate;
+    }
+
+    // The number after the highest there is, whatever its format, so takes count up in order:
+    // counting those being normalized, and those that couldn't be
     int highest = 0;
 
-    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, fileName + " *"))
+    const auto count = [this, &highest] (juce::String name)
     {
-        const auto rest = f.getFileNameWithoutExtension().substring (fileName.length() + 1);
+        if (name.endsWith (RecordingNormalizer::unnormalizedSuffix))
+            name = name.dropLastCharacters ((int) strlen (RecordingNormalizer::unnormalizedSuffix));
+
+        const auto rest = name.substring (fileName.length() + 1);
 
         if (rest.isNotEmpty() && rest.containsOnly ("0123456789"))
             highest = juce::jmax (highest, rest.getIntValue());
-    }
+    };
 
-    return folder.getChildFile (fileName + " " + juce::String (highest + 1) + extension).getNonexistentSibling();
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, fileName + " *"))
+        count (f.getFileNameWithoutExtension());
+
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, RecordingNormalizer::getTemporaryFilePattern (fileName + " ")))
+        count (RecordingNormalizer::getTargetOf (f).getFileNameWithoutExtension());
+
+    auto candidate = folder.getChildFile (fileName + " " + juce::String (highest + 1) + extension);
+
+    for (int n = 2; isTaken (candidate); ++n)
+        candidate = folder.getChildFile (fileName + " " + juce::String (highest + n) + extension);
+
+    return candidate;
 }
 
 void AudioRecorderNode::stopRecording()
@@ -352,16 +401,84 @@ void AudioRecorderNode::stopRecording()
         writer.reset();
     }
 
-    rememberRecording (lastRecordedFile);
+    // A write that failed, e.g. the disk filled up: what was recorded is kept as it is, as there's no
+    // room to normalize it, and the recording's failure is what's said (see timerCallback())
+    if (recordingToNormalize && writeFailed.load())
+    {
+        if (const auto kept = RecordingNormalizer::keepUnnormalized (temporaryFile, lastRecordedFile); kept.existsAsFile())
+        {
+            lastRecordedFile = kept;
+            rememberRecording (kept);
+        }
+    }
+    else if (recordingToNormalize)
+    {
+        normalizeLastRecording();
+    }
+    else
+    {
+        rememberRecording (lastRecordedFile);
+    }
+}
+
+// Saved in its format, scaled, by the app-wide normalizer, which carries on if this node goes. The
+// file's listed once it's there; if it can't be, what was recorded is, as it was
+void AudioRecorderNode::normalizeLastRecording()
+{
+    normalizeProgress = std::make_shared<RecordingNormalizer::Progress>();
+    normalizingFile = lastRecordedFile;
+
+    RecordingNormalizer::Request request;
+    request.temporaryFile = temporaryFile;
+    request.target = lastRecordedFile;
+    request.format = recordingFormat;
+    request.peak = recordedPeak;
+    request.progress = normalizeProgress;
+    request.onFinished = [safeThis = juce::WeakReference<AudioRecorderNode> (this), progress = normalizeProgress,
+                          target = lastRecordedFile] (const RecordingNormalizer::Result& result)
+    {
+        if (result.file.existsAsFile())
+            rememberRecording (result.file);
+
+        auto* node = safeThis.get();
+
+        if (node == nullptr)
+            return;
+
+        if (node->normalizeProgress == progress)
+        {
+            node->normalizeProgress.reset();
+            node->normalizingFile = juce::File();
+        }
+
+        // Unless a recording's been made since, which is the last
+        if (node->lastRecordedFile == target && result.file.existsAsFile())
+            node->lastRecordedFile = result.file;
+
+        if (! result.normalized)
+        {
+            node->writeError = "Couldn't normalize " + target.getFileName() + ". " + result.error
+                             + (result.file.existsAsFile() ? " Saved as " + result.file.getFileName() + ", as it was recorded." : juce::String());
+            node->writeErrorTitle = "Not normalized";
+        }
+    };
+
+    normalizer->add (std::move (request));
 }
 
 void AudioRecorderNode::timerCallback()
 {
     // A write that failed, e.g. the disk's full: stopped, and said, rather than recording nothing
-    if (writeFailed.exchange (false) && isRecording())
+    if (writeFailed.load() && isRecording())
     {
+        // Still set as it stops, so a normalized recording isn't normalized, but kept as it is
+        const auto name = lastRecordedFile.getFileName();
         stopRecording();
-        writeError = "Couldn't write to " + lastRecordedFile.getFileName() + ". The disk may be full or disconnected.";
+        writeFailed = false;
+
+        writeError = "Couldn't write to " + name + ". The disk may be full or disconnected."
+                   + (lastRecordedFile.getFileName() != name ? " What was recorded is kept as " + lastRecordedFile.getFileName() + "." : juce::String());
+        writeErrorTitle = "Recording failed";
         startedByAuto = false;
 
         // Auto doesn't start another at once, onto the same disk, which would hide the error
@@ -446,7 +563,7 @@ void AudioRecorderNode::writeHistory()
         const auto pos = (int) (from % size);
         const auto chunk = (int) juce::jmin (length, size - pos, (juce::int64) 8192);
 
-        if (! writer->writeFromAudioSampleBuffer (historyBuffer, pos, chunk))
+        if (! writeBlock (historyBuffer, pos, chunk))
         {
             writeFailed = true;
             return;
@@ -471,14 +588,56 @@ void AudioRecorderNode::writeFromFifo (int numSamples)
         // A disk that's full, or gone: said, and the recording's stopped (see timerCallback())
         if (writer != nullptr)
         {
-            if (size1 > 0 && ! writer->writeFromAudioSampleBuffer (fifoBuffer, start1, size1))
+            if (size1 > 0 && ! writeBlock (fifoBuffer, start1, size1))
                 writeFailed = true;
-            if (size2 > 0 && ! writer->writeFromAudioSampleBuffer (fifoBuffer, start2, size2))
+            if (size2 > 0 && ! writeBlock (fifoBuffer, start2, size2))
                 writeFailed = true;
         }
     }
 
     fifo.finishedRead (size1 + size2);
+}
+
+// Under the writer's lock. Normalized, it keeps the loudest sample, leaving out NaN and Inf. In 16
+// or 24-bit, it's dithered on the way, in chunks, on a copy
+bool AudioRecorderNode::writeBlock (const juce::AudioBuffer<float>& buffer, int start, int numSamples)
+{
+    if (recordingToNormalize)
+    {
+        for (int ch = 0; ch < writer->getNumChannels() && ch < buffer.getNumChannels(); ++ch)
+        {
+            const auto* samples = buffer.getReadPointer (ch, start);
+
+            for (int i = 0; i < numSamples; ++i)
+                if (const auto level = std::abs (samples[i]); level > recordedPeak && std::isfinite (level))
+                    recordedPeak = level;
+        }
+    }
+
+    if (! dither.isActive())
+        return writer->writeFromAudioSampleBuffer (buffer, start, numSamples);
+
+    for (int done = 0; done < numSamples;)
+    {
+        const auto n = juce::jmin (numSamples - done, ditherBuffer.getNumSamples());
+
+        for (int ch = 0; ch < ditherBuffer.getNumChannels(); ++ch)
+        {
+            if (ch < buffer.getNumChannels())
+                ditherBuffer.copyFrom (ch, 0, buffer, ch, start + done, n);
+            else
+                ditherBuffer.clear (ch, 0, n);
+        }
+
+        dither.process (ditherBuffer, 0, n);
+
+        if (! writer->writeFromAudioSampleBuffer (ditherBuffer, 0, n))
+            return false;
+
+        done += n;
+    }
+
+    return true;
 }
 
 void AudioRecorderNode::run()
@@ -489,12 +648,26 @@ void AudioRecorderNode::run()
 
     writeHistory();
 
+    lastFlushTime = juce::Time::getMillisecondCounter();
+
     while (! threadShouldExit())
     {
         if (const auto ready = fifo.getNumReady(); ready >= 512)
             writeFromFifo (ready);
         else
             wait (5);
+
+        // The header brought up to date now and then (WAV), so after a crash the file has what was
+        // recorded until shortly before
+        if (const auto now = juce::Time::getMillisecondCounter(); now - lastFlushTime > 2000)
+        {
+            const juce::ScopedLock sl (writerLock);
+
+            if (writer != nullptr)
+                writer->flush();
+
+            lastFlushTime = now;
+        }
     }
 
     // What's left as it stops, unless what was kept was cut short, which it would follow on from
@@ -543,6 +716,12 @@ void AudioRecorderNode::forgetRecording (const juce::File& file)
     }
 }
 
+void AudioRecorderNode::recoverUnfinishedRecordings()
+{
+    for (const auto& file : RecordingNormalizer::recoverLeftovers (CurveFolders::get (CurveFolders::Kind::recordings)))
+        rememberRecording (file);
+}
+
 bool AudioRecorderNode::renameRecording (const juce::File& file, const juce::String& newName)
 {
     const auto name = juce::File::createLegalFileName (newName.trim());
@@ -580,6 +759,7 @@ void AudioRecorderNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("name", fileName);
     xml.setAttribute ("keepSeconds", historySeconds);
     xml.setAttribute ("silenceSeconds", silenceSeconds);
+    xml.setAttribute ("normalize", normalize);
     xml.setAttribute ("auto", autoParam->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -591,6 +771,7 @@ void AudioRecorderNode::setStateInformation (const void* data, int sizeInBytes)
         format = (Format) juce::jlimit (0, (int) Format::aiff24, xml->getIntAttribute ("format", (int) Format::wav32Float));
         setFileName (xml->getStringAttribute ("name"));
         setSilenceSeconds (xml->getIntAttribute ("silenceSeconds", 5));
+        setNormalize (xml->getBoolAttribute ("normalize", false));
         autoParam->setValueNotifyingHost (xml->getBoolAttribute ("auto") ? 1.0f : 0.0f);
         setHistorySeconds (xml->getIntAttribute ("keepSeconds", 0));
     }

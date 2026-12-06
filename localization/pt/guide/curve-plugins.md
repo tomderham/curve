@@ -108,7 +108,8 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 Grava o que você conectar a ele. Multicanal. Clique no botão de gravação para iniciar e parar. A janela mostra o tempo e uma forma de onda rolando enquanto ele grava.
 
 - **Name:** o nome das gravações. Com um nome, como Verse, elas são numeradas Verse 1, Verse 2 e assim por diante. Sem nome, elas se chamam Curve Recording seguido da data e da hora.
-- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit ou AIFF 24-bit. O FLAC é sem perdas e tem cerca de metade do tamanho do WAV.
+- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit ou AIFF 24-bit. O FLAC é sem perdas e tem cerca de metade do tamanho do WAV. Os formatos de 16 e 24 bits recebem dither, então os sons mais baixos se dissolvem em um chiado leve e constante em vez de ficarem granulados, e o silêncio continua totalmente silencioso.
+- **Normalize:** salva cada gravação com o pico mais alto em −1 dBFS, aumentando ou diminuindo o volume. O Curve grava primeiro em um arquivo oculto e, quando para, salva a gravação no formato escolhido, enquanto a janela mostra Normalizing. Uma gravação em silêncio não é aumentada. Se uma gravação não puder ser normalizada, por exemplo porque o disco está cheio, ela é mantida como foi gravada, como um arquivo WAV 32-bit Float com (not normalized) no nome, e a janela mostra Not normalized. O mesmo acontece, na próxima vez que o Curve abrir, com uma gravação que ele estava gravando ou normalizando quando foi fechado inesperadamente.
 - **Pre-roll:** Off, ou os 10, 30 ou 60 segundos antes de Record. O Curve então guarda o último minuto do que ouve, então, se você tocar algo de que gosta antes de pressionar Record, a gravação ainda inclui esse trecho.
 - **Start on sound, stop after:** grava sozinho, começando quando o som começa, incluindo o pre-roll, e parando após o tempo de silêncio escolhido, de 2 a 60 segundos.
 

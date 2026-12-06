@@ -108,7 +108,8 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 Records whatever you connect to it. Multi-channel. Click the record button to start and stop. The window shows the time and a scrolling waveform while it records.
 
 - **Name:** what recordings are called. With a name, such as Verse, they're numbered Verse 1, Verse 2 and so on. Without one, they're named Curve Recording and the date and time.
-- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit or AIFF 24-bit. FLAC is lossless and about half the size of WAV.
+- **Format:** WAV 16-bit, WAV 24-bit, WAV 32-bit Float, FLAC 16-bit, FLAC 24-bit or AIFF 24-bit. FLAC is lossless and about half the size of WAV. The 16 and 24-bit formats are dithered, so the quietest sounds fade into a faint, steady hiss instead of turning grainy, and silence stays completely silent.
+- **Normalize:** saves each recording with its loudest peak at −1 dBFS, turning it up or down. Curve records to a hidden file first, then saves the recording in the chosen format once it stops, while the window says Normalizing. A silent recording isn't turned up. If a recording can't be normalized, for example because the disk is full, it's kept as it was recorded, as a WAV 32-bit Float file with (not normalized) in its name, and the window says Not normalized. The same happens to a recording Curve was recording or normalizing when it quit unexpectedly, the next time it opens.
 - **Pre-roll:** Off, or the 10, 30 or 60 seconds before Record. Curve then keeps the last minute of what it hears, so if you play something you like before pressing Record, the recording still includes it.
 - **Start on sound, stop after:** records by itself, starting when sound begins, including any pre-roll, and stopping after the chosen length of silence, from 2 to 60 seconds.
 

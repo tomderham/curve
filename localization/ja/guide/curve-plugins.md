@@ -108,7 +108,8 @@ Meter、Audio Recorder、Looper、Player、Metronome、Music Remoteのウイン�
 接続したものを録音します。マルチチャンネル。録音ボタンをクリックして開始・停止します。録音中は、ウインドウに時間とスクロールする波形が表示されます。
 
 - **Name:** 録音の名前。Verseのような名前を付けると、Verse 1、Verse 2のように番号が付きます。名前がない場合は、Curve Recordingと日時の名前になります。
-- **Format:** WAV 16-bit、WAV 24-bit、WAV 32-bit Float、FLAC 16-bit、FLAC 24-bit、AIFF 24-bit。FLACはロスレスで、サイズはWAVの約半分です。
+- **Format:** WAV 16-bit、WAV 24-bit、WAV 32-bit Float、FLAC 16-bit、FLAC 24-bit、AIFF 24-bit。FLACはロスレスで、サイズはWAVの約半分です。16ビットと24ビットの形式にはディザがかかるため、最も小さな音はざらついた音にならず、かすかで一定のヒスノイズに溶け込みます。無音は完全な無音のままです。
+- **Normalize:** 各録音を、最も大きなピークが−1 dBFSになるように音量を上げ下げして保存します。Curveはまず隠しファイルに録音し、停止後に選んだ形式で録音を保存します。その間、ウインドウにはNormalizingと表示されます。無音の録音は音量を上げません。ディスクがいっぱいなどの理由でノーマライズできない場合、録音は録音したままの状態で、名前に(not normalized)が付いたWAV 32-bit Floatファイルとして残され、ウインドウにはNot normalizedと表示されます。Curveが予期せず終了したときに録音中またはノーマライズ中だった録音も、次に開いたときに同じように扱われます。
 - **Pre-roll:** Off、またはRecordの前の10秒、30秒、60秒。Curveは聴こえた音の直近1分間を保持するため、Recordを押す前に気に入った演奏をしても、録音に含まれます。
 - **Start on sound, stop after:** 自動で録音します。音が始まると(プリロールを含めて)録音を開始し、選んだ長さ(2〜60秒)の無音が続くと停止します。
 

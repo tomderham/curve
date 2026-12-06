@@ -94,6 +94,11 @@ public:
         };
         addAndMakeVisible (formatBox);
 
+        normalizeSwitch.setButtonText ("Normalize");
+        normalizeSwitch.setTooltip ("Save each recording with its loudest peak at -1 dBFS, once it stops");
+        normalizeSwitch.onClick = [this] { recorder.setNormalize (normalizeSwitch.getToggleState()); };
+        addAndMakeVisible (normalizeSwitch);
+
         includeBox.addItemList ({ "Off", "10 Seconds", "30 Seconds", "60 Seconds" }, 1);
         includeBox.setTooltip ("Keeps the last minute of audio, so a recording can start up to 60 seconds before you press Record");
         includeBox.onChange = [this]
@@ -215,7 +220,7 @@ public:
         isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
 
         for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &formatLabel, &includeLabel, &autoLabel, &silenceLabel,
-                                                                &nameEditor, &includeBox, &silenceBox, &formatBox, &autoSwitch,
+                                                                &nameEditor, &includeBox, &silenceBox, &formatBox, &autoSwitch, &normalizeSwitch,
                                                                 &revealFolder, &recentHeader, &lastRow })
             c->setVisible (! isCompact);
 
@@ -253,7 +258,14 @@ public:
         };
 
         nameEditor.setBounds (row (nameLabel));
-        formatBox.setBounds (row (formatLabel).withWidth (180));
+        // The format, then whether it's normalized, on one line
+        auto formatRow = row (formatLabel);
+        normalizeSwitch.setBounds (formatRow.withWidth (200));
+        getLookAndFeel().changeToggleButtonWidthToFitText (normalizeSwitch);
+        const auto switchWidth = normalizeSwitch.getWidth();
+        formatBox.setBounds (formatRow.removeFromLeft (juce::jmin (180, formatRow.getWidth() - switchWidth - 12)));
+        formatRow.removeFromLeft (12);
+        normalizeSwitch.setBounds (formatRow.removeFromLeft (switchWidth));
         includeBox.setBounds (row (includeLabel).withWidth (250));
 
         auto autoRow = row (autoLabel);
@@ -355,7 +367,7 @@ private:
 
         // A scene switch sets the node's options in place, with its window open: shown as it has
         // them. The name isn't while it's being typed
-        if (const auto options = std::tuple (recorder.getHistorySeconds(), recorder.getSilenceSeconds(), (int) recorder.getFormat());
+        if (const auto options = std::tuple (recorder.getHistorySeconds(), recorder.getSilenceSeconds(), (int) recorder.getFormat(), recorder.getNormalize());
             options != shownOptions)
         {
             shownOptions = options;
@@ -365,11 +377,14 @@ private:
         if (! nameEditor.hasKeyboardFocus (true) && nameEditor.getText() != recorder.getFileName())
             nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
 
-        // A recording just finished: it's the last one
-        if (wasRecording != recorder.isRecording())
+        // A recording just finished, or finished being normalized: it's the last one
+        const auto normalizing = recorder.getNormalizeProgress() >= 0.0f;
+
+        if (wasRecording != recorder.isRecording() || wasNormalizing != normalizing)
             refreshRecent();
 
         wasRecording = recorder.isRecording();
+        wasNormalizing = normalizing;
     }
 
     void update()
@@ -379,30 +394,37 @@ private:
         const bool autoOn = recorder.getAutoParameter().isOn();
 
         const auto error = rec ? juce::String() : recorder.getWriteError();
-        statusLabel.setText (rec ? "Recording" : error.isNotEmpty() ? "Recording failed" : autoOn ? "Waiting for sound" : "Ready to record",
+        const auto progress = rec ? -1.0f : recorder.getNormalizeProgress();
+        const bool normalizing = progress >= 0.0f;
+
+        statusLabel.setText (rec ? "Recording" : normalizing ? "Normalizing"
+                                 : error.isNotEmpty() ? recorder.getWriteErrorTitle() : autoOn ? "Waiting for sound" : "Ready to record",
                              juce::dontSendNotification);
-        statusLabel.setColour (juce::Label::textColourId, rec || error.isNotEmpty() ? Curve::Colours::danger
-                                                          : autoOn ? Curve::Colours::warning : Curve::Colours::text);
+        statusLabel.setColour (juce::Label::textColourId, rec || (error.isNotEmpty() && ! normalizing) ? Curve::Colours::danger
+                                                          : autoOn && ! normalizing ? Curve::Colours::warning : Curve::Colours::text);
         statusLabel.setTooltip (error);
+        detailLabel.setTooltip (normalizing ? juce::String() : error); // It may not fit
 
         timeLabel.setText (formatTime (rec ? (double) recorder.getRecordedSampleCount() / sampleRate : 0.0), juce::dontSendNotification);
         timeLabel.setColour (juce::Label::textColourId, rec ? Curve::Colours::text : Curve::Colours::dimText);
 
         const auto numChannels = recorder.getMainBusNumInputChannels();
         const auto channels = numChannels == 1 ? juce::String ("Mono") : numChannels == 2 ? juce::String ("Stereo") : juce::String (numChannels) + " channels";
+        const auto dot = "  " + juce::String::fromUTF8 ("\xc2\xb7") + "  ";
         detailLabel.setText (rec ? recorder.getLastRecordedFile().getFileName()
+                                 : normalizing ? recorder.getNormalizingFile().getFileName() + dot + juce::String (juce::roundToInt (progress * 100.0f)) + "%"
                                  : error.isNotEmpty() ? error
-                                 : channels + "  " + juce::String::fromUTF8 ("\xc2\xb7") + "  " + juce::String (sampleRate / 1000.0, 1) + " kHz",
+                                 : channels + dot + juce::String (sampleRate / 1000.0, 1) + " kHz",
                              juce::dontSendNotification);
 
         autoSwitch.setToggleState (autoOn, juce::dontSendNotification);
 
         // Not while recording: the file's name and format are set, and what's kept is being written
-        for (auto* c : std::initializer_list<juce::Component*> { &nameEditor, &formatBox, &includeBox })
+        for (auto* c : std::initializer_list<juce::Component*> { &nameEditor, &formatBox, &normalizeSwitch, &includeBox })
             c->setEnabled (! rec);
     }
 
-    std::tuple<int, int, int> shownOptions { -1, -1, -1 };
+    std::tuple<int, int, int, bool> shownOptions { -1, -1, -1, false };
 
     void refreshOptions()
     {
@@ -418,6 +440,7 @@ private:
                 silenceBox.setSelectedItemIndex (i, juce::dontSendNotification);
 
         formatBox.setSelectedItemIndex ((int) recorder.getFormat(), juce::dontSendNotification);
+        normalizeSwitch.setToggleState (recorder.getNormalize(), juce::dontSendNotification);
     }
 
     // The last recording made, by any recorder, even before Curve was last opened
@@ -550,7 +573,7 @@ private:
     juce::Label nameLabel, formatLabel, includeLabel, autoLabel, silenceLabel;
     juce::TextEditor nameEditor;
     juce::ComboBox includeBox, silenceBox, formatBox;
-    juce::ToggleButton autoSwitch;
+    juce::ToggleButton autoSwitch, normalizeSwitch;
     juce::TextButton revealFolder;
     RecordingRow lastRow { *this };
     std::unique_ptr<juce::AlertWindow> renameWindow;
@@ -559,7 +582,7 @@ private:
     static constexpr float waveformRangeDb = 30.0f;
     std::array<Peak, 240> peaks {}; // 8 seconds at 30 a second
     size_t peakIndex = 0;
-    bool wasRecording = false;
+    bool wasRecording = false, wasNormalizing = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioRecorderEditor)
 };

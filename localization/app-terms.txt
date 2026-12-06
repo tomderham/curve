@@ -88,6 +88,7 @@ Remove from List
 Rename This Node
 Reset to Default
 Recording failed
+(not normalized)
 Plug-in Manager
 Record Shortcut
 Save as File...
@@ -106,6 +107,7 @@ Show Dock Icon
 Show in Finder
 Stereo Utility
 Tidy Up Layout
+Not normalized
 Curve Plugins
 Follow System
 Open at Login
@@ -137,6 +139,7 @@ Crop Window
 Immediately
 Stop at End
 Transformer
+Normalizing
 Compressor
 Curve Help
 MIDI Input
@@ -161,6 +164,7 @@ Low Decay
 Pre-delay
 Core Size
 Character
+Normalize
 Loudness
 MIDI I/O
 Settings

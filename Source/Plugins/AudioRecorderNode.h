@@ -16,6 +16,8 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "RecordingNormalizer.h"
+#include "RecordingDither.h"
 
 //==============================================================================
 /**
@@ -26,7 +28,10 @@
     - It can keep the last few seconds in memory, so a recording also has what was played just before
       Record was pressed (retroactive recording)
     - In Auto, it starts recording when sound begins, with what it kept, and stops after a silence
-    - WAV (16 or 24-bit, or 32-bit float), FLAC (16 or 24-bit) or AIFF (24-bit)
+    - WAV (16 or 24-bit, or 32-bit float), FLAC (16 or 24-bit) or AIFF (24-bit), dithered when
+      16 or 24-bit, with silence kept silent (see RecordingDither)
+    - It can normalize each recording to -1 dBFS: it records to a temporary file, then saves it,
+      scaled, in its format once it stops (see RecordingNormalizer)
 
     Record and Auto are parameters, so MIDI Learn maps controls to them. The options are its state,
     saved with the preset; the recordings made are kept app-wide, so its window can show the last.
@@ -84,6 +89,17 @@ public:
 
     Format getFormat() const noexcept               { return format; }
     void setFormat (Format f)                       { format = f; }
+    static RecordingFormat getRecordingFormat (Format);
+
+    /** Whether recordings are saved with their loudest sample at -1 dBFS. Read as a recording starts. */
+    bool getNormalize() const noexcept              { return normalize; }
+    void setNormalize (bool shouldNormalize)        { normalize = shouldNormalize; }
+
+    /** While its last recording is being normalized, how far it's got, 0 to 1; otherwise -1. */
+    float getNormalizeProgress() const;
+
+    /** The file it's being normalized to, while it is. A recording made since may be the last. */
+    juce::File getNormalizingFile() const           { return normalizingFile; }
 
     /** What recordings are called: with a name, "Name 1", "Name 2" and so on; without one, "Curve
         Recording" and the date and time. */
@@ -112,12 +128,19 @@ public:
     /** Why the last recording stopped by itself, e.g. the disk filled up, until the next starts. */
     juce::String getWriteError() const              { return writeError; }
 
+    /** What went wrong, in a word or two: the recording failed, or it couldn't be normalized. */
+    juce::String getWriteErrorTitle() const         { return writeErrorTitle; }
+
     /** The recordings any recorder has made, newest first, kept in user settings. */
     static juce::Array<juce::File> getRecentRecordings();
     static void forgetRecording (const juce::File&);
 
     /** Renames a recording, keeping its place in the list. False if it can't, e.g. the name's taken. */
     static bool renameRecording (const juce::File&, const juce::String& newName);
+
+    /** Recordings left part way to being normalized, e.g. by a crash, kept as they were recorded and
+        listed. At launch, before any recorder can start. */
+    static void recoverUnfinishedRecordings();
 
 private:
     void run() override;
@@ -132,6 +155,8 @@ private:
     void timerCallback() override;
 
     void writeFromFifo (int numSamples);
+    bool writeBlock (const juce::AudioBuffer<float>&, int start, int numSamples);
+    void normalizeLastRecording();
     void allocateFifo();
     void writeHistory();
     void allocateHistory();
@@ -166,16 +191,36 @@ private:
     bool startedByAuto = false;            // Auto stops only what it started
     std::atomic<bool> writeFailed { false };   // By the writer thread
     bool autoStartFailed = false;              // Message thread: a recording couldn't start, so Auto waits
-    juce::String writeError;
+    juce::String writeError, writeErrorTitle;
     juce::uint32 startRequestTime = 0;
 
     Format format = Format::wav32Float;
     juce::String fileName;
     int historySeconds = 0, silenceSeconds = 5;
+    bool normalize = false;
+
+    // The recording being made, when it's normalized: recorded to a temporary file, and its loudest
+    // sample, by the writer thread, so it's known as it stops
+    bool recordingToNormalize = false;
+    RecordingFormat recordingFormat;       // As it started, as a scene could change the option meanwhile
+    juce::File temporaryFile;
+    float recordedPeak = 0.0f;
+    juce::uint32 lastFlushTime = 0;
+
+    // For 16 and 24-bit files written as it records: by the writer thread, on a copy, so what's kept
+    // for pre-roll isn't changed. Not for a temporary file, which is float: the normalizer dithers
+    RecordingDither dither;
+    juce::AudioBuffer<float> ditherBuffer;
+    static constexpr int ditherChunk = 8192;
+
+    juce::SharedResourcePointer<RecordingNormalizer> normalizer;
+    std::shared_ptr<RecordingNormalizer::Progress> normalizeProgress;  // Of its last recording
+    juce::File normalizingFile;
 
     double currentSampleRate = 96000.0;
     std::unique_ptr<juce::AudioFormatWriter> writer;
     juce::CriticalSection writerLock;
 
+    JUCE_DECLARE_WEAK_REFERENCEABLE (AudioRecorderNode)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioRecorderNode)
 };

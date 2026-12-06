@@ -614,6 +614,11 @@ public:
     if (!presetsDir.exists())
       presetsDir.createDirectory();
 
+    // Held for the app's life, so recordings being normalized carry on as presets change. Before any
+    // recorder can start, recordings left part way to being normalized, e.g. by a crash, are kept
+    recordingNormalizer = std::make_unique<SharedResourcePointer<RecordingNormalizer>>();
+    AudioRecorderNode::recoverUnfinishedRecordings();
+
     mainWindow.reset(new MainHostWindow());
 
     // Show editor window on first launch; hide initially on subsequent launches
@@ -1050,6 +1055,10 @@ public:
     githubUpdater = nullptr;
     mainWindow = nullptr;
 
+    // Once the recorders are gone: waits a few seconds for a recording being normalized, and lists
+    // what was saved while the settings are still there
+    recordingNormalizer = nullptr;
+
     // Only once the plug-ins and the audio are gone, so a crash while they're torn down, or while a
     // plug-in saves its state as Curve quits, isn't taken for a clean shutdown next time. Scanner
     // subprocesses exit early without initializing appProperties
@@ -1183,6 +1192,7 @@ private:
   std::unique_ptr<AudioResilienceManager> resilienceManager;
   std::unique_ptr<IdleReleaseController> idleReleaseController;
   std::unique_ptr<TrayIconController> trayIcon;
+  std::unique_ptr<SharedResourcePointer<RecordingNormalizer>> recordingNormalizer;
   bool lastShutdownClean = true;
   bool askingAfterCrash = false; // the restore prompt is open because Curve didn't shut down cleanly
 };
