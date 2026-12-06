@@ -699,7 +699,9 @@ int main()
         report ("Tape, ns per sample per channel", tapeNs);
         report ("Transformer, ns per sample per channel", transformerNs);
         report ("Tube, ns per sample per channel", tubeNs);
-        checkRange ("Tape: share of one core per channel at 48 kHz, %", 100.0 * tapeNs * rate * 1e-9, 0.0, 5.0);
+        // 5% here, but CI's shared runners are up to about 2x slower, so allow twice that there
+        const double costLimit = std::getenv ("CI") != nullptr ? 10.0 : 5.0;
+        checkRange ("Tape: share of one core per channel at 48 kHz, %", 100.0 * tapeNs * rate * 1e-9, 0.0, costLimit);
     }
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");

@@ -794,7 +794,9 @@ int main()
         report ("VCA, ns per sample per channel", vcaNs);
         report ("Optical, ns per sample per channel", opticalNs);
         report ("Limiter, ns per sample per channel", limiterNs);
-        checkRange ("Costliest model: share of one core per channel at 48 kHz, %", 100.0 * std::max ({ otaNs, vcaNs, opticalNs, limiterNs }) * rate * 1e-9, 0.0, 5.0);
+        // 5% here, but CI's shared runners are up to about 2x slower, so allow twice that there
+        const double costLimit = std::getenv ("CI") != nullptr ? 10.0 : 5.0;
+        checkRange ("Costliest model: share of one core per channel at 48 kHz, %", 100.0 * std::max ({ otaNs, vcaNs, opticalNs, limiterNs }) * rate * 1e-9, 0.0, costLimit);
     }
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");
