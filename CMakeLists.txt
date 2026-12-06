@@ -53,6 +53,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/PhaserNode.cpp
     Source/Plugins/ReverbNode.cpp
+    Source/Plugins/SaturationNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp
     Source/Plugins/LooperNode.cpp

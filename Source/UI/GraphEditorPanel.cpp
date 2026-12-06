@@ -246,6 +246,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Reverb")
         return "Reverb: A smooth stereo reverb, from a small room to a large hall, with Freeze";
 
+    if (name == "Saturation")
+        return "Saturation: Tape, transformer and tube saturation";
+
     if (name == "Audio Recorder")
         return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
 

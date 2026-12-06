@@ -69,6 +69,7 @@
 #include "PhaserNode.h"
 #include "PluginGraph.h"
 #include "ReverbNode.h"
+#include "SaturationNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
 #include "../AudioConstants.h"
@@ -248,6 +249,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ReverbNode().fillInPluginDescription (revb);
         result.push_back (revb);
 
+        PluginDescription satr;
+        SaturationNode().fillInPluginDescription (satr);
+        result.push_back (satr);
+
         PluginDescription metr;
         metr.name = "Meter";
         metr.descriptiveName = "Meter";
@@ -352,6 +357,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ModulationNode>(); },
         [] { return std::make_unique<PhaserNode>(); },
         [] { return std::make_unique<ReverbNode>(); },
+        [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },

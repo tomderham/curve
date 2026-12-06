@@ -134,6 +134,7 @@ Volume Keys
 Crop Window
 Immediately
 Stop at End
+Transformer
 Curve Help
 MIDI Input
 MIDI Learn
@@ -146,6 +147,7 @@ Continuous
 Analog Delay
 Modulation
 High Decay
+Saturation
 Audio I/O
 Change...
 MIDI Port
@@ -154,6 +156,8 @@ Two Pages
 Metronome
 Low Decay
 Pre-delay
+Core Size
+Character
 Loudness
 MIDI I/O
 Settings
@@ -189,5 +193,8 @@ Gain
 Quit
 Save
 JFET
+Tape
+Tube
+Bias
 OTA
 Pan

@@ -1,0 +1,664 @@
+// Checks the Saturation node's processing (docs/saturation-design.md): the half-band oversampler and
+// the latency it reports, Tape's head losses, head bump and hysteresis, Transformer's frequency
+// dependence, Tube's harmonics and continuous Character, and for every model the small-signal
+// level, DC, aliasing, stability and cost.
+// Build and run: tests/saturation-dsp/run.sh
+
+#include "../../Source/Plugins/SaturationDsp.h"
+
+#include <chrono>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <random>
+#include <type_traits>
+#include <vector>
+
+using namespace SaturationDsp;
+using cd = std::complex<double>;
+
+namespace
+{
+int failures = 0;
+
+void checkRange (const char* name, double actual, double low, double high)
+{
+    const bool ok = actual >= low && actual <= high;
+    std::printf ("%-4s %-66s %10.4f (expected %.4f to %.4f)\n", ok ? "ok" : "FAIL", name, actual, low, high);
+    failures += ok ? 0 : 1;
+}
+
+void report (const char* name, double actual)
+{
+    std::printf ("     %-66s %10.4f\n", name, actual);
+}
+
+double dbOf (double x) { return 20.0 * std::log10 (std::max (x, 1e-30)); }
+
+/** Runs a mono signal through a model in uneven blocks. */
+template <typename Model>
+std::vector<float> run (Model& model, std::vector<float> signal)
+{
+    const int sizes[] = { 64, 512, 37, 256, 1024 };
+    size_t position = 0;
+    for (int block = 0; position < signal.size(); ++block)
+    {
+        const auto n = std::min<size_t> (signal.size() - position, (size_t) sizes[block % 5]);
+        float* channels[] = { signal.data() + position };
+        model.process (channels, 1, (int) n);
+        position += n;
+    }
+    return signal;
+}
+
+std::vector<float> sine (double hz, double amplitude, size_t length, double rate)
+{
+    std::vector<float> v (length);
+    for (size_t n = 0; n < v.size(); ++n)
+        v[n] = (float) (amplitude * std::sin (2.0 * pi * hz * (double) n / rate));
+    return v;
+}
+
+/** The complex amplitude at hz over the last half of the signal, relative to amplitude. */
+cd phasorAt (const std::vector<double>& out, double hz, double amplitude, double rate)
+{
+    cd sum = 0.0;
+    const size_t start = out.size() / 2;
+    const size_t cycles = (size_t) ((double) (out.size() - start) * hz / rate);
+    const size_t end = start + (size_t) ((double) cycles * rate / hz);
+    for (size_t n = start; n < end; ++n)
+        sum += out[n] * std::polar (1.0, -2.0 * pi * hz * (double) n / rate);
+    return 2.0 * sum / (double) (end - start) / amplitude;
+}
+
+double gainAt (const std::vector<float>& out, double hz, double amplitude, double rate)
+{
+    return std::abs (phasorAt (std::vector<double> (out.begin(), out.end()), hz, amplitude, rate));
+}
+
+/** Harmonic h's level relative to the fundamental, in dB. */
+double harmonicDb (const std::vector<float>& out, double hz, int h, double rate)
+{
+    return dbOf (gainAt (out, hz * h, 1.0, rate) / gainAt (out, hz, 1.0, rate));
+}
+
+double rmsDb (const std::vector<float>& out)
+{
+    double sum = 0.0;
+    const size_t start = out.size() / 2;
+    for (size_t n = start; n < out.size(); ++n)
+        sum += (double) out[n] * out[n];
+    return 10.0 * std::log10 (sum / (double) (out.size() - start));
+}
+
+double thdDb (const std::vector<float>& out, double hz, double rate)
+{
+    double power = 0.0;
+    for (int h = 2; h <= 9 && hz * h < 0.5 * rate; ++h)
+        power += std::pow (gainAt (out, hz * h, 1.0, rate), 2.0);
+    return 10.0 * std::log10 (std::max (power, 1e-30)) - dbOf (gainAt (out, hz, 1.0, rate));
+}
+
+/** The magnitude of an FIR at hz. */
+double firMagnitude (const std::vector<double>& h, double hz, double rate)
+{
+    cd sum = 0.0;
+    for (size_t n = 0; n < h.size(); ++n)
+        sum += h[n] * std::polar (1.0, -2.0 * pi * hz * (double) n / rate);
+    return std::abs (sum);
+}
+
+/**
+    The worst product that isn't a harmonic, relative to the fundamental, in dB: a tone on an exact
+    FFT bin, so harmonics and anything folded from above Nyquist land on bins, with no leakage.
+*/
+template <typename Model>
+double worstAliasDb (Model& model, double nominalHz, double amplitude, double rate)
+{
+    constexpr size_t size = 65536;
+    const size_t bin = (size_t) std::lround (nominalHz * (double) size / rate);
+    const double hz = (double) bin * rate / (double) size;
+
+    model.reset();
+    auto out = run (model, sine (hz, amplitude, 2 * size, rate));
+
+    std::vector<cd> a (size);
+    for (size_t n = 0; n < size; ++n)
+        a[n] = out[size + n];
+    fft (a, false);
+
+    const double fundamental = std::abs (a[bin]);
+    double worst = 0.0;
+    for (size_t k = 4; k < size / 2; ++k)
+        if (k % bin != 0)
+            worst = std::max (worst, std::abs (a[k]));
+    return dbOf (worst / fundamental);
+}
+
+cd biquadResponse (const Biquad& b, double hz, double rate)
+{
+    const cd z1 = std::polar (1.0, -2.0 * pi * hz / rate);
+    return (b.b0 + b.b1 * z1 + b.b2 * z1 * z1) / (1.0 + b.a1 * z1 + b.a2 * z1 * z1);
+}
+
+template <typename Model>
+double nsPerSample (Model& model, double rate)
+{
+    auto signal = sine (440.0, 0.5, (size_t) rate, rate);
+    std::vector<float> right (signal);
+    model.reset();
+    const auto start = std::chrono::steady_clock::now();
+    for (int pass = 0; pass < 4; ++pass)
+    {
+        for (size_t position = 0; position < signal.size(); position += 512)
+        {
+            float* channels[] = { signal.data() + position, right.data() + position };
+            model.process (channels, 2, (int) std::min<size_t> (512, signal.size() - position));
+        }
+    }
+    const double seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+    return 1e9 * seconds / (4.0 * (double) signal.size() * 2.0);
+}
+
+template <typename Model>
+bool allFinite (Model& model, const std::vector<float>& signal, double& peak)
+{
+    auto out = run (model, signal);
+    peak = 0.0;
+    for (float v : out)
+    {
+        if (! std::isfinite (v))
+            return false;
+        peak = std::max (peak, (double) std::abs (v));
+    }
+    return true;
+}
+
+std::vector<float> torture (double rate)
+{
+    std::mt19937 random (7);
+    std::normal_distribution<float> noise (0.0f, 0.7f);
+    std::vector<float> v;
+    for (float x : sine (20000.0, 1.0, (size_t) rate / 2, rate)) v.push_back (x);
+    for (int i = 0; i < (int) rate / 2; ++i) v.push_back (std::clamp (noise (random), -1.0f, 1.0f));
+    for (int i = 0; i < (int) rate / 4; ++i) v.push_back (0.0f);
+    for (int i = 0; i < (int) rate / 2; ++i) v.push_back ((i / 200) % 2 ? 1.0f : -1.0f);   // square bursts
+    for (int i = 0; i < (int) rate / 4; ++i) v.push_back (0.0f);
+    return v;
+}
+}
+
+int main()
+{
+    //==============================================================================
+    std::printf ("Oversampler\n");
+    auto oversamplerChecks = [] (auto os, int factor, double rate)
+    {
+        const size_t length = (size_t) rate;
+        auto roundTrip = [&] (double hz)
+        {
+            auto o = os;
+            o.reset();
+            std::vector<double> out (length), fast ((size_t) factor);
+            for (size_t n = 0; n < length; ++n)
+            {
+                o.up (std::cos (2.0 * pi * hz * (double) n / rate), fast.data());   // cos: phasorAt's reference
+                out[n] = o.down (fast.data());
+            }
+            return phasorAt (out, hz, 1.0, rate);
+        };
+
+        char name[96];
+        double worstDeviation = 0.0;
+        for (double hz : { 50.0, 1000.0, 5000.0, 10000.0, 15000.0, 18000.0 })
+            worstDeviation = std::max (worstDeviation, std::abs (dbOf (std::abs (roundTrip (hz)))));
+        std::snprintf (name, sizeof name, "%dx round trip within 0.01 dB to 18 kHz at %.1f kHz", factor, rate / 1000.0);
+        checkRange (name, worstDeviation, 0.0, 0.01);
+
+        const double delay = -std::arg (roundTrip (100.0)) * rate / (2.0 * pi * 100.0);
+        std::snprintf (name, sizeof name, "%dx round-trip delay at 100 Hz, samples, at %.1f kHz", factor, rate / 1000.0);
+        report (name, delay);
+        if (factor == oversampling)
+            checkRange ("latency reported is that delay, rounded", std::abs (delay - latencySamples), 0.0, 0.5);
+
+        // Images of an 18 kHz tone: every one between 26 kHz and the fast rate's Nyquist
+        {
+            auto o = os;
+            o.reset();
+            const double fastRate = factor * rate;
+            std::vector<double> out ((size_t) factor * length);
+            for (size_t n = 0; n < length; ++n)
+                o.up (std::sin (2.0 * pi * 18000.0 * (double) n / rate), out.data() + (size_t) factor * n);
+            double worst = 0.0;
+            for (int k = 1; k <= factor / 2; ++k)
+                for (double image : { k * rate - 18000.0, k * rate + 18000.0 })
+                    if (image < 0.5 * fastRate)
+                        worst = std::max (worst, std::abs (phasorAt (out, image, 1.0, fastRate)));
+            std::snprintf (name, sizeof name, "%dx worst image of 18 kHz at %.1f kHz, dB", factor, rate / 1000.0);
+            checkRange (name, dbOf (worst), -300.0, -88.0);
+        }
+    };
+    for (double rate : { 44100.0, 48000.0 })
+    {
+        oversamplerChecks (Oversampler<2>(), 2, rate);
+        oversamplerChecks (Oversampler<4>(), 4, rate);
+        oversamplerChecks (Oversampler<8>(), 8, rate);
+    }
+
+    //==============================================================================
+    std::printf ("\nTape: head\n");
+    checkRange ("bump at 7.5 ips, Hz", Tape::bumpHz (7.5), 38.0, 38.2);
+    checkRange ("bump at 15 ips, Hz", Tape::bumpHz (15.0), 76.1, 76.3);
+    checkRange ("bump at 30 ips, Hz", Tape::bumpHz (30.0), 152.3, 152.5);
+    checkRange ("bump gain at 15 ips, dB", dbOf (Tape::bumpGain (15.0)), 3.2, 3.4);
+    checkRange ("loss at 10 kHz, 15 ips, dB", dbOf (Tape::headLoss (10000.0, 15.0)), -1.6, -1.4);
+    checkRange ("loss at 20 kHz, 7.5 ips, dB", dbOf (Tape::headLoss (20000.0, 7.5)), -6.3, -6.1);
+
+    for (double rate : { 44100.0, 96000.0 })
+    {
+        for (double ips : Tape::speedsIps)
+        {
+            const auto h = minimumPhaseFir (Tape::firTaps (rate), rate, [ips] (double hz) { return Tape::headLoss (hz, ips); });
+            double worst = 0.0;
+            for (double hz = 20.0; hz < std::min (20000.0, 0.45 * rate); hz *= 1.05)
+                worst = std::max (worst, std::abs (dbOf (firMagnitude (h, hz, rate)) - dbOf (std::abs (Tape::headLoss (hz, ips)))));
+            char name[96];
+            std::snprintf (name, sizeof name, "loss FIR against the formula to 20 kHz, %.1f ips at %.0f kHz, dB", ips, rate / 1000.0);
+            checkRange (name, worst, 0.0, 0.1);
+
+            double total = 0.0, early = 0.0;
+            for (size_t n = 0; n < h.size(); ++n)
+            {
+                total += h[n] * h[n];
+                if (n < 8) early += h[n] * h[n];
+            }
+            std::snprintf (name, sizeof name, "minimum phase: energy in the first 8 taps, %.1f ips at %.0f kHz", ips, rate / 1000.0);
+            checkRange (name, early / total, 0.999, 1.0);
+        }
+    }
+
+    //==============================================================================
+    std::printf ("\nTape: hysteresis\n");
+    {
+        // Remanence: M where a slow sine's H crosses zero falling, at full drive
+        auto remanence = [] (double bias)
+        {
+            Tape::Parameters p;
+            p.cook (0.5, bias);
+            Tape::Hysteresis h;
+            const double rate = 96000.0;
+            double result = 0.0, previous = 0.0;
+            for (int n = 0; n < (int) rate; ++n)
+            {
+                const double field = 3.0 * std::sin (2.0 * pi * 10.0 * n / rate);
+                const double m = h.process (field, 1.0 / rate, p);
+                if (n > rate / 2 && previous > 0.0 && field <= 0.0)
+                    result = m;
+                previous = field;
+            }
+            return result;
+        };
+        const double low = remanence (0.1), mid = remanence (0.5), high = remanence (0.9);
+        report ("remanence at Bias 10%", low);
+        report ("remanence at Bias 50%", mid);
+        report ("remanence at Bias 90%", high);
+        checkRange ("loop narrows as Bias rises (10% over 50%)", low / std::max (mid, 1e-9), 1.05, 1e9);
+        checkRange ("loop narrows as Bias rises (50% over 90%)", mid / std::max (high, 1e-9), 1.05, 1e9);
+    }
+
+    const double rate = 48000.0;
+    const size_t second = (size_t) rate;
+
+    {
+        Tape tape;
+        tape.prepare (rate, 1);
+
+        std::printf ("\nTape: level and distortion (1 kHz, 15 ips)\n");
+        for (double drive : { -24.0, 0.0, 12.0 })
+            for (double sat : { 0.0, 0.5, 1.0 })
+                for (double bias : { 0.0, 0.5, 1.0 })
+                {
+                    TapeControls c;
+                    c.driveDb = drive;
+                    c.saturation = sat;
+                    c.bias = bias;
+                    tape.setControls (c);
+                    tape.reset();
+                    const auto out = run (tape, sine (referenceHz, referenceAmplitude, second, rate));
+                    const double level = rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0));
+                    char name[96];
+                    std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Saturation %.0f%%, Bias %.0f%%, dB", drive, 100 * sat, 100 * bias);
+                    if (bias >= 0.5 || drive >= 12.0)
+                        checkRange (name, level, -0.5, 0.5);
+                    else
+                        report (name, level);   // under-biased: quiet signals drop away, and the match is bounded at +12 dB
+                }
+
+        TapeControls c;
+        tape.setControls (c);
+        tape.reset();
+        auto out = run (tape, sine (1000.0, 1.0, second, rate));
+        report ("THD at 0 dBFS, defaults, dB", thdDb (out, 1000.0, rate));
+        report ("2nd harmonic at 0 dBFS, defaults, dBc", harmonicDb (out, 1000.0, 2, rate));
+        report ("3rd harmonic at 0 dBFS, defaults, dBc", harmonicDb (out, 1000.0, 3, rate));
+        checkRange ("mostly odd: 3rd over 2nd at 0 dBFS, dB", harmonicDb (out, 1000.0, 3, rate) - harmonicDb (out, 1000.0, 2, rate), 20.0, 400.0);
+
+        tape.reset();
+        out = run (tape, sine (1000.0, 0.1, second, rate));
+        const double thdLow = thdDb (out, 1000.0, rate);
+        report ("THD at -20 dBFS, defaults, dB", thdLow);
+        c.driveDb = 12.0;
+        tape.setControls (c);
+        tape.reset();
+        out = run (tape, sine (1000.0, 0.1, second, rate));
+        checkRange ("Drive +12 dB raises THD at -20 dBFS, dB", thdDb (out, 1000.0, rate) - thdLow, 6.0, 100.0);
+
+        for (int speed = 0; speed < 3; ++speed)
+        {
+            TapeControls s;
+            s.speed = speed;
+            s.driveDb = -24.0;
+            tape.setControls (s);
+            tape.reset();
+            const double ips = Tape::speedsIps[speed];
+            const double bump = Tape::bumpHz (ips);
+            const auto atBump = run (tape, sine (bump, 0.01, 2 * second, rate));
+            const auto atMid = run (tape, sine (1000.0, 0.01, 2 * second, rate));
+            char name[96];
+            std::snprintf (name, sizeof name, "head bump over 1 kHz at %.1f ips, dB (expected %.2f)", ips, dbOf (Tape::bumpGain (ips)));
+            checkRange (name, dbOf (gainAt (atBump, bump, 0.01, rate) / gainAt (atMid, 1000.0, 0.01, rate)),
+                        dbOf (Tape::bumpGain (ips)) - 0.6, dbOf (Tape::bumpGain (ips)) + 0.6);
+        }
+    }
+
+    //==============================================================================
+    std::printf ("\nTransformer\n");
+    {
+        Transformer transformer;
+        transformer.prepare (rate, 1);
+        TransformerControls c;
+
+        report ("saturation onset at Core Size 0%, Hz", Transformer::onsetHz (0.0));
+        report ("saturation onset at Core Size 50%, Hz", Transformer::onsetHz (0.5));
+        report ("saturation onset at Core Size 100%, Hz", Transformer::onsetHz (1.0));
+
+        // Quiet: the magnetizing inductance's high-pass (corner wc), then the DC blocker
+        for (double drive : { -24.0, 0.0 })
+            for (double size : { 0.0, 0.5, 1.0 })
+                for (double hz : { 20.0, 100.0, 1000.0 })
+                {
+                    c.driveDb = drive;
+                    c.coreSize = size;
+                    transformer.setControls (c);
+                    transformer.reset();
+                    const double amplitude = 0.001;
+                    const auto out = run (transformer, sine (hz, amplitude, 2 * second, rate));
+                    const double corner = Transformer::cornerRatio * Transformer::onsetHz (size);
+                    Biquad dc;
+                    setDcBlocker (dc, rate);
+                    const double expected = dbOf (hz / std::hypot (hz, corner) * std::abs (biquadResponse (dc, hz, rate)));
+                    char name[112];
+                    std::snprintf (name, sizeof name, "quiet response against the high-pass, Drive %+.0f, Core %.0f%%, %.0f Hz (%+.2f dB)", drive, 100 * size, hz, expected);
+                    checkRange (name, dbOf (gainAt (out, hz, amplitude, rate)) - expected, -0.1, 0.1);
+                }
+
+        for (double drive : { -24.0, 0.0, 12.0, 24.0 })
+            for (double size : { 0.0, 0.5, 1.0 })
+            {
+                c.driveDb = drive;
+                c.coreSize = size;
+                transformer.setControls (c);
+                transformer.reset();
+                const auto out = run (transformer, sine (referenceHz, referenceAmplitude, second, rate));
+                char name[96];
+                std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Core %.0f%%, dB", drive, 100 * size);
+                checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+            }
+
+        // The lows saturate first, and more the lower they go
+        for (double size : { 0.0, 0.5, 1.0 })
+            for (double drive : { 0.0, 12.0, 24.0 })
+            {
+                c = {};
+                c.coreSize = size;
+                c.driveDb = drive;
+                transformer.setControls (c);
+                char line[160];
+                int used = std::snprintf (line, sizeof line, "THD at -6 dBFS, Core %3.0f%%, Drive %+3.0f:", 100 * size, drive);
+                for (double hz : { 40.0, 100.0, 300.0, 1000.0 })
+                {
+                    transformer.reset();
+                    used += std::snprintf (line + used, sizeof line - (size_t) used, "  %4.0f Hz %6.1f dB", hz,
+                                           thdDb (run (transformer, sine (hz, 0.5, second, rate)), hz, rate));
+                }
+                std::printf ("     %s\n", line);
+            }
+
+        c = {};
+        transformer.setControls (c);
+        transformer.reset();
+        const double thd40 = thdDb (run (transformer, sine (40.0, 0.5, second, rate)), 40.0, rate);
+        transformer.reset();
+        const double thd400 = thdDb (run (transformer, sine (400.0, 0.5, second, rate)), 400.0, rate);
+        checkRange ("Core 50%, Drive 0: 40 Hz distorts far more than 400 Hz, dB", thd40 - thd400, 30.0, 400.0);
+        transformer.reset();
+        const auto low = run (transformer, sine (40.0, 0.5, second, rate));
+        checkRange ("odd harmonics: 3rd over 2nd at 40 Hz, dB", harmonicDb (low, 40.0, 3, rate) - harmonicDb (low, 40.0, 2, rate), 40.0, 400.0);
+
+        c.coreSize = 1.0;
+        transformer.setControls (c);
+        transformer.reset();
+        const double large = thdDb (run (transformer, sine (100.0, 0.5, second, rate)), 100.0, rate);
+        c.coreSize = 0.0;
+        transformer.setControls (c);
+        transformer.reset();
+        const double small = thdDb (run (transformer, sine (100.0, 0.5, second, rate)), 100.0, rate);
+        checkRange ("a small core saturates sooner: THD at 100 Hz, Small over Large, dB", small - large, 20.0, 400.0);
+    }
+
+    //==============================================================================
+    std::printf ("\nTube\n");
+    {
+        Tube tube;
+        tube.prepare (rate, 1);
+        TubeControls c;
+
+        for (double drive : { -24.0, 0.0, 12.0, 18.0 })
+            for (double character : { 0.0, 0.5, 1.0 })
+            {
+                c.driveDb = drive;
+                c.character = character;
+                tube.setControls (c);
+                tube.reset();
+                const auto out = run (tube, sine (referenceHz, referenceAmplitude, second, rate));
+                char name[96];
+                std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Character %.0f%%, dB", drive, 100 * character);
+                checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+            }
+
+        // No hard clipping: the static curve's slope never jumps (Tube2's clamps made it jump from
+        // about 1 to 0). The slew stage is held at rest by repeating each input.
+        for (double character : { 0.0, 0.5, 1.0 })
+        {
+            const double p = Tube::powerFor (character);
+            auto curve = [p] (double x)
+            {
+                double xPrev = 0.0, y = 0.0;
+                for (int i = 0; i < 3; ++i)
+                    y = Tube::shape (x, p, 1.0, xPrev);
+                return y;
+            };
+            const double h = 1e-4;
+            double worst = 0.0, previousSlope = (curve (-3.0 + h) - curve (-3.0)) / h;
+            for (double x = -3.0 + h; x < 3.0; x += h)
+            {
+                const double slope = (curve (x + h) - curve (x)) / h;
+                worst = std::max (worst, std::abs (slope - previousSlope));
+                previousSlope = slope;
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Character %.0f%%: largest slope jump in the curve (step 1e-4)", 100 * character);
+            checkRange (name, worst, 0.0, 0.01);
+        }
+
+        for (double character : { 0.0, 0.5, 1.0 })
+        {
+            c = {};
+            c.character = character;
+            tube.setControls (c);
+            tube.reset();
+            const auto out = run (tube, sine (1000.0, 0.5, second, rate));
+            char name[96];
+            std::snprintf (name, sizeof name, "2nd harmonic at -6 dBFS, Character %.0f%%, dBc", 100 * character);
+            checkRange (name, harmonicDb (out, 1000.0, 2, rate), -60.0, 0.0);
+        }
+
+        // Character moves smoothly: no steps between neighbouring settings
+        double worstStep = 0.0, previous = 0.0;
+        for (int i = 0; i <= 100; ++i)
+        {
+            c = {};
+            c.character = i / 100.0;
+            c.driveDb = 6.0;
+            tube.setControls (c);
+            tube.reset();
+            const auto out = run (tube, sine (1000.0, 0.5, second / 4, rate));
+            const double thd = thdDb (out, 1000.0, rate);
+            if (i > 0)
+                worstStep = std::max (worstStep, std::abs (thd - previous));
+            previous = thd;
+        }
+        checkRange ("largest THD change per 1% of Character, dB", worstStep, 0.0, 1.0);
+    }
+
+    //==============================================================================
+    std::printf ("\nAll models\n");
+    {
+        Tape tape;
+        Transformer transformer;
+        Tube tube;
+        tape.prepare (rate, 2);
+        transformer.prepare (rate, 2);
+        tube.prepare (rate, 2);
+
+        // DC: an asymmetric model hard-driven, the mean over the last half second
+        auto mean = [&] (auto& model, double drive)
+        {
+            auto out = run (model, sine (200.0, 1.0, 2 * second, rate));
+            double sum = 0.0;
+            for (size_t n = out.size() - second / 2; n < out.size(); ++n)
+                sum += out[n];
+            (void) drive;
+            return std::abs (sum / (double) (second / 2));
+        };
+        {
+            TapeControls c; c.driveDb = 12.0; tape.setControls (c); tape.reset();
+            checkRange ("Tape: DC at Drive +12, 0 dBFS", mean (tape, 12.0), 0.0, 1e-3);
+            TubeControls t; t.driveDb = 12.0; tube.setControls (t); tube.reset();
+            checkRange ("Tube: DC at Drive +12, 0 dBFS", mean (tube, 12.0), 0.0, 1e-3);
+        }
+
+        // Aliasing: 5 kHz at 0 dBFS, at 44.1 kHz, at each oversampling factor
+        auto aliasing = [] (auto model, const char* label, int factor, double drive)
+        {
+            model.prepare (44100.0, 1);
+            using Controls = std::decay_t<decltype (model.controls())>;
+            Controls c;
+            c.driveDb = drive;
+            model.setControls (c);
+            char name[96];
+            std::snprintf (name, sizeof name, "%s at %dx: worst alias, 5 kHz 0 dBFS Drive %+.0f at 44.1 kHz, dBc", label, factor, drive);
+            const double db = worstAliasDb (model, 5000.0, 1.0, 44100.0);
+            report (name, db);
+            return db;
+        };
+        for (double drive : { 0.0, 12.0 })
+        {
+            aliasing (TapeModel<2>(), "Tape", 2, drive);
+            aliasing (TapeModel<4>(), "Tape", 4, drive);
+            const double tapeDb = aliasing (TapeModel<oversampling>(), "Tape", oversampling, drive);
+            aliasing (TransformerModel<2>(), "Transformer", 2, drive);
+            aliasing (TransformerModel<4>(), "Transformer", 4, drive);
+            const double transformerDb = aliasing (TransformerModel<oversampling>(), "Transformer", oversampling, drive);
+            checkRange (drive > 0.0 ? "Transformer aliasing at Drive +12, dBc" : "Transformer aliasing at Drive 0, dBc", transformerDb, -300.0, -80.0);
+            aliasing (TubeModel<2>(), "Tube", 2, drive);
+            aliasing (TubeModel<4>(), "Tube", 4, drive);
+            const double tubeDb = aliasing (TubeModel<oversampling>(), "Tube", oversampling, drive);
+            checkRange (drive > 0.0 ? "Tape aliasing at Drive +12, dBc" : "Tape aliasing at Drive 0, dBc", tapeDb, -300.0, -75.0);
+            checkRange (drive > 0.0 ? "Tube aliasing at Drive +12 (its clamps), dBc" : "Tube aliasing at Drive 0, dBc", tubeDb, -300.0, drive > 0.0 ? -60.0 : -85.0);
+        }
+
+        // Stability: everything up, a 20 kHz sine, noise, square bursts and silence
+        {
+            const auto signal = torture (rate);
+            double peak = 0.0;
+            for (int speed = 0; speed < 3; ++speed)
+                for (double sat : { 0.0, 1.0 })
+                    for (double bias : { 0.0, 1.0 })
+                    {
+                        TapeControls c; c.driveDb = 24.0; c.speed = speed; c.saturation = sat; c.bias = bias;
+                        tape.setControls (c); tape.reset();
+                        const bool finite = allFinite (tape, signal, peak);
+                        char name[96];
+                        std::snprintf (name, sizeof name, "Tape stable at Drive +24, %.1f ips, Sat %.0f%%, Bias %.0f%% (peak)", Tape::speedsIps[speed], 100 * sat, 100 * bias);
+                        checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
+                    }
+
+            for (double size : { 0.0, 1.0 })
+            {
+                TransformerControls c; c.driveDb = 24.0; c.coreSize = size;
+                transformer.setControls (c); transformer.reset();
+                const bool finite = allFinite (transformer, signal, peak);
+                // The inductance's high-pass overshoots a full-scale square's steps, as any AC coupling does
+                checkRange (size > 0.5 ? "Transformer stable at Drive +24, Large (peak)" : "Transformer stable at Drive +24, Small (peak)", finite ? peak : 1e9, 0.0, 4.0);
+            }
+
+            for (double character : { 0.0, 1.0 })
+            {
+                TubeControls c; c.driveDb = 24.0; c.character = character;
+                tube.setControls (c); tube.reset();
+                const bool finite = allFinite (tube, signal, peak);
+                checkRange (character > 0.5 ? "Tube stable at Drive +24, Character 100% (peak)" : "Tube stable at Drive +24, Character 0% (peak)", finite ? peak : 1e9, 0.0, 2.0);
+            }
+
+            // Switching speed while playing: finite, no jumps beyond the signal's own
+            TapeControls c;
+            tape.setControls (c); tape.reset();
+            auto tone = sine (440.0, 0.5, second, rate);
+            float* channels[2] = { nullptr, nullptr };
+            std::vector<float> right (tone.size());
+            bool finite = true;
+            double jump = 0.0, last = 0.0;
+            for (size_t position = 0; position < tone.size(); position += 256)
+            {
+                c.speed = (int) (position / 256) % 3;
+                tape.setControls (c);
+                channels[0] = tone.data() + position;
+                channels[1] = right.data() + position;
+                const size_t length = std::min<size_t> (256, tone.size() - position);
+                tape.process (channels, 2, (int) length);
+                for (size_t n = position; n < position + length; ++n)
+                {
+                    finite = finite && std::isfinite (tone[n]);
+                    if (n > 0) jump = std::max (jump, (double) std::abs (tone[n] - last));
+                    last = tone[n];
+                }
+            }
+            checkRange ("Tape switching speed every 256 samples: largest step", finite ? jump : 1e9, 0.0, 0.1);
+        }
+
+        // Cost, per channel at 48 kHz
+        std::printf ("\nCost\n");
+        TapeControls tc; tape.setControls (tc);
+        TransformerControls xc; transformer.setControls (xc);
+        TubeControls uc; tube.setControls (uc);
+        const double tapeNs = nsPerSample (tape, rate), transformerNs = nsPerSample (transformer, rate), tubeNs = nsPerSample (tube, rate);
+        report ("Tape, ns per sample per channel", tapeNs);
+        report ("Transformer, ns per sample per channel", transformerNs);
+        report ("Tube, ns per sample per channel", tubeNs);
+        checkRange ("Tape: share of one core per channel at 48 kHz, %", 100.0 * tapeNs * rate * 1e-9, 0.0, 5.0);
+    }
+
+    std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");
+    return failures == 0 ? 0 : 1;
+}
