@@ -23,7 +23,7 @@
 //==============================================================================
 /**
     The Saturation node's processing: three saturation models, each following an established
-    open-source design, reimplemented here (see docs/saturation-design.md):
+    open-source design, reimplemented here:
 
     - Tape: magnetic hysteresis (Jiles-Atherton) as in Jatin Chowdhury's analog tape model
       (DAFx 2019), then the playback head's losses and head bump.
@@ -434,7 +434,7 @@ class TapeModel
 public:
     static constexpr double speedsIps[3] = { 7.5, 15.0, 30.0 };
 
-    // Head geometry, fixed (docs/saturation-design.md)
+    // Head geometry, fixed
     static constexpr double spacingMetres = 0.5e-6;
     static constexpr double thicknessMetres = 1.0e-6;
     static constexpr double gapMetres = 2.0e-6;

@@ -35,8 +35,7 @@
 
     Every stage is discretized by the trapezoidal rule, with its corner prewarped. The feedback
     loops are delay-free and are solved within each sample. Each channel has its own circuit; one
-    LFO sweeps them all. No latency, no allocation after prepare(). See docs/phaser-design.md and
-    the model docs it links to.
+    LFO sweeps them all. No latency, no allocation after prepare().
 */
 namespace PhaserDsp
 {

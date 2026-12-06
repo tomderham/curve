@@ -28,7 +28,7 @@
     pre-emphasis, a summing amplifier with a diode limiter, a 512-stage
     bucket-brigade delay with its anti-aliasing and reconstruction filters
     (Holters & Parker's method, DAFx-18), positive resonance feedback and a
-    de-emphasized mixer. See docs/modulation-flanger-model.md for the derivations.
+    de-emphasized mixer.
 
     Every channel has its own circuit; one LFO and BBD clock sweep them all.
     No latency, no allocation after prepare().

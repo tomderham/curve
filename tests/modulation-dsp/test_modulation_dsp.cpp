@@ -1,5 +1,5 @@
-// Checks the Modulation node's flanger model against the circuit's analysis
-// (docs/modulation-flanger-model.md). Build and run: tests/modulation-dsp/run.sh
+// Checks the Modulation node's flanger model against the circuit's analysis.
+// Build and run: tests/modulation-dsp/run.sh
 
 #include "../../Source/Plugins/ModulationDsp.h"
 
@@ -711,7 +711,7 @@ int main()
     }
 
     //==============================================================================
-    // Vibrato (docs/modulation-vibrato-model.md)
+    // Vibrato
     {
         const auto runVibrato = [] (const VibratoControls& c, std::vector<float> x, double sr, Vibrato* v = nullptr)
         {

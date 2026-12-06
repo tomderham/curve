@@ -1,4 +1,4 @@
-// Checks the Reverb node's processing (docs/reverb-design.md): decay times against the
+// Checks the Reverb node's processing: decay times against the
 // controls at several sample rates, the low and high decay, Freeze, stability while the
 // controls move, stereo, Mix, sleeping, and the cost. Build and run: tests/reverb-dsp/run.sh
 

@@ -21,7 +21,7 @@
 //==============================================================================
 /**
     An internal AudioProcessor with three saturation models, each following an established
-    open-source design (see docs/saturation-design.md):
+    open-source design:
 
     - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
     - Transformer: a core that saturates on the lows first. Core Size.

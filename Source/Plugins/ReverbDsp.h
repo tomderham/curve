@@ -23,7 +23,7 @@
 //==============================================================================
 /**
     The Reverb node's processing: an algorithmic reverb for everyday use, built for
-    synths and other sustained, bright material. See docs/reverb-design.md.
+    synths and other sustained, bright material.
 
     Input: pre-delay, low and high cut, then four allpasses on each side (left and
     right apart, so a stereo input stays stereo into the tank).

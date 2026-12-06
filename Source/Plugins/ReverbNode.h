@@ -22,7 +22,7 @@
 /**
     An internal AudioProcessor for an everyday algorithmic reverb, tuned for synths:
     Mix, Pre-delay, Size, Decay and Modulation, then Low Cut, High Cut, Low Decay,
-    High Decay and Width, with Freeze. See ReverbDsp and docs/reverb-design.md.
+    High Decay and Width, with Freeze. See ReverbDsp.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its
     window can have a Bypass button; Curve's bypass drives the same parameter.

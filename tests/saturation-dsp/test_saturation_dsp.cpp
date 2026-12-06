@@ -1,4 +1,4 @@
-// Checks the Saturation node's processing (docs/saturation-design.md): the half-band oversampler and
+// Checks the Saturation node's processing: the half-band oversampler and
 // the latency it reports, Tape's head losses, head bump and hysteresis, Transformer's frequency
 // dependence, Tube's harmonics and continuous Character, and for every model the small-signal
 // level, DC, aliasing, stability and cost.

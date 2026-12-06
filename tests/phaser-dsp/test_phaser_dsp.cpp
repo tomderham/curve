@@ -1,4 +1,4 @@
-// Checks the Phaser node's processing (docs/phaser-design.md and the model docs): stage corners,
+// Checks the Phaser node's processing: stage corners,
 // the LED driver, LFO rates, each model's small-signal response against its circuit's transfer
 // function (feedback included), as the trapezoidal rule realizes it, Drive compensation, stability with everything up, and the cost.
 // Build and run: tests/phaser-dsp/run.sh
