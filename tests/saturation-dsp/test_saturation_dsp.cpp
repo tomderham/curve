@@ -10,6 +10,7 @@
 #include <complex>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <random>
 #include <type_traits>
 #include <vector>
@@ -542,20 +543,19 @@ int main()
         tube.prepare (rate, 2);
 
         // DC: an asymmetric model hard-driven, the mean over the last half second
-        auto mean = [&] (auto& model, double drive)
+        auto mean = [&] (auto& model)
         {
             auto out = run (model, sine (200.0, 1.0, 2 * second, rate));
             double sum = 0.0;
             for (size_t n = out.size() - second / 2; n < out.size(); ++n)
                 sum += out[n];
-            (void) drive;
             return std::abs (sum / (double) (second / 2));
         };
         {
             TapeControls c; c.driveDb = 12.0; tape.setControls (c); tape.reset();
-            checkRange ("Tape: DC at Drive +12, 0 dBFS", mean (tape, 12.0), 0.0, 1e-3);
+            checkRange ("Tape: DC at Drive +12, 0 dBFS", mean (tape), 0.0, 1e-3);
             TubeControls t; t.driveDb = 12.0; tube.setControls (t); tube.reset();
-            checkRange ("Tube: DC at Drive +12, 0 dBFS", mean (tube, 12.0), 0.0, 1e-3);
+            checkRange ("Tube: DC at Drive +12, 0 dBFS", mean (tube), 0.0, 1e-3);
         }
 
         // Aliasing: 5 kHz at 0 dBFS, at 44.1 kHz, at each oversampling factor
@@ -572,20 +572,25 @@ int main()
             report (name, db);
             return db;
         };
-        for (double drive : { 0.0, 12.0 })
+        for (double drive : { 0.0, 12.0, 24.0 })
         {
+            char name[96];
             aliasing (TapeModel<2>(), "Tape", 2, drive);
             aliasing (TapeModel<4>(), "Tape", 4, drive);
             const double tapeDb = aliasing (TapeModel<oversampling>(), "Tape", oversampling, drive);
             aliasing (TransformerModel<2>(), "Transformer", 2, drive);
             aliasing (TransformerModel<4>(), "Transformer", 4, drive);
             const double transformerDb = aliasing (TransformerModel<oversampling>(), "Transformer", oversampling, drive);
-            checkRange (drive > 0.0 ? "Transformer aliasing at Drive +12, dBc" : "Transformer aliasing at Drive 0, dBc", transformerDb, -300.0, -80.0);
+            std::snprintf (name, sizeof name, "Transformer aliasing at Drive %+.0f, dBc", drive);
+            checkRange (name, transformerDb, -300.0, -80.0);
             aliasing (TubeModel<2>(), "Tube", 2, drive);
             aliasing (TubeModel<4>(), "Tube", 4, drive);
             const double tubeDb = aliasing (TubeModel<oversampling>(), "Tube", oversampling, drive);
-            checkRange (drive > 0.0 ? "Tape aliasing at Drive +12, dBc" : "Tape aliasing at Drive 0, dBc", tapeDb, -300.0, -75.0);
-            checkRange (drive > 0.0 ? "Tube aliasing at Drive +12 (its clamps), dBc" : "Tube aliasing at Drive 0, dBc", tubeDb, -300.0, drive > 0.0 ? -60.0 : -85.0);
+            // Tape at Drive +24 goes past H's limit, which is clipped at the oversampled rate
+            std::snprintf (name, sizeof name, "Tape aliasing at Drive %+.0f, dBc", drive);
+            checkRange (name, tapeDb, -300.0, drive > 12.0 ? -65.0 : -75.0);
+            std::snprintf (name, sizeof name, "Tube aliasing at Drive %+.0f (its soft knees), dBc", drive);
+            checkRange (name, tubeDb, -300.0, drive > 0.0 ? -60.0 : -85.0);
         }
 
         // Stability: everything up, a 20 kHz sine, noise, square bursts and silence
@@ -611,6 +616,44 @@ int main()
                 const bool finite = allFinite (transformer, signal, peak);
                 // The inductance's high-pass overshoots a full-scale square's steps, as any AC coupling does
                 checkRange (size > 0.5 ? "Transformer stable at Drive +24, Large (peak)" : "Transformer stable at Drive +24, Small (peak)", finite ? peak : 1e9, 0.0, 4.0);
+            }
+
+            // Bad input: NaN and infinity for a block, then a tone; and a huge finite input. Each model
+            // must come back finite.
+            auto recovers = [&] (auto& model, const char* label)
+            {
+                model.reset();
+                std::vector<float> bad (256, std::numeric_limits<float>::quiet_NaN());
+                for (size_t n = 0; n < bad.size(); n += 2) bad[n] = std::numeric_limits<float>::infinity();
+                for (size_t n = 128; n < 160; ++n) bad[n] = 1e30f;
+                for (float x : sine (100.0, 0.5, second / 4, rate)) bad.push_back (x);
+                double badPeak = 0.0;
+                const bool ok = allFinite (model, bad, badPeak);
+                char name[96];
+                std::snprintf (name, sizeof name, "%s: finite after NaN, infinity and 1e30 input", label);
+                checkRange (name, ok ? 1.0 : 0.0, 1.0, 1.0);
+            };
+            // Bias 0%: quiet sounds drop away, but must keep their polarity (c never goes negative)
+            for (double biasValue : { 0.0, 0.0001, 0.01 })
+            {
+                TapeControls t; t.bias = biasValue; tape.setControls (t); tape.reset();
+                const auto in = sine (1000.0, 0.01, second / 2, rate);
+                const auto out = run (tape, in);
+                double dotProduct = 0.0, energy = 0.0;
+                for (size_t n = out.size() / 2; n + SaturationDsp::latencySamples < out.size(); ++n)
+                {
+                    dotProduct += (double) out[n + SaturationDsp::latencySamples] * in[n];
+                    energy += (double) in[n] * in[n];
+                }
+                char name[96];
+                std::snprintf (name, sizeof name, "Tape at Bias %g%%: quiet 1 kHz keeps its polarity (gain)", 100.0 * biasValue);
+                checkRange (name, dotProduct / energy, 0.0, 10.0);
+            }
+
+            {
+                TapeControls t; tape.setControls (t); recovers (tape, "Tape");
+                TransformerControls f; f.coreSize = 0.0; f.driveDb = 24.0; transformer.setControls (f); recovers (transformer, "Transformer");
+                TubeControls u; tube.setControls (u); recovers (tube, "Tube");
             }
 
             for (double character : { 0.0, 1.0 })

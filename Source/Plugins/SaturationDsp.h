@@ -254,23 +254,6 @@ struct Biquad
         b0 = nb0; b1 = nb1; b2 = nb2; a1 = na1; a2 = na2;
     }
 
-    /** Band-pass, unity gain at hz (bilinear, prewarped). */
-    void setBandPass (double hz, double q, double sampleRate) noexcept
-    {
-        const double k = std::tan (pi * hz / sampleRate);
-        const double norm = 1.0 / (1.0 + k / q + k * k);
-        const double b = k / q * norm;
-        setCoefficients (b, 0.0, -b, 2.0 * (k * k - 1.0) * norm, (1.0 - k / q + k * k) * norm);
-    }
-
-    void setLowPass (double hz, double q, double sampleRate) noexcept
-    {
-        const double k = std::tan (pi * hz / sampleRate);
-        const double norm = 1.0 / (1.0 + k / q + k * k);
-        const double b = k * k * norm;
-        setCoefficients (b, 2.0 * b, b, 2.0 * (k * k - 1.0) * norm, (1.0 - k / q + k * k) * norm);
-    }
-
     void setHighPass (double hz, double q, double sampleRate) noexcept
     {
         const double k = std::tan (pi * hz / sampleRate);
@@ -307,6 +290,9 @@ struct Smoothed
     bool moving() const noexcept  { return std::abs (target - current) > 1e-9 * std::max (1.0, std::abs (target)); }
 };
 
+/** The input, or 0 if it's NaN or infinite, so a bad sample upstream can't poison the filters' state. */
+inline double finiteOrZero (float x) noexcept { return std::isfinite (x) ? (double) x : 0.0; }
+
 /** A soft limit: linear up to knee x limit, then a tanh curve into the limit (smooth, never past it). */
 inline double softLimit (double x, double limit, double knee) noexcept
 {
@@ -329,10 +315,15 @@ constexpr double referenceAmplitude = 0.25;
 constexpr double referenceHz = 1000.0;
 constexpr double maxLevelMatch = 4.0;
 
+/** The rate the reference runs at, whatever the host's: 8x 48 kHz. The models are close to
+    rate-independent, and a fixed rate keeps the cost of a control change (it runs on the audio
+    thread) from growing with the sample rate. */
+constexpr double referenceRate = 384000.0;
+
 /** The RMS gain of step (one sample in, one out, at rate) on the reference sine, over its 3rd and
     4th cycles. */
 template <typename Step>
-double referenceGain (double rate, Step&& step)
+double referenceGain (double rate, Step&& step) noexcept
 {
     const int perCycle = std::max (8, (int) std::lround (rate / referenceHz));
     double in = 0.0, out = 0.0;
@@ -487,7 +478,7 @@ public:
         {
             ms = 0.5 + 1.5 * (1.0 - saturationAmount);
             a = ms / (0.01 + 6.0 * 0.5);
-            c = std::sqrt (std::max (0.0, biasAmount)) - 0.01;
+            c = std::max (0.0, std::sqrt (std::max (0.0, biasAmount)) - 0.01);   // c < 0 would invert quiet signals
             nc = 1.0 - c;
             msOverA = ms / a;
             cMsOverA = c * msOverA;
@@ -617,15 +608,15 @@ public:
     const TapeControls& controls() const noexcept { return target; }
 
     /** The reference sine's gain through the hysteresis at these controls, after ÷ Drive. */
-    double referenceGainFor (const TapeControls& c) const
+    double referenceGainFor (const TapeControls& c) const noexcept
     {
         Parameters p;
         p.cook (std::clamp (c.saturation, 0.0, 1.0), std::clamp (c.bias, 0.0, 1.0));
         const double g = gainFor (c.driveDb);
         Hysteresis h;
-        return referenceGain (factor * sampleRate, [&] (double x)
+        return referenceGain (referenceRate, [&] (double x)
         {
-            return h.process (std::clamp (g * x, -fieldLimit, fieldLimit), period, p) / g;
+            return h.process (std::clamp (g * x, -fieldLimit, fieldLimit), 1.0 / referenceRate, p) / g;
         });
     }
 
@@ -658,12 +649,12 @@ public:
             for (int c = 0; c < count; ++c)
             {
                 auto& ch = channels[(size_t) c];
-                const double field = std::clamp (drive.current * (double) data[c][n], -fieldLimit, fieldLimit);
-
+                // Clipped at the oversampled rate, where it doesn't alias and the half-band's ringing
+                // can't take H past the limit. It's far past where the tape saturates.
                 double fast[factor];
-                ch.os.up (field, fast);
+                ch.os.up (drive.current * finiteOrZero (data[c][n]), fast);
                 for (auto& v : fast)
-                    v = ch.hysteresis.process (v, period, parameters);
+                    v = ch.hysteresis.process (std::clamp (v, -fieldLimit, fieldLimit), period, parameters);
                 const double m = ch.dc.process (ch.os.down (fast));
 
                 // Head losses: the history is written twice so that taps read contiguously
@@ -720,7 +711,7 @@ private:
         target.speed = std::clamp (target.speed, 0, 2);
     }
 
-    void updateLevelMatch()
+    void updateLevelMatch() noexcept
     {
         if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.saturation, target.saturation) && ! moved (matched.bias, target.bias))
             return;
@@ -781,6 +772,10 @@ public:
 
     struct Core
     {
+        /** The flux is bounded here, so sinh and exp stay finite: sinh (30) is 5e12 times the
+            saturation current, which no finite input that the level can reach gets near. */
+        static constexpr double phiLimit = 30.0;
+
         double phi = 0.0, phiDot = 0.0;
 
         void reset() noexcept { phi = phiDot = 0.0; }
@@ -792,7 +787,7 @@ public:
             const double half = 0.5 * t;
             const double c = phi + half * (onset * x + phiDot);
             const double a = half * corner;
-            double low = std::min (0.0, c), high = std::max (0.0, c);
+            double low = std::clamp (std::min (0.0, c), -phiLimit, 0.0), high = std::clamp (std::max (0.0, c), 0.0, phiLimit);
             double p = std::clamp (phi + t * phiDot, low, high);   // start from Euler's prediction
 
             for (int i = 0; i < 24; ++i)
@@ -810,6 +805,12 @@ public:
                 p -= step;
                 if (! (p > low && p < high))
                     p = 0.5 * (low + high);   // Newton left the bracket: bisect
+            }
+
+            if (! std::isfinite (p))   // NaN in the state: start afresh
+            {
+                reset();
+                return 0.0;
             }
 
             phi = p;
@@ -850,11 +851,11 @@ public:
     const TransformerControls& controls() const noexcept { return target; }
 
     /** The reference sine's gain through the core at these controls. */
-    double referenceGainFor (const TransformerControls& c) const
+    double referenceGainFor (const TransformerControls& c) const noexcept
     {
         const double g = gainFor (c.driveDb), kk = 2.0 * pi * onsetHz (c.coreSize);
         Core core;
-        return referenceGain (factor * sampleRate, [&] (double x) { return core.process (g * x, kk, cornerRatio * kk, period) / g; });
+        return referenceGain (referenceRate, [&] (double x) { return core.process (g * x, kk, cornerRatio * kk, 1.0 / referenceRate) / g; });
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
@@ -878,7 +879,7 @@ public:
             {
                 auto& ch = channels[(size_t) c];
                 double fast[factor];
-                ch.os.up (drive.current * (double) data[c][n], fast);
+                ch.os.up (drive.current * finiteOrZero (data[c][n]), fast);
                 for (auto& v : fast)
                     v = ch.core.process (v, k, wc, period);
                 data[c][n] = (float) (ch.dc.process (ch.os.down (fast)) * compensation);
@@ -906,7 +907,7 @@ private:
         wc = cornerRatio * k;
     }
 
-    void updateLevelMatch()
+    void updateLevelMatch() noexcept
     {
         if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.coreSize, target.coreSize))
             return;
@@ -1005,11 +1006,11 @@ public:
     const TubeControls& controls() const noexcept { return target; }
 
     /** The reference sine's gain through the shapers at these controls, after ÷ the pad. */
-    double referenceGainFor (const TubeControls& c) const
+    double referenceGainFor (const TubeControls& c) const noexcept
     {
         const double pd = padAtZeroDb * gainFor (c.driveDb), pw = powerFor (c.character);
         double xPrev = 0.0;
-        return referenceGain (factor * sampleRate, [&] (double x) { return shape (pd * x, pw, slewScale, xPrev) / pd; });
+        return referenceGain (referenceRate, [&] (double x) { return shape (pd * x, pw, referenceRate / 44100.0, xPrev) / pd; });
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
@@ -1030,7 +1031,7 @@ public:
             {
                 auto& ch = channels[(size_t) c];
                 double fast[factor];
-                ch.os.up (pad.current * (double) data[c][n], fast);
+                ch.os.up (pad.current * finiteOrZero (data[c][n]), fast);
                 for (auto& v : fast)
                     v = shape (v, p, slewScale, ch.xPrev);
                 data[c][n] = (float) (ch.dc.process (ch.os.down (fast)) * compensation);
@@ -1052,7 +1053,7 @@ private:
         power.target = powerFor (target.character);
     }
 
-    void updateLevelMatch()
+    void updateLevelMatch() noexcept
     {
         if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.character, target.character))
             return;
