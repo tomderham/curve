@@ -67,6 +67,7 @@
 #include "OutputInterfaceLoopbackNode.h"
 #include "PanNode.h"
 #include "PhaserNode.h"
+#include "CompressorNode.h"
 #include "PluginGraph.h"
 #include "ReverbNode.h"
 #include "SaturationNode.h"
@@ -237,6 +238,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         dlay.numOutputChannels = 2;
         result.push_back (dlay);
 
+        PluginDescription comp;
+        CompressorNode().fillInPluginDescription (comp);
+        result.push_back (comp);
+
         PluginDescription modu;
         ModulationNode().fillInPluginDescription (modu);
         result.push_back (modu);
@@ -354,6 +359,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::encode); },
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::decode); },
         [] { return std::make_unique<DelayNode>(); },
+        [] { return std::make_unique<CompressorNode>(); },
         [] { return std::make_unique<ModulationNode>(); },
         [] { return std::make_unique<PhaserNode>(); },
         [] { return std::make_unique<ReverbNode>(); },

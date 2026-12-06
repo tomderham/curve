@@ -95,6 +95,7 @@ Turn Effects On
 Use legacy menu
 Play Next Track
 Curve Recording
+Peak Reduction
 BBD Modulation
 Audio Recorder
 Audio Settings
@@ -120,6 +121,7 @@ Older Layers
 Repeat Track
 Score Viewer
 Undo Tidy Up
+Sensitivity
 About Curve
 Audio Input
 Hide Editor
@@ -135,6 +137,7 @@ Crop Window
 Immediately
 Stop at End
 Transformer
+Compressor
 Curve Help
 MIDI Input
 MIDI Learn
@@ -167,6 +170,9 @@ Rise Time
 Pre-roll
 High Cut
 Feedback
+Ceiling
+Sustain
+Limiter
 Vibrato
 Flanger
 Clipper
@@ -196,5 +202,6 @@ JFET
 Tape
 Tube
 Bias
+VCA
 OTA
 Pan

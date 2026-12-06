@@ -92,7 +92,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 |---|---|
 | Gain | 게인 및 뮤트 |
 | Pan | 팬 |
-| Clipper | 실링 |
+| Clipper | Ceiling |
 | Stereo Utility | 모드 및 폭 |
 | Headphone Crossfeed | 양 |
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |

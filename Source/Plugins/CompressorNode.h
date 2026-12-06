@@ -1,0 +1,162 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "CompressorDsp.h"
+#include "MeterDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor with four compressor models:
+
+    - OTA: a 1970s feedback compressor pedal built around a CA3080. Sensitivity, Output, Drive.
+    - VCA: a 1980s feedback compressor pedal built around a VCA chip. Sustain, Attack, Tone,
+      Level, Drive.
+    - Optical: a solid-state levelling amplifier built around an optical cell. Peak
+      Reduction, Gain, Compress/Limit.
+    - Limiter: a lookahead limiter whose ceiling holds on true peaks. Input, Ceiling, Release.
+
+    Link (on by default) gives all channels one detector, so the stereo image holds. The Limiter
+    looks ahead, so the node reports its latency (CompressorDsp::latencySamples) whatever the
+    model, and the other models delay their output to match; switching models doesn't move the
+    timing.
+
+    It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms, and the dry signal is delayed by the latency.
+    Switching back on starts the model afresh. Switching to another model starts it beside the
+    running one, unheard for 40 ms while its detector settles on the signal, then crossfades over
+    30 ms.
+*/
+class CompressorNode : public juce::AudioPluginInstance
+{
+public:
+    enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3 };
+
+    CompressorNode();
+    ~CompressorNode() override;
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Compressor"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    InternalParameter& getModelParameter() noexcept         { return *modelParam; }
+    InternalParameter& getSensitivityParameter() noexcept   { return *sensitivityParam; }
+    InternalParameter& getOutputParameter() noexcept        { return *outputParam; }
+    InternalParameter& getSustainParameter() noexcept       { return *sustainParam; }
+    InternalParameter& getAttackParameter() noexcept        { return *attackParam; }
+    InternalParameter& getToneParameter() noexcept          { return *toneParam; }
+    InternalParameter& getLevelParameter() noexcept         { return *levelParam; }
+    InternalParameter& getDriveParameter() noexcept         { return *driveParam; }
+    InternalParameter& getPeakReductionParameter() noexcept { return *peakReductionParam; }
+    InternalParameter& getGainParameter() noexcept          { return *gainParam; }
+    InternalParameter& getLimitParameter() noexcept         { return *limitParam; }
+    InternalParameter& getInputParameter() noexcept         { return *inputParam; }
+    InternalParameter& getCeilingParameter() noexcept       { return *ceilingParam; }
+    InternalParameter& getReleaseParameter() noexcept       { return *releaseParam; }
+    InternalParameter& getLinkParameter() noexcept          { return *linkParam; }
+    InternalParameter& getBypassParam() noexcept            { return *bypassParam; }
+
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
+
+    /** Sets the current model's controls back to their defaults (Link and Bypass stay as they are). */
+    void resetModelControls();
+
+    /** The gain reduction over the last block, in dB (positive), for the editor's meter. */
+    float getGainReductionDb() const noexcept { return gainReduction.load (std::memory_order_relaxed); }
+
+    /** Measures the output, for the editor's Output view; it measures only while told to. */
+    MeterDsp& getOutputMeter() noexcept { return outputMeter; }
+
+    /** Whether the editor's meter shows the output level rather than the gain reduction. Saved
+        with the preset. */
+    bool getMeterShowsOutput() const noexcept { return meterShowsOutput.load (std::memory_order_relaxed); }
+    void setMeterShowsOutput (bool shouldShow) noexcept { meterShowsOutput.store (shouldShow, std::memory_order_relaxed); }
+
+private:
+    InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
+    InternalParameter* addDecibels (const juce::String& id, const juce::String& name, float low, float high, float defaultDb, const juce::String& unit);
+    void updateControls();
+    void startModel (Model);
+    float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
+    int modelLatency (Model) const noexcept;
+    void delayRing (std::vector<std::vector<float>>& rings, int& position, float* const* data, int channels,
+                    int start, int numSamples, int delay);
+
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* sensitivityParam = nullptr;
+    InternalParameter* outputParam = nullptr;
+    InternalParameter* sustainParam = nullptr;
+    InternalParameter* attackParam = nullptr;
+    InternalParameter* toneParam = nullptr;
+    InternalParameter* levelParam = nullptr;
+    InternalParameter* driveParam = nullptr;
+    InternalParameter* peakReductionParam = nullptr;
+    InternalParameter* gainParam = nullptr;
+    InternalParameter* limitParam = nullptr;
+    InternalParameter* inputParam = nullptr;
+    InternalParameter* ceilingParam = nullptr;
+    InternalParameter* releaseParam = nullptr;
+    InternalParameter* linkParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+
+    CompressorDsp::Ota ota;
+    CompressorDsp::Vca vca;
+    CompressorDsp::Optical optical;
+    CompressorDsp::Limiter limiter;
+    // Switching models: the incoming model runs silently beside the running one until it has
+    // settled on the signal (warmupLeft samples), then the two crossfade (switchMix 0 to 1)
+    Model runningModel = Model::ota, incomingModel = Model::ota;
+    bool switching = false;
+    int warmupLeft = 0;
+    float switchMix = 0.0f;
+
+    double currentSampleRate = 48000.0;
+    int latency = 0;
+    float bypassMix = 0.0f;                    // 0 processing, 1 passing the (delayed) input through
+    juce::AudioBuffer<float> dryBuffer, incomingBuffer;
+    std::vector<std::vector<float>> dryRings;  // per channel: the dry delay
+    std::array<std::vector<std::vector<float>>, 4> padRings;   // per model, per channel: its padding to the latency
+    std::array<int, 4> padPositions {};
+    int dryPosition = 0;
+    std::atomic<float> gainReduction { 0.0f };
+    MeterDsp outputMeter;
+    std::atomic<bool> meterShowsOutput { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CompressorNode)
+};

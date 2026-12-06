@@ -92,7 +92,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 |---|---|
 | Gain | 增益和静音 |
 | Pan | 声像 |
-| Clipper | 上限 |
+| Clipper | Ceiling |
 | Stereo Utility | 模式和宽度 |
 | Headphone Crossfeed | 强度 |
 | Audio Recorder | 录音开始和停止，以及 Auto（有声音时开始） |

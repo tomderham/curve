@@ -1,0 +1,868 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#include "CompressorNode.h"
+#include "../UI/CurveColours.h"
+#include "LevelBars.h"
+
+//==============================================================================
+/** The window's meter: the gain reduction, as a bar filling from the right over 0 to 30 dB, or
+    the output level, as the Meter shows it (RMS, true peak and the held true peak). */
+class CompressorMeter final : public juce::Component,
+                              public juce::SettableTooltipClient,
+                              private juce::Timer
+{
+public:
+    explicit CompressorMeter (CompressorNode& owner) : node (owner)
+    {
+        setShowsOutput (node.getMeterShowsOutput());
+        startTimerHz (timerHz);
+    }
+
+    ~CompressorMeter() override
+    {
+        node.getOutputMeter().setMeasuring (false);
+    }
+
+    void setColour (juce::Colour c) { colour = c; repaint(); }
+
+    bool showsOutput() const noexcept { return output; }
+
+    void setShowsOutput (bool shouldShow)
+    {
+        output = shouldShow;
+        node.setMeterShowsOutput (shouldShow);
+        node.getOutputMeter().setMeasuring (shouldShow);
+        bars.reset();
+        reductionReadout.reset();
+        setTooltip (shouldShow ? "The output level: RMS, true peak, and a line at the held true peak"
+                               : "How much the gain is being turned down");
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto area = getLocalBounds().toFloat();
+        auto valueColumn = area.removeFromRight (64.0f);
+        area.removeFromRight (6.0f);
+        auto scale = area.removeFromBottom (13.0f);
+
+        if (output)
+        {
+            const int channels = juce::jlimit (1, (int) MeterDsp::maxChannels, node.getTotalNumOutputChannels());
+            const float gap = 3.0f;
+            const float rowHeight = juce::jmin (14.0f, (area.getHeight() - 4.0f - gap * (float) (channels - 1)) / (float) channels);
+            auto rows = area.withSizeKeepingCentre (area.getWidth(), rowHeight * (float) channels + gap * (float) (channels - 1));
+            float held = LevelBars::noReading;
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                bars.drawBar (g, (size_t) ch, rows.removeFromTop (rowHeight), 3.0f);
+                rows.removeFromTop (gap);
+                held = juce::jmax (held, bars.getPeakReadoutDb ((size_t) ch));
+            }
+            LevelBars::drawScale (g, scale);
+            drawValue (g, valueColumn, held > LevelBars::noReading ? juce::String (held, 1) : juce::String ("--"), "dBTP");
+        }
+        else
+        {
+            auto bar = area.withSizeKeepingCentre (area.getWidth(), 14.0f);
+            g.setColour (Curve::Colours::surface);
+            g.fillRoundedRectangle (bar, 3.0f);
+            const float fraction = juce::jlimit (0.0f, 1.0f, shown / maxReduction);
+            if (fraction > 0.0f)
+            {
+                g.setColour (colour);
+                g.fillRoundedRectangle (bar.withLeft (bar.getRight() - bar.getWidth() * fraction), 3.0f);
+            }
+
+            g.setFont (juce::FontOptions (10.0f));
+            g.setColour (Curve::Colours::dimText);
+            for (int db = 0; db <= (int) maxReduction; db += 6)
+            {
+                const float x = scale.getRight() - (float) db / maxReduction * scale.getWidth();
+                g.drawText (juce::String (db), juce::Rectangle<float> (x - 15.0f, scale.getY(), 30.0f, scale.getHeight()), juce::Justification::centred);
+            }
+            drawValue (g, valueColumn, juce::String (juce::jmax (0.0f, reductionReadout.get()), 1), "dB reduction");
+        }
+    }
+
+private:
+    static constexpr int timerHz = 30;
+    static constexpr float maxReduction = 30.0f;
+
+    static void drawValue (juce::Graphics& g, juce::Rectangle<float> column, const juce::String& value, const juce::String& unit)
+    {
+        auto block = column.withSizeKeepingCentre (column.getWidth(), 32.0f);
+        g.setColour (Curve::Colours::text);
+        g.setFont (juce::FontOptions (16.0f).withStyle ("Bold"));
+        g.drawText (value, block.removeFromTop (19.0f), juce::Justification::centredRight);
+        g.setColour (Curve::Colours::dimText);
+        g.setFont (juce::FontOptions (10.0f));
+        g.drawText (unit, block, juce::Justification::centredRight);
+    }
+
+    void timerCallback() override
+    {
+        if (output)
+        {
+            auto& meter = node.getOutputMeter();
+            const auto blocks = meter.getBlocksProcessed();
+            const bool hasAudio = blocks != lastBlocks;
+            lastBlocks = blocks;
+
+            std::array<float, MeterDsp::maxChannels> rmsDb, peakDb;
+            for (int ch = 0; ch < MeterDsp::maxChannels; ++ch)
+            {
+                peakDb[(size_t) ch] = juce::Decibels::gainToDecibels (meter.consumeTruePeak (ch), LevelBars::noReading);
+                rmsDb[(size_t) ch] = juce::Decibels::gainToDecibels (meter.getRms (ch), LevelBars::noReading);
+            }
+            bars.update (rmsDb, peakDb, hasAudio, timerHz);
+            repaint();
+            return;
+        }
+
+        // The bar rises at once and falls at 20 dB/s, as meters do; the number shows the most
+        // reduction of the last 1.5 s, refreshed 4 times a second
+        const float value = node.getGainReductionDb();
+        const float next = value >= shown ? value : juce::jmax (value, shown - 20.0f / (float) timerHz);
+        const float before = reductionReadout.get();
+        reductionReadout.update (value, timerHz);
+        if (std::abs (next - shown) > 0.01f || std::abs (reductionReadout.get() - before) > 0.001f)
+        {
+            shown = next;
+            repaint();
+        }
+    }
+
+    CompressorNode& node;
+    juce::Colour colour { Curve::Colours::accent };
+    bool output = false;
+    float shown = 0.0f;
+    LevelBars bars;
+    LevelReadout reductionReadout { LevelReadout::Kind::peak };
+    std::uint32_t lastBlocks = 0;
+};
+
+//==============================================================================
+class CompressorEditor final : public juce::AudioProcessorEditor
+{
+public:
+    explicit CompressorEditor (CompressorNode& owner)
+        : AudioProcessorEditor (owner),
+          node (owner),
+          meter (owner)
+    {
+        setSize (440, 280);
+
+        titleLabel.setText ("Compressor", juce::dontSendNotification);
+        titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+        titleLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (titleLabel);
+
+        setUpSegments ({ &otaButton, &vcaButton, &opticalButton, &limiterButton });
+        otaButton.setTooltip ("A 1970s compressor pedal built around an OTA: squashed, with a click on the attack");
+        vcaButton.setTooltip ("A 1980s compressor pedal built around a VCA: smooth, with lots of sustain");
+        opticalButton.setTooltip ("A solid-state levelling amplifier with an optical cell: gentle, with a slow, smooth release");
+        limiterButton.setTooltip ("A clean limiter: peaks never pass the ceiling");
+
+        setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity", node.getSensitivityParameter(), "How much quiet notes are brought up: the most gain it has");
+        setUpKnob (outputSlider, outputLabel, "Output", node.getOutputParameter(), "The output level");
+        setUpKnob (sustainSlider, sustainLabel, "Sustain", node.getSustainParameter(), "How much quiet notes are brought up: the most gain it has");
+        setUpKnob (attackSlider, attackLabel, "Attack", node.getAttackParameter(), "Higher recovers faster between notes, so more of each note's attack comes through");
+        setUpKnob (toneSlider, toneLabel, "Tone", node.getToneParameter(), "Treble cut or boost");
+        setUpKnob (levelSlider, levelLabel, "Level", node.getLevelParameter(), "The output level");
+        setUpKnob (peakReductionSlider, peakReductionLabel, "Peak Reduction", node.getPeakReductionParameter(), "How much it compresses");
+        setUpKnob (gainSlider, gainLabel, "Gain", node.getGainParameter(), "Makeup gain, after the compression");
+        setUpKnob (inputSlider, inputLabel, "Input", node.getInputParameter(), "Gain into the limiter: higher limits more and sounds louder");
+        setUpKnob (ceilingSlider, ceilingLabel, "Ceiling", node.getCeilingParameter(), "The highest the output goes, in true-peak dB");
+        setUpKnob (releaseSlider, releaseLabel, "Release", node.getReleaseParameter(), "How fast the gain recovers after brief peaks; longer limiting recovers more slowly");
+        setUpKnob (driveSlider, driveLabel, "Drive", node.getDriveParameter(), "How hard the signal drives the pedal");
+
+        limitButton.setTooltip ("Off: a gentle compression curve. On: a higher ratio in deep compression");
+        addChildComponent (limitButton);
+
+        linkButton.setTooltip ("All channels share one detector, so the stereo image holds");
+        addAndMakeVisible (linkButton);
+
+        bypassButton.setTooltip ("Passes the input through unchanged");
+        addAndMakeVisible (bypassButton);
+
+        addAndMakeVisible (meter);
+
+        reductionButton.setTooltip ("Show how much the gain is being turned down");
+        outputButton.setTooltip ("Show the output level");
+        reductionButton.setConnectedEdges (juce::Button::ConnectedOnBottom);
+        outputButton.setConnectedEdges (juce::Button::ConnectedOnTop);
+        for (auto* b : { &reductionButton, &outputButton })
+        {
+            b->setClickingTogglesState (true);
+            b->setRadioGroupId (2);
+            addAndMakeVisible (b);
+        }
+        (meter.showsOutput() ? outputButton : reductionButton).setToggleState (true, juce::dontSendNotification);
+        reductionButton.onClick = [this] { if (reductionButton.getToggleState()) meter.setShowsOutput (false); };
+        outputButton.onClick = [this] { if (outputButton.getToggleState()) meter.setShowsOutput (true); };
+
+        resetButton.setTooltip ("Sets this model's controls back to their defaults");
+        resetButton.onClick = [this] { node.resetModelControls(); };
+        addAndMakeVisible (resetButton);
+
+        modelBinding.onParameterChanged = [this] { showModel(); };
+        showModel();
+    }
+
+    ~CompressorEditor() override
+    {
+        node.editorBeingDeleted (this);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (Curve::Colours::canvas);
+        g.setColour (colour);
+        g.fillRect (getLocalBounds().removeFromTop (3));
+
+        g.setColour (Curve::Colours::edge);
+        g.drawRect (getLocalBounds().toFloat(), 1.0f);
+    }
+
+    void resized() override
+    {
+        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
+        const int segmentWidth = 96;
+        int x = getWidth() / 2 - 4 * segmentWidth / 2;
+        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton })
+        {
+            b->setBounds (x, 34, segmentWidth, 22);
+            x += segmentWidth;
+        }
+
+        // The model's own controls in a row of five slots
+        const int slotWidth = (getWidth() - 20) / 5;
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        {
+            const int left = 10 + slot * slotWidth;
+            label.setBounds (left, 66, slotWidth, 16);
+            slider.setBounds (left + 4, 82, slotWidth - 8, 80);
+        };
+
+        place (sensitivitySlider, sensitivityLabel, 0);
+        place (outputSlider, outputLabel, 1);
+        place (sustainSlider, sustainLabel, 0);
+        place (attackSlider, attackLabel, 1);
+        place (toneSlider, toneLabel, 2);
+        place (levelSlider, levelLabel, 3);
+        place (peakReductionSlider, peakReductionLabel, 0);
+        place (gainSlider, gainLabel, 1);
+        place (inputSlider, inputLabel, 0);
+        place (ceilingSlider, ceilingLabel, 1);
+        place (releaseSlider, releaseLabel, 2);
+        place (driveSlider, driveLabel, 4);
+        limitButton.setBounds (10 + 2 * slotWidth + 8, 110, slotWidth + 20, 24);
+
+        linkButton.setBounds (10, 178, 90, 24);
+        resetButton.setBounds (getWidth() - 10 - 90 - 8 - 90, 178, 90, 24);
+        bypassButton.setBounds (getWidth() - 10 - 90, 178, 90, 24);
+        reductionButton.setBounds (10, 212, 76, 22);
+        outputButton.setBounds (10, 234, 76, 22);
+        meter.setBounds (96, 210, getWidth() - 106, 50);
+    }
+
+private:
+    void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, InternalParameter& parameter, const juce::String& tooltip)
+    {
+        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
+        slider.setDoubleClickReturnValue (true, (double) parameter.getRange().convertFrom0to1 (parameter.getDefaultValue()));
+        slider.setTooltip (tooltip);
+        addChildComponent (slider);
+
+        label.setText (name, juce::dontSendNotification);
+        label.setFont (juce::FontOptions (11.0f));
+        label.setJustificationType (juce::Justification::centred);
+        label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        addChildComponent (label);
+    }
+
+    void setUpSegments (std::initializer_list<juce::TextButton*> segments)
+    {
+        const auto count = (int) segments.size();
+        int i = 0;
+        for (auto* b : segments)
+        {
+            int edges = 0;
+            if (i > 0)          edges |= juce::Button::ConnectedOnLeft;
+            if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
+            b->setConnectedEdges (edges);
+            b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
+            addAndMakeVisible (b);
+            ++i;
+        }
+    }
+
+    static juce::Colour modelColour (CompressorNode::Model model)
+    {
+        switch (model)
+        {
+            case CompressorNode::Model::ota:     return juce::Colour (0xffd8c25a);   // pale yellow
+            case CompressorNode::Model::vca:     return juce::Colour (0xff4f8fd8);   // blue
+            case CompressorNode::Model::optical: return juce::Colour (0xff9ccf8c);   // panel green
+            case CompressorNode::Model::limiter: return juce::Colour (0xffd86a5a);   // red
+        }
+        return Curve::Colours::accent;
+    }
+
+    void showModel()
+    {
+        const auto model = node.getModel();
+        colour = modelColour (model);
+
+        for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
+                              &peakReductionSlider, &gainSlider, &inputSlider, &ceilingSlider, &releaseSlider, &driveSlider })
+        {
+            slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
+            slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
+        }
+
+        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton, &bypassButton, &reductionButton, &outputButton })
+            b->setColour (juce::TextButton::buttonOnColourId, colour);
+        for (auto* b : { &limitButton, &linkButton })
+            b->setColour (juce::ToggleButton::tickColourId, colour);
+        meter.setColour (colour);
+        repaint();
+
+        const auto show = [] (std::initializer_list<juce::Component*> components, bool visible)
+        {
+            for (auto* c : components)
+                c->setVisible (visible);
+        };
+
+        using M = CompressorNode::Model;
+        show ({ &sensitivitySlider, &sensitivityLabel, &outputSlider, &outputLabel }, model == M::ota);
+        show ({ &sustainSlider, &sustainLabel, &attackSlider, &attackLabel, &toneSlider, &toneLabel, &levelSlider, &levelLabel }, model == M::vca);
+        show ({ &peakReductionSlider, &peakReductionLabel, &gainSlider, &gainLabel, &limitButton }, model == M::optical);
+        show ({ &inputSlider, &inputLabel, &ceilingSlider, &ceilingLabel, &releaseSlider, &releaseLabel }, model == M::limiter);
+        show ({ &driveSlider, &driveLabel }, model == M::ota || model == M::vca);
+    }
+
+    CompressorNode& node;
+    juce::Colour colour { Curve::Colours::accent };
+    juce::Label titleLabel;
+    juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, opticalButton { "Optical" }, limiterButton { "Limiter" };
+    juce::TextButton bypassButton { "Bypass" }, resetButton { "Reset" };
+    juce::TextButton reductionButton { "Reduction" }, outputButton { "Output" };
+    juce::ToggleButton limitButton { "Limit" }, linkButton { "Link" };
+    juce::Slider sensitivitySlider, outputSlider, sustainSlider, attackSlider, toneSlider, levelSlider,
+                 peakReductionSlider, gainSlider, inputSlider, ceilingSlider, releaseSlider, driveSlider;
+    juce::Label sensitivityLabel, outputLabel, sustainLabel, attackLabel, toneLabel, levelLabel,
+                peakReductionLabel, gainLabel, inputLabel, ceilingLabel, releaseLabel, driveLabel;
+    CompressorMeter meter;
+
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &otaButton, &vcaButton, &opticalButton, &limiterButton }, 1 };
+    InternalSliderBinding sensitivityBinding   { node.getSensitivityParameter(), sensitivitySlider };
+    InternalSliderBinding outputBinding        { node.getOutputParameter(), outputSlider };
+    InternalSliderBinding sustainBinding       { node.getSustainParameter(), sustainSlider };
+    InternalSliderBinding attackBinding        { node.getAttackParameter(), attackSlider };
+    InternalSliderBinding toneBinding          { node.getToneParameter(), toneSlider };
+    InternalSliderBinding levelBinding         { node.getLevelParameter(), levelSlider };
+    InternalSliderBinding peakReductionBinding { node.getPeakReductionParameter(), peakReductionSlider };
+    InternalSliderBinding gainBinding          { node.getGainParameter(), gainSlider };
+    InternalButtonBinding limitBinding         { node.getLimitParameter(), limitButton };
+    InternalSliderBinding inputBinding         { node.getInputParameter(), inputSlider };
+    InternalSliderBinding ceilingBinding       { node.getCeilingParameter(), ceilingSlider };
+    InternalSliderBinding releaseBinding       { node.getReleaseParameter(), releaseSlider };
+    InternalSliderBinding driveBinding         { node.getDriveParameter(), driveSlider };
+    InternalButtonBinding linkBinding          { node.getLinkParameter(), linkButton };
+    InternalButtonBinding bypassBinding        { node.getBypassParam(), bypassButton };
+};
+
+//==============================================================================
+CompressorNode::CompressorNode()
+    : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+{
+    auto model = InternalParameter::makeChoice ("model", "Model", { "OTA", "VCA", "Optical", "Limiter" }, 0);
+    modelParam = model.get();
+    addHostedParameter (std::move (model));
+
+    // At the defaults, OTA, VCA and Optical each take about 10 dB off playing that peaks around
+    // -12 dBFS, at about the same output level; at about 75%, Sensitivity, Sustain and Peak
+    // Reduction do the same for playing peaking around -24 dBFS. With Output, Level and Gain at
+    // 50%, nothing else takes the output over -1 dBFS (CompressorDsp's output trims).
+    sensitivityParam = addPercent ("sensitivity", "Sensitivity", 50.0f);
+    outputParam = addPercent ("output", "Output", 50.0f);
+    sustainParam = addPercent ("sustain", "Sustain", 50.0f);
+    attackParam = addPercent ("attack", "Attack", 50.0f);
+    toneParam = addPercent ("tone", "Tone", 50.0f);
+    levelParam = addPercent ("level", "Level", 50.0f);
+    driveParam = addDecibels ("drive", "Drive", -24.0f, 12.0f, 0.0f, "dB");
+    peakReductionParam = addPercent ("peakReduction", "Peak Reduction", 50.0f);
+    gainParam = addPercent ("gain", "Gain", 50.0f);
+
+    auto limit = InternalParameter::makeBool ("limit", "Limit", false);
+    limitParam = limit.get();
+    addHostedParameter (std::move (limit));
+
+    inputParam = addDecibels ("input", "Input", -12.0f, 24.0f, 0.0f, "dB");
+    ceilingParam = addDecibels ("ceiling", "Ceiling", -12.0f, 0.0f, -1.0f, "dBTP");
+
+    {
+        InternalParameter::Options options;
+        options.label = "ms";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + " ms"; };
+        juce::NormalisableRange<float> range (10.0f, 1000.0f, 1.0f);
+        range.setSkewForCentre (100.0f);
+        auto release = std::make_unique<InternalParameter> ("release", "Release", range, 100.0f, options);
+        releaseParam = release.get();
+        addHostedParameter (std::move (release));
+    }
+
+    auto link = InternalParameter::makeBool ("link", "Link", true);
+    linkParam = link.get();
+    addHostedParameter (std::move (link));
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
+
+    setLatencySamples (CompressorDsp::latencySamples (currentSampleRate));
+}
+
+CompressorNode::~CompressorNode() = default;
+
+InternalParameter* CompressorNode::addPercent (const juce::String& id, const juce::String& name, float defaultPercent)
+{
+    InternalParameter::Options options;
+    options.label = "%";
+    options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+
+    auto parameter = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options);
+    auto* raw = parameter.get();
+    addHostedParameter (std::move (parameter));
+    return raw;
+}
+
+InternalParameter* CompressorNode::addDecibels (const juce::String& id, const juce::String& name, float low, float high,
+                                                float defaultDb, const juce::String& unit)
+{
+    InternalParameter::Options options;
+    options.label = unit;
+    options.valueToText = [unit] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " " + unit; };
+
+    auto parameter = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (low, high, 0.1f), defaultDb, options);
+    auto* raw = parameter.get();
+    addHostedParameter (std::move (parameter));
+    return raw;
+}
+
+void CompressorNode::updateControls()
+{
+    const bool link = linkParam->isOn();
+    const double drive = driveParam->get();
+
+    CompressorDsp::OtaControls o;
+    o.sensitivity = sensitivityParam->get() / 100.0;
+    o.output = outputParam->get() / 100.0;
+    o.driveDb = drive;
+    o.link = link;
+    ota.setControls (o);
+
+    CompressorDsp::VcaControls v;
+    v.sustain = sustainParam->get() / 100.0;
+    v.attack = attackParam->get() / 100.0;
+    v.tone = toneParam->get() / 100.0;
+    v.level = levelParam->get() / 100.0;
+    v.driveDb = drive;
+    v.link = link;
+    vca.setControls (v);
+
+    CompressorDsp::OpticalControls p;
+    p.peakReduction = peakReductionParam->get() / 100.0;
+    p.gain = gainParam->get() / 100.0;
+    p.limit = limitParam->isOn();
+    p.link = link;
+    optical.setControls (p);
+
+    CompressorDsp::LimiterControls l;
+    l.inputDb = inputParam->get();
+    l.ceilingDb = ceilingParam->get();
+    l.releaseMs = releaseParam->get();
+    l.link = link;
+    limiter.setControls (l);
+}
+
+void CompressorNode::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    latency = CompressorDsp::latencySamples (currentSampleRate);
+    setLatencySamples (latency);
+    updateControls();
+    runningModel = incomingModel = getModel();
+    switching = false;
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+
+    const int channels = juce::jmax (1, getTotalNumInputChannels());
+    dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
+    incomingBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
+    dryRings.assign ((size_t) channels, std::vector<float> ((size_t) latency + 1, 0.0f));
+    for (auto& rings : padRings)
+        rings.assign ((size_t) channels, std::vector<float> ((size_t) latency + 1, 0.0f));
+    dryPosition = 0;
+    padPositions.fill (0);
+
+    ota.prepare (currentSampleRate, channels);
+    vca.prepare (currentSampleRate, channels);
+    optical.prepare (currentSampleRate, channels);
+    limiter.prepare (currentSampleRate, channels);
+    outputMeter.prepare (currentSampleRate);
+    gainReduction.store (0.0f, std::memory_order_relaxed);
+}
+
+void CompressorNode::releaseResources()
+{
+}
+
+void CompressorNode::reset()
+{
+    updateControls();
+    ota.reset();
+    vca.reset();
+    optical.reset();
+    limiter.reset();
+    for (auto& r : dryRings)
+        std::fill (r.begin(), r.end(), 0.0f);
+    for (auto& rings : padRings)
+        for (auto& r : rings)
+            std::fill (r.begin(), r.end(), 0.0f);
+    runningModel = incomingModel = getModel();
+    switching = false;
+}
+
+int CompressorNode::modelLatency (Model model) const noexcept
+{
+    switch (model)
+    {
+        case Model::ota:     return CompressorDsp::Ota::latency;
+        case Model::limiter: return latency;
+        case Model::vca:
+        case Model::optical: break;
+    }
+    return 0;
+}
+
+void CompressorNode::delayRing (std::vector<std::vector<float>>& rings, int& position, float* const* data, int channels,
+                                int start, int numSamples, int delay)
+{
+    if (rings.empty())
+        return;
+
+    const int size = (int) rings[0].size();
+    delay = juce::jlimit (0, size - 1, delay);
+    int p = position;
+    for (int n = 0; n < numSamples; ++n)
+    {
+        const int read = (p - delay + size) % size;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& ring = rings[(size_t) ch];
+            ring[(size_t) p] = data[ch][start + n];
+            data[ch][start + n] = ring[(size_t) read];
+        }
+        p = p + 1 == size ? 0 : p + 1;
+    }
+    position = p;
+}
+
+void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    if (isSuspended())
+        return;
+
+    const int numChannels = juce::jmin (buffer.getNumChannels(), getTotalNumInputChannels());
+    const int numSamples = buffer.getNumSamples();
+
+    if (numSamples == 0 || numChannels == 0)
+        return;
+
+    updateControls();
+
+    const auto model = getModel();
+    const bool bypassed = bypassParam->isOn();
+    const bool silent = bypassed && bypassMix >= 1.0f;   // bypassed and faded out: nothing runs
+
+    // Switching models. While nothing runs, the new one simply starts. Otherwise it starts beside
+    // the running one, unheard, until its detector has settled on the signal, then the two
+    // crossfade. A switch during the crossfade waits for it to finish.
+    if (silent)
+    {
+        if (model != runningModel || switching)
+        {
+            runningModel = incomingModel = model;
+            switching = false;
+        }
+    }
+    else if (! switching && model != runningModel)
+    {
+        incomingModel = model;
+        startModel (model);
+        switching = true;
+        warmupLeft = (int) std::lround (0.04 * currentSampleRate);
+        switchMix = 0.0f;
+    }
+    else if (switching && switchMix <= 0.0f && model != incomingModel)
+    {
+        // Still warming up: drop the incoming model, or start the newly chosen one instead
+        if (model == runningModel)
+            switching = false;
+        else
+        {
+            incomingModel = model;
+            startModel (model);
+            warmupLeft = (int) std::lround (0.04 * currentSampleRate);
+        }
+    }
+
+    // Switched back on: afresh
+    if (! bypassed && bypassMix >= 1.0f)
+        startModel (runningModel);
+
+    // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy
+    // always runs through the latency's delay, so bypassing doesn't shift the timing.
+    const float step = (float) (1.0 / (0.015 * currentSampleRate));
+    const float switchStep = (float) (1.0 / (0.03 * currentSampleRate));
+    const float target = bypassed ? 1.0f : 0.0f;
+    const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryRings.size());
+    const int chunk = dryBuffer.getNumSamples();
+    auto* const* data = buffer.getArrayOfWritePointers();
+    auto* const* dry = dryBuffer.getArrayOfWritePointers();
+    auto* const* incoming = incomingBuffer.getArrayOfWritePointers();
+
+    for (int start = 0; start < numSamples; start += chunk)
+    {
+        const int length = juce::jmin (chunk, numSamples - start);
+        for (int ch = 0; ch < channels; ++ch)
+            dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+        if (switching)
+            for (int ch = 0; ch < channels; ++ch)
+                incomingBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+        delayRing (dryRings, dryPosition, dry, channels, 0, length, latency);
+
+        if (bypassed && bypassMix >= 1.0f)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+                buffer.copyFrom (ch, start, dryBuffer, ch, 0, length);
+            gainReduction.store (0.0f, std::memory_order_relaxed);
+            continue;
+        }
+
+        float reduction = processModel (runningModel, data, channels, start, length);
+
+        if (switching)
+        {
+            const float incomingReduction = processModel (incomingModel, incoming, channels, 0, length);
+            float mix = switchMix;
+            int warmup = warmupLeft;
+            for (int n = 0; n < length; ++n)
+            {
+                if (warmup > 0)
+                    --warmup;
+                else
+                    mix = juce::jmin (1.0f, mix + switchStep);
+
+                if (mix > 0.0f)
+                    for (int ch = 0; ch < channels; ++ch)
+                    {
+                        auto& out = data[ch][start + n];
+                        out += mix * (incoming[ch][n] - out);
+                    }
+            }
+            warmupLeft = warmup;
+            switchMix = mix;
+            if (mix > 0.5f)
+                reduction = incomingReduction;
+
+            if (mix >= 1.0f)
+            {
+                runningModel = incomingModel;
+                switching = false;
+            }
+        }
+
+        gainReduction.store (reduction, std::memory_order_relaxed);
+
+        if (! bypassed && bypassMix <= 0.0f)
+            continue;
+
+        float mix = bypassMix;
+        for (int n = 0; n < length; ++n)
+        {
+            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                auto* out = data[ch] + start;
+                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+            }
+        }
+        bypassMix = mix;
+    }
+
+    outputMeter.process (buffer.getArrayOfReadPointers(), numChannels, numSamples);
+}
+
+void CompressorNode::resetModelControls()
+{
+    using M = Model;
+    const auto model = getModel();
+    std::vector<InternalParameter*> parameters;
+    switch (model)
+    {
+        case M::ota:     parameters = { sensitivityParam, outputParam, driveParam }; break;
+        case M::vca:     parameters = { sustainParam, attackParam, toneParam, levelParam, driveParam }; break;
+        case M::optical: parameters = { peakReductionParam, gainParam, limitParam }; break;
+        case M::limiter: parameters = { inputParam, ceilingParam, releaseParam }; break;
+    }
+
+    for (auto* parameter : parameters)
+    {
+        parameter->beginChangeGesture();
+        parameter->setValueNotifyingHost (parameter->getDefaultValue());
+        parameter->endChangeGesture();
+    }
+}
+
+void CompressorNode::startModel (Model model)
+{
+    switch (model)
+    {
+        case Model::ota:     ota.reset(); break;
+        case Model::vca:     vca.reset(); break;
+        case Model::optical: optical.reset(); break;
+        case Model::limiter: limiter.reset(); break;
+    }
+
+    auto& rings = padRings[(size_t) model];
+    for (auto& r : rings)
+        std::fill (r.begin(), r.end(), 0.0f);
+    padPositions[(size_t) model] = 0;
+}
+
+/** Runs one model on data[ch][start ..], padded to the latency; returns its gain reduction. */
+float CompressorNode::processModel (Model model, float* const* data, int numChannels, int start, int numSamples)
+{
+    juce::AudioBuffer<float> piece (data, numChannels, start, numSamples);
+    auto* const* p = piece.getArrayOfWritePointers();
+    double reduction = 0.0;
+    switch (model)
+    {
+        case Model::ota:     ota.process (p, numChannels, numSamples);      reduction = ota.gainReductionDb(); break;
+        case Model::vca:     vca.process (p, numChannels, numSamples);      reduction = vca.gainReductionDb(); break;
+        case Model::optical: optical.process (p, numChannels, numSamples);  reduction = optical.gainReductionDb(); break;
+        case Model::limiter: limiter.process (p, numChannels, numSamples);  reduction = limiter.gainReductionDb(); break;
+    }
+
+    const auto index = (size_t) model;
+    delayRing (padRings[index], padPositions[index], data, numChannels, start, numSamples, latency - modelLatency (model));
+    return (float) reduction;
+}
+
+juce::AudioProcessorEditor* CompressorNode::createEditor()
+{
+    return new CompressorEditor (*this);
+}
+
+bool CompressorNode::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto inSet  = layouts.getMainInputChannelSet();
+    const auto outSet = layouts.getMainOutputChannelSet();
+
+    if (inSet.isDisabled() || inSet != outSet)
+        return false;
+
+    return inSet.size() > 0;
+}
+
+void CompressorNode::fillInPluginDescription (juce::PluginDescription& description) const
+{
+    description.name = getName();
+    description.descriptiveName = getName();
+    description.pluginFormatName = "Internal";
+    description.category = "Plugins";
+    description.fileOrIdentifier = "Compressor";
+    description.uniqueId = 0x434F4D50; // "COMP"
+    description.isInstrument = false;
+    description.numInputChannels = getMainBusNumInputChannels();
+    description.numOutputChannels = getMainBusNumOutputChannels();
+}
+
+void CompressorNode::getStateInformation (juce::MemoryBlock& destData)
+{
+    static const char* modelNames[] = { "ota", "vca", "optical", "limiter" };
+    juce::XmlElement xml ("COMPRESSOR_SETTINGS");
+    xml.setAttribute ("model", modelNames[(int) getModel()]);
+    xml.setAttribute ("sensitivity", (double) sensitivityParam->get());
+    xml.setAttribute ("output", (double) outputParam->get());
+    xml.setAttribute ("sustain", (double) sustainParam->get());
+    xml.setAttribute ("attack", (double) attackParam->get());
+    xml.setAttribute ("tone", (double) toneParam->get());
+    xml.setAttribute ("level", (double) levelParam->get());
+    xml.setAttribute ("drive", (double) driveParam->get());
+    xml.setAttribute ("peakReduction", (double) peakReductionParam->get());
+    xml.setAttribute ("gain", (double) gainParam->get());
+    xml.setAttribute ("limit", limitParam->isOn());
+    xml.setAttribute ("input", (double) inputParam->get());
+    xml.setAttribute ("ceiling", (double) ceilingParam->get());
+    xml.setAttribute ("release", (double) releaseParam->get());
+    xml.setAttribute ("link", linkParam->isOn());
+    xml.setAttribute ("bypass", bypassParam->isOn());
+    xml.setAttribute ("meterView", getMeterShowsOutput() ? "output" : "reduction");
+    copyXmlToBinary (xml, destData);
+}
+
+/** A parameter's default, in its own units: what a setting missing from a saved preset gets. */
+static float defaultOf (const InternalParameter& parameter)
+{
+    return parameter.getRange().convertFrom0to1 (parameter.getDefaultValue());
+}
+
+void CompressorNode::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
+        if (xml->hasTagName ("COMPRESSOR_SETTINGS"))
+        {
+            const auto model = xml->getStringAttribute ("model", "ota");
+            modelParam->set (model == "limiter" ? 3.0f : model == "optical" ? 2.0f : model == "vca" ? 1.0f : 0.0f);
+            sensitivityParam->set ((float) xml->getDoubleAttribute ("sensitivity", (double) defaultOf (*sensitivityParam)));
+            outputParam->set ((float) xml->getDoubleAttribute ("output", (double) defaultOf (*outputParam)));
+            sustainParam->set ((float) xml->getDoubleAttribute ("sustain", (double) defaultOf (*sustainParam)));
+            attackParam->set ((float) xml->getDoubleAttribute ("attack", (double) defaultOf (*attackParam)));
+            toneParam->set ((float) xml->getDoubleAttribute ("tone", (double) defaultOf (*toneParam)));
+            levelParam->set ((float) xml->getDoubleAttribute ("level", (double) defaultOf (*levelParam)));
+            driveParam->set ((float) xml->getDoubleAttribute ("drive", (double) defaultOf (*driveParam)));
+            peakReductionParam->set ((float) xml->getDoubleAttribute ("peakReduction", (double) defaultOf (*peakReductionParam)));
+            gainParam->set ((float) xml->getDoubleAttribute ("gain", (double) defaultOf (*gainParam)));
+            limitParam->set (xml->getBoolAttribute ("limit", defaultOf (*limitParam) > 0.5f) ? 1.0f : 0.0f);
+            inputParam->set ((float) xml->getDoubleAttribute ("input", (double) defaultOf (*inputParam)));
+            ceilingParam->set ((float) xml->getDoubleAttribute ("ceiling", (double) defaultOf (*ceilingParam)));
+            releaseParam->set ((float) xml->getDoubleAttribute ("release", (double) defaultOf (*releaseParam)));
+            linkParam->set (xml->getBoolAttribute ("link", defaultOf (*linkParam) > 0.5f) ? 1.0f : 0.0f);
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+            setMeterShowsOutput (xml->getStringAttribute ("meterView") == "output");
+        }
+    }
+}

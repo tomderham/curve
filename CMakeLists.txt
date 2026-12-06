@@ -40,6 +40,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/AudioRecorderNode.cpp
     Source/Plugins/AudioRecorderEditor.cpp
     Source/Plugins/ClipperNode.cpp
+    Source/Plugins/CompressorNode.cpp
     Source/Plugins/CrossfeedNode.cpp
     Source/Plugins/DelayNode.cpp
     Source/Plugins/GainNode.cpp
