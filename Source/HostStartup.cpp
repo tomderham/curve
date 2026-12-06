@@ -340,8 +340,11 @@ public:
                                                         const juce::PopupMenu::Options& options) override
     {
         getIdealPopupMenuItemSizeWithOptions (text, false, standardMenuItemHeight, idealWidth, idealHeight, options);
-        idealHeight = 19;
+        idealHeight = 22; // A little room above, to set each section apart from the one before
     }
+
+    // Room around a menu's items, so the last isn't tight against its bottom edge
+    int getPopupMenuBorderSizeWithOptions (const juce::PopupMenu::Options&) override { return 5; }
 
     void drawPopupMenuSectionHeaderWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area,
                                                 const juce::String& sectionName, const juce::PopupMenu::Options&) override
@@ -751,15 +754,20 @@ public:
     }));
 
     idleReleaseController.reset(new IdleReleaseController(deviceManager, [] {
-      // Never release the interface mid-recording
+      // Never release the interface mid-recording, or while the transport plays, which may be
+      // driving a host-synced plug-in through a quiet passage
       if (auto *app = dynamic_cast<PluginHostApp *>(
               juce::JUCEApplication::getInstance()))
         if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr &&
-            app->mainWindow->graphHolder->graph != nullptr)
+            app->mainWindow->graphHolder->graph != nullptr) {
+          if (app->mainWindow->graphHolder->graph->getTransport().isPlaying())
+            return true;
+
           for (auto *node : app->mainWindow->graphHolder->graph->graph.getNodes())
             if (auto *recorder = dynamic_cast<AudioRecorderNode *>(node->getProcessor()))
               if (recorder->isRecording())
                 return true;
+        }
       return false;
     }, [] {
       // Whether the preset routes the Audio Input node to anything

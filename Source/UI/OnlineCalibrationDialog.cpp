@@ -151,7 +151,7 @@ void OnlineCalibrationCurveComponent::updateCurve()
     if (! currentProfile.has_value() || currentProfile->bands.empty())
         return;
 
-    const auto bounds = getLocalBounds().toFloat().reduced (8.0f);
+    const auto bounds = getPlotArea();
     if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0)
         return;
 
@@ -210,7 +210,7 @@ void OnlineCalibrationCurveComponent::paint (juce::Graphics& g)
     g.setColour (Curve::Colours::edge);
     g.drawRect (bounds, 1.0f);
 
-    auto inner = bounds.reduced (8.0f);
+    const auto inner = getPlotArea();
 
     // Grid lines (frequencies: 100Hz, 1kHz, 10kHz)
     const float freqs[] = { 100.0f, 1000.0f, 10000.0f };
@@ -249,7 +249,8 @@ void OnlineCalibrationCurveComponent::paint (juce::Graphics& g)
 
         g.setColour (db == 0.0f ? Curve::Colours::dimText : Curve::Colours::dimText.withAlpha (0.6f));
         juce::String label = (db > 0.0f ? "+" : "") + juce::String ((int) db) + " dB";
-        g.drawText (label, (int) inner.getX() + 2, (int) y - 6, 45, 12, juce::Justification::left);
+        g.drawText (label, (int) bounds.getX() + 4, (int) y - 6, (int) (inner.getX() - bounds.getX()) - 10, 12,
+                    juce::Justification::right);
     }
 
     // Draw curve
@@ -292,6 +293,12 @@ void OnlineCalibrationCurveComponent::paint (juce::Graphics& g)
         g.setFont (juce::FontOptions (12.0f));
         g.drawText ("Select a headphone model to view response curve", bounds, juce::Justification::centred);
     }
+}
+
+// Inside the border, with a margin on the left for the dB labels, so the curve never runs through them
+juce::Rectangle<float> OnlineCalibrationCurveComponent::getPlotArea() const
+{
+    return getLocalBounds().toFloat().reduced (8.0f).withTrimmedLeft (36.0f);
 }
 
 void OnlineCalibrationCurveComponent::resized()
@@ -345,11 +352,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
     statusLabel.setColour (juce::Label::textColourId, Curve::Colours::success); // Pleasant green status
     addAndMakeVisible (statusLabel);
 
-    searchLabel.setText ("Search:", juce::dontSendNotification);
-    searchLabel.setFont (juce::FontOptions (13.0f));
-    addAndMakeVisible (searchLabel);
-
-    searchEditor.setTextToShowWhenEmpty ("e.g. HD 650, WH-1000XM4, AirPods...", Curve::Colours::dimText);
+    searchEditor.setTextToShowWhenEmpty ("Search, e.g. HD 650, WH-1000XM4, AirPods...", Curve::Colours::dimText);
     searchEditor.addListener (this);
     addAndMakeVisible (searchEditor);
 
@@ -530,7 +533,6 @@ void OnlineCalibrationDialog::resized()
     filterArea.removeFromRight (10);
     sourceFilterCombo.setBounds (filterArea.removeFromRight (140));
     filterArea.removeFromRight (10);
-    searchLabel.setBounds (filterArea.removeFromLeft (50));
     searchEditor.setBounds (filterArea);
 
     bounds.removeFromTop (10);

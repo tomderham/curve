@@ -33,6 +33,7 @@ private:
     juce::Path curvePath;
 
     void updateCurve();
+    juce::Rectangle<float> getPlotArea() const;
     static double evaluateMagnitudeDb (const CalibrationProfile& profile, double frequencyHz);
 };
 
@@ -120,7 +121,6 @@ private:
     juce::TextButton refreshButton { "Sync Index" };
     juce::Label statusLabel;
 
-    juce::Label searchLabel;
     juce::TextEditor searchEditor;
     juce::ComboBox sourceFilterCombo;
 

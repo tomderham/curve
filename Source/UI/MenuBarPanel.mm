@@ -19,6 +19,7 @@
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h> // kVK_ key codes
+#import <QuartzCore/QuartzCore.h>
 
 #include <map>
 #include <set>
@@ -110,16 +111,102 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
     return [[NSColor whiteColor] colorWithAlphaComponent: dark ? darkAlpha : lightAlpha];
 }
 
+//==============================================================================
+// A list's scroll view. Its scroll bar overlays the list and hides when it's still, as Control
+// Center's do, whatever the system's setting, rather than taking a column of the narrow panel. Its
+// rows fade out at an edge with more beyond, rather than being cut off sharply there
+@interface CurvePanelScrollView : NSScrollView
+@end
+
+@implementation CurvePanelScrollView
+
+- (void) setScrollerStyle: (NSScrollerStyle) style { [super setScrollerStyle: NSScrollerStyleOverlay]; }
+
+- (void) updateFade
+{
+    CALayer* layer = [self layer];
+    const CGFloat height = NSHeight ([self bounds]);
+
+    if (layer == nil || height <= 0)
+        return;
+
+    // The list is flipped, so its visible part starts at the top
+    const NSRect visible = [[self contentView] bounds];
+    const BOOL moreAbove = NSMinY (visible) > 0.5;
+    const BOOL moreBelow = NSMaxY (visible) < NSHeight ([[self documentView] frame]) - 0.5;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions: YES];
+
+    if (! moreAbove && ! moreBelow)
+    {
+        [layer setMask: nil];
+    }
+    else
+    {
+        CAGradientLayer* mask = [[layer mask] isKindOfClass: [CAGradientLayer class]] ? (CAGradientLayer*) [layer mask] : [CAGradientLayer layer];
+        const CGFloat fade = std::min ((CGFloat) 26, height / 4) / height;
+        id opaque = (id) [[NSColor blackColor] CGColor], clear = (id) [[NSColor clearColor] CGColor];
+
+        [mask setFrame: [layer bounds]];
+        [mask setColors: @[ moreAbove ? clear : opaque, opaque, opaque, moreBelow ? clear : opaque ]];
+        [mask setLocations: @[ @0, @(fade), @(1 - fade), @1 ]];
+
+        // Top to bottom, whichever way up the layer is
+        const BOOL flipped = [layer isGeometryFlipped];
+        [mask setStartPoint: CGPointMake (0.5, flipped ? 0 : 1)];
+        [mask setEndPoint: CGPointMake (0.5, flipped ? 1 : 0)];
+        [layer setMask: mask];
+    }
+
+    [CATransaction commit];
+}
+
+- (void) reflectScrolledClipView: (NSClipView*) clip
+{
+    [super reflectScrolledClipView: clip];
+    [self updateFade];
+}
+
+- (void) layout
+{
+    [super layout];
+    [self updateFade];
+}
+
+// Its layer comes with the window, after the panel's first laid out, so the fade's set again then
+- (void) viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    [self updateFade];
+    [self setNeedsLayout: YES];
+}
+
+- (void) setFrameSize: (NSSize) size
+{
+    [super setFrameSize: size];
+    [self updateFade];
+}
+
+@end
+
+// A grey for what's in a list: the text colour, faded. The system's greys blend with the glass
+// behind the panel, which they can't through a list's fading edges (see CurvePanelScrollView), and
+// so all but vanish there. Black or white for the appearance it's drawn in, as the text colour faded
+// is fixed when it's made, black in dark mode, e.g. a button's tint set as the panel's built
+static NSColor* listGrey (CGFloat alpha)
+{
+    return [NSColor colorWithName: nil dynamicProvider: ^NSColor* (NSAppearance* appearance)
+    {
+        const bool dark = [appearance bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+                            == NSAppearanceNameDarkAqua;
+        return [NSColor colorWithWhite: dark ? 1.0 : 0.0 alpha: 0.85 * alpha];
+    }];
+}
+
 @interface CurvePanelButton : NSButton
 @end
 @implementation CurvePanelButton
-- (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
-@end
-
-// A pop-up that, like the panel's buttons, acts on the first click
-@interface CurvePanelPopUp : NSPopUpButton
-@end
-@implementation CurvePanelPopUp
 - (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
 @end
 
@@ -300,13 +387,13 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
     const NSRect bounds = [self bounds];
 
     // The current one tinted with the accent, with its checkmark, so it stands out without a solid
-    // block of colour or a second edge inside its card's; the one under the pointer a quieter grey
+    // block of colour or a second edge inside its card's; the one under the pointer a quieter grey.
+    // Both across the whole row, to its card's edges, which round its corners
     NSColor* accent = [NSColor controlAccentColor];
-    NSBezierPath* shape = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect (bounds, 4.5, 2) xRadius: 6 yRadius: 6];
 
     if (isCurrent)
     {
-        // Across the whole row, to its card's edges, which round its corners, with a gentle gradient
+        // With a gentle gradient
         const CGFloat strength = isPressed ? 1.3 : isHovered ? 1.15 : 1.0;
         NSGradient* tint = [[[NSGradient alloc] initWithStartingColor: [accent colorWithAlphaComponent: 0.36 * strength]
                                                           endingColor: [accent colorWithAlphaComponent: 0.26 * strength]] autorelease];
@@ -314,15 +401,16 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
     }
     else if (isPressed || isHovered)
     {
-        [[[NSColor labelColor] colorWithAlphaComponent: isPressed ? 0.14 : 0.09] setFill];
-        [shape fill];
+        [[[NSColor labelColor] colorWithAlphaComponent: isPressed ? 0.1 : 0.06] setFill];
+        NSRectFillUsingOperation (bounds, NSCompositingOperationSourceOver);
     }
 
-    // A checkmark for the current one, in a column of its own, so the names line up
+    // A checkmark for the current one, in a column of its own, so the names line up, in the text's
+    // colour, as the accent's would barely show on the accent's tint
     if (isCurrent)
     {
         NSImageSymbolConfiguration* config = [[NSImageSymbolConfiguration configurationWithPointSize: 10 weight: NSFontWeightBold]
-                                                 configurationByApplyingConfiguration: [NSImageSymbolConfiguration configurationWithPaletteColors: @[ accent ]]];
+                                                 configurationByApplyingConfiguration: [NSImageSymbolConfiguration configurationWithPaletteColors: @[ [NSColor labelColor] ]]];
         NSImage* check = [[NSImage imageWithSystemSymbolName: @"checkmark" accessibilityDescription: nil] imageWithSymbolConfiguration: config];
         const NSSize size = [check size];
         [check drawInRect: NSMakeRect (12, (bounds.size.height - size.height) / 2, size.width, size.height)];
@@ -331,11 +419,13 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
     NSMutableParagraphStyle* truncating = [[[NSMutableParagraphStyle alloc] init] autorelease];
     [truncating setLineBreakMode: NSLineBreakByTruncatingTail];
 
-    // The key, on a keycap of its own
+    // The key, on a keycap of its own, at least as wide as one with Option, so a lone digit's lines up
+    // with those
     NSDictionary* keyAttributes = @{ NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize: 10 weight: NSFontWeightMedium],
-                                     NSForegroundColorAttributeName: isCurrent ? [NSColor labelColor] : [NSColor secondaryLabelColor] };
+                                     NSForegroundColorAttributeName: isCurrent ? [NSColor labelColor] : [[NSColor labelColor] colorWithAlphaComponent: 0.7] };
     const NSSize keySize = shortcut != nil ? [shortcut sizeWithAttributes: keyAttributes] : NSZeroSize;
-    const NSRect keycap = NSMakeRect (bounds.size.width - 12 - (keySize.width + 10), (bounds.size.height - 17) / 2, keySize.width + 10, 17);
+    const CGFloat keyWidth = std::ceil (std::max (keySize.width, [@"\u2325" "0" sizeWithAttributes: keyAttributes].width)) + 10;
+    const NSRect keycap = NSMakeRect (bounds.size.width - 12 - keyWidth, (bounds.size.height - 17) / 2, keyWidth, 17);
 
     NSDictionary* nameAttributes = @{ NSFontAttributeName: [NSFont systemFontOfSize: 12.5 weight: isCurrent ? NSFontWeightSemibold : NSFontWeightRegular],
                                       NSForegroundColorAttributeName: [NSColor labelColor],
@@ -349,13 +439,14 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 
     if (shortcut != nil)
     {
-        // Grey on the light mode's white card, lighter on the dark mode's
-        const bool dark = [[self effectiveAppearance] bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
-                            == NSAppearanceNameDarkAqua;
-        [(isCurrent ? [accent colorWithAlphaComponent: 0.35]
-                    : dark ? [[NSColor whiteColor] colorWithAlphaComponent: 0.12]
-                           : [[NSColor blackColor] colorWithAlphaComponent: 0.06]) setFill];
-        [[NSBezierPath bezierPathWithRoundedRect: keycap xRadius: 4 yRadius: 4] fill];
+        // A faint wash of the text's colour with a hairline edge, the same on the current row as the
+        // others, so it doesn't compete with that row's tint
+        NSBezierPath* cap = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect (keycap, 0.25, 0.25) xRadius: 4 yRadius: 4];
+        [[[NSColor labelColor] colorWithAlphaComponent: 0.07] setFill];
+        [cap fill];
+        [[[NSColor labelColor] colorWithAlphaComponent: 0.14] setStroke];
+        [cap setLineWidth: 0.5];
+        [cap stroke];
         [shortcut drawAtPoint: NSMakePoint (NSMidX (keycap) - keySize.width / 2, NSMidY (keycap) - keySize.height / 2)
                withAttributes: keyAttributes];
     }
@@ -370,38 +461,41 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 
 //==============================================================================
 // A rounded card that rows sit on, as System Settings' and Control Center's grouped lists do. A
-// scene group's has its colour down its left edge
+// scene's is tinted with its group's colour, with a bar of it inside its left edge, so a group's
+// scenes, together in the list, read as a set while spaced as any other preset
 @interface CurvePanelCard : NSView
 {
 @public
-    NSColor* edgeColour;
-    BOOL plain; // Rows straight on the panel, with no card behind them, to set its section apart
+    NSColor* groupColour;
+    BOOL plain; // A quieter card, e.g. the plug-ins', so its section is plainly second to the presets
 }
 @end
 
 @implementation CurvePanelCard
-- (void) dealloc { [edgeColour release]; [super dealloc]; }
+- (void) dealloc { [groupColour release]; [super dealloc]; }
 - (BOOL) isFlipped { return YES; }
 
 - (void) drawRect: (NSRect) dirty
 {
     NSBezierPath* shape = [NSBezierPath bezierPathWithRoundedRect: [self bounds] xRadius: 9 yRadius: 9];
 
-    // A plain list has no card behind it, unlike the preset tiles, so the two sections read apart.
-    // The presets' cards are lighter in light mode, to stand clear of the grey glass behind them
-    if (! plain)
-    {
-        [panelWash (self, 0.62, 0.08) setFill];
-        [shape fill];
-    }
+    // A plain one, the plug-ins' list, one faint surface with no edge, to hold its rows together
+    // without competing with the preset cards above. Those are lighter in light mode, to stand clear
+    // of the grey glass behind them
+    [(plain ? panelWash (self, 0.3, 0.05) : panelWash (self, 0.62, 0.08)) setFill];
+    [shape fill];
 
-    if (edgeColour != nil)
+    if (groupColour != nil)
     {
-        [NSGraphicsContext saveGraphicsState];
-        [shape addClip];
-        [edgeColour setFill];
-        NSRectFill (NSMakeRect (0, 0, 4, [self bounds].size.height));
-        [NSGraphicsContext restoreGraphicsState];
+        const bool dark = [[self effectiveAppearance] bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+                            == NSAppearanceNameDarkAqua;
+        [[groupColour colorWithAlphaComponent: dark ? 0.09 : 0.06] setFill];
+        [shape fill];
+
+        // Inset, with round ends, clear of the card's rounded corners
+        [groupColour setFill];
+        [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (5, 8, 3, std::max ((CGFloat) 3, [self bounds].size.height - 16))
+                                         xRadius: 1.5 yRadius: 1.5] fill];
     }
 }
 @end
@@ -419,7 +513,7 @@ static NSColor* panelWash (NSView* view, CGFloat lightAlpha, CGFloat darkAlpha)
 
 - (void) drawRect: (NSRect) dirty
 {
-    [[NSColor separatorColor] setFill];
+    [listGrey (0.1) setFill];
     NSRectFillUsingOperation (NSMakeRect (inset, 0, [self bounds].size.width - inset - 10, 1.0 / std::max ((CGFloat) 1, [[self window] backingScaleFactor])),
                               NSCompositingOperationSourceOver);
 }
@@ -480,8 +574,10 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
     {
         const NSRect bar = vertical ? NSMakeRect (i * (across + 1), 0, across, bounds.size.height)
                                     : NSMakeRect (0, i * (across + 1), bounds.size.width, across);
-        [[[NSColor labelColor] colorWithAlphaComponent: 0.08] setFill];
-        [[NSBezierPath bezierPathWithRoundedRect: bar xRadius: 2 yRadius: 2] fill];
+        // A recessed trough, dark enough to read as a meter at silence
+        const CGFloat round = std::min ((CGFloat) 2, across / 2);
+        [[[NSColor labelColor] colorWithAlphaComponent: 0.15] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect: bar xRadius: round yRadius: round] fill];
 
         const auto proportion = (levelsDb[i] - meterFloorDb) / -meterFloorDb;
 
@@ -497,7 +593,7 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
         // Flipped, so a vertical bar fills up from the bottom
         const NSRect level = vertical ? NSMakeRect (bar.origin.x, bar.size.height * (1.0f - proportion), across, bar.size.height * proportion)
                                       : NSMakeRect (0, bar.origin.y, bar.size.width * proportion, across);
-        [[NSBezierPath bezierPathWithRoundedRect: level xRadius: 2 yRadius: 2] fill];
+        [[NSBezierPath bezierPathWithRoundedRect: level xRadius: round yRadius: round] fill];
     }
 }
 
@@ -601,7 +697,7 @@ static NSColor* levelColour (float db)
     const NSRect bounds = [self bounds];
 
     NSDictionary* small = @{ NSFontAttributeName: [NSFont systemFontOfSize: 9.5 weight: NSFontWeightMedium],
-                             NSForegroundColorAttributeName: [NSColor secondaryLabelColor] };
+                             NSForegroundColorAttributeName: listGrey (0.6) };
 
     if (reading.mode == Mode::loudness)
     {
@@ -737,7 +833,9 @@ static NSColor* levelColour (float db)
     NSString* symbol;
     NSColor* onColour;
     BOOL isOn, isHovered, isPressed;
-    BOOL compact; // Smaller, e.g. in a section's heading
+    BOOL compact;   // Smaller, e.g. in a section's heading
+    BOOL momentary; // A button, which acts without turning on: isOn is only shown, e.g. while playing
+    BOOL symbolAfter; // Its symbol after its title, e.g. a pop-up's chevrons
     std::function<void (bool)> onChange;
 }
 @end
@@ -762,8 +860,10 @@ static NSColor* levelColour (float db)
 // Compact ones fit their title; the others fill what they're given
 - (NSSize) intrinsicContentSize
 {
+    // With room for a symbol beside the title, if it has both
     if (compact)
-        return NSMakeSize (std::ceil ([title sizeWithAttributes: [self titleAttributes]].width) + 20, 20);
+        return NSMakeSize (std::ceil ([title sizeWithAttributes: [self titleAttributes]].width) + 20
+                             + (symbol != nil && [title length] > 0 ? 15 : 0), 20);
 
     return NSMakeSize (NSViewNoIntrinsicMetric, 26);
 }
@@ -794,7 +894,7 @@ static NSColor* levelColour (float db)
     const bool inside = NSPointInRect ([self convertPoint: [e locationInWindow] fromView: nil], [self bounds]);
     isPressed = NO;
 
-    if (inside)
+    if (inside && ! momentary)
         isOn = ! isOn;
 
     [self setNeedsDisplay: YES];
@@ -815,6 +915,14 @@ static NSColor* levelColour (float db)
     [fill setFill];
     [shape fill];
 
+    // A hairline edge when off, so it holds its shape on the glass in light mode
+    if (! isOn)
+    {
+        [[[NSColor labelColor] colorWithAlphaComponent: 0.1] setStroke];
+        [shape setLineWidth: 0.5];
+        [shape stroke];
+    }
+
     NSColor* ink = isOn ? [NSColor whiteColor] : [NSColor secondaryLabelColor];
 
     NSImageSymbolConfiguration* config = [[NSImageSymbolConfiguration configurationWithPointSize: 11 weight: NSFontWeightSemibold]
@@ -824,14 +932,16 @@ static NSColor* levelColour (float db)
 
     NSDictionary* attributes = [self titleAttributes];
     const NSSize textSize = [title sizeWithAttributes: attributes];
-    // Without the icon if the title doesn't fit beside it, and cut short if it doesn't fit alone
+    // Without the icon if the title doesn't fit beside it, and cut short if it doesn't fit alone. One
+    // with no title is just its icon
     const CGFloat room = bounds.size.width - 12;
+    const bool hasTitle = [title length] > 0;
 
-    if (icon != nil && [icon size].width + 5 + textSize.width > room)
+    if (icon != nil && hasTitle && [icon size].width + 5 + textSize.width > room)
         icon = nil;
 
     const NSSize iconSize = icon != nil ? [icon size] : NSZeroSize;
-    const CGFloat gap = icon != nil ? 5 : 0;
+    const CGFloat gap = icon != nil && hasTitle ? 5 : 0;
     CGFloat x = (bounds.size.width - (iconSize.width + gap + textSize.width)) / 2;
 
     if (icon == nil && textSize.width > room)
@@ -845,25 +955,76 @@ static NSColor* levelColour (float db)
         return;
     }
 
-    if (icon != nil)
+    const auto drawIcon = [&]
     {
         [icon drawInRect: NSMakeRect (x, (bounds.size.height - iconSize.height) / 2, iconSize.width, iconSize.height)
                 fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1.0 respectFlipped: YES hints: nil];
         x += iconSize.width + gap;
-    }
+    };
+
+    if (icon != nil && ! symbolAfter)
+        drawIcon();
 
     [title drawAtPoint: NSMakePoint (x, (bounds.size.height - textSize.height) / 2) withAttributes: attributes];
+
+    if (icon != nil && symbolAfter)
+    {
+        x += textSize.width + gap;
+        drawIcon();
+    }
 }
 
 - (BOOL) isAccessibilityElement             { return YES; }
-- (NSAccessibilityRole) accessibilityRole   { return NSAccessibilityCheckBoxRole; }
-- (NSString*) accessibilityLabel            { return title; }
-- (id) accessibilityValue                   { return @(isOn ? 1 : 0); }
-- (BOOL) accessibilityPerformPress          { [[self retain] autorelease]; isOn = ! isOn; [self setNeedsDisplay: YES]; if (onChange) onChange (isOn); return YES; }
+- (NSAccessibilityRole) accessibilityRole   { return momentary ? NSAccessibilityButtonRole : NSAccessibilityCheckBoxRole; }
+- (NSString*) accessibilityLabel            { return [title length] > 0 ? title : [self toolTip]; }
+- (id) accessibilityValue                   { return momentary ? nil : @(isOn ? 1 : 0); }
+
+- (BOOL) accessibilityPerformPress
+{
+    [[self retain] autorelease];
+
+    if (! momentary)
+        isOn = ! isOn;
+
+    [self setNeedsDisplay: YES];
+
+    if (onChange)
+        onChange (isOn);
+
+    return YES;
+}
 
 @end
 
 //==============================================================================
+//==============================================================================
+// A recessed well for a field, the height and shape of the panel's small buttons, so a row of both
+// reads as one, though the field is still plainly something to type in
+@interface CurvePanelWell : NSView
+@end
+
+@implementation CurvePanelWell
+- (NSSize) intrinsicContentSize { return NSMakeSize (NSViewNoIntrinsicMetric, 20); }
+- (BOOL) acceptsFirstMouse: (NSEvent*) event { return YES; }
+
+// A click in its margin, beside the field, types in the field too
+- (void) mouseDown: (NSEvent*) event
+{
+    if (NSView* field = [[self subviews] firstObject])
+        [[self window] makeFirstResponder: field];
+}
+
+- (void) drawRect: (NSRect) dirty
+{
+    NSBezierPath* shape = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect ([self bounds], 0.5, 0.5) xRadius: 6 yRadius: 6];
+    [[[NSColor labelColor] colorWithAlphaComponent: 0.07] setFill];
+    [shape fill];
+    [[[NSColor labelColor] colorWithAlphaComponent: 0.12] setStroke];
+    [shape setLineWidth: 0.5];
+    [shape stroke];
+}
+@end
+
 /** A plug-in's row, which right-clicks for its menu. */
 @interface CurvePluginRow : NSStackView
 {
@@ -1139,10 +1300,6 @@ private:
     NSLayoutConstraint* presetsHeight = nil;
     NSLayoutConstraint* pluginsHeight = nil;
 
-    // The room left beside each list for its scroll bar, which it needs if it's made shorter
-    NSLayoutConstraint* presetsTrailing = nil;
-    NSLayoutConstraint* pluginsTrailing = nil;
-
     // How tall a list may be before it scrolls: a share of the screen's height, and no more than a
     // few rows, so the panel stays short however many presets and plug-ins there are
     CGFloat getListHeightLimit (double share, int maxRows, CGFloat rowPitch) const
@@ -1151,10 +1308,11 @@ private:
     }
 
     // A list in a scroll view as tall as it is, up to maxHeight, which can be made shorter later
-    NSScrollView* makeScrollingList (NSView* list, CGFloat contentHeight, CGFloat maxHeight, CGFloat trailingRoom,
-                                     NSLayoutConstraint*& heightConstraint, NSLayoutConstraint** trailingConstraint = nullptr)
+    NSScrollView* makeScrollingList (NSView* list, CGFloat contentHeight, CGFloat maxHeight, NSLayoutConstraint*& heightConstraint)
     {
-        NSScrollView* scroll = [[[NSScrollView alloc] init] autorelease];
+        NSScrollView* scroll = [[[CurvePanelScrollView alloc] init] autorelease];
+        [scroll setWantsLayer: YES];
+        [scroll setScrollerStyle: NSScrollerStyleOverlay];
         [scroll setHasVerticalScroller: YES];
         [scroll setDrawsBackground: NO];
         [scroll setAutohidesScrollers: YES];
@@ -1167,14 +1325,9 @@ private:
 
         NSClipView* clip = [scroll contentView];
         heightConstraint = [[scroll heightAnchor] constraintEqualToConstant: std::min (contentHeight, maxHeight)];
-        NSLayoutConstraint* trailing = [[list trailingAnchor] constraintEqualToAnchor: [document trailingAnchor] constant: -trailingRoom];
-
-        if (trailingConstraint != nullptr)
-            *trailingConstraint = trailing;
-
         [NSLayoutConstraint activateConstraints: @[
             [[list leadingAnchor] constraintEqualToAnchor: [document leadingAnchor]],
-            trailing,
+            [[list trailingAnchor] constraintEqualToAnchor: [document trailingAnchor]],
             [[list topAnchor] constraintEqualToAnchor: [document topAnchor]],
             [[list bottomAnchor] constraintEqualToAnchor: [document bottomAnchor]],
             [[document leadingAnchor] constraintEqualToAnchor: [clip leadingAnchor]],
@@ -1187,8 +1340,7 @@ private:
     }
 
     // Rows on a rounded card, with hairlines between them from where their text starts
-    static NSView* makeCard (NSArray<NSView*>* rows, CGFloat dividerInset, NSColor* edgeColour = nil, CGFloat padding = cardPadding,
-                             bool plain = false)
+    static CurvePanelCard* makeCard (NSArray<NSView*>* rows, CGFloat dividerInset, CGFloat padding = cardPadding, bool plain = false)
     {
         CurvePanelCard* card = [[[CurvePanelCard alloc] init] autorelease];
         card->plain = plain;
@@ -1197,7 +1349,6 @@ private:
         [card setWantsLayer: YES];
         [[card layer] setCornerRadius: 9];
         [[card layer] setMasksToBounds: YES];
-        card->edgeColour = [edgeColour retain];
         [card setTranslatesAutoresizingMaskIntoConstraints: NO];
 
         NSStackView* stack = [[[NSStackView alloc] init] autorelease];
@@ -1252,8 +1403,8 @@ private:
     NSTextField* volumeLabel = nil;
     NSButton* muteButton = nil;
     NSTextField* tempoField = nil;
-    NSButton* playButton = nil;
-    NSPopUpButton* signaturePopUp = nil;
+    CurvePanelToggle* playButton = nil;
+    CurvePanelToggle* signatureButton = nil;
     // Meter plug-ins' levels: a bar in the row, and the rest under it if it's opened up
     struct PluginMeter { juce::uint32 id; CurvePanelMeter* bar; CurvePanelMeterDetail* detail; };
     std::vector<PluginMeter> pluginMeters;
@@ -1409,7 +1560,27 @@ private:
         NSButton* button = [CurvePanelButton buttonWithImage: image target: action action: @selector (perform:)];
         [button setBordered: NO];
         [button setToolTip: description];
-        [button setContentTintColor: [NSColor secondaryLabelColor]];
+        [button setContentTintColor: listGrey (0.6)];
+        return button;
+    }
+
+    // A small button drawn as the panel's toggles are, so the panel's buttons are all alike on its
+    // glass, which the system's rounded buttons aren't in light mode. With a symbol and no title, it's
+    // just the symbol, e.g. play
+    static CurvePanelToggle* makeButton (NSString* title, NSString* symbol, NSString* tip, std::function<void()> f)
+    {
+        CurvePanelToggle* button = [[[CurvePanelToggle alloc] init] autorelease];
+        button->title = [title retain];
+        button->symbol = [symbol retain];
+        button->onColour = [[NSColor controlAccentColor] retain];
+        button->compact = YES;
+        button->momentary = YES;
+        button->onChange = [f = std::move (f)] (bool) { f(); };
+        [button setToolTip: tip];
+
+        if ([title length] == 0)
+            [[[button widthAnchor] constraintEqualToConstant: 26] setActive: YES];
+
         return button;
     }
 
@@ -1422,7 +1593,7 @@ private:
 
     static NSTextField* makeSectionHeader (NSString* text)
     {
-        return makeLabel ([text uppercaseString], 10, NSFontWeightSemibold, [NSColor tertiaryLabelColor]);
+        return makeLabel ([text uppercaseString], 10, NSFontWeightSemibold, [NSColor secondaryLabelColor]);
     }
 
     static NSStackView* makeRow (NSArray<NSView*>* views)
@@ -1456,13 +1627,11 @@ private:
         [actions removeAllObjects];
         presetsHeight = nil;
         pluginsHeight = nil;
-        presetsTrailing = nil;
-        pluginsTrailing = nil;
         meter = nil;
         volumeSlider = nil;
         tempoField = nil;
         playButton = nil;
-        signaturePopUp = nil;
+        signatureButton = nil;
         pluginMeters.clear();
         volumeLabel = nil;
         muteButton = nil;
@@ -1505,7 +1674,8 @@ private:
             addPlugins (state, addFullWidth);
         }
 
-        if (getSetting (showTempoSetting, false) && state.deviceName.isNotEmpty())
+        // Also while the interface is released while idle: starting the transport takes it back
+        if (getSetting (showTempoSetting, false) && (state.deviceName.isNotEmpty() || state.releasedDeviceName.isNotEmpty()))
         {
             addFullWidth (makeSeparator());
             addFullWidth (makeTempo (state));
@@ -1550,10 +1720,10 @@ private:
         // Taller than the screen allows: the lists made shorter, presets first, down to a few rows each
         if (auto excess = [stack fittingSize].height - availableHeight; excess > 0)
         {
-            struct List { NSLayoutConstraint* height; NSLayoutConstraint* trailing; CGFloat minHeight, scrollBarRoom; };
+            struct List { NSLayoutConstraint* height; CGFloat minHeight; };
 
-            for (const auto& list : { List { presetsHeight, presetsTrailing, 3 * (tileHeight + tileGap) - tileGap, 10 },
-                                      List { pluginsHeight, pluginsTrailing, 3 * (pluginRowHeight + pluginRowGap) - pluginRowGap, 14 } })
+            for (const auto& list : { List { presetsHeight, 3 * (tileHeight + tileGap) - tileGap },
+                                      List { pluginsHeight, 3 * (pluginRowHeight + pluginRowGap) - pluginRowGap } })
             {
                 if (list.height == nil || excess <= 0)
                     continue;
@@ -1564,10 +1734,6 @@ private:
                 {
                     [list.height setConstant: [list.height constant] - by];
                     excess -= by;
-
-                    // It scrolls now, if it didn't: room for its scroll bar, so it isn't over the rows' ends
-                    if (list.trailing != nil && [list.trailing constant] > -list.scrollBarRoom)
-                        [list.trailing setConstant: -list.scrollBarRoom];
                 }
             }
 
@@ -1591,7 +1757,7 @@ private:
 
         if (state.deviceName.isEmpty() && state.releasedDeviceName.isNotEmpty())
         {
-            device = state.releasedDeviceName + " " + juce::String::fromUTF8 ("\xc2\xb7") + " Released while idle";
+            device = state.releasedDeviceName + " " + juce::String::fromUTF8 ("\xc2\xb7") + " Idle";
             tooltip = "Released while nothing is playing; Curve takes it back when sound starts (see Preferences)";
         }
         else if (state.deviceName.isEmpty())
@@ -1613,6 +1779,9 @@ private:
 
         NSTextField* deviceLabel = makeLabel (toNS (device), 11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
         [deviceLabel setToolTip: toNS (tooltip)];
+
+        // A long interface name is cut short, never the app's name beside it
+        [title setContentCompressionResistancePriority: NSLayoutPriorityRequired forOrientation: NSLayoutConstraintOrientationHorizontal];
 
         NSButton* gear = makeSymbolButton (@"gearshape", @"Settings", [this] (id sender) { showSettingsMenu ((NSView*) sender); });
 
@@ -1667,15 +1836,21 @@ private:
     {
         presetFiles.clear();
 
-        NSString* headerText = state.isPresetModified ? @"Presets  • modified" : @"Presets";
-        NSTextField* header = makeSectionHeader (headerText);
-        [header setToolTip: state.isPresetModified ? @"The current preset has unsaved changes" : nil];
+        NSTextField* header = makeSectionHeader (@"Presets");
 
-        auto* save = makeAction ([this] (id) { close(); callAsyncWhileAlive ([this] { source.saveAsPreset(); }); });
-        NSButton* saveButton = [CurvePanelButton buttonWithTitle: @"Save..." target: save action: @selector (perform:)];
-        [saveButton setBezelStyle: NSBezelStyleInline];
-        [saveButton setControlSize: NSControlSizeSmall];
-        [saveButton setToolTip: @"Save as a preset"];
+        // Unsaved changes, in orange, so they're noticed
+        if (state.isPresetModified)
+        {
+            NSMutableAttributedString* text = [[[header attributedStringValue] mutableCopy] autorelease];
+            NSMutableDictionary* attributes = [[[text attributesAtIndex: 0 effectiveRange: nullptr] mutableCopy] autorelease];
+            attributes[NSForegroundColorAttributeName] = [NSColor systemOrangeColor];
+            [text appendAttributedString: [[[NSAttributedString alloc] initWithString: @"  \u2022 MODIFIED" attributes: attributes] autorelease]];
+            [header setAttributedStringValue: text];
+            [header setToolTip: @"The current preset has unsaved changes"];
+        }
+
+        CurvePanelToggle* saveButton = makeButton (@"Save...", nil, @"Save as a preset",
+                                                   [this] { close(); callAsyncWhileAlive ([this] { source.saveAsPreset(); }); });
 
         addFullWidth (makeRow (@[ header, makeSpacer(), saveButton ]));
 
@@ -1696,9 +1871,8 @@ private:
                 keyUsers[preset.keySlot] = preset.name;
             }
 
-        // Shown in that order, but with each scene group's scenes together, on a card of their own,
-        // where its first scene would be, and the presets between on others. A name too long for its
-        // row is cut short, and shown in full as its tooltip
+        // Shown in that order, but with each scene group's scenes together, where its first scene would
+        // be. A name too long for its row is cut short, and shown in full as its tooltip
         std::vector<std::string> groups;
 
         for (const auto& preset : state.presets)
@@ -1712,32 +1886,12 @@ private:
         [list setAlignment: NSLayoutAttributeLeading];
 
         CurvePresetTile* currentTile = nil;
-        NSMutableArray<NSView*>* rows = [NSMutableArray array];
 
-        // A scene group's scenes share a card, shown by its colour down the card's edge, as a group has
-        // no name of its own, spaced as any other card, so the list reads evenly. A preset on its own
-        // has a card of its own
-        const auto addCard = [&] (const MenuBarPanelState::Preset& last)
-        {
-            if ([rows count] == 0)
-                return;
-
-            const bool isGroup = last.group.isNotEmpty();
-
-            // No padding, so the current preset's highlight reaches the card's edges
-            NSView* card = makeCard ([[rows copy] autorelease], 30,
-                                     isGroup && last.groupColour.has_value() ? toNS (*last.groupColour) : nil, 0);
-            [list addArrangedSubview: card];
-            [[[card widthAnchor] constraintEqualToAnchor: [list widthAnchor]] setActive: YES];
-            [rows removeAllObjects];
-        };
-
+        // Each preset on a card of its own, evenly spaced, a scene group's included: shown by its
+        // colour, as a group has no name of its own (see CurvePanelCard)
         for (size_t k = 0; k < order.size(); ++k)
         {
             const auto& preset = state.presets.getReference ((int) order[k]);
-
-            if (k > 0 && preset.group != state.presets.getReference ((int) order[k - 1]).group)
-                addCard (state.presets.getReference ((int) order[k - 1]));
 
             CurvePresetTile* tile = [[[CurvePresetTile alloc] init] autorelease];
             tile->name = [toNS (preset.name) retain];
@@ -1748,24 +1902,26 @@ private:
             tile->makeMenu = [this, preset, keyUsers] { return makeKeyMenu (preset, keyUsers); };
             [tile setToolTip: toNS (preset.name)];
             [[[tile heightAnchor] constraintEqualToConstant: tileHeight] setActive: YES];
-            [rows addObject: tile];
 
             if (preset.isCurrent)
                 currentTile = tile;
 
-            if (preset.group.isEmpty())
-                addCard (preset);
-        }
+            // No padding, so the current preset's highlight reaches the card's edges
+            CurvePanelCard* card = makeCard (@[ tile ], 30, 0);
 
-        addCard (state.presets.getReference ((int) order.back()));
+            if (preset.group.isNotEmpty() && preset.groupColour.has_value())
+                card->groupColour = [toNS (*preset.groupColour) retain];
+
+            [list addArrangedSubview: card];
+            [[[card widthAnchor] constraintEqualToAnchor: [list widthAnchor]] setActive: YES];
+        }
 
         // Scrolls past about ten rows, or fewer on a short screen, or if the panel would be taller
         // than the screen (see rebuild())
         const CGFloat contentHeight = [list fittingSize].height;
         const CGFloat maxHeight = getListHeightLimit (0.4, 10, tileHeight + tileGap) + 2 * cardPadding;
 
-        // Room for the scrollbar, if it scrolls
-        NSScrollView* scroll = makeScrollingList (list, contentHeight, maxHeight, contentHeight > maxHeight ? 10 : 0, presetsHeight, &presetsTrailing);
+        NSScrollView* scroll = makeScrollingList (list, contentHeight, maxHeight, presetsHeight);
         addFullWidth (scroll);
 
         // The current preset in view, once the panel's been laid out
@@ -1842,10 +1998,6 @@ private:
 
         const CGFloat contentHeight = (CGFloat) state.plugins.size() * pitch - pluginRowGap + 2 * cardPadding + detailsHeight;
 
-        // Narrower when it scrolls, to leave room for the scrollbar
-        const bool scrolls = contentHeight > maxHeight;
-        const CGFloat trailingRoom = scrolls ? 14 : 0;
-
         for (const auto& plugin : state.plugins)
         {
             const auto nodeID = plugin.id;
@@ -1858,12 +2010,15 @@ private:
                 text << "  (muted)";
 
             NSTextField* name = makeLabel (toNS (text), 12, NSFontWeightRegular,
-                                           active ? [NSColor labelColor] : [NSColor tertiaryLabelColor]);
+                                           active ? [NSColor labelColor] : listGrey (0.4));
             [name setToolTip: toNS (plugin.label)];
 
             NSMutableArray<NSView*>* views = [NSMutableArray arrayWithObjects: name, makeSpacer(), nil];
 
             // A Meter plug-in's level, wherever it is in the chain
+            NSView* meterBar = nil;
+            NSView* meterDisclose = nil;
+
             if (plugin.isMeter)
             {
                 const bool expanded = expandedMeters.count (nodeID) > 0;
@@ -1892,6 +2047,8 @@ private:
                                                            callAsyncWhileAlive ([this] { if (isOpen()) rebuild(); });
                                                        });
                 [views addObject: disclose];
+                meterBar = level;
+                meterDisclose = disclose;
 
                 CurvePanelMeterDetail* detail = nil;
 
@@ -1963,6 +2120,13 @@ private:
             [row setEdgeInsets: NSEdgeInsetsMake (0, 12, 0, 10)];
             [[[row heightAnchor] constraintEqualToConstant: pluginRowHeight] setActive: YES];
 
+            // A Meter's chevron close to its bar, which it opens up, and clear of the window's icon
+            if (meterBar != nil)
+                [row setCustomSpacing: 4 afterView: meterBar];
+
+            if (meterDisclose != nil)
+                [row setCustomSpacing: 14 afterView: meterDisclose];
+
             row->makeMenu = [this, plugin, nodeID]
             {
                 NSMenu* menu = [[[NSMenu alloc] init] autorelease];
@@ -2018,7 +2182,7 @@ private:
         }
 
         // In a scroll view even when it fits, so it can be made shorter if the panel's too tall for the screen
-        addFullWidth (makeScrollingList (makeCard (rows, 12, nil, cardPadding, true), contentHeight, maxHeight, trailingRoom, pluginsHeight, &pluginsTrailing));
+        addFullWidth (makeScrollingList (makeCard (rows, 12, cardPadding, true), contentHeight, maxHeight, pluginsHeight));
     }
 
     // What Curve plays out: switches for checking it and its volume, with its level at the right
@@ -2029,8 +2193,9 @@ private:
         const bool showVolume = getSetting (showVolumeSetting, true) && state.volumeKind != MenuBarPanelState::State::VolumeKind::none;
         const bool showMeter = getSetting (showMeterSetting, true);
 
-        // Nothing to show, so no heading either
-        if (state.deviceName.isEmpty() || ! (showSwitches || showVolume || showMeter))
+        // Nothing to show, so no heading either. Shown while the interface is released while idle, as
+        // the switches and volume still apply, and it's taken back when sound starts
+        if ((state.deviceName.isEmpty() && state.releasedDeviceName.isEmpty()) || ! (showSwitches || showVolume || showMeter))
             return;
 
         addFullWidth (makeSeparator());
@@ -2257,7 +2422,7 @@ private:
     // The preset's tempo, which a click types, Tap, and the transport's Play/Stop
     NSView* makeTempo (const MenuBarPanelState::State& state)
     {
-        playButton = makeSymbolButton (@"play.fill", @"Play", [this] (id)
+        playButton = makeButton (nil, @"play.fill", @"Start the transport (for host-synced plug-ins and the Metronome)", [this]
         {
             source.setTransportPlaying (! source.getState().isTransportPlaying);
             updateTempo (source.getState());
@@ -2272,50 +2437,98 @@ private:
             updateTempo (source.getState());
         });
 
+        // Borderless, in a well drawn as the buttons beside it are
         tempoField = [NSTextField textFieldWithString: @""];
-        [tempoField setFont: [NSFont monospacedDigitSystemFontOfSize: 12 weight: NSFontWeightMedium]];
+        [tempoField setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightMedium]];
         [tempoField setAlignment: NSTextAlignmentRight];
-        [tempoField setBezelStyle: NSTextFieldRoundedBezel];
-        [tempoField setControlSize: NSControlSizeSmall];
+        [tempoField setBezeled: NO];
+        [tempoField setBordered: NO];
+        [tempoField setDrawsBackground: NO];
+        [tempoField setFocusRingType: NSFocusRingTypeNone];
         [tempoField setTarget: typed];
         [tempoField setAction: @selector (perform:)];
         [tempoField setToolTip: @"Preset tempo (for host-synced plug-ins, the Looper and the Metronome)"];
-        [[[tempoField widthAnchor] constraintEqualToConstant: 54] setActive: YES];
+        [tempoField setTranslatesAutoresizingMaskIntoConstraints: NO];
 
-        auto* tapped = makeAction ([this] (id)
+        CurvePanelWell* tempoWell = [[[CurvePanelWell alloc] init] autorelease];
+        [tempoWell addSubview: tempoField];
+        [NSLayoutConstraint activateConstraints: @[
+            [[tempoWell widthAnchor] constraintEqualToConstant: 50],
+            [[tempoWell heightAnchor] constraintEqualToConstant: 20],
+            [[tempoField leadingAnchor] constraintEqualToAnchor: [tempoWell leadingAnchor] constant: 4],
+            [[tempoField trailingAnchor] constraintEqualToAnchor: [tempoWell trailingAnchor] constant: -6],
+            [[tempoField centerYAnchor] constraintEqualToAnchor: [tempoWell centerYAnchor]]
+        ]];
+
+        CurvePanelToggle* tap = makeButton (@"Tap", nil, @"Tap tempo", [this]
         {
             source.tapTempo();
             updateTempo (source.getState());
         });
 
-        NSButton* tap = [CurvePanelButton buttonWithTitle: @"Tap" target: tapped action: @selector (perform:)];
-        [tap setBezelStyle: NSBezelStyleRounded];
-        [tap setControlSize: NSControlSizeSmall];
-        [tap setToolTip: @"Tap tempo"];
+        // A button like the others, with a pop-up's chevrons, whose menu lists the signatures
+        signatureButton = makeButton (toNS (state.timeSignature), @"chevron.up.chevron.down",
+                                      @"Preset time signature (for host-synced plug-ins, the Looper and the Metronome)",
+                                      [this] { showSignatureMenu(); });
+        signatureButton->symbolAfter = YES;
 
-        auto* chosen = makeAction ([this] (id sender)
-        {
-            source.setTimeSignature (juce::String::fromUTF8 ([[(NSPopUpButton*) sender titleOfSelectedItem] UTF8String]));
-            updateTempo (source.getState());
-        });
-
-        signaturePopUp = [[[CurvePanelPopUp alloc] initWithFrame: NSZeroRect pullsDown: NO] autorelease];
-        [signaturePopUp setControlSize: NSControlSizeSmall];
-        [signaturePopUp setFont: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightRegular]];
-
-        for (const auto& sig : HostTransport::getCommonTimeSignatures())
-            [signaturePopUp addItemWithTitle: toNS (sig.describe())];
-
-        [signaturePopUp setTarget: chosen];
-        [signaturePopUp setAction: @selector (perform:)];
-        [signaturePopUp setToolTip: @"Preset time signature (for host-synced plug-ins, the Looper and the Metronome)"];
-
-        NSStackView* row = makeRow (@[ makeSectionHeader (@"Tempo"), makeSpacer(), playButton, tempoField,
+        NSStackView* row = makeRow (@[ makeSectionHeader (@"Tempo"), makeSpacer(), playButton, tempoWell,
                                        makeLabel (@"BPM", 11, NSFontWeightRegular, [NSColor secondaryLabelColor]),
-                                       signaturePopUp, tap ]);
+                                       signatureButton, tap ]);
         [row setSpacing: 6];
         updateTempo (state);
         return row;
+    }
+
+    // The common signatures, and the preset's if it isn't one of them, e.g. from a preset edited by
+    // hand, with the preset's ticked and over the button, as a pop-up's would be
+    void showSignatureMenu()
+    {
+        if (signatureButton == nil)
+            return;
+
+        const auto current = source.getState().timeSignature;
+        NSMenu* menu = [[[NSMenu alloc] init] autorelease];
+        [menu setAutoenablesItems: NO];
+        NSMenuItem* ticked = nil;
+
+        juce::StringArray names;
+
+        for (const auto& sig : HostTransport::getCommonTimeSignatures())
+            names.add (sig.describe());
+
+        if (! names.contains (current))
+            names.add (current);
+
+        for (const auto& name : names)
+        {
+            auto* action = makeAction ([this, name] (id)
+            {
+                source.setTimeSignature (name);
+                updateTempo (source.getState());
+            });
+
+            NSMenuItem* item = [[[NSMenuItem alloc] initWithTitle: toNS (name) action: @selector (perform:) keyEquivalent: @""] autorelease];
+            [item setTarget: action];
+            [item setRepresentedObject: action]; // An item doesn't keep its target, and the panel can rebuild while its menu is open
+            [item setState: name == current ? NSControlStateValueOn : NSControlStateValueOff];
+            [menu addItem: item];
+
+            if (name == current)
+                ticked = item;
+        }
+
+        [menu popUpMenuPositioningItem: ticked atLocation: NSMakePoint (-12, 0) inView: signatureButton];
+
+        // The menu tracks the mouse itself, so the button isn't told the pointer left it meanwhile.
+        // It may have gone in a rebuild, by a choice in the menu
+        if (signatureButton != nil)
+        {
+            const NSPoint p = [signatureButton convertPoint: [[signatureButton window] mouseLocationOutsideOfEventStream] fromView: nil];
+            signatureButton->isHovered = NSPointInRect (p, [signatureButton bounds]);
+            signatureButton->isPressed = NO;
+            [signatureButton setNeedsDisplay: YES];
+        }
     }
 
     void updateTempo (const MenuBarPanelState::State& state)
@@ -2330,20 +2543,26 @@ private:
             [tempoField setStringValue: toNS (juce::String (state.tempo, whole ? 0 : 1))];
         }
 
-        if (signaturePopUp != nil)
+        if (signatureButton != nil && ! [signatureButton->title isEqualToString: toNS (state.timeSignature)])
         {
-            // One that isn't offered, e.g. from a preset edited by hand, is shown as it is
-            if ([signaturePopUp itemWithTitle: toNS (state.timeSignature)] == nil)
-                [signaturePopUp addItemWithTitle: toNS (state.timeSignature)];
-
-            [signaturePopUp selectItemWithTitle: toNS (state.timeSignature)];
+            [signatureButton->title release];
+            signatureButton->title = [toNS (state.timeSignature) retain];
+            [signatureButton invalidateIntrinsicContentSize];
+            [signatureButton setNeedsDisplay: YES];
         }
 
+        // On, in the accent, while playing, with the symbol for what a click does. Only when that
+        // changes, as this runs every few ticks, and setting the tooltip again upsets its timing
         const bool playing = state.isTransportPlaying;
-        [playButton setImage: [NSImage imageWithSystemSymbolName: playing ? @"stop.fill" : @"play.fill"
-                                        accessibilityDescription: playing ? @"Stop" : @"Play"]];
-        [playButton setContentTintColor: playing ? [NSColor controlAccentColor] : [NSColor secondaryLabelColor]];
+
+        if (playButton == nil || ((bool) playButton->isOn == playing && playButton->symbol != nil))
+            return;
+
+        [playButton->symbol release];
+        playButton->symbol = [(playing ? @"stop.fill" : @"play.fill") retain];
+        playButton->isOn = playing;
         [playButton setToolTip: playing ? @"Stop the transport (for host-synced plug-ins and the Metronome)" : @"Start the transport (for host-synced plug-ins and the Metronome)"];
+        [playButton setNeedsDisplay: YES];
     }
 
     void updateVolume (const MenuBarPanelState::State& state)
@@ -2372,22 +2591,16 @@ private:
 
     NSView* makeFooter (const MenuBarPanelState::State& state)
     {
-        auto* toggleEditor = makeAction ([this] (id) { close(); callAsyncWhileAlive ([this] { source.toggleGraphEditor(); }); });
-        NSButton* editor = [CurvePanelButton buttonWithTitle: ! state.isEditorShowing ? @"Show Editor"
-                                                   : state.isEditorInView ? @"Hide Editor" : @"Bring Editor to Front"
-                                              target: toggleEditor action: @selector (perform:)];
-        [editor setBezelStyle: NSBezelStyleRounded];
-        [editor setControlSize: NSControlSizeSmall];
+        CurvePanelToggle* editor = makeButton (! state.isEditorShowing ? @"Show Editor"
+                                               : state.isEditorInView ? @"Hide Editor" : @"Bring Editor to Front",
+                                               nil, nil, [this] { close(); callAsyncWhileAlive ([this] { source.toggleGraphEditor(); }); });
 
         if (state.numPluginWindows == 0)
             return makeRow (@[ editor, makeSpacer() ]);
 
         // The preset's plug-in windows, as a set, e.g. to get them out of the way and back
-        auto* toggleWindows = makeAction ([this] (id) { source.togglePluginWindows(); });
-        NSButton* windows = [CurvePanelButton buttonWithTitle: state.arePluginWindowsHidden ? @"Show Plug-in Windows" : @"Hide Plug-in Windows"
-                                               target: toggleWindows action: @selector (perform:)];
-        [windows setBezelStyle: NSBezelStyleRounded];
-        [windows setControlSize: NSControlSizeSmall];
+        CurvePanelToggle* windows = makeButton (state.arePluginWindowsHidden ? @"Show Plug-in Windows" : @"Hide Plug-in Windows",
+                                                nil, nil, [this] { source.togglePluginWindows(); });
 
         return makeRow (@[ editor, makeSpacer(), windows ]);
     }

@@ -45,6 +45,7 @@
 #include "../AudioDiagnostics.h"
 #include "../UI/CurveColours.h"
 #include "../UI/DockIconManager.h"
+#include "../UI/IdleReleaseController.h"
 
 
 //==============================================================================
@@ -2163,8 +2164,14 @@ void PluginGraph::tapTempo()
         changed();
 }
 
+// Starting it takes back an interface released while idle: nothing plays without one, and it may
+// start an instrument or the Metronome
 void PluginGraph::setTransportPlaying (bool shouldPlay)
 {
+    if (shouldPlay)
+        if (auto* idle = getIdleReleaseController())
+            idle->resumeIfReleased();
+
     graph.transport.setPlaying (shouldPlay);
     sendChangeMessage();
 }
