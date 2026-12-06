@@ -22,7 +22,8 @@ NOTE_KEY = "_note"
 KEEP = {
     "Curve", "GitHub", "AGPLv3", "JUCE", "AutoEQ", "VU", "English", "Deutsch", "Español", "Français",
     "हिन्दी", "日本語", "한국어", "Português", "简体中文",
-    "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Clipper, Invert Phase",
+    "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Compressor, Clipper, Invert Phase",
+    "Reverb, Saturation, Phaser, BBD Modulation",
     "Pan, Stereo Utility, Mid/Side, Delay",
     "Audio Recorder, Looper", "Player, Metronome", "Transport, Score Viewer, Music Remote",
 }
