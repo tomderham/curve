@@ -465,6 +465,20 @@ private:
                             PluginDescriptionAndPreference::UseARA useARA);
     void changeListenerCallback (ChangeBroadcaster*) override;
 
+    // The graph also sends change messages when it's prepared or released, as when the device
+    // stops for Release audio interface when idle, restarts or changes rate. Only a change to the
+    // nodes, their bus layouts or the connections is an edit, so each message is compared with this.
+    struct Topology
+    {
+        std::vector<std::pair<NodeID, AudioProcessor::BusesLayout>> nodes;
+        std::vector<AudioProcessorGraph::Connection> connections;
+        bool operator== (const Topology& other) const { return nodes == other.nodes && connections == other.connections; }
+    };
+
+    Topology getTopology() const;
+    void listenForEdits();   // from the graph as it is now
+    Topology lastTopology;
+
     JUCE_DECLARE_WEAK_REFERENCEABLE (PluginGraph)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginGraph)
 };

@@ -117,9 +117,31 @@ PluginGraph::~PluginGraph()
 }
 
 //==============================================================================
+PluginGraph::Topology PluginGraph::getTopology() const
+{
+    Topology topology;
+
+    for (auto* node : graph.getNodes())
+        if (auto* processor = node->getProcessor())
+            topology.nodes.emplace_back (node->nodeID, processor->getBusesLayout());
+
+    topology.connections = graph.getConnections();
+    return topology;
+}
+
+void PluginGraph::listenForEdits()
+{
+    lastTopology = getTopology();
+    graph.addChangeListener (this);
+}
+
 void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
 {
-    changed();
+    if (auto topology = getTopology(); ! (topology == lastTopology))
+    {
+        lastTopology = std::move (topology);
+        changed();
+    }
 
     for (int i = activePluginWindows.size(); --i >= 0;)
     {
@@ -606,7 +628,7 @@ void PluginGraph::setBypassingAll (bool shouldBypass)
         if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
             self->setChangedFlag (wasChanged);
-            self->graph.addChangeListener (self);
+            self->listenForEdits();
         }
     });
 
@@ -1360,7 +1382,7 @@ void PluginGraph::newDocument()
     }
 
     setChangedFlag (false);
-    graph.addChangeListener (this);
+    listenForEdits();
 }
 
 Result PluginGraph::loadDocument (const File& file)
@@ -1377,7 +1399,7 @@ Result PluginGraph::loadDocument (const File& file)
             if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
             {
                 self->setChangedFlag (false);
-                self->graph.addChangeListener (self);
+                self->listenForEdits();
             }
         });
 
@@ -1763,7 +1785,7 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
             if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
             {
                 self->setChangedFlag (wasChanged);
-                self->graph.addChangeListener (self);
+                self->listenForEdits();
             }
         });
     }
@@ -2088,7 +2110,7 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
         if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
             self->setChangedFlag (true);
-            self->graph.addChangeListener (self);
+            self->listenForEdits();
         }
     });
 }
@@ -2473,7 +2495,7 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
         if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
             self->setChangedFlag (false);
-            self->graph.addChangeListener (self);
+            self->listenForEdits();
         }
     });
 }
