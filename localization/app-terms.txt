@@ -95,6 +95,7 @@ Turn Effects On
 Use legacy menu
 Play Next Track
 Curve Recording
+BBD Modulation
 Audio Recorder
 Audio Settings
 Bypass Effects

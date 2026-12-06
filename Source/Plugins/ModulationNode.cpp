@@ -26,7 +26,7 @@ public:
     {
         setSize (400, 250);
 
-        titleLabel.setText ("Modulation", juce::dontSendNotification);
+        titleLabel.setText ("BBD Modulation", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (titleLabel);
@@ -595,7 +595,7 @@ void ModulationNode::fillInPluginDescription (juce::PluginDescription& descripti
     description.descriptiveName = getName();
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
-    description.fileOrIdentifier = "Modulation";
+    description.fileOrIdentifier = "BBDModulation";
     description.uniqueId = 0x4D4F4455; // "MODU"
     description.isInstrument = false;
     description.numInputChannels = getMainBusNumInputChannels();
