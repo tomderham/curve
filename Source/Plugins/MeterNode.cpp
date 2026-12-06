@@ -14,6 +14,7 @@
 
 #include "MeterNode.h"
 #include "../UI/CurveColours.h"
+#include "LevelBars.h"
 
 namespace
 {
@@ -27,7 +28,6 @@ namespace Palette
     const juce::Colour grid       { 0xff2e2e38 };
     const juce::Colour blue       { Curve::Colours::accent };
     const juce::Colour teal       { 0xff2dd4bf };
-    const juce::Colour green      = Curve::Colours::success;
     const juce::Colour amber      = Curve::Colours::warning;
     const juce::Colour red        = Curve::Colours::danger;
 }
@@ -116,27 +116,7 @@ public:
         numChannels = r.numChannels;
         correlation += 0.25f * ((r.hasAudio ? r.correlation : 0.0f) - correlation);
 
-        for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
-        {
-            const auto fallPerFrame = 26.0f / (float) timerHz;
-
-            rmsDb[ch] = r.hasAudio ? r.rmsDb[ch] : juce::jmax (noReading, rmsDb[ch] - 3.0f * fallPerFrame);
-            peakDb[ch] = r.peakDb[ch] >= peakDb[ch] ? r.peakDb[ch] : juce::jmax (noReading, peakDb[ch] - fallPerFrame);
-
-            if (r.peakDb[ch] >= holdDb[ch])
-            {
-                holdDb[ch] = r.peakDb[ch];
-                holdFrames[ch] = 2 * timerHz;
-            }
-            else if (holdFrames[ch] > 0)
-            {
-                --holdFrames[ch];
-            }
-            else
-            {
-                holdDb[ch] = juce::jmax (noReading, holdDb[ch] - fallPerFrame);
-            }
-        }
+        bars.update (r.rmsDb, r.peakDb, r.hasAudio, timerHz);
 
         repaint();
     }
@@ -171,22 +151,15 @@ public:
             auto peakColumn = row.removeFromRight (columnWidth);
             auto rmsColumn = row.removeFromRight (columnWidth);
 
-            drawBar (g, (size_t) ch, row.withLeft (barsLeft));
-            drawValue (g, rmsColumn, rmsDb[(size_t) ch], "dB RMS", valueHeight);
-            drawValue (g, peakColumn, holdDb[(size_t) ch], "dBTP", valueHeight);
+            bars.drawBar (g, (size_t) ch, row.withLeft (barsLeft));
+            drawValue (g, rmsColumn, bars.getRmsReadoutDb ((size_t) ch), "dB RMS", valueHeight);
+            drawValue (g, peakColumn, bars.getPeakReadoutDb ((size_t) ch), "dBTP", valueHeight);
         }
 
-        drawScale (g, scale.withLeft (barsLeft).withRight (barsRight));
+        LevelBars::drawScale (g, scale.withLeft (barsLeft).withRight (barsRight));
     }
 
 private:
-    static constexpr float minDb = -60.0f, maxDb = 0.0f;
-
-    static float proportionOf (float db) noexcept
-    {
-        return juce::jlimit (0.0f, 1.0f, (db - minDb) / (maxDb - minDb));
-    }
-
     static void drawValue (juce::Graphics& g, juce::Rectangle<float> column, float db, const juce::String& unit, float valueHeight)
     {
         const auto unitHeight = 12.0f;
@@ -199,47 +172,6 @@ private:
         g.setColour (Palette::dimText);
         g.setFont (fontOf (10.5f));
         g.drawText (unit, block.withTrimmedTop (valueHeight), juce::Justification::centredRight);
-    }
-
-    void drawBar (juce::Graphics& g, size_t ch, juce::Rectangle<float> bar)
-    {
-        const auto radius = 4.0f;
-
-        juce::ColourGradient gradient (Palette::blue, bar.getTopLeft(), Palette::red, bar.getTopRight(), false);
-        gradient.addColour (proportionOf (-30.0f), Palette::teal);
-        gradient.addColour (proportionOf (-14.0f), Palette::green);
-        gradient.addColour (proportionOf (-6.0f), Palette::amber);
-        gradient.addColour (proportionOf (-1.0f), Palette::red);
-
-        g.setColour (Palette::panel);
-        g.fillRoundedRectangle (bar, radius);
-
-        g.setGradientFill (gradient);
-        g.setOpacity (0.09f);
-        g.fillRoundedRectangle (bar, radius);
-
-        const auto fillTo = [&] (float db, float opacity)
-        {
-            const auto width = proportionOf (db) * bar.getWidth();
-
-            if (width < 0.5f)
-                return;
-
-            juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (bar.withWidth (width).getSmallestIntegerContainer());
-            g.setGradientFill (gradient);
-            g.setOpacity (opacity);
-            g.fillRoundedRectangle (bar, radius);
-        };
-
-        fillTo (peakDb[ch], 0.32f);
-        fillTo (rmsDb[ch], 1.0f);
-
-        if (holdDb[ch] > minDb)
-        {
-            g.setColour (Palette::text.withAlpha (0.9f));
-            g.fillRect (bar.withX (bar.getX() + proportionOf (holdDb[ch]) * bar.getWidth() - 1.0f).withWidth (2.0f));
-        }
     }
 
     void drawCorrelation (juce::Graphics& g, juce::Rectangle<float> strip)
@@ -277,21 +209,8 @@ private:
         g.drawText ("+1", track.withX (track.getRight() + 2.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
     }
 
-    static void drawScale (juce::Graphics& g, juce::Rectangle<float> area)
-    {
-        g.setFont (fontOf (10.0f));
-        g.setColour (Palette::dimText);
-
-        for (const auto db : { -60, -48, -36, -24, -18, -12, -6, 0 })
-        {
-            const auto x = area.getX() + proportionOf ((float) db) * area.getWidth();
-            g.drawText (juce::String (db), juce::Rectangle<float> (x - 15.0f, area.getY(), 30.0f, area.getHeight()), juce::Justification::centred);
-        }
-    }
-
     int numChannels = 2;
-    std::array<float, MeterDsp::maxChannels> rmsDb { noReading, noReading }, peakDb { noReading, noReading }, holdDb { noReading, noReading };
-    std::array<int, MeterDsp::maxChannels> holdFrames { 0, 0 };
+    LevelBars bars;
     float correlation = 0.0f;
 };
 
@@ -316,6 +235,7 @@ public:
 
             vu[ch] = hasValue ? r.vuDb[ch] - r.vuReferenceDb : noReading;
             needle[ch] = hasValue ? positionOf (vu[ch]) : needle[ch] * 0.85f;
+            vuReadouts[ch].update (vu[ch], timerHz);
         }
 
         repaint();
@@ -434,11 +354,13 @@ private:
 
         g.setColour (Palette::text);
         g.setFont (fontOf (16.0f, true));
-        g.drawText (vu[ch] > -60.0f ? formatDb (vu[ch], true) : "--", row, juce::Justification::centredRight);
+        const auto shown = vuReadouts[ch].get();
+        g.drawText (shown > -60.0f ? formatDb (shown, true) : "--", row, juce::Justification::centredRight);
     }
 
     int numChannels = 2;
     std::array<float, MeterDsp::maxChannels> vu { noReading, noReading }, needle { 0.0f, 0.0f };
+    std::array<LevelReadout, MeterDsp::maxChannels> vuReadouts {};
 };
 
 //==============================================================================
@@ -456,6 +378,8 @@ public:
     void update (const Readings& r)
     {
         readings = r;
+        momentaryReadout.update (r.hasAudio ? r.momentary : noReading, timerHz);
+        shortTermReadout.update (r.hasAudio ? r.shortTerm : noReading, timerHz);
 
         if (r.hasAudio && ++framesSinceHistory >= timerHz / historyPerSecond)
         {
@@ -484,9 +408,9 @@ public:
         const auto gap = 6.0f;
         const auto tileWidth = (tiles.getWidth() - 2.0f * gap) / 3.0f;
 
-        drawTile (g, tiles.removeFromLeft (tileWidth), "Momentary", readings.hasAudio ? readings.momentary : noReading, Palette::text);
+        drawTile (g, tiles.removeFromLeft (tileWidth), "Momentary", momentaryReadout.get(), Palette::text);
         tiles.removeFromLeft (gap);
-        drawTile (g, tiles.removeFromLeft (tileWidth), "Short-Term", readings.hasAudio ? readings.shortTerm : noReading, Palette::text);
+        drawTile (g, tiles.removeFromLeft (tileWidth), "Short-Term", shortTermReadout.get(), Palette::text);
         tiles.removeFromLeft (gap);
         drawTile (g, tiles, "Integrated", readings.integrated, Palette::teal);
 
@@ -494,6 +418,7 @@ public:
     }
 
 private:
+    LevelReadout momentaryReadout, shortTermReadout;   // the tiles' numbers, refreshed 4 times a second
     static constexpr int historyPerSecond = 10;
     static constexpr int historySize = 60 * historyPerSecond;
     static constexpr float minLufs = -60.0f, maxLufs = 0.0f;
