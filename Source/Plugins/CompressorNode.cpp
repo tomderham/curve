@@ -27,6 +27,7 @@ public:
     explicit CompressorMeter (CompressorNode& owner) : node (owner)
     {
         setShowsOutput (node.getMeterShowsOutput());
+        node.consumeGainReductionDb();   // whatever built up while the window was closed
         startTimerHz (timerHz);
     }
 
@@ -36,6 +37,9 @@ public:
     }
 
     void setColour (juce::Colour c) { colour = c; repaint(); }
+
+    /** Called when the view changes other than by setShowsOutput, as when a preset is loaded. */
+    std::function<void()> onViewChanged;
 
     bool showsOutput() const noexcept { return output; }
 
@@ -114,6 +118,14 @@ private:
 
     void timerCallback() override
     {
+        // A preset or a restored state can change the view while the window is open
+        if (node.getMeterShowsOutput() != output)
+        {
+            setShowsOutput (! output);
+            if (onViewChanged != nullptr)
+                onViewChanged();
+        }
+
         if (output)
         {
             auto& meter = node.getOutputMeter();
@@ -132,9 +144,20 @@ private:
             return;
         }
 
-        // The bar rises at once and falls at 20 dB/s, as meters do; the number shows the most
-        // reduction of the last 1.5 s, refreshed 4 times a second
-        const float value = node.getGainReductionDb();
+        // The most reduction since the last frame, so brief peaks show; with no audio for a
+        // while (stopped), none. The bar rises at once and falls at 20 dB/s, as meters do; the
+        // number shows the most reduction of the last 1.5 s, refreshed 4 times a second.
+        float value = node.consumeGainReductionDb();
+        if (value >= 0.0f)
+        {
+            latestReduction = value;
+            framesWithoutAudio = 0;
+        }
+        else if (++framesWithoutAudio > timerHz / 4)
+        {
+            latestReduction = 0.0f;
+        }
+        value = latestReduction;
         const float next = value >= shown ? value : juce::jmax (value, shown - 20.0f / (float) timerHz);
         const float before = reductionReadout.get();
         reductionReadout.update (value, timerHz);
@@ -148,7 +171,8 @@ private:
     CompressorNode& node;
     juce::Colour colour { Curve::Colours::accent };
     bool output = false;
-    float shown = 0.0f;
+    float shown = 0.0f, latestReduction = 0.0f;
+    int framesWithoutAudio = 0;
     LevelBars bars;
     LevelReadout reductionReadout { LevelReadout::Kind::peak };
     std::uint32_t lastBlocks = 0;
@@ -211,6 +235,10 @@ public:
             addAndMakeVisible (b);
         }
         (meter.showsOutput() ? outputButton : reductionButton).setToggleState (true, juce::dontSendNotification);
+        meter.onViewChanged = [this]
+        {
+            (meter.showsOutput() ? outputButton : reductionButton).setToggleState (true, juce::dontSendNotification);
+        };
         reductionButton.onClick = [this] { if (reductionButton.getToggleState()) meter.setShowsOutput (false); };
         outputButton.onClick = [this] { if (outputButton.getToggleState()) meter.setShowsOutput (true); };
 
@@ -526,7 +554,8 @@ void CompressorNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     optical.prepare (currentSampleRate, channels);
     limiter.prepare (currentSampleRate, channels);
     outputMeter.prepare (currentSampleRate);
-    gainReduction.store (0.0f, std::memory_order_relaxed);
+    piecePointers.assign ((size_t) channels, nullptr);
+    gainReduction.store (noReduction, std::memory_order_relaxed);
 }
 
 void CompressorNode::releaseResources()
@@ -547,6 +576,7 @@ void CompressorNode::reset()
             std::fill (r.begin(), r.end(), 0.0f);
     runningModel = incomingModel = getModel();
     switching = false;
+    gainReduction.store (noReduction, std::memory_order_relaxed);
 }
 
 int CompressorNode::modelLatency (Model model) const noexcept
@@ -666,7 +696,7 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         {
             for (int ch = 0; ch < channels; ++ch)
                 buffer.copyFrom (ch, start, dryBuffer, ch, 0, length);
-            gainReduction.store (0.0f, std::memory_order_relaxed);
+            noteGainReduction (0.0f);
             continue;
         }
 
@@ -703,7 +733,7 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             }
         }
 
-        gainReduction.store (reduction, std::memory_order_relaxed);
+        noteGainReduction (reduction);
 
         if (! bypassed && bypassMix <= 0.0f)
             continue;
@@ -761,11 +791,23 @@ void CompressorNode::startModel (Model model)
     padPositions[(size_t) model] = 0;
 }
 
+/** Keeps the most reduction until the editor reads it (consumeGainReductionDb). */
+void CompressorNode::noteGainReduction (float db) noexcept
+{
+    auto previous = gainReduction.load (std::memory_order_relaxed);
+    while (db > previous && ! gainReduction.compare_exchange_weak (previous, db, std::memory_order_relaxed))
+    {
+    }
+}
+
 /** Runs one model on data[ch][start ..], padded to the latency; returns its gain reduction. */
 float CompressorNode::processModel (Model model, float* const* data, int numChannels, int start, int numSamples)
 {
-    juce::AudioBuffer<float> piece (data, numChannels, start, numSamples);
-    auto* const* p = piece.getArrayOfWritePointers();
+    // The channels from start, in pointers prepareToPlay allocated
+    numChannels = juce::jmin (numChannels, (int) piecePointers.size());
+    for (int ch = 0; ch < numChannels; ++ch)
+        piecePointers[(size_t) ch] = data[ch] + start;
+    auto* const* p = piecePointers.data();
     double reduction = 0.0;
     switch (model)
     {

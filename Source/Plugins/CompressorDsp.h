@@ -45,6 +45,23 @@ constexpr double pi = 3.14159265358979323846;
 constexpr double thermalVoltage = 0.02585;
 
 using SaturationDsp::Smoothed;
+
+/** Keeps the cells right when Link is switched. Linked, only the first cell moves, so switching
+    it off starts every channel from it, rather than from where each was left; switching it on
+    starts the first from the cell reducing most (moreReduction (a, b): a reduces more than b). */
+template <typename Cell, typename MoreReduction>
+void relinkCells (std::vector<Cell>& cells, bool& wasLinked, bool linked, int count, MoreReduction moreReduction) noexcept
+{
+    if (linked == wasLinked || cells.empty())
+        return;
+
+    const auto used = cells.begin() + std::min (count, (int) cells.size());
+    if (linked)
+        cells.front() = *std::min_element (cells.begin(), used, moreReduction);
+    else
+        std::fill (cells.begin() + 1, cells.end(), cells.front());
+    wasLinked = linked;
+}
 using SaturationDsp::finiteOrZero;
 using SaturationDsp::gainFor;
 using SaturationDsp::smoothingFor;
@@ -252,6 +269,7 @@ public:
         const double idle = idleVolts (sensitivityR.current);
         for (auto& c : cells)
             c.v = idle;
+        wasLinked = target.link;
     }
 
     void setControls (const OtaControls& c) noexcept { target = c; }
@@ -306,6 +324,7 @@ public:
             return;
 
         const bool linked = target.link;
+        relinkCells (cells, wasLinked, linked, count, [] (const Cell& a, const Cell& b) { return a.v < b.v; });
         DetectorTransistor::Parts parts;
         double lowestIabc = 1e9, idleIabc = 0.0;
 
@@ -397,6 +416,7 @@ private:
     Smoothed drive, sensitivityR, outputGain;
     std::vector<Channel> channels;
     std::vector<Cell> cells;
+    bool wasLinked = true;
     double sampleRate = 48000.0, dt = 1.0 / 192000.0, smoothing = 0.0, reduction = 0.0;
 };
 using Ota = OtaModel<4>;
@@ -491,6 +511,7 @@ public:
         }
         for (auto& c : cells)
             c.v = clamp.current;
+        wasLinked = target.link;
     }
 
     void setControls (const VcaControls& c) noexcept { target = c; }
@@ -542,6 +563,7 @@ public:
             return;
 
         const bool linked = target.link;
+        relinkCells (cells, wasLinked, linked, count, [] (const Cell& a, const Cell& b) { return a.v < b.v; });
         DetectorTransistor::Parts parts;
         parts.seriesR = seriesR;
         parts.couplingC = couplingC;
@@ -662,6 +684,7 @@ private:
     FirstOrder toneSections[2];
     std::vector<Channel> channels;
     std::vector<Cell> cells;
+    bool wasLinked = true;
     double sampleRate = 48000.0, dt = 1.0 / 48000.0, smoothing = 0.0, reduction = 0.0;
 };
 
@@ -764,6 +787,8 @@ public:
         }
         for (auto& c : cells)
             c = Cell {};
+        limitMix.snap();
+        wasLinked = target.link;
     }
 
     void setControls (const OpticalControls& c) noexcept { target = c; }
@@ -772,6 +797,20 @@ public:
     static double ldrOhms (double conductance) noexcept
     {
         return 1.0 / (conductance + 1.0 / OpticalCircuit::darkOhms);
+    }
+
+    /** The divider with Limit switched mix of the way in (0 to 1): the two blended, so that
+        switching it under heavy reduction moves the ratio smoothly rather than in a step. */
+    static void divider (double ldr, double mix, double& a, double& f) noexcept
+    {
+        if (mix <= 0.0 || mix >= 1.0)
+            return divider (ldr, mix >= 1.0, a, f);
+
+        double a0 = 0.0, f0 = 0.0, a1 = 0.0, f1 = 0.0;
+        divider (ldr, false, a0, f0);
+        divider (ldr, true, a1, f1);
+        a = a0 + mix * (a1 - a0);
+        f = f0 + mix * (f1 - f0);
     }
 
     /** Node A's and node F's share of the source, for a photoresistor resistance. */
@@ -806,15 +845,18 @@ public:
         if (count <= 0)
             return;
 
-        const bool linked = target.link, limit = target.limit;
-        double darkF = 0.0, darkA = 0.0;
-        divider (darkOhms, limit, darkA, darkF);
+        const bool linked = target.link;
+        relinkCells (cells, wasLinked, linked, count, [] (const Cell& a, const Cell& b) { return a.g > b.g; });
         double lowest = 1.0;
 
         for (int n = 0; n < numSamples; ++n)
         {
             peakReduction.step (smoothing);
             makeup.step (smoothing);
+            limitMix.step (smoothing);
+            const double mix = limitMix.current;
+            double darkF = 0.0, darkA = 0.0;
+            divider (darkOhms, mix, darkA, darkF);
 
             for (auto& cell : cells)
                 cell.drive = 0.0;
@@ -824,7 +866,7 @@ public:
                 auto& ch = channels[(size_t) c];
                 auto& cell = cells[linked ? 0 : (size_t) c];
                 double a = 0.0, f = 0.0;
-                divider (ldrOhms (cell.g), limit, a, f);
+                divider (ldrOhms (cell.g), mix, a, f);
 
                 const double source = volts * finiteOrZero (data[c][n]);
                 const double out = softLimit (source * f * makeup.current * amplifierGain, amplifierSwing, 0.8);
@@ -845,7 +887,7 @@ public:
                 stepCell (cell, lightFor (std::sqrt (cell.meanSquare)));
 
                 double a = 0.0, f = 0.0;
-                divider (ldrOhms (cell.g), limit, a, f);
+                divider (ldrOhms (cell.g), mix, a, f);
                 lowest = std::min (lowest, f / darkF);
             }
         }
@@ -893,12 +935,14 @@ private:
     {
         peakReduction.target = ModulationDsp::audioTaper (std::clamp (target.peakReduction, 0.0, 1.0));
         makeup.target = OpticalCircuit::gainPad * ModulationDsp::audioTaper (std::clamp (target.gain, 0.0, 1.0));
+        limitMix.target = target.limit ? 1.0 : 0.0;
     }
 
     OpticalControls target;
-    Smoothed peakReduction, makeup;
+    Smoothed peakReduction, makeup, limitMix;
     std::vector<Channel> channels;
     std::vector<Cell> cells;
+    bool wasLinked = true;
     double sampleRate = 48000.0, smoothing = 0.0, reduction = 0.0;
     double panelK = 0.0, attackK = 0.0, fastK = 0.0, historyUpK = 0.0, historyDownK = 0.0;
 };
@@ -947,9 +991,9 @@ public:
         }
         gains.assign (count, Gain {});
         for (auto& g : gains)
-        {
             g.limiting.prepare (lookahead);
-        }
+        linkedGain.limiting.prepare (lookahead);
+        linkStep = 1.0 / (linkFadeSeconds * sampleRate);
         reset();
     }
 
@@ -966,12 +1010,9 @@ public:
             ch.pending = 0.0;
         }
         for (auto& g : gains)
-        {
-            g.limiting.clear();
-            g.released = 1.0;
-            g.history = 0.0;
-            g.applied = 1.0;
-        }
+            clearGain (g);
+        clearGain (linkedGain);
+        linkMix = target.link ? 1.0 : 0.0;
     }
 
     void setControls (const LimiterControls& c) noexcept { target = c; }
@@ -985,8 +1026,7 @@ public:
         if (count <= 0)
             return;
 
-        const bool linked = target.link;
-        const int gainCount = linked ? 1 : count;
+        const double linkTarget = target.link ? 1.0 : 0.0;
         const double releaseSeconds = std::max (0.001, target.releaseMs / 1000.0);
         double lowest = 1.0;
 
@@ -1004,15 +1044,29 @@ public:
                 linkedRequired = std::min (linkedRequired, ch.required);
                 ch.pending = ch.delay.push (x);
             }
-            for (int c = 0; c < gainCount; ++c)
-            {
-                auto& g = gains[(size_t) c];
-                stepGain (g, linked ? linkedRequired : channels[(size_t) c].required, releaseSeconds);
-                lowest = std::min (lowest, g.applied);
-            }
+            // The linked gain runs all the time, the channels' own gains only while unlinked or
+            // fading, and switching Link fades from one to the other. Each holds the ceiling on
+            // its own (the linked gain covers every channel), so any mix of them does too.
+            const double previousMix = linkMix;
+            linkMix += std::clamp (linkTarget - linkMix, -linkStep, linkStep);
+            if (previousMix >= 1.0 && linkMix < 1.0)
+                for (int c = 0; c < count; ++c)
+                    gains[(size_t) c] = linkedGain;   // unlinking starts where the linked gain is
+
+            stepGain (linkedGain, linkedRequired, releaseSeconds);
 
             for (int c = 0; c < count; ++c)
-                data[c][n] = (float) (channels[(size_t) c].pending * gains[linked ? 0 : (size_t) c].applied);
+            {
+                double applied = linkedGain.applied;
+                if (linkMix < 1.0)
+                {
+                    auto& g = gains[(size_t) c];
+                    stepGain (g, channels[(size_t) c].required, releaseSeconds);
+                    applied = g.applied + linkMix * (linkedGain.applied - g.applied);
+                }
+                lowest = std::min (lowest, applied);
+                data[c][n] = (float) (channels[(size_t) c].pending * applied);
+            }
         }
 
         reduction = std::max (0.0, -dbOf (lowest));
@@ -1186,6 +1240,14 @@ private:
         }
     }
 
+    static void clearGain (Gain& g) noexcept
+    {
+        g.limiting.clear();
+        g.released = 1.0;
+        g.history = 0.0;
+        g.applied = 1.0;
+    }
+
     void stepGain (Gain& g, double required, double releaseSeconds) noexcept
     {
         const double minimum = g.limiting.minimum (required);
@@ -1212,6 +1274,9 @@ private:
     Coefficients coefficients {};
     std::vector<Channel> channels;
     std::vector<Gain> gains;
+    Gain linkedGain;
+    static constexpr double linkFadeSeconds = 0.01;
+    double linkMix = 1.0, linkStep = 1.0 / 480.0;
     double sampleRate = 48000.0, smoothing = 0.0, historyUpK = 0.0, historyDownK = 0.0, reduction = 0.0;
     int lookahead = 72, delay = 96;
 };

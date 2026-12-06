@@ -396,6 +396,8 @@ public:
     {
         momentaryHistory.fill (noReading);
         shortTermHistory.fill (noReading);
+        momentaryReadout.reset();
+        shortTermReadout.reset();
         repaint();
     }
 

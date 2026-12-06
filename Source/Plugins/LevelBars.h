@@ -40,6 +40,10 @@ public:
         latest = db;
         periodPeak = juce::jmax (periodPeak, db);
 
+        // The first reading after a reset shows at once, rather than a blank until the refresh
+        if (shown <= noReading && db > noReading)
+            shown = db;
+
         if (++frames < juce::jmax (1, timerHz / refreshesPerSecond))
             return;
 

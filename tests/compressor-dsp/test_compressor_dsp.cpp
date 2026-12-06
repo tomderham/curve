@@ -699,6 +699,94 @@ int main()
         { OpticalControls c; c.peakReduction = 1.0; linkedBalance (optical, c, "Optical"); }
         { LimiterControls c; c.inputDb = 12.0; linkedBalance (limiter, c, "Limiter"); }
 
+        // OTA: its stage saturates, so a loud and a quiet channel don't come out alike even at the
+        // same bias; instead, linked, the loud left turns the quiet right down
+        {
+            const auto quietRight = [&] (bool link)
+            {
+                OtaControls c; c.link = link;
+                ota.setControls (c); ota.reset();
+                std::vector<std::vector<float>> s { sine (1000.0, 0.5, (size_t) (2 * rate)), sine (1000.0, 0.002, (size_t) (2 * rate)) };
+                runChannels (ota, s);
+                return gainDbAt (s[1], 1000.0, 0.002);
+            };
+            checkRange ("OTA linked: the quiet right is turned down by the loud left (dB, vs unlinked)", quietRight (false) - quietRight (true), 3.0, 60.0);
+        }
+
+        // Switching Link off while compressing: the quiet channel carries on from the linked gain
+        // rather than jumping to its own
+        const auto unlinkSmoothly = [&] (auto& model, auto controls, const char* name)
+        {
+            controls.link = true;
+            model.setControls (controls); model.reset();
+            const size_t half = (size_t) rate, window = (size_t) (0.005 * rate);
+            std::vector<std::vector<float>> s { sine (1000.0, 0.5, 2 * half), sine (1000.0, 0.02, 2 * half) };
+            std::vector<std::vector<float>> first { std::vector<float> (s[0].begin(), s[0].begin() + (long) half),
+                                                    std::vector<float> (s[1].begin(), s[1].begin() + (long) half) };
+            std::vector<std::vector<float>> second { std::vector<float> (s[0].begin() + (long) half, s[0].end()),
+                                                     std::vector<float> (s[1].begin() + (long) half, s[1].end()) };
+            runChannels (model, first);
+            controls.link = false;
+            model.setControls (controls);
+            runChannels (model, second);
+            const double before = peakDbOver (first[1], half - window, half), after = peakDbOver (second[1], 0, window);
+            char text[96];
+            std::snprintf (text, sizeof text, "%s: switching Link off, quiet channel's step over 5 ms (dB)", name);
+            checkRange (text, std::abs (after - before), 0.0, 1.0);
+        };
+        unlinkSmoothly (ota, OtaControls {}, "OTA");
+        unlinkSmoothly (vca, VcaControls {}, "VCA");
+        { OpticalControls c; c.peakReduction = 1.0; unlinkSmoothly (optical, c, "Optical"); }
+        { LimiterControls c; c.inputDb = 12.0; unlinkSmoothly (limiter, c, "Limiter"); }
+
+        // Optical: switching Limit under heavy reduction moves the ratio smoothly, not in a step
+        {
+            OpticalControls c; c.peakReduction = 1.0;
+            optical.setControls (c); optical.reset();
+            const size_t half = (size_t) rate, window = (size_t) (0.001 * rate);
+            std::vector<float> first = sine (1000.0, 0.5, half), second (half);
+            for (size_t n = 0; n < half; ++n)
+                second[n] = (float) (0.5 * std::sin (2.0 * pi * 1000.0 * (double) (n + half) / rate));
+            first = run (optical, first);
+            c.limit = true;
+            optical.setControls (c);
+            second = run (optical, second);
+            checkRange ("Optical: switching Limit under heavy reduction, step over 1 ms (dB)",
+                        std::abs (peakDbOver (second, 0, window) - peakDbOver (first, half - window, half)), 0.0, 0.1);
+        }
+
+        // The Limiter holds the ceiling while Link is switched back and forth, on two channels
+        // whose peaks come at different times
+        {
+            LimiterControls c; c.inputDb = 18.0; c.ceilingDb = -1.0;
+            limiter.setControls (c); limiter.reset();
+            std::mt19937 random (11);
+            std::normal_distribution<double> noise (0.0, 1.0);
+            std::vector<std::vector<float>> s (2, std::vector<float> ((size_t) (3 * rate)));
+            for (size_t n = 0; n < s[0].size(); ++n)
+            {
+                const double t = (double) n / rate;
+                s[0][n] = (float) ((n / 3000) % 3 == 0 ? std::sin (2.0 * pi * 3000.0 * t) : 0.05 * std::sin (2.0 * pi * 440.0 * t));
+                s[1][n] = (float) std::clamp (0.3 * noise (random) * ((n / 4100) % 2 == 0 ? 1.0 : 0.1), -1.0, 1.0);
+            }
+            std::vector<float*> pointers (2);
+            const int block = 128;
+            for (size_t position = 0, blocks = 0; position < s[0].size(); position += block, ++blocks)
+            {
+                if (blocks % 23 == 0)   // about every 60 ms, mid-fade sometimes
+                {
+                    c.link = ! c.link;
+                    limiter.setControls (c);
+                }
+                const auto n = std::min<size_t> (block, s[0].size() - position);
+                pointers[0] = s[0].data() + position;
+                pointers[1] = s[1].data() + position;
+                limiter.process (pointers.data(), 2, (int) n);
+            }
+            const double over = std::max (dbOf (truePeakOf (s[0], 0)), dbOf (truePeakOf (s[1], 0))) - c.ceilingDb;
+            checkRange ("Limiter, Link switched every 60 ms: true peak over the ceiling (dB)", over, -3.0, 0.02);
+        }
+
         std::printf ("\nCost, stereo at 48 kHz\n");
         { OtaControls c; ota.setControls (c); }
         const double otaNs = nsPerSample (ota, 2), vcaNs = nsPerSample (vca, 2), opticalNs = nsPerSample (optical, 2), limiterNs = nsPerSample (limiter, 2);

@@ -97,8 +97,11 @@ public:
     /** Sets the current model's controls back to their defaults (Link and Bypass stay as they are). */
     void resetModelControls();
 
-    /** The gain reduction over the last block, in dB (positive), for the editor's meter. */
-    float getGainReductionDb() const noexcept { return gainReduction.load (std::memory_order_relaxed); }
+    /** For the editor's meter: the most gain reduction since the last call, in dB (positive),
+        so brief peaks between calls aren't missed; or noReduction if no audio has been processed
+        since then. */
+    static constexpr float noReduction = -1.0f;
+    float consumeGainReductionDb() noexcept { return gainReduction.exchange (noReduction, std::memory_order_relaxed); }
 
     /** Measures the output, for the editor's Output view; it measures only while told to. */
     MeterDsp& getOutputMeter() noexcept { return outputMeter; }
@@ -114,6 +117,7 @@ private:
     void updateControls();
     void startModel (Model);
     float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
+    void noteGainReduction (float db) noexcept;
     int modelLatency (Model) const noexcept;
     void delayRing (std::vector<std::vector<float>>& rings, int& position, float* const* data, int channels,
                     int start, int numSamples, int delay);
@@ -154,7 +158,8 @@ private:
     std::array<std::vector<std::vector<float>>, 4> padRings;   // per model, per channel: its padding to the latency
     std::array<int, 4> padPositions {};
     int dryPosition = 0;
-    std::atomic<float> gainReduction { 0.0f };
+    std::vector<float*> piecePointers;         // processModel's channel pointers, sized in prepareToPlay
+    std::atomic<float> gainReduction { noReduction };
     MeterDsp outputMeter;
     std::atomic<bool> meterShowsOutput { false };
 
