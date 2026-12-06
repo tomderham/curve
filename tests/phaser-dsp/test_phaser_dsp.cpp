@@ -26,6 +26,16 @@ void checkRange (const char* name, double actual, double low, double high)
     failures += ok ? 0 : 1;
 }
 
+// Speed depends on the machine. CI's shared runners vary too much to hold to a limit (2x and more
+// between runs), so there the cost is only reported.
+void checkCost (const char* name, double actual, double low, double high)
+{
+    if (std::getenv ("CI") != nullptr)
+        std::printf ("     %-66s %10.4f (not checked on CI)\n", name, actual);
+    else
+        checkRange (name, actual, low, high);
+}
+
 double dbOf (double x) { return 20.0 * std::log10 (std::max (x, 1e-30)); }
 
 /** Runs a mono signal through a model in uneven blocks. */
@@ -540,9 +550,9 @@ int main()
         OtaControls tc;
         tc.color = true;
         t.setControls (tc);
-        checkRange ("4-stage JFET, stereo, x real time (sanitized build)", time (j), 10.0, 1e9);
-        checkRange ("10-stage optical, stereo, x real time (sanitized build)", time (o), 10.0, 1e9);
-        checkRange ("OTA, stereo, x real time (sanitized build)", time (t), 10.0, 1e9);
+        checkCost ("4-stage JFET, stereo, x real time (sanitized build)", time (j), 10.0, 1e9);
+        checkCost ("10-stage optical, stereo, x real time (sanitized build)", time (o), 10.0, 1e9);
+        checkCost ("OTA, stereo, x real time (sanitized build)", time (t), 10.0, 1e9);
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All phaser tests passed" : "Some phaser tests FAILED");

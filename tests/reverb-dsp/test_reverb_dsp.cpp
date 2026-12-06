@@ -23,6 +23,16 @@ void checkRange (const char* name, double actual, double low, double high)
     failures += ok ? 0 : 1;
 }
 
+// Speed depends on the machine. CI's shared runners vary too much to hold to a limit (2x and more
+// between runs), so there the cost is only reported.
+void checkCost (const char* name, double actual, double low, double high)
+{
+    if (std::getenv ("CI") != nullptr)
+        std::printf ("     %-66s %10.4f (not checked on CI)\n", name, actual);
+    else
+        checkRange (name, actual, low, high);
+}
+
 void checkTrue (const char* name, bool ok)
 {
     std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name);
@@ -422,7 +432,7 @@ int main()
         const auto out = run (c, in, rate);
         const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
         std::printf ("     stereo at 48 kHz: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
-        checkRange ("Real-time factor (sanitized build)", seconds / elapsed, 20.0, 1e9);
+        checkCost ("Real-time factor (sanitized build)", seconds / elapsed, 20.0, 1e9);
         (void) out;
     }
 
