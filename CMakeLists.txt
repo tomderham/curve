@@ -51,6 +51,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/ModulationNode.cpp
     Source/Plugins/PanNode.cpp
     Source/Plugins/PluginGraph.cpp
+    Source/Plugins/PhaserNode.cpp
     Source/Plugins/ReverbNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp

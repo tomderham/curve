@@ -66,6 +66,7 @@
 #include "ModulationNode.h"
 #include "OutputInterfaceLoopbackNode.h"
 #include "PanNode.h"
+#include "PhaserNode.h"
 #include "PluginGraph.h"
 #include "ReverbNode.h"
 #include "SpeakerEmulationNode.h"
@@ -239,6 +240,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ModulationNode().fillInPluginDescription (modu);
         result.push_back (modu);
 
+        PluginDescription phsr;
+        PhaserNode().fillInPluginDescription (phsr);
+        result.push_back (phsr);
+
         PluginDescription revb;
         ReverbNode().fillInPluginDescription (revb);
         result.push_back (revb);
@@ -345,6 +350,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MidSideNode> (MidSideNode::Mode::decode); },
         [] { return std::make_unique<DelayNode>(); },
         [] { return std::make_unique<ModulationNode>(); },
+        [] { return std::make_unique<PhaserNode>(); },
         [] { return std::make_unique<ReverbNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },

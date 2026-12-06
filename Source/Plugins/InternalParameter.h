@@ -237,6 +237,9 @@ public:
         button.onClick = nullptr;
     }
 
+    /** Runs on the message thread after the button has been updated, however the parameter was changed. */
+    std::function<void()> onParameterChanged;
+
 private:
     void parameterValueChanged (int, float) override    { triggerAsyncUpdate(); }
     void parameterGestureChanged (int, bool) override   {}
@@ -244,6 +247,9 @@ private:
     void handleAsyncUpdate() override
     {
         button.setToggleState (parameter.isOn(), juce::dontSendNotification);
+
+        if (onParameterChanged != nullptr)
+            onParameterChanged();
     }
 
     InternalParameter& parameter;

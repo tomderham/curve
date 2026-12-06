@@ -401,7 +401,10 @@ public:
         const bool on = button.getToggleState();
         const float alpha = button.isEnabled() ? 1.0f : 0.45f;
 
-        g.setColour ((on ? Curve::Colours::accent : Curve::Colours::control.brighter (isHighlighted ? 0.2f : 0.1f)).withMultipliedAlpha (alpha));
+        // A switch given its own colour (e.g. a plug-in's) uses it when on
+        const auto onColour = button.isColourSpecified (juce::ToggleButton::tickColourId) ? button.findColour (juce::ToggleButton::tickColourId)
+                                                                                           : Curve::Colours::accent;
+        g.setColour ((on ? onColour : Curve::Colours::control.brighter (isHighlighted ? 0.2f : 0.1f)).withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (track, height * 0.5f);
 
         if (! on)

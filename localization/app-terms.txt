@@ -162,10 +162,12 @@ Turn Off
 Rise Time
 Pre-roll
 High Cut
+Feedback
 Vibrato
 Flanger
 Clipper
 Low Cut
+Optical
 Chorus
 Disable
 Enabled
@@ -176,11 +178,16 @@ Looper
 Player
 Reverb
 Freeze
+Phaser
 Delay
 Meter
 Shown
 Tools
+Color
+Speed
 Gain
 Quit
 Save
+JFET
+OTA
 Pan
