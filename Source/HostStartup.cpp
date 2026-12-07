@@ -950,6 +950,10 @@ public:
     SessionRecovery::setAsking(true);
     askingAfterCrash = reason == Reason::didntShutDownCleanly;
 
+    // Curve stays in the background after launch, which would leave this modal box behind other
+    // apps' windows, where Curve seems stuck until it's found and answered
+    juce::Process::makeForegroundProcess();
+
     // Plain button indices: Restore, Open (or Discard), Don't Open
     juce::NativeMessageBox::showAsync(options, [this, kept, fileToOpen](int button) {
       // Closed by Curve quitting, e.g. at logout, which macOS reports as the first button: not
@@ -1034,6 +1038,8 @@ public:
       if (userSettings == nullptr ||
           userSettings->getBoolValue("hasPromptedLoginItem", false))
         return;
+
+      juce::Process::makeForegroundProcess(); // as for the recovery box: not hidden behind other apps
 
       juce::NativeMessageBox::showOkCancelBox(
           juce::MessageBoxIconType::QuestionIcon, "Open Curve at Login?",
