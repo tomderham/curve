@@ -372,6 +372,13 @@ namespace
     constexpr int keySoundUp = 0, keySoundDown = 1, keyMute = 7;
     constexpr int keyStateDown = 0xA;
 
+    // The CGEvent fields NSEvent reads a system-defined event's subtype and data1 from. Quartz
+    // doesn't name them, but the tap reads them itself because converting to an NSEvent there
+    // runs HIToolbox's Caps Lock handling, which must be on the main thread: Caps Lock arrives
+    // as a system-defined event too
+    constexpr auto subtypeField = (CGEventField) 99;
+    constexpr auto data1Field   = (CGEventField) 149;
+
     // True while the tap runs, which is only while Curve takes the keys. Written on the message
     // thread, read by the tap, which passes every key through while it's false.
     std::atomic<bool> takingKeys { false };
@@ -513,51 +520,47 @@ namespace
             if (type != (CGEventType) NSEventTypeSystemDefined || ! takingKeys.load())
                 return event;
 
-            @autoreleasepool
+            // No NSEvent here: see subtypeField
+            if (CGEventGetIntegerValueField (event, subtypeField) != auxControlButtonsSubtype)
+                return event;
+
+            const auto data1 = (juce::uint64) CGEventGetIntegerValueField (event, data1Field);
+            const int key = (int) ((data1 & 0xFFFF0000) >> 16);
+            const int flags = (int) (data1 & 0xFFFF);
+            const bool isDown = ((flags & 0xFF00) >> 8) == keyStateDown;
+            const bool isRepeat = (flags & 0x1) != 0;
+
+            if (key != keySoundUp && key != keySoundDown && key != keyMute)
+                return event;
+
+            const auto modifiers = CGEventGetFlags (event);
+            const bool option = (modifiers & kCGEventFlagMaskAlternate) != 0;
+            const bool shift  = (modifiers & kCGEventFlagMaskShift) != 0;
+
+            // Option with a volume key opens Sound settings in macOS: leave it to macOS
+            if (option && ! shift)
+                return event;
+
+            // Consume the key up too, so macOS sees neither half of the press
+            if (! isDown)
+                return nullptr;
+
+            if (key == keyMute)
             {
-                NSEvent* nsEvent = [NSEvent eventWithCGEvent: event];
-
-                if (nsEvent == nil || nsEvent.subtype != auxControlButtonsSubtype)
-                    return event;
-
-                const auto data1 = (juce::uint64) nsEvent.data1;
-                const int key = (int) ((data1 & 0xFFFF0000) >> 16);
-                const int flags = (int) (data1 & 0xFFFF);
-                const bool isDown = ((flags & 0xFF00) >> 8) == keyStateDown;
-                const bool isRepeat = (flags & 0x1) != 0;
-
-                if (key != keySoundUp && key != keySoundDown && key != keyMute)
-                    return event;
-
-                const auto modifiers = nsEvent.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-                const bool option = (modifiers & NSEventModifierFlagOption) != 0;
-                const bool shift  = (modifiers & NSEventModifierFlagShift) != 0;
-
-                // Option with a volume key opens Sound settings in macOS: leave it to macOS
-                if (option && ! shift)
-                    return event;
-
-                // Consume the key up too, so macOS sees neither half of the press
-                if (! isDown)
+                if (isRepeat)
                     return nullptr;
 
-                if (key == keyMute)
-                {
-                    if (isRepeat)
-                        return nullptr;
-
-                    volumeMuted.store (! volumeMuted.load());
-                }
-                else
-                {
-                    volumeSteps.store (OutputVolume::stepVolume (volumeSteps.load(), key == keySoundUp, option && shift));
-                    volumeMuted.store (false);
-                }
-
-                applyGain();
-                keyHandledOnTapThread();
-                return nullptr;
+                volumeMuted.store (! volumeMuted.load());
             }
+            else
+            {
+                volumeSteps.store (OutputVolume::stepVolume (volumeSteps.load(), key == keySoundUp, option && shift));
+                volumeMuted.store (false);
+            }
+
+            applyGain();
+            keyHandledOnTapThread();
+            return nullptr;
         }
 
         JUCE_DECLARE_NON_COPYABLE (KeyTap)
