@@ -13,22 +13,20 @@
 */
 
 #include "SaturationNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class SaturationEditor final : public juce::AudioProcessorEditor
+class SaturationEditor final : public Curve::ScalingEditor
 {
 public:
     explicit SaturationEditor (SaturationNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
           node (owner)
     {
-        setSize (400, 250);
-
         titleLabel.setText ("Saturation", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &tapeButton, &transformerButton, &tubeButton });
         tapeButton.setTooltip ("Magnetic tape");
@@ -45,24 +43,22 @@ public:
         speedLabel.setFont (juce::FontOptions (11.0f));
         speedLabel.setJustificationType (juce::Justification::centred);
         speedLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (speedLabel);
+        content.addChildComponent (speedLabel);
 
         setUpSegments ({ &speedButtons[0], &speedButtons[1], &speedButtons[2] });
         speedButtons[0].setTooltip ("7.5 inches per second: darkest");
         speedButtons[1].setTooltip ("15 inches per second");
         speedButtons[2].setTooltip ("30 inches per second: brightest");
 
-        bypassButton.setTooltip ("Passes the input through unchanged");
-        addAndMakeVisible (bypassButton);
-
         latencyLabel.setText (juce::String (SaturationDsp::latencySamples) + " samples latency", juce::dontSendNotification);
         latencyLabel.setFont (juce::FontOptions (10.0f));
         latencyLabel.setJustificationType (juce::Justification::centredRight);
         latencyLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addAndMakeVisible (latencyLabel);
+        content.addAndMakeVisible (latencyLabel);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        openAtBaseSize();
     }
 
     ~SaturationEditor() override
@@ -70,29 +66,19 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-        g.setColour (colour);
-        g.fillRect (getLocalBounds().removeFromTop (3));
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
+        const int width = content.getWidth();
+        titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 100;
-        int x = getWidth() / 2 - 3 * segmentWidth / 2;
+        int x = width / 2 - 3 * segmentWidth / 2;
         for (auto* b : { &tapeButton, &transformerButton, &tubeButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
             x += segmentWidth;
         }
 
-        // The model's own controls in a row, then Drive and Bypass below
-        const int slotWidth = (getWidth() - 20) / 4;
+        // The model's own controls in a row, then Drive below, with Bypass beside it
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 10 + slot * slotWidth;
@@ -112,24 +98,30 @@ public:
 
         driveLabel.setBounds (10, 168, slotWidth, 16);
         driveSlider.setBounds (14, 184, slotWidth - 8, 60);
-        bypassButton.setBounds (10 + 3 * slotWidth + 10, 196, slotWidth - 20, 24);
-        latencyLabel.setBounds (getWidth() - 150, getHeight() - 18, 142, 14);
+        latencyLabel.setBounds (width - 150, content.getHeight() - 18, 142, 14);
     }
 
 private:
+    static constexpr int slotWidth = 95;   // four slots across the base width
+
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+    }
+
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
         slider.setDoubleClickReturnValue (true, defaultValue);
         slider.setTooltip (tooltip);
-        addChildComponent (slider);
+        content.addChildComponent (slider);
 
         label.setText (name, juce::dontSendNotification);
         label.setFont (juce::FontOptions (11.0f));
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (label);
+        content.addChildComponent (label);
     }
 
     void setUpSegments (std::initializer_list<juce::TextButton*> segments)
@@ -143,7 +135,7 @@ private:
             if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
             b->setConnectedEdges (edges);
             b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            addAndMakeVisible (b);
+            content.addAndMakeVisible (b);
             ++i;
         }
     }
@@ -159,10 +151,23 @@ private:
         return Curve::Colours::accent;
     }
 
+    static juce::String modelName (SaturationNode::Model model)
+    {
+        switch (model)
+        {
+            case SaturationNode::Model::tape:        return "Tape";
+            case SaturationNode::Model::transformer: return "Transformer";
+            case SaturationNode::Model::tube:        return "Tube";
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
-        colour = modelColour (model);
+        const auto colour = modelColour (model);
+        setAccent (colour);
+        setCompactName (modelName (model));
 
         for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &driveSlider })
         {
@@ -170,11 +175,10 @@ private:
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &tapeButton, &transformerButton, &tubeButton, &bypassButton,
+        for (auto* b : { &tapeButton, &transformerButton, &tubeButton,
                          &speedButtons[0], &speedButtons[1], &speedButtons[2] })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
 
-        repaint();
         const bool isTape = model == SaturationNode::Model::tape;
 
         for (auto* c : std::initializer_list<juce::Component*> { &saturationSlider, &saturationLabel, &biasSlider, &biasLabel, &speedLabel,
@@ -191,11 +195,9 @@ private:
     }
 
     SaturationNode& node;
-    juce::Colour colour { Curve::Colours::accent };
     juce::Label titleLabel;
     juce::TextButton tapeButton { "Tape" }, transformerButton { "Transformer" }, tubeButton { "Tube" };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
-    juce::TextButton bypassButton { "Bypass" };
     juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, driveSlider;
     juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, driveLabel, speedLabel;
     juce::Label latencyLabel;
@@ -207,7 +209,7 @@ private:
     InternalSliderBinding coreSizeBinding     { node.getCoreSizeParameter(), coreSizeSlider };
     InternalSliderBinding characterBinding    { node.getCharacterParameter(), characterSlider };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
-    InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassButton };
+    InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================

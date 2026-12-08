@@ -13,7 +13,7 @@
 */
 
 #include "CompressorNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 #include "LevelBars.h"
 
 //==============================================================================
@@ -179,20 +179,18 @@ private:
 };
 
 //==============================================================================
-class CompressorEditor final : public juce::AudioProcessorEditor
+class CompressorEditor final : public Curve::ScalingEditor
 {
 public:
     explicit CompressorEditor (CompressorNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 440, 280, Bypass::withSwitch),
           node (owner),
           meter (owner)
     {
-        setSize (440, 280);
-
         titleLabel.setText ("Compressor", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &otaButton, &vcaButton, &opticalButton, &limiterButton });
         otaButton.setTooltip ("A 1970s compressor pedal built around an OTA: squashed, with a click on the attack");
@@ -214,15 +212,12 @@ public:
         setUpKnob (driveSlider, driveLabel, "Drive", node.getDriveParameter(), "How hard the signal drives the pedal");
 
         limitButton.setTooltip ("Off: a gentle compression curve. On: a higher ratio in deep compression");
-        addChildComponent (limitButton);
+        content.addChildComponent (limitButton);
 
         linkButton.setTooltip ("All channels share one detector, so the stereo image holds");
-        addAndMakeVisible (linkButton);
+        content.addAndMakeVisible (linkButton);
 
-        bypassButton.setTooltip ("Passes the input through unchanged");
-        addAndMakeVisible (bypassButton);
-
-        addAndMakeVisible (meter);
+        content.addAndMakeVisible (meter);
 
         reductionButton.setTooltip ("Show how much the gain is being turned down");
         outputButton.setTooltip ("Show the output level");
@@ -232,7 +227,7 @@ public:
         {
             b->setClickingTogglesState (true);
             b->setRadioGroupId (2);
-            addAndMakeVisible (b);
+            content.addAndMakeVisible (b);
         }
         (meter.showsOutput() ? outputButton : reductionButton).setToggleState (true, juce::dontSendNotification);
         meter.onViewChanged = [this]
@@ -244,10 +239,11 @@ public:
 
         resetButton.setTooltip ("Sets this model's controls back to their defaults");
         resetButton.onClick = [this] { node.resetModelControls(); };
-        addAndMakeVisible (resetButton);
+        content.addAndMakeVisible (resetButton);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        openAtBaseSize();
     }
 
     ~CompressorEditor() override
@@ -255,21 +251,15 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (Curve::Colours::canvas);
-        g.setColour (colour);
-        g.fillRect (getLocalBounds().removeFromTop (3));
+private:
+    static constexpr int switchWidth = 76;
 
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
+    void layoutContent() override
     {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
+        const int width = content.getWidth();
+        titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 96;
-        int x = getWidth() / 2 - 4 * segmentWidth / 2;
+        int x = width / 2 - 4 * segmentWidth / 2;
         for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
@@ -277,7 +267,7 @@ public:
         }
 
         // The model's own controls in a row of five slots
-        const int slotWidth = (getWidth() - 20) / 5;
+        const int slotWidth = (width - 20) / 5;
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 10 + slot * slotWidth;
@@ -299,28 +289,33 @@ public:
         place (driveSlider, driveLabel, 4);
         limitButton.setBounds (10 + 2 * slotWidth + 8, 110, slotWidth + 20, 24);
 
+        // Link and Reset over the meter, with the bypass switch beside them
+        const int switchLeft = width - 10 - switchWidth;
         linkButton.setBounds (10, 178, 90, 24);
-        resetButton.setBounds (getWidth() - 10 - 90 - 8 - 90, 178, 90, 24);
-        bypassButton.setBounds (getWidth() - 10 - 90, 178, 90, 24);
+        resetButton.setBounds (switchLeft - 8 - 90, 178, 90, 24);
         reductionButton.setBounds (10, 212, 76, 22);
         outputButton.setBounds (10, 234, 76, 22);
-        meter.setBounds (96, 210, getWidth() - 106, 50);
+        meter.setBounds (96, 210, switchLeft - 8 - 96, 50);
     }
 
-private:
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { content.getWidth() - 10 - switchWidth, 172, switchWidth, 100 };
+    }
+
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, InternalParameter& parameter, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
         slider.setDoubleClickReturnValue (true, (double) parameter.getRange().convertFrom0to1 (parameter.getDefaultValue()));
         slider.setTooltip (tooltip);
-        addChildComponent (slider);
+        content.addChildComponent (slider);
 
         label.setText (name, juce::dontSendNotification);
         label.setFont (juce::FontOptions (11.0f));
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (label);
+        content.addChildComponent (label);
     }
 
     void setUpSegments (std::initializer_list<juce::TextButton*> segments)
@@ -334,9 +329,21 @@ private:
             if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
             b->setConnectedEdges (edges);
             b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            addAndMakeVisible (b);
+            content.addAndMakeVisible (b);
             ++i;
         }
+    }
+
+    static juce::String modelName (CompressorNode::Model model)
+    {
+        switch (model)
+        {
+            case CompressorNode::Model::ota:     return "OTA";
+            case CompressorNode::Model::vca:     return "VCA";
+            case CompressorNode::Model::optical: return "Optical";
+            case CompressorNode::Model::limiter: return "Limiter";
+        }
+        return {};
     }
 
     static juce::Colour modelColour (CompressorNode::Model model)
@@ -354,7 +361,9 @@ private:
     void showModel()
     {
         const auto model = node.getModel();
-        colour = modelColour (model);
+        const auto colour = modelColour (model);
+        setAccent (colour);
+        setCompactName (modelName (model));
 
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
                               &peakReductionSlider, &gainSlider, &inputSlider, &ceilingSlider, &releaseSlider, &driveSlider })
@@ -363,12 +372,11 @@ private:
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton, &bypassButton, &reductionButton, &outputButton })
+        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton, &reductionButton, &outputButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
         for (auto* b : { &limitButton, &linkButton })
             b->setColour (juce::ToggleButton::tickColourId, colour);
         meter.setColour (colour);
-        repaint();
 
         const auto show = [] (std::initializer_list<juce::Component*> components, bool visible)
         {
@@ -385,10 +393,9 @@ private:
     }
 
     CompressorNode& node;
-    juce::Colour colour { Curve::Colours::accent };
     juce::Label titleLabel;
     juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, opticalButton { "Optical" }, limiterButton { "Limiter" };
-    juce::TextButton bypassButton { "Bypass" }, resetButton { "Reset" };
+    juce::TextButton resetButton { "Reset" };
     juce::TextButton reductionButton { "Reduction" }, outputButton { "Output" };
     juce::ToggleButton limitButton { "Limit" }, linkButton { "Link" };
     juce::Slider sensitivitySlider, outputSlider, sustainSlider, attackSlider, toneSlider, levelSlider,
@@ -412,7 +419,7 @@ private:
     InternalSliderBinding releaseBinding       { node.getReleaseParameter(), releaseSlider };
     InternalSliderBinding driveBinding         { node.getDriveParameter(), driveSlider };
     InternalButtonBinding linkBinding          { node.getLinkParameter(), linkButton };
-    InternalButtonBinding bypassBinding        { node.getBypassParam(), bypassButton };
+    InternalButtonBinding bypassBinding        { node.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================

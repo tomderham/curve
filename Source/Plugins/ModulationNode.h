@@ -25,7 +25,8 @@
 
     - Flanger: Manual, Depth, Rate and Resonance.
     - Chorus: Rate, Depth and Mode. Left gives the pedal's output A and right output B:
-      Mode I is chorus and inverted chorus, Mode II wet and dry.
+      Mode I is chorus and inverted chorus, Mode II wet and dry. Width, Curve's addition, blends
+      right from output B (100%, the pedal) to output A (0%, as the pedal into one amp).
     - Analog Delay: Repeat Rate, Echo and Intensity, with the pedal's compander.
     - Vibrato: Rate, Depth and Rise Time (how long the depth takes to come up when switched on).
 
@@ -79,6 +80,7 @@ public:
     InternalParameter& getChorusRateParameter() noexcept  { return *chorusRateParam; }
     InternalParameter& getChorusDepthParameter() noexcept { return *chorusDepthParam; }
     InternalParameter& getChorusModeParameter() noexcept  { return *chorusModeParam; }
+    InternalParameter& getChorusWidthParameter() noexcept { return *chorusWidthParam; }
     InternalParameter& getRepeatRateParameter() noexcept  { return *repeatRateParam; }
     InternalParameter& getEchoParameter() noexcept        { return *echoParam; }
     InternalParameter& getIntensityParameter() noexcept   { return *intensityParam; }
@@ -112,6 +114,7 @@ private:
     InternalParameter* chorusRateParam = nullptr;
     InternalParameter* chorusDepthParam = nullptr;
     InternalParameter* chorusModeParam = nullptr;
+    InternalParameter* chorusWidthParam = nullptr;
     InternalParameter* repeatRateParam = nullptr;
     InternalParameter* echoParam = nullptr;
     InternalParameter* intensityParam = nullptr;

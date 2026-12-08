@@ -13,38 +13,38 @@
 */
 
 #include "StereoUtilityNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class StereoUtilityEditor final : public juce::AudioProcessorEditor
+class StereoUtilityEditor final : public Curve::ScalingEditor
 {
 public:
     explicit StereoUtilityEditor (StereoUtilityNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 260, 210, Bypass::none),
           stereoNode (owner)
     {
-        setSize (260, 210);
-
         titleLabel.setText ("Stereo Utility", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         modeBox.addItemList (StereoUtilityNode::getModeNames(), 1);
         modeBox.setTooltip ("How the channels are routed");
-        addAndMakeVisible (modeBox);
+        content.addAndMakeVisible (modeBox);
 
         widthSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         widthSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         widthSlider.setDoubleClickReturnValue (true, 100.0);
         widthSlider.setTooltip ("Stereo width, from 0% (mono) to 200% (double-click for 100%)");
-        addAndMakeVisible (widthSlider);
+        content.addAndMakeVisible (widthSlider);
 
         modeBinding = std::make_unique<InternalComboBoxBinding> (stereoNode.getModeParameter(), modeBox);
         modeBinding->onParameterChanged = [this] { updateWidthEnablement(); };
         widthBinding = std::make_unique<InternalSliderBinding> (stereoNode.getWidthParameter(), widthSlider);
 
         updateWidthEnablement();
+
+        openAtBaseSize();
     }
 
     ~StereoUtilityEditor() override
@@ -52,19 +52,11 @@ public:
         stereoNode.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        modeBox.setBounds (getWidth() / 2 - 60, 38, 120, 24);
-        widthSlider.setBounds (getWidth() / 2 - 55, 74, 110, 120);
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        modeBox.setBounds (content.getWidth() / 2 - 60, 38, 120, 24);
+        widthSlider.setBounds (content.getWidth() / 2 - 55, 74, 110, 120);
     }
 
 private:

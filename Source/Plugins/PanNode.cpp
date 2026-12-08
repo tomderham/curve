@@ -13,35 +13,33 @@
 */
 
 #include "PanNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class PanEditor final : public juce::AudioProcessorEditor,
+class PanEditor final : public Curve::ScalingEditor,
                         private juce::ComboBox::Listener
 {
 public:
     explicit PanEditor (PanNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 260, 200, Bypass::none),
           panNode (owner)
     {
-        setSize (260, 200);
-
         titleLabel.setText (panNode.hasMonoInput() ? "Pan (Mono to Stereo)" : "Balance (Stereo)",
                             juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         panSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         panSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         panSlider.setDoubleClickReturnValue (true, 0.0);
         panSlider.setTooltip (panNode.hasMonoInput() ? "Pan position (double-click to center)" : "Balance (double-click to center)");
-        addAndMakeVisible (panSlider);
+        content.addAndMakeVisible (panSlider);
 
         lawLabel.setText ("Pan Law", juce::dontSendNotification);
         lawLabel.setFont (juce::FontOptions (12.0f));
         lawLabel.setJustificationType (juce::Justification::centredRight);
-        addAndMakeVisible (lawLabel);
+        content.addAndMakeVisible (lawLabel);
 
         lawBox.addItem ("0 dB", 1 + (int) PanNode::PanLaw::zeroDb);
         lawBox.addItem ("-3 dB", 1 + (int) PanNode::PanLaw::minus3Db);
@@ -51,7 +49,9 @@ public:
         lawBox.setEnabled (panNode.hasMonoInput());
         lawBox.setTooltip ("The level of a mono input panned to the center");
         lawBox.addListener (this);
-        addAndMakeVisible (lawBox);
+        content.addAndMakeVisible (lawBox);
+
+        openAtBaseSize();
     }
 
     ~PanEditor() override
@@ -60,20 +60,12 @@ public:
         lawBox.removeListener (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        panSlider.setBounds (getWidth() / 2 - 55, 34, 110, 100);
-        lawLabel.setBounds (10, 152, getWidth() / 2 - 25, 24);
-        lawBox.setBounds (getWidth() / 2 - 10, 152, 100, 24);
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        panSlider.setBounds (content.getWidth() / 2 - 55, 34, 110, 100);
+        lawLabel.setBounds (10, 152, content.getWidth() / 2 - 25, 24);
+        lawBox.setBounds (content.getWidth() / 2 - 10, 152, 100, 24);
     }
 
     void comboBoxChanged (juce::ComboBox* box) override

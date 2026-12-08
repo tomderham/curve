@@ -13,7 +13,7 @@
 */
 
 #include "CrossfeedNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 #include "../AudioConstants.h"
 
 namespace CrossfeedData
@@ -340,25 +340,26 @@ namespace CrossfeedData
 
 //==============================================================================
 //==============================================================================
-class CrossfeedEditor final : public juce::AudioProcessorEditor
+class CrossfeedEditor final : public Curve::ScalingEditor
 {
 public:
     explicit CrossfeedEditor (CrossfeedNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 300, 170, Bypass::withSwitch),
           crossfeedNode (owner)
     {
-        setSize (260, 170);
-
         amountSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         amountSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         amountSlider.setDoubleClickReturnValue (true, 100.0);
         amountSlider.setTooltip ("How much of each channel is blended into the other (double-click for 100%)");
-        addAndMakeVisible (amountSlider);
+        content.addAndMakeVisible (amountSlider);
 
         titleLabel.setText ("Crossfeed Amount", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
+
+        setCompactName ("Crossfeed");
+        openAtBaseSize();
     }
 
     ~CrossfeedEditor() override
@@ -366,25 +367,24 @@ public:
         crossfeedNode.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        amountSlider.setBounds (getWidth() / 2 - 55, 40, 110, 110);
-    }
-
 private:
+    // The amount on the left, the bypass switch on the right
+    void layoutContent() override
+    {
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        amountSlider.setBounds (30, 40, 110, 110);
+    }
+
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 175, 38, 100, 118 };
+    }
+
     CrossfeedNode& crossfeedNode;
     juce::Label titleLabel;
     juce::Slider amountSlider;
     InternalSliderBinding amountBinding { crossfeedNode.getAmountParameter(), amountSlider };
+    InternalButtonBinding bypassBinding { crossfeedNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -400,6 +400,10 @@ CrossfeedNode::CrossfeedNode()
     auto amount = std::make_unique<InternalParameter> ("amount", "Amount", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 100.0f, options);
     amountParam = amount.get();
     addHostedParameter (std::move (amount));
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 juce::AudioProcessorEditor* CrossfeedNode::createEditor()
@@ -411,6 +415,7 @@ void CrossfeedNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("CROSSFEED_SETTINGS");
     xml.setAttribute ("amount", (double) amountParam->get());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -418,7 +423,10 @@ void CrossfeedNode::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName ("CROSSFEED_SETTINGS"))
+        {
             amountParam->set ((float) xml->getDoubleAttribute ("amount", 100.0));
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+        }
 }
 
 CrossfeedNode::~CrossfeedNode()
@@ -505,6 +513,9 @@ void CrossfeedNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     smoothedAmount.setCurrentAndTargetValue (amountParam->get() / 100.0f);
 
     crossBuffer.setSize (2, maxBlock, false, true, false);
+    dryBuffer.setSize (2, maxBlock, false, true, false);
+    currentSampleRate = sampleRate;
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
 }
 
 void CrossfeedNode::reset()
@@ -519,6 +530,7 @@ void CrossfeedNode::releaseResources()
     directConvolution.reset();
     crossConvolution.reset();
     crossBuffer.setSize (0, 0);
+    dryBuffer.setSize (0, 0);
     lastSampleRate = 0.0;
 }
 
@@ -541,12 +553,59 @@ void CrossfeedNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
 
     smoothedAmount.setTargetValue (amountParam->get() / 100.0f);
 
-    int samplesProcessed = 0;
+    // Bypassed and faded out: the input passes through, and the convolution doesn't run
+    const bool bypassed = bypassParam->isOn();
+    if (bypassed && bypassMix >= 1.0f)
+        return;
 
-    while (samplesProcessed < numSamples)
+    // Switched back on: afresh, rather than with what it was playing when it was bypassed
+    if (! bypassed && bypassMix >= 1.0f)
     {
-        const int chunkSize = (maxCapacity > 0) ? juce::jmin (numSamples - samplesProcessed, maxCapacity)
-                                                : (numSamples - samplesProcessed);
+        directConvolution.reset();
+        crossConvolution.reset();
+    }
+
+    if (! bypassed && bypassMix <= 0.0f)
+    {
+        process (buffer, 0, numSamples);
+        return;
+    }
+
+    // Fading, in pieces no longer than the dry copy prepared
+    const float step = (float) (1.0 / (0.015 * currentSampleRate));
+    const float target = bypassed ? 1.0f : 0.0f;
+
+    for (int start = 0; start < numSamples; start += maxCapacity)
+    {
+        const int length = juce::jmin (maxCapacity, numSamples - start);
+        for (int ch = 0; ch < 2; ++ch)
+            dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+        process (buffer, start, length);
+
+        float mix = bypassMix;
+        for (int n = 0; n < length; ++n)
+        {
+            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                auto* out = buffer.getWritePointer (ch, start);
+                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+            }
+        }
+        bypassMix = mix;
+    }
+}
+
+void CrossfeedNode::process (juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
+{
+    const int maxCapacity = crossBuffer.getNumSamples();
+    int samplesProcessed = startSample;
+    const int end = startSample + numSamples;
+
+    while (samplesProcessed < end)
+    {
+        const int chunkSize = juce::jmin (end - samplesProcessed, maxCapacity);
 
         // Copy input chunk to crossBuffer for crossfeed convolution
         crossBuffer.copyFrom (0, 0, buffer, 0, samplesProcessed, chunkSize);

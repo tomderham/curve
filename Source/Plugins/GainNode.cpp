@@ -13,33 +13,33 @@
 */
 
 #include "GainNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class GainEditor final : public juce::AudioProcessorEditor
+class GainEditor final : public Curve::ScalingEditor
 {
 public:
     explicit GainEditor (GainNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 260, 180, Bypass::none),
           gainNode (owner)
     {
-        setSize (260, 180);
-
         gainSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         gainSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         gainSlider.setDoubleClickReturnValue (true, 0.0);
         gainSlider.setTooltip ("Gain (double-click for 0 dB)");
-        addAndMakeVisible (gainSlider);
+        content.addAndMakeVisible (gainSlider);
 
         muteButton.setButtonText ("Mute");
         muteButton.setTooltip ("Mute the output (MIDI-learnable)");
         muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::red.darker (0.2f));
-        addAndMakeVisible (muteButton);
+        content.addAndMakeVisible (muteButton);
 
         titleLabel.setText ("Gain", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
+
+        openAtBaseSize();
     }
 
     ~GainEditor() override
@@ -47,19 +47,11 @@ public:
         gainNode.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        gainSlider.setBounds (getWidth() / 2 - 55, 34, 110, 100);
-        muteButton.setBounds (getWidth() / 2 - 40, 140, 80, 26);
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        gainSlider.setBounds (content.getWidth() / 2 - 55, 34, 110, 100);
+        muteButton.setBounds (content.getWidth() / 2 - 40, 140, 80, 26);
     }
 
 private:

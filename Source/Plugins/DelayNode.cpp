@@ -13,7 +13,7 @@
 */
 
 #include "DelayNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 namespace
 {
@@ -22,22 +22,20 @@ namespace
 }
 
 //==============================================================================
-class DelayEditor final : public juce::AudioProcessorEditor,
+class DelayEditor final : public Curve::ScalingEditor,
                           private juce::Slider::Listener,
                           private juce::ComboBox::Listener,
                           private juce::Timer
 {
 public:
     explicit DelayEditor (DelayNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 260, 150, Bypass::none),
           delayNode (owner)
     {
-        setSize (260, 150);
-
         titleLabel.setText ("Delay", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         // The slider always works in whole samples; the unit only changes how it is shown
         delaySlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -47,10 +45,11 @@ public:
         delaySlider.textFromValueFunction = [this] (double v) { return formatDelay ((int) v); };
         delaySlider.valueFromTextFunction = [this] (const juce::String& text) { return parseDelay (text); };
         delaySlider.setValue (delayNode.getDelaySamples(), juce::dontSendNotification);
+        delaySlider.updateText();   // in the unit, now there's a function for it
         delaySlider.setDoubleClickReturnValue (true, 0.0);
         delaySlider.setTooltip ("Delay, up to 2 seconds (double-click for none)");
         delaySlider.addListener (this);
-        addAndMakeVisible (delaySlider);
+        content.addAndMakeVisible (delaySlider);
 
         unitBox.addItem ("Samples", 1 + (int) DelayNode::DisplayUnit::samples);
         unitBox.addItem ("Milliseconds", 1 + (int) DelayNode::DisplayUnit::milliseconds);
@@ -58,10 +57,12 @@ public:
         unitBox.setSelectedId (1 + (int) delayNode.getDisplayUnit(), juce::dontSendNotification);
         unitBox.setTooltip ("The unit the delay is shown in");
         unitBox.addListener (this);
-        addAndMakeVisible (unitBox);
+        content.addAndMakeVisible (unitBox);
 
         // The sample rate can change in Audio Settings while the editor is open
         startTimerHz (4);
+
+        openAtBaseSize();
     }
 
     ~DelayEditor() override
@@ -72,19 +73,11 @@ public:
         unitBox.removeListener (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        delaySlider.setBounds (16, 40, getWidth() - 32, 54);
-        unitBox.setBounds (getWidth() / 2 - 60, 108, 120, 24);
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        delaySlider.setBounds (16, 40, content.getWidth() - 32, 54);
+        unitBox.setBounds (content.getWidth() / 2 - 60, 108, 120, 24);
     }
 
     void sliderValueChanged (juce::Slider* slider) override

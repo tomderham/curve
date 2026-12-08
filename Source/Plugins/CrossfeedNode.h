@@ -21,6 +21,9 @@
 /**
     An internal AudioProcessor that implements headphone crossfeed
     using zero-latency partitioned convolution.
+
+    It has its own bypass, so its window can have a bypass switch; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms, and switching back on starts the convolution afresh.
 */
 class CrossfeedNode : public juce::AudioPluginInstance
 {
@@ -49,14 +52,22 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     /** Level of the crossfeed path, 0..100%. At 100% the output matches earlier versions. */
     InternalParameter& getAmountParameter() noexcept { return *amountParam; }
+    InternalParameter& getBypassParam() noexcept     { return *bypassParam; }
 
 private:
+    void process (juce::AudioBuffer<float>&, int startSample, int numSamples);
+
     InternalParameter* amountParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 crossfeeding, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
     juce::LinearSmoothedValue<float> smoothedAmount;
 
     juce::dsp::Convolution directConvolution { juce::dsp::Convolution::Latency { 0 } };

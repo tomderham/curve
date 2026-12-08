@@ -140,10 +140,10 @@ std::vector<std::vector<float>> runChorus (const ChorusControls& c, const std::v
     return buffers;
 }
 
-ChorusControls chorusControls (double rate, double depth, int mode, double driveDb = 0.0, double noise = 0.0)
+ChorusControls chorusControls (double rate, double depth, int mode, double driveDb = 0.0, double noise = 0.0, double width = 1.0)
 {
     ChorusControls c;
-    c.rate = rate; c.depth = depth; c.mode = mode; c.driveDb = driveDb; c.noise = noise;
+    c.rate = rate; c.depth = depth; c.mode = mode; c.driveDb = driveDb; c.noise = noise; c.width = width;
     return c;
 }
 
@@ -464,6 +464,23 @@ int main()
         for (size_t i = from; i < to; ++i)
             wetOnB = std::max (wetOnB, (double) std::abs (modeII[1][i]));
         checkRange ("Mode II: no wet on B", wetOnB / std::abs (modeI[0][atA]), 0.0, 0.01);
+
+        // Width blends B toward A: at 0, A on both sides; halfway in Mode I, B has no wet
+        const auto narrowI = runChorus (chorusControls (0.3, 0.0, 0, 0.0, 0.0, 0.0), impulse (rate, 0.05, amp), rate);
+        const auto narrowII = runChorus (chorusControls (0.3, 0.0, 1, 0.0, 0.0, 0.0), impulse (rate, 0.05, amp), rate);
+        const auto halfI = runChorus (chorusControls (0.3, 0.0, 0, 0.0, 0.0, 0.5), impulse (rate, 0.05, amp), rate);
+        double differenceI = 0.0, differenceII = 0.0, wetOnHalfB = 0.0;
+        for (size_t i = 0; i < narrowI[0].size(); ++i)
+        {
+            differenceI = std::max (differenceI, (double) std::abs (narrowI[1][i] - narrowI[0][i]));
+            differenceII = std::max (differenceII, (double) std::abs (narrowII[1][i] - narrowII[0][i]));
+        }
+        for (size_t i = from; i < to; ++i)
+            wetOnHalfB = std::max (wetOnHalfB, (double) std::abs (halfI[1][i]));
+        checkRange ("Width 0, Mode I: B is A", differenceI / amp, 0.0, 1e-6);
+        checkRange ("Width 0, Mode II: B is A", differenceII / amp, 0.0, 1e-6);
+        checkRange ("Width 0: A unchanged", narrowI[0][atA] / modeI[0][atA], 0.999, 1.001);
+        checkRange ("Width 50%, Mode I: no wet on B", wetOnHalfB / std::abs (modeI[0][atA]), 0.0, 0.01);
     }
 
     // The sweep starts at its highest clock and falls

@@ -13,23 +13,21 @@
 */
 
 #include "ModulationNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class ModulationEditor final : public juce::AudioProcessorEditor,
+class ModulationEditor final : public Curve::ScalingEditor,
                                private juce::Timer
 {
 public:
     explicit ModulationEditor (ModulationNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
           node (owner)
     {
-        setSize (400, 250);
-
         titleLabel.setText ("BBD Modulation", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &flangerButton, &chorusButton, &delayButton, &vibratoButton });
         for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton })
@@ -41,6 +39,7 @@ public:
         setUpKnob (resonanceSlider, resonanceLabel, "Res", 30.0, "Feedback; can oscillate by itself near the top");
         setUpKnob (chorusRateSlider, chorusRateLabel, "Rate", 30.0, "LFO speed, 3 s to 270 ms a sweep");
         setUpKnob (chorusDepthSlider, chorusDepthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
+        setUpKnob (chorusWidthSlider, chorusWidthLabel, "Width", 100.0, "How far apart left and right are: 100% is the pedal's two outputs, 0% its left output on both sides, as into one amp");
         setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "The delay, 300 ms to 20 ms");
         setUpKnob (echoSlider, echoLabel, "Echo", 50.0, "The level of the echoes");
         setUpKnob (intensitySlider, intensityLabel, "Intensity", 30.0, "How many repeats; from about 90% they run away");
@@ -54,14 +53,11 @@ public:
         modeLabel.setFont (juce::FontOptions (11.0f));
         modeLabel.setJustificationType (juce::Justification::centred);
         modeLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addAndMakeVisible (modeLabel);
+        content.addAndMakeVisible (modeLabel);
 
         setUpSegments ({ &modeOneButton, &modeTwoButton });
         smoothButton.setTooltip ("Filters out the delay chip's sampling images, a metallic hash at long delays. Not on the pedal");
-        addChildComponent (smoothButton);
-
-        bypassButton.setTooltip ("Passes the input through unchanged");
-        addAndMakeVisible (bypassButton);
+        content.addChildComponent (smoothButton);
 
         modeOneButton.setTooltip ("Left: dry + chorus. Right: dry - chorus");
         modeTwoButton.setTooltip ("Left: chorus only. Right: dry");
@@ -70,10 +66,11 @@ public:
         delayLabel.setJustificationType (juce::Justification::centredRight);
         delayLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         delayLabel.setTooltip ("The delay right now");
-        addAndMakeVisible (delayLabel);
+        content.addAndMakeVisible (delayLabel);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        openAtBaseSize();
         startTimerHz (15);
     }
 
@@ -83,21 +80,15 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (Curve::Colours::canvas);
-        g.setColour (colour);
-        g.fillRect (getLocalBounds().removeFromTop (3));
+private:
+    static constexpr int slotWidth = 95;   // four slots across the base width
 
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
+    void layoutContent() override
     {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
+        const int width = content.getWidth();
+        titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 90;
-        int x = getWidth() / 2 - 4 * segmentWidth / 2;
+        int x = width / 2 - 4 * segmentWidth / 2;
         for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
@@ -105,12 +96,11 @@ public:
         }
 
         // The pedal's controls in a row, then Curve's own below
-        const int slotWidth = (getWidth() - 20) / 4;
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
-            const int x = 10 + slot * slotWidth;
-            label.setBounds (x, 64, slotWidth, 16);
-            slider.setBounds (x + 4, 80, slotWidth - 8, 80);
+            const int left = 10 + slot * slotWidth;
+            label.setBounds (left, 64, slotWidth, 16);
+            slider.setBounds (left + 4, 80, slotWidth - 8, 80);
         };
 
         place (manualSlider, manualLabel, 0);
@@ -129,33 +119,37 @@ public:
 
         place (chorusRateSlider, chorusRateLabel, 0);
         place (chorusDepthSlider, chorusDepthLabel, 1);
-        modeLabel.setBounds (10 + 2 * slotWidth, 64, 2 * slotWidth, 16);
-        const int modeX = 10 + 3 * slotWidth - 50;
-        modeOneButton.setBounds (modeX, 104, 50, 24);
-        modeTwoButton.setBounds (modeX + 50, 104, 50, 24);
+        place (chorusWidthSlider, chorusWidthLabel, 2);
+        modeLabel.setBounds (10 + 3 * slotWidth, 64, slotWidth, 16);
+        const int modeX = 10 + 3 * slotWidth + slotWidth / 2 - 40;
+        modeOneButton.setBounds (modeX, 104, 40, 24);
+        modeTwoButton.setBounds (modeX + 40, 104, 40, 24);
 
         driveLabel.setBounds (10, 168, slotWidth, 16);
         driveSlider.setBounds (14, 184, slotWidth - 8, 60);
         noiseLabel.setBounds (10 + slotWidth, 168, slotWidth, 16);
         noiseSlider.setBounds (14 + slotWidth, 184, slotWidth - 8, 60);
-        bypassButton.setBounds (10 + 3 * slotWidth + 10, 196, slotWidth - 20, 24);
-        delayLabel.setBounds (getWidth() - 130, getHeight() - 18, 122, 14);
+        delayLabel.setBounds (width - 130, content.getHeight() - 18, 122, 14);
     }
 
-private:
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+    }
+
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
         slider.setDoubleClickReturnValue (true, defaultValue);
         slider.setTooltip (tooltip);
-        addChildComponent (slider);
+        content.addChildComponent (slider);
 
         label.setText (name, juce::dontSendNotification);
         label.setFont (juce::FontOptions (11.0f));
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (label);
+        content.addChildComponent (label);
     }
 
     void setUpSegments (std::initializer_list<juce::TextButton*> segments)
@@ -169,7 +163,7 @@ private:
             if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
             b->setConnectedEdges (edges);
             b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            addAndMakeVisible (b);
+            content.addAndMakeVisible (b);
             ++i;
         }
     }
@@ -187,12 +181,26 @@ private:
         return Curve::Colours::accent;
     }
 
+    static juce::String modelName (ModulationNode::Model model)
+    {
+        switch (model)
+        {
+            case ModulationNode::Model::flanger: return "Flanger";
+            case ModulationNode::Model::chorus:  return "Chorus";
+            case ModulationNode::Model::delay:   return "Analog Delay";
+            case ModulationNode::Model::vibrato: return "Vibrato";
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
-        colour = modelColour (model);
+        const auto colour = modelColour (model);
+        setAccent (colour);
+        setCompactName (modelName (model));
 
-        for (auto* slider : { &manualSlider, &depthSlider, &rateSlider, &resonanceSlider, &chorusRateSlider, &chorusDepthSlider,
+        for (auto* slider : { &manualSlider, &depthSlider, &rateSlider, &resonanceSlider, &chorusRateSlider, &chorusDepthSlider, &chorusWidthSlider,
                               &repeatRateSlider, &echoSlider, &intensitySlider, &vibratoRateSlider, &vibratoDepthSlider,
                               &riseTimeSlider, &driveSlider, &noiseSlider })
         {
@@ -200,10 +208,9 @@ private:
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &modeOneButton, &modeTwoButton, &smoothButton, &bypassButton })
+        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &modeOneButton, &modeTwoButton, &smoothButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
 
-        repaint();
         const bool isChorus = model == ModulationNode::Model::chorus;
         const bool isDelay = model == ModulationNode::Model::delay;
         const bool isVibrato = model == ModulationNode::Model::vibrato;
@@ -216,8 +223,8 @@ private:
                                                                  &intensitySlider, &intensityLabel, &smoothButton })
             c->setVisible (isDelay);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &chorusRateSlider, &chorusRateLabel, &chorusDepthSlider,
-                                                                 &chorusDepthLabel, &modeLabel, &modeOneButton, &modeTwoButton })
+        for (auto* c : std::initializer_list<juce::Component*> { &chorusRateSlider, &chorusRateLabel, &chorusDepthSlider, &chorusDepthLabel,
+                                                                 &chorusWidthSlider, &chorusWidthLabel, &modeLabel, &modeOneButton, &modeTwoButton })
             c->setVisible (isChorus);
 
         for (auto* c : std::initializer_list<juce::Component*> { &vibratoRateSlider, &vibratoRateLabel, &vibratoDepthSlider,
@@ -236,15 +243,14 @@ private:
     }
 
     ModulationNode& node;
-    juce::Colour colour { Curve::Colours::accent };
     juce::Label titleLabel;
     juce::TextButton flangerButton { "Flanger" }, chorusButton { "Chorus" }, delayButton { "Analog Delay" }, vibratoButton { "Vibrato" };
     juce::TextButton modeOneButton { "I" }, modeTwoButton { "II" };
-    juce::TextButton smoothButton { "Smooth" }, bypassButton { "Bypass" };
-    juce::Slider manualSlider, depthSlider, rateSlider, resonanceSlider, chorusRateSlider, chorusDepthSlider, repeatRateSlider, echoSlider, intensitySlider,
-                 vibratoRateSlider, vibratoDepthSlider, riseTimeSlider, driveSlider, noiseSlider;
-    juce::Label manualLabel, depthLabel, rateLabel, resonanceLabel, chorusRateLabel, chorusDepthLabel, repeatRateLabel, echoLabel, intensityLabel,
-                vibratoRateLabel, vibratoDepthLabel, riseTimeLabel, driveLabel, noiseLabel, modeLabel;
+    juce::TextButton smoothButton { "Smooth" };
+    juce::Slider manualSlider, depthSlider, rateSlider, resonanceSlider, chorusRateSlider, chorusDepthSlider, chorusWidthSlider,
+                 repeatRateSlider, echoSlider, intensitySlider, vibratoRateSlider, vibratoDepthSlider, riseTimeSlider, driveSlider, noiseSlider;
+    juce::Label manualLabel, depthLabel, rateLabel, resonanceLabel, chorusRateLabel, chorusDepthLabel, chorusWidthLabel,
+                repeatRateLabel, echoLabel, intensityLabel, vibratoRateLabel, vibratoDepthLabel, riseTimeLabel, driveLabel, noiseLabel, modeLabel;
     juce::Label delayLabel;
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &flangerButton, &chorusButton, &delayButton, &vibratoButton }, 1 };
@@ -254,12 +260,13 @@ private:
     InternalSliderBinding resonanceBinding   { node.getResonanceParameter(), resonanceSlider };
     InternalSliderBinding chorusRateBinding  { node.getChorusRateParameter(), chorusRateSlider };
     InternalSliderBinding chorusDepthBinding { node.getChorusDepthParameter(), chorusDepthSlider };
+    InternalSliderBinding chorusWidthBinding { node.getChorusWidthParameter(), chorusWidthSlider };
     InternalChoiceButtonsBinding modeBinding  { node.getChorusModeParameter(), { &modeOneButton, &modeTwoButton }, 2 };
     InternalSliderBinding repeatRateBinding  { node.getRepeatRateParameter(), repeatRateSlider };
     InternalSliderBinding echoBinding        { node.getEchoParameter(), echoSlider };
     InternalSliderBinding intensityBinding   { node.getIntensityParameter(), intensitySlider };
     InternalButtonBinding smoothBinding      { node.getSmoothParameter(), smoothButton };
-    InternalButtonBinding bypassBinding      { node.getBypassParam(), bypassButton };
+    InternalButtonBinding bypassBinding      { node.getBypassParam(), bypassSwitch };
     InternalSliderBinding vibratoRateBinding { node.getVibratoRateParameter(), vibratoRateSlider };
     InternalSliderBinding vibratoDepthBinding { node.getVibratoDepthParameter(), vibratoDepthSlider };
     InternalSliderBinding riseTimeBinding    { node.getRiseTimeParameter(), riseTimeSlider };
@@ -309,6 +316,9 @@ ModulationNode::ModulationNode()
 
     chorusRateParam = addRate ("chorusRate", "Chorus Rate", 30.0f, &ModulationDsp::Chorus::lfoHz);
     chorusDepthParam = addPercent ("chorusDepth", "Chorus Depth", 50.0f);
+
+    // Curve's addition to the chorus: 100% is the pedal's two outputs, 0% output A on both sides
+    chorusWidthParam = addPercent ("chorusWidth", "Chorus Width", 100.0f);
 
     auto mode = InternalParameter::makeChoice ("chorusMode", "Chorus Mode", { "I", "II" }, 0);
     chorusModeParam = mode.get();
@@ -412,6 +422,7 @@ void ModulationNode::updateControls()
     c.rate = chorusRateParam->get() / 100.0;
     c.depth = chorusDepthParam->get() / 100.0;
     c.mode = chorusModeParam->getIndex();
+    c.width = chorusWidthParam->get() / 100.0;
     c.driveDb = driveParam->get();
     c.noise = noiseGain();
     chorus.setControls (c);
@@ -614,6 +625,7 @@ void ModulationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("chorusRate", (double) chorusRateParam->get());
     xml.setAttribute ("chorusDepth", (double) chorusDepthParam->get());
     xml.setAttribute ("chorusMode", chorusModeParam->getIndex() + 1);
+    xml.setAttribute ("chorusWidth", (double) chorusWidthParam->get());
     xml.setAttribute ("repeatRate", (double) repeatRateParam->get());
     xml.setAttribute ("echo", (double) echoParam->get());
     xml.setAttribute ("intensity", (double) intensityParam->get());
@@ -642,6 +654,7 @@ void ModulationNode::setStateInformation (const void* data, int sizeInBytes)
             chorusRateParam->set ((float) xml->getDoubleAttribute ("chorusRate", 30.0));
             chorusDepthParam->set ((float) xml->getDoubleAttribute ("chorusDepth", 50.0));
             chorusModeParam->set ((float) (juce::jlimit (1, 2, xml->getIntAttribute ("chorusMode", 1)) - 1));
+            chorusWidthParam->set ((float) xml->getDoubleAttribute ("chorusWidth", 100.0));
             repeatRateParam->set ((float) xml->getDoubleAttribute ("repeatRate", 50.0));
             echoParam->set ((float) xml->getDoubleAttribute ("echo", 50.0));
             intensityParam->set ((float) xml->getDoubleAttribute ("intensity", 30.0));

@@ -13,23 +13,21 @@
 */
 
 #include "PhaserNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class PhaserEditor final : public juce::AudioProcessorEditor,
+class PhaserEditor final : public Curve::ScalingEditor,
                            private juce::Timer
 {
 public:
     explicit PhaserEditor (PhaserNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
           node (owner)
     {
-        setSize (400, 250);
-
         titleLabel.setText ("Phaser", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &jfetButton, &opticalButton, &otaButton });
         jfetButton.setTooltip ("Four stages swept by JFETs. Modeled on the circuit of a classic 1970s phaser");
@@ -43,14 +41,14 @@ public:
 
         feedbackButton.setTooltip ("Feeds the last stage back into the second, as the pedal's later version does, for a stronger sweep");
         colorButton.setTooltip ("Feeds the output back to the input, for a deep, resonant sweep. Also widens the sweep and slows the LFO");
-        addChildComponent (feedbackButton);
-        addChildComponent (colorButton);
+        content.addChildComponent (feedbackButton);
+        content.addChildComponent (colorButton);
 
         intensityLabel.setText ("Intensity", juce::dontSendNotification);
         intensityLabel.setFont (juce::FontOptions (11.0f));
         intensityLabel.setJustificationType (juce::Justification::centred);
         intensityLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (intensityLabel);
+        content.addChildComponent (intensityLabel);
 
         setUpSegments ({ &intensityButtons[0], &intensityButtons[1], &intensityButtons[2], &intensityButtons[3] });
         intensityButtons[0].setTooltip ("Narrow sweep");
@@ -58,18 +56,16 @@ public:
         intensityButtons[2].setTooltip ("Narrow sweep, with feedback");
         intensityButtons[3].setTooltip ("Wide sweep, with feedback");
 
-        bypassButton.setTooltip ("Passes the input through unchanged");
-        addAndMakeVisible (bypassButton);
-
         sweepLabel.setFont (juce::FontOptions (10.0f));
         sweepLabel.setJustificationType (juce::Justification::centredRight);
         sweepLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         sweepLabel.setTooltip ("The swept stages' corner frequency right now");
-        addAndMakeVisible (sweepLabel);
+        content.addAndMakeVisible (sweepLabel);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         colorBinding.onParameterChanged = [this] { otaRateSlider.updateText(); };   // the rate shown depends on Color
         showModel();
+        openAtBaseSize();
         startTimerHz (15);
     }
 
@@ -79,21 +75,12 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-        g.setColour (colour);
-        g.fillRect (getLocalBounds().removeFromTop (3));
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
+        const int width = content.getWidth();
+        titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 90;
-        int x = getWidth() / 2 - 3 * segmentWidth / 2;
+        int x = width / 2 - 3 * segmentWidth / 2;
         for (auto* b : { &jfetButton, &opticalButton, &otaButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
@@ -101,7 +88,6 @@ public:
         }
 
         // The pedal's controls in a row, then Curve's own below
-        const int slotWidth = (getWidth() - 20) / 4;
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 10 + slot * slotWidth;
@@ -124,24 +110,30 @@ public:
 
         driveLabel.setBounds (10, 168, slotWidth, 16);
         driveSlider.setBounds (14, 184, slotWidth - 8, 60);
-        bypassButton.setBounds (10 + 3 * slotWidth + 10, 196, slotWidth - 20, 24);
-        sweepLabel.setBounds (getWidth() - 130, getHeight() - 18, 122, 14);
+        sweepLabel.setBounds (width - 130, content.getHeight() - 18, 122, 14);
     }
 
 private:
+    static constexpr int slotWidth = 95;   // four slots across the base width
+
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+    }
+
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
         slider.setDoubleClickReturnValue (true, defaultValue);
         slider.setTooltip (tooltip);
-        addChildComponent (slider);
+        content.addChildComponent (slider);
 
         label.setText (name, juce::dontSendNotification);
         label.setFont (juce::FontOptions (11.0f));
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addChildComponent (label);
+        content.addChildComponent (label);
     }
 
     void setUpSegments (std::initializer_list<juce::TextButton*> segments)
@@ -155,7 +147,7 @@ private:
             if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
             b->setConnectedEdges (edges);
             b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            addAndMakeVisible (b);
+            content.addAndMakeVisible (b);
             ++i;
         }
     }
@@ -172,10 +164,23 @@ private:
         return Curve::Colours::accent;
     }
 
+    static juce::String modelName (PhaserNode::Model model)
+    {
+        switch (model)
+        {
+            case PhaserNode::Model::jfet:    return "JFET Phaser";
+            case PhaserNode::Model::optical: return "Optical Phaser";
+            case PhaserNode::Model::ota:     return "OTA Phaser";
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
-        colour = modelColour (model);
+        const auto colour = modelColour (model);
+        setAccent (colour);
+        setCompactName (modelName (model));
 
         for (auto* slider : { &jfetSpeedSlider, &opticalSpeedSlider, &otaRateSlider, &driveSlider })
         {
@@ -186,11 +191,10 @@ private:
         for (auto* b : { &feedbackButton, &colorButton })
             b->setColour (juce::ToggleButton::tickColourId, colour);
 
-        for (auto* b : { &jfetButton, &opticalButton, &otaButton, &bypassButton,
+        for (auto* b : { &jfetButton, &opticalButton, &otaButton,
                          &intensityButtons[0], &intensityButtons[1], &intensityButtons[2], &intensityButtons[3] })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
 
-        repaint();
         const bool isJfet = model == PhaserNode::Model::jfet;
         const bool isOptical = model == PhaserNode::Model::optical;
         const bool isOta = model == PhaserNode::Model::ota;
@@ -218,11 +222,9 @@ private:
     }
 
     PhaserNode& node;
-    juce::Colour colour { Curve::Colours::accent };
     juce::Label titleLabel;
     juce::TextButton jfetButton { "JFET" }, opticalButton { "Optical" }, otaButton { "OTA" };
     juce::ToggleButton feedbackButton { "Feedback" }, colorButton { "Color" };
-    juce::TextButton bypassButton { "Bypass" };
     juce::TextButton intensityButtons[4] { juce::TextButton ("1"), juce::TextButton ("2"), juce::TextButton ("3"), juce::TextButton ("4") };
     juce::Slider jfetSpeedSlider, opticalSpeedSlider, otaRateSlider, driveSlider;
     juce::Label jfetSpeedLabel, opticalSpeedLabel, otaRateLabel, driveLabel, intensityLabel;
@@ -237,7 +239,7 @@ private:
     InternalSliderBinding otaRateBinding      { node.getOtaRateParameter(), otaRateSlider };
     InternalButtonBinding colorBinding        { node.getColorParameter(), colorButton };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
-    InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassButton };
+    InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================

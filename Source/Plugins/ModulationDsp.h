@@ -1228,12 +1228,14 @@ namespace ChorusCircuit
     constexpr double noisePerTick = 135e-6;         // at Noise 0 dB: about -95 dBm at the output, as the flanger
 }
 
-/** The chorus's control positions. Mode 0 is I (chorus and inverted chorus), 1 is II (wet and dry). */
+/** The chorus's control positions. Mode 0 is I (chorus and inverted chorus), 1 is II (wet and dry).
+    Width (Curve's addition) blends the odd channels from output B (1, the pedal) to output A (0). */
 struct ChorusControls
 {
     double rate = 0.3, depth = 0.5, driveDb = 0.0;
     int mode = 0;
     double noise = 0.0;     // as the flanger's
+    double width = 1.0;
 };
 
 //==============================================================================
@@ -1242,7 +1244,10 @@ struct ChorusControls
     1024-stage BBD between two 3-pole Sallen-Key filters, and two de-emphasised mixers.
     Output A is dry + wet; output B is dry - wet (Mode I), or A is wet only and B dry only
     (Mode II). The pedal has one input; here each channel has its own circuit, and even
-    channels (left) give output A, odd channels (right) output B.
+    channels (left) give output A, odd channels (right) output B. Width narrows the pair by
+    blending output B toward the same circuit's output A, down to A on both sides: the pedal
+    into one amp. (Narrowing toward the pair's mid instead would lose Mode I's chorus, which is
+    all in the side.)
 */
 class Chorus
 {
@@ -1302,6 +1307,7 @@ public:
             current.rate = target.rate;
             current.mode = target.mode;
             current.noise += smoothing * (target.noise - current.noise);
+            current.width += smoothing * (std::clamp (target.width, 0.0, 1.0) - current.width);
 
             // Triangle LFO, DEPTH's wiper between it and the reference, R45/C26's low-pass, then
             // the clock oscillator
@@ -1332,9 +1338,10 @@ public:
                 bbd.inputInterpolated (s.bbd);
 
                 // Output A: Q3 gates the dry, Q4 the wet. Output B: IC2a inverts the wet, Q5 gates it
-                const bool outputB = (ch % 2) == 1;
-                const double mix = outputB ? (emphasized - (wetAndDry ? 0.0 : wet))
-                                           : ((wetAndDry ? 0.0 : emphasized) + wet);
+                const double outputA = (wetAndDry ? 0.0 : emphasized) + wet;
+                double mix = outputA;
+                if ((ch % 2) == 1)
+                    mix += current.width * (emphasized - (wetAndDry ? 0.0 : wet) - outputA);
 
                 data[ch][n] = (float) (s.de.process (mix, deEmphasis) / inputVolts);
             }

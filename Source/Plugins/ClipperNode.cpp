@@ -13,37 +13,66 @@
 */
 
 #include "ClipperNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class ClipperEditor final : public juce::AudioProcessorEditor,
+/** Lights for about a second when the Clipper clips. */
+class ClipLight final : public juce::Component
+{
+public:
+    void setLit (bool shouldBeLit)
+    {
+        if (lit != shouldBeLit)
+        {
+            lit = shouldBeLit;
+            repaint();
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto led = juce::Rectangle<float> (0.0f, 0.5f * ((float) getHeight() - 12.0f), 12.0f, 12.0f);
+        g.setColour (lit ? Curve::Colours::danger : Curve::Colours::danger.withAlpha (0.18f));
+        g.fillEllipse (led);
+        g.setColour (Curve::Colours::dimText);
+        g.setFont (juce::FontOptions (11.0f));
+        g.drawText ("CLIP", getLocalBounds().toFloat().withTrimmedLeft (16.0f), juce::Justification::centredLeft);
+    }
+
+private:
+    bool lit = false;
+};
+
+//==============================================================================
+class ClipperEditor final : public Curve::ScalingEditor,
                             private juce::Timer
 {
 public:
     explicit ClipperEditor (ClipperNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 300, 210, Bypass::withSwitch),
           clipperNode (owner)
     {
-        setSize (260, 210);
-
         titleLabel.setText ("Clipper", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         ceilingSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         ceilingSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         ceilingSlider.setDoubleClickReturnValue (true, -1.0);
         ceilingSlider.setTooltip ("Ceiling (double-click for -1 dBFS)");
-        addAndMakeVisible (ceilingSlider);
+        content.addAndMakeVisible (ceilingSlider);
+
+        content.addAndMakeVisible (clipLight);
 
         infoLabel.setText ("Hard clips at the ceiling, with no latency.\nHas no effect at 0 dBFS.",
                            juce::dontSendNotification);
         infoLabel.setFont (juce::FontOptions (11.0f));
         infoLabel.setJustificationType (juce::Justification::centred);
         infoLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addAndMakeVisible (infoLabel);
+        content.addAndMakeVisible (infoLabel);
 
+        openAtBaseSize();
         startTimerHz (30);
     }
 
@@ -53,55 +82,40 @@ public:
         clipperNode.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (Curve::Colours::canvas);
-
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-
-        // Clip indicator
-        const auto led = getClipIndicatorBounds();
-        g.setColour (clipHoldTicks > 0 ? Curve::Colours::danger : Curve::Colours::danger.withAlpha (0.18f));
-        g.fillEllipse (led);
-        g.setColour (Curve::Colours::dimText);
-        g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("CLIP", led.translated (16.0f, 0.0f).withWidth (40.0f), juce::Justification::centredLeft);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-        ceilingSlider.setBounds (getWidth() / 2 - 55, 34, 110, 100);
-        infoLabel.setBounds (10, 166, getWidth() - 20, 34);
-    }
-
 private:
-    juce::Rectangle<float> getClipIndicatorBounds() const
+    // The ceiling and its light on the left, the bypass switch on the right
+    void layoutContent() override
     {
-        return { (float) getWidth() / 2.0f - 22.0f, 144.0f, 12.0f, 12.0f };
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        ceilingSlider.setBounds (30, 34, 110, 100);
+        clipLight.setBounds (63, 138, 50, 18);
+        infoLabel.setBounds (10, 166, content.getWidth() - 20, 34);
+    }
+
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 175, 36, 100, 122 };
     }
 
     void timerCallback() override
     {
-        const auto wasLit = clipHoldTicks > 0;
-
         if (clipperNode.consumeClipFlag())
             clipHoldTicks = 30; // hold for ~1 second
         else if (clipHoldTicks > 0)
             --clipHoldTicks;
 
-        if (wasLit != (clipHoldTicks > 0))
-            repaint (getClipIndicatorBounds().getSmallestIntegerContainer());
+        clipLight.setLit (clipHoldTicks > 0);
     }
 
     ClipperNode& clipperNode;
     juce::Label titleLabel;
     juce::Slider ceilingSlider;
+    ClipLight clipLight;
     juce::Label infoLabel;
     int clipHoldTicks = 0;
 
     InternalSliderBinding ceilingBinding { clipperNode.getCeilingParameter(), ceilingSlider };
+    InternalButtonBinding bypassBinding  { clipperNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -118,6 +132,10 @@ ClipperNode::ClipperNode()
     ceilingParam = ceiling.get();
     addHostedParameter (std::move (ceiling));
     ceilingParam->addListener (this);
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 ClipperNode::~ClipperNode()
@@ -125,9 +143,12 @@ ClipperNode::~ClipperNode()
     ceilingParam->removeListener (this);
 }
 
-void ClipperNode::prepareToPlay (double /*sampleRate*/, int /*samplesPerBlock*/)
+void ClipperNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     clipped.store (false, std::memory_order_relaxed);
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    dryBuffer.setSize (juce::jmax (1, getTotalNumInputChannels()), juce::jmax (1, samplesPerBlock));
 }
 
 void ClipperNode::releaseResources()
@@ -147,12 +168,61 @@ void ClipperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     if (numSamples == 0 || numChannels == 0)
         return;
 
+    // Bypassed and faded out: the input passes through
+    const bool bypassed = bypassParam->isOn();
+    if (bypassed && bypassMix >= 1.0f)
+        return;
+
+    auto* const* data = buffer.getArrayOfWritePointers();
+    bool anyClipped = false;
+
+    if (! bypassed && bypassMix <= 0.0f)
+    {
+        anyClipped = clip (data, numChannels, numSamples);
+    }
+    else
+    {
+        // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here
+        const float step = (float) (1.0 / (0.015 * currentSampleRate));
+        const float target = bypassed ? 1.0f : 0.0f;
+        const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
+        const int chunk = dryBuffer.getNumSamples();
+
+        for (int start = 0; start < numSamples; start += chunk)
+        {
+            const int length = juce::jmin (chunk, numSamples - start);
+            for (int ch = 0; ch < channels; ++ch)
+                dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+            juce::AudioBuffer<float> piece (data, numChannels, start, length);
+            anyClipped = clip (piece.getArrayOfWritePointers(), numChannels, length) || anyClipped;
+
+            float mix = bypassMix;
+            for (int n = 0; n < length; ++n)
+            {
+                mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+                for (int ch = 0; ch < channels; ++ch)
+                {
+                    auto* out = data[ch] + start;
+                    out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+                }
+            }
+            bypassMix = mix;
+        }
+    }
+
+    if (anyClipped)
+        clipped.store (true, std::memory_order_relaxed);
+}
+
+bool ClipperNode::clip (float* const* data, int numChannels, int numSamples) const noexcept
+{
     const float ceiling = ceilingLinear.load (std::memory_order_relaxed);
     bool anyClipped = false;
 
     for (int ch = 0; ch < numChannels; ++ch)
     {
-        if (auto* channelData = buffer.getWritePointer (ch))
+        if (auto* channelData = data[ch])
         {
             const auto range = juce::FloatVectorOperations::findMinAndMax (channelData, numSamples);
 
@@ -164,8 +234,7 @@ void ClipperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         }
     }
 
-    if (anyClipped)
-        clipped.store (true, std::memory_order_relaxed);
+    return anyClipped;
 }
 
 void ClipperNode::parameterValueChanged (int, float)
@@ -206,6 +275,7 @@ void ClipperNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("CLIPPER_SETTINGS");
     xml.setAttribute ("ceilingDb", (double) getCeilingDb());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -214,6 +284,9 @@ void ClipperNode::setStateInformation (const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("CLIPPER_SETTINGS"))
+        {
             ceilingParam->set ((float) xml->getDoubleAttribute ("ceilingDb", -1.0));
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+        }
     }
 }

@@ -1,0 +1,292 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "../UI/CurveColours.h"
+
+namespace Curve
+{
+
+//==============================================================================
+/**
+    An effect's own Bypass, drawn as a pedal's footswitch: a domed metal switch on a hex nut,
+    with an LED above it lit in the effect's colour while the effect is on. Toggled on is
+    bypassed, so it binds to a bypass parameter as a plain toggle button would.
+*/
+class BypassSwitch final : public juce::Button
+{
+public:
+    BypassSwitch() : juce::Button ("Bypass")
+    {
+        setTooltip ("Switches the effect on and off. Off passes the input through unchanged");
+        setClickingTogglesState (true);
+    }
+
+    void setLedColour (juce::Colour c)
+    {
+        if (c != led)
+        {
+            led = c;
+            repaint();
+        }
+    }
+
+    void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
+    {
+        const bool on = ! getToggleState();
+        auto area = getLocalBounds().toFloat().reduced (2.0f);
+
+        // The state below, where there's room for it
+        const float captionHeight = area.getHeight() >= 60.0f ? juce::jlimit (11.0f, 18.0f, area.getHeight() * 0.15f) : 0.0f;
+        const auto caption = area.removeFromBottom (captionHeight);
+
+        // Room for the LED's glow, the LED, a gap, then the switch, centred in what's left
+        const float unit = juce::jmin (area.getWidth(), area.getHeight() / 1.6f);
+        const float ledSize = unit * 0.24f;
+        auto column = area.withSizeKeepingCentre (unit, unit * 1.6f);
+        column.removeFromTop (unit * 0.17f);
+        const auto ledArea = column.removeFromTop (ledSize).withSizeKeepingCentre (ledSize, ledSize);
+        column.removeFromTop (unit * 0.19f);
+        const auto switchArea = column.withSizeKeepingCentre (unit, unit);
+
+        drawLed (g, ledArea, on);
+        drawSwitch (g, switchArea, isHighlighted, isDown);
+
+        if (captionHeight > 0.0f)
+        {
+            g.setColour (on ? Colours::text : Colours::dimText);
+            g.setFont (juce::FontOptions (captionHeight * 0.78f));
+            g.drawText (on ? "On" : "Bypassed", caption, juce::Justification::centred);
+        }
+    }
+
+private:
+    void drawLed (juce::Graphics& g, juce::Rectangle<float> r, bool lit) const
+    {
+        const auto centre = r.getCentre();
+
+        if (lit)
+        {
+            const float glow = r.getWidth() * 1.2f;    // within the room paintButton() leaves
+            juce::ColourGradient halo (led.withAlpha (0.55f), centre, led.withAlpha (0.0f), centre.translated (glow, 0.0f), true);
+            g.setGradientFill (halo);
+            g.fillEllipse (r.withSizeKeepingCentre (2.0f * glow, 2.0f * glow));
+
+            juce::ColourGradient body (led.brighter (0.6f), centre.translated (-0.15f * r.getWidth(), -0.15f * r.getHeight()),
+                                       led, r.getBottomRight(), true);
+            g.setGradientFill (body);
+        }
+        else
+        {
+            g.setColour (juce::Colour (0xff17181b).interpolatedWith (led, 0.22f));
+        }
+        g.fillEllipse (r);
+
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawEllipse (r, juce::jmax (1.0f, r.getWidth() * 0.08f));
+
+        // The lens's reflection
+        g.setColour (juce::Colours::white.withAlpha (lit ? 0.6f : 0.18f));
+        g.fillEllipse (r.getX() + 0.24f * r.getWidth(), r.getY() + 0.18f * r.getHeight(), 0.26f * r.getWidth(), 0.2f * r.getHeight());
+    }
+
+    static void drawSwitch (juce::Graphics& g, juce::Rectangle<float> r, bool isHighlighted, bool isDown)
+    {
+        const auto centre = r.getCentre();
+        const float radius = 0.5f * r.getWidth();
+
+        // Shadow, then the hex nut
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillEllipse (r.translated (0.0f, radius * 0.08f).reduced (radius * 0.04f));
+
+        juce::Path nut;
+        nut.addPolygon (centre, 6, radius * 0.98f, juce::MathConstants<float>::pi / 6.0f);
+        juce::ColourGradient steel (juce::Colour (0xffa9abb2), r.getTopLeft(), juce::Colour (0xff45474d), r.getBottomRight(), false);
+        g.setGradientFill (steel);
+        g.fillPath (nut);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.strokePath (nut, juce::PathStrokeType (juce::jmax (1.0f, radius * 0.04f)));
+
+        // The cap: domed, pressed in a little while held
+        const float press = isDown ? radius * 0.04f : 0.0f;
+        const auto cap = r.withSizeKeepingCentre (r.getWidth() * 0.66f, r.getHeight() * 0.66f).translated (0.0f, press);
+        auto light = juce::Colour (0xffe9eaee), dark = juce::Colour (0xff62646b);
+        if (isDown)
+        {
+            light = light.darker (0.25f);
+            dark = dark.darker (0.25f);
+        }
+        else if (isHighlighted)
+        {
+            light = light.brighter (0.1f);
+            dark = dark.brighter (0.15f);
+        }
+        juce::ColourGradient dome (light, cap.getX() + cap.getWidth() * 0.3f, cap.getY() + cap.getHeight() * 0.25f,
+                                   dark, cap.getRight(), cap.getBottom(), true);
+        g.setGradientFill (dome);
+        g.fillEllipse (cap);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.drawEllipse (cap, juce::jmax (1.0f, radius * 0.035f));
+
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.fillEllipse (cap.getX() + 0.22f * cap.getWidth(), cap.getY() + 0.14f * cap.getHeight(), 0.32f * cap.getWidth(), 0.2f * cap.getHeight());
+    }
+
+    juce::Colour led { Colours::accent };
+};
+
+//==============================================================================
+/**
+    The window of one of Curve's plug-ins whose controls keep their layout at any size. They're
+    laid out once, at the base size, in `content`, which is scaled to fit the window and centred.
+
+    With a bypass switch, too small for the controls to be usable, it shows only the switch,
+    under the name set with setCompactName(). Without one, it can be made as small as the
+    controls stay usable.
+
+    A subclass adds its controls to `content`, and lays them out in layoutContent(), in base
+    coordinates. With a bypass switch, it says where the switch goes in getBypassArea() and binds
+    `bypassSwitch` to its bypass parameter. It calls openAtBaseSize() at the end of its constructor.
+*/
+class ScalingEditor : public juce::AudioProcessorEditor
+{
+public:
+    enum class Bypass { none, withSwitch };
+
+    ScalingEditor (juce::AudioProcessor& owner, int baseWidth, int baseHeight, Bypass bypass)
+        : AudioProcessorEditor (owner),
+          baseSize (baseWidth, baseHeight),
+          hasBypassSwitch (bypass == Bypass::withSwitch)
+    {
+        content.setSize (baseWidth, baseHeight);
+        content.setInterceptsMouseClicks (false, true);
+        addAndMakeVisible (content);
+
+        if (hasBypassSwitch)
+            addAndMakeVisible (bypassSwitch);
+
+        compactName = owner.getName();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (Colours::canvas);
+
+        if (! accent.isTransparent())
+        {
+            g.setColour (accent);
+            g.fillRect (getLocalBounds().removeFromTop (3));
+        }
+
+        if (compact && ! nameArea.isEmpty())
+        {
+            g.setColour (Colours::text);
+            g.setFont (juce::FontOptions ((float) nameArea.getHeight() * 0.75f).withStyle ("Bold"));
+            g.drawFittedText (compactName, nameArea, juce::Justification::centred, 1, 0.8f);
+        }
+
+        g.setColour (Colours::edge);
+        g.drawRect (getLocalBounds().toFloat(), 1.0f);
+    }
+
+    void resized() override
+    {
+        if (! isOpen)
+            return;
+
+        const float scale = juce::jmin ((float) getWidth() / (float) baseSize.x, (float) getHeight() / (float) baseSize.y);
+        compact = hasBypassSwitch && scale < smallestScale;
+        content.setVisible (! compact);
+
+        if (compact)
+        {
+            // The switch alone, under the name if there's room for it
+            auto area = getLocalBounds().reduced (6).withTrimmedTop (3);
+            nameArea = area.getHeight() >= 110 ? area.removeFromTop (juce::jlimit (16, 26, area.getHeight() / 8)) : juce::Rectangle<int>();
+            bypassSwitch.setBounds (area.withSizeKeepingCentre (juce::jmin (area.getWidth(), 160), juce::jmin (area.getHeight(), 220)));
+        }
+        else
+        {
+            nameArea = {};
+            const auto transform = juce::AffineTransform::scale (scale)
+                                       .translated (0.5f * ((float) getWidth() - scale * (float) baseSize.x),
+                                                    0.5f * ((float) getHeight() - scale * (float) baseSize.y));
+            content.setTransform (transform);
+
+            if (hasBypassSwitch)
+                bypassSwitch.setBounds (getBypassArea().toFloat().transformedBy (transform).getSmallestIntegerContainer());
+        }
+
+        repaint();
+    }
+
+protected:
+    /** Lays the controls out in `content`, at the base size. Called once, from openAtBaseSize(). */
+    virtual void layoutContent() = 0;
+
+    /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
+    virtual juce::Rectangle<int> getBypassArea() const { return {}; }
+
+    /** Call at the end of the subclass's constructor, once its controls are set up. */
+    void openAtBaseSize()
+    {
+        layoutContent();
+        isOpen = true;
+        setResizable (true, false);
+
+        // With a switch to fall back on, as small as the switch can be; without, as small as the
+        // controls can be
+        if (hasBypassSwitch)
+            setResizeLimits (minimumWidth, minimumHeight, 3 * baseSize.x, 3 * baseSize.y);
+        else
+            setResizeLimits (juce::roundToInt (smallestScale * (float) baseSize.x), juce::roundToInt (smallestScale * (float) baseSize.y),
+                             3 * baseSize.x, 3 * baseSize.y);
+
+        setSize (baseSize.x, baseSize.y);
+    }
+
+    /** The colour of the strip along the top and of the bypass switch's LED. Without one, there's no strip. */
+    void setAccent (juce::Colour c)
+    {
+        accent = c;
+        bypassSwitch.setLedColour (c);
+        repaint();
+    }
+
+    /** What the window shows over the bypass switch when it's too small for the controls. */
+    void setCompactName (const juce::String& name)
+    {
+        compactName = name;
+        repaint();
+    }
+
+    juce::Component content;
+    BypassSwitch bypassSwitch;
+
+private:
+    // Below this, the controls' text is too small to read
+    static constexpr float smallestScale = 0.65f;
+    static constexpr int minimumWidth = 64, minimumHeight = 84;
+
+    const juce::Point<int> baseSize;
+    const bool hasBypassSwitch;
+    juce::Colour accent { juce::Colours::transparentBlack };
+    juce::String compactName;
+    juce::Rectangle<int> nameArea;
+    bool isOpen = false, compact = false;
+};
+
+}

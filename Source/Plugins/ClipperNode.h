@@ -22,6 +22,9 @@
     An internal AudioProcessor that hard clips every channel at a ceiling
     (-50 dBFS to 0 dBFS), as a safety guard after EQ boosts. 0 added latency;
     samples below the ceiling pass through bit-exact.
+
+    It has its own bypass, so its window can have a bypass switch; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms.
 */
 class ClipperNode : public juce::AudioPluginInstance,
                     private juce::AudioProcessorParameter::Listener
@@ -53,12 +56,14 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
     InternalParameter& getCeilingParameter() noexcept { return *ceilingParam; }  // dBFS
     float getCeilingDb() const noexcept { return ceilingParam->get(); }
+    InternalParameter& getBypassParam() noexcept { return *bypassParam; }
 
     // True if any sample was clipped since the last call
     bool consumeClipFlag() noexcept { return clipped.exchange (false, std::memory_order_relaxed); }
@@ -66,8 +71,13 @@ public:
 private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
+    bool clip (float* const* data, int numChannels, int numSamples) const noexcept;
 
     InternalParameter* ceilingParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 clipping, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
     std::atomic<float> ceilingLinear { juce::Decibels::decibelsToGain (-1.0f) };
     std::atomic<bool> clipped { false };
 

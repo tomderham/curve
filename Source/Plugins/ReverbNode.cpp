@@ -13,22 +13,20 @@
 */
 
 #include "ReverbNode.h"
-#include "../UI/CurveColours.h"
+#include "ScalingEditor.h"
 
 //==============================================================================
-class ReverbEditor final : public juce::AudioProcessorEditor
+class ReverbEditor final : public Curve::ScalingEditor
 {
 public:
     explicit ReverbEditor (ReverbNode& owner)
-        : AudioProcessorEditor (owner),
+        : ScalingEditor (owner, 440, 340, Bypass::withSwitch),
           node (owner)
     {
-        setSize (440, 290);
-
         titleLabel.setText ("Reverb", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (titleLabel);
+        content.addAndMakeVisible (titleLabel);
 
         setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much reverb, from dry to all reverb. Set 100% when the reverb is on a branch of its own");
         setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 10.0, "A gap before the reverb starts, to keep the attack of notes clear");
@@ -42,12 +40,11 @@ public:
         setUpKnob (widthSlider, widthLabel, "Width", 100.0, "The stereo width of the reverb, from mono to full");
 
         freezeButton.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
-        bypassButton.setTooltip ("Passes the input through unchanged");
-        for (auto* b : { &freezeButton, &bypassButton })
-        {
-            b->setColour (juce::TextButton::buttonOnColourId, colour);
-            addAndMakeVisible (b);
-        }
+        freezeButton.setColour (juce::TextButton::buttonOnColourId, colour);
+        content.addAndMakeVisible (freezeButton);
+
+        setAccent (colour);
+        openAtBaseSize();
     }
 
     ~ReverbEditor() override
@@ -55,22 +52,14 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+private:
+    static constexpr int slotWidth = 84;   // five slots across the base width
+
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-        g.setColour (colour);
-        g.fillRect (getLocalBounds().removeFromTop (3));
+        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
 
-        g.setColour (Curve::Colours::edge);
-        g.drawRect (getLocalBounds().toFloat(), 1.0f);
-    }
-
-    void resized() override
-    {
-        titleLabel.setBounds (10, 10, getWidth() - 20, 20);
-
-        // The space and the amount in the top row, the tone and width below
-        const int slotWidth = (getWidth() - 20) / 5;
+        // The space and the amount in the top row, the tone and width below, then the switches
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int y)
         {
             const int x = 10 + slot * slotWidth;
@@ -90,11 +79,14 @@ public:
         place (highDecaySlider, highDecayLabel, 3, 140);
         place (widthSlider, widthLabel, 4, 140);
 
-        freezeButton.setBounds (getWidth() - 10 - 2 * 84 - 6, 252, 84, 24);
-        bypassButton.setBounds (getWidth() - 10 - 84, 252, 84, 24);
+        freezeButton.setBounds (10 + 3 * slotWidth + 4, 286, slotWidth - 8, 24);
     }
 
-private:
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 10 + 4 * slotWidth, 240, slotWidth, 96 };
+    }
+
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -103,19 +95,19 @@ private:
         slider.setTooltip (tooltip);
         slider.setColour (juce::Slider::rotarySliderFillColourId, colour);
         slider.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
-        addAndMakeVisible (slider);
+        content.addAndMakeVisible (slider);
 
         label.setText (name, juce::dontSendNotification);
         label.setFont (juce::FontOptions (11.0f));
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        addAndMakeVisible (label);
+        content.addAndMakeVisible (label);
     }
 
     ReverbNode& node;
     const juce::Colour colour { 0xff5f86d9 };    // a cool blue
     juce::Label titleLabel;
-    juce::TextButton freezeButton { "Freeze" }, bypassButton { "Bypass" };
+    juce::TextButton freezeButton { "Freeze" };
     juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
     juce::Label mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
@@ -132,7 +124,7 @@ private:
     InternalSliderBinding highDecayBinding  { node.getHighDecayParameter(), highDecaySlider };
     InternalSliderBinding widthBinding      { node.getWidthParameter(), widthSlider };
     InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeButton };
-    InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassButton };
+    InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
