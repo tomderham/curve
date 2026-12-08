@@ -558,11 +558,13 @@ void CrossfeedNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (bypassed && bypassMix >= 1.0f)
         return;
 
-    // Switched back on: afresh, rather than with what it was playing when it was bypassed
+    // Switched back on: afresh, rather than with what it was playing when it was bypassed, and at
+    // the Amount set meanwhile rather than gliding there from the one before
     if (! bypassed && bypassMix >= 1.0f)
     {
         directConvolution.reset();
         crossConvolution.reset();
+        smoothedAmount.setCurrentAndTargetValue (amountParam->get() / 100.0f);
     }
 
     if (! bypassed && bypassMix <= 0.0f)

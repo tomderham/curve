@@ -298,6 +298,8 @@ void ReverbNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     const float step = (float) (1.0 / (0.015 * currentSampleRate));
     const float target = bypassed ? 1.0f : 0.0f;
     const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)    // not yet prepared: the input passes through
+        return;
 
     for (int start = 0; start < numSamples; start += chunk)
     {

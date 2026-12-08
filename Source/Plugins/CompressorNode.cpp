@@ -683,6 +683,8 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryRings.size());
     const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)    // not yet prepared: the input passes through
+        return;
     auto* const* data = buffer.getArrayOfWritePointers();
     auto* const* dry = dryBuffer.getArrayOfWritePointers();
     auto* const* incoming = incomingBuffer.getArrayOfWritePointers();

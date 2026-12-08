@@ -71,7 +71,7 @@ public:
 private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
-    bool clip (float* const* data, int numChannels, int numSamples) const noexcept;
+    bool clip (float* const* data, int numChannels, int startSample, int numSamples) const noexcept;
 
     InternalParameter* ceilingParam = nullptr;
     InternalParameter* bypassParam = nullptr;

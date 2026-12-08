@@ -369,6 +369,8 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryDelay.size());
     const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)    // not yet prepared: the input passes through
+        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

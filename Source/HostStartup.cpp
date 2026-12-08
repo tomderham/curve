@@ -989,6 +989,7 @@ public:
         SessionRecovery::setShowingStartupAlert(true);
         askingAfterCrash = true; // Quit meanwhile, it still didn't shut down cleanly
 
+        juce::Process::makeForegroundProcess(); // as for the recovery box: not hidden behind other apps
         juce::NativeMessageBox::showOkCancelBox(
             juce::MessageBoxIconType::WarningIcon, "Curve Startup Recovery",
             "It looks like Curve didn't shut down cleanly last time. Would you "

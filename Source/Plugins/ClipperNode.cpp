@@ -148,7 +148,7 @@ void ClipperNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     clipped.store (false, std::memory_order_relaxed);
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
-    dryBuffer.setSize (juce::jmax (1, getTotalNumInputChannels()), juce::jmax (1, samplesPerBlock));
+    dryBuffer.setSize (juce::jmax (1, getTotalNumInputChannels(), getTotalNumOutputChannels()), juce::jmax (1, samplesPerBlock));
 }
 
 void ClipperNode::releaseResources()
@@ -178,15 +178,19 @@ void ClipperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 
     if (! bypassed && bypassMix <= 0.0f)
     {
-        anyClipped = clip (data, numChannels, numSamples);
+        anyClipped = clip (data, numChannels, 0, numSamples);
     }
     else
     {
-        // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here
+        // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here.
+        // Not yet prepared, it passes the input through
         const float step = (float) (1.0 / (0.015 * currentSampleRate));
         const float target = bypassed ? 1.0f : 0.0f;
         const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
         const int chunk = dryBuffer.getNumSamples();
+
+        if (chunk <= 0)
+            return;
 
         for (int start = 0; start < numSamples; start += chunk)
         {
@@ -194,8 +198,7 @@ void ClipperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
             for (int ch = 0; ch < channels; ++ch)
                 dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
 
-            juce::AudioBuffer<float> piece (data, numChannels, start, length);
-            anyClipped = clip (piece.getArrayOfWritePointers(), numChannels, length) || anyClipped;
+            anyClipped = clip (data, numChannels, start, length) || anyClipped;
 
             float mix = bypassMix;
             for (int n = 0; n < length; ++n)
@@ -215,15 +218,16 @@ void ClipperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         clipped.store (true, std::memory_order_relaxed);
 }
 
-bool ClipperNode::clip (float* const* data, int numChannels, int numSamples) const noexcept
+bool ClipperNode::clip (float* const* data, int numChannels, int startSample, int numSamples) const noexcept
 {
     const float ceiling = ceilingLinear.load (std::memory_order_relaxed);
     bool anyClipped = false;
 
     for (int ch = 0; ch < numChannels; ++ch)
     {
-        if (auto* channelData = data[ch])
+        if (data[ch] != nullptr)
         {
+            auto* channelData = data[ch] + startSample;
             const auto range = juce::FloatVectorOperations::findMinAndMax (channelData, numSamples);
 
             if (range.getStart() < -ceiling || range.getEnd() > ceiling)
