@@ -42,6 +42,8 @@ Plug-in Windows Shortcut
 Arrange Plug-in Windows
 Interface Loopback (In)
 Previous Preset Control
+Quarter-Comma Meantone
+Show Window When Muted
 While a Window Is Open
 Import EQ from file...
 Show in Menu Bar Panel
@@ -64,6 +66,7 @@ Next Preset Control
 Released while idle
 Show Volume Overlay
 Crop Plug-in Window
+Clear String Marks
 Keep Window on Top
 Load Plug-in State
 Program Numbers...
@@ -72,12 +75,18 @@ Search Apple Music
 Use Curve's Bypass
 Change Window Crop
 Remove Window Crop
+Temperament's Key
+Learn from a Note
+Custom Strings...
+Capo or Tune Down
 Audio Settings...
 Save As Preset...
 Show/Hide Windows
 When Sound Starts
 Accent First Beat
 Count-in complete
+Check Intonation
+Werckmeister III
 Delete This Node
 Fade Out on Stop
 Mid/Side Decoder
@@ -123,6 +132,7 @@ Older Layers
 Repeat Track
 Score Viewer
 Undo Tidy Up
+Temperament
 Sensitivity
 About Curve
 Audio Input
@@ -140,6 +150,7 @@ Immediately
 Stop at End
 Transformer
 Normalizing
+Start Over
 Compressor
 Curve Help
 MIDI Input
@@ -154,6 +165,8 @@ Analog Delay
 Modulation
 High Decay
 Saturation
+Listen To
+Chromatic
 Audio I/O
 Change...
 MIDI Port
@@ -195,6 +208,7 @@ Player
 Reverb
 Freeze
 Phaser
+Tuner
 Depth
 Delay
 Meter
@@ -202,6 +216,7 @@ Shown
 Tools
 Color
 Speed
+Done
 Rate
 Sync
 Wave

@@ -23,11 +23,11 @@ Lorsque le preset actuel comporte des modifications non enregistrées, l’en-t�
 Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plugins](curve-plugins.md).
 ## Plug-ins
 
-Les plug-ins du preset actuel sont listés avec un interrupteur pour activer ou désactiver chacun d’eux, et un bouton pour ouvrir ou fermer sa fenêtre. Les plug-ins contournés et coupés sont estompés, et ceux qui sont coupés l’indiquent. Un plug-in Meter affiche son niveau. Cliquez sur la flèche à côté pour afficher ses mesures, telles que sa fenêtre les présente.
+Les plug-ins du preset actuel sont listés avec un interrupteur pour activer ou désactiver chacun d’eux, et un bouton pour ouvrir ou fermer sa fenêtre. Les plug-ins contournés et coupés sont estompés, et ceux qui sont coupés l’indiquent. Un plug-in Meter affiche son niveau. Cliquez sur la flèche à côté pour afficher ses mesures, telles que sa fenêtre les présente. Un Tuner affiche la note qu’il entend et un point indiquant son écart. Cliquez sur la flèche à côté pour une aiguille et les cordes, et utilisez son interrupteur pour couper la sortie pendant que vous accordez.
 
 Cliquez avec le bouton droit sur un plug-in pour d’autres options : ouvrir ou fermer sa fenêtre, Keep Window on Top, Crop Window, puis Change Window Crop et Remove Window Crop une fois la fenêtre recadrée (voir [Fenêtres des plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Pour afficher à nouveau un plug-in masqué, cliquez avec le bouton droit sur son nœud dans l’éditeur et sélectionnez Show in Menu Bar Panel.
 
-Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, ainsi que les Meters, continuent de fonctionner. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.
+Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, continuent de fonctionner, de même que les Meters et les Tuners. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.
 
 ## Tempo
 

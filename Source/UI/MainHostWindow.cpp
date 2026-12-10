@@ -1221,6 +1221,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             { "Level",           { "Gain", "Compressor", "Clipper", "Meter" } },
             { "Stereo",          { "Pan", "Stereo Utility", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
+            { "Tuning",          { "Tuner" } },
             { "Effects",         { "BBD Modulation", "Phaser", "Reverb", "Saturation", "Tremolo" } },
             { "Record and Play", { "Audio Recorder", "Looper", "Player", "Metronome" } },
         };

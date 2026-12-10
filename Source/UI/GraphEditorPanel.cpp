@@ -249,6 +249,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Compressor")
         return "Compressor: Two classic compressor pedals, an optical levelling amplifier and a limiter";
 
+    if (name == "Tuner")
+        return "Tuner: A tuner for guitar, bass and other instruments, with a needle, a strobe and a pitch trace";
+
     if (name == "Saturation")
         return "Saturation: Tape, transformer and tube saturation";
 

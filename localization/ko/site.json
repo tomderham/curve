@@ -75,7 +75,7 @@
   "Found a bug or have an idea? <a href=\"https://github.com/tomderham/curve/issues\">Open an issue on GitHub</a>.": "버그를 발견했거나 아이디어가 있으신가요? <a href=\"https://github.com/tomderham/curve/issues\">GitHub에서 이슈를 등록</a>하십시오.",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> and built with <a href=\"https://juce.com\">JUCE</a>. Headphone profiles come from the <a href=\"https://autoeq.app\">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.": "Curve는 <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> 라이선스의 오픈 소스 소프트웨어이며 <a href=\"https://juce.com\">JUCE</a>로 만들어졌습니다. 헤드폰 프로필은 <a href=\"https://autoeq.app\">AutoEQ</a> 프로젝트에서 제공합니다. 표시된 플러그인은 각 소유자의 자산입니다. 이 사이트는 분석 도구나 쿠키를 사용하지 않습니다.",
   "Curve can follow the output you pick in macOS, with a preset of its own for each device.": "Curve는 macOS에서 선택한 출력을 따라가며, 기기마다 고유한 프리셋을 사용할 수 있습니다.",
-  "Loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "루프 녹음과 오버더빙, 반주 트랙 재생, 메트로놈, 페달로 악보 넘기기를 할 수 있습니다.",
+  "Tune up, loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "튜닝, 루프 녹음과 오버더빙, 반주 트랙 재생, 메트로놈, 페달로 악보 넘기기를 할 수 있습니다.",
   "Scenes": "장면",
   "Switch between variations of a preset without reloading its plug-ins.": "플러그인을 다시 불러오지 않고 프리셋의 변형 사이를 전환합니다.",
   "Follows your Mac's output": "Mac의 출력을 따라감",

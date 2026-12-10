@@ -4,7 +4,7 @@ Curve includes these plug-ins. To add a plug-in to a preset, right-click the edi
 
 Point at a control in one of their windows to see what it does, whether or not the editor is open.
 
-Make the window of the Meter, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
+Make the window of the Meter, Tuner, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
 The windows of Gain, Compressor, Clipper, Pan, Stereo Utility, Delay, Headphone Crossfeed and the effects (BBD Modulation, Phaser, Reverb, Saturation and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
 
@@ -73,6 +73,19 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 
 - **Delay:** whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.
 - **Invert Phase:** inverts the polarity of each channel. Multi-channel.
+
+## Tuning
+
+- **Tuner:** a tuner for guitar, bass and other instruments, from a pickup or a microphone. It names the note it hears, from A0 to C8, and shows how far off it is in cents, hundredths of a semitone. The reading turns green within 1 cent. It reads the string's fundamental, as other tuners do, and keeps the last note for 3 seconds after it stops. It measures while its window is open, or while the [menu bar panel](menu-bar-panel.md) shows it, and uses no CPU otherwise.
+  - The needle finds the note and shows roughly how far off it is. A mark briefly shows where the pluck started, since a string goes sharp as it's plucked and then settles. The ring around the needle is a strobe, for the last cent: it stands still when the string is in tune, and turns left when it's flat and right when it's sharp, faster the further off it is.
+  - The menu at the top left sets what to tune. **Chromatic**, the default, reads the nearest note. Pick an instrument and the Tuner reads the nearest of its strings instead, and shows them along the bottom. Instruments include guitar tunings, 7-string guitar, 4-, 5- and 6-string bass, ukulele, violin, viola, cello and mandolin. **Custom Strings...** takes your own tuning, for example `D2 A2 D3 G3 A3 D4`, with a cents offset if you like, such as `G3-2`. Click a string to measure against it alone, for a string that's too far off to be read as the right one. Click it again to go back.
+  - Each string is marked green or orange as you tune it. A mark goes after 2 minutes without that string being played, since it may have drifted by then. **Clear String Marks** in the **...** menu clears them all at once, to start again.
+  - The menu beside it sets the reference, the pitch of A4, from 415 to 466 Hz. **Learn from a Note** sets it from a note you play, for tuning to a piano or another instrument. Play any note and let it ring.
+  - **Check Intonation** in the **...** menu checks a guitar string's intonation. Pick an open string, then fret the same string at the 12th fret. It shows how far the fretted note is from an octave above the open string, and which way to move the saddle. After moving it, fret the string again to measure again, or pick another open string to check that one. **Start Over** clears the check, and **Done** goes back to the tuner.
+  - The **...** menu also has the other settings. **Temperament** offers Equal, the default, and historical temperaments such as Just, Quarter-Comma Meantone, Werckmeister III, Vallotti and Pythagorean. **Temperament's Key** sets the key they're centered on. **Capo or Tune Down** moves the strings by up to 12 semitones, for a capo or for tuning down. **Listen To** picks which input channel to read, when the Tuner has more than one. **Show Window When Muted** opens the window when the footswitch mutes, and closes it again when you unmute.
+  - The footswitch mutes the output while you tune, as a pedal tuner's does. Map it to a MIDI footswitch to tune between songs. Click **Tone** to hear the note you're tuning to, or the string you've picked, and tune by ear.
+  - Make the window small and it shows just the note and a bar, for a stage layout. The panel shows the note and a dot for how far off it is. Click the arrow beside it for a needle and the strings. Its switch is the footswitch.
+  - No latency: the audio passes through unchanged unless muted. Mono in and out by default. Add channels with Configure Audio I/O to read a stereo input, or remove the output to use it as a branch, like the Meter.
 
 ## Effects
 

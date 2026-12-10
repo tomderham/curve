@@ -75,7 +75,7 @@
   "Found a bug or have an idea? <a href=\"https://github.com/tomderham/curve/issues\">Open an issue on GitHub</a>.": "バグの発見やアイデアがありますか?<a href=\"https://github.com/tomderham/curve/issues\">GitHubでIssueを作成</a>してください。",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> and built with <a href=\"https://juce.com\">JUCE</a>. Headphone profiles come from the <a href=\"https://autoeq.app\">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.": "Curveは<a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a>のもとで公開されているオープンソースソフトウェアで、<a href=\"https://juce.com\">JUCE</a>で構築されています。ヘッドフォンのプロファイルは<a href=\"https://autoeq.app\">AutoEQ</a>プロジェクトのものです。掲載されているプラグインはそれぞれの所有者に帰属します。このサイトはアクセス解析もCookieも使用していません。",
   "Curve can follow the output you pick in macOS, with a preset of its own for each device.": "CurveはmacOSで選んだ出力に追従でき、デバイスごとに専用のプリセットを設定できます。",
-  "Loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "ループ録音とオーバーダブ、バッキングトラックの再生、メトロノーム、ペダルでの譜めくりができます。",
+  "Tune up, loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "チューニング、ループ録音とオーバーダブ、バッキングトラックの再生、メトロノーム、ペダルでの譜めくりができます。",
   "Scenes": "シーン",
   "Switch between variations of a preset without reloading its plug-ins.": "プラグインを再読み込みせずに、プリセットのバリエーションを切り替えられます。",
   "Follows your Mac's output": "Macの出力に追従",

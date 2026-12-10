@@ -825,6 +825,243 @@ static NSColor* levelColour (float db)
 @end
 
 //==============================================================================
+/** Where a tuner's cents go across a scale, from -1 at 50 cents flat to +1 at 50 sharp: spread
+    out near the middle, where tuning happens, as the Tuner's window has it. */
+static CGFloat tunerScale (double cents)
+{
+    constexpr double k = 6.0;
+    return (CGFloat) (std::asinh (std::clamp (cents, -50.0, 50.0) / k) / std::asinh (50.0 / k));
+}
+
+/** The colour a tuner reading shows in: green in tune, turning orange the further off it is,
+    and faded while it's held after the note's stopped. */
+static NSColor* tunerColour (const MenuBarPanelState::TunerReading& r)
+{
+    NSColor* colour = r.isInTune ? [NSColor systemGreenColor]
+                                 : [[NSColor labelColor] blendedColorWithFraction: (CGFloat) std::clamp ((std::abs (r.cents) - 1.0) / 9.0, 0.0, 1.0)
+                                                                          ofColor: [NSColor systemOrangeColor]];
+    if (colour == nil)
+        colour = [NSColor labelColor];
+
+    return r.isHeld ? [colour colorWithAlphaComponent: 0.45] : colour;
+}
+
+/** Follows a tuner's cents smoothly, jumping when the note changes. */
+struct TunerFollower
+{
+    double cents = 0.0;
+    juce::String note;
+    int octave = 0;
+
+    void follow (const MenuBarPanelState::TunerReading& r)
+    {
+        if (! r.isShown)
+            return;
+
+        if (r.note != note || r.octave != octave)
+        {
+            note = r.note;
+            octave = r.octave;
+            cents = r.cents;
+            return;
+        }
+
+        cents += (r.cents - cents) * 0.4;
+    }
+};
+
+//==============================================================================
+/** A Tuner plug-in's reading in its row: the note, and a dot on a short scale for how far off it is. */
+@interface CurvePanelTunerReadout : NSView
+{
+@public
+    MenuBarPanelState::TunerReading reading;
+    TunerFollower follower;
+}
+- (void) show: (const MenuBarPanelState::TunerReading&) newReading;
+@end
+
+static NSString* tunerFootswitchTip (bool muted)
+{
+    return muted ? @"Muted while tuning (click to go live)" : @"Live (click to mute while tuning)";
+}
+
+@implementation CurvePanelTunerReadout
+
+- (BOOL) isFlipped { return YES; }
+
+- (void) show: (const MenuBarPanelState::TunerReading&) newReading
+{
+    reading = newReading;
+    follower.follow (reading);
+    [self setNeedsDisplay: YES];
+}
+
+- (void) drawRect: (NSRect) dirty
+{
+    const NSRect bounds = [self bounds];
+    const CGFloat noteWidth = 30, midY = bounds.size.height / 2;
+    NSColor* colour = reading.isShown ? tunerColour (reading) : listGrey (0.4);
+
+    NSString* note = reading.isShown ? toNS (follower.note) : @"–";
+    NSDictionary* noteAttributes = @{ NSFontAttributeName: [NSFont systemFontOfSize: 12 weight: NSFontWeightSemibold],
+                                      NSForegroundColorAttributeName: colour };
+    const NSSize noteSize = [note sizeWithAttributes: noteAttributes];
+    [note drawAtPoint: NSMakePoint ((noteWidth - noteSize.width) / 2, midY - noteSize.height / 2) withAttributes: noteAttributes];
+
+    // The scale, with the middle marked
+    const CGFloat left = noteWidth + 4, right = bounds.size.width - 3, centre = (left + right) / 2;
+    [[[NSColor labelColor] colorWithAlphaComponent: 0.12] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (left, midY - 1.5, right - left, 3) xRadius: 1.5 yRadius: 1.5] fill];
+    [[[NSColor labelColor] colorWithAlphaComponent: 0.4] setFill];
+    NSRectFill (NSMakeRect (centre - 0.5, midY - 4, 1, 8));
+
+    if (! reading.isShown)
+        return;
+
+    const CGFloat x = centre + tunerScale (follower.cents) * (right - left) / 2;
+    [colour setFill];
+    [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect (x - 3.5, midY - 3.5, 7, 7)] fill];
+}
+
+- (BOOL) isAccessibilityElement { return YES; }
+- (NSAccessibilityRole) accessibilityRole { return NSAccessibilityStaticTextRole; }
+
+- (NSString*) accessibilityValue
+{
+    if (! reading.isShown)
+        return @"No note";
+
+    return [NSString stringWithFormat: @"%@%d, %+.1f cents", toNS (reading.note), reading.octave, reading.cents];
+}
+
+@end
+
+//==============================================================================
+/** A Tuner plug-in's reading, under its row when it's opened up: the note, a scale with a needle
+    and the cents, and with an instrument picked, its strings, each marked as it was last tuned. */
+@interface CurvePanelTunerDetail : NSView
+{
+@public
+    MenuBarPanelState::TunerReading reading;
+    TunerFollower follower;
+}
+- (void) show: (const MenuBarPanelState::TunerReading&) newReading;
++ (CGFloat) heightWithStrings: (bool) hasStrings;
+@end
+
+@implementation CurvePanelTunerDetail
+
++ (CGFloat) heightWithStrings: (bool) hasStrings { return hasStrings ? 66 : 46; }
+
+- (BOOL) isFlipped { return YES; }
+
+- (void) show: (const MenuBarPanelState::TunerReading&) newReading
+{
+    reading = newReading;
+    follower.follow (reading);
+    [self setNeedsDisplay: YES];
+}
+
+- (void) drawRect: (NSRect) dirty
+{
+    const NSRect bounds = [self bounds];
+    const bool shown = reading.isShown;
+    NSColor* colour = shown ? tunerColour (reading) : listGrey (0.35);
+
+    // The note, large, with its octave beside it
+    const CGFloat left = 22, noteBox = 46;
+    NSString* note = shown ? toNS (follower.note) : @"–";
+    NSDictionary* big = @{ NSFontAttributeName: [NSFont systemFontOfSize: 26 weight: NSFontWeightSemibold],
+                           NSForegroundColorAttributeName: colour };
+    const NSSize noteSize = [note sizeWithAttributes: big];
+    [note drawAtPoint: NSMakePoint (left, 3) withAttributes: big];
+
+    if (shown)
+        [[NSString stringWithFormat: @"%d", follower.octave] drawAtPoint: NSMakePoint (left + noteSize.width + 1, 21)
+                                                            withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightMedium],
+                                                                               NSForegroundColorAttributeName: colour }];
+
+    // The scale, marked at the middle and 10 and 50 cents either way, with the needle
+    const CGFloat scaleLeft = left + noteBox + 10, scaleRight = bounds.size.width - 14;
+    const CGFloat centre = (scaleLeft + scaleRight) / 2, half = (scaleRight - scaleLeft) / 2, scaleY = 14;
+
+    [[[NSColor labelColor] colorWithAlphaComponent: 0.1] setFill];
+    NSRectFill (NSMakeRect (scaleLeft, scaleY - 0.5, scaleRight - scaleLeft, 1));
+
+    for (const double c : { -50.0, -10.0, 0.0, 10.0, 50.0 })
+    {
+        const CGFloat x = centre + tunerScale (c) * half;
+        const CGFloat h = c == 0.0 ? 14 : 6;
+        [[[NSColor labelColor] colorWithAlphaComponent: c == 0.0 ? 0.45 : 0.2] setFill];
+        NSRectFill (NSMakeRect (x - 0.5, scaleY - h / 2, 1, h));
+    }
+
+    if (shown)
+    {
+        const CGFloat x = centre + tunerScale (follower.cents) * half;
+        [colour setFill];
+        [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (x - 1.5, scaleY - 9, 3, 18) xRadius: 1.5 yRadius: 1.5] fill];
+    }
+
+    // The cents under the middle, or what it's waiting for
+    NSDictionary* number = @{ NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightMedium],
+                              NSForegroundColorAttributeName: shown ? colour : listGrey (0.45) };
+    NSString* cents = shown ? [NSString stringWithFormat: @"%+.1f ¢", follower.cents] : @"Play a note";
+    [cents drawAtPoint: NSMakePoint (centre - [cents sizeWithAttributes: number].width / 2, 26) withAttributes: number];
+
+    // Each string, with a dot once it's been tuned: green if it ended in tune. The marks go after
+    // a couple of minutes, or from the Tuner's window
+    if (reading.strings.isEmpty())
+        return;
+
+    const CGFloat y = 46, gap = 12;
+    NSDictionary* plain = @{ NSFontAttributeName: [NSFont systemFontOfSize: 10.5 weight: NSFontWeightMedium] };
+    CGFloat total = 0;
+    for (const auto& s : reading.strings)
+        total += [toNS (s) sizeWithAttributes: plain].width + gap;
+    CGFloat x = std::max (left, (bounds.size.width - (total - gap)) / 2);
+
+    for (int i = 0; i < reading.strings.size(); ++i)
+    {
+        const double c = i < (int) reading.stringCents.size() ? reading.stringCents[(size_t) i] : std::nan ("");
+        const bool current = shown && reading.string == i;
+        NSColor* mark = std::abs (c) <= 1.0 ? [NSColor systemGreenColor] : [NSColor systemOrangeColor];
+
+        NSDictionary* attributes = @{ NSFontAttributeName: [NSFont systemFontOfSize: 10.5 weight: current ? NSFontWeightBold : NSFontWeightMedium],
+                                      NSForegroundColorAttributeName: current ? [NSColor labelColor] : listGrey (0.55) };
+        NSString* name = toNS (reading.strings[i]);
+        const CGFloat width = [name sizeWithAttributes: attributes].width;
+
+        if (x + width > bounds.size.width - 12)
+            break;
+
+        [name drawAtPoint: NSMakePoint (x, y - 7) withAttributes: attributes];
+
+        if (std::isfinite (c))
+        {
+            [mark setFill];
+            [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect (x + width / 2 - 2, y + 9, 4, 4)] fill];
+        }
+
+        x += width + gap;
+    }
+}
+
+- (BOOL) isAccessibilityElement { return YES; }
+- (NSAccessibilityRole) accessibilityRole { return NSAccessibilityStaticTextRole; }
+
+- (NSString*) accessibilityValue
+{
+    if (! reading.isShown)
+        return @"No note";
+
+    return [NSString stringWithFormat: @"%@%d, %+.1f cents", toNS (reading.note), reading.octave, reading.cents];
+}
+
+@end
+
+//==============================================================================
 /** An output switch: an icon and a name in a pill, filled with its own colour while it's on. */
 @interface CurvePanelToggle : NSView
 {
@@ -1408,7 +1645,9 @@ private:
     // Meter plug-ins' levels: a bar in the row, and the rest under it if it's opened up
     struct PluginMeter { juce::uint32 id; CurvePanelMeter* bar; CurvePanelMeterDetail* detail; };
     std::vector<PluginMeter> pluginMeters;
-    std::set<juce::uint32> expandedMeters; // Opened up, until Curve quits
+    std::set<juce::uint32> expandedMeters; // Opened up, until Curve quits: meters and tuners
+    struct PluginTuner { juce::uint32 id; CurvePanelTunerReadout* readout; CurvePanelTunerDetail* detail; NSButton* footswitch; };
+    std::vector<PluginTuner> pluginTuners;
 
     juce::Array<juce::File> presetFiles; // In the order of their keys
 
@@ -1512,6 +1751,27 @@ private:
 
             if (m.detail != nil)
                 [m.detail show: reading];
+        }
+
+        for (auto& t : pluginTuners)
+        {
+            const auto reading = source.readTuner (t.id);
+            if (t.readout != nil)
+                [t.readout show: reading];
+
+            if (t.detail != nil)
+                [t.detail show: reading];
+
+            // Its footswitch, which its window or MIDI may press meanwhile
+            if (reading.isValid && t.footswitch != nil)
+            {
+                const auto state = reading.isMuted ? NSControlStateValueOff : NSControlStateValueOn;
+                if ([t.footswitch state] != state)
+                {
+                    [t.footswitch setState: state];
+                    [t.footswitch setToolTip: tunerFootswitchTip (reading.isMuted)];
+                }
+            }
         }
 
         // The volume can change from the volume keys while the panel is open, and the tempo and
@@ -1633,6 +1893,7 @@ private:
         playButton = nil;
         signatureButton = nil;
         pluginMeters.clear();
+        pluginTuners.clear();
         volumeLabel = nil;
         muteButton = nil;
 
@@ -1711,9 +1972,9 @@ private:
             [root addSubview: frost positioned: NSWindowBelow relativeTo: nil];
         }
 
-        // Meter plug-ins measure for the panel only while it shows them, without the output meter,
+        // Meter and Tuner plug-ins measure for the panel only while it shows them, without the output meter,
         // which may not be shown
-        source.setPluginMetering (! pluginMeters.empty());
+        source.setPluginMetering (! pluginMeters.empty() || ! pluginTuners.empty());
 
         [root layoutSubtreeIfNeeded];
 
@@ -1990,11 +2251,12 @@ private:
 
         const CGFloat pitch = pluginRowHeight + pluginRowGap;
         const CGFloat maxHeight = getListHeightLimit (0.3, 5, pitch) + pitch / 2 - pluginRowGap + 2 * cardPadding;
-        CGFloat detailsHeight = 0; // Meter plug-ins opened up
+        CGFloat detailsHeight = 0; // Meter and Tuner plug-ins opened up
 
         for (const auto& p : state.plugins)
-            if (p.isMeter && expandedMeters.count (p.id) > 0)
-                detailsHeight += [CurvePanelMeterDetail heightFor: (MenuBarPanelState::MeterReading::Mode) p.meterMode];
+            if (expandedMeters.count (p.id) > 0)
+                detailsHeight += p.isMeter ? [CurvePanelMeterDetail heightFor: (MenuBarPanelState::MeterReading::Mode) p.meterMode]
+                               : p.isTuner ? [CurvePanelTunerDetail heightWithStrings: p.tunerHasStrings] : 0;
 
         const CGFloat contentHeight = (CGFloat) state.plugins.size() * pitch - pluginRowGap + 2 * cardPadding + detailsHeight;
 
@@ -2062,6 +2324,51 @@ private:
                 pluginMeters.push_back ({ nodeID, level, detail });
             }
 
+            // A Tuner's note, likewise, and opened up, a needle and the strings
+            if (plugin.isTuner)
+            {
+                const bool expanded = expandedMeters.count (nodeID) > 0;
+                CurvePanelTunerReadout* readout = nil;
+
+                if (! expanded)
+                {
+                    readout = [[[CurvePanelTunerReadout alloc] initWithFrame: NSMakeRect (0, 0, 86, 16)] autorelease];
+                    [[[readout widthAnchor] constraintEqualToConstant: 86] setActive: YES];
+                    [[[readout heightAnchor] constraintEqualToConstant: 16] setActive: YES];
+                    [readout setToolTip: @"The note this Tuner hears, and how far off it is"];
+                    [readout setAccessibilityLabel: toNS (plugin.label)];
+                    [views addObject: readout];
+                }
+
+                NSButton* disclose = makeSymbolButton (expanded ? @"chevron.down" : @"chevron.right",
+                                                       expanded ? @"Hide the tuner" : @"Show the tuner",
+                                                       [this, nodeID, expanded] (id)
+                                                       {
+                                                           if (expanded)
+                                                               expandedMeters.erase (nodeID);
+                                                           else
+                                                               expandedMeters.insert (nodeID);
+
+                                                           callAsyncWhileAlive ([this] { if (isOpen()) rebuild(); });
+                                                       });
+                [views addObject: disclose];
+                meterBar = readout;
+                meterDisclose = disclose;
+
+                CurvePanelTunerDetail* detail = nil;
+
+                if (expanded)
+                {
+                    const CGFloat height = [CurvePanelTunerDetail heightWithStrings: plugin.tunerHasStrings];
+                    detail = [[[CurvePanelTunerDetail alloc] initWithFrame: NSMakeRect (0, 0, 100, height)] autorelease];
+                    [[[detail heightAnchor] constraintEqualToConstant: height] setActive: YES];
+                    [detail setToolTip: @"The Tuner's reading (pick the instrument and reference in its window)"];
+                    [detail setAccessibilityLabel: toNS (plugin.label)];
+                }
+
+                pluginTuners.push_back ({ nodeID, readout, detail, nil });
+            }
+
             if (plugin.hasEditor)
             {
                 NSButton* edit = makeSymbolButton (@"macwindow",
@@ -2095,6 +2402,25 @@ private:
                 [power setToolTip: active ? @"On (click to bypass)" : plugin.isMuted ? @"Muted (click to unmute)" : @"Bypassed (click to turn on)"];
                 [power setAccessibilityLabel: toNS (plugin.label)];
                 [views addObject: power];
+            }
+            else if (plugin.isTuner)
+            {
+                // Its footswitch: live, passing the sound on, or muted while tuning
+                auto* toggle = makeAction ([this, nodeID] (id sender)
+                {
+                    const bool muted = [(NSButton*) sender state] != NSControlStateValueOn;
+                    source.setTunerMuted (nodeID, muted);
+                    [(NSButton*) sender setToolTip: tunerFootswitchTip (muted)];
+                });
+
+                NSButton* footswitch = [[[CurvePanelSwitch alloc] init] autorelease];
+                [footswitch setState: plugin.isTunerMuted ? NSControlStateValueOff : NSControlStateValueOn];
+                [footswitch setTarget: toggle];
+                [footswitch setAction: @selector (perform:)];
+                [footswitch setToolTip: tunerFootswitchTip (plugin.isTunerMuted)];
+                [footswitch setAccessibilityLabel: toNS (plugin.label)];
+                [views addObject: footswitch];
+                pluginTuners.back().footswitch = footswitch;
             }
             else if (plugin.canTurnOff)
             {
@@ -2164,6 +2490,10 @@ private:
                     add (plugin.isBypassed ? @"Turn On" : @"Bypass", true, [this, nodeID, b = plugin.isBypassed] { source.setBypassed (nodeID, ! b); });
                     add (plugin.isMuted ? @"Unmute" : @"Mute", true, [this, nodeID, m = plugin.isMuted] { source.setMuted (nodeID, ! m); });
                 }
+                else if (plugin.isTuner)
+                {
+                    add (plugin.isTunerMuted ? @"Unmute Output" : @"Mute Output", true, [this, nodeID, m = plugin.isTunerMuted] { source.setTunerMuted (nodeID, ! m); });
+                }
                 else if (plugin.canTurnOff)
                 {
                     add (plugin.isMuted ? @"Turn On" : @"Turn Off", true, [this, nodeID, m = plugin.isMuted] { source.setMuted (nodeID, ! m); });
@@ -2179,6 +2509,9 @@ private:
             // Opened up, its measurements under it
             if (! pluginMeters.empty() && pluginMeters.back().id == nodeID && pluginMeters.back().detail != nil)
                 [rows addObject: pluginMeters.back().detail];
+
+            if (! pluginTuners.empty() && pluginTuners.back().id == nodeID && pluginTuners.back().detail != nil)
+                [rows addObject: pluginTuners.back().detail];
         }
 
         // In a scroll view even when it fits, so it can be made shorter if the panel's too tall for the screen

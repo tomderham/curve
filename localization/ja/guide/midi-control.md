@@ -93,6 +93,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Gain | ゲインとミュート |
 | Pan | パン |
 | Clipper | Ceiling |
+| Tuner | ミュート、基準音、Tone |
 | Stereo Utility | モードと幅 |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |

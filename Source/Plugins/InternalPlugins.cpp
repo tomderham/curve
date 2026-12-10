@@ -72,6 +72,7 @@
 #include "ReverbNode.h"
 #include "SaturationNode.h"
 #include "TremoloNode.h"
+#include "TunerNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
 #include "../AudioConstants.h"
@@ -263,6 +264,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         TremoloNode().fillInPluginDescription (trml);
         result.push_back (trml);
 
+        PluginDescription tunr;
+        TunerNode().fillInPluginDescription (tunr);
+        result.push_back (tunr);
+
         PluginDescription metr;
         metr.name = "Meter";
         metr.descriptiveName = "Meter";
@@ -370,6 +375,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ReverbNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
+        [] { return std::make_unique<TunerNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },
         [] { return std::make_unique<LooperNode>(); },

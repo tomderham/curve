@@ -93,6 +93,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Gain | Gain et coupure du son |
 | Pan | Pan |
 | Clipper | Plafond (Ceiling) |
+| Tuner | Coupure du son, référence et Tone |
 | Stereo Utility | Mode et largeur |
 | Headphone Crossfeed | Quantité |
 | Audio Recorder | Démarrage et arrêt de l’enregistrement, et Auto (démarrage au son) |

@@ -93,6 +93,7 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Gain | Gain und Stummschaltung |
 | Pan | Pan |
 | Clipper | Ceiling |
+| Tuner | Stummschaltung, Kammerton und Tone |
 | Stereo Utility | Modus und Breite |
 | Headphone Crossfeed | Stärke |
 | Audio Recorder | Aufnahme starten und stoppen sowie Auto (Start bei Ton) |

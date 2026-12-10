@@ -107,7 +107,7 @@ public:
     // window requested for them opens that instead.
     static bool isConfiguredByAudioSettings (AudioProcessor&);
 
-    // Not the graph's I/O nodes, or meters, which don't change the audio
+    // Not the graph's I/O nodes, meters or tuners, which don't change the audio (a tuner mutes with its own footswitch)
     static bool canBeBypassed (AudioProcessor&);
 
     /** Curve's tools: plug-ins with no audio, only a window, e.g. the Score Viewer, Music Remote and

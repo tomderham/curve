@@ -24,11 +24,11 @@ Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein.
 
 ## Plug-ins
 
-Die Plug-ins des aktuellen Presets sind mit einem Schalter zum Ein- und Ausschalten und einer Taste zum Öffnen oder Schließen ihres Fensters aufgelistet. Umgangene und stummgeschaltete Plug-ins sind abgedunkelt, und stummgeschaltete sind als solche gekennzeichnet. Ein Meter-Plug-in zeigt seinen Pegel. Klicke auf den Pfeil daneben, um seine Messwerte so anzuzeigen, wie sein Fenster sie zeigt.
+Die Plug-ins des aktuellen Presets sind mit einem Schalter zum Ein- und Ausschalten und einer Taste zum Öffnen oder Schließen ihres Fensters aufgelistet. Umgangene und stummgeschaltete Plug-ins sind abgedunkelt, und stummgeschaltete sind als solche gekennzeichnet. Ein Meter-Plug-in zeigt seinen Pegel. Klicke auf den Pfeil daneben, um seine Messwerte so anzuzeigen, wie sein Fenster sie zeigt. Ein Tuner zeigt den Ton, den er hört, und einen Punkt dafür, wie weit er danebenliegt. Klicke auf den Pfeil daneben für eine Nadel und die Saiten, und schalte mit seinem Schalter den Ausgang beim Stimmen stumm.
 
 Klicke mit der rechten Maustaste auf ein Plug-in für weitere Optionen: sein Fenster öffnen oder schließen, Keep Window on Top, Crop Window und, sobald es zugeschnitten ist, Change Window Crop und Remove Window Crop (siehe [Plug-in-Fenster](editor.md)), Bypass, Mute oder Hide from Menu Bar Panel. Um ein ausgeblendetes Plug-in wieder anzuzeigen, klicke im Editor mit der rechten Maustaste auf seinen Node und wähle Show in Menu Bar Panel.
 
-Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und so mit und ohne sie zu vergleichen. Audioquellen wie Instrumente, der Player und der Looper sowie Meter laufen weiter. Klicke auf Turn Effects On, um sie wieder einzuschalten. Das Preset wird dadurch nicht verändert.
+Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und so mit und ohne sie zu vergleichen. Audioquellen wie Instrumente, der Player und der Looper laufen weiter, ebenso Meter und Tuner. Klicke auf Turn Effects On, um sie wieder einzuschalten. Das Preset wird dadurch nicht verändert.
 
 ## Tempo
 

@@ -4,7 +4,7 @@ O Curve inclui estes plug-ins. Para adicionar um plug-in a um preset, clique com
 
 Aponte para um controle em uma das janelas deles para ver o que ele faz, com o editor aberto ou não.
 
-Diminua a janela do Meter, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
+Diminua a janela do Meter, Tuner, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
 
 
 As janelas de Gain, Compressor, Clipper, Pan, Stereo Utility, Delay, Headphone Crossfeed e dos efeitos (BBD Modulation, Phaser, Reverb, Saturation e Tremolo) podem ter qualquer tamanho, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco.
@@ -73,6 +73,19 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 
 - **Delay:** atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegundos ou centímetros, para alinhar alto-falantes ou sincronizar áudio com vídeo. Alterá-lo durante a reprodução pode causar um clique breve. Multicanal.
 - **Invert Phase:** inverte a polaridade de cada canal. Multicanal.
+
+## Afinação (Tuning)
+
+- **Tuner:** um afinador para guitarra, baixo e outros instrumentos, a partir de um captador ou de um microfone. Ele mostra o nome da nota que ouve, de A0 a C8, e quanto ela está desafinada em cents, centésimos de semitom. A leitura fica verde dentro de 1 cent. Ele lê a fundamental da corda, como outros afinadores, e mantém a última nota por 3 segundos depois que ela para. Ele mede enquanto sua janela está aberta ou enquanto o [painel da barra de menus](menu-bar-panel.md) o mostra, e não usa CPU fora disso.
+  - O ponteiro encontra a nota e mostra mais ou menos quanto ela está desafinada. Uma marca fica por um instante onde o ataque começou, já que a corda soa mais aguda ao ser tocada e depois se acomoda. O anel em volta do ponteiro é um estroboscópio, para o último cent: fica parado quando a corda está afinada, e gira para a esquerda quando está baixa e para a direita quando está alta, mais rápido quanto mais desafinada.
+  - O menu no canto superior esquerdo escolhe o que afinar. **Chromatic**, o padrão, lê a nota mais próxima. Escolha um instrumento e o Tuner lê a mais próxima das cordas dele, mostrando-as na parte de baixo. Os instrumentos incluem afinações de guitarra, guitarra de 7 cordas, baixo de 4, 5 e 6 cordas, ukulele, violino, viola, violoncelo e bandolim. **Custom Strings...** aceita sua própria afinação, por exemplo `D2 A2 D3 G3 A3 D4`, com um desvio em cents se quiser, como `G3-2`. Clique em uma corda para medir só contra ela, quando estiver tão desafinada que não é reconhecida como a certa. Clique de novo para voltar.
+  - Cada corda é marcada em verde ou laranja conforme você afina. Uma marca some depois de 2 minutos sem tocar aquela corda, já que até lá ela pode ter desafinado. **Clear String Marks** no menu **...** apaga todas de uma vez, para recomeçar.
+  - O menu ao lado define a referência, a altura de A4, de 415 a 466 Hz. **Learn from a Note** a define a partir de uma nota que você toca, para afinar com um piano ou outro instrumento. Toque qualquer nota e deixe soar.
+  - **Check Intonation** no menu **...** verifica a oitavação de uma corda de guitarra. Toque uma corda solta e depois pressione a mesma corda na 12ª casa. Ele mostra quanto a nota pressionada se afasta de uma oitava acima da corda solta, e para que lado mover o rastilho. Depois de movê-lo, pressione a corda de novo para medir outra vez, ou toque outra corda solta para verificar essa. **Start Over** limpa a verificação, e **Done** volta ao afinador.
+  - O menu **...** também tem os demais ajustes. **Temperament** oferece Equal, o padrão, e temperamentos históricos como Just, Quarter-Comma Meantone, Werckmeister III, Vallotti e Pythagorean. **Temperament's Key** define o tom em que eles se centram. **Capo or Tune Down** desloca as cordas em até 12 semitons, para um capotraste ou para afinar mais grave. **Listen To** escolhe qual canal de entrada ler, quando o Tuner tem mais de um. **Show Window When Muted** abre a janela quando o footswitch silencia e a fecha de novo quando você tira o silêncio.
+  - O footswitch silencia a saída enquanto você afina, como o de um pedal afinador. Mapeie-o para um footswitch MIDI para afinar entre as músicas. Clique em **Tone** para ouvir a nota em que você está afinando, ou a corda escolhida, e afinar de ouvido.
+  - Diminua a janela e ela mostra só a nota e uma barra, para um layout de palco. O painel mostra a nota e um ponto indicando quanto ela está desafinada. Clique na seta ao lado para ver um ponteiro e as cordas. O interruptor dele é o footswitch.
+  - Sem latência: o áudio passa sem alteração, exceto quando silenciado. Mono na entrada e na saída por padrão. Adicione canais com Configure Audio I/O para ler uma entrada estéreo, ou remova a saída para usá-lo como derivação, como o Meter.
 
 ## Efeitos (Effects)
 

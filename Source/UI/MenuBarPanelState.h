@@ -42,6 +42,9 @@ namespace MenuBarPanelState
         bool isWindowCropped = false, isEditingWindowCrop = false;
         bool isMeter = false; // One of Curve's Meter plug-ins, whose level the panel can show
         int meterMode = 0;    // What its window shows (see MeterReading::Mode)
+        bool isTuner = false;      // One of Curve's Tuner plug-ins, whose reading the panel can show
+        bool isTunerMuted = false; // Its footswitch, which mutes what it passes on while tuning
+        bool tunerHasStrings = false; // An instrument picked, whose strings it shows
         juce::String toolName; // For one of Curve's tools, which it is, whatever it's been renamed
     };
 
@@ -99,6 +102,23 @@ namespace MenuBarPanelState
         bool isValid = false;
     };
 
+    /** What a Tuner plug-in reads: the note, and how far off it is. */
+    struct TunerReading
+    {
+        bool isValid = false;
+        bool isShown = false;       // A note to show, live or held after it's stopped
+        bool isHeld = false;        // The last note, held for a while after it's stopped
+        bool isSettling = false;    // Just plucked: roughly, until the reading settles
+        bool isInTune = false;
+        bool isMuted = false;       // Its footswitch, which may be changed from its window meanwhile
+        juce::String note;          // e.g. "E", "F♯"
+        int octave = 0;
+        double cents = 0.0, hz = 0.0;
+        int string = -1;            // Which string it's read as, with an instrument picked
+        juce::StringArray strings;  // The strings' notes, low to high, e.g. "E2"
+        std::vector<double> stringCents; // Each string's last steady reading, NaN until it has one
+    };
+
     class Source
     {
     public:
@@ -132,13 +152,17 @@ namespace MenuBarPanelState
         /** The output's peak levels since the last read, 0 to 1, while metering is on. */
         virtual void setMetering (bool) = 0;
 
-        /** Whether the Meter plug-ins in the plug-in list measure for the panel, apart from the
-            output meter, which may not be shown. */
+        /** Whether the Meter and Tuner plug-ins in the plug-in list measure for the panel, apart
+            from the output meter, which may not be shown. */
         virtual void setPluginMetering (bool) = 0;
         virtual void readOutputPeaks (float& left, float& right) = 0;
 
         /** A Meter plug-in's measurements, while metering is on. Each call takes the peaks since the last. */
         virtual MeterReading readMeter (juce::uint32 nodeID) = 0;
+
+        /** A Tuner plug-in's reading, while metering is on, and its footswitch. */
+        virtual TunerReading readTuner (juce::uint32 nodeID) = 0;
+        virtual void setTunerMuted (juce::uint32 nodeID, bool) = 0;
 
         virtual void setTempo (double bpm) = 0;
         virtual void tapTempo() = 0;

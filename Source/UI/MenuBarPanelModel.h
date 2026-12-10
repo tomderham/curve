@@ -25,6 +25,7 @@
 #include "IdleReleaseController.h"
 #include "SessionRecovery.h"
 #include "../Plugins/MeterNode.h"
+#include "../Plugins/TunerNode.h"
 
 //==============================================================================
 /**
@@ -235,11 +236,7 @@ public:
         if (meter == nullptr)
             return reading;
 
-        if (std::none_of (measured.begin(), measured.end(), [&node] (const auto& n) { return n.get() == node; }))
-        {
-            meter->addMeasurer();
-            measured.push_back (node);
-        }
+        startMeasuring (node);
 
         using Mode = MenuBarPanelState::MeterReading::Mode;
         auto& dsp = meter->getDsp();
@@ -303,6 +300,60 @@ public:
     {
         if (auto* graph = getGraph())
             graph->setNodeMuted (NodeID (id), shouldMute);
+    }
+
+    // A Tuner, likewise, listens only while something shows it
+    MenuBarPanelState::TunerReading readTuner (juce::uint32 id) override
+    {
+        MenuBarPanelState::TunerReading reading;
+
+        if (! metering)
+            return reading;
+
+        auto* graph = getGraph();
+        pruneMeasured (graph);
+
+        auto node = graph != nullptr ? graph->graph.getNodeForId (NodeID { id }) : nullptr;
+        auto* tuner = node != nullptr ? dynamic_cast<TunerNode*> (node->getProcessor()) : nullptr;
+
+        if (tuner == nullptr)
+            return reading;
+
+        startMeasuring (node);
+        tuner->getSnapshot (tunerSnapshot);
+
+        const auto& r = tunerSnapshot.reading;
+        const auto sharp = juce::String (juce::CharPointer_UTF8 ("\xe2\x99\xaf"));
+
+        reading.isValid = true;
+        reading.isShown = r.isShown() && r.note >= 0;
+        reading.isHeld = r.state == TunerDsp::Reading::State::held;
+        reading.isSettling = r.state == TunerDsp::Reading::State::settling;
+        reading.isInTune = r.isInTune();
+        reading.isMuted = tuner->getMuteParameter().isOn();
+        reading.cents = r.cents;
+        reading.hz = r.hz;
+        reading.string = r.string;
+
+        if (reading.isShown)
+        {
+            reading.note = juce::String (TunerDsp::noteName (r.note)).replace ("#", sharp);
+            reading.octave = TunerDsp::noteOctave (r.note);
+        }
+
+        for (const auto midi : tunerSnapshot.stringNotes)
+            reading.strings.add (juce::String (TunerDsp::noteName (midi)).replace ("#", sharp) + juce::String (TunerDsp::noteOctave (midi)));
+
+        reading.stringCents = tunerSnapshot.stringCents;
+        return reading;
+    }
+
+    void setTunerMuted (juce::uint32 id, bool shouldMute) override
+    {
+        if (auto* graph = getGraph())
+            if (auto node = graph->graph.getNodeForId (NodeID (id)))
+                if (auto* tuner = dynamic_cast<TunerNode*> (node->getProcessor()))
+                    tuner->getMuteParameter().set (shouldMute);
     }
 
     void toggleEditor (juce::uint32 id) override
@@ -375,11 +426,31 @@ public:
             if (graph != nullptr && graph->graph.getNodeForId (node->nodeID) == node.get())
                 return false;
 
-            if (auto* meter = dynamic_cast<MeterNode*> (node->getProcessor()))
-                meter->removeMeasurer();
-
+            stopMeasuring (*node);
             return true;
         }), measured.end());
+    }
+
+    // Meters and tuners measure only while something shows them
+    void startMeasuring (const juce::AudioProcessorGraph::Node::Ptr& node)
+    {
+        if (std::any_of (measured.begin(), measured.end(), [&node] (const auto& n) { return n == node; }))
+            return;
+
+        if (auto* meter = dynamic_cast<MeterNode*> (node->getProcessor()))
+            meter->addMeasurer();
+        else if (auto* tuner = dynamic_cast<TunerNode*> (node->getProcessor()))
+            tuner->addMeasurer();
+
+        measured.push_back (node);
+    }
+
+    static void stopMeasuring (juce::AudioProcessorGraph::Node& node)
+    {
+        if (auto* meter = dynamic_cast<MeterNode*> (node.getProcessor()))
+            meter->removeMeasurer();
+        else if (auto* tuner = dynamic_cast<TunerNode*> (node.getProcessor()))
+            tuner->removeMeasurer();
     }
 
     void setPluginMetering (bool shouldMeter) override
@@ -389,8 +460,7 @@ public:
         if (! shouldMeter)
         {
             for (auto& node : measured)
-                if (auto* meter = dynamic_cast<MeterNode*> (node->getProcessor()))
-                    meter->removeMeasurer();
+                stopMeasuring (*node);
 
             measured.clear();
         }
@@ -435,6 +505,7 @@ private:
     // the graph meanwhile can still be told to stop
     bool metering = false;
     std::vector<juce::AudioProcessorGraph::Node::Ptr> measured;
+    TunerNode::Snapshot tunerSnapshot; // Kept, so reading a tuner doesn't allocate each time
 
     PluginGraph* getGraph() const
     {
@@ -518,6 +589,12 @@ private:
             {
                 plugin.isMeter = true;
                 plugin.meterMode = (int) meter->getMode();
+            }
+            else if (auto* tuner = dynamic_cast<TunerNode*> (processor))
+            {
+                plugin.isTuner = true;
+                plugin.isTunerMuted = tuner->getMuteParameter().isOn();
+                plugin.tunerHasStrings = tuner->getInstrument() != TunerNode::chromatic;
             }
 
             // The graph's I/O and the loopback nodes are set up in Audio Settings, not here

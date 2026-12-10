@@ -93,6 +93,7 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Gain | Gain e mute |
 | Pan | Pan |
 | Clipper | Ceiling |
+| Tuner | Mute, referência e Tone |
 | Stereo Utility | Mode e width |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Início e parada da gravação, e Auto (iniciar com som) |

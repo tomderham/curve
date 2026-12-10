@@ -24,11 +24,11 @@
 
 ## 插件 (Plug-ins)
 
-当前预设的插件会列在这里，每个插件都有一个用于打开或关闭它的开关，以及一个用于打开或关闭其窗口的按钮。被旁通和被静音的插件显示为暗色，被静音的插件还会注明。Meter 插件会显示其电平。点按旁边的箭头可显示其读数，与其窗口中显示的一致。
+当前预设的插件会列在这里，每个插件都有一个用于打开或关闭它的开关，以及一个用于打开或关闭其窗口的按钮。被旁通和被静音的插件显示为暗色，被静音的插件还会注明。Meter 插件会显示其电平。点按旁边的箭头可显示其读数，与其窗口中显示的一致。Tuner 会显示听到的音名和一个表示偏差的圆点。点按旁边的箭头可显示指针和各弦，用它的开关可在调音时将输出静音。
 
 右键点按插件可获得更多选项：打开或关闭其窗口、Keep Window on Top、Crop Window，裁剪后还有 Change Window Crop 和 Remove Window Crop（请参阅[插件窗口](editor.md)），以及 Bypass、Mute 或 Hide from Menu Bar Panel。要再次显示隐藏的插件，请在编辑器中右键点按其节点，然后选择 Show in Menu Bar Panel。
 
-点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
+点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter 和 Tuner 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
 
 ## 速度 (Tempo)
 

@@ -24,11 +24,11 @@ Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Si el
 
 ## Plug-ins
 
-Los plug-ins del preset actual aparecen con un interruptor para activar o desactivar cada uno y un botón para abrir o cerrar su ventana. Los plug-ins omitidos y silenciados aparecen atenuados, y los silenciados lo indican. Un plug-in Meter muestra su nivel. Haz clic en la flecha que tiene al lado para ver sus lecturas, tal como las muestra su ventana.
+Los plug-ins del preset actual aparecen con un interruptor para activar o desactivar cada uno y un botón para abrir o cerrar su ventana. Los plug-ins omitidos y silenciados aparecen atenuados, y los silenciados lo indican. Un plug-in Meter muestra su nivel. Haz clic en la flecha que tiene al lado para ver sus lecturas, tal como las muestra su ventana. Un Tuner muestra la nota que oye y un punto que indica cuánto se desvía. Haz clic en la flecha que tiene al lado para ver una aguja y las cuerdas, y usa su interruptor para silenciar la salida mientras afinas.
 
 Haz clic con el botón derecho en un plug-in para ver más opciones: abrir o cerrar su ventana, Keep Window on Top, Crop Window, y Change Window Crop y Remove Window Crop una vez recortada (consulta [Ventanas de plug-ins](editor.md)), Bypass, Mute o Hide from Menu Bar Panel. Para volver a mostrar un plug-in oculto, haz clic con el botón derecho en su nodo en el editor y selecciona Show in Menu Bar Panel.
 
-Haz clic en Bypass Effects para omitir todos los efectos del preset a la vez y comparar con y sin ellos. Las fuentes de audio, como los instrumentos, Player y Looper, y los Meter siguen funcionando. Haz clic en Turn Effects On para volver a activarlos. Esto no modifica el preset.
+Haz clic en Bypass Effects para omitir todos los efectos del preset a la vez y comparar con y sin ellos. Las fuentes de audio, como los instrumentos, Player y Looper, siguen funcionando, igual que los Meter y los Tuner. Haz clic en Turn Effects On para volver a activarlos. Esto no modifica el preset.
 
 ## Tempo
 

@@ -37,6 +37,7 @@
 #include "PluginGraph.h"
 #include "InternalPlugins.h"
 #include "MeterNode.h"
+#include "TunerNode.h"
 #include "LooperNode.h"
 #include "PlayerNode.h"
 #include "OutputInterfaceLoopbackNode.h"
@@ -80,6 +81,34 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
 {
     newDocument();
     graph.addListener (this);
+
+    // A Tuner set to show its window when muted, e.g. from a footswitch: brought forward, and put
+    // away again after if it wasn't open before
+    TunerNode::onShowRequested = [weakSelf = WeakReference<PluginGraph> (this)] (TunerNode& tuner, bool show)
+    {
+        auto* self = weakSelf.get();
+        if (self == nullptr)
+            return;
+
+        for (auto* node : self->graph.getNodes())
+        {
+            if (node->getProcessor() != &tuner)
+                continue;
+
+            if (show)
+            {
+                const bool wasOpen = self->isWindowShowing (*node, PluginWindow::Type::normal);
+                node->properties.set ("tunerOpenedForMute", ! wasOpen);
+                if (auto* w = self->getOrCreateWindowFor (node, PluginWindow::Type::normal))
+                    w->toFront (false);
+            }
+            else if (node->properties["tunerOpenedForMute"])
+            {
+                node->properties.remove ("tunerOpenedForMute");
+                self->closeWindowFor (*node, PluginWindow::Type::normal);
+            }
+        }
+    };
 
     // A locked layout's backdrop shows on the Space its windows are on, once that Space is shown
     backdrop.onActiveSpaceChanged = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -392,6 +421,7 @@ bool PluginGraph::canBeBypassed (AudioProcessor& processor)
     // Nor a node with no audio or MIDI, e.g. the Score Viewer, which has nothing to pass through
     return dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
         && dynamic_cast<MeterNode*> (&processor) == nullptr
+        && dynamic_cast<TunerNode*> (&processor) == nullptr
         && (processor.getTotalNumInputChannels() > 0 || processor.getTotalNumOutputChannels() > 0
             || processor.acceptsMidi() || processor.producesMidi());
 }

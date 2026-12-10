@@ -1,0 +1,184 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "TunerDsp.h"
+
+#include <mutex>
+
+//==============================================================================
+/**
+    An internal AudioProcessor that tunes: it names the note it hears and how far off it is, for
+    guitar, bass, and other instruments through a microphone. Mono in, mono out by default; the
+    audio passes through unchanged, or muted, as a pedal tuner's footswitch does, and it can play
+    a reference tone.
+
+    It measures only while something shows it, its window or the menu bar panel (see
+    addMeasurer()). Then the audio thread copies the input into a FIFO, and a thread of its own
+    runs the pitch detection (TunerDsp) and publishes what it reads. Otherwise the audio thread
+    copies nothing and that thread sleeps, so it costs nothing but its mute and tone. No latency.
+*/
+class TunerNode : public juce::AudioPluginInstance,
+                  private juce::Thread,
+                  private juce::AudioProcessorParameter::Listener,
+                  private juce::AsyncUpdater
+{
+public:
+    TunerNode();
+    ~TunerNode() override;
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Tuner"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    InternalParameter& getMuteParameter() noexcept      { return *muteParam; }
+    InternalParameter& getReferenceParameter() noexcept { return *referenceParam; }
+    InternalParameter& getToneParameter() noexcept      { return *toneParam; }
+
+    /** It measures while anything shows it: its window, or the menu bar panel. Message thread. */
+    void addMeasurer();
+    void removeMeasurer();
+
+    /** What it reads, copied out for the window and the panel. Message thread. */
+    struct Snapshot
+    {
+        TunerDsp::Reading reading;
+        std::vector<int> stringNotes;      // Each string's note, with an instrument picked
+        std::vector<double> stringCents;   // Each string's last steady reading, NaN until it has one or it's gone stale
+        int pinnedString = -1;
+        bool measuring = false;
+    };
+    void getSnapshot (Snapshot&) const;
+
+    /** How long a string's mark lasts after it was last read: by then it may have drifted. */
+    static constexpr double stringMarkSeconds = 120.0;
+
+    /** Forgets how each string was last tuned, so the marks start afresh. */
+    void clearStringMarks();
+
+    /** Reads the nearest note whatever the instrument, e.g. for an intonation check, where the
+        fretted note isn't one of the open strings. Keeps the string marks. */
+    void setChromaticOverride (bool shouldOverride);
+
+    //==============================================================================
+    // Settings, saved with the preset. Message thread.
+    static constexpr int chromatic = -1;
+    int getInstrument() const noexcept { return instrument; }      // chromatic, an index into TunerDsp::instruments(), or customInstrument()
+    static int customInstrument() noexcept { return (int) TunerDsp::instruments().size(); }
+    void setInstrument (int index);
+    juce::String getCustomStrings() const { return customStrings; }
+    bool setCustomStrings (const juce::String& text);              // e.g. "E2 A2 D3 G3 B3 E4"; false if it doesn't parse
+    juce::String getInstrumentName() const;
+
+    int getTranspose() const noexcept { return transpose; }
+    void setTranspose (int semitones);
+    int getTemperament() const noexcept { return temperament; }
+    void setTemperament (int index);
+    int getRoot() const noexcept { return root; }
+    void setRoot (int pitchClass);
+    int getChannel() const noexcept { return channel; }            // 0 for the input's channels summed
+    void setChannel (int newChannel) noexcept { channel.store (newChannel); }
+
+    int getPinnedString() const noexcept { return pinnedString; }
+    void setPinnedString (int index);
+
+    bool getShowsWhenMuted() const noexcept { return showWhenMuted; }
+    void setShowsWhenMuted (bool shouldShow) noexcept { showWhenMuted = shouldShow; }
+    juce::Point<int> getEditorSize() const noexcept { return editorSize; }
+    void setEditorSize (juce::Point<int> newSize) noexcept { editorSize = newSize; }
+
+    /** Sets the reference so that a note just read is in tune. */
+    void learnReference (double hz);
+
+    /** What it measures against, from the settings. */
+    TunerDsp::Targets makeTargets() const;
+
+    /** Brings its window forward when it's muted and puts it away again after, if it's set to.
+        Set by the graph, which owns the windows; called on the message thread. */
+    static inline std::function<void (TunerNode&, bool shouldShow)> onShowRequested;
+
+    static constexpr float minReference = 415.0f, maxReference = 466.0f;
+
+private:
+    void run() override;
+    void parameterValueChanged (int index, float newValue) override;
+    void parameterGestureChanged (int, bool) override {}
+    void handleAsyncUpdate() override;
+    void targetsChanged();
+
+    InternalParameter* muteParam = nullptr;
+    InternalParameter* referenceParam = nullptr;
+    InternalParameter* toneParam = nullptr;
+
+    // The input, from the audio thread to the tuner's thread
+    static constexpr int fifoSize = 1 << 16;
+    juce::AbstractFifo fifo { fifoSize };
+    std::vector<float> fifoSamples = std::vector<float> ((size_t) fifoSize, 0.0f);
+    std::vector<float> mono;
+    std::atomic<bool> measuring { false }, restart { true };
+    std::atomic<double> preparedRate { 0.0 };
+    std::atomic<int> channel { 0 };
+    int measurers = 0;
+    juce::WaitableEvent wake;
+
+    // The tuner's thread's own
+    TunerDsp::Tuner tuner;
+    double tunerRate = 0.0;
+    std::vector<float> chunk = std::vector<float> (4096, 0.0f);
+
+    // Settings into the tuner's thread, and what it reads out of it
+    mutable std::mutex lock;
+    TunerDsp::Targets pendingTargets;
+    bool targetsPending = true;
+    Snapshot published;
+
+    // Mute and tone, on the audio thread
+    float muteGain = 1.0f, toneGain = 0.0f;
+    double tonePhase = 0.0, currentRate = 48000.0;
+    std::atomic<double> toneHz { 440.0 };
+
+    int instrument = chromatic;
+    juce::String customStrings { "E2 A2 D3 G3 B3 E4" };
+    int transpose = 0, temperament = 0, root = 0, pinnedString = -1;
+    bool chromaticOverride = false;
+    TunerDsp::Targets sentTargets;                  // The last sent, so other changes (mute, tone) don't resend
+    std::vector<double> stringMarkTimes;           // When each string's mark was set, ms, under the lock
+    bool showWhenMuted = false, shownForMute = false;
+    juce::Point<int> editorSize { 460, 340 };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TunerNode)
+};

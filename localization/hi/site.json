@@ -75,7 +75,7 @@
   "Found a bug or have an idea? <a href=\"https://github.com/tomderham/curve/issues\">Open an issue on GitHub</a>.": "कोई बग मिला या कोई सुझाव है? <a href=\"https://github.com/tomderham/curve/issues\">GitHub पर इश्यू खोलें</a>।",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> and built with <a href=\"https://juce.com\">JUCE</a>. Headphone profiles come from the <a href=\"https://autoeq.app\">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.": "Curve <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> के तहत ओपन सोर्स है और <a href=\"https://juce.com\">JUCE</a> से बना है। हेडफ़ोन प्रोफ़ाइल <a href=\"https://autoeq.app\">AutoEQ</a> प्रोजेक्ट से ली गई हैं। दिखाए गए प्लग-इन अपने-अपने मालिकों के हैं। इस साइट पर कोई एनालिटिक्स या कुकी नहीं है।",
   "Curve can follow the output you pick in macOS, with a preset of its own for each device.": "Curve macOS में चुने गए आउटपुट के साथ बदल सकता है, और हर डिवाइस का अपना प्रीसेट हो सकता है।",
-  "Loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "लूप और ओवरडब करें, बैकिंग ट्रैक चलाएँ, मेट्रोनोम बजाएँ और पेडल से स्कोर के पन्ने पलटें।",
+  "Tune up, loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "ट्यून करें, लूप और ओवरडब करें, बैकिंग ट्रैक चलाएँ, मेट्रोनोम बजाएँ और पेडल से स्कोर के पन्ने पलटें।",
   "Scenes": "सीन",
   "Switch between variations of a preset without reloading its plug-ins.": "प्लग-इन दोबारा लोड किए बिना प्रीसेट के अलग-अलग रूपों के बीच स्विच करें।",
   "Follows your Mac's output": "Mac के आउटपुट के साथ चलता है",

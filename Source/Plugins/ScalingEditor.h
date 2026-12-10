@@ -44,9 +44,19 @@ public:
         }
     }
 
+    /** For a switch that turns something on when toggled on, e.g. a tuner's mute: the LED lights
+        while it's toggled on, and the captions say what each state is. */
+    void setLitWhenToggled (bool shouldLight, const juce::String& litCaption, const juce::String& unlitCaption)
+    {
+        litWhenToggled = shouldLight;
+        captionLit = litCaption;
+        captionUnlit = unlitCaption;
+        repaint();
+    }
+
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
-        const bool on = ! getToggleState();
+        const bool on = litWhenToggled ? getToggleState() : ! getToggleState();
         auto area = getLocalBounds().toFloat().reduced (2.0f);
 
         // The state below, where there's room for it
@@ -69,7 +79,7 @@ public:
         {
             g.setColour (on ? Colours::text : Colours::dimText);
             g.setFont (juce::FontOptions (captionHeight * 0.78f));
-            g.drawText (on ? "On" : "Bypassed", caption, juce::Justification::centred);
+            g.drawText (on ? captionLit : captionUnlit, caption, juce::Justification::centred);
         }
     }
 
@@ -146,6 +156,8 @@ private:
     }
 
     juce::Colour led { Colours::accent };
+    bool litWhenToggled = false;
+    juce::String captionLit { "On" }, captionUnlit { "Bypassed" };
 };
 
 //==============================================================================

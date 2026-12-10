@@ -93,6 +93,7 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Gain | Gain and mute |
 | Pan | Pan |
 | Clipper | Ceiling |
+| Tuner | Mute, Reference and Tone |
 | Stereo Utility | Mode and width |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Record start and stop, and Auto (start on sound) |

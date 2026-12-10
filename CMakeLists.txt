@@ -54,6 +54,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/PhaserNode.cpp
     Source/Plugins/TremoloNode.cpp
+    Source/Plugins/TunerNode.cpp
+    Source/Plugins/TunerEditor.cpp
     Source/Plugins/RecordingNormalizer.cpp
     Source/Plugins/ReverbNode.cpp
     Source/Plugins/SaturationNode.cpp

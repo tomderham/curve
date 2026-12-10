@@ -93,6 +93,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Gain | Gain और mute |
 | Pan | Pan |
 | Clipper | Ceiling |
+| Tuner | mute, रेफ़रेंस और Tone |
 | Stereo Utility | Mode और width |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
