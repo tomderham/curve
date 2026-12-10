@@ -846,6 +846,13 @@ static NSColor* tunerColour (const MenuBarPanelState::TunerReading& r)
     return r.isHeld ? [colour colorWithAlphaComponent: 0.45] : colour;
 }
 
+/** Cents to one decimal, signed, without a minus on a reading that rounds to zero. */
+static NSString* tunerCentsText (double cents, NSString* unit)
+{
+    const double shown = std::abs (cents) < 0.05 ? 0.0 : cents;
+    return [NSString stringWithFormat: juce::exactlyEqual (shown, 0.0) ? @"%.1f %@" : @"%+.1f %@", shown, unit];
+}
+
 /** Follows a tuner's cents smoothly, jumping when the note changes. */
 struct TunerFollower
 {
@@ -932,7 +939,7 @@ static NSString* tunerFootswitchTip (bool muted)
     if (! reading.isShown)
         return @"No note";
 
-    return [NSString stringWithFormat: @"%@%d, %+.1f cents", toNS (reading.note), reading.octave, reading.cents];
+    return [NSString stringWithFormat: @"%@%d, %@", toNS (reading.note), reading.octave, tunerCentsText (reading.cents, @"cents")];
 }
 
 @end
@@ -1007,7 +1014,7 @@ static NSString* tunerFootswitchTip (bool muted)
     // The cents under the middle, or what it's waiting for
     NSDictionary* number = @{ NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize: 11 weight: NSFontWeightMedium],
                               NSForegroundColorAttributeName: shown ? colour : listGrey (0.45) };
-    NSString* cents = shown ? [NSString stringWithFormat: @"%+.1f ¢", follower.cents] : @"Play a note";
+    NSString* cents = shown ? tunerCentsText (follower.cents, @"¢") : @"Play a note";
     [cents drawAtPoint: NSMakePoint (centre - [cents sizeWithAttributes: number].width / 2, 26) withAttributes: number];
 
     // Each string, with a dot once it's been tuned: green if it ended in tune. The marks go after
@@ -1056,7 +1063,7 @@ static NSString* tunerFootswitchTip (bool muted)
     if (! reading.isShown)
         return @"No note";
 
-    return [NSString stringWithFormat: @"%@%d, %+.1f cents", toNS (reading.note), reading.octave, reading.cents];
+    return [NSString stringWithFormat: @"%@%d, %@", toNS (reading.note), reading.octave, tunerCentsText (reading.cents, @"cents")];
 }
 
 @end
@@ -2403,7 +2410,7 @@ private:
                 [power setAccessibilityLabel: toNS (plugin.label)];
                 [views addObject: power];
             }
-            else if (plugin.isTuner)
+            else if (plugin.isTuner && plugin.tunerHasOutput)
             {
                 // Its footswitch: live, passing the sound on, or muted while tuning
                 auto* toggle = makeAction ([this, nodeID] (id sender)
@@ -2490,7 +2497,7 @@ private:
                     add (plugin.isBypassed ? @"Turn On" : @"Bypass", true, [this, nodeID, b = plugin.isBypassed] { source.setBypassed (nodeID, ! b); });
                     add (plugin.isMuted ? @"Unmute" : @"Mute", true, [this, nodeID, m = plugin.isMuted] { source.setMuted (nodeID, ! m); });
                 }
-                else if (plugin.isTuner)
+                else if (plugin.isTuner && plugin.tunerHasOutput)
                 {
                     add (plugin.isTunerMuted ? @"Unmute Output" : @"Mute Output", true, [this, nodeID, m = plugin.isTunerMuted] { source.setTunerMuted (nodeID, ! m); });
                 }

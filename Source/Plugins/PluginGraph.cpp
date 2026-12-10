@@ -84,7 +84,7 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
 
     // A Tuner set to show its window when muted, e.g. from a footswitch: brought forward, and put
     // away again after if it wasn't open before
-    TunerNode::onShowRequested = [weakSelf = WeakReference<PluginGraph> (this)] (TunerNode& tuner, bool show)
+    TunerNode::setShowHandler (this, [weakSelf = WeakReference<PluginGraph> (this)] (TunerNode& tuner, bool show)
     {
         auto* self = weakSelf.get();
         if (self == nullptr)
@@ -108,7 +108,7 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
                 self->closeWindowFor (*node, PluginWindow::Type::normal);
             }
         }
-    };
+    });
 
     // A locked layout's backdrop shows on the Space its windows are on, once that Space is shown
     backdrop.onActiveSpaceChanged = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -138,6 +138,7 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
 
 PluginGraph::~PluginGraph()
 {
+    TunerNode::removeShowHandler (this);
     graph.removeListener (this);
     graph.removeChangeListener (this);
     closeAnyOpenPluginWindows();
@@ -216,7 +217,11 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
         auto options = MessageBoxOptions::makeOptionsOk (MessageBoxIconType::WarningIcon,
                                                          TRANS ("Couldn't create plugin"),
                                                          error);
-        messageBox = AlertWindow::showScopedAsync (options, nullptr);
+
+        // Native, as Curve's other prompts are, and brought forward: Curve stays in the background,
+        // which would leave the box behind other apps' windows
+        Process::makeForegroundProcess();
+        messageBox = NativeMessageBox::showScopedAsync (options, nullptr);
     }
     else
     {
@@ -1936,7 +1941,11 @@ void PluginGraph::showRestoreFailures()
                                                      TRANS ("Couldn't load plugins"),
                                                      TRANS ("These plugins could not be loaded and are missing from the preset:")
                                                          + "\n\n" + pluginsFailedToRestore.joinIntoString ("\n"));
-    messageBox = AlertWindow::showScopedAsync (options, nullptr);
+
+    // Native and brought forward, as above: e.g. a preset from a newer Curve, with a plug-in this
+    // one doesn't have, loaded at login
+    Process::makeForegroundProcess();
+    messageBox = NativeMessageBox::showScopedAsync (options, nullptr);
     pluginsFailedToRestore.clear();
 }
 

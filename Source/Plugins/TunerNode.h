@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "TunerDsp.h"
 
+#include <array>
 #include <mutex>
 
 //==============================================================================
@@ -118,8 +119,9 @@ public:
 
     bool getShowsWhenMuted() const noexcept { return showWhenMuted; }
     void setShowsWhenMuted (bool shouldShow) noexcept { showWhenMuted = shouldShow; }
-    juce::Point<int> getEditorSize() const noexcept { return editorSize; }
-    void setEditorSize (juce::Point<int> newSize) noexcept { editorSize = newSize; }
+    struct Size { int width = 460, height = 340; };
+    Size getEditorSize() const noexcept { return editorSize; }
+    void setEditorSize (int width, int height) noexcept { editorSize = { width, height }; }
 
     /** Sets the reference so that a note just read is in tune. */
     void learnReference (double hz);
@@ -128,16 +130,21 @@ public:
     TunerDsp::Targets makeTargets() const;
 
     /** Brings its window forward when it's muted and puts it away again after, if it's set to.
-        Set by the graph, which owns the windows; called on the message thread. */
-    static inline std::function<void (TunerNode&, bool shouldShow)> onShowRequested;
+        Each graph, which owns the windows, adds a handler for its own Tuners, keyed by itself, and
+        removes it when it goes. Every handler is called, on the message thread. */
+    using ShowHandler = std::function<void (TunerNode&, bool shouldShow)>;
+    static void setShowHandler (const void* owner, ShowHandler handler);
+    static void removeShowHandler (const void* owner);
 
     static constexpr float minReference = 415.0f, maxReference = 466.0f;
+    static constexpr int minEditorWidth = 90, maxEditorWidth = 2000, minEditorHeight = 50, maxEditorHeight = 1400;
 
 private:
     void run() override;
     void parameterValueChanged (int index, float newValue) override;
     void parameterGestureChanged (int, bool) override {}
     void handleAsyncUpdate() override;
+    void requestShow (bool shouldShow);
     void targetsChanged();
 
     InternalParameter* muteParam = nullptr;
@@ -158,7 +165,7 @@ private:
     // The tuner's thread's own
     TunerDsp::Tuner tuner;
     double tunerRate = 0.0;
-    std::vector<float> chunk = std::vector<float> (4096, 0.0f);
+    static constexpr int chunkSize = 4096;     // The most the tuner's thread takes from the FIFO at once
 
     // Settings into the tuner's thread, and what it reads out of it
     mutable std::mutex lock;
@@ -171,6 +178,18 @@ private:
     double tonePhase = 0.0, currentRate = 48000.0;
     std::atomic<double> toneHz { 440.0 };
 
+    // The tone's level follows the playing, so it's never much louder than the instrument: the
+    // loudest 50 ms of the last 10 s, RMS, in dB; silence doesn't count. On the audio thread
+    static constexpr float toneStartDb = -40.0f, toneMinDb = -50.0f, toneMaxDb = -24.0f;
+    static constexpr int levelWindows = 200;        // 10 s of 50 ms windows
+    std::array<float, levelWindows> windowDb = [] { std::array<float, levelWindows> a {}; a.fill (-200.0f); return a; }();
+    std::atomic<bool> resetLevels { false };       // Set when it starts measuring: what was heard before is stale
+    int windowIndex = 0, windowSamples = 0;
+    double windowSum = 0.0;
+    float toneDb = toneStartDb;
+    void measureLevel (const float* samples, int count);
+    float toneTargetDb() const noexcept;
+
     int instrument = chromatic;
     juce::String customStrings { "E2 A2 D3 G3 B3 E4" };
     int transpose = 0, temperament = 0, root = 0, pinnedString = -1;
@@ -178,7 +197,7 @@ private:
     TunerDsp::Targets sentTargets;                  // The last sent, so other changes (mute, tone) don't resend
     std::vector<double> stringMarkTimes;           // When each string's mark was set, ms, under the lock
     bool showWhenMuted = false, shownForMute = false;
-    juce::Point<int> editorSize { 460, 340 };
+    Size editorSize;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TunerNode)
 };

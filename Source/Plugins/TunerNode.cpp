@@ -66,6 +66,9 @@ void TunerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     mono.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     muteGain = muteParam->isOn() ? 0.0f : 1.0f;
     toneGain = 0.0f;
+    windowDb.fill (-200.0f);
+    windowIndex = windowSamples = 0;
+    windowSum = 0.0;
     preparedRate.store (currentRate);
     restart.store (true);
 }
@@ -111,6 +114,15 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
                 break;
             }
 
+            if (resetLevels.exchange (false, std::memory_order_relaxed))
+            {
+                windowDb.fill (-200.0f);
+                windowSum = 0.0;
+                windowSamples = 0;
+                toneDb = toneStartDb;
+            }
+            measureLevel (mono.data(), length);
+
             const auto scope = fifo.write (length);
             if (scope.blockSize1 > 0)
                 std::copy (mono.data(), mono.data() + scope.blockSize1, fifoSamples.data() + scope.startIndex1);
@@ -122,26 +134,36 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     if (numOutputs == 0)
         return;
 
-    // Mute, faded over 15 ms; the tone, faded over 20 ms, alone while muted
+    // Mute, faded over 15 ms; the tone, alone while muted, faded in over 300 ms and out over 50.
+    // It sounds only while something shows the tuner, so it can't be left on unseen
     const float muteTarget = muteParam->isOn() ? 0.0f : 1.0f;
-    const float toneTarget = toneParam->isOn() ? 1.0f : 0.0f;
-    if (muteGain == 1.0f && muteTarget == 1.0f && toneGain == 0.0f && toneTarget == 0.0f)
+    const float toneTarget = toneParam->isOn() && measuring.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+    if (juce::exactlyEqual (muteGain, 1.0f) && juce::exactlyEqual (muteTarget, 1.0f)
+        && juce::exactlyEqual (toneGain, 0.0f) && juce::exactlyEqual (toneTarget, 0.0f))
         return;
 
     const float muteStep = (float) (1.0 / (0.015 * currentRate));
-    const float toneStep = (float) (1.0 / (0.02 * currentRate));
+    const float toneUp = (float) (1.0 / (0.3 * currentRate)), toneDown = (float) (1.0 / (0.05 * currentRate));
     const double phaseStep = 2.0 * juce::MathConstants<double>::pi * toneHz.load (std::memory_order_relaxed) / currentRate;
-    constexpr float toneLevel = 0.1f;   // -20 dBFS
+
+    // Its level, moving toward the playing's by 2 dB a second at most, across the block. A sine's
+    // peak is 3 dB over its RMS
+    const float blockSeconds = (float) (numSamples / currentRate);
+    const float startDb = toneDb;
+    toneDb += juce::jlimit (-2.0f * blockSeconds, 2.0f * blockSeconds, toneTargetDb() - toneDb);
+    const float startPeak = juce::Decibels::decibelsToGain (startDb) * juce::MathConstants<float>::sqrt2;
+    const float endPeak = juce::Decibels::decibelsToGain (toneDb) * juce::MathConstants<float>::sqrt2;
 
     for (int n = 0; n < numSamples; ++n)
     {
         muteGain = muteTarget > muteGain ? juce::jmin (muteTarget, muteGain + muteStep) : juce::jmax (muteTarget, muteGain - muteStep);
-        toneGain = toneTarget > toneGain ? juce::jmin (toneTarget, toneGain + toneStep) : juce::jmax (toneTarget, toneGain - toneStep);
+        toneGain = toneTarget > toneGain ? juce::jmin (toneTarget, toneGain + toneUp) : juce::jmax (toneTarget, toneGain - toneDown);
 
         float tone = 0.0f;
         if (toneGain > 0.0f)
         {
-            tone = toneLevel * toneGain * (float) std::sin (tonePhase);
+            const float peak = startPeak + (endPeak - startPeak) * (float) n / (float) numSamples;
+            tone = peak * toneGain * (float) std::sin (tonePhase);
             tonePhase += phaseStep;
             if (tonePhase > 2.0 * juce::MathConstants<double>::pi)
                 tonePhase -= 2.0 * juce::MathConstants<double>::pi;
@@ -155,12 +177,42 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     }
 }
 
+void TunerNode::measureLevel (const float* samples, int count)
+{
+    const int windowLength = juce::jmax (1, (int) (0.05 * currentRate));
+    for (int n = 0; n < count; ++n)
+    {
+        const double x = samples[n];
+        windowSum += std::isfinite (x) ? x * x : 0.0;
+        if (++windowSamples < windowLength)
+            continue;
+
+        // Below -70 dBFS is silence or hum, not playing: it doesn't count
+        const auto db = (float) (10.0 * std::log10 (windowSum / windowSamples + 1.0e-20));
+        windowDb[(size_t) windowIndex] = db > -70.0f ? db : -200.0f;
+        windowIndex = (windowIndex + 1) % levelWindows;
+        windowSum = 0.0;
+        windowSamples = 0;
+    }
+}
+
+float TunerNode::toneTargetDb() const noexcept
+{
+    // A sustained note's level, about 6 dB under its loudest moment; with nothing played lately,
+    // where it was
+    const float loudest = *std::max_element (windowDb.begin(), windowDb.end());
+    if (loudest < -100.0f)
+        return toneDb;
+    return juce::jlimit (toneMinDb, toneMaxDb, loudest - 6.0f);
+}
+
 //==============================================================================
 void TunerNode::addMeasurer()
 {
     if (measurers++ == 0)
     {
         restart.store (true);
+        resetLevels.store (true);
         measuring.store (true);
 
         if (! isThreadRunning())
@@ -173,7 +225,13 @@ void TunerNode::addMeasurer()
 void TunerNode::removeMeasurer()
 {
     if (measurers > 0 && --measurers == 0)
+    {
         measuring.store (false);
+
+        // Nothing shows it, so the tone stops, and isn't on next time
+        if (toneParam->isOn())
+            toneParam->set (0.0f);
+    }
 }
 
 void TunerNode::run()
@@ -228,7 +286,7 @@ void TunerNode::run()
         bool read = false;
         while (fifo.getNumReady() > 0 && ! threadShouldExit())
         {
-            const auto scope = fifo.read (juce::jmin (fifo.getNumReady(), (int) chunk.size()));
+            const auto scope = fifo.read (juce::jmin (fifo.getNumReady(), chunkSize));
             if (scope.blockSize1 > 0)
                 tuner.process (fifoSamples.data() + scope.startIndex1, scope.blockSize1);
             if (scope.blockSize2 > 0)
@@ -255,11 +313,14 @@ void TunerNode::run()
                 stringMarkTimes[(size_t) r.string] = juce::Time::getMillisecondCounterHiRes();
             }
 
-            // The tone: the pinned string, else the note it last read, else A4
+            // The tone: the pinned string, else the note it last read, else A4. New targets, with
+            // no note to go by, go back to A4, at the new reference
             if (targets.pinnedString >= 0 && targets.pinnedString < (int) targets.strings.size())
                 toneHz.store (targets.stringHz (targets.pinnedString));
             else if (r.isShown() && r.targetHz > 0.0)
                 toneHz.store (r.targetHz);
+            else if (targetsUpdated)
+                toneHz.store (targets.noteHz (69));
         }
 
         wake.wait (5);
@@ -343,6 +404,8 @@ void TunerNode::targetsChanged()
                });
     };
 
+    std::lock_guard<std::mutex> l (lock);
+
     // Called for every parameter change, mute and tone included, which change nothing here
     if (same (targets, sentTargets) && notes == published.stringNotes && ! targetsPending)
         return;
@@ -353,7 +416,6 @@ void TunerNode::targetsChanged()
                              || notes != published.stringNotes;
     sentTargets = targets;
 
-    std::lock_guard<std::mutex> l (lock);
     pendingTargets = targets;
     targetsPending = true;
 
@@ -448,6 +510,35 @@ void TunerNode::parameterValueChanged (int index, float)
     triggerAsyncUpdate();
 }
 
+namespace
+{
+    std::vector<std::pair<const void*, TunerNode::ShowHandler>>& showHandlers()
+    {
+        static std::vector<std::pair<const void*, TunerNode::ShowHandler>> handlers;
+        return handlers;
+    }
+}
+
+void TunerNode::setShowHandler (const void* owner, ShowHandler handler)
+{
+    removeShowHandler (owner);
+    showHandlers().emplace_back (owner, std::move (handler));
+}
+
+void TunerNode::removeShowHandler (const void* owner)
+{
+    auto& handlers = showHandlers();
+    handlers.erase (std::remove_if (handlers.begin(), handlers.end(), [owner] (const auto& h) { return h.first == owner; }), handlers.end());
+}
+
+void TunerNode::requestShow (bool shouldShow)
+{
+    // A copy: a handler could close a window whose graph then removes its handler
+    const auto handlers = showHandlers();
+    for (const auto& h : handlers)
+        h.second (*this, shouldShow);
+}
+
 void TunerNode::handleAsyncUpdate()
 {
     targetsChanged();
@@ -456,14 +547,12 @@ void TunerNode::handleAsyncUpdate()
     if (muted && showWhenMuted && ! shownForMute)
     {
         shownForMute = true;
-        if (onShowRequested != nullptr)
-            onShowRequested (*this, true);
+        requestShow (true);
     }
     else if (! muted && shownForMute)
     {
         shownForMute = false;
-        if (onShowRequested != nullptr)
-            onShowRequested (*this, false);
+        requestShow (false);
     }
 }
 
@@ -494,7 +583,6 @@ void TunerNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("TUNER_SETTINGS");
     xml.setAttribute ("mute", muteParam->isOn());
     xml.setAttribute ("reference", (double) referenceParam->get());
-    xml.setAttribute ("tone", toneParam->isOn());
 
     juce::String instrumentKey = "chromatic";
     if (instrument == customInstrument())
@@ -509,8 +597,8 @@ void TunerNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("channel", channel.load());
 
     xml.setAttribute ("showWhenMuted", showWhenMuted);
-    xml.setAttribute ("width", editorSize.x);
-    xml.setAttribute ("height", editorSize.y);
+    xml.setAttribute ("width", editorSize.width);
+    xml.setAttribute ("height", editorSize.height);
     copyXmlToBinary (xml, destData);
 }
 
@@ -522,7 +610,7 @@ void TunerNode::setStateInformation (const void* data, int sizeInBytes)
 
     muteParam->set (xml->getBoolAttribute ("mute") ? 1.0f : 0.0f);
     referenceParam->set ((float) xml->getDoubleAttribute ("reference", 440.0));
-    toneParam->set (xml->getBoolAttribute ("tone") ? 1.0f : 0.0f);
+    toneParam->set (0.0f);  // Never saved: it starts only when asked for, with the window open
 
     customStrings = xml->getStringAttribute ("customStrings", customStrings);
     const auto key = xml->getStringAttribute ("instrument", "chromatic");
@@ -543,8 +631,12 @@ void TunerNode::setStateInformation (const void* data, int sizeInBytes)
     channel.store (juce::jmax (0, xml->getIntAttribute ("channel")));
 
     showWhenMuted = xml->getBoolAttribute ("showWhenMuted");
-    editorSize = { xml->getIntAttribute ("width", editorSize.x), xml->getIntAttribute ("height", editorSize.y) };
+    editorSize = { juce::jlimit (minEditorWidth, maxEditorWidth, xml->getIntAttribute ("width", editorSize.width)),
+                    juce::jlimit (minEditorHeight, maxEditorHeight, xml->getIntAttribute ("height", editorSize.height)) };
     pinnedString = -1;
-    shownForMute = false;
+
+    // Loaded muted: the window isn't brought forward for it, as it would be for the footswitch,
+    // but unmuting still puts it away if it was opened for that
+    shownForMute = muteParam->isOn() && showWhenMuted;
     targetsChanged();
 }

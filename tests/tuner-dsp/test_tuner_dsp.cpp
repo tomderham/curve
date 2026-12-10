@@ -161,6 +161,10 @@ void testNames()
     check ("C-1 parses as 0",            parseNote ("C-1", midi, cents) && midi == 0);
     check ("H2 doesn't parse",           ! parseNote ("H2", midi, cents));
     check ("E doesn't parse",            ! parseNote ("E", midi, cents));
+    check ("E2+inf doesn't parse",       ! parseNote ("E2+inf", midi, cents));
+    check ("E2+nan doesn't parse",       ! parseNote ("E2+nan", midi, cents));
+    check ("E2+5000 doesn't parse",      ! parseNote ("E2+5000", midi, cents));
+    check ("A huge octave doesn't parse", ! parseNote ("E999999999999", midi, cents));
     check ("A4 is named A, octave 4",    noteName (69) == "A" && noteOctave (69) == 4);
     check ("B0 is octave 0",             noteOctave (23) == 0);
     check ("61 is C# or Db",             noteName (61) == "C#" && noteName (61, true) == "Db");
@@ -504,7 +508,7 @@ void testStrobeHoldAndTargets()
 {
     const double rate = 48000.0;
 
-    // One cent sharp of A3: the strobe turns at a quarter turn a second; in tune it stands still
+    // One cent sharp of A3: the strobe turns at its speed for a cent; in tune it stands still
     for (const double offset : { 1.0, 0.0 })
     {
         const double hz = midiToHz (57.0 + offset / 100.0, 440.0);
@@ -513,7 +517,7 @@ void testStrobeHoldAndTargets()
         run (tuner, sine (hz, 3.0, rate), rate, [&] (double t, const Reading& r)
         {
             if (t > 1.0 && r.state == Reading::State::steady)
-                turns.emplace_back (t, r.strobeTurns[0]);
+                turns.emplace_back (t, r.strobeTurns);
         });
         double unwrapped = 0.0;
         for (size_t i = 1; i < turns.size(); ++i)
@@ -524,7 +528,47 @@ void testStrobeHoldAndTargets()
         }
         const double speed = turns.size() > 1 ? unwrapped / (turns.back().first - turns.front().first) : 99.0;
         checkRange (offset > 0.0 ? "Strobe, 1 cent sharp: turns a second" : "Strobe, in tune: turns a second",
-                    speed, offset * 0.25 - 0.01, offset * 0.25 + 0.01);
+                    speed, offset * strobeTurnsPerSecondPerCent - 0.01, offset * strobeTurnsPerSecondPerCent + 0.01);
+    }
+
+    // A noisy low E half a cent off: the strobe turns only the way the needle leans, never
+    // stepping back, at half the speed for a cent
+    for (const double offset : { 0.5, -0.5 })
+    {
+        Pluck p;
+        p.f0 = midiToHz (40.0 + offset / 100.0, 440.0);
+        p.decaySeconds = 6.0;
+        p.glideCents = 0.0;
+        auto signal = p.render (3.0, rate);
+        addNoise (signal, 0.3 * 0.03);
+
+        auto tuner = makeTuner (rate);
+        int backwards = 0, steps = 0;
+        double previous = -1.0, first = 0.0, last = 0.0, unwrapped = 0.0;
+        run (tuner, signal, rate, [&] (double t, const Reading& r)
+        {
+            if (t < 1.0 || r.state != Reading::State::steady)
+                return;
+            if (previous >= 0.0)
+            {
+                double d = r.strobeTurns - previous;
+                d -= std::round (d);
+                unwrapped += d;
+                if (d * offset < 0.0)
+                    ++backwards;
+                ++steps;
+                last = t;
+            }
+            else
+            {
+                first = t;
+            }
+            previous = r.strobeTurns;
+        });
+        const auto name = [offset] (const char* what) { return std::string ("Strobe, noisy E2 ") + (offset > 0.0 ? "+" : "-") + "0.5 cent: " + what; };
+        checkRange (name ("steps against the needle").c_str(), backwards, 0.0, 0.0);
+        checkRange (name ("turns a second").c_str(), steps > 0 ? unwrapped / (last - first) : 99.0,
+                    offset * strobeTurnsPerSecondPerCent - 0.1, offset * strobeTurnsPerSecondPerCent + 0.1);
     }
 
     // Held for 3 seconds after the note, then gone

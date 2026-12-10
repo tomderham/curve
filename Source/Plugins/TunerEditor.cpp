@@ -65,7 +65,9 @@ juce::String centsText (const Reading& r)
     const int decimals = r.sigmaCents < 0.05 ? 2 : r.sigmaCents < 0.5 ? 1 : 0;
     const double shown = std::abs (r.cents) < 0.5 * std::pow (10.0, -decimals) ? 0.0 : r.cents;
     const auto minus = juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
-    return (shown > 0.0 ? "+" : shown < 0.0 ? minus : juce::String()) + juce::String (std::abs (shown), decimals)
+    // A whole number as such: juce::String takes 0 decimal places to mean as many as it needs
+    const auto magnitude = decimals > 0 ? juce::String (std::abs (shown), decimals) : juce::String (juce::roundToInt (std::abs (shown)));
+    return (shown > 0.0 ? "+" : shown < 0.0 ? minus : juce::String()) + magnitude
          + juce::String (juce::CharPointer_UTF8 ("\xc2\xa2"));
 }
 
@@ -251,8 +253,8 @@ private:
     }
 
     /** The needle finds the note and shows roughly how far off it is; the strobe around it, which
-        stands still in tune and turns the way the string is off, faster the further, is for the
-        last cent. */
+        stands still in tune and turns the way the string is off, a segment a second for each cent,
+        is for the last cent. */
     void paintNeedle (juce::Graphics& g, juce::Rectangle<float> area)
     {
         const auto& r = reading();
@@ -273,8 +275,11 @@ private:
             g.setColour (Palette::surface);
             g.strokePath (track, juce::PathStrokeType (outer - inner, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-            const float level = r.isShown() ? r.partialLevels[0] : 0.0f;
-            if (level > 0.0f && r.state != Reading::State::held)
+            // Only near the note, where it's for: further off it would spin too fast to read, and
+            // the needle shows it. Faded out from 8 to 15 cents
+            const float level = r.isShown() ? r.fundamentalLevel : 0.0f;
+            const float nearness = juce::jlimit (0.0f, 1.0f, (15.0f - (float) std::abs (r.cents)) / 7.0f);
+            if (level > 0.0f && nearness > 0.0f && r.state != Reading::State::held)
             {
                 juce::Graphics::ScopedSaveState state (g);
                 g.reduceClipRegion ([&]
@@ -287,8 +292,8 @@ private:
                 }());
 
                 const float period = 0.075f;    // Radians a segment and its gap take
-                const float offset = (float) r.strobeTurns[0] * period;
-                g.setColour (colour.withAlpha (juce::jlimit (0.35f, 1.0f, 0.4f + 0.6f * std::sqrt (level))));
+                const float offset = (float) r.strobeTurns * period;
+                g.setColour (colour.withAlpha (nearness * juce::jlimit (0.35f, 1.0f, 0.4f + 0.6f * std::sqrt (level))));
                 for (float a = -span - period + offset; a < span; a += period)
                 {
                     juce::Path segment;
@@ -617,7 +622,7 @@ public:
         muteSwitch.setTooltip ("Mutes the output while you tune, as a pedal tuner's footswitch does. Map it to a footswitch with MIDI Learn");
         addAndMakeVisible (muteSwitch);
 
-        toneButton.setTooltip ("Plays the note you're tuning to, or the string you've picked, to tune by ear");
+        toneButton.setTooltip ("Plays the note you're tuning to, or the string you've picked, to tune by ear. It plays at about the level you play, and stops when the window closes");
         addAndMakeVisible (toneButton);
 
         startOverButton.setTooltip ("Starts the check again, from the open string");
@@ -649,8 +654,8 @@ public:
         // Setting the limits resizes the editor, which updates the saved size
         const auto size = node.getEditorSize();
         setResizable (true, false);
-        setResizeLimits (90, 50, 2000, 1400);
-        setSize (size.x, size.y);
+        setResizeLimits (TunerNode::minEditorWidth, TunerNode::minEditorHeight, TunerNode::maxEditorWidth, TunerNode::maxEditorHeight);
+        setSize (size.width, size.height);
 
         updateLabels();
         layOut();
@@ -663,6 +668,10 @@ public:
     {
         stopTimer();
         node.setChromaticOverride (false);
+
+        // Its button is here, so the tone doesn't go on without it
+        if (node.getToneParameter().isOn())
+            node.getToneParameter().set (0.0f);
         node.removeMeasurer();
         node.editorBeingDeleted (this);
     }
@@ -681,7 +690,7 @@ public:
 
     void resized() override
     {
-        node.setEditorSize ({ getWidth(), getHeight() });
+        node.setEditorSize (getWidth(), getHeight());
         layOut();
     }
 
@@ -762,7 +771,9 @@ private:
     {
         instrumentButton.setButtonText (node.getInstrumentName()
                                         + (node.getTranspose() != 0 && node.getInstrument() != TunerNode::chromatic
-                                               ? ", capo " + juce::String (node.getTranspose()) : juce::String()));
+                                               ? (node.getTranspose() > 0 ? ", capo " + juce::String (node.getTranspose())
+                                                                          : ", down " + juce::String (-node.getTranspose()))
+                                               : juce::String()));
         referenceButton.setButtonText ("A4 " + juce::String (node.getReferenceParameter().get(), 1) + " Hz");
         settingsButton.setButtonText (juce::String (juce::CharPointer_UTF8 ("\xe2\x8b\xaf")));
     }
@@ -874,7 +885,20 @@ private:
 
         menu.addSeparator();
         menu.addItem ("Custom Strings...", true, node.getInstrument() == TunerNode::customInstrument(), [this] { editCustomStrings(); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (instrumentButton));
+        showMenu (menu, instrumentButton);
+    }
+
+    /** Shows a menu whose items do nothing if the window's gone by the time one is picked. */
+    void showMenu (juce::PopupMenu& menu, juce::Component& target)
+    {
+        juce::Component::SafePointer<TunerEditor> safeThis (this);
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+        {
+            auto& item = it.getItem();
+            if (item.action != nullptr)
+                item.action = [safeThis, action = std::move (item.action)] { if (safeThis != nullptr) action(); };
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));
     }
 
     void setInstrument (int index)
@@ -913,11 +937,11 @@ private:
         juce::PopupMenu menu;
         const float current = node.getReferenceParameter().get();
         for (const float hz : { 415.0f, 430.0f, 432.0f, 435.0f, 438.0f, 440.0f, 441.0f, 442.0f, 443.0f, 444.0f, 445.0f, 446.0f })
-            menu.addItem ("A4 = " + juce::String (hz, 0) + " Hz", true, std::abs (current - hz) < 0.05f, [this, hz] { setReference (hz); });
+            menu.addItem ("A4 = " + juce::String (juce::roundToInt (hz)) + " Hz", true, std::abs (current - hz) < 0.05f, [this, hz] { setReference (hz); });
         menu.addSeparator();
         menu.addItem ("Learn from a Note", true, learning, [this] { learning ? stopLearning() : startLearning(); });
         menu.addItem ("Other...", [this] { enterReference(); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (referenceButton));
+        showMenu (menu, referenceButton);
     }
 
     void setReference (float hz)
@@ -941,9 +965,13 @@ private:
         {
             if (result == 1 && safeThis != nullptr)
             {
-                const float hz = alert->getTextEditorContents ("hz").getFloatValue();
-                if (hz >= TunerNode::minReference && hz <= TunerNode::maxReference)
+                const auto text = alert->getTextEditorContents ("hz").trim();
+                const float hz = text.getFloatValue();
+                if (text.containsOnly ("0123456789.") && hz >= TunerNode::minReference && hz <= TunerNode::maxReference)
                     safeThis->setReference (hz);
+                else
+                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Reference",
+                                                            "The reference must be a number of hertz from 415 to 466, e.g. 442.");
             }
         }), true);
     }
@@ -985,7 +1013,7 @@ private:
         if (node.getInstrument() == TunerNode::customInstrument())
             menu.addItem ("Edit Custom Strings...", [this] { editCustomStrings(); });
 
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsButton));
+        showMenu (menu, settingsButton);
     }
 
     //==========================================================================

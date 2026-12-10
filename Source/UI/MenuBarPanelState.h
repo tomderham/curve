@@ -45,6 +45,7 @@ namespace MenuBarPanelState
         bool isTuner = false;      // One of Curve's Tuner plug-ins, whose reading the panel can show
         bool isTunerMuted = false; // Its footswitch, which mutes what it passes on while tuning
         bool tunerHasStrings = false; // An instrument picked, whose strings it shows
+        bool tunerHasOutput = true;   // Inline, so its footswitch has something to mute; not as a branch
         juce::String toolName; // For one of Curve's tools, which it is, whatever it's been renamed
     };
 

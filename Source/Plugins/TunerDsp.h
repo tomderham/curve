@@ -52,10 +52,10 @@ constexpr double hopSeconds = 0.005;
 constexpr double inTuneCents = 1.0;
 constexpr double holdSeconds = 3.0;
 constexpr int maxPartials = 8;
-constexpr int strobeBands = 4;
 
-/** A strobe band's turns a second for a reading 1 cent off, the same for every note. */
-constexpr double strobeTurnsPerSecondPerCent = 0.25;
+/** A strobe band's turns a second for a reading 1 cent off, the same for every note: one
+    segment a second, so a fraction of a cent shows as a drift. */
+constexpr double strobeTurnsPerSecondPerCent = 1.0;
 
 inline double centsBetween (double hz, double referenceHz) { return 1200.0 * std::log2 (hz / referenceHz); }
 inline double midiToHz (double midi, double a4) { return a4 * std::pow (2.0, (midi - 69.0) / 12.0); }
@@ -94,7 +94,7 @@ inline bool parseNote (const std::string& text, int& midi, double& cents)
 
     bool negative = false;
     if (i < text.size() && text[i] == '-' && i + 1 < text.size() && std::isdigit ((unsigned char) text[i + 1])
-        && (i + 2 >= text.size() || ! std::isdigit ((unsigned char) text[i + 2]) || text[i + 2] == '.'))
+        && (i + 2 >= text.size() || ! std::isdigit ((unsigned char) text[i + 2])))
     {
         // "-1" as an octave, only straight after the letter: C-1
         negative = true;
@@ -104,7 +104,10 @@ inline bool parseNote (const std::string& text, int& midi, double& cents)
     if (i >= text.size() || ! std::isdigit ((unsigned char) text[i])) return false;
     int octave = 0;
     while (i < text.size() && std::isdigit ((unsigned char) text[i]))
+    {
         octave = octave * 10 + (text[i++] - '0');
+        if (octave > 20) return false;     // Before it could overflow; MIDI ends at octave 9
+    }
     if (negative) octave = -octave;
 
     midi = (octave + 1) * 12 + pc;
@@ -116,7 +119,7 @@ inline bool parseNote (const std::string& text, int& midi, double& cents)
         const auto rest = text.substr (i + 1);
         char* end = nullptr;
         const double value = std::strtod (rest.c_str(), &end);
-        if (end == rest.c_str()) return false;
+        if (end == rest.c_str() || ! std::isfinite (value) || std::abs (value) > 1200.0) return false;
         cents = sign * value;
         i += 1 + (size_t) (end - rest.c_str());
     }
@@ -534,6 +537,7 @@ public:
         bins = (int) std::ceil (centsBetween (highestHz, lowestHz) / binCents) + 1;
         delta.assign ((size_t) bins + 1, 0.0);
         next.assign ((size_t) bins + 1, 0.0);
+        observation.assign ((size_t) bins, 0.0);
         for (auto& p : backPointers) p.assign ((size_t) bins + 1, 0);
         for (auto& c : frames) c.clear();
 
@@ -566,7 +570,7 @@ public:
         and voiced() and hz() what was decided for it. */
     void step (const std::vector<Candidate>& candidates)
     {
-        std::vector<double> observation ((size_t) bins, 0.0);
+        std::fill (observation.begin(), observation.end(), 0.0);
         double total = 0.0;
         for (const auto& c : candidates)
         {
@@ -662,7 +666,7 @@ private:
     static constexpr double stayVoiced = 0.99, jump = 0.02, turnOn = 0.05;
 
     int bins = 0;
-    std::vector<double> delta, next;
+    std::vector<double> delta, next, observation;
     std::array<std::vector<int>, lag + 1> backPointers;
     std::array<std::vector<Candidate>, lag + 1> frames;
     std::array<double, 2 * band + 1> logBand {};
@@ -831,8 +835,8 @@ struct Reading
     bool inharmonicityMeasured = false;
     double levelDb = -200.0;
     double heldSeconds = 0.0;
-    std::array<double, strobeBands> strobeTurns {};   // 0 to 1
-    std::array<float, strobeBands> partialLevels {};  // 0 to 1, relative to the strongest
+    double strobeTurns = 0.0;       // The strobe's position, 0 to 1: still in tune, turning with the cents
+    float fundamentalLevel = 0.0f;  // The first partial's, 0 to 1, relative to the strongest
     double time = 0.0;              // Seconds of input analysed
 
     bool isActive() const noexcept { return state == State::settling || state == State::steady; }
@@ -873,7 +877,7 @@ struct IntonationCheck
 class SteadyCapture
 {
 public:
-    void reset() { holding = 0.0; sum = 0.0; count = 0; note = -1; }
+    void reset() { holding = 0.0; sum = 0.0; count = 0; }
 
     /** Feeds a reading, `seconds` after the last. Returns the average frequency once a steady
         reading has held for long enough, else 0. */
@@ -895,7 +899,7 @@ public:
 
 private:
     double holding = 0.0, sum = 0.0;
-    int count = 0, note = -1;
+    int count = 0;
 };
 
 //==============================================================================
@@ -969,6 +973,14 @@ public:
         targets = newTargets;
         currentNote = -1;
         currentString = -1;
+
+        // A reading shown, held included, measured against the new targets at once, rather than
+        // only at the next note
+        if (reading.isShown() && reading.hz > 0.0)
+        {
+            chooseTarget (reading.hz);
+            reading.cents = centsBetween (reading.hz, reading.targetHz);
+        }
     }
 
     const Targets& getTargets() const noexcept { return targets; }
@@ -1250,7 +1262,6 @@ private:
         for (size_t i = 0; i < rotatorHistorySize; ++i)
             rotatorHistory[i] = -(double) (rotatorHistorySize - i) * rotatorStep;
         rotatorWrite = 0;
-        rotatorSamples = 0;
         sincePoint = 0;
 
         if (! wasActive || std::abs (centsBetween (hz, lastNoteHz)) > 60.0)
@@ -1281,7 +1292,6 @@ private:
         rotatorPhase += rotatorStep;
         rotatorHistory[rotatorWrite] = rotatorPhase;
         rotatorWrite = (rotatorWrite + 1) % rotatorHistorySize;
-        ++rotatorSamples;
 
         const bool takePoint = ++sincePoint >= pointInterval;
         if (takePoint)
@@ -1379,8 +1389,9 @@ private:
 
         // The coarse note disagrees, other than by a harmonic step (see followNote()): the
         // partials have locked onto the wrong thing
-        const double disagreement = centsBetween (shortFit.hz, tracker.hz());
-        if (std::abs (disagreement) > 30.0 && tracker.voiced()
+        const bool tracking = tracker.voiced() && tracker.hz() > 0.0;
+        const double disagreement = tracking ? centsBetween (shortFit.hz, tracker.hz()) : 0.0;
+        if (tracking && std::abs (disagreement) > 30.0
             && ! (segmentAge() > 0.15 && isHarmonicStep (disagreement)))
         {
             if (++disagreeFrames >= 3)
@@ -1546,7 +1557,7 @@ private:
             chooseTarget (reading.hz);
             reading.cents = centsBetween (reading.hz, reading.targetHz);
             reading.peakCents = 0.0;
-            reading.partialLevels.fill (0.0f);
+            reading.fundamentalLevel = 0.0f;
             return;
         }
 
@@ -1568,30 +1579,20 @@ private:
             reading.state = Reading::State::none;
     }
 
+    /** The strobe, turned by the cents as measured, the needle's own, a step each hop: always the
+        way the needle leans, and as steady. The first partial's raw phase, scaled up to turn as fast
+        for a cent on every note, quivered with its noise, and near the note could turn against
+        the needle, as it follows the last few milliseconds where the reading averages longer. */
     void updateStrobe()
     {
+        const double turns = reading.strobeTurns + strobeTurnsPerSecondPerCent * reading.cents * hopSeconds;
+        reading.strobeTurns = turns - std::floor (turns);
+
         double strongest = 0.0;
         for (const auto& p : partials)
             strongest = std::max (strongest, p.magnitude);
-
-        for (int b = 0; b < strobeBands; ++b)
-        {
-            reading.partialLevels[(size_t) b] = 0.0f;
-            if (b >= (int) partials.size() || partials[(size_t) b].pointCount == 0 || strongest <= 0.0)
-                continue;
-
-            const auto& p = partials[(size_t) b];
-            const auto& last = p.at (p.pointCount - 1);
-            const double target = reading.targetHz;
-
-            // Phase against the target's own partial, per partial number, scaled so 1 cent off
-            // turns as fast on every note
-            const double phase = last.phase + 2.0 * pi * p.k * (segmentHz - target) * last.t;
-            const double turns = phase / (2.0 * pi * p.k)
-                               * strobeTurnsPerSecondPerCent / (target * std::log (2.0) / 1200.0);
-            reading.strobeTurns[(size_t) b] = turns - std::floor (turns);
-            reading.partialLevels[(size_t) b] = (float) std::min (1.0, p.magnitude / strongest);
-        }
+        reading.fundamentalLevel = partials.empty() || strongest <= 0.0 ? 0.0f
+                                 : (float) std::min (1.0, partials.front().magnitude / strongest);
     }
 
     //==========================================================================
@@ -1622,7 +1623,6 @@ private:
     double rotatorPhase = 0.0, rotatorStep = 0.0;
     std::vector<double> rotatorHistory;
     size_t rotatorWrite = 0;
-    long long rotatorSamples = 0;
 
     bool hasShort = false, hasLong = false, steady = false, inharmonicityMeasured = false;
     double shortHz = 0.0, shortSigma = 0.0, longHz = 0.0, longSigma = 0.0, inharmonicity = 0.0;

@@ -329,7 +329,8 @@ public:
         reading.isShown = r.isShown() && r.note >= 0;
         reading.isHeld = r.state == TunerDsp::Reading::State::held;
         reading.isSettling = r.state == TunerDsp::Reading::State::settling;
-        reading.isInTune = r.isInTune();
+        // As its window has it: a note held after it stops stays green if it ended in tune
+        reading.isInTune = r.isInTune() || (r.state == TunerDsp::Reading::State::held && std::abs (r.cents) <= TunerDsp::inTuneCents);
         reading.isMuted = tuner->getMuteParameter().isOn();
         reading.cents = r.cents;
         reading.hz = r.hz;
@@ -595,6 +596,7 @@ private:
                 plugin.isTuner = true;
                 plugin.isTunerMuted = tuner->getMuteParameter().isOn();
                 plugin.tunerHasStrings = tuner->getInstrument() != TunerNode::chromatic;
+                plugin.tunerHasOutput = tuner->getTotalNumOutputChannels() > 0;
             }
 
             // The graph's I/O and the loopback nodes are set up in Audio Settings, not here
