@@ -173,6 +173,7 @@ Turn Off
 Rise Time
 Pre-roll
 High Cut
+Harmonic
 Feedback
 Ceiling
 Sustain
@@ -187,18 +188,23 @@ Disable
 Enabled
 More...
 Smooth
+Tremolo
 Levels
 Looper
 Player
 Reverb
 Freeze
 Phaser
+Depth
 Delay
 Meter
 Shown
 Tools
 Color
 Speed
+Rate
+Sync
+Wave
 Gain
 Quit
 Save

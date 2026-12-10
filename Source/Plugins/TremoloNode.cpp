@@ -1,0 +1,629 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#include "TremoloNode.h"
+#include "ScalingEditor.h"
+
+//==============================================================================
+class TremoloEditor final : public Curve::ScalingEditor,
+                            private juce::Timer
+{
+public:
+    explicit TremoloEditor (TremoloNode& owner)
+        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
+          node (owner)
+    {
+        titleLabel.setText ("Tremolo", juce::dontSendNotification);
+        titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+        titleLabel.setJustificationType (juce::Justification::centred);
+        content.addAndMakeVisible (titleLabel);
+
+        setUpSegments ({ &vcaButton, &opticalButton, &harmonicButton });
+        vcaButton.setTooltip ("An LFO from a smooth triangle to a chopping square, into a VCA. Modeled on the circuit of a classic 1990s tremolo pedal");
+        opticalButton.setTooltip ("A neon lamp lighting a light-dependent resistor, which pulls the level down. Modeled on the circuit of a classic mid-1960s amp");
+        harmonicButton.setTooltip ("The lows and the highs rising and falling in turn, through a tube. Modeled on the circuit of a classic early-1960s amp");
+
+        setUpKnob (rateSlider, rateLabel, "Rate", 50.0, "LFO speed, from about once a second to 13 times a second");
+        setUpKnob (waveSlider, waveLabel, "Wave", 50.0, "The LFO's shape, from a triangle to a square that chops short gaps into the sound");
+        setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How far the level dips");
+        setUpKnob (opticalSpeedSlider, opticalSpeedLabel, "Speed", 50.0, "LFO speed, from about 4 to 12 times a second");
+        setUpKnob (opticalIntensitySlider, opticalIntensityLabel, "Intensity", 50.0, "How deep the tremolo goes: how far the light-dependent resistor pulls the level down");
+        setUpKnob (harmonicSpeedSlider, harmonicSpeedLabel, "Speed", 50.0, "LFO speed, from about 3 to 9 times a second");
+        setUpKnob (harmonicIntensitySlider, harmonicIntensityLabel, "Intensity", 50.0, "How far the lows and the highs rise and fall, in turn");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the tube; the level is compensated");
+        setUpKnob (divisionSlider, divisionLabel, "Rate", 6.0, "The LFO's cycle as a note value at the tempo");
+
+        syncButton.setTooltip ("Follows the tempo: the rate becomes a note value, and while the transport plays, the LFO follows the beat");
+        content.addAndMakeVisible (syncButton);
+
+        rateReadout.setFont (juce::FontOptions (10.0f));
+        rateReadout.setJustificationType (juce::Justification::centredLeft);
+        rateReadout.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        rateReadout.setTooltip ("The LFO's rate now");
+        content.addAndMakeVisible (rateReadout);
+
+        modelBinding.onParameterChanged = [this] { showModel(); };
+        syncBinding.onParameterChanged = [this] { showModel(); };
+        showModel();
+        openAtBaseSize();
+        startTimerHz (15);
+    }
+
+    ~TremoloEditor() override
+    {
+        stopTimer();
+        node.editorBeingDeleted (this);
+    }
+
+    void layoutContent() override
+    {
+        const int width = content.getWidth();
+        titleLabel.setBounds (10, 10, width - 20, 20);
+        const int segmentWidth = 90;
+        int x = width / 2 - 3 * segmentWidth / 2;
+        for (auto* b : { &vcaButton, &opticalButton, &harmonicButton })
+        {
+            b->setBounds (x, 34, segmentWidth, 22);
+            x += segmentWidth;
+        }
+
+        // The circuit's controls in a row, then Curve's own below
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        {
+            const int left = 10 + slot * slotWidth;
+            label.setBounds (left, 64, slotWidth, 16);
+            slider.setBounds (left + 4, 80, slotWidth - 8, 80);
+        };
+
+        place (rateSlider, rateLabel, 0);
+        place (opticalSpeedSlider, opticalSpeedLabel, 0);
+        place (harmonicSpeedSlider, harmonicSpeedLabel, 0);
+        place (divisionSlider, divisionLabel, 0);
+        place (waveSlider, waveLabel, 1);
+        place (depthSlider, depthLabel, 2);
+        place (opticalIntensitySlider, opticalIntensityLabel, 1);
+        place (harmonicIntensitySlider, harmonicIntensityLabel, 1);
+
+        syncButton.setBounds (14, 176, slotWidth, 22);
+        rateReadout.setBounds (14, 200, 2 * slotWidth - 10, 14);
+        driveLabel.setBounds (10 + 2 * slotWidth, 168, slotWidth, 16);
+        driveSlider.setBounds (14 + 2 * slotWidth, 184, slotWidth - 8, 60);
+    }
+
+private:
+    static constexpr int slotWidth = 95;   // four slots across the base width
+
+    juce::Rectangle<int> getBypassArea() const override
+    {
+        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+    }
+
+    void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
+    {
+        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
+        slider.setDoubleClickReturnValue (true, defaultValue);
+        slider.setTooltip (tooltip);
+        content.addChildComponent (slider);
+
+        label.setText (name, juce::dontSendNotification);
+        label.setFont (juce::FontOptions (11.0f));
+        label.setJustificationType (juce::Justification::centred);
+        label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addChildComponent (label);
+    }
+
+    void setUpSegments (std::initializer_list<juce::TextButton*> segments)
+    {
+        const auto count = (int) segments.size();
+        int i = 0;
+        for (auto* b : segments)
+        {
+            int edges = 0;
+            if (i > 0)          edges |= juce::Button::ConnectedOnLeft;
+            if (i < count - 1)  edges |= juce::Button::ConnectedOnRight;
+            b->setConnectedEdges (edges);
+            b->setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
+            content.addAndMakeVisible (b);
+            ++i;
+        }
+    }
+
+    /** Each model takes a colour from what it's modeled on. */
+    static juce::Colour modelColour (TremoloNode::Model model)
+    {
+        switch (model)
+        {
+            case TremoloNode::Model::vca:      return juce::Colour (0xff3aa58a);   // green
+            case TremoloNode::Model::optical:  return juce::Colour (0xff8fb8c9);   // silver-blue on black
+            case TremoloNode::Model::harmonic: return juce::Colour (0xffc08a55);   // brown and tan
+        }
+        return Curve::Colours::accent;
+    }
+
+    static juce::String modelName (TremoloNode::Model model)
+    {
+        switch (model)
+        {
+            case TremoloNode::Model::vca:      return "VCA Tremolo";
+            case TremoloNode::Model::optical:  return "Optical Tremolo";
+            case TremoloNode::Model::harmonic: return "Harmonic Tremolo";
+        }
+        return {};
+    }
+
+    void showModel()
+    {
+        const auto model = node.getModel();
+        const auto colour = modelColour (model);
+        setAccent (colour);
+        setCompactName (modelName (model));
+
+        for (auto* slider : { &rateSlider, &waveSlider, &depthSlider, &opticalSpeedSlider, &opticalIntensitySlider,
+                              &harmonicSpeedSlider, &harmonicIntensitySlider, &driveSlider, &divisionSlider })
+        {
+            slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
+            slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
+        }
+        syncButton.setColour (juce::ToggleButton::tickColourId, colour);
+        for (auto* b : { &vcaButton, &opticalButton, &harmonicButton })
+            b->setColour (juce::TextButton::buttonOnColourId, colour);
+
+        const bool synced = node.getSyncParameter().isOn();
+        const bool isVca = model == TremoloNode::Model::vca;
+        const bool isOptical = model == TremoloNode::Model::optical;
+        const bool isHarmonic = model == TremoloNode::Model::harmonic;
+
+        const auto show = [] (bool visible, std::initializer_list<juce::Component*> components)
+        {
+            for (auto* c : components)
+                c->setVisible (visible);
+        };
+        show (isVca && ! synced,      { &rateSlider, &rateLabel });
+        show (isOptical && ! synced,  { &opticalSpeedSlider, &opticalSpeedLabel });
+        show (isHarmonic && ! synced, { &harmonicSpeedSlider, &harmonicSpeedLabel });
+        show (synced,                 { &divisionSlider, &divisionLabel });
+        show (isVca,                  { &waveSlider, &waveLabel, &depthSlider, &depthLabel });
+        show (isOptical,              { &opticalIntensitySlider, &opticalIntensityLabel });
+        show (isHarmonic,             { &harmonicIntensitySlider, &harmonicIntensityLabel, &driveSlider, &driveLabel });
+    }
+
+    void timerCallback() override
+    {
+        const double hz = node.getLfoHz();
+        auto text = juce::String (hz, 2) + " Hz";
+        if (node.isSyncHeld())
+        {
+            const auto model = node.getModel();
+            text << (hz > 0.5 * (TremoloNode::minHz (model) + TremoloNode::maxHz (model))
+                         ? ", the circuit's fastest" : ", the circuit's slowest");
+        }
+        if (rateReadout.getText() != text)
+            rateReadout.setText (text, juce::dontSendNotification);
+    }
+
+    TremoloNode& node;
+    juce::Label titleLabel;
+    juce::TextButton vcaButton { "VCA" }, opticalButton { "Optical" }, harmonicButton { "Harmonic" };
+    juce::ToggleButton syncButton { "Sync" };
+    juce::Slider rateSlider, waveSlider, depthSlider, opticalSpeedSlider, opticalIntensitySlider;
+    juce::Slider harmonicSpeedSlider, harmonicIntensitySlider, driveSlider, divisionSlider;
+    juce::Label rateLabel, waveLabel, depthLabel, opticalSpeedLabel, opticalIntensityLabel;
+    juce::Label harmonicSpeedLabel, harmonicIntensityLabel, driveLabel, divisionLabel;
+    juce::Label rateReadout;
+
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &vcaButton, &opticalButton, &harmonicButton }, 1 };
+    InternalSliderBinding rateBinding              { node.getRateParameter(), rateSlider };
+    InternalSliderBinding waveBinding              { node.getWaveParameter(), waveSlider };
+    InternalSliderBinding depthBinding             { node.getDepthParameter(), depthSlider };
+    InternalSliderBinding opticalSpeedBinding      { node.getOpticalSpeedParameter(), opticalSpeedSlider };
+    InternalSliderBinding opticalIntensityBinding  { node.getOpticalIntensityParameter(), opticalIntensitySlider };
+    InternalSliderBinding harmonicSpeedBinding     { node.getHarmonicSpeedParameter(), harmonicSpeedSlider };
+    InternalSliderBinding harmonicIntensityBinding { node.getHarmonicIntensityParameter(), harmonicIntensitySlider };
+    InternalSliderBinding driveBinding             { node.getHarmonicDriveParameter(), driveSlider };
+    InternalSliderBinding divisionBinding          { node.getDivisionParameter(), divisionSlider };
+    InternalButtonBinding syncBinding              { node.getSyncParameter(), syncButton };
+    InternalButtonBinding bypassBinding            { node.getBypassParam(), bypassSwitch };
+};
+
+//==============================================================================
+namespace
+{
+    /** The 0-100% position where a monotonic function of the 0-1 position gives value (clamped to its ends). */
+    float positionFor (double value, const std::function<double (double)>& atPosition)
+    {
+        const bool rising = atPosition (1.0) > atPosition (0.0);
+        double low = 0.0, high = 1.0;
+        for (int i = 0; i < 40; ++i)
+        {
+            const double mid = 0.5 * (low + high);
+            ((atPosition (mid) < value) == rising ? low : high) = mid;
+        }
+        return (float) (100.0 * 0.5 * (low + high));
+    }
+
+    std::unique_ptr<InternalParameter> makePercent (const juce::String& id, const juce::String& name, float defaultPercent)
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        options.textToValue = [] (const juce::String& text) { return juce::jlimit (0.0f, 100.0f, text.trim().getFloatValue()); };
+        return std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options);
+    }
+
+    /** A rate knob, 0-100%, shown in Hz from the model's law; typing Hz finds the position. */
+    std::unique_ptr<InternalParameter> makeRate (const juce::String& id, const juce::String& name, double (*hzAt) (double))
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [hzAt] (float v) { return juce::String (hzAt (v / 100.0), 2) + " Hz"; };
+        options.textToValue = [hzAt] (const juce::String& text)
+        {
+            const auto t = text.trim();
+            if (t.endsWithChar ('%'))
+                return juce::jlimit (0.0f, 100.0f, t.getFloatValue());
+            return positionFor (t.getDoubleValue(), hzAt);
+        };
+        return std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, options);
+    }
+}
+
+//==============================================================================
+TremoloNode::TremoloNode()
+    : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+{
+    auto model = InternalParameter::makeChoice ("model", "Model", { "VCA", "Optical", "Harmonic" }, 0);
+    modelParam = model.get();
+    addHostedParameter (std::move (model));
+
+    auto rate = makeRate ("vcaRate", "Rate", &TremoloDsp::Vca::lfoHz);
+    rateParam = rate.get();
+    addHostedParameter (std::move (rate));
+
+    auto wave = makePercent ("vcaWave", "Wave", 50.0f);
+    waveParam = wave.get();
+    addHostedParameter (std::move (wave));
+
+    auto depth = makePercent ("vcaDepth", "Depth", 50.0f);
+    depthParam = depth.get();
+    addHostedParameter (std::move (depth));
+
+    auto opticalSpeed = makeRate ("opticalSpeed", "Optical Speed", &TremoloDsp::Optical::speedHz);
+    opticalSpeedParam = opticalSpeed.get();
+    addHostedParameter (std::move (opticalSpeed));
+
+    auto opticalIntensity = makePercent ("opticalIntensity", "Optical Intensity", 50.0f);
+    opticalIntensityParam = opticalIntensity.get();
+    addHostedParameter (std::move (opticalIntensity));
+
+    auto harmonicSpeed = makeRate ("harmonicSpeed", "Harmonic Speed", &TremoloDsp::Harmonic::speedHz);
+    harmonicSpeedParam = harmonicSpeed.get();
+    addHostedParameter (std::move (harmonicSpeed));
+
+    auto harmonicIntensity = makePercent ("harmonicIntensity", "Harmonic Intensity", 50.0f);
+    harmonicIntensityParam = harmonicIntensity.get();
+    addHostedParameter (std::move (harmonicIntensity));
+
+    {
+        // Up to +6 dB: past that, the tube's grid clipping folds back audibly at 48 kHz
+        InternalParameter::Options options;
+        options.label = "dB";
+        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        auto drive = std::make_unique<InternalParameter> ("harmonicDrive", "Harmonic Drive", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options);
+        harmonicDriveParam = drive.get();
+        addHostedParameter (std::move (drive));
+    }
+
+    auto sync = InternalParameter::makeBool ("sync", "Sync", false);
+    syncParam = sync.get();
+    addHostedParameter (std::move (sync));
+
+    juce::StringArray divisions;
+    for (const auto& d : TremoloDsp::syncDivisions())
+        divisions.add (d.name);
+    auto division = InternalParameter::makeChoice ("division", "Division", divisions, 6);   // 1/8
+    divisionParam = division.get();
+    addHostedParameter (std::move (division));
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
+}
+
+TremoloNode::~TremoloNode() = default;
+
+double TremoloNode::minHz (Model model) noexcept
+{
+    switch (model)
+    {
+        case Model::optical:  return TremoloDsp::Optical::minHz();
+        case Model::harmonic: return TremoloDsp::Harmonic::minHz();
+        case Model::vca:      break;
+    }
+    return TremoloDsp::Vca::minHz();
+}
+
+double TremoloNode::maxHz (Model model) noexcept
+{
+    switch (model)
+    {
+        case Model::optical:  return TremoloDsp::Optical::maxHz();
+        case Model::harmonic: return TremoloDsp::Harmonic::maxHz();
+        case Model::vca:      break;
+    }
+    return TremoloDsp::Vca::maxHz();
+}
+
+void TremoloNode::updateControls (double bpm)
+{
+    const double synced = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
+
+    TremoloDsp::VcaControls v;
+    v.rate = rateParam->get() / 100.0;
+    v.wave = waveParam->get() / 100.0;
+    v.depth = depthParam->get() / 100.0;
+    v.syncHz = synced;
+    vca.setControls (v);
+
+    TremoloDsp::AmpControls o;
+    o.speed = opticalSpeedParam->get() / 100.0;
+    o.intensity = opticalIntensityParam->get() / 100.0;
+    o.syncHz = synced;
+    optical.setControls (o);
+
+    TremoloDsp::AmpControls h;
+    h.speed = harmonicSpeedParam->get() / 100.0;
+    h.intensity = harmonicIntensityParam->get() / 100.0;
+    h.driveDb = harmonicDriveParam->get();
+    h.syncHz = synced;
+    harmonic.setControls (h);
+
+    switch (getModel())
+    {
+        case Model::optical:
+            syncHeld.store (synced > 0.0 && ! optical.syncInRange());
+            shownHz.store (optical.currentHz());
+            break;
+        case Model::harmonic:
+            syncHeld.store (synced > 0.0 && ! harmonic.syncInRange());
+            shownHz.store (harmonic.currentHz());
+            break;
+        case Model::vca:
+            syncHeld.store (synced > 0.0 && ! vca.syncInRange());
+            shownHz.store (vca.currentHz());
+            break;
+    }
+}
+
+void TremoloNode::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    const int channels = juce::jmax (1, getTotalNumInputChannels());
+
+    // The amp models work out their circuits' rates here, once, off the audio thread
+    vca.prepare (currentSampleRate, channels);
+    optical.prepare (currentSampleRate, channels);
+    harmonic.prepare (currentSampleRate, channels);
+
+    updateControls (120.0);
+    runningModel = getModel();
+    resetModel (runningModel);
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
+}
+
+void TremoloNode::releaseResources()
+{
+}
+
+void TremoloNode::reset()
+{
+    resetModel (getModel());
+}
+
+void TremoloNode::resetModel (Model model)
+{
+    switch (model)
+    {
+        case Model::optical:  optical.reset(); break;
+        case Model::harmonic: harmonic.reset(); break;
+        case Model::vca:      vca.reset(); break;
+    }
+}
+
+void TremoloNode::processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song)
+{
+    switch (model)
+    {
+        case Model::optical:  optical.process (data, numChannels, numSamples, song); break;
+        case Model::harmonic: harmonic.process (data, numChannels, numSamples, song); break;
+        case Model::vca:      vca.process (data, numChannels, numSamples); break;
+    }
+}
+
+void TremoloNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    if (isSuspended())
+        return;
+
+    const int numChannels = juce::jmin (buffer.getNumChannels(), getTotalNumInputChannels());
+    const int numSamples = buffer.getNumSamples();
+
+    if (numSamples == 0 || numChannels == 0)
+        return;
+
+    // The tempo, and the song position while the transport plays
+    bool playing = false;
+    double ppq = 0.0, bpm = 120.0;
+    if (auto* head = getPlayHead())
+    {
+        if (const auto pos = head->getPosition())
+        {
+            playing = pos->getIsPlaying() && pos->getPpqPosition().hasValue();
+            ppq = pos->getPpqPosition().orFallback (0.0);
+            if (const auto b = pos->getBpm(); b.hasValue() && *b > 0.0)
+                bpm = *b;
+        }
+    }
+
+    updateControls (bpm);
+
+    // A model switched to starts afresh, at the start of its LFO's cycle
+    const auto model = getModel();
+    if (model != runningModel)
+    {
+        runningModel = model;
+        resetModel (model);
+    }
+
+    // Bypassed and faded out: the input passes through, and nothing runs
+    const bool bypassed = bypassParam->isOn();
+    if (bypassed && bypassMix >= 1.0f)
+        return;
+
+    // Switched back on: afresh, as when the pedal is switched on
+    if (! bypassed && bypassMix >= 1.0f)
+        resetModel (model);
+
+    // Synced to a playing transport, the LFO follows the song position: the pedal's phase is set
+    // directly (between blocks it runs at exactly the division's rate, so this only moves it when
+    // the position jumps); the amp models' oscillators are pulled in by their phase lock
+    TremoloDsp::SongPosition song;
+    song.playing = syncParam->isOn() && playing;
+    song.division = divisionParam->getIndex();
+    song.ppq = ppq;
+    song.ppqPerSample = bpm / 60.0 / currentSampleRate;
+    if (model == Model::vca && song.playing && vca.syncInRange())
+        vca.setPhase (TremoloDsp::syncPhase (song.division, ppq));
+
+    if (! bypassed && bypassMix <= 0.0f)
+    {
+        processModel (model, buffer.getArrayOfWritePointers(), numChannels, numSamples, song);
+        return;
+    }
+
+    // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here
+    const float step = (float) (1.0 / (0.015 * currentSampleRate));
+    const float target = bypassed ? 1.0f : 0.0f;
+    const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
+    const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)    // not yet prepared: the input passes through
+        return;
+    auto* const* data = buffer.getArrayOfWritePointers();
+
+    for (int start = 0; start < numSamples; start += chunk)
+    {
+        const int length = juce::jmin (chunk, numSamples - start);
+        for (int ch = 0; ch < channels; ++ch)
+            dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+        auto piece = song;
+        piece.ppq += start * song.ppqPerSample;
+        juce::AudioBuffer<float> part (data, numChannels, start, length);
+        processModel (model, part.getArrayOfWritePointers(), numChannels, length, piece);
+
+        float mix = bypassMix;
+        for (int n = 0; n < length; ++n)
+        {
+            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                auto* out = data[ch] + start;
+                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+            }
+        }
+        bypassMix = mix;
+    }
+}
+
+juce::AudioProcessorEditor* TremoloNode::createEditor()
+{
+    return new TremoloEditor (*this);
+}
+
+bool TremoloNode::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto inSet  = layouts.getMainInputChannelSet();
+    const auto outSet = layouts.getMainOutputChannelSet();
+
+    if (inSet.isDisabled() || inSet != outSet)
+        return false;
+
+    return inSet.size() > 0;
+}
+
+void TremoloNode::fillInPluginDescription (juce::PluginDescription& description) const
+{
+    description.name = getName();
+    description.descriptiveName = getName();
+    description.pluginFormatName = "Internal";
+    description.category = "Plugins";
+    description.fileOrIdentifier = "Tremolo";
+    description.uniqueId = 0x54524D4C; // "TRML"
+    description.isInstrument = false;
+    description.numInputChannels = getMainBusNumInputChannels();
+    description.numOutputChannels = getMainBusNumOutputChannels();
+}
+
+void TremoloNode::getStateInformation (juce::MemoryBlock& destData)
+{
+    juce::XmlElement xml ("TREMOLO_SETTINGS");
+    const auto model = getModel();
+    xml.setAttribute ("model", model == Model::harmonic ? "harmonic" : model == Model::optical ? "optical" : "vca");
+    xml.setAttribute ("vcaRate", (double) rateParam->get());
+    xml.setAttribute ("vcaWave", (double) waveParam->get());
+    xml.setAttribute ("vcaDepth", (double) depthParam->get());
+    xml.setAttribute ("opticalSpeed", (double) opticalSpeedParam->get());
+    xml.setAttribute ("opticalIntensity", (double) opticalIntensityParam->get());
+    xml.setAttribute ("harmonicSpeed", (double) harmonicSpeedParam->get());
+    xml.setAttribute ("harmonicIntensity", (double) harmonicIntensityParam->get());
+    xml.setAttribute ("harmonicDrive", (double) harmonicDriveParam->get());
+    xml.setAttribute ("sync", syncParam->isOn());
+    xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
+    xml.setAttribute ("bypass", bypassParam->isOn());
+    copyXmlToBinary (xml, destData);
+}
+
+void TremoloNode::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
+        if (xml->hasTagName ("TREMOLO_SETTINGS"))
+        {
+            const auto model = xml->getStringAttribute ("model", "vca");
+            modelParam->set (model == "harmonic" ? 2.0f : model == "optical" ? 1.0f : 0.0f);
+            rateParam->set ((float) xml->getDoubleAttribute ("vcaRate", 50.0));
+            waveParam->set ((float) xml->getDoubleAttribute ("vcaWave", 50.0));
+            depthParam->set ((float) xml->getDoubleAttribute ("vcaDepth", 50.0));
+            opticalSpeedParam->set ((float) xml->getDoubleAttribute ("opticalSpeed", 50.0));
+            opticalIntensityParam->set ((float) xml->getDoubleAttribute ("opticalIntensity", 50.0));
+            harmonicSpeedParam->set ((float) xml->getDoubleAttribute ("harmonicSpeed", 50.0));
+            harmonicIntensityParam->set ((float) xml->getDoubleAttribute ("harmonicIntensity", 50.0));
+            harmonicDriveParam->set ((float) xml->getDoubleAttribute ("harmonicDrive", 0.0));
+            syncParam->set (xml->getBoolAttribute ("sync", false) ? 1.0f : 0.0f);
+
+            const auto divisionName = xml->getStringAttribute ("division", "1/8");
+            int division = 6;
+            for (size_t i = 0; i < TremoloDsp::syncDivisions().size(); ++i)
+                if (divisionName == TremoloDsp::syncDivisions()[i].name)
+                    division = (int) i;
+            divisionParam->set ((float) division);
+
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+        }
+    }
+}

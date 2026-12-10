@@ -1,0 +1,126 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "TremoloDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor with tremolos modeled on the circuits of classic tremolos:
+
+    - VCA: a 1990s tremolo pedal. Rate, Wave (triangle to square) and Depth.
+    - Optical: a mid-1960s amp's tremolo, a neon lamp lighting a light-dependent resistor.
+      Speed and Intensity.
+    - Harmonic: an early-1960s amp's harmonic tremolo, a low and a high band moved in opposite
+      phase by a tube's bias. Speed, Intensity and Drive.
+
+    Sync sets the LFO's rate from a note division of the host's tempo, and while the transport
+    plays, its phase from the song position (the amp models' oscillators through a phase lock).
+    Each channel has its own audio path, driven by one LFO. No latency.
+
+    It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms, and switching back on, or to another model, starts
+    the LFO afresh.
+*/
+class TremoloNode : public juce::AudioPluginInstance
+{
+public:
+    TremoloNode();
+    ~TremoloNode() override;
+
+    enum class Model { vca = 0, optical = 1, harmonic = 2 };
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Tremolo"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 2, modelParam->getIndex()); }
+
+    InternalParameter& getModelParameter() noexcept             { return *modelParam; }
+    InternalParameter& getRateParameter() noexcept              { return *rateParam; }
+    InternalParameter& getWaveParameter() noexcept              { return *waveParam; }
+    InternalParameter& getDepthParameter() noexcept             { return *depthParam; }
+    InternalParameter& getOpticalSpeedParameter() noexcept      { return *opticalSpeedParam; }
+    InternalParameter& getOpticalIntensityParameter() noexcept  { return *opticalIntensityParam; }
+    InternalParameter& getHarmonicSpeedParameter() noexcept     { return *harmonicSpeedParam; }
+    InternalParameter& getHarmonicIntensityParameter() noexcept { return *harmonicIntensityParam; }
+    InternalParameter& getHarmonicDriveParameter() noexcept     { return *harmonicDriveParam; }
+    InternalParameter& getSyncParameter() noexcept              { return *syncParam; }
+    InternalParameter& getDivisionParameter() noexcept          { return *divisionParam; }
+    InternalParameter& getBypassParam() noexcept                { return *bypassParam; }
+
+    /** The LFO's rate now, in Hz, and whether Sync's division is out of the circuit's range. */
+    double getLfoHz() const noexcept            { return shownHz.load(); }
+    bool isSyncHeld() const noexcept            { return syncHeld.load(); }
+
+    /** The slowest and fastest rates a model's circuit goes. The amp models' come from their
+        circuits, worked out once (about a third of a second) by the first prepareToPlay. */
+    static double minHz (Model model) noexcept;
+    static double maxHz (Model model) noexcept;
+
+private:
+    void updateControls (double bpm);
+    void resetModel (Model model);
+    void processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song);
+
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* rateParam = nullptr;
+    InternalParameter* waveParam = nullptr;
+    InternalParameter* depthParam = nullptr;
+    InternalParameter* opticalSpeedParam = nullptr;
+    InternalParameter* opticalIntensityParam = nullptr;
+    InternalParameter* harmonicSpeedParam = nullptr;
+    InternalParameter* harmonicIntensityParam = nullptr;
+    InternalParameter* harmonicDriveParam = nullptr;
+    InternalParameter* syncParam = nullptr;
+    InternalParameter* divisionParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+
+    TremoloDsp::Vca vca;
+    TremoloDsp::Optical optical;
+    TremoloDsp::Harmonic harmonic;
+    Model runningModel = Model::vca;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
+    TremoloDsp::RelaxedValue shownHz;
+    std::atomic<bool> syncHeld { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TremoloNode)
+};

@@ -252,6 +252,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Saturation")
         return "Saturation: Tape, transformer and tube saturation";
 
+    if (name == "Tremolo")
+        return "Tremolo: A classic 1990s tremolo pedal and two 1960s amp tremolos, optical and harmonic, with tempo sync";
+
     if (name == "Audio Recorder")
         return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
 
