@@ -152,6 +152,7 @@ Immediately
 Stop at End
 Transformer
 Normalizing
+Repeat Rate
 Start Over
 Compressor
 Curve Help
@@ -185,6 +186,9 @@ Key Input
 Resonance
 Intensity
 LFO Depth
+Tape Echo
+Tape Wear
+Darkening
 Loudness
 MIDI I/O
 Settings

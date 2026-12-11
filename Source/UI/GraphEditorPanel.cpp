@@ -258,6 +258,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Envelope Filter")
         return "Envelope Filter: Auto-wahs, optical, synth-style and triggered, and an inductor wah for an expression pedal";
 
+    if (name == "Tape Echo")
+        return "Tape Echo: A classic 1970s tape echo, with three playback heads, its wow and flutter and its runaway repeats";
+
     if (name == "Tremolo")
         return "Tremolo: A classic 1990s tremolo pedal and two 1960s amp tremolos, optical and harmonic, with tempo sync";
 

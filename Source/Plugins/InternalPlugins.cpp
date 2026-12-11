@@ -71,6 +71,7 @@
 #include "PluginGraph.h"
 #include "ReverbNode.h"
 #include "SaturationNode.h"
+#include "TapeEchoNode.h"
 #include "TremoloNode.h"
 #include "EnvelopeFilterNode.h"
 #include "TunerNode.h"
@@ -265,6 +266,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         TremoloNode().fillInPluginDescription (trml);
         result.push_back (trml);
 
+        PluginDescription tpec;
+        TapeEchoNode().fillInPluginDescription (tpec);
+        result.push_back (tpec);
+
         PluginDescription envf;
         EnvelopeFilterNode().fillInPluginDescription (envf);
         result.push_back (envf);
@@ -380,6 +385,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ReverbNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
+        [] { return std::make_unique<TapeEchoNode>(); },
         [] { return std::make_unique<EnvelopeFilterNode>(); },
         [] { return std::make_unique<TunerNode>(); },
         [] { return std::make_unique<MeterNode>(); },
