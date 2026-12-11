@@ -1,6 +1,6 @@
 // Checks the Reverb node's processing: decay times against the
 // controls at several sample rates, the low and high decay, Freeze, stability while the
-// controls move, stereo, Mix, sleeping, and the cost. Build and run: tests/reverb-dsp/run.sh
+// controls move, stereo, Mix, sleeping, sound already playing at a reset, and the cost. Build and run: tests/reverb-dsp/run.sh
 
 #include "../../Source/Plugins/ReverbDsp.h"
 
@@ -43,13 +43,17 @@ double db (double x) { return 10.0 * std::log10 (std::max (x, 1e-30)); }     // 
 
 struct Stereo { std::vector<float> left, right; };
 
-/** Runs through a freshly prepared reverb in uneven blocks. change(reverb, seconds) may alter the controls per block. */
+/** Runs through a freshly prepared reverb in uneven blocks. change(reverb, seconds) may alter the controls per block.
+    A silent block first, as from a reverb waiting for sound, so the input isn't faded in. */
 template <typename Change>
 Stereo run (Controls c, Stereo signal, double sampleRate, bool mono, Change change)
 {
     Reverb reverb;
     reverb.setControls (c);
     reverb.prepare (sampleRate);
+
+    float quietLeft[64] = {}, quietRight[64] = {};
+    reverb.process (quietLeft, quietRight, mono, 64);
 
     const int sizes[] = { 64, 512, 37, 256, 1024 };
     size_t position = 0;
@@ -420,6 +424,43 @@ int main()
         });
         checkRange ("Tail after 2 s at Mix 0, 3.2-3.6 s (dB re 0.6-1.0 s)",
                     db (power (held.left, rate, 3.2, 3.6) / power (held.left, rate, 0.6, 1.0)), -40.0, -10.0);
+    }
+
+    std::printf ("\nSound already playing at a reset\n");
+    {
+        // A held 220 Hz tone, the reverb reset mid-cycle as on switching it on: the input mustn't
+        // start with a jump, which the tank rings out as a puff of noise. The treble in the first
+        // 100 ms stays near where the tone settles, rather than ~30 dB above it
+        const double rate = 48000.0;
+        auto c = plain (2.0);
+        c.highCutHz = 12000.0;
+        const auto tone = [rate] (size_t n) { return 0.5f * (float) std::sin (1.3 + 2.0 * pi * 220.0 * (double) n / rate); };
+
+        Reverb r;
+        r.setControls (c);
+        r.prepare (rate);
+        auto in = silence (rate, 5.0);
+        for (size_t n = 0; n < in.left.size(); ++n)
+            in.left[n] = in.right[n] = tone (n);
+
+        for (size_t n = 0; n < in.left.size(); n += 256)
+        {
+            if (n == (size_t) (4.0 * rate))
+                r.reset();     // 4 s in, with the tone settled and still playing
+            r.process (in.left.data() + n, in.right.data() + n, false, (int) std::min<size_t> (256, in.left.size() - n));
+        }
+
+        // Second difference: the treble, with the 220 Hz tone itself 60 dB down. After the reset,
+        // from 10 ms on: clearing the tank steps the wet output to nothing, which the node's bypass
+        // fade covers but a bare reset doesn't
+        std::vector<float> treble (in.left.size(), 0.0f);
+        for (size_t n = 2; n < treble.size(); ++n)
+            treble[n] = in.left[n] - 2.0f * in.left[n - 1] + in.left[n - 2];
+
+        checkRange ("Treble 10-100 ms after the reset vs 3-4 s, settled (dB)",
+                    db (power (treble, rate, 4.01, 4.1) / power (treble, rate, 3.0, 4.0)), -40.0, 10.0);
+        checkRange ("Treble 0-100 ms after prepare vs 3-4 s, settled (dB)",
+                    db (power (treble, rate, 0.0, 0.1) / power (treble, rate, 3.0, 4.0)), -40.0, 10.0);
     }
 
     std::printf ("\nCost\n");

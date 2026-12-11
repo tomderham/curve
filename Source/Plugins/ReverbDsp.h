@@ -38,6 +38,10 @@
 
     Sample-rate independent (everything is in ms and Hz), no latency, no
     allocation after prepare(). Sleeps while the input and the tail are silent.
+
+    After prepare() or reset(), what goes into the reverb fades in over 20 ms, unless it
+    starts from silence: sound already playing would otherwise start with a jump, a click
+    that the tank rings out as a puff of noise.
 */
 namespace ReverbDsp
 {
@@ -63,6 +67,7 @@ constexpr double maxPreDelayMs = 250.0;
 constexpr double lowCrossoverHz = 200.0;
 constexpr double highCrossoverHz = 4000.0;
 constexpr double maxModulationMs = 0.4;      // peak excursion of the modulated allpasses
+constexpr double inputFadeSeconds = 0.02;    // the input's fade in after a reset
 
 /** The tank's scale for a Size position: 0.15x to 1.5x of the lengths below, exponentially. */
 inline double sizeScale (double size) noexcept
@@ -254,6 +259,7 @@ public:
 
         smoothing = (float) (1.0 - std::exp (-1.0 / (0.08 * sampleRate)));     // 80 ms for Size and Pre-delay
         gainSmoothing = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate))); // 20 ms for gains
+        inputStep = (float) (1.0 / (inputFadeSeconds * sampleRate));
         lowSplit = onePole (lowCrossoverHz, sampleRate);
         highSplit = onePole (highCrossoverHz, sampleRate);
 
@@ -306,6 +312,7 @@ public:
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
+        inputFade = 0.0f;     // fades in, unless the next block is silent
         quietSamples = 0;
         asleep = true;
     }
@@ -339,11 +346,15 @@ public:
             const float inL = left[n], inR = monoInput ? inL : right[n];
             inputPeak = std::max (inputPeak, std::max (std::abs (inL), std::abs (inR)));
 
+            // Into the reverb, fading in after a reset (the dry is left alone)
+            if (inputFade < 1.0f)
+                inputFade = std::min (1.0f, inputFade + inputStep);
+
             // Input: pre-delay, low and high cut, then diffusion on each side
             float diffused[2];
             for (size_t s = 0; s < 2; ++s)
             {
-                const float x = s == 0 ? inL : inR;
+                const float x = inputFade * (s == 0 ? inL : inR);
                 const float delayed = preDelay[s].read (preDelaySamples + 2.0f);     // 2 samples more, for the cubic
                 preDelay[s].write (x);
 
@@ -412,7 +423,10 @@ public:
         const bool quiet = wetPeak < silence && inputPeak < silence && ! controls.freeze;
         quietSamples = quiet ? quietSamples + numSamples : 0;
         if (quietSamples > (int) (0.5 * sampleRate))
+        {
             reset();     // asleep, at the controls as they are
+            inputFade = 1.0f;     // it starts from silence: the next sound goes in whole
+        }
     }
 
     bool isAsleep() const noexcept    { return asleep; }
@@ -550,6 +564,7 @@ private:
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
+        inputFade = 1.0f;     // silence in: nothing to fade in
         asleep = true;
     }
 
@@ -606,6 +621,7 @@ private:
     float dryGain = 1.0f, dryTarget = 1.0f, wetGain = 0.0f, wetTarget = 0.0f;
     float width = 1.0f, widthTarget = 1.0f, modulationSamples = 0.0f, modulationTarget = 0.0f, maxModulation = 0.0f;
     float smoothing = 0.0f, gainSmoothing = 0.0f;
+    float inputFade = 1.0f, inputStep = 0.0f;
     int quietSamples = 0;
     bool asleep = true;
 };

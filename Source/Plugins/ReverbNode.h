@@ -26,7 +26,8 @@
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its
     window can have a Bypass button; Curve's bypass drives the same parameter.
-    Switching it fades over 15 ms, and switching back on starts with an empty tail.
+    Switching it fades over 15 ms, and switching back on starts with an empty tail, the
+    input fading into it (see ReverbDsp).
 */
 class ReverbNode : public juce::AudioPluginInstance
 {
