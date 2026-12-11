@@ -1199,6 +1199,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 }
             }
         }), true);
+
+        // JUCE gives a dialog's buttons the focus first; the field takes it, and its text selected, so typing replaces it
+        alert->getTextEditor ("nodeName")->grabKeyboardFocus();
     }
 
     void showWindow (PluginWindow::Type type)

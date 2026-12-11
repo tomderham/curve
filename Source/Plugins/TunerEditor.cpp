@@ -936,6 +936,9 @@ private:
                                                         "Those aren't notes Curve can read. Write each as a letter, an optional # or b, and an "
                                                         "octave, e.g. E2 F#3 Bb1, up to 12 of them.");
         }), true);
+
+        // JUCE gives a dialog's buttons the focus first; the field takes it, and its text selected, so typing replaces it
+        alert->getTextEditor ("strings")->grabKeyboardFocus();
     }
 
     void showReferenceMenu()
@@ -980,6 +983,9 @@ private:
                                                             "The reference must be a number of hertz from 415 to 466, e.g. 442.");
             }
         }), true);
+
+        // As in editCustomStrings()
+        alert->getTextEditor ("hz")->grabKeyboardFocus();
     }
 
     void showSettingsMenu()

@@ -356,6 +356,69 @@ public:
     }
 
     //==============================================================================
+    // A dialog's icon as a small badge beside its title, in Curve's colours, rather than JUCE's
+    // large, faded "?" or "!" cut off by the window's corner. AlertWindow keeps an 80 px column
+    // on the left for the icon, and starts its text 30 px down.
+    // A dialog's buttons all as wide as its widest, rather than each fitted to its own label
+    juce::Array<int> getWidthsForTextButtons (juce::AlertWindow& alert, const juce::Array<juce::TextButton*>& buttons) override
+    {
+        int widest = 80;
+        for (auto width : juce::LookAndFeel_V4::getWidthsForTextButtons (alert, buttons))
+            widest = juce::jmax (widest, width);
+
+        juce::Array<int> widths;
+        widths.insertMultiple (0, widest, buttons.size());
+        return widths;
+    }
+
+    void drawAlertBox (juce::Graphics& g, juce::AlertWindow& alert,
+                       const juce::Rectangle<int>& textArea, juce::TextLayout& textLayout) override
+    {
+        juce::ignoreUnused (textArea);
+        namespace C = Curve::Colours;
+
+        const auto bounds = alert.getLocalBounds().toFloat();
+        g.setColour (alert.findColour (juce::AlertWindow::backgroundColourId));
+        g.fillRect (bounds);
+        g.setColour (C::edge);
+        g.drawRect (bounds, 1.0f);
+
+        const auto type = alert.getAlertType();
+        int iconSpace = 0;
+
+        if (type != juce::MessageBoxIconType::NoIcon)
+        {
+            iconSpace = 80;
+            const auto badge = juce::Rectangle<float> (36.0f, 36.0f).withCentre ({ 42.0f, 44.0f });
+            const bool warning = type == juce::MessageBoxIconType::WarningIcon;
+
+            if (warning)
+            {
+                juce::Path triangle;
+                triangle.addTriangle (badge.getCentreX(), badge.getY() + 1.0f,
+                                      badge.getRight(), badge.getBottom() - 2.0f,
+                                      badge.getX(), badge.getBottom() - 2.0f);
+                g.setColour (C::warning);
+                g.fillPath (triangle.createPathWithRoundedCorners (4.0f));
+            }
+            else
+            {
+                g.setColour (C::accent);
+                g.fillEllipse (badge);
+            }
+
+            g.setColour (warning ? C::canvas : juce::Colours::white);
+            g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+            g.drawText (warning ? "!" : (type == juce::MessageBoxIconType::InfoIcon ? "i" : "?"),
+                        badge.translated (0.0f, warning ? 3.0f : 0.0f), juce::Justification::centred, false);
+        }
+
+        g.setColour (alert.findColour (juce::AlertWindow::textColourId));
+        textLayout.draw (g, juce::Rectangle<int> (iconSpace + 1, 30, alert.getWidth() - iconSpace - 1,
+                                                  alert.getHeight() - getAlertWindowButtonHeight() - 20).toFloat());
+    }
+
+    //==============================================================================
     // Controls: flat and rounded, with a quiet edge, and the accent for what's on or focused
 
     static constexpr float corner = 6.0f;

@@ -565,6 +565,9 @@ private:
                                                              "A file with that name may already be in its folder.");
             }
         }), false);
+
+        // JUCE gives a dialog's buttons the focus first; the field takes it, and its text selected, so typing replaces it
+        renameWindow->getTextEditor ("name")->grabKeyboardFocus();
     }
 
     AudioRecorderNode& recorder;

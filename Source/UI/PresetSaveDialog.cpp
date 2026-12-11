@@ -958,6 +958,9 @@ void PresetSaveDialog::promptRename (const juce::File& file)
             }
         }
     }), true);
+
+    // JUCE gives a dialog's buttons the focus first; the field takes it, and its text selected, so typing replaces it
+    alert->getTextEditor ("newName")->grabKeyboardFocus();
 }
 
 void PresetSaveDialog::promptMoveToTrash (const juce::File& file)
