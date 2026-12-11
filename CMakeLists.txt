@@ -53,6 +53,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/PanNode.cpp
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/PhaserNode.cpp
+    Source/Plugins/EnvelopeFilterNode.cpp
     Source/Plugins/TremoloNode.cpp
     Source/Plugins/TunerNode.cpp
     Source/Plugins/TunerEditor.cpp

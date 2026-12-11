@@ -24,7 +24,7 @@
   "One preset, with separate correction for each set of outputs.": "프리셋 하나로 출력별 보정을 따로 적용합니다.",
   "Practice and play live": "연습과 라이브 연주",
   "Keep a piano, synth or guitar rig ready without opening a DAW. Curve runs instrument plug-ins in the background and mixes them with your system audio.": "DAW를 열지 않고도 피아노, 신스, 기타 장비를 바로 쓸 수 있습니다. Curve는 악기 플러그인을 백그라운드에서 실행하고 시스템 오디오와 믹스합니다.",
-  "Shape the sound with Curve's own compressors, saturation, phasers, tremolo, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.": "Curve 자체 컴프레서, 새추레이션, 페이저, 트레몰로, 코러스, 플랜저, 아날로그 딜레이, 리버브로 사운드를 다듬을 수 있습니다. 상당수가 클래식 페달과 스튜디오 장비의 회로를 모델링했습니다.",
+  "Shape the sound with Curve's own compressors, saturation, phasers, tremolo, envelope filters, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.": "Curve 자체 컴프레서, 새추레이션, 페이저, 트레몰로, 엔벨로프 필터, 코러스, 플랜저, 아날로그 딜레이, 리버브로 사운드를 다듬을 수 있습니다. 상당수가 클래식 페달과 스튜디오 장비의 회로를 모델링했습니다.",
   "Lock your plug-in windows into a fixed layout, switch scenes without reloading plug-ins, and use MIDI Learn to control them from your controller.": "플러그인 창을 고정된 레이아웃으로 잠그고, 플러그인을 다시 불러오지 않고 장면을 전환하며, MIDI Learn으로 컨트롤러에서 제어하세요.",
   "MIDI control": "MIDI 컨트롤",
   "Key features": "주요 기능",

@@ -105,6 +105,8 @@ Turn Effects On
 Use legacy menu
 Play Next Track
 Curve Recording
+Envelope Filter
+Stereo Inverted
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -178,6 +180,11 @@ Pre-delay
 Core Size
 Character
 Normalize
+Env Sweep
+Key Input
+Resonance
+Intensity
+LFO Depth
 Loudness
 MIDI I/O
 Settings
@@ -188,6 +195,8 @@ Pre-roll
 High Cut
 Harmonic
 Feedback
+Position
+Envelope
 Ceiling
 Sustain
 Limiter
@@ -196,6 +205,9 @@ Flanger
 Clipper
 Low Cut
 Optical
+Release
+Trigger
+Cut Off
 Chorus
 Disable
 Enabled
@@ -208,14 +220,27 @@ Player
 Reverb
 Freeze
 Phaser
+LFO to
+Color
+Attack
+Supply
+Linked
+Source
+Filter
 Tuner
 Depth
 Delay
 Meter
 Shown
 Tools
-Color
 Speed
+Decay
+Blend
+Synth
+Pedal
+Sweep
+Level
+Range
 Done
 Rate
 Sync
@@ -227,6 +252,10 @@ JFET
 Tape
 Tube
 Bias
+Gate
 VCA
 OTA
 Pan
+
+Wah
+LFO

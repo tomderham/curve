@@ -34,7 +34,7 @@ Keep a piano, synth or guitar rig ready without opening a DAW. Loop, play backin
 - Presets and scenes, switched from the panel, keyboard or MIDI, with MIDI Learn for plug-in controls.
 - Plug-in window layouts saved with each preset: lock, snap, crop and keep on top.
 - Built-in plug-ins for EQ, crossfeed, metering, tuning, routing, recording, looping and playback, plus Transport, Score Viewer and Music Remote.
-- Built-in effects: compressors, saturation, phasers, tremolo, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.
+- Built-in effects: compressors, saturation, phasers, tremolo, envelope filters, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.
 - Follows your Mac's output device if you like, and recovers by itself after sleep or reconnecting an interface.
 - Stable hosting based on JUCE 8.0.16 with backported fixes. Help in nine languages.
 

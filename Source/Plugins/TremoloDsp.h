@@ -409,8 +409,10 @@ struct Triode
 //==============================================================================
 /**
     A small circuit solved by nodal analysis: resistors, resistors to fixed supplies, capacitors
-    (trapezoidal), triodes, and a neon lamp. Each step solves the node voltages by Newton's method
-    with a dense matrix, which suits the few nodes of a tremolo's oscillator. Node -1 is ground.
+    and inductors (trapezoidal), triodes, a neon lamp, diodes, bipolar transistors (Ebers-Moll)
+    and op-amps that run out of swing. Each step solves the node voltages by Newton's method with
+    a dense matrix, which suits the few nodes of a pedal's or a tremolo's circuit. Node -1 is
+    ground.
 */
 template <int N>
 class Circuit
@@ -435,6 +437,33 @@ public:
             slope = -1.0 / series;
             return (across - maintain) / series;
         }
+    };
+
+    /** A junction's diode law, Is (e^(v / nVt) - 1), continued as a straight line past 1 A so
+        that Newton's first steps can't overflow it. */
+    struct Junction
+    {
+        double is = 1e-14, nvt = 0.02585;
+
+        double current (double v, double& slope) const noexcept
+        {
+            const double limit = nvt * std::log (1.0 / is);
+            if (v > limit)
+            {
+                const double atLimit = is * std::exp (limit / nvt);
+                slope = atLimit / nvt;
+                return atLimit - is + slope * (v - limit);
+            }
+            const double e = is * std::exp (v / nvt);
+            slope = e / nvt;
+            return e - is;
+        }
+    };
+
+    /** An NPN transistor's Ebers-Moll constants: saturation current, forward and reverse beta. */
+    struct Npn
+    {
+        double is = 1e-14, betaF = 100.0, betaR = 5.0;
     };
 
     int resistor (int a, int b, double ohms)
@@ -466,12 +495,40 @@ public:
 
     /** A supply's voltage (a signal source, for one); its resistance is kept. */
     void setSupply (int index, double volts) noexcept { supplies[(size_t) index].volts = volts; }
+
+    /** A supply's resistance (a variable resistor to a fixed voltage, for one). */
+    void setSupplyOhms (int index, double ohms) noexcept
+    {
+        auto& s = supplies[(size_t) index];
+        const double g = 1.0 / std::max (ohms, 1e-3);
+        if (changed (s.g, g))
+        {
+            s.g = g;
+            dirty = true;
+        }
+    }
     void capacitor (int a, int b, double farads)   { capacitors.push_back ({ a, b, farads }); dirty = true; }
 
     /** A triode; a plate of ground means one tied straight to a supply of plateVolts. */
     void triode (int g, int p, int k, double plateVolts = 0.0) { triodes.push_back ({ g, p, k, plateVolts }); }
 
     void neon (int node, double supplyVolts, double seriesOhms) { neonLamp = { node, supplyVolts, seriesOhms }; hasNeon = true; }
+
+    /** A diode from anode to cathode. */
+    void diode (int anode, int cathode, Junction law) { diodes.push_back ({ anode, cathode, law }); }
+
+    /** An NPN transistor; a collector of ground means one tied straight to a supply of collectorVolts. */
+    void npn (int b, int c, int e, Npn law, double collectorVolts = 0.0) { transistors.push_back ({ b, c, e, law, collectorVolts }); }
+
+    /** An inductor with its winding's resistance in series. */
+    void inductor (int a, int b, double henries, double seriesOhms) { inductors.push_back ({ a, b, henries, std::max (seriesOhms, 1e-3) }); dirty = true; }
+
+    /** An op-amp: its output, through outputOhms, is mid plus the open-loop gain times the inputs'
+        difference, until it runs out of swing (measured from mid). */
+    void opAmp (int plus, int minus, int out, double mid, Swing swing, double openLoopGain = 1e5, double outputOhms = 100.0)
+    {
+        opAmps.push_back ({ plus, minus, out, mid, swing, openLoopGain, 1.0 / outputOhms });
+    }
 
     void setTimeStep (double seconds) noexcept
     {
@@ -491,15 +548,17 @@ public:
     struct State
     {
         std::array<double, N> x {};
-        std::vector<double> capCurrents;
+        std::vector<double> capCurrents, inductorCurrents;
         bool lit = false;
     };
 
     State getState() const
     {
-        State s { x, {}, neonLamp.lit };
+        State s { x, {}, {}, neonLamp.lit };
         for (const auto& c : capacitors)
             s.capCurrents.push_back (c.current);
+        for (const auto& l : inductors)
+            s.inductorCurrents.push_back (l.current);
         return s;
     }
 
@@ -508,8 +567,13 @@ public:
         x = s.x;
         for (size_t i = 0; i < capacitors.size() && i < s.capCurrents.size(); ++i)
             capacitors[i].current = s.capCurrents[i];
+        for (size_t i = 0; i < inductors.size() && i < s.inductorCurrents.size(); ++i)
+            inductors[i].current = s.inductorCurrents[i];
         neonLamp.lit = s.lit;
     }
+
+    /** The current through an inductor, from a to b. */
+    double inductorCurrent (int index) const noexcept { return inductors[(size_t) index].current; }
 
     /** The DC operating point (capacitors open), from a first guess of every node at the given
         voltages, in at most rounds x 50 Newton iterations (a few suffice from a close guess, as
@@ -526,6 +590,9 @@ public:
         dirty = true;
         for (auto& c : capacitors)
             c.current = 0.0;
+        for (auto& l : inductors)
+            l.current = (voltage (l.a) - voltage (l.b)) / l.ohms;
+        syncCapacitors();
     }
 
     /** One time step. */
@@ -539,6 +606,13 @@ public:
             const double geq = 2.0 * c.farads / dt;
             c.current = geq * (v - c.v) - c.current;
             c.v = v;
+        }
+
+        for (auto& l : inductors)
+        {
+            const double v = voltage (l.a) - voltage (l.b);
+            l.current = inductorG (l) * (v + l.v + (2.0 * l.henries / dt - l.ohms) * l.current);
+            l.v = v;
         }
 
         if (hasNeon)
@@ -575,6 +649,8 @@ public:
     {
         for (auto& c : capacitors)
             c.v = voltage (c.a) - voltage (c.b);
+        for (auto& l : inductors)
+            l.v = voltage (l.a) - voltage (l.b);
     }
 
 private:
@@ -582,6 +658,23 @@ private:
     struct Supply    { int a; double volts, g; };
     struct Capacitor { int a, b; double farads, v = 0.0, current = 0.0; };
     struct Tube      { int g, p, k; double plateVolts; };
+    struct Diode     { int a, k; Junction law; };
+    struct Bjt       { int b, c, e; Npn law; double collectorVolts; };
+    struct Inductor  { int a, b; double henries, ohms, v = 0.0, current = 0.0; };
+    struct OpAmp     { int plus, minus, out; double mid; Swing swing; double gain, g; };
+
+    double inductorG (const Inductor& l) const noexcept { return dcSolve ? 1.0 / l.ohms : 1.0 / (l.ohms + 2.0 * l.henries / dt); }
+
+    /** The swing's slope at v. */
+    static double swingSlope (const Swing& s, double v) noexcept
+    {
+        const double limit = v >= 0.0 ? s.up : s.down;
+        const double knee = 0.85 * limit, a = std::abs (v);
+        if (a <= knee)
+            return 1.0;
+        const double t = std::tanh ((a - knee) / (limit - knee));
+        return 1.0 - t * t;
+    }
 
     using Matrix = std::array<std::array<double, N>, N>;
 
@@ -609,6 +702,8 @@ private:
         if (! dcSolve)
             for (const auto& c : capacitors)
                 stamp (linear, c.a, c.b, 2.0 * c.farads / dt);
+        for (const auto& l : inductors)
+            stamp (linear, l.a, l.b, inductorG (l));
         dirty = false;
     }
 
@@ -629,6 +724,13 @@ private:
                 const double history = 2.0 * c.farads / dt * c.v + c.current;
                 if (c.a != ground) fixed[(size_t) c.a] += history;
                 if (c.b != ground) fixed[(size_t) c.b] -= history;
+            }
+            for (const auto& l : inductors)
+            {
+                // The part of the current from a to b that doesn't depend on this step's voltage
+                const double history = inductorG (l) * (l.v + (2.0 * l.henries / dt - l.ohms) * l.current);
+                if (l.a != ground) fixed[(size_t) l.a] -= history;
+                if (l.b != ground) fixed[(size_t) l.b] += history;
             }
         }
 
@@ -666,6 +768,54 @@ private:
                 add (t.p, ip, dg, dp, -dg - dp);
                 add (t.g, ig, dgg, 0.0, -dgg);
                 add (t.k, -ip - ig, -dg - dgg, -dp, dg + dp + dgg);
+            }
+
+            // Adds a current leaving a node into a device, and its slopes against other nodes
+            const auto leave = [&] (int node, double value) { if (node != ground) f[(size_t) node] += value; };
+            const auto depends = [&] (int node, int against, double value) { if (node != ground && against != ground) j[(size_t) node][(size_t) against] += value; };
+
+            for (const auto& d : diodes)
+            {
+                double g;
+                const double i = d.law.current (voltage (d.a) - voltage (d.k), g) + 1e-12 * (voltage (d.a) - voltage (d.k));
+                g += 1e-12;
+                leave (d.a, i);
+                leave (d.k, -i);
+                depends (d.a, d.a, g);  depends (d.a, d.k, -g);
+                depends (d.k, d.a, -g); depends (d.k, d.k, g);
+            }
+
+            for (const auto& q : transistors)
+            {
+                const double vb = voltage (q.b), ve = voltage (q.e);
+                const double vc = q.c == ground ? q.collectorVolts : voltage (q.c);
+                const Junction junction { q.law.is, 0.02585 };
+                double gf, gr;
+                const double forward = junction.current (vb - ve, gf);
+                const double reverse = junction.current (vb - vc, gr);
+                const double ic = forward - reverse * (1.0 + 1.0 / q.law.betaR);
+                const double ib = forward / q.law.betaF + reverse / q.law.betaR;
+
+                // Slopes against vb, vc, ve
+                const double cb = gf - gr * (1.0 + 1.0 / q.law.betaR), cc = gr * (1.0 + 1.0 / q.law.betaR), ce = -gf;
+                const double bb = gf / q.law.betaF + gr / q.law.betaR, bc = -gr / q.law.betaR, be = -gf / q.law.betaF;
+                leave (q.c, ic);
+                leave (q.b, ib);
+                leave (q.e, -ic - ib);
+                depends (q.c, q.b, cb);        depends (q.c, q.c, cc);        depends (q.c, q.e, ce);
+                depends (q.b, q.b, bb);        depends (q.b, q.c, bc);        depends (q.b, q.e, be);
+                depends (q.e, q.b, -cb - bb);  depends (q.e, q.c, -cc - bc);  depends (q.e, q.e, -ce - be);
+            }
+
+            for (const auto& o : opAmps)
+            {
+                const double u = o.gain * (voltage (o.plus) - voltage (o.minus));
+                const double drive = o.mid + o.swing (u);
+                const double ds = o.g * swingSlope (o.swing, u) * o.gain;
+                leave (o.out, o.g * (voltage (o.out) - drive));
+                depends (o.out, o.out, o.g);
+                depends (o.out, o.plus, -ds);
+                depends (o.out, o.minus, ds);
             }
 
             if (hasNeon)
@@ -737,6 +887,10 @@ private:
     std::vector<Supply> supplies;
     std::vector<Capacitor> capacitors;
     std::vector<Tube> triodes;
+    std::vector<Diode> diodes;
+    std::vector<Bjt> transistors;
+    std::vector<Inductor> inductors;
+    std::vector<OpAmp> opAmps;
     Neon neonLamp;
     bool hasNeon = false, dirty = true, dcSolve = false;
     double dt = 1.0 / 8000.0;

@@ -1,0 +1,107 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "EnvelopeFilterDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor with envelope filters (auto-wahs) and a wah:
+
+    - Optical: modeled on the circuit of a classic envelope filter pedal, an LED-lit
+      light-dependent resistor tuning a resonant peak. Level and Range.
+    - Synth: styled on a classic 1990s studio envelope filter: a follower or gate sweeping a
+      self-oscillating 24 dB/oct low-pass, a VCA and an LFO. Its follower can hear the Key input.
+    - Trigger: styled on a classic 1990s triggered filter pedal: an attack/decay sweep fired by each
+      note, through an optical high-pass, band-pass or low-pass.
+    - Wah: modeled on the circuit of a classic inductor wah pedal.
+
+    Source sets what moves the filter: the playing (Envelope), Position (Pedal, for an expression
+    pedal through MIDI) or the LFO. Each channel has its own filter. No latency.
+
+    It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
+    parameter. Switching it fades over 15 ms, and switching back on, or to another model, starts
+    the model afresh.
+*/
+class EnvelopeFilterNode : public juce::AudioPluginInstance
+{
+public:
+    EnvelopeFilterNode();
+    ~EnvelopeFilterNode() override;
+
+    enum class Model { optical = 0, synth = 1, trigger = 2, wah = 3 };
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Envelope Filter"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
+    EnvelopeFilterDsp::Source getSource() const noexcept { return (EnvelopeFilterDsp::Source) juce::jlimit (0, 2, sourceParam->getIndex()); }
+
+    /** A parameter by its ID, for the editor; every one exists. */
+    InternalParameter& parameter (const juce::String& id) const;
+
+    /** The filter's frequency now, in Hz, and whether the trigger or gate is open. */
+    double getFilterHz() const noexcept { return shownHz.load(); }
+    bool isTriggered() const noexcept   { return shownTrigger.load(); }
+
+private:
+    void updateControls();
+    void resetModel (Model model);
+    void processModel (Model model, float* const* data, int numChannels, int numSamples, const float* const* key, int keyChannels);
+    InternalParameter* add (std::unique_ptr<InternalParameter> p);
+
+    std::vector<InternalParameter*> parameters;
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* sourceParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+
+    EnvelopeFilterDsp::Optical optical;
+    EnvelopeFilterDsp::Synth synth;
+    EnvelopeFilterDsp::Trigger trigger;
+    EnvelopeFilterDsp::Wah wah;
+    Model runningModel = Model::optical;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
+    EnvelopeFilterDsp::RelaxedValue shownHz;
+    std::atomic<bool> shownTrigger { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvelopeFilterNode)
+};

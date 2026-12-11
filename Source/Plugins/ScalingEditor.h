@@ -163,7 +163,12 @@ private:
 //==============================================================================
 /**
     The window of one of Curve's plug-ins whose controls keep their layout at any size. They're
-    laid out once, at the base size, in `content`, which is scaled to fit the window and centred.
+    laid out at the base size, in `content`, which is scaled to fit the window and centred.
+
+    A subclass may change its base size, e.g. for a mode with fewer controls, and offer a narrow
+    layout at a second base size, both with setBaseSizes(): the window then uses whichever of the
+    two lets the controls be larger, and lays them out again when that changes. layoutContent()
+    asks isNarrow() which it's doing.
 
     With a bypass switch, too small for the controls to be usable, it shows only the switch,
     under the name set with setCompactName(). Without one, it can be made as small as the
@@ -180,6 +185,7 @@ public:
 
     ScalingEditor (juce::AudioProcessor& owner, int baseWidth, int baseHeight, Bypass bypass)
         : AudioProcessorEditor (owner),
+          wideSize (baseWidth, baseHeight),
           baseSize (baseWidth, baseHeight),
           hasBypassSwitch (bypass == Bypass::withSwitch)
     {
@@ -219,7 +225,19 @@ public:
         if (! isOpen)
             return;
 
-        const float scale = juce::jmin ((float) getWidth() / (float) baseSize.x, (float) getHeight() / (float) baseSize.y);
+        const auto scaleFor = [this] (juce::Point<int> size) { return juce::jmin ((float) getWidth() / (float) size.x, (float) getHeight() / (float) size.y); };
+        const bool useNarrow = ! narrowSize.isOrigin() && scaleFor (narrowSize) > scaleFor (wideSize);
+        if (useNarrow != narrow || layoutPending)
+        {
+            narrow = useNarrow;
+            layoutPending = false;
+            baseSize = narrow ? narrowSize : wideSize;
+            content.setTransform ({});
+            content.setSize (baseSize.x, baseSize.y);
+            layoutContent();
+        }
+
+        const float scale = scaleFor (baseSize);
         compact = hasBypassSwitch && scale < smallestScale;
         content.setVisible (! compact);
 
@@ -246,8 +264,31 @@ public:
     }
 
 protected:
-    /** Lays the controls out in `content`, at the base size. Called once, from openAtBaseSize(). */
+    /** Lays the controls out in `content`, at the base size: from openAtBaseSize(), and again
+        whenever the window switches between the wide and narrow layouts. */
     virtual void layoutContent() = 0;
+
+    /** Changes the base size, and offers a second layout for windows narrower than they are wide
+        (none if narrowBase is (0, 0)). Once the window is open, lays the controls out again at the
+        size that fits it best; the window keeps its size. */
+    void setBaseSizes (juce::Point<int> wideBase, juce::Point<int> narrowBase = {})
+    {
+        wideSize = wideBase;
+        narrowSize = narrowBase;
+        if (! isOpen)
+        {
+            baseSize = wideSize;
+            content.setSize (baseSize.x, baseSize.y);
+            return;
+        }
+
+        applyResizeLimits();
+        layoutPending = true;
+        resized();
+    }
+
+    /** Whether layoutContent() is laying out the narrow layout. */
+    bool isNarrow() const noexcept { return narrow; }
 
     /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
     virtual juce::Rectangle<int> getBypassArea() const { return {}; }
@@ -259,14 +300,7 @@ protected:
         isOpen = true;
         setResizable (true, false);
 
-        // With a switch to fall back on, as small as the switch can be; without, as small as the
-        // controls can be
-        if (hasBypassSwitch)
-            setResizeLimits (minimumWidth, minimumHeight, 3 * baseSize.x, 3 * baseSize.y);
-        else
-            setResizeLimits (juce::roundToInt (smallestScale * (float) baseSize.x), juce::roundToInt (smallestScale * (float) baseSize.y),
-                             3 * baseSize.x, 3 * baseSize.y);
-
+        applyResizeLimits();
         setSize (baseSize.x, baseSize.y);
     }
 
@@ -289,16 +323,31 @@ protected:
     BypassSwitch bypassSwitch;
 
 private:
+    /** With a switch to fall back on, as small as the switch can be; without, as small as the
+        controls can be. Up to three times the largest base size yet, so that a change of base size
+        never shrinks the window. */
+    void applyResizeLimits()
+    {
+        largest.x = juce::jmax (largest.x, wideSize.x, narrowSize.x);
+        largest.y = juce::jmax (largest.y, wideSize.y, narrowSize.y);
+        if (hasBypassSwitch)
+            setResizeLimits (minimumWidth, minimumHeight, 3 * largest.x, 3 * largest.y);
+        else
+            setResizeLimits (juce::roundToInt (smallestScale * (float) baseSize.x), juce::roundToInt (smallestScale * (float) baseSize.y),
+                             3 * largest.x, 3 * largest.y);
+    }
+
     // Below this, the controls' text is too small to read
     static constexpr float smallestScale = 0.65f;
     static constexpr int minimumWidth = 64, minimumHeight = 84;
 
-    const juce::Point<int> baseSize;
+    juce::Point<int> wideSize;
+    juce::Point<int> baseSize, narrowSize, largest;
     const bool hasBypassSwitch;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
     juce::Rectangle<int> nameArea;
-    bool isOpen = false, compact = false;
+    bool isOpen = false, compact = false, narrow = false, layoutPending = false;
 };
 
 }

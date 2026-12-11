@@ -24,7 +24,7 @@
   "One preset, with separate correction for each set of outputs.": "一个预设，为每组输出提供各自的校正。",
   "Practice and play live": "练习与现场演奏",
   "Keep a piano, synth or guitar rig ready without opening a DAW. Curve runs instrument plug-ins in the background and mixes them with your system audio.": "无需打开 DAW，就能随时使用钢琴、合成器或吉他效果链。Curve 在后台运行乐器插件，并将它们与系统音频混合。",
-  "Shape the sound with Curve's own compressors, saturation, phasers, tremolo, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.": "用 Curve 自带的压缩器、饱和、移相器、颤音、合唱、镶边、模拟延迟和混响塑造音色，其中许多以经典效果器踏板和录音室设备的电路为原型。",
+  "Shape the sound with Curve's own compressors, saturation, phasers, tremolo, envelope filters, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.": "用 Curve 自带的压缩器、饱和、移相器、颤音、包络滤波器、合唱、镶边、模拟延迟和混响塑造音色，其中许多以经典效果器踏板和录音室设备的电路为原型。",
   "Lock your plug-in windows into a fixed layout, switch scenes without reloading plug-ins, and use MIDI Learn to control them from your controller.": "将插件窗口锁定为固定布局，无需重新载入插件即可切换场景，并通过 MIDI Learn 用控制器操控它们。",
   "MIDI control": "MIDI 控制",
   "Key features": "主要功能",
