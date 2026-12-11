@@ -591,50 +591,50 @@ EnvelopeFilterNode::EnvelopeFilterNode()
 
     modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Optical", "Synth", "Trigger", "Wah" }, 0));
     sourceParam = add (InternalParameter::makeChoice ("source", "Source", { "Envelope", "Pedal", "LFO" }, 0));
-    add (makePercent ("position", "Position", 50.0f));
+    params.position = add (makePercent ("position", "Position", 50.0f));
 
-    add (makeDb ("opticalInput", "Optical Input", -12.0f, 36.0f, 12.0f));
-    add (makePercent ("opticalLevel", "Optical Level", 50.0f));
-    add (makePercent ("opticalRange", "Optical Range", 50.0f));
+    params.opticalInput = add (makeDb ("opticalInput", "Optical Input", -12.0f, 36.0f, 12.0f));
+    params.opticalLevel = add (makePercent ("opticalLevel", "Optical Level", 50.0f));
+    params.opticalRange = add (makePercent ("opticalRange", "Optical Range", 50.0f));
 
-    add (makeDb ("synthSensitivity", "Synth Sensitivity", -12.0f, 60.0f, 30.0f));
-    add (makeSeconds ("synthAttack", "Synth Attack", 2.0f, 0.2f, 0.0f));
-    add (makeSeconds ("synthRelease", "Synth Release", 5.0f, 0.5f, 0.3f));
+    params.synthSensitivity = add (makeDb ("synthSensitivity", "Synth Sensitivity", -12.0f, 60.0f, 30.0f));
+    params.synthAttack = add (makeSeconds ("synthAttack", "Synth Attack", 2.0f, 0.2f, 0.0f));
+    params.synthRelease = add (makeSeconds ("synthRelease", "Synth Release", 5.0f, 0.5f, 0.3f));
     {
         InternalParameter::Options options;
         options.label = "oct";
         options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " oct"; };
-        add (std::make_unique<InternalParameter> ("synthSweep", "Synth Env Sweep", juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 4.0f, options));
+        params.synthSweep = add (std::make_unique<InternalParameter> ("synthSweep", "Synth Env Sweep", juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 4.0f, options));
     }
-    add (makeHz ("synthCutoff", "Synth Cut Off", 20.0f, 20000.0f, 200.0f));
-    add (makePercent ("synthResonance", "Synth Resonance", 30.0f));
-    add (InternalParameter::makeBool ("synthGate", "Synth Gate", false));
-    add (InternalParameter::makeBool ("synthVca", "Synth VCA", false));
-    add (InternalParameter::makeBool ("synthKey", "Synth Key Input", false));
-    add (InternalParameter::makeBool ("synthLinked", "Synth Linked", false));
+    params.synthCutoff = add (makeHz ("synthCutoff", "Synth Cut Off", 20.0f, 20000.0f, 200.0f));
+    params.synthResonance = add (makePercent ("synthResonance", "Synth Resonance", 30.0f));
+    params.synthGate = add (InternalParameter::makeBool ("synthGate", "Synth Gate", false));
+    params.synthVca = add (InternalParameter::makeBool ("synthVca", "Synth VCA", false));
+    params.synthKey = add (InternalParameter::makeBool ("synthKey", "Synth Key Input", false));
+    params.synthLinked = add (InternalParameter::makeBool ("synthLinked", "Synth Linked", false));
 
-    add (makeHz ("lfoRate", "LFO Rate", (float) EnvelopeFilterDsp::Lfo::minHz, (float) EnvelopeFilterDsp::Lfo::maxHz, 1.0f));
-    add (InternalParameter::makeChoice ("lfoWave", "LFO Wave", { "Triangle", "Square", "Ramp Up", "Ramp Down" }, 0));
-    add (makePercent ("lfoDepth", "LFO Depth", 50.0f));
-    add (makePercent ("synthLfoDepth", "Synth LFO Depth", 0.0f));
-    add (InternalParameter::makeChoice ("lfoTarget", "LFO Target", { "VCA", "Both", "VCF" }, 2));
-    add (InternalParameter::makeBool ("lfoInverted", "LFO Stereo Inverted", false));
+    params.lfoRate = add (makeHz ("lfoRate", "LFO Rate", (float) EnvelopeFilterDsp::Lfo::minHz, (float) EnvelopeFilterDsp::Lfo::maxHz, 1.0f));
+    params.lfoWave = add (InternalParameter::makeChoice ("lfoWave", "LFO Wave", { "Triangle", "Square", "Ramp Up", "Ramp Down" }, 0));
+    params.lfoDepth = add (makePercent ("lfoDepth", "LFO Depth", 50.0f));
+    params.synthLfoDepth = add (makePercent ("synthLfoDepth", "Synth LFO Depth", 0.0f));
+    params.lfoTarget = add (InternalParameter::makeChoice ("lfoTarget", "LFO Target", { "VCA", "Both", "VCF" }, 2));
+    params.lfoInverted = add (InternalParameter::makeBool ("lfoInverted", "LFO Stereo Inverted", false));
 
-    add (makePercent ("triggerSensitivity", "Trigger Sensitivity", 50.0f));
-    add (makePercentAsTime ("triggerAttack", "Trigger Attack", 20.0f, &Trigger::attackFor));
-    add (makePercentAsTime ("triggerDecay", "Trigger Decay", 50.0f, &Trigger::decayFor));
-    add (makePercent ("triggerIntensity", "Trigger Intensity", 70.0f));
-    add (makePercent ("triggerColor", "Trigger Color", 50.0f));
-    add (makePercent ("triggerBlend", "Trigger Blend", 100.0f));
-    add (InternalParameter::makeChoice ("triggerRange", "Trigger Range", { "1", "2", "3", "4" }, 2));
-    add (InternalParameter::makeChoice ("triggerFilter", "Trigger Filter", { "High-Pass", "Band-Pass", "Low-Pass" }, 2));
-    add (InternalParameter::makeChoice ("triggerMode", "Trigger", { "Off", "Full", "Half" }, 1));
-    add (InternalParameter::makeChoice ("triggerDirection", "Trigger Sweep", { "Up", "Down" }, 0));
-    add (InternalParameter::makeChoice ("triggerSupply", "Trigger Supply", { "9 V", "12 V" }, 0));
+    params.triggerSensitivity = add (makePercent ("triggerSensitivity", "Trigger Sensitivity", 50.0f));
+    params.triggerAttack = add (makePercentAsTime ("triggerAttack", "Trigger Attack", 20.0f, &Trigger::attackFor));
+    params.triggerDecay = add (makePercentAsTime ("triggerDecay", "Trigger Decay", 50.0f, &Trigger::decayFor));
+    params.triggerIntensity = add (makePercent ("triggerIntensity", "Trigger Intensity", 70.0f));
+    params.triggerColor = add (makePercent ("triggerColor", "Trigger Color", 50.0f));
+    params.triggerBlend = add (makePercent ("triggerBlend", "Trigger Blend", 100.0f));
+    params.triggerRange = add (InternalParameter::makeChoice ("triggerRange", "Trigger Range", { "1", "2", "3", "4" }, 2));
+    params.triggerFilter = add (InternalParameter::makeChoice ("triggerFilter", "Trigger Filter", { "High-Pass", "Band-Pass", "Low-Pass" }, 2));
+    params.triggerMode = add (InternalParameter::makeChoice ("triggerMode", "Trigger", { "Off", "Full", "Half" }, 1));
+    params.triggerDirection = add (InternalParameter::makeChoice ("triggerDirection", "Trigger Sweep", { "Up", "Down" }, 0));
+    params.triggerSupply = add (InternalParameter::makeChoice ("triggerSupply", "Trigger Supply", { "9 V", "12 V" }, 0));
 
-    add (makeDb ("wahSensitivity", "Wah Sensitivity", -12.0f, 48.0f, 24.0f));
-    add (makeSeconds ("wahAttack", "Wah Attack", 2.0f, 0.2f, 0.01f));
-    add (makeSeconds ("wahRelease", "Wah Release", 5.0f, 0.5f, 0.25f));
+    params.wahSensitivity = add (makeDb ("wahSensitivity", "Wah Sensitivity", -12.0f, 48.0f, 24.0f));
+    params.wahAttack = add (makeSeconds ("wahAttack", "Wah Attack", 2.0f, 0.2f, 0.01f));
+    params.wahRelease = add (makeSeconds ("wahRelease", "Wah Release", 5.0f, 0.5f, 0.25f));
 
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
 }
@@ -661,60 +661,61 @@ InternalParameter& EnvelopeFilterNode::parameter (const juce::String& id) const
 
 void EnvelopeFilterNode::updateControls()
 {
-    const auto value = [this] (const char* id) { return (double) parameter (id).get(); };
-    const auto index = [this] (const char* id) { return parameter (id).getIndex(); };
-    const auto on = [this] (const char* id) { return parameter (id).isOn(); };
+    // Straight from the parameters held: no lookups by ID, nothing allocated on the audio thread
+    const auto value = [] (const InternalParameter* q) { return (double) q->get(); };
+    const auto index = [] (const InternalParameter* q) { return q->getIndex(); };
+    const auto on = [] (const InternalParameter* q) { return q->isOn(); };
 
     EnvelopeFilterDsp::SourceControls source;
     source.source = getSource();
-    source.position = value ("position") / 100.0;
-    source.lfo.hz = value ("lfoRate");
-    source.lfo.wave = index ("lfoWave");
-    source.lfo.depth = value ("lfoDepth") / 100.0;
+    source.position = value (params.position) / 100.0;
+    source.lfo.hz = value (params.lfoRate);
+    source.lfo.wave = index (params.lfoWave);
+    source.lfo.depth = value (params.lfoDepth) / 100.0;
 
     EnvelopeFilterDsp::OpticalControls o;
-    o.inputDb = value ("opticalInput");
-    o.level = value ("opticalLevel") / 100.0;
-    o.range = value ("opticalRange") / 100.0;
+    o.inputDb = value (params.opticalInput);
+    o.level = value (params.opticalLevel) / 100.0;
+    o.range = value (params.opticalRange) / 100.0;
     o.source = source;
     optical.setControls (o);
 
     EnvelopeFilterDsp::SynthControls s;
-    s.follower.sensitivityDb = value ("synthSensitivity");
-    s.follower.attack = value ("synthAttack");
-    s.follower.release = value ("synthRelease");
-    s.follower.gate = on ("synthGate");
-    s.sweepOctaves = value ("synthSweep");
-    s.cutoffHz = value ("synthCutoff");
-    s.resonance = value ("synthResonance") / 100.0;
-    s.lfoTarget = index ("lfoTarget");
-    s.vca = on ("synthVca");
-    s.keyInput = on ("synthKey");
-    s.linked = on ("synthLinked");
-    s.invertedStereo = on ("lfoInverted");
+    s.follower.sensitivityDb = value (params.synthSensitivity);
+    s.follower.attack = value (params.synthAttack);
+    s.follower.release = value (params.synthRelease);
+    s.follower.gate = on (params.synthGate);
+    s.sweepOctaves = value (params.synthSweep);
+    s.cutoffHz = value (params.synthCutoff);
+    s.resonance = value (params.synthResonance) / 100.0;
+    s.lfoTarget = index (params.lfoTarget);
+    s.vca = on (params.synthVca);
+    s.keyInput = on (params.synthKey);
+    s.linked = on (params.synthLinked);
+    s.invertedStereo = on (params.lfoInverted);
     s.source = source;
-    s.source.lfo.depth = value ("synthLfoDepth") / 100.0;   // the Synth's LFO has a Depth of its own, off at first
+    s.source.lfo.depth = value (params.synthLfoDepth) / 100.0;   // the Synth's LFO has a Depth of its own, off at first
     synth.setControls (s);
 
     EnvelopeFilterDsp::TriggerControls t;
-    t.sensitivity = value ("triggerSensitivity") / 100.0;
-    t.attack = value ("triggerAttack") / 100.0;
-    t.decay = value ("triggerDecay") / 100.0;
-    t.intensity = value ("triggerIntensity") / 100.0;
-    t.color = value ("triggerColor") / 100.0;
-    t.blend = value ("triggerBlend") / 100.0;
-    t.range = index ("triggerRange");
-    t.mode = index ("triggerFilter");
-    t.trigger = index ("triggerMode");
-    t.down = index ("triggerDirection") == 1;
-    t.twelveVolts = index ("triggerSupply") == 1;
+    t.sensitivity = value (params.triggerSensitivity) / 100.0;
+    t.attack = value (params.triggerAttack) / 100.0;
+    t.decay = value (params.triggerDecay) / 100.0;
+    t.intensity = value (params.triggerIntensity) / 100.0;
+    t.color = value (params.triggerColor) / 100.0;
+    t.blend = value (params.triggerBlend) / 100.0;
+    t.range = index (params.triggerRange);
+    t.mode = index (params.triggerFilter);
+    t.trigger = index (params.triggerMode);
+    t.down = index (params.triggerDirection) == 1;
+    t.twelveVolts = index (params.triggerSupply) == 1;
     t.source = source;
     trigger.setControls (t);
 
     EnvelopeFilterDsp::WahControls w;
-    w.follower.sensitivityDb = value ("wahSensitivity");
-    w.follower.attack = value ("wahAttack");
-    w.follower.release = value ("wahRelease");
+    w.follower.sensitivityDb = value (params.wahSensitivity);
+    w.follower.attack = value (params.wahAttack);
+    w.follower.release = value (params.wahRelease);
     w.source = source;
     wah.setControls (w);
 }
@@ -734,6 +735,7 @@ void EnvelopeFilterNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     resetModel (runningModel);
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
     dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
+    partPointers.assign ((size_t) juce::jmax (channels, getTotalNumOutputChannels()), nullptr);
 }
 
 void EnvelopeFilterNode::releaseResources()
@@ -749,11 +751,12 @@ void EnvelopeFilterNode::resetModel (Model model)
 {
     switch (model)
     {
-        case Model::synth:   synth.reset(); break;
-        case Model::trigger: trigger.reset(); break;
-        case Model::wah:     wah.reset(); break;
-        case Model::optical: optical.reset(); break;
+        case Model::synth:   synth.reset();   shownHz.store (synth.getFilterHz()); break;
+        case Model::trigger: trigger.reset(); shownHz.store (trigger.getFilterHz()); break;
+        case Model::wah:     wah.reset();     shownHz.store (wah.getFilterHz()); break;
+        case Model::optical: optical.reset(); shownHz.store (optical.getFilterHz()); break;
     }
+    shownTrigger.store (false, std::memory_order_relaxed);
 }
 
 void EnvelopeFilterNode::processModel (Model model, float* const* data, int numChannels, int numSamples, const float* const* key, int keyChannels)
@@ -763,22 +766,22 @@ void EnvelopeFilterNode::processModel (Model model, float* const* data, int numC
         case Model::synth:
             synth.process (data, numChannels, numSamples, key, keyChannels);
             shownHz.store (synth.getFilterHz());
-            shownTrigger.store (synth.isGateOpen());
+            shownTrigger.store (synth.isGateOpen(), std::memory_order_relaxed);
             break;
         case Model::trigger:
             trigger.process (data, numChannels, numSamples);
             shownHz.store (trigger.getFilterHz());
-            shownTrigger.store (trigger.isTriggered());
+            shownTrigger.store (trigger.isTriggered(), std::memory_order_relaxed);
             break;
         case Model::wah:
             wah.process (data, numChannels, numSamples);
             shownHz.store (wah.getFilterHz());
-            shownTrigger.store (false);
+            shownTrigger.store (false, std::memory_order_relaxed);
             break;
         case Model::optical:
             optical.process (data, numChannels, numSamples);
             shownHz.store (optical.getFilterHz());
-            shownTrigger.store (false);
+            shownTrigger.store (false, std::memory_order_relaxed);
             break;
     }
 }
@@ -840,7 +843,7 @@ void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)    // not yet prepared: the input passes through
+    if (chunk <= 0 || (int) partPointers.size() < numChannels)    // not yet prepared: the input passes through
         return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
@@ -855,8 +858,9 @@ void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         for (int ch = 0; ch < keyUsed; ++ch)
             keyPart[(size_t) ch] = key[ch] + start;
 
-        juce::AudioBuffer<float> part (data, numChannels, start, length);
-        processModel (model, part.getArrayOfWritePointers(), numChannels, length, keyUsed > 0 ? keyPart.data() : nullptr, keyUsed);
+        for (int ch = 0; ch < numChannels; ++ch)
+            partPointers[(size_t) ch] = data[ch] + start;
+        processModel (model, partPointers.data(), numChannels, length, keyUsed > 0 ? keyPart.data() : nullptr, keyUsed);
 
         float mix = bypassMix;
         for (int n = 0; n < length; ++n)

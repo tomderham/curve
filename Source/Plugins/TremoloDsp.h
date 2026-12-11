@@ -244,6 +244,8 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        if (numSamples <= 0)
+            return;
         const int count = std::min (numChannels, (int) channels.size());
         const double step = current() / integratorC / sampleRate;   // volts per sample
         const auto t = thresholds();
@@ -494,11 +496,17 @@ public:
     }
 
     /** A supply's voltage (a signal source, for one); its resistance is kept. */
-    void setSupply (int index, double volts) noexcept { supplies[(size_t) index].volts = volts; }
+    void setSupply (int index, double volts) noexcept
+    {
+        if (index >= 0 && index < (int) supplies.size())    // not built yet otherwise
+            supplies[(size_t) index].volts = volts;
+    }
 
     /** A supply's resistance (a variable resistor to a fixed voltage, for one). */
     void setSupplyOhms (int index, double ohms) noexcept
     {
+        if (index < 0 || index >= (int) supplies.size())    // not built yet
+            return;
         auto& s = supplies[(size_t) index];
         const double g = 1.0 / std::max (ohms, 1e-3);
         if (changed (s.g, g))
@@ -578,7 +586,7 @@ public:
     /** The DC operating point (capacitors open), from a first guess of every node at the given
         voltages, in at most rounds x 50 Newton iterations (a few suffice from a close guess, as
         on the audio thread). */
-    void solveOperatingPoint (const std::array<double, N>& guess, int rounds = 200)
+    void solveOperatingPoint (const std::array<double, N>& guess, int rounds = 200) noexcept
     {
         x = guess;
         dcSolve = true;
@@ -1042,15 +1050,19 @@ public:
     const typename Design::Outputs& outputsNow() const noexcept { return current; }
 
     /** The transport started: a song position on the grid (within 5% of a cycle) restarts the
-        cycle, so it's on the beat from the first; elsewhere the phase lock brings it in. */
-    void transportStarted (double phase) noexcept
+        cycle, so it's on the beat from the first; elsewhere the phase lock brings it in. Returns
+        whether it restarted: the settled states are at full Intensity, so a Design whose
+        Intensity is inside the network scales them back, as after reset(). */
+    bool transportStarted (double phase) noexcept
     {
         if (syncInRange() && (phase < 0.05 || phase > 0.95))
         {
             const double kept = integral;
             restart (settingOhms (kept));
             integral = trim = kept;
+            return true;
         }
+        return false;
     }
 
 private:
@@ -1084,8 +1096,15 @@ public:
     /** Speed's knob, or Sync's rate, for the coming samples. */
     void setRate (double speed, double syncHz) noexcept
     {
-        syncing = syncHz > 0.0;
-        wantedHz = syncing ? syncHz : 0.0;
+        // Sync switched, or its rate moved more than a tempo's drift (a new division, say): the
+        // phase lock's correction was for the old rate, so it starts over
+        const bool nowSyncing = syncHz > 0.0;
+        const double nowHz = nowSyncing ? syncHz : 0.0;
+        if (nowSyncing != syncing || (nowSyncing && std::abs (nowHz - wantedHz) > 0.02 * wantedHz))
+            trim = integral = lastError = 0.0;
+
+        syncing = nowSyncing;
+        wantedHz = nowHz;
         knobOhms = speedOhms (speed);
     }
 
@@ -1384,6 +1403,8 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples, const SongPosition& song = {}) noexcept
     {
+        if (numSamples <= 0)
+            return;
         const int count = std::min (numChannels, (int) channels.size());
         const double capR = 1.0 / (2.0 * couplingC * sampleRate);    // trapezoidal companion
         const double norm = 1.0 / darkGain();
@@ -1406,7 +1427,7 @@ public:
                 phase = syncPhase (song.division, song.ppq + n * song.ppqPerSample);
                 return true;
             });
-            const double cell = 1.0 / out[0];
+            const double cell = out[0] > 0.0 ? 1.0 / out[0] : 1e12;    // dark before prepare()
             const double bottom = wiperToGround (fromIntensity + (toIntensity - fromIntensity) * (n + 1) / numSamples);
             const double top = intensityPot - bottom;
             const double shunt = top + bottom * cell / (bottom + cell);
@@ -1651,12 +1672,7 @@ public:
         wasPlaying = false;
         runningInputScale = inputScaleFor (controls.driveDb);
 
-        // The settled states were taken at full Intensity: the LFO past the pot is scaled to the
-        // Intensity set, by the wiper's gain at the oscillator's rate, so a low Intensity doesn't
-        // start with a full-Intensity swing on the grids
-        const double hz = oscillator.currentHz();
-        oscillator.scaleFromRest (HarmonicDesign::pastIntensity,
-                                  HarmonicDesign::wiperGain (controls.intensity, hz) / HarmonicDesign::wiperGain (1.0, hz));
+        scaleToIntensity();
 
         // Each channel's stage settled with its grids at the LFO it starts from (the top of the
         // cycle), so a reset doesn't step the grids
@@ -1667,7 +1683,6 @@ public:
             ch.stage.setSupply (ch.topSource, lfo[0]);
             ch.stage.setSupply (ch.bottomSource, lfo[1]);
             ch.stage.solveOperatingPoint (restState.x, 1);
-            ch.stage.syncCapacitors();
             ch.high.reset();
             ch.low.reset();
             ch.output.reset();
@@ -1680,6 +1695,9 @@ public:
     double currentHz() const noexcept { return oscillator.currentHz(); }
     double phaseError() const noexcept { return oscillator.phaseError(); }
 
+    /** For the tests: the LFO on the top grid at the oscillator's latest step. */
+    double topGridNow() const noexcept { return oscillator.outputsNow()[0]; }
+
     /** The LFO on the top grid now (the bottom's is its opposite). */
     double getTopGridVolts() const noexcept { return shownTop.load(); }
 
@@ -1688,6 +1706,8 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples, const SongPosition& song = {}) noexcept
     {
+        if (numSamples <= 0)
+            return;
         const int count = std::min (numChannels, (int) channels.size());
         double top = 0.0;
 
@@ -1695,8 +1715,8 @@ public:
         const double fromScale = runningInputScale, toScale = inputScaleFor (controls.driveDb);
         runningInputScale = toScale;
 
-        if (song.playing && ! wasPlaying)
-            oscillator.transportStarted (syncPhase (song.division, song.ppq));
+        if (song.playing && ! wasPlaying && oscillator.transportStarted (syncPhase (song.division, song.ppq)))
+            scaleToIntensity();
         wasPlaying = song.playing;
 
         for (int n = 0; n < numSamples; ++n)
@@ -1736,6 +1756,16 @@ public:
     }
 
 private:
+    /** The settled states were taken at full Intensity: the LFO past the pot is scaled to the
+        Intensity set, by the wiper's gain at the oscillator's rate, so a low Intensity doesn't
+        start with a full-Intensity swing on the grids. */
+    void scaleToIntensity() noexcept
+    {
+        const double hz = oscillator.currentHz();
+        oscillator.scaleFromRest (HarmonicDesign::pastIntensity,
+                                  HarmonicDesign::wiperGain (controls.intensity, hz) / HarmonicDesign::wiperGain (1.0, hz));
+    }
+
     enum StageNode { topPlate, bottomPlate, stageCathode, topGridNode, bottomGridNode, stageNodes };
     using Stage = Circuit<stageNodes>;
 
@@ -1763,7 +1793,6 @@ private:
         c.triode (bottomGridNode, bottomPlate, stageCathode);
         c.setTimeStep (1.0 / sampleRate);
         c.solveOperatingPoint ({ 335.0, 335.0, 3.3, 0.0, 0.0 });
-        c.syncCapacitors();
         restState = c.getState();
     }
 

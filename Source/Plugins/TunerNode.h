@@ -195,6 +195,7 @@ private:
     int transpose = 0, temperament = 0, root = 0, pinnedString = -1;
     bool chromaticOverride = false;
     TunerDsp::Targets sentTargets;                  // The last sent, so other changes (mute, tone) don't resend
+    std::vector<double> stringOffsets;              // The strings' cents with the marks shown, kept through a chromatic override
     std::vector<double> stringMarkTimes;           // When each string's mark was set, ms, under the lock
     bool showWhenMuted = false, shownForMute = false;
     Size editorSize;

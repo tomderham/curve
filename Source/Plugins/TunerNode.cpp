@@ -69,6 +69,7 @@ void TunerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     windowDb.fill (-200.0f);
     windowIndex = windowSamples = 0;
     windowSum = 0.0;
+    toneDb = toneStartDb;
     preparedRate.store (currentRate);
     restart.store (true);
 }
@@ -138,6 +139,14 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     // It sounds only while something shows the tuner, so it can't be left on unseen
     const float muteTarget = muteParam->isOn() ? 0.0f : 1.0f;
     const float toneTarget = toneParam->isOn() && measuring.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+
+    // The tone's level, moving toward the playing's by 2 dB a second at most, across the block,
+    // whether or not it sounds yet, so it starts near the playing's when switched on. A sine's
+    // peak is 3 dB over its RMS
+    const float blockSeconds = (float) (numSamples / currentRate);
+    const float startDb = toneDb;
+    toneDb += juce::jlimit (-2.0f * blockSeconds, 2.0f * blockSeconds, toneTargetDb() - toneDb);
+
     if (juce::exactlyEqual (muteGain, 1.0f) && juce::exactlyEqual (muteTarget, 1.0f)
         && juce::exactlyEqual (toneGain, 0.0f) && juce::exactlyEqual (toneTarget, 0.0f))
         return;
@@ -145,12 +154,6 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     const float muteStep = (float) (1.0 / (0.015 * currentRate));
     const float toneUp = (float) (1.0 / (0.3 * currentRate)), toneDown = (float) (1.0 / (0.05 * currentRate));
     const double phaseStep = 2.0 * juce::MathConstants<double>::pi * toneHz.load (std::memory_order_relaxed) / currentRate;
-
-    // Its level, moving toward the playing's by 2 dB a second at most, across the block. A sine's
-    // peak is 3 dB over its RMS
-    const float blockSeconds = (float) (numSamples / currentRate);
-    const float startDb = toneDb;
-    toneDb += juce::jlimit (-2.0f * blockSeconds, 2.0f * blockSeconds, toneTargetDb() - toneDb);
     const float startPeak = juce::Decibels::decibelsToGain (startDb) * juce::MathConstants<float>::sqrt2;
     const float endPeak = juce::Decibels::decibelsToGain (toneDb) * juce::MathConstants<float>::sqrt2;
 
@@ -300,6 +303,16 @@ void TunerNode::run()
             const auto& targets = tuner.getTargets();
 
             std::lock_guard<std::mutex> l (lock);
+
+            // New targets arrived while this was read, or nothing shows it any more: the reading
+            // is for the old ones, and mustn't land on the marks just cleared. The next pass
+            // takes the new targets
+            if (targetsPending || ! measuring.load())
+            {
+                wake.wait (5);
+                continue;
+            }
+
             published.reading = r;
             published.measuring = true;
 
@@ -363,7 +376,7 @@ TunerDsp::Targets TunerNode::makeTargets() const
     if (instrument >= 0 && instrument < customInstrument())
     {
         for (const int m : TunerDsp::instruments()[(size_t) instrument].strings)
-            t.strings.push_back ({ m + transpose, 0.0 });
+            t.strings.push_back ({ juce::jlimit (0, 127, m + transpose), 0.0 });
     }
     else if (instrument == customInstrument())
     {
@@ -372,7 +385,7 @@ TunerDsp::Targets TunerNode::makeTargets() const
             int midi = 0;
             double cents = 0.0;
             if (TunerDsp::parseNote (token.toStdString(), midi, cents))
-                t.strings.push_back ({ midi + transpose, cents });
+                t.strings.push_back ({ juce::jlimit (0, 127, midi + transpose), cents });
         }
     }
 
@@ -385,8 +398,12 @@ void TunerNode::targetsChanged()
     auto targets = makeTargets();
 
     std::vector<int> notes;
+    std::vector<double> offsets;
     for (const auto& string : targets.strings)
+    {
         notes.push_back (string.midi);
+        offsets.push_back (string.cents);
+    }
 
     // Reading chromatically for now: no strings, but the instrument's marks are kept
     if (chromaticOverride)
@@ -407,14 +424,15 @@ void TunerNode::targetsChanged()
     std::lock_guard<std::mutex> l (lock);
 
     // Called for every parameter change, mute and tone included, which change nothing here
-    if (same (targets, sentTargets) && notes == published.stringNotes && ! targetsPending)
+    if (same (targets, sentTargets) && notes == published.stringNotes && offsets == stringOffsets && ! targetsPending)
         return;
 
     // A new pitch for any string, or new strings: the marks start afresh. Pinning a string, or
     // reading chromatically for now, keeps them
     const bool pitchesChanged = ! juce::exactlyEqual (targets.a4, sentTargets.a4) || targets.pitchClassCents != sentTargets.pitchClassCents
-                             || notes != published.stringNotes;
+                             || notes != published.stringNotes || offsets != stringOffsets;
     sentTargets = targets;
+    stringOffsets = offsets;
 
     pendingTargets = targets;
     targetsPending = true;

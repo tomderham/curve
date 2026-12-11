@@ -13,6 +13,7 @@
 #include <complex>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 using namespace EnvelopeFilterDsp;
@@ -607,8 +608,8 @@ void testTrigger()
     staticFilter (Trigger::lowPass, 1.0) (probe);
     const double fc = probe.getFilterHz();
     checkRange ("Off, Intensity 50%: the filter (Hz)", fc, 1000.0, 2000.0);
-    checkRange ("low-pass: an octave from 1/8 to 1/16 of fc (dB)", db (gainAt<Trigger> (staticFilter (Trigger::lowPass, 1.0), fc / 8.0)), -0.5, 0.5);
-    checkRange ("low-pass: slope from 4x to 8x fc (dB/oct)",
+    checkRange ("low-pass: the passband, at fc/8 (dB)", db (gainAt<Trigger> (staticFilter (Trigger::lowPass, 1.0), fc / 8.0)), -0.5, 0.5);
+    checkRange ("low-pass: slope from 2x to 4x fc (dB/oct)",
                 db (gainAt<Trigger> (staticFilter (Trigger::lowPass, 1.0), 8.0 * fc / 2.0)) - db (gainAt<Trigger> (staticFilter (Trigger::lowPass, 1.0), 4.0 * fc / 2.0)), -13.0, -10.0);
     checkRange ("high-pass: slope from fc/8 to fc/4 (dB/oct)",
                 db (gainAt<Trigger> (staticFilter (Trigger::highPass, 1.0), fc / 4.0)) - db (gainAt<Trigger> (staticFilter (Trigger::highPass, 1.0), fc / 8.0)), 10.0, 13.0);
@@ -735,6 +736,129 @@ void testSources()
 }
 
 //==============================================================================
+void testRobustness()
+{
+    std::printf ("\nRobustness\n");
+
+    // Reset before prepare, as a host may: nothing to reset yet, and nothing touched
+    {
+        Optical o;
+        o.reset();
+        Synth s;
+        s.reset();
+        Trigger t;
+        t.reset();
+        Wah w;
+        w.reset();
+        check ("reset() before prepare(): no circuits touched (sanitizer clean)", true);
+    }
+
+    // A NaN or an infinity in the input is heard as silence, and doesn't stay in the state
+    const auto recovers = [] (auto& m, const char* name)
+    {
+        m.prepare (rate, 1);
+        auto v = sine (220.0, 0.25, 0.5);
+        v[100] = std::numeric_limits<float>::quiet_NaN();
+        v[200] = std::numeric_limits<float>::infinity();
+        run (m, v);
+        bool finiteAll = true;
+        for (float x : v)
+            finiteAll = finiteAll && std::isfinite (x);
+        check (name, finiteAll && rms (v, v.size() / 2, v.size()) > 1e-3);
+    };
+    { Optical m; recovers (m, "Optical: NaN and infinity in, finite sound out"); }
+    { Synth m; recovers (m, "Synth: NaN and infinity in, finite sound out"); }
+    { Trigger m; recovers (m, "Trigger: NaN and infinity in, finite sound out"); }
+    { Wah m; recovers (m, "Wah: NaN and infinity in, finite sound out"); }
+
+    // Optical's reset starts from its last resting point and finds it again
+    {
+        Optical m;
+        m.prepare (rate, 1);
+        const double rest = m.getDetectorVolts();
+        auto v = sine (220.0, 0.5, 0.3);
+        run (m, v);
+        m.reset();
+        checkRange ("Optical: the detector after reset, from its resting point (V)", m.getDetectorVolts() - rest, -1e-6, 1e-6);
+    }
+
+    // Synth with the LFO as its source: the LFO moves the filter only through LFO to, so on the
+    // level alone the filter holds still
+    {
+        SynthControls c;
+        c.cutoffHz = 1000.0;
+        c.sweepOctaves = 4.0;
+        c.lfoTarget = Synth::toVca;
+        c.source.source = Source::lfo;
+        c.source.lfo = { 5.0, Lfo::triangle, 1.0 };
+        Synth m;
+        m.setControls (c);
+        m.prepare (rate, 1);
+        double lowest = 1e9, highest = 0.0;
+        auto v = sine (220.0, 0.1, 1.0);
+        for (size_t start = 0; start < v.size(); start += 64)
+        {
+            float* data[] = { v.data() + start };
+            m.process (data, 1, (int) std::min<size_t> (64, v.size() - start));
+            lowest = std::min (lowest, m.getFilterHz());
+            highest = std::max (highest, m.getFilterHz());
+        }
+        checkRange ("Synth, LFO source, LFO to VCA: the filter's movement (oct)", std::log2 (highest / lowest), 0.0, 0.01);
+
+        c.lfoTarget = Synth::toVcf;
+        m.setControls (c);
+        lowest = 1e9;
+        highest = 0.0;
+        v = sine (220.0, 0.1, 1.0);
+        for (size_t start = 0; start < v.size(); start += 64)
+        {
+            float* data[] = { v.data() + start };
+            m.process (data, 1, (int) std::min<size_t> (64, v.size() - start));
+            lowest = std::min (lowest, m.getFilterHz());
+            highest = std::max (highest, m.getFilterHz());
+        }
+        checkRange ("Synth, LFO source, LFO to VCF: the swing at full Depth, once (oct)", std::log2 (highest / lowest), 7.8, 8.01);
+    }
+
+    // Cut Off glides rather than stepping
+    {
+        SynthControls c;
+        c.cutoffHz = 200.0;
+        c.sweepOctaves = 0.0;
+        c.source.lfo.depth = 0.0;
+        Synth m;
+        m.setControls (c);
+        m.prepare (rate, 1);
+        std::vector<float> v (1, 0.0f);
+        c.cutoffHz = 3200.0;
+        m.setControls (c);
+        run (m, v);
+        checkRange ("Synth: Cut Off 200 Hz to 3.2 kHz, one sample later (Hz)", m.getFilterHz(), 200.0, 210.0);
+        std::vector<float> w ((size_t) (0.1 * rate), 0.0f);
+        run (m, w);
+        checkRange ("Synth: 100 ms later (Hz)", m.getFilterHz(), 3150.0, 3200.0);
+    }
+
+    // Trigger: Off, Pedal and LFO don't light the trigger
+    for (int which = 0; which < 3; ++which)
+    {
+        TriggerControls c;
+        c.attack = 0.0;
+        if (which == 0) c.trigger = 0;
+        if (which == 1) c.source.source = Source::pedal;
+        if (which == 2) c.source.source = Source::lfo;
+        Trigger m;
+        m.setControls (c);
+        m.prepare (rate, 1);
+        auto v = sine (220.0, 0.5, 0.1);
+        run (m, v);
+        const char* names[] = { "Trigger Off: a loud note doesn't light it", "Pedal: a loud note doesn't light it",
+                                "LFO: a loud note doesn't light it" };
+        check (names[which], ! m.isTriggered());
+    }
+}
+
+//==============================================================================
 void testCost()
 {
     std::printf ("\nCost\n");
@@ -768,6 +892,7 @@ int main()
     testTrigger();
     testWah();
     testSources();
+    testRobustness();
     testCost();
 
     if (failures > 0)

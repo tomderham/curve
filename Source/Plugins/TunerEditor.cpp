@@ -212,7 +212,7 @@ private:
         g.drawSingleLineText (octave, juce::roundToInt (x + letterWidth + height * 0.04f), juce::roundToInt (baseline));
 
         // The string's number, from the highest, in a ring by the letter
-        if (r.string >= 0 && ! snapshot.stringNotes.empty() && ! intonationMode)
+        if (r.string >= 0 && r.string < (int) snapshot.stringNotes.size() && ! intonationMode)
         {
             const float d = height * 0.3f;
             const auto ring = juce::Rectangle<float> (x + letterWidth + height * 0.04f, baseline - height * 0.98f, d, d);
@@ -555,6 +555,8 @@ public:
         if (count == 0 || onClick == nullptr)
             return;
         const auto area = getLocalBounds().toFloat().reduced (8.0f, 4.0f);
+        if (area.getWidth() <= 0.0f || e.position.x < area.getX() || e.position.x >= area.getRight())
+            return;    // in the margin, outside every string
         const int i = (int) ((e.position.x - area.getX()) / (area.getWidth() / (float) count));
         if (i >= 0 && i < count)
             onClick (i);
@@ -566,6 +568,8 @@ public:
         if (count == 0)
             return {};
         const auto area = getLocalBounds().toFloat().reduced (8.0f, 4.0f);
+        if (area.getWidth() <= 0.0f)
+            return {};
         const int i = juce::jlimit (0, count - 1, (int) (((float) p.x - area.getX()) / (area.getWidth() / (float) count)));
         const double cents = i < (int) snapshot.stringCents.size() ? snapshot.stringCents[(size_t) i] : std::numeric_limits<double>::quiet_NaN();
         auto tip = "String " + stringOrdinal (i, count);
@@ -826,11 +830,13 @@ private:
         // Settings changed elsewhere, e.g. the reference from MIDI
         const auto reference = node.getReferenceParameter().get();
         const bool muted = node.getMuteParameter().isOn();
-        if (! juce::exactlyEqual (reference, shownReference) || muted != shownMuted || node.getInstrument() != shownInstrument)
+        if (! juce::exactlyEqual (reference, shownReference) || muted != shownMuted || node.getInstrument() != shownInstrument
+            || node.getTranspose() != shownTranspose)
         {
             shownReference = reference;
             shownMuted = muted;
             shownInstrument = node.getInstrument();
+            shownTranspose = node.getTranspose();
             updateLabels();
             layOut();
             repaint();
@@ -1036,7 +1042,7 @@ private:
     Reading::State lastState = Reading::State::none;
     bool intonationMode = false, learning = false, waitForNewNote = false, shownMuted = false;
     float shownReference = 0.0f;
-    int shownInstrument = -2;
+    int shownInstrument = -2, shownTranspose = 0;
     double lastTick = 0.0;
 };
 

@@ -117,11 +117,18 @@ inline bool parseNote (const std::string& text, int& midi, double& cents)
     {
         const double sign = text[i] == '-' ? -1.0 : 1.0;
         const auto rest = text.substr (i + 1);
-        char* end = nullptr;
-        const double value = std::strtod (rest.c_str(), &end);
-        if (end == rest.c_str() || ! std::isfinite (value) || std::abs (value) > 1200.0) return false;
+
+        // Plain digits with at most one point: no second sign, space or exponent, which strtod
+        // would take ("E2--5", "E2+ 5", "E2+1e2")
+        size_t digits = 0, points = 0, length = 0;
+        for (; length < rest.size() && (std::isdigit ((unsigned char) rest[length]) || rest[length] == '.'); ++length)
+            (rest[length] == '.' ? points : digits)++;
+        if (digits == 0 || points > 1) return false;
+
+        const double value = std::strtod (rest.substr (0, length).c_str(), nullptr);
+        if (! std::isfinite (value) || std::abs (value) > 1200.0) return false;
         cents = sign * value;
-        i += 1 + (size_t) (end - rest.c_str());
+        i += 1 + length;
     }
 
     while (i < text.size() && text[i] == ' ') ++i;
@@ -989,7 +996,8 @@ public:
     {
         for (int n = 0; n < numSamples; ++n)
         {
-            double x = input[n];
+            // A NaN or an infinity from upstream would stay in the filters and the floor for good
+            double x = std::isfinite (input[n]) ? (double) input[n] : 0.0;
             for (auto& f : antiAlias)
                 x = f.process (x);
 

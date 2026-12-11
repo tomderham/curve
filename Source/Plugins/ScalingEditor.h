@@ -331,10 +331,17 @@ private:
         largest.x = juce::jmax (largest.x, wideSize.x, narrowSize.x);
         largest.y = juce::jmax (largest.y, wideSize.y, narrowSize.y);
         if (hasBypassSwitch)
+        {
             setResizeLimits (minimumWidth, minimumHeight, 3 * largest.x, 3 * largest.y);
+        }
         else
-            setResizeLimits (juce::roundToInt (smallestScale * (float) baseSize.x), juce::roundToInt (smallestScale * (float) baseSize.y),
+        {
+            // From the base sizes just given, not the one in use until the next resized()
+            const int smallestWidth = narrowSize.isOrigin() ? wideSize.x : juce::jmin (wideSize.x, narrowSize.x);
+            const int smallestHeight = narrowSize.isOrigin() ? wideSize.y : juce::jmin (wideSize.y, narrowSize.y);
+            setResizeLimits (juce::roundToInt (smallestScale * (float) smallestWidth), juce::roundToInt (smallestScale * (float) smallestHeight),
                              3 * largest.x, 3 * largest.y);
+        }
     }
 
     // Below this, the controls' text is too small to read

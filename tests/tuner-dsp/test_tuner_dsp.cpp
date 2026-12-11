@@ -14,6 +14,7 @@
 #include <random>
 #include <tuple>
 #include <vector>
+#include <limits>
 
 using namespace TunerDsp;
 
@@ -166,6 +167,13 @@ void testNames()
     check ("E2+nan doesn't parse",       ! parseNote ("E2+nan", midi, cents));
     check ("E2+5000 doesn't parse",      ! parseNote ("E2+5000", midi, cents));
     check ("A huge octave doesn't parse", ! parseNote ("E999999999999", midi, cents));
+    check ("E2--5 doesn't parse",        ! parseNote ("E2--5", midi, cents));
+    check ("E2+-5 doesn't parse",        ! parseNote ("E2+-5", midi, cents));
+    check ("E2+ 5 doesn't parse",        ! parseNote ("E2+ 5", midi, cents));
+    check ("E2+1e2 doesn't parse",       ! parseNote ("E2+1e2", midi, cents));
+    check ("E2+1.2.3 doesn't parse",     ! parseNote ("E2+1.2.3", midi, cents));
+    check ("E2+. doesn't parse",         ! parseNote ("E2+.", midi, cents));
+    check ("E2+.5 parses with +0.5",     parseNote ("E2+.5", midi, cents) && midi == 40 && cents == 0.5);
     check ("A4 is named A, octave 4",    noteName (69) == "A" && noteOctave (69) == 4);
     check ("B0 is octave 0",             noteOctave (23) == 0);
     check ("61 is C# or Db",             noteName (61) == "C#" && noteName (61, true) == "Db");
@@ -324,6 +332,19 @@ void testPlucks()
 void testNoNote()
 {
     const double rate = 48000.0;
+
+    // A NaN and an infinity in the input, then a steady A2: read as if they were silence
+    {
+        std::vector<float> note ((size_t) (3.0 * rate));
+        for (size_t n = 0; n < note.size(); ++n)
+            note[n] = (float) (0.3 * std::sin (2.0 * pi * 110.0 * n / rate));
+        note[1000] = std::numeric_limits<float>::quiet_NaN();
+        note[2000] = std::numeric_limits<float>::infinity();
+        auto tuner = makeTuner (rate);
+        Reading last;
+        run (tuner, note, rate, [&] (double, const Reading& r) { last = r; });
+        check ("NaN and infinity in the input: A2 still read afterwards", last.isShown() && std::abs (last.cents) < 1.0);
+    }
 
     // Mains hum, 50 Hz and its harmonics at -50 dBFS, with a little noise
     for (const double mains : { 50.0, 60.0 })

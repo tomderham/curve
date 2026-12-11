@@ -92,6 +92,22 @@ private:
     InternalParameter* sourceParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
+    /** Every other parameter, held for the audio thread. */
+    struct Parameters
+    {
+        InternalParameter *position = nullptr, *opticalInput = nullptr, *opticalLevel = nullptr, *opticalRange = nullptr;
+        InternalParameter *synthSensitivity = nullptr, *synthAttack = nullptr, *synthRelease = nullptr, *synthSweep = nullptr,
+                          *synthCutoff = nullptr, *synthResonance = nullptr, *synthGate = nullptr, *synthVca = nullptr,
+                          *synthKey = nullptr, *synthLinked = nullptr;
+        InternalParameter *lfoRate = nullptr, *lfoWave = nullptr, *lfoDepth = nullptr, *synthLfoDepth = nullptr,
+                          *lfoTarget = nullptr, *lfoInverted = nullptr;
+        InternalParameter *triggerSensitivity = nullptr, *triggerAttack = nullptr, *triggerDecay = nullptr,
+                          *triggerIntensity = nullptr, *triggerColor = nullptr, *triggerBlend = nullptr,
+                          *triggerRange = nullptr, *triggerFilter = nullptr, *triggerMode = nullptr,
+                          *triggerDirection = nullptr, *triggerSupply = nullptr;
+        InternalParameter *wahSensitivity = nullptr, *wahAttack = nullptr, *wahRelease = nullptr;
+    } params;
+
     EnvelopeFilterDsp::Optical optical;
     EnvelopeFilterDsp::Synth synth;
     EnvelopeFilterDsp::Trigger trigger;
@@ -100,6 +116,7 @@ private:
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
+    std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
     EnvelopeFilterDsp::RelaxedValue shownHz;
     std::atomic<bool> shownTrigger { false };
 

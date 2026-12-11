@@ -663,6 +663,45 @@ int main()
             checkRange ("... the top grid's LFO, V", grid, 0.0, 1e-3);
         }
 
+        // Synced at Intensity 0, the transport starting on the beat restarts the cycle without the
+        // full-Intensity swing on the grids
+        {
+            Harmonic h; h.prepare (rate, 1);
+            AmpControls a; a.intensity = 0.0; a.syncHz = syncHz (6, 120.0);
+            h.setControls (a);
+            h.reset();
+            std::vector<float> block (256, 0.0f);
+            float* ch[] = { block.data() };
+            h.process (ch, 1, 256);    // stopped
+            SongPosition song;
+            song.playing = true; song.division = 6; song.ppq = 0.0; song.ppqPerSample = 2.0 / rate;
+            h.process (ch, 1, 1, song);
+            checkRange ("Harmonic, Intensity 0, synced: the top grid's LFO as the transport starts on the beat, V",
+                        std::abs (h.topGridNow()), 0.0, 1e-3);
+        }
+
+        // The phase lock starts over for a new division, rather than carrying the old one's trim
+        {
+            Optical o; o.prepare (rate, 1);
+            AmpControls a; a.intensity = 1.0; a.syncHz = syncHz (6, 120.0);
+            o.setControls (a);
+            o.reset();
+            SongPosition song;
+            song.playing = true; song.division = 6; song.ppq = 0.3; song.ppqPerSample = 2.0 / rate;
+            std::vector<float> block (256, 0.0f);
+            float* ch[] = { block.data() };
+            for (int n = 0; n < (int) (2.0 * rate) / 256; ++n)
+            {
+                o.process (ch, 1, 256, song);
+                song.ppq += 256 * song.ppqPerSample;
+            }
+            const double during = o.phaseError();
+            a.syncHz = syncHz (4, 120.0);
+            o.setControls (a);
+            check ("Optical, synced: a phase error measured while playing", std::abs (during) > 0.0);
+            checkRange ("... cleared when the division changes", o.phaseError(), 0.0, 0.0);
+        }
+
         // At full Intensity it starts at the top of the cycle without a step on the grids: the
         // first 0.1 s no louder than the LFO's settled thump
         {

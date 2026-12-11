@@ -48,6 +48,10 @@ constexpr double pi = 3.14159265358979323846;
 /** 0 dBFS at the input, in volts peak: a hot pickup's peaks. */
 constexpr double voltsAtFullScale = 0.5;
 
+/** An input sample, or silence in place of a NaN or infinity, which would otherwise stay in the
+    filters' and circuits' state for good. */
+inline double finite (float x) noexcept { return std::isfinite (x) ? (double) x : 0.0; }
+
 using TremoloDsp::RelaxedValue;
 using TremoloDsp::Swing;
 
@@ -434,17 +438,30 @@ public:
         inputSmoothing = smoothingFor (0.02, sampleRate);
         outputHighPass.set (1.0 / (2.0 * pi * Rload * Cout), sampleRate);
 
+        HalfBand::coefficients();
         channels.assign ((size_t) std::max (0, numChannels), {});
         for (auto& ch : channels)
             buildFilter (ch);
 
+        // The detector's resting point, found here at length; reset() starts from it
         buildDetector();
-        reset();
+        detectorRest = { reference, 0.0, 0.0, 1.0 };
+        restart (200);
     }
 
-    void reset()
+    /** Afresh, as when the pedal is switched on. Cheap enough for the audio thread: the detector
+        starts from its last resting point, and the filter rests at the reference throughout. */
+    void reset() noexcept { restart (2); }
+
+    void setControls (const OpticalControls& c) noexcept { target = c; }
+
+private:
+    void restart (int rounds) noexcept
     {
         using namespace OpticalCircuit;
+        if (channels.empty())    // not prepared: no circuits yet
+            return;
+
         source.reset (target.source.position);
         inputGain = std::pow (10.0, target.inputDb / 20.0);
         ampCap = ampCurrent = 0.0;
@@ -452,18 +469,21 @@ public:
         detector.setSupplyOhms (forcedSupply, 1e12);
         detector.setSupply (ampSupply, reference);
 
-        std::array<double, 4> guess { reference, 0.0, 0.0, 1.0 };
-        detector.solveOperatingPoint (guess);
+        detector.solveOperatingPoint (detectorRest, rounds);
+        for (size_t i = 0; i < detectorRest.size(); ++i)
+            detectorRest[i] = detector.voltage ((int) i);
         milliamps = ledMilliamps();
         cell.settle (milliamps);
 
+        // Every node of the filter rests at the reference (its supplies and the op-amp's midpoint
+        // all sit there), whatever the cells
+        std::array<double, 7> rest;
+        rest.fill (reference);
         for (auto& ch : channels)
         {
             setCells (ch);
             ch.circuit.setSupply (ch.input, reference);
-            std::array<double, 7> rest;
-            rest.fill (reference);
-            ch.circuit.solveOperatingPoint (rest);
+            ch.circuit.solveOperatingPoint (rest, 1);
             ch.up = {};
             ch.down = {};
             ch.highPass.reset();
@@ -472,8 +492,7 @@ public:
         filterHz.store (peakHz());
     }
 
-    void setControls (const OpticalControls& c) noexcept { target = c; }
-
+public:
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
         using namespace OpticalCircuit;
@@ -514,7 +533,7 @@ public:
                 setCells (s);
 
                 double first, second;
-                s.up.process ((double) data[ch][n] * voltsAtFullScale * inputGain, first, second);
+                s.up.process (finite (data[ch][n]) * voltsAtFullScale * inputGain, first, second);
                 const double a = stepFilter (s, first);
                 const double xa = s.circuit.voltage (nodeX) - reference;
                 const double b = stepFilter (s, second);
@@ -691,6 +710,7 @@ private:
     SourceSignal source;
     Cell cell;
     TremoloDsp::Circuit<4> detector;
+    std::array<double, 4> detectorRest {};
     int ampSupply = 0, biasSupply = 0, forcedSupply = 0;
     double ampCap = 0.0, ampCurrent = 0.0, milliamps = 0.0, inputGain = 1.0, inputSmoothing = 1.0;
     std::vector<Channel> channels;
@@ -736,6 +756,8 @@ public:
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         source.prepare (sampleRate);
+        controlSmoothing = smoothingFor (0.01, sampleRate);
+        HalfBand::coefficients();
         channels.assign ((size_t) std::max (0, numChannels), {});
         for (auto& ch : channels)
             ch.follower.prepare (sampleRate);
@@ -754,6 +776,10 @@ public:
             ch.down = {};
             ch.g = gFor (target.cutoffHz);
         }
+        smoothedLogCutoff = std::log2 (std::clamp (target.cutoffHz, 1.0, 24000.0));
+        smoothedK = maxResonance * std::clamp (target.resonance, 0.0, 1.0);
+        smoothedSweep = std::clamp (target.sweepOctaves, -10.0, 10.0);
+        wasLinked = target.linked;
         filterHz.store (target.cutoffHz);
     }
 
@@ -766,22 +792,36 @@ public:
         if (used <= 0)
             return;
 
-        const double k = maxResonance * std::clamp (target.resonance, 0.0, 1.0);
-        const double makeUp = std::sqrt (1.0 + k);
+        // Unlinked again: each follower picks up from the shared one, not from where it stopped
+        if (wasLinked && ! target.linked)
+            for (int ch = 1; ch < used; ++ch)
+                channels[(size_t) ch].follower = channels[0].follower;
+        wasLinked = target.linked;
+
+        const double kTarget = maxResonance * std::clamp (target.resonance, 0.0, 1.0);
+        const double logCutoffTarget = std::log2 (std::clamp (target.cutoffHz, 1.0, 24000.0));
+        const double sweepTarget = std::clamp (target.sweepOctaves, -10.0, 10.0);
         const bool toFilter = target.lfoTarget != toVca, toLevel = target.lfoTarget != toVcf;
         const double depth = std::clamp (target.source.lfo.depth, 0.0, 1.0);
+        double shownHz = filterHz.load();
 
         for (int n = 0; n < numSamples; ++n)
         {
             source.step (target.source);
             const double lfo = source.lfoValue();
 
+            // Cut Off, Resonance and Env Sweep glide, so moving them doesn't step the filter
+            smoothedK += controlSmoothing * (kTarget - smoothedK);
+            smoothedLogCutoff += controlSmoothing * (logCutoffTarget - smoothedLogCutoff);
+            smoothedSweep += controlSmoothing * (sweepTarget - smoothedSweep);
+            const double k = smoothedK, makeUp = std::sqrt (1.0 + k);
+
             // What each follower hears
             const auto heard = [&] (int ch)
             {
                 if (target.keyInput)
-                    return key != nullptr && keyChannels > 0 ? std::abs ((double) key[std::min (ch, keyChannels - 1)][n]) : 0.0;
-                return std::abs ((double) data[ch][n]);
+                    return key != nullptr && keyChannels > 0 ? std::abs (finite (key[std::min (ch, keyChannels - 1)][n])) : 0.0;
+                return std::abs (finite (data[ch][n]));
             };
             if (target.linked)
             {
@@ -800,19 +840,23 @@ public:
             {
                 auto& s = channels[(size_t) ch];
                 const double cv = channels[target.linked ? 0 : (size_t) ch].follower.getCv();
-                const double sweep = target.source.source == Source::envelope ? cv : source.value (target.source);
+                // The envelope, or Position; with the LFO as the source, the LFO alone moves the filter,
+                // once, as LFO to and Stereo Inverted say
+                double sweep = 0.0;
+                if (target.source.source == Source::envelope)   sweep = cv;
+                else if (target.source.source == Source::pedal) sweep = source.value (target.source);
                 const double channelLfo = target.invertedStereo && (ch % 2) == 1 ? -lfo : lfo;
 
-                double octaves = std::clamp (target.sweepOctaves, -10.0, 10.0) * sweep;
+                double octaves = smoothedSweep * sweep;
                 if (toFilter)
                     octaves += lfoOctaves * depth * channelLfo;
-                const double hz = target.cutoffHz * std::exp2 (octaves);
+                const double hz = std::exp2 (smoothedLogCutoff + octaves);
                 const double g = gFor (hz);
                 if (ch == 0)
-                    filterHz.store (std::clamp (hz, 1.0, maxHz()));
+                    shownHz = std::clamp (hz, 1.0, maxHz());
 
                 double first, second;
-                s.up.process ((double) data[ch][n] * drive, first, second);
+                s.up.process (finite (data[ch][n]) * drive, first, second);
                 const double a = ladder (s, first, 0.5 * (s.g + g), k);
                 const double b = ladder (s, second, g, k);
                 s.g = g;
@@ -825,6 +869,7 @@ public:
                 data[ch][n] = (float) (s.down.process (a, b) * gain);
             }
         }
+        filterHz.store (shownHz);
     }
 
     double getFilterHz() const noexcept    { return filterHz.load(); }
@@ -834,7 +879,15 @@ public:
             return 0.0;
         return channels[target.linked ? 0 : (size_t) std::clamp (ch, 0, (int) channels.size() - 1)].follower.getCv();
     }
-    bool isGateOpen() const noexcept { return ! channels.empty() && channels[0].follower.isOpen(); }
+    /** Whether the gate is open on any channel (one, when linked). */
+    bool isGateOpen() const noexcept
+    {
+        const size_t count = target.linked ? std::min<size_t> (1, channels.size()) : channels.size();
+        for (size_t ch = 0; ch < count; ++ch)
+            if (channels[ch].follower.isOpen())
+                return true;
+        return false;
+    }
 
     /** The ladder's integrator coefficient at 2x for a cutoff, held below 0.4 of the 2x rate. */
     double gFor (double hz) const noexcept { return std::tan (pi * std::clamp (hz, 1.0, maxHz()) / (2.0 * sampleRate)); }
@@ -892,7 +945,9 @@ private:
         return y[3];
     }
 
-    double sampleRate = 48000.0;
+    double sampleRate = 48000.0, controlSmoothing = 1.0;
+    double smoothedLogCutoff = 0.0, smoothedK = 0.0, smoothedSweep = 0.0;
+    bool wasLinked = false;
     SynthControls target;
     SourceSignal source;
     std::vector<Channel> channels;
@@ -950,6 +1005,7 @@ public:
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         source.prepare (sampleRate);
         cell.prepare (sampleRate);
+        HalfBand::coefficients();
         const double w = 2.0 * pi * TriggerCircuit::halfTriggerHz;
         halfHighPass.setAnalog (0.0, 0.0, 1.0 / (w * w), 1.0, std::sqrt (2.0) / w, 1.0 / (w * w), sampleRate);
         peakRelease = std::exp (-1.0 / (0.02 * sampleRate));
@@ -970,6 +1026,7 @@ public:
             ch = {};
         g = gFor (filterHzFor (cell.ohms(), target.range));
         filterHz.store (filterHzFor (cell.ohms(), target.range));
+        triggered.store (0.0);
     }
 
     void setControls (const TriggerControls& c) noexcept { target = c; }
@@ -988,6 +1045,7 @@ public:
         const double threshold = thresholdFor (target.sensitivity);
         const double release = threshold * std::pow (10.0, -hysteresisDb / 20.0);
         const double attackSeconds = attackFor (target.attack), decaySeconds = decayFor (target.decay);
+        const bool listening = target.trigger != 0 && target.source.source == Source::envelope;   // Off, Pedal and LFO ignore it
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -996,11 +1054,12 @@ public:
             // The trigger: the loudest channel, peak-detected
             double mix = 0.0;
             for (int ch = 0; ch < used; ++ch)
-                if (std::abs ((double) data[ch][n]) > std::abs (mix))
-                    mix = (double) data[ch][n];
+                if (std::abs (finite (data[ch][n])) > std::abs (mix))
+                    mix = finite (data[ch][n]);
             const double heard = std::abs (target.trigger == 2 ? triggerFilter.process (mix, halfHighPass) : mix);
             peak = std::max (heard, peak * peakRelease);
-            if (gate && peak < release)          gate = false;
+            if (! listening)                     gate = false;
+            else if (gate && peak < release)     gate = false;
             else if (! gate && peak > threshold) gate = true;
 
             // The sweep capacitor: charged through Attack while the gate's on, drained through Decay
@@ -1017,7 +1076,7 @@ public:
             {
                 auto& s = channels[(size_t) ch];
                 double first, second;
-                const double dry = (double) data[ch][n] * voltsAtFullScale;
+                const double dry = finite (data[ch][n]) * voltsAtFullScale;
                 s.up.process (dry, first, second);
                 const double a = svf (s, first, 0.5 * (g + newG), damping, swing, blend);
                 const double b = svf (s, second, newG, damping, swing, blend);
@@ -1196,7 +1255,7 @@ public:
             {
                 double loudest = 0.0;
                 for (int ch = 0; ch < used; ++ch)
-                    loudest = std::max (loudest, std::abs ((double) data[ch][n]));
+                    loudest = std::max (loudest, std::abs (finite (data[ch][n])));
                 position = follower.process (loudest, target.follower);
             }
             else
@@ -1209,7 +1268,7 @@ public:
             {
                 auto& s = channels[(size_t) ch];
                 setPot (s, x);
-                s.circuit.setSupply (s.input, WahCircuit::bufferVolts + (double) data[ch][n] * voltsAtFullScale);
+                s.circuit.setSupply (s.input, WahCircuit::bufferVolts + finite (data[ch][n]) * voltsAtFullScale);
                 s.circuit.step();
                 data[ch][n] = (float) (s.circuit.voltage (nodeP) / voltsAtFullScale);
             }

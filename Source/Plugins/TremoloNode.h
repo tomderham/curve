@@ -119,6 +119,7 @@ private:
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
+    std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
     TremoloDsp::RelaxedValue shownHz;
     std::atomic<bool> syncHeld { false };
 
