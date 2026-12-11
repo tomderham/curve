@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <functional>
 #include <random>
+#include <tuple>
 #include <vector>
 
 using namespace TunerDsp;
@@ -374,6 +375,63 @@ void testNoNote()
     checkRange ("Silence: frames with a reading", shown, 0, 0);
 }
 
+/** A pluck over steady noise at -70 dBFS: how far above the noise it was when it greyed, in dB,
+    and the reading's worst error in its last half second, in cents. */
+std::pair<double, double> fadeOut (int midi, double startDb, double decaySeconds)
+{
+    const double rate = 48000.0, noiseDb = -70.0, lead = 0.5;
+    Pluck p;
+    p.f0 = midiToHz (midi, 440.0);
+    p.amplitude = std::pow (10.0, startDb / 20.0);
+    p.decaySeconds = decaySeconds;
+    const auto clean = p.render (lead + decaySeconds * 8.0, rate, lead);
+    auto signal = clean;
+    addNoise (signal, std::pow (10.0, noiseDb / 20.0));
+
+    auto tuner = makeTuner (rate);
+    double end = -1.0;
+    std::vector<std::pair<double, double>> errors;
+    run (tuner, signal, rate, [&] (double t, const Reading& r)
+    {
+        if (r.state == Reading::State::steady)
+            errors.push_back ({ t, std::abs (centsBetween (r.hz, p.firstPartialAt (t - lead))) });
+        else if (r.state == Reading::State::held && end < 0.0)
+            end = t;
+    });
+    if (end < 0.0)
+        return { 99.0, 99.0 };
+
+    double worst = 0.0;
+    for (const auto& e : errors)
+        if (e.first > end - 0.5 && e.first < end)
+            worst = std::max (worst, e.second);
+
+    // The note's level over the 40 ms before it greyed
+    const auto from = (size_t) ((end - 0.04) * rate), to = (size_t) (end * rate);
+    double sum = 0.0;
+    for (size_t n = from; n < to; ++n)
+        sum += (double) clean[n] * clean[n];
+    return { 10.0 * std::log10 (sum / (double) (to - from)) - noiseDb, worst };
+}
+
+void testFadeOut()
+{
+    // A note shows while its pitch can be read, not until it falls some way below where it
+    // started: a loud one that rings long ends as close to the noise as a quiet, short one
+    double low = 99.0, high = -99.0, worst = 0.0;
+    for (const auto& [midi, startDb, decay] : { std::tuple { 40, -16.0, 6.0 }, std::tuple { 40, -45.0, 1.0 },
+                                                std::tuple { 64, -16.0, 6.0 }, std::tuple { 64, -30.0, 2.0 } })
+    {
+        const auto [snr, error] = fadeOut (midi, startDb, decay);
+        low = std::min (low, snr);
+        high = std::max (high, snr);
+        worst = std::max (worst, error);
+    }
+    checkRange ("Fading plucks: lowest level above the noise when they grey (dB)", low, 5.0, 12.0);
+    checkRange ("Fading plucks: highest level above the noise when they grey (dB)", high, 5.0, 12.0);
+    checkRange ("Fading plucks: worst error in their last half second (cents)", worst, 0.0, 1.0);
+}
+
 //==============================================================================
 /** Seconds from a note's start until the right note shows, or 9 if it doesn't. */
 double lockTime (int midi, double startSeconds = 0.2)
@@ -666,6 +724,7 @@ int main()
     testSines();
     testPlucks();
     testNoNote();
+    testFadeOut();
     testLock();
     testVibratoAndJitter();
     testRates();

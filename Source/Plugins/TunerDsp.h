@@ -1158,12 +1158,14 @@ private:
             return;
         }
 
-        // Down at once; up slowly while a note sounds, so it isn't gated by its own sustain,
-        // and faster without one, so steady hum becomes part of the floor
+        // Down at once; up fast without a note, so steady hum becomes part of the floor, and only
+        // slowly while one sounds. A note's own decay mustn't raise it: a long one would then end
+        // further above the noise than a short one. Its end comes from the pitch no longer being
+        // clear, about 8 dB above the noise however loud the note started or however long it rang
         if (levelDb < floorDb)
             floorDb = levelDb;
         else
-            floorDb = std::min (levelDb, floorDb + (segmentActive ? 1.0 : 6.0) * hopSeconds);
+            floorDb = std::min (levelDb, floorDb + (segmentActive ? 0.25 : 6.0) * hopSeconds);
     }
 
     //==========================================================================
