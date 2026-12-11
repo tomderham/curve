@@ -23,9 +23,9 @@ KEEP = {
     "Curve", "GitHub", "AGPLv3", "JUCE", "AutoEQ", "VU", "English", "Deutsch", "Español", "Français",
     "हिन्दी", "日本語", "한국어", "Português", "简体中文",
     "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Compressor, Clipper, Invert Phase",
-    "Reverb, Saturation, Phaser, BBD Modulation",
+    "Reverb, Saturation, Phaser, Tremolo, Envelope Filter, BBD Modulation",
     "Pan, Stereo Utility, Mid/Side, Delay",
-    "Audio Recorder, Looper", "Player, Metronome", "Transport, Score Viewer, Music Remote",
+    "Audio Recorder, Looper", "Player, Metronome, Tuner", "Transport, Score Viewer, Music Remote",
 }
 NATIVE_NAMES = {"de": "Deutsch", "es": "Español", "fr": "Français", "hi": "हिन्दी", "ja": "日本語",
                 "ko": "한국어", "pt": "Português", "zh-Hans": "简体中文"}
