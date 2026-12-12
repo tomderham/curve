@@ -103,6 +103,9 @@ public:
     void tidyLayout();
     void undoTidyLayout();
 
+    /** Resizes the window to the size the loaded preset's graph was laid out at, if it has one. */
+    void applyPresetEditorSize();
+
     //==============================================================================
     void showPopupMenu (Point<int> position);
 
@@ -186,6 +189,12 @@ private:
 
     std::vector<SavedNodePosition> layoutBeforeTidy;
     Rectangle<int> windowBeforeTidy;
+
+    // The preset whose editor size was last taken, so it's taken once each load
+    uint32 editorSizeGeneration = 0;
+
+    // Resizes the window, within its limits and its display, so this panel is the size given
+    void resizeWindowForPanelSize (Point<int>);
 
     //==============================================================================
     Point<int> originalTouchPos;

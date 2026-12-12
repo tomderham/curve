@@ -2300,7 +2300,12 @@ void MainHostWindow::showNow()
     // showing (e.g. a Dock click), keep it where the user has moved it.
     if (! isVisible())
     {
+        // Where it was, but the size the preset has, which loading it gave the window while hidden
+        const auto size = Point<int> (getWidth(), getHeight());
         restoreWindowStateFromString (getAppProperties().getUserSettings()->getValue ("mainWindowPos"));
+
+        if (! isFullScreen() && ! isMinimised())
+            setSize (size.x, size.y);
 
         auto totalBounds = Desktop::getInstance().getDisplays().getTotalBounds (true);
         if (! totalBounds.isEmpty() && ! totalBounds.intersects (getBounds()))

@@ -1961,6 +1961,12 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates) const
     if (PluginWindow::arePositionsLocked())
         xml->setAttribute (Curve::Scenes::windowsLockedAttribute, true);
 
+    if (editorSize.x > 0 && editorSize.y > 0)
+    {
+        xml->setAttribute (Curve::Scenes::editorWidthAttribute, editorSize.x);
+        xml->setAttribute (Curve::Scenes::editorHeightAttribute, editorSize.y);
+    }
+
     for (auto* node : graph.getNodes())
     {
         auto* e = createNodeXml (node, includeStates);
@@ -2016,6 +2022,12 @@ void PluginGraph::restoreFromXml (const XmlElement& xml, bool restorePluginWindo
 
     // Before its windows open, so they open locked. Presets from before had none, and load unlocked
     applyWindowLock (xml.getBoolAttribute (Curve::Scenes::windowsLockedAttribute));
+
+    // Presets from before had none, and keep the editor's size as it is
+    if (const Point<int> size { xml.getIntAttribute (Curve::Scenes::editorWidthAttribute),
+                                xml.getIntAttribute (Curve::Scenes::editorHeightAttribute) };
+        size.x > 0 && size.y > 0)
+        editorSize = size;
 
     preConfigureGraphChannels (graph, &xml);
 
@@ -2085,6 +2097,10 @@ bool PluginGraph::differsFromSaved (const XmlElement& current) const
     {
         auto copy = std::make_unique<XmlElement> (xml);
         copy->removeAttribute (Curve::Scenes::groupAttribute);
+
+        // Resizing the editor isn't a change to the preset, though saving it keeps the size
+        copy->removeAttribute (Curve::Scenes::editorWidthAttribute);
+        copy->removeAttribute (Curve::Scenes::editorHeightAttribute);
 
         // Presets from before the tempo or time signature were saved have none, which is the default
         if (approximatelyEqual (copy->getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo), HostTransport::defaultTempo))

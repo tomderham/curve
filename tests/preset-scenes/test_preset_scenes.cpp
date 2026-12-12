@@ -433,6 +433,22 @@ static void testTempoIsEachScenes()
     CHECK (! hasSharedChangesForTest (describeChanges (*fast, *slow)));
 }
 
+// The editor's size goes with where the nodes are: saving a scene writes it to the others, but
+// scenes that differ in it still share their graph and their structure
+static void testEditorSizeIsShownNotShared()
+{
+    auto wide = parse (R"(<FILTERGRAPH sceneGroup="g" editorWidth="1200" editorHeight="700"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto small = parse (R"(<FILTERGRAPH sceneGroup="g" editorWidth="600" editorHeight="450"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto none = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+
+    CHECK (shareGraph (*wide, *small));
+    CHECK (shareGraph (*wide, *none));
+    CHECK (shareStructure (*wide, *small));
+    CHECK (! hasSharedChangesForTest (describeChanges (*wide, *small)));
+    CHECK (createOtherScene (*wide, *small)->getIntAttribute ("editorWidth") == 1200);
+    CHECK (createOtherScene (*wide, *none)->getIntAttribute ("editorHeight") == 700);
+}
+
 // A plug-in window's crop is part of its layout, which each scene has its own of: not a change
 // to what's shared, and kept by each scene when another's saved
 static void testWindowCropIsEachScenes()
@@ -528,6 +544,7 @@ int main()
     testChangedStateIsNamedByUID();
     testOpenWithPresetIsEachScenes();
     testTempoIsEachScenes();
+    testEditorSizeIsShownNotShared();
     testTimeSignatureIsEachScenes();
     testWindowCropIsEachScenes();
     testShareStructureIgnoresState();

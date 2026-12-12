@@ -2111,12 +2111,52 @@ void GraphEditorPanel::resized()
     if (transportStrip != nullptr)
         transportStrip->setBounds (outputRight - jmax (0, outputWidth) - gap - transportWidth, 8, transportWidth, 24);
 
+    // The size the nodes' positions are now fractions of, saved with the preset
+    if (getWidth() > 0 && getHeight() > 0)
+        graph.setEditorSize ({ getWidth(), getHeight() });
+
     updateComponents();
 }
 
 void GraphEditorPanel::changeListenerCallback (ChangeBroadcaster*)
 {
+    // Another preset loaded: the size its graph was laid out at
+    if (graph.getGraphGeneration() != editorSizeGeneration)
+        applyPresetEditorSize();
+
     updateComponents();
+}
+
+void GraphEditorPanel::applyPresetEditorSize()
+{
+    editorSizeGeneration = graph.getGraphGeneration();
+
+    // A preset without one leaves it as the editor has it
+    if (const auto size = graph.getEditorSize(); size.x > 0 && size.y > 0)
+        resizeWindowForPanelSize (size);
+}
+
+void GraphEditorPanel::resizeWindowForPanelSize (Point<int> size)
+{
+    auto* window = dynamic_cast<ResizableWindow*> (getTopLevelComponent());
+
+    if (window == nullptr || window->isFullScreen() || window->isMinimised()
+        || getWidth() <= 0 || getHeight() <= 0 || size == Point<int> (getWidth(), getHeight()))
+        return;
+
+    // The window around this panel: its title bar, and the status bar, and an update banner
+    auto bounds = window->getBounds();
+    bounds.setSize (bounds.getWidth() + size.x - getWidth(), bounds.getHeight() + size.y - getHeight());
+
+    if (auto* constrainer = window->getConstrainer())
+        bounds.setSize (jlimit (constrainer->getMinimumWidth(), constrainer->getMaximumWidth(), bounds.getWidth()),
+                        jlimit (constrainer->getMinimumHeight(), constrainer->getMaximumHeight(), bounds.getHeight()));
+
+    // Growing from the top left, but kept on the display it's on
+    if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (window->getBounds()))
+        bounds = bounds.constrainedWithin (display->userBounds.toNearestInt());
+
+    window->setBounds (bounds);
 }
 
 void GraphEditorPanel::updateComponents()
@@ -2376,31 +2416,33 @@ void GraphEditorPanel::tidyLayout()
 
     Curve::GraphLayout::Options options;
     options.nodeGap = graphGridSize;
-    options.areaWidth = getWidth();
-    options.areaHeight = getHeight();
 
-    // Nothing can zoom the graph, so a window too small for it has to grow
+    // The window fits the graph, larger or smaller, as nothing can zoom it: the area it needs with
+    // its rows as far apart as they go, below the top bar and the tools, with a grid square's room
+    // around it, and at least as wide as the tools' strip
+    options.areaWidth = getWidth();
+    options.areaHeight = 100000;
+
     Curve::GraphLayout::Extent required;
     Curve::GraphLayout::arrange (infos, edges, options, &required);
 
-    windowBeforeTidy = {};
+    int toolsRight = 0;
 
-    if (auto* window = getTopLevelComponent(); window != nullptr
-        && (required.width > getWidth() || required.height > getHeight()))
-    {
-        windowBeforeTidy = window->getBounds();
+    for (auto* comp : nodes)
+        if (comp->isTool)
+            toolsRight = jmax (toolsRight, comp->getRight() + 10);
 
-        const auto newBounds = windowBeforeTidy.withWidth (windowBeforeTidy.getWidth() + jmax (0, required.width - getWidth()))
-                                               .withHeight (windowBeforeTidy.getHeight() + jmax (0, required.height - getHeight()));
+    const auto windowBefore = getTopLevelComponent() != nullptr ? getTopLevelComponent()->getBounds() : Rectangle<int>();
 
-        if (auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (windowBeforeTidy))
-            window->setBounds (newBounds.constrainedWithin (display->userBounds.toNearestInt()));
-        else
-            window->setBounds (newBounds);
+    resizeWindowForPanelSize ({ jmax (required.width + 2 * graphGridSize, toolsRight),
+                                nodesTop + required.height + 2 * graphGridSize });
 
-        options.areaWidth = getWidth();
-        options.areaHeight = getHeight();
-    }
+    windowBeforeTidy = getTopLevelComponent() != nullptr && getTopLevelComponent()->getBounds() != windowBefore
+                         ? windowBefore : Rectangle<int>();
+
+    // Below the top bar and the tools, which the nodes are kept below anyway
+    options.areaWidth = getWidth();
+    options.areaHeight = jmax (1, getHeight() - nodesTop);
 
     const auto centres = Curve::GraphLayout::arrange (infos, edges, options);
 
@@ -2409,7 +2451,7 @@ void GraphEditorPanel::tidyLayout()
     for (size_t i = 0; i < ids.size(); ++i)
     {
         layoutBeforeTidy.push_back ({ ids[i], graph.getNodePosition (ids[i]), graph.isNodePositionFree (ids[i]) });
-        graph.setNodePosition (ids[i], { centres[i].x / getWidth(), centres[i].y / getHeight() });
+        graph.setNodePosition (ids[i], { centres[i].x / getWidth(), (centres[i].y + nodesTop) / getHeight() });
         graph.setNodePositionFree (ids[i], false);
     }
 

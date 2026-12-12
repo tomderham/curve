@@ -35,6 +35,12 @@ inline constexpr const char* tempoAttribute = "tempo";
 inline constexpr const char* timeSignatureAttribute = "timeSignature"; // e.g. "3/4"; none is 4/4
 inline constexpr const char* windowsLockedAttribute = "pluginWindowsLocked"; // its plug-in windows locked in place
 
+// The size of the editor's graph, which the nodes' positions are fractions of. Saving a scene
+// writes it to the others, as it does where the nodes are, but scenes that differ still share
+// their graph: it's only how they're shown
+inline constexpr const char* editorWidthAttribute  = "editorWidth";
+inline constexpr const char* editorHeightAttribute = "editorHeight";
+
 /** Removes what a plug-in's description records about when it was read, which is new each
     time the plug-in is created, and its version, which an update changes, so a preset just
     loaded and saved has the same description, even with an updated plug-in.
@@ -119,6 +125,8 @@ inline std::unique_ptr<juce::XmlElement> getSharedPart (const juce::XmlElement& 
     shared->removeAttribute (tempoAttribute);
     shared->removeAttribute (timeSignatureAttribute);
     shared->removeAttribute (windowsLockedAttribute);
+    shared->removeAttribute (editorWidthAttribute);
+    shared->removeAttribute (editorHeightAttribute);
 
     for (auto* node : shared->getChildWithTagNameIterator ("FILTER"))
     {

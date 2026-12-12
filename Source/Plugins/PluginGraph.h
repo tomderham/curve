@@ -92,6 +92,12 @@ public:
     void setNodePositionFree (NodeID, bool);
     bool isNodePositionFree (NodeID) const;
 
+    /** The size of the editor's graph, which the nodes' positions are fractions of, saved with the
+        preset. The editor keeps it up to date as it's resized, which isn't a change to the preset;
+        loading a preset that has one sets it, for the editor to take. Empty if not known yet. */
+    void setEditorSize (Point<int> size)  { editorSize = size; }
+    Point<int> getEditorSize() const      { return editorSize; }
+
     //==============================================================================
     // Remove nodes through these rather than graph.removeNode()/clear() directly,
     // so loopback nodes stop holding the shared tap open as soon as they leave the graph.
@@ -414,6 +420,8 @@ private:
     // other scenes still share its graph
     String sceneGroup;
     std::unique_ptr<XmlElement> loadedXml;
+
+    Point<int> editorSize;
 
     // Each node's state as in the file it was loaded from or saved to, and as the plug-in reported
     // it just after. Many plug-ins don't report back exactly the state they were given, and those
