@@ -168,6 +168,8 @@ Analog Delay
 Modulation
 High Decay
 Saturation
+Asymmetric
+Distortion
 Listen To
 Chromatic
 Audio I/O
@@ -189,6 +191,8 @@ LFO Depth
 Tape Echo
 Tape Wear
 Darkening
+Overdrive
+Symmetric
 Loudness
 MIDI I/O
 Settings
@@ -201,6 +205,7 @@ Harmonic
 Feedback
 Position
 Envelope
+Clipping
 Ceiling
 Sustain
 Limiter
@@ -212,6 +217,7 @@ Optical
 Release
 Trigger
 Cut Off
+Volume
 Chorus
 Disable
 Enabled
@@ -257,6 +263,7 @@ Tape
 Tube
 Bias
 Gate
+Tone
 VCA
 OTA
 Pan

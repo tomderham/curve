@@ -253,7 +253,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Tuner: A tuner for guitar, bass and other instruments, with a needle, a strobe and an intonation check";
 
     if (name == "Saturation")
-        return "Saturation: Tape, transformer and tube saturation";
+        return "Saturation: Tape, transformer, tube, overdrive and distortion";
 
     if (name == "Envelope Filter")
         return "Envelope Filter: Auto-wahs, optical, synth-style and triggered, and an inductor wah for an expression pedal";

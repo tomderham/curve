@@ -20,7 +20,7 @@ class SaturationEditor final : public Curve::ScalingEditor
 {
 public:
     explicit SaturationEditor (SaturationNode& owner)
-        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
+        : ScalingEditor (owner, 480, 270, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Saturation", juce::dontSendNotification);
@@ -28,15 +28,20 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpSegments ({ &tapeButton, &transformerButton, &tubeButton });
+        setUpSegments ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton });
         tapeButton.setTooltip ("Magnetic tape");
         transformerButton.setTooltip ("An audio transformer, saturating on the lows");
         tubeButton.setTooltip ("A tube preamp stage");
+        overdriveButton.setTooltip ("An overdrive pedal: soft clipping over the clean sound");
+        distortionButton.setTooltip ("A distortion pedal: hard clipping, from a slow op-amp");
 
         setUpKnob (saturationSlider, saturationLabel, "Saturation", 50.0, "Higher saturates sooner");
         setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Higher is cleaner");
         setUpKnob (coreSizeSlider, coreSizeLabel, "Core Size", 50.0, "A smaller core saturates sooner");
         setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher saturates sooner and more softly");
+        setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "The pedal's gain: higher clips harder");
+        setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "Higher is brighter");
+        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "The pedal's output level; 0 dB keeps it matched");
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the model, with the level matched");
 
         speedLabel.setText ("Speed (ips)", juce::dontSendNotification);
@@ -50,6 +55,16 @@ public:
         speedButtons[1].setTooltip ("15 inches per second");
         speedButtons[2].setTooltip ("30 inches per second: brightest");
 
+        clippingLabel.setText ("Clipping", juce::dontSendNotification);
+        clippingLabel.setFont (juce::FontOptions (11.0f));
+        clippingLabel.setJustificationType (juce::Justification::centred);
+        clippingLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addChildComponent (clippingLabel);
+
+        setUpSegments ({ &symmetricButton, &asymmetricButton });
+        symmetricButton.setTooltip ("Symmetric clipping: odd harmonics");
+        asymmetricButton.setTooltip ("Asymmetric clipping: even harmonics too, and a tighter bass");
+
         latencyLabel.setText (juce::String (SaturationDsp::latencySamples) + " samples latency", juce::dontSendNotification);
         latencyLabel.setFont (juce::FontOptions (10.0f));
         latencyLabel.setJustificationType (juce::Justification::centredRight);
@@ -57,6 +72,7 @@ public:
         content.addAndMakeVisible (latencyLabel);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
+        clippingBinding.onParameterChanged = [this] { showModel(); };
         showModel();
         openAtBaseSize();
     }
@@ -70,9 +86,9 @@ public:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 100;
-        int x = width / 2 - 3 * segmentWidth / 2;
-        for (auto* b : { &tapeButton, &transformerButton, &tubeButton })
+        const int segmentWidth = 90;
+        int x = width / 2 - 5 * segmentWidth / 2;
+        for (auto* b : { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
             x += segmentWidth;
@@ -90,11 +106,20 @@ public:
         place (biasSlider, biasLabel, 1);
         place (coreSizeSlider, coreSizeLabel, 0);
         place (characterSlider, characterLabel, 0);
+        place (gainSlider, gainLabel, 0);
+        place (toneSlider, toneLabel, 1);
+        place (levelSlider, levelLabel, 2);
 
         speedLabel.setBounds (10 + 2 * slotWidth, 64, 2 * slotWidth, 16);
         const int speedX = 10 + 3 * slotWidth - 66;
         for (int i = 0; i < 3; ++i)
             speedButtons[i].setBounds (speedX + 44 * i, 104, 44, 24);
+
+        // The Overdrive's Clipping sits between Drive and Bypass, leaving the top row to the pedal's knobs
+        clippingLabel.setBounds (10 + slotWidth, 168, 2 * slotWidth, 16);
+        const int clippingX = 10 + 2 * slotWidth - 84;
+        symmetricButton.setBounds (clippingX, 196, 84, 24);
+        asymmetricButton.setBounds (clippingX + 84, 196, 84, 24);
 
         driveLabel.setBounds (10, 168, slotWidth, 16);
         driveSlider.setBounds (14, 184, slotWidth - 8, 60);
@@ -102,7 +127,7 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int slotWidth = 115;   // four slots across the base width
 
     juce::Rectangle<int> getBypassArea() const override
     {
@@ -140,13 +165,17 @@ private:
         }
     }
 
-    static juce::Colour modelColour (SaturationNode::Model model)
+    /** The model's accent. The Overdrive's follows Clipping, as the two pedals it models are colored. */
+    static juce::Colour modelColour (SaturationNode::Model model, bool asymmetric)
     {
         switch (model)
         {
             case SaturationNode::Model::tape:        return juce::Colour (0xffb07a4a);   // oxide brown
             case SaturationNode::Model::transformer: return juce::Colour (0xff8a9aac);   // steel
             case SaturationNode::Model::tube:        return juce::Colour (0xffe39b2d);   // filament amber
+            case SaturationNode::Model::overdrive:   return asymmetric ? juce::Colour (0xffd8b82c)    // pedal yellow
+                                                                       : juce::Colour (0xff62a65a);   // pedal green
+            case SaturationNode::Model::distortion:  return juce::Colour (0xffe6e6e6);   // white on black, as the pedal's lettering
         }
         return Curve::Colours::accent;
     }
@@ -158,6 +187,8 @@ private:
             case SaturationNode::Model::tape:        return "Tape";
             case SaturationNode::Model::transformer: return "Transformer";
             case SaturationNode::Model::tube:        return "Tube";
+            case SaturationNode::Model::overdrive:   return "Overdrive";
+            case SaturationNode::Model::distortion:  return "Distortion";
         }
         return {};
     }
@@ -165,19 +196,27 @@ private:
     void showModel()
     {
         const auto model = node.getModel();
-        const auto colour = modelColour (model);
+        const auto colour = modelColour (model, node.getClippingParameter().getIndex() == 1);
         setAccent (colour);
         setCompactName (modelName (model));
 
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &driveSlider })
+        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &levelSlider, &driveSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &tapeButton, &transformerButton, &tubeButton,
-                         &speedButtons[0], &speedButtons[1], &speedButtons[2] })
+        // A pale accent (the Distortion's white, the Asymmetric yellow) needs dark text on a selected button
+        const bool pale = colour.getPerceivedBrightness() > 0.7f;
+        for (auto* b : { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton,
+                         &speedButtons[0], &speedButtons[1], &speedButtons[2], &symmetricButton, &asymmetricButton })
+        {
             b->setColour (juce::TextButton::buttonOnColourId, colour);
+            if (pale)
+                b->setColour (juce::TextButton::textColourOnId, Curve::Colours::canvas);
+            else
+                b->removeColour (juce::TextButton::textColourOnId);
+        }
 
         const bool isTape = model == SaturationNode::Model::tape;
 
@@ -190,24 +229,38 @@ private:
         characterSlider.setVisible (model == SaturationNode::Model::tube);
         characterLabel.setVisible (model == SaturationNode::Model::tube);
 
+        const bool isPedal = model == SaturationNode::Model::overdrive || model == SaturationNode::Model::distortion;
+        for (auto* c : std::initializer_list<juce::Component*> { &gainSlider, &gainLabel, &toneSlider, &toneLabel, &levelSlider, &levelLabel })
+            c->setVisible (isPedal);
+        // Named as on the pedals: Level on the overdrive, Volume on the distortion
+        levelLabel.setText (model == SaturationNode::Model::distortion ? "Volume" : "Level", juce::dontSendNotification);
+        for (auto* c : std::initializer_list<juce::Component*> { &clippingLabel, &symmetricButton, &asymmetricButton })
+            c->setVisible (model == SaturationNode::Model::overdrive);
+
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
     }
 
     SaturationNode& node;
     juce::Label titleLabel;
-    juce::TextButton tapeButton { "Tape" }, transformerButton { "Transformer" }, tubeButton { "Tube" };
+    juce::TextButton tapeButton { "Tape" }, transformerButton { "Transformer" }, tubeButton { "Tube" },
+                     overdriveButton { "Overdrive" }, distortionButton { "Distortion" };
+    juce::TextButton symmetricButton { "Symmetric" }, asymmetricButton { "Asymmetric" };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
-    juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, driveSlider;
-    juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, driveLabel, speedLabel;
+    juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, levelSlider, driveSlider;
+    juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, levelLabel, driveLabel, speedLabel, clippingLabel;
     juce::Label latencyLabel;
 
-    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &tapeButton, &transformerButton, &tubeButton }, 1 };
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton }, 1 };
     InternalSliderBinding saturationBinding   { node.getSaturationParameter(), saturationSlider };
     InternalSliderBinding biasBinding         { node.getBiasParameter(), biasSlider };
     InternalChoiceButtonsBinding speedBinding { node.getSpeedParameter(), { &speedButtons[0], &speedButtons[1], &speedButtons[2] }, 2 };
     InternalSliderBinding coreSizeBinding     { node.getCoreSizeParameter(), coreSizeSlider };
     InternalSliderBinding characterBinding    { node.getCharacterParameter(), characterSlider };
+    InternalSliderBinding gainBinding         { node.getGainParameter(), gainSlider };
+    InternalSliderBinding toneBinding         { node.getToneParameter(), toneSlider };
+    InternalSliderBinding levelBinding        { node.getLevelParameter(), levelSlider };
+    InternalChoiceButtonsBinding clippingBinding { node.getClippingParameter(), { &symmetricButton, &asymmetricButton }, 3 };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
     InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
@@ -217,7 +270,7 @@ SaturationNode::SaturationNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    auto model = InternalParameter::makeChoice ("model", "Model", { "Tape", "Transformer", "Tube" }, 0);
+    auto model = InternalParameter::makeChoice ("model", "Model", { "Tape", "Transformer", "Tube", "Overdrive", "Distortion" }, 0);
     modelParam = model.get();
     addHostedParameter (std::move (model));
 
@@ -230,6 +283,12 @@ SaturationNode::SaturationNode()
 
     coreSizeParam = addPercent ("coreSize", "Core Size", 50.0f);
     characterParam = addPercent ("character", "Character", 50.0f);
+    gainParam = addPercent ("gain", "Gain", 50.0f);
+    toneParam = addPercent ("tone", "Tone", 50.0f);
+
+    auto clipping = InternalParameter::makeChoice ("clipping", "Clipping", { "Symmetric", "Asymmetric" }, 0);
+    clippingParam = clipping.get();
+    addHostedParameter (std::move (clipping));
 
     {
         InternalParameter::Options options;
@@ -238,6 +297,10 @@ SaturationNode::SaturationNode()
         auto drive = std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, options);
         driveParam = drive.get();
         addHostedParameter (std::move (drive));
+
+        auto level = std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options);
+        levelParam = level.get();
+        addHostedParameter (std::move (level));
     }
 
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
@@ -281,6 +344,21 @@ void SaturationNode::updateControls()
     u.character = characterParam->get() / 100.0;
     u.driveDb = drive;
     tube.setControls (u);
+
+    SaturationDsp::OverdriveControls o;
+    o.variant = juce::jlimit (0, 1, clippingParam->getIndex());
+    o.gain = gainParam->get() / 100.0;
+    o.tone = toneParam->get() / 100.0;
+    o.driveDb = drive;
+    o.levelDb = levelParam->get();
+    overdrive.setControls (o);
+
+    SaturationDsp::DistortionControls d;
+    d.gain = o.gain;
+    d.tone = o.tone;
+    d.driveDb = drive;
+    d.levelDb = o.levelDb;
+    distortion.setControls (d);
 }
 
 void SaturationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -299,6 +377,8 @@ void SaturationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     tape.prepare (currentSampleRate, channels);
     transformer.prepare (currentSampleRate, channels);
     tube.prepare (currentSampleRate, channels);
+    overdrive.prepare (currentSampleRate, channels);
+    distortion.prepare (currentSampleRate, channels);
 }
 
 void SaturationNode::releaseResources()
@@ -311,6 +391,8 @@ void SaturationNode::reset()
     tape.reset();
     transformer.reset();
     tube.reset();
+    overdrive.reset();
+    distortion.reset();
     for (auto& d : dryDelay)
         d.fill (0.0f);
 }
@@ -410,23 +492,29 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
 void SaturationNode::resetModel (Model model)
 {
-    if (model == Model::transformer)
-        transformer.reset();
-    else if (model == Model::tube)
-        tube.reset();
-    else
-        tape.reset();
+    switch (model)
+    {
+        case Model::transformer: transformer.reset(); break;
+        case Model::tube:        tube.reset(); break;
+        case Model::overdrive:   overdrive.reset(); break;
+        case Model::distortion:  distortion.reset(); break;
+        case Model::tape:        tape.reset(); break;
+    }
 }
 
 void SaturationNode::processModel (Model model, float* const* data, int numChannels, int numSamples)
 {
-    if (model == Model::transformer)
-        transformer.process (data, numChannels, numSamples);
-    else if (model == Model::tube)
-        tube.process (data, numChannels, numSamples);
-    else
-        tape.process (data, numChannels, numSamples);
+    switch (model)
+    {
+        case Model::transformer: transformer.process (data, numChannels, numSamples); break;
+        case Model::tube:        tube.process (data, numChannels, numSamples); break;
+        case Model::overdrive:   overdrive.process (data, numChannels, numSamples); break;
+        case Model::distortion:  distortion.process (data, numChannels, numSamples); break;
+        case Model::tape:        tape.process (data, numChannels, numSamples); break;
+    }
 }
+
+static const char* const modelIds[] = { "tape", "transformer", "tube", "overdrive", "distortion" };
 
 juce::AudioProcessorEditor* SaturationNode::createEditor()
 {
@@ -461,13 +549,17 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("SATURATION_SETTINGS");
     const auto model = getModel();
-    xml.setAttribute ("model", model == Model::tube ? "tube" : model == Model::transformer ? "transformer" : "tape");
+    xml.setAttribute ("model", modelIds[(int) model]);
     xml.setAttribute ("saturation", (double) saturationParam->get());
     xml.setAttribute ("bias", (double) biasParam->get());
     xml.setAttribute ("speed", speedParam->getIndex() == 0 ? "7.5" : speedParam->getIndex() == 2 ? "30" : "15");
     xml.setAttribute ("coreSize", (double) coreSizeParam->get());
     xml.setAttribute ("character", (double) characterParam->get());
+    xml.setAttribute ("gain", (double) gainParam->get());
+    xml.setAttribute ("tone", (double) toneParam->get());
+    xml.setAttribute ("clipping", clippingParam->getIndex() == 1 ? "asymmetric" : "symmetric");
     xml.setAttribute ("drive", (double) driveParam->get());
+    xml.setAttribute ("level", (double) levelParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -479,14 +571,22 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName ("SATURATION_SETTINGS"))
         {
             const auto model = xml->getStringAttribute ("model", "tape");
-            modelParam->set (model == "tube" ? 2.0f : model == "transformer" ? 1.0f : 0.0f);
+            int index = 0;
+            for (int i = 0; i < (int) std::size (modelIds); ++i)
+                if (model == modelIds[i])
+                    index = i;
+            modelParam->set ((float) index);
             saturationParam->set ((float) xml->getDoubleAttribute ("saturation", 50.0));
             biasParam->set ((float) xml->getDoubleAttribute ("bias", 50.0));
             const auto speed = xml->getStringAttribute ("speed", "15");
             speedParam->set (speed == "7.5" ? 0.0f : speed == "30" ? 2.0f : 1.0f);
             coreSizeParam->set ((float) xml->getDoubleAttribute ("coreSize", 50.0));
             characterParam->set ((float) xml->getDoubleAttribute ("character", 50.0));
+            gainParam->set ((float) xml->getDoubleAttribute ("gain", 50.0));
+            toneParam->set ((float) xml->getDoubleAttribute ("tone", 50.0));
+            clippingParam->set (xml->getStringAttribute ("clipping", "symmetric") == "asymmetric" ? 1.0f : 0.0f);
             driveParam->set ((float) xml->getDoubleAttribute ("drive", 0.0));
+            levelParam->set ((float) xml->getDoubleAttribute ("level", 0.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }

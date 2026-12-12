@@ -20,15 +20,19 @@
 
 //==============================================================================
 /**
-    An internal AudioProcessor with three saturation models, each following an established
-    open-source design:
+    An internal AudioProcessor with five saturation models. Three follow established open-source
+    designs, and two are modeled on the circuits of classic drive pedals:
 
     - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
     - Transformer: a core that saturates on the lows first. Core Size.
     - Tube: after Airwindows Tube2. Character.
+    - Overdrive: an op-amp overdrive, its diodes in the feedback. Gain, Tone, Level, Clipping (Symmetric
+      or Asymmetric, two pedals' circuits; the window's accent follows it, green or yellow).
+    - Distortion: an LM308 distortion, its diodes to ground. Gain, Tone, Volume.
 
     All have Drive, which sets how hard the model is driven; the level is matched, so a signal at
-    -12 dBFS stays at the same level. Each channel has its own state. The models run
+    -12 dBFS stays at the same level. Overdrive and Distortion share Gain, Tone and
+    Level (a flat gain after the level match, named Volume on the Distortion). Each channel has its own state. The models run
     oversampled, so the node reports SaturationDsp::latencySamples of latency, whatever the model.
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
@@ -38,7 +42,7 @@
 class SaturationNode : public juce::AudioPluginInstance
 {
 public:
-    enum class Model { tape = 0, transformer = 1, tube = 2 };
+    enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4 };
 
     SaturationNode();
     ~SaturationNode() override;
@@ -75,10 +79,14 @@ public:
     InternalParameter& getSpeedParameter() noexcept      { return *speedParam; }
     InternalParameter& getCoreSizeParameter() noexcept   { return *coreSizeParam; }
     InternalParameter& getCharacterParameter() noexcept  { return *characterParam; }
+    InternalParameter& getGainParameter() noexcept       { return *gainParam; }
+    InternalParameter& getToneParameter() noexcept       { return *toneParam; }
+    InternalParameter& getClippingParameter() noexcept   { return *clippingParam; }
     InternalParameter& getDriveParameter() noexcept      { return *driveParam; }
+    InternalParameter& getLevelParameter() noexcept      { return *levelParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 2, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 4, modelParam->getIndex()); }
 
 private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
@@ -93,12 +101,18 @@ private:
     InternalParameter* speedParam = nullptr;
     InternalParameter* coreSizeParam = nullptr;
     InternalParameter* characterParam = nullptr;
+    InternalParameter* gainParam = nullptr;
+    InternalParameter* toneParam = nullptr;
+    InternalParameter* clippingParam = nullptr;
     InternalParameter* driveParam = nullptr;
+    InternalParameter* levelParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
     SaturationDsp::Tape tape;
     SaturationDsp::Transformer transformer;
     SaturationDsp::Tube tube;
+    SaturationDsp::Overdrive overdrive;
+    SaturationDsp::Distortion distortion;
     Model runningModel = Model::tape;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the (delayed) input through

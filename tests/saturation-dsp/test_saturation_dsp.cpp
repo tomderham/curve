@@ -1,7 +1,8 @@
 // Checks the Saturation node's processing: the half-band oversampler and
 // the latency it reports, Tape's head losses, head bump and hysteresis, Transformer's frequency
-// dependence, Tube's harmonics and continuous Character, and for every model the small-signal
-// level, DC, aliasing, stability and cost.
+// dependence, Tube's harmonics and continuous Character, the pedals' quiet responses against their
+// circuits, Overdrive's even harmonics and Distortion's slew and rails, and for every model the
+// small-signal level, DC, aliasing, stability and cost.
 // Build and run: tests/saturation-dsp/run.sh
 
 #include "../../Source/Plugins/SaturationDsp.h"
@@ -196,6 +197,47 @@ std::vector<float> torture (double rate)
     for (int i = 0; i < (int) rate / 2; ++i) v.push_back ((i / 200) % 2 ? 1.0f : -1.0f);   // square bursts
     for (int i = 0; i < (int) rate / 4; ++i) v.push_back (0.0f);
     return v;
+}
+
+//==============================================================================
+// The pedal circuits solved in the frequency domain, independently of the models' state equations
+cd onePoleHighPass (double hz, double corner) { const cd s (0.0, hz / corner); return s / (1.0 + s); }
+
+cd overdriveCircuit (const Overdrive::Circuit& k, double gain, double tone, double hz)
+{
+    const cd s (0.0, 2.0 * pi * hz);
+    // The diodes conduct a little even at rest: Is / (n Vt) each way, about 9 MΩ across the feedback
+    const double diodes = Pedal::diodeSaturationCurrent / (Pedal::diodeEmission * Pedal::thermalVoltage) * (1.0 / k.forward + 1.0 / k.reverse);
+    const double rf = 1.0 / (1.0 / k.feedbackR (gain) + diodes);
+    const cd zf = rf / (1.0 + s * rf * k.feedbackCap());
+    const cd stage = 1.0 + zf / (k.rg + 1.0 / (s * k.cg));
+
+    // Tone: nodes P (the low-pass) and W (the wiper), with the op-amp's - input following P
+    const double x = k.wiper (tone);
+    const double ra = std::max (x * k.tonePot, 1.0), rb = std::max ((1.0 - x) * k.tonePot, 1.0);
+    const cd zw = k.rw + 1.0 / (s * k.cw);
+    const cd yp = (k.rShunt > 0.0 ? 1.0 / k.rShunt : 0.0) + s * k.cp;
+    const cd zfb = k.rfb / (1.0 + s * k.rfb * k.toneFeedbackCap());
+    const cd a11 = 1.0 / k.rin + yp + 1.0 / ra, a12 = -1.0 / ra, a21 = 1.0 / ra + 1.0 / rb, a22 = -(1.0 / ra + 1.0 / rb + 1.0 / zw);
+    const cd det = a11 * a22 - a12 * a21;
+    const cd vp = (1.0 / k.rin) * a22 / det, vw = -a21 * (1.0 / k.rin) / det;
+    const cd toneResponse = vp + zfb * (vp - vw) / rb;
+
+    return onePoleHighPass (hz, k.inputHz1()) * onePoleHighPass (hz, k.inputHz2()) * stage * toneResponse;
+}
+
+cd distortionCircuit (double gain, double tone, double hz)
+{
+    using D = Distortion;
+    const cd s (0.0, 2.0 * pi * hz);
+    const double rd = D::feedbackR (gain);
+    const cd zf = rd / (1.0 + s * rd * D::c5);
+    const cd zg = 1.0 / (1.0 / (D::r8 + 1.0 / (s * D::c7)) + 1.0 / (D::r7 + 1.0 / (s * D::c6)));
+    const cd openLoop = 2.0 * pi * D::gbwHz / s;
+    const cd opAmp = openLoop / (1.0 + openLoop * zg / (zg + zf));
+    const cd zc = 1.0 / (s * D::c12), load = D::filterR (tone) + zc;   // diodes off
+    const cd filter = load / (D::r9 + 1.0 / (s * D::c11) + load) * zc / load;
+    return onePoleHighPass (hz, D::inputHz) * opAmp * filter * onePoleHighPass (hz, D::outputHz1) * onePoleHighPass (hz, D::outputHz2);
 }
 }
 
@@ -542,15 +584,299 @@ int main()
         checkRange ("largest THD change per 1% of Character, dB", worstStep, 0.0, 1.0);
     }
 
+
+    //==============================================================================
+    std::printf ("\nPedals: tapers and level\n");
+    checkRange ("audio taper at half a turn", Pedal::audioTaper (0.5), 0.15, 0.15);
+    checkRange ("W taper at a third of a turn", Pedal::wTaper (1.0 / 3.0), 0.444, 0.445);
+    checkRange ("W taper at the middle", Pedal::wTaper (0.5), 0.5, 0.5);
+    checkRange ("W taper at two thirds of a turn", Pedal::wTaper (2.0 / 3.0), 0.555, 0.556);
+    {
+        // The bias resistors and couplings, from the circuits
+        checkRange ("Symmetric: input coupling into the follower, Hz", Overdrive::symmetric.inputHz1(), 23.0, 24.0);
+        checkRange ("Asymmetric: high-pass before the clipping, Hz", Overdrive::asymmetric.inputHz2(), 88.0, 89.0);
+        checkRange ("Asymmetric: Drive max, small-signal gain above 720 Hz, dB", dbOf (1.0 + Overdrive::asymmetric.feedbackR (1.0) / Overdrive::asymmetric.rg), 46.8, 47.0);
+        checkRange ("Distortion: Gain max, ideal gain, dB", dbOf (1.0 + Distortion::feedbackR (1.0) / (1.0 / (1.0 / Distortion::r7 + 1.0 / Distortion::r8))), 67.2, 67.4);
+    }
+
+    auto smallSignal = [&] (auto& model, auto circuit, const char* label)
+    {
+        // Normalized at 1 kHz: the level match sets the absolute level
+        const double amplitude = 0.0005;   // with Drive -24: 32 µV at the pedal, far below the diodes
+        auto at = [&] (double hz)
+        {
+            model.reset();
+            return gainAt (run (model, sine (hz, amplitude, 2 * second, rate)), hz, amplitude, rate);
+        };
+        Biquad dc;
+        setDcBlocker (dc, rate);
+        const bool blocker = std::is_same_v<std::decay_t<decltype (model)>, Overdrive>;
+        auto expected = [&] (double hz) { return std::abs (circuit (hz)) * (blocker ? std::abs (biquadResponse (dc, hz, rate)) : 1.0); };
+        const double reference = at (1000.0), expectedReference = expected (1000.0);
+        double worst = 0.0;
+        for (double hz : { 30.0, 100.0, 300.0, 700.0, 3000.0, 8000.0, 15000.0 })
+            worst = std::max (worst, std::abs (dbOf (at (hz) / reference) - dbOf (expected (hz) / expectedReference)));
+        char name[112];
+        std::snprintf (name, sizeof name, "%s: quiet response against the circuit, 30 Hz-15 kHz, worst dB", label);
+        checkRange (name, worst, 0.0, 0.15);
+    };
+
+    std::printf ("\nOverdrive\n");
+    {
+        Overdrive overdrive;
+        overdrive.prepare (rate, 1);
+        for (int variant : { 0, 1 })
+            for (double gain : { 0.0, 0.5, 1.0 })
+                for (double tone : { 0.0, 0.5, 1.0 })
+                {
+                    OverdriveControls c;
+                    c.variant = variant; c.gain = gain; c.tone = tone; c.driveDb = -24.0;
+                    overdrive.setControls (c);
+                    char label[96];
+                    std::snprintf (label, sizeof label, "%s, Gain %.0f%%, Tone %.0f%%", variant ? "Asymmetric" : "Symmetric", 100 * gain, 100 * tone);
+                    smallSignal (overdrive, [&] (double hz) { return overdriveCircuit (Overdrive::circuitFor (variant), gain, tone, hz); }, label);
+                }
+
+        for (int variant : { 0, 1 })
+            for (double drive : { -24.0, 0.0, 12.0, 24.0 })
+                for (double gain : { 0.0, 1.0 })
+                    {
+                        OverdriveControls c;
+                        c.variant = variant; c.gain = gain; c.driveDb = drive;
+                        overdrive.setControls (c);
+                        overdrive.reset();
+                        const auto out = run (overdrive, sine (referenceHz, referenceAmplitude, second, rate));
+                        char name[112];
+                        std::snprintf (name, sizeof name, "%s: reference level, Drive %+.0f, Gain %.0f%%, Tone 50%%, dB", variant ? "Asymmetric" : "Symmetric", drive, 100 * gain);
+                        checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+                    }
+
+        // Level is a flat gain after the level match: the same change at every frequency, clipping or not
+        for (double drive : { -24.0, 12.0 })
+        {
+            auto levels = [&] (double levelDb)
+            {
+                OverdriveControls c;
+                c.variant = 1; c.driveDb = drive; c.levelDb = levelDb;
+                overdrive.setControls (c);
+                std::vector<double> out;
+                for (double hz : { 100.0, 1000.0, 5000.0 })
+                {
+                    overdrive.reset();
+                    out.push_back (rmsDb (run (overdrive, sine (hz, referenceAmplitude, second, rate))));
+                }
+                return out;
+            };
+            const auto flat = levels (0.0), down = levels (-12.0);
+            double worst = 0.0;
+            for (size_t i = 0; i < flat.size(); ++i)
+                worst = std::max (worst, std::abs (down[i] - flat[i] + 12.0));
+            char name[112];
+            std::snprintf (name, sizeof name, "Asymmetric, Drive %+.0f: Level -12 dB, worst error at 100 Hz, 1 kHz, 5 kHz, dB", drive);
+            checkRange (name, worst, 0.0, 0.01);
+        }
+
+        // Tone isn't level-matched: it changes the level as the circuit's tone stage does
+        for (int variant : { 0, 1 })
+            for (double gain : { 0.0, 1.0 })
+                for (double tone : { 0.0, 0.25, 0.75, 1.0 })
+                {
+                    auto levelAt = [&] (double t)
+                    {
+                        OverdriveControls c;
+                        c.variant = variant; c.gain = gain; c.tone = t; c.driveDb = -24.0;
+                        overdrive.setControls (c);
+                        overdrive.reset();
+                        return gainAt (run (overdrive, sine (1000.0, 0.0005, second, rate)), 1000.0, 0.0005, rate);
+                    };
+                    const auto& k = Overdrive::circuitFor (variant);
+                    const double change = dbOf (levelAt (tone) / levelAt (0.5));
+                    const double expected = dbOf (std::abs (overdriveCircuit (k, gain, tone, 1000.0)) / std::abs (overdriveCircuit (k, gain, 0.5, 1000.0)));
+                    char name[112];
+                    std::snprintf (name, sizeof name, "%s, Gain %.0f%%: Tone %.0f%% level at 1 kHz against Tone 50%% (circuit %+.1f), dB",
+                                   variant ? "Asymmetric" : "Symmetric", 100 * gain, 100 * tone, expected);
+                    checkRange (name, change - expected, -0.15, 0.15);
+                }
+
+        // Asymmetric clipping adds even harmonics; symmetric barely any
+        auto second2nd = [&] (int variant)
+        {
+            OverdriveControls c;
+            c.variant = variant;
+            overdrive.setControls (c);
+            overdrive.reset();
+            return harmonicDb (run (overdrive, sine (200.0, 0.25, second, rate)), 200.0, 2, rate);
+        };
+        const double sym = second2nd (0), asym = second2nd (1);
+        report ("Symmetric: 2nd harmonic, 200 Hz at -12 dBFS, dBc", sym);
+        report ("Asymmetric: 2nd harmonic, 200 Hz at -12 dBFS, dBc", asym);
+        checkRange ("Asymmetric's 2nd harmonic over Symmetric's, dB", asym - sym, 20.0, 400.0);
+
+        // The gain leg's 720 Hz high-pass: at low Gain the bass passes nearly clean while the mids clip
+        OverdriveControls c;
+        c.gain = 0.0;
+        c.driveDb = -12.0;
+        overdrive.setControls (c);
+        overdrive.reset();
+        const double low = thdDb (run (overdrive, sine (60.0, 0.25, second, rate)), 60.0, rate);
+        overdrive.reset();
+        const double mid = thdDb (run (overdrive, sine (1000.0, 0.25, second, rate)), 1000.0, rate);
+        report ("Symmetric, Gain 0%, Drive -12: THD at 60 Hz, -12 dBFS, dB", low);
+        report ("Symmetric, Gain 0%, Drive -12: THD at 1 kHz, -12 dBFS, dB", mid);
+        checkRange ("Symmetric, Gain 0%, Drive -12: 1 kHz distorts more than 60 Hz, dB", mid - low, 20.0, 400.0);
+
+        // Gain moves smoothly
+        double worstStep = 0.0, previous = 0.0;
+        for (int i = 0; i <= 100; ++i)
+        {
+            OverdriveControls g;
+            g.gain = i / 100.0;
+            g.driveDb = -12.0;
+            overdrive.setControls (g);
+            overdrive.reset();
+            const double thd = thdDb (run (overdrive, sine (1000.0, 0.25, second / 4, rate)), 1000.0, rate);
+            if (i > 0)
+                worstStep = std::max (worstStep, std::abs (thd - previous));
+            previous = thd;
+        }
+        checkRange ("Symmetric: largest THD change per 1% of Gain, Drive -12, dB", worstStep, 0.0, 1.5);
+    }
+
+    std::printf ("\nDistortion\n");
+    {
+        Distortion distortion;
+        distortion.prepare (rate, 1);
+        for (double gain : { 0.0, 0.5, 1.0 })
+            for (double tone : { 0.0, 0.5, 1.0 })
+            {
+                DistortionControls c;
+                c.gain = gain; c.tone = tone; c.driveDb = -24.0;
+                distortion.setControls (c);
+                char label[96];
+                std::snprintf (label, sizeof label, "Distortion, Gain %.0f%%, Tone %.0f%%", 100 * gain, 100 * tone);
+                smallSignal (distortion, [&] (double hz) { return distortionCircuit (gain, tone, hz); }, label);
+            }
+
+        for (double drive : { -24.0, 0.0, 12.0, 24.0 })
+            for (double gain : { 0.0, 0.5, 1.0 })
+                {
+                    DistortionControls c;
+                    c.gain = gain; c.driveDb = drive;
+                    distortion.setControls (c);
+                    distortion.reset();
+                    const auto out = run (distortion, sine (referenceHz, referenceAmplitude, second, rate));
+                    char name[112];
+                    std::snprintf (name, sizeof name, "Distortion: reference level, Drive %+.0f, Gain %.0f%%, Tone 50%%, dB", drive, 100 * gain);
+                    checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+                }
+
+        // Volume is a flat gain after the level match
+        for (double drive : { -24.0, 12.0 })
+        {
+            auto levels = [&] (double levelDb)
+            {
+                DistortionControls c;
+                c.driveDb = drive; c.levelDb = levelDb;
+                distortion.setControls (c);
+                std::vector<double> out;
+                for (double hz : { 100.0, 1000.0, 5000.0 })
+                {
+                    distortion.reset();
+                    out.push_back (rmsDb (run (distortion, sine (hz, referenceAmplitude, second, rate))));
+                }
+                return out;
+            };
+            const auto flat = levels (0.0), down = levels (6.0);
+            double worst = 0.0;
+            for (size_t i = 0; i < flat.size(); ++i)
+                worst = std::max (worst, std::abs (down[i] - flat[i] - 6.0));
+            char name[112];
+            std::snprintf (name, sizeof name, "Distortion, Drive %+.0f: Volume +6 dB, worst error at 100 Hz, 1 kHz, 5 kHz, dB", drive);
+            checkRange (name, worst, 0.0, 0.01);
+        }
+
+        // Tone isn't level-matched: it changes the level as the circuit's filter does
+        for (double gain : { 0.0, 1.0 })
+            for (double tone : { 0.0, 0.25, 0.75, 1.0 })
+            {
+                auto levelAt = [&] (double t)
+                {
+                    DistortionControls c;
+                    c.gain = gain; c.tone = t; c.driveDb = -24.0;
+                    distortion.setControls (c);
+                    distortion.reset();
+                    return gainAt (run (distortion, sine (1000.0, 0.0005, second, rate)), 1000.0, 0.0005, rate);
+                };
+                const double change = dbOf (levelAt (tone) / levelAt (0.5));
+                const double expected = dbOf (std::abs (distortionCircuit (gain, tone, 1000.0)) / std::abs (distortionCircuit (gain, 0.5, 1000.0)));
+                char name[112];
+                std::snprintf (name, sizeof name, "Distortion, Gain %.0f%%: Tone %.0f%% level at 1 kHz against Tone 50%% (circuit %+.1f), dB", 100 * gain, 100 * tone, expected);
+                checkRange (name, change - expected, -0.15, 0.15);
+            }
+
+        // The op-amp: slew-limited, and it stops at its rails
+        {
+            Distortion::Coefficients co;
+            const double fast = oversampling * rate;
+            co.setRate (fast);
+            co.setGain (1.0);
+            co.setTone (1.0);
+            Distortion::State s;
+            double fastest = 0.0, highest = 0.0, previousVo = 0.0;
+            for (int n = 0; n < (int) fast / 10; ++n)
+            {
+                s.step (0.5 * std::sin (2.0 * pi * 2000.0 * n / fast), co);
+                if (n > 0)
+                    fastest = std::max (fastest, std::abs (s.vo - previousVo) * fast);
+                highest = std::max (highest, std::abs (s.vo));
+                previousVo = s.vo;
+            }
+            checkRange ("op-amp's fastest swing, over its slew rate", fastest / Distortion::slewRate, 0.9, 1.0001);
+            checkRange ("op-amp's highest output, V", highest, 3.0, Pedal::opAmpSwing);
+
+            // The bandwidth: full Gain's response falls above about 400 Hz, with a peak near 700 Hz
+            report ("op-amp stage at Gain 100%, 700 Hz over 100 Hz, dB", dbOf (std::abs (distortionCircuit (1.0, 1.0, 700.0) / distortionCircuit (1.0, 1.0, 100.0))));
+        }
+
+        // Hard clipping: far more distortion than the overdrive at the same settings
+        DistortionControls c;
+        distortion.setControls (c);
+        distortion.reset();
+        const auto out = run (distortion, sine (1000.0, 0.25, second, rate));
+        report ("THD at -12 dBFS, defaults, dB", thdDb (out, 1000.0, rate));
+        checkRange ("symmetric: 3rd over 2nd at -12 dBFS, defaults, dB", harmonicDb (out, 1000.0, 3, rate) - harmonicDb (out, 1000.0, 2, rate), 20.0, 400.0);
+
+        // Gain moves smoothly: the THD only rises with it. Hard diodes go from clean to clipped
+        // within a few percent of the knob (about 10 dB per 1% there), so the steps aren't bounded.
+        double worstFall = 0.0, previous = 0.0;
+        for (int i = 0; i <= 100; ++i)
+        {
+            DistortionControls g;
+            g.gain = i / 100.0;
+            g.driveDb = -24.0;
+            distortion.setControls (g);
+            distortion.reset();
+            const double thd = thdDb (run (distortion, sine (1000.0, 0.25, second / 4, rate)), 1000.0, rate);
+            if (i > 0)
+                worstFall = std::max (worstFall, previous - thd);
+            previous = thd;
+        }
+        checkRange ("largest fall in THD per 1% rise of Gain, Drive -24, dB", worstFall, -400.0, 0.2);
+    }
+
     //==============================================================================
     std::printf ("\nAll models\n");
     {
         Tape tape;
         Transformer transformer;
         Tube tube;
+        Overdrive overdrive;
+        Distortion distortion;
         tape.prepare (rate, 2);
         transformer.prepare (rate, 2);
         tube.prepare (rate, 2);
+        overdrive.prepare (rate, 2);
+        distortion.prepare (rate, 2);
 
         // DC: an asymmetric model hard-driven, the mean over the last half second
         auto mean = [&] (auto& model)
@@ -566,9 +892,15 @@ int main()
             checkRange ("Tape: DC at Drive +12, 0 dBFS", mean (tape), 0.0, 1e-3);
             TubeControls t; t.driveDb = 12.0; tube.setControls (t); tube.reset();
             checkRange ("Tube: DC at Drive +12, 0 dBFS", mean (tube), 0.0, 1e-3);
+            OverdriveControls o; o.variant = 1; o.gain = 1.0; overdrive.setControls (o); overdrive.reset();
+            checkRange ("Overdrive Asymmetric: DC at Gain 100%, 0 dBFS", mean (overdrive), 0.0, 1e-3);
         }
 
         // Aliasing: 5 kHz at 0 dBFS, at 44.1 kHz, at each oversampling factor
+        // The pedals clip hard: the Distortion's op-amp leaves its rails at full slew, and its diodes
+        // clip those edges, so their harmonics fall slowly and the high ones fold back even at 8x
+        auto overdriveLimit = [] (double drive) { return drive > 12.0 ? -43.0 : drive > 0.0 ? -47.0 : -51.0; };
+        auto distortionLimit = [] (double) { return -31.0; };
         auto aliasing = [] (auto model, const char* label, int factor, double drive)
         {
             model.prepare (44100.0, 1);
@@ -601,6 +933,14 @@ int main()
             checkRange (name, tapeDb, -300.0, drive > 12.0 ? -65.0 : -75.0);
             std::snprintf (name, sizeof name, "Tube aliasing at Drive %+.0f (its soft knees), dBc", drive);
             checkRange (name, tubeDb, -300.0, drive > 0.0 ? -60.0 : -85.0);
+            aliasing (OverdriveModel<2>(), "Overdrive", 2, drive);
+            const double overdriveDb = aliasing (OverdriveModel<oversampling>(), "Overdrive", oversampling, drive);
+            std::snprintf (name, sizeof name, "Overdrive aliasing at Drive %+.0f, dBc", drive);
+            checkRange (name, overdriveDb, -300.0, overdriveLimit (drive));
+            aliasing (DistortionModel<2>(), "Distortion", 2, drive);
+            const double distortionDb = aliasing (DistortionModel<oversampling>(), "Distortion", oversampling, drive);
+            std::snprintf (name, sizeof name, "Distortion aliasing at Drive %+.0f, dBc", drive);
+            checkRange (name, distortionDb, -300.0, distortionLimit (drive));
         }
 
         // Stability: everything up, a 20 kHz sine, noise, square bursts and silence
@@ -664,7 +1004,31 @@ int main()
                 TapeControls t; tape.setControls (t); recovers (tape, "Tape");
                 TransformerControls f; f.coreSize = 0.0; f.driveDb = 24.0; transformer.setControls (f); recovers (transformer, "Transformer");
                 TubeControls u; tube.setControls (u); recovers (tube, "Tube");
+                OverdriveControls o; o.variant = 1; overdrive.setControls (o); recovers (overdrive, "Overdrive");
+                DistortionControls d; d.gain = 1.0; distortion.setControls (d); recovers (distortion, "Distortion");
             }
+
+            for (int variant : { 0, 1 })
+                for (double gain : { 0.0, 1.0 })
+                    for (double tone : { 0.0, 1.0 })
+                    {
+                        OverdriveControls c; c.driveDb = 24.0; c.variant = variant; c.gain = gain; c.tone = tone;
+                        overdrive.setControls (c); overdrive.reset();
+                        const bool finite = allFinite (overdrive, signal, peak);
+                        char name[96];
+                        std::snprintf (name, sizeof name, "Overdrive stable at Drive +24, %s, Gain %.0f%%, Tone %.0f%% (peak)", variant ? "Asym" : "Sym", 100 * gain, 100 * tone);
+                        checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
+                    }
+            for (double gain : { 0.0, 1.0 })
+                for (double tone : { 0.0, 1.0 })
+                {
+                    DistortionControls c; c.driveDb = 24.0; c.gain = gain; c.tone = tone;
+                    distortion.setControls (c); distortion.reset();
+                    const bool finite = allFinite (distortion, signal, peak);
+                    char name[96];
+                    std::snprintf (name, sizeof name, "Distortion stable at Drive +24, Gain %.0f%%, Tone %.0f%% (peak)", 100 * gain, 100 * tone);
+                    checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
+                }
 
             for (double character : { 0.0, 1.0 })
             {
@@ -705,11 +1069,18 @@ int main()
         TapeControls tc; tape.setControls (tc);
         TransformerControls xc; transformer.setControls (xc);
         TubeControls uc; tube.setControls (uc);
+        OverdriveControls oc; overdrive.setControls (oc);
+        DistortionControls dc; distortion.setControls (dc);
         const double tapeNs = nsPerSample (tape, rate), transformerNs = nsPerSample (transformer, rate), tubeNs = nsPerSample (tube, rate);
+        const double overdriveNs = nsPerSample (overdrive, rate), distortionNs = nsPerSample (distortion, rate);
         report ("Tape, ns per sample per channel", tapeNs);
         report ("Transformer, ns per sample per channel", transformerNs);
         report ("Tube, ns per sample per channel", tubeNs);
+        report ("Overdrive, ns per sample per channel", overdriveNs);
+        report ("Distortion, ns per sample per channel", distortionNs);
         checkCost ("Tape: share of one core per channel at 48 kHz, %", 100.0 * tapeNs * rate * 1e-9, 0.0, 5.0);
+        checkCost ("Overdrive: share of one core per channel at 48 kHz, %", 100.0 * overdriveNs * rate * 1e-9, 0.0, 5.0);
+        checkCost ("Distortion: share of one core per channel at 48 kHz, %", 100.0 * distortionNs * rate * 1e-9, 0.0, 5.0);
     }
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");

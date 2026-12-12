@@ -22,14 +22,16 @@
 
 //==============================================================================
 /**
-    The Saturation node's processing: three saturation models, each following an established
-    open-source design, reimplemented here:
+    The Saturation node's processing: five saturation models. Tape and Tube follow established
+    open-source designs, reimplemented here; Overdrive and Distortion are drive pedals' circuits:
 
     - Tape: magnetic hysteresis (Jiles-Atherton) as in Jatin Chowdhury's analog tape model
       (DAFx 2019), then the playback head's losses and head bump.
     - Transformer: a saturable magnetizing inductance driven through the source's resistance: the
       lows saturate first, as the core's flux is the integral of the voltage.
     - Tube: the waveshaper chain of Airwindows Tube2 (Chris Johnson).
+    - Overdrive: an op-amp overdrive, its diodes in the feedback, in two variants.
+    - Distortion: an LM308 distortion: its slew rate and bandwidth, then diodes to ground.
 
     Each model runs at 8x the host rate through minimum-phase IIR half-bands each way, so the node
     has a few samples of latency (latencySamples), the same for every model. Each channel has
@@ -321,12 +323,13 @@ constexpr double maxLevelMatch = 4.0;
 constexpr double referenceRate = 384000.0;
 
 /** The RMS gain of step (one sample in, one out, at rate) on the reference sine, over its 3rd and
-    4th cycles. */
+    4th cycles. withoutDc leaves out the output's mean, for a model whose output carries DC that
+    its DC blocker removes, too slowly to have settled in the reference's four cycles. */
 template <typename Step>
-double referenceGain (double rate, Step&& step) noexcept
+double referenceGain (double rate, Step&& step, bool withoutDc = false) noexcept
 {
     const int perCycle = std::max (8, (int) std::lround (rate / referenceHz));
-    double in = 0.0, out = 0.0;
+    double in = 0.0, out = 0.0, sum = 0.0;
     for (int i = 0; i < 4 * perCycle; ++i)
     {
         const double x = referenceAmplitude * std::sin (2.0 * pi * (double) i / (double) perCycle);
@@ -335,9 +338,12 @@ double referenceGain (double rate, Step&& step) noexcept
         {
             in += x * x;
             out += y * y;
+            sum += y;
         }
     }
-    return std::sqrt (out / std::max (in, 1e-30));
+    if (withoutDc)
+        out -= sum * sum / (2.0 * perCycle);
+    return std::sqrt (std::max (out, 0.0) / std::max (in, 1e-30));
 }
 
 /** Whether a control has moved since the level match was computed. */
@@ -1069,4 +1075,909 @@ private:
     double sampleRate = 48000.0, smoothing = 0.0, slewScale = 2.0;
 };
 using Tube = TubeModel<oversampling>;
+
+//==============================================================================
+/**
+    The pedal models, Overdrive and Distortion: the circuits of classic op-amp drive pedals, in volts.
+    0 dBFS is 3.16 V peak at the pedal's input (+10 dB on 1 V): with it, Drive 0 dB breaks a pedal up
+    at the same settings as a pedal maker's own software model of it (the user's comparison,
+    matched within a dB or two by ear).
+
+    The nonlinear stages run at the oversampled rate, each solved per sample (the theta method,
+    with one bracketed Newton solve). The linear filters before them run at the host rate; the ones
+    after them that load a nonlinearity, or that shape the treble, run at the oversampled rate.
+*/
+namespace Pedal
+{
+constexpr double voltsAtFullScale = 3.16227766;   // +10 dB on 1 V
+constexpr double inputLimit = 50.0;          // volts: far past any rail, it only keeps the state finite
+constexpr double thermalVoltage = 0.02585;   // kT/q at 27 °C
+
+/** A silicon switching diode (1N914, 1N4148, 1S2473): the common SPICE model. */
+constexpr double diodeSaturationCurrent = 2.52e-9;
+constexpr double diodeEmission = 1.752;
+
+/** The solver's limit on a diode pair's voltage: far past where they conduct, so exp stays finite. */
+constexpr double diodeVoltageLimit = 3.0;
+
+/** The theta method's weight on the new sample: 0.5, the trapezoidal rule. The diodes are stiff,
+    and the trapezoidal rule doesn't damp stiff modes, but more weight (0.55) measured no different
+    in the top octave of the oversampled rate, even on a full-scale square, and was a little less
+    accurate at 15 kHz. */
+constexpr double theta = 0.5;
+
+/** Antiparallel diodes: `forward` in series conduct for v > 0, `reverse` for v < 0. The current,
+    and its slope in `slope`. */
+inline double diodePair (double v, int forward, int reverse, double& slope) noexcept
+{
+    const double vf = forward * diodeEmission * thermalVoltage, vr = reverse * diodeEmission * thermalVoltage;
+    const double ef = std::exp (v / vf), er = forward == reverse ? 1.0 / ef : std::exp (-v / vr);
+    slope = diodeSaturationCurrent * (ef / vf + er / vr);
+    return diodeSaturationCurrent * (ef - er);
+}
+
+/** Solves a v + b I(v) = c for v, with I a diode pair and a, b > 0. The left side rises
+    monotonically, so the root is unique, and it lies between 0 and c / a: bracketed Newton from
+    `guess`, bisecting whenever Newton leaves the bracket. */
+inline double solveDiodes (double a, double b, double c, int forward, int reverse, double guess) noexcept
+{
+    double low = std::max (std::min (0.0, c / a), -diodeVoltageLimit);
+    double high = std::min (std::max (0.0, c / a), diodeVoltageLimit);
+    double v = std::clamp (guess, low, high);
+
+    for (int i = 0; i < 50; ++i)
+    {
+        double slope;
+        const double g = a * v + b * diodePair (v, forward, reverse, slope) - c;
+        const double step = g / (a + b * slope);
+        if (std::abs (step) < 1e-10)
+            return v - step;
+        if (g > 0.0) high = v; else low = v;
+        v -= step;
+        if (! (v >= low && v <= high))
+            v = 0.5 * (low + high);   // Newton left the bracket: bisect
+    }
+    return v;
+}
+
+/** A special-taper "W" pot: steep in the first and last thirds of the turn, flat around the middle. */
+inline double wTaper (double position) noexcept
+{
+    const double u = 2.0 * std::clamp (position, 0.0, 1.0) - 1.0;
+    return 0.5 + 0.5 * u * std::abs (u);
+}
+
+/** A log ("A") pot: 15% of its travel at the middle of the knob, from two straight segments. */
+inline double audioTaper (double position) noexcept
+{
+    constexpr double midpoint = 0.15;
+    position = std::clamp (position, 0.0, 1.0);
+    return position < 0.5 ? 2.0 * midpoint * position : midpoint + 2.0 * (1.0 - midpoint) * (position - 0.5);
+}
+
+inline double cornerHz (double r, double c) noexcept { return 1.0 / (2.0 * pi * r * c); }
+
+//==============================================================================
+using Vector3 = std::array<double, 3>;
+using Matrix3 = std::array<Vector3, 3>;
+
+inline Matrix3 identity3() noexcept { return { { { 1.0, 0.0, 0.0 }, { 0.0, 1.0, 0.0 }, { 0.0, 0.0, 1.0 } } }; }
+
+inline Vector3 multiply (const Matrix3& m, const Vector3& v) noexcept
+{
+    Vector3 r {};
+    for (size_t i = 0; i < 3; ++i)
+        r[i] = m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2];
+    return r;
+}
+
+inline Matrix3 multiply (const Matrix3& a, const Matrix3& b) noexcept
+{
+    Matrix3 r {};
+    for (size_t i = 0; i < 3; ++i)
+        for (size_t j = 0; j < 3; ++j)
+            r[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+    return r;
+}
+
+inline Matrix3 inverse (const Matrix3& m) noexcept
+{
+    Matrix3 r {};
+    r[0][0] = m[1][1] * m[2][2] - m[1][2] * m[2][1];
+    r[0][1] = m[0][2] * m[2][1] - m[0][1] * m[2][2];
+    r[0][2] = m[0][1] * m[1][2] - m[0][2] * m[1][1];
+    r[1][0] = m[1][2] * m[2][0] - m[1][0] * m[2][2];
+    r[1][1] = m[0][0] * m[2][2] - m[0][2] * m[2][0];
+    r[1][2] = m[0][2] * m[1][0] - m[0][0] * m[1][2];
+    r[2][0] = m[1][0] * m[2][1] - m[1][1] * m[2][0];
+    r[2][1] = m[0][1] * m[2][0] - m[0][0] * m[2][1];
+    r[2][2] = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    const double det = m[0][0] * r[0][0] + m[0][1] * r[1][0] + m[0][2] * r[2][0];
+    for (auto& row : r)
+        for (auto& x : row)
+            x /= det;
+    return r;
+}
+
+/** A first-order high-pass (bilinear), for the coupling capacitors. */
+struct OnePoleHighPass
+{
+    double b0 = 1.0, a1 = 0.0, x1 = 0.0, y1 = 0.0;
+
+    void set (double hz, double rate) noexcept
+    {
+        const double k = std::tan (pi * std::min (hz, 0.45 * rate) / rate);
+        b0 = 1.0 / (1.0 + k);
+        a1 = (1.0 - k) / (1.0 + k);
+    }
+
+    void reset() noexcept { x1 = y1 = 0.0; }
+
+    double process (double x) noexcept
+    {
+        const double y = b0 * (x - x1) + a1 * y1;
+        x1 = x;
+        y1 = y;
+        return y;
+    }
+};
+
+/** A linear circuit with three capacitors, x' = A x + B u, by the trapezoidal rule. */
+struct LinearStage
+{
+    Matrix3 ad = identity3();
+    Vector3 bd {};
+
+    void design (const Matrix3& a, const Vector3& b, double period) noexcept
+    {
+        const double h = 0.5 * period;
+        Matrix3 minus = identity3(), plus = identity3();
+        for (size_t i = 0; i < 3; ++i)
+            for (size_t j = 0; j < 3; ++j)
+            {
+                minus[i][j] -= h * a[i][j];
+                plus[i][j] += h * a[i][j];
+            }
+        const auto m = inverse (minus);
+        ad = multiply (m, plus);
+        bd = multiply (m, Vector3 { h * b[0], h * b[1], h * b[2] });
+    }
+
+    struct State
+    {
+        Vector3 x {};
+        double uPrevious = 0.0;
+        void reset() noexcept { x = {}; uPrevious = 0.0; }
+    };
+
+    void step (State& s, double u) const noexcept
+    {
+        const double sum = u + s.uPrevious;
+        Vector3 next = multiply (ad, s.x);
+        for (size_t i = 0; i < 3; ++i)
+            next[i] += bd[i] * sum;
+        s.x = next;
+        s.uPrevious = u;
+    }
+};
+
+/** An op-amp's output swing about its bias, on 9 V (the 4558 and the LM308 alike). */
+constexpr double opAmpSwing = 3.5;
+
+/** The pedals' level match is wider than the other models': their gain runs from unity (the
+    Distortion's lowest Gain, through its darkest Filter) to 60 dB, which the diodes then hold to
+    about 0.6 V. */
+constexpr double maxLevelMatch = 64.0;   // +-36 dB
+
+/** The Tone setting the level match measures at. The match holds the level as Gain and Drive move,
+    but Tone changes it as the pedal's does: a darker setting is quieter, a brighter one louder. */
+constexpr double matchedTone = 0.5;
+
+inline double levelMatchFor (double referenceGain) noexcept
+{
+    return std::clamp (1.0 / std::max (referenceGain, 1e-9), 1.0 / maxLevelMatch, maxLevelMatch);
+}
+}
+
+//==============================================================================
+/**
+    Overdrive: the classic op-amp overdrive pedal, with its clipping diodes in the op-amp's feedback.
+    The gain leg (Rg, Cg to the bias) takes the input high-passed at about 720 Hz as a current, and
+    the feedback network (R, the Drive pot, C and the diodes) turns it into the voltage the op-amp
+    adds to its input:
+
+        Cf dv/dt = i_g - v / Rf - I_D (v),        out = in + v
+
+    so the clean signal always passes, with the clipped mids and highs on top. Then the pedal's
+    active tone stage, and its output coupling (the DC blocker). Two variants, from the circuits:
+
+    - Symmetric: one silicon diode each way, a 51 pF feedback cap, Drive 51k + 500k (A).
+    - Asymmetric: one diode one way and two in series the other, no feedback cap, Drive 33k + 1M (B),
+      and an 88 Hz high-pass before the clipping, for a tighter bass.
+
+    The 4558's bandwidth (3 MHz) is in the feedback as the cap it equals: 1 / (2 pi GBW Rg), and in
+    the tone stage 1 / (2 pi GBW Rw).
+*/
+struct OverdriveControls
+{
+    int variant = 0;          // 0 Symmetric, 1 Asymmetric
+    double gain = 0.5;        // 0-1: the Drive pot's rotation
+    double tone = 0.5;        // 0-1: dark to bright
+    double driveDb = 0.0;
+    double levelDb = 0.0;     // the pedal's Level: a flat gain after the level match
+};
+
+template <int factor>
+class OverdriveModel
+{
+public:
+    static constexpr double gbwHz = 3.0e6;   // 4558
+
+    static constexpr double bandwidthCap (double r) noexcept { return 1.0 / (2.0 * pi * gbwHz * r); }
+
+    struct Circuit
+    {
+        double inputR1, inputC1;   // the input buffer's coupling
+        double inputR2, inputC2;   // the coupling into the op-amp
+        double rg, cg;             // gain leg, - input to the bias
+        double rf, drivePot;       // feedback: fixed resistor + the Drive pot as a variable resistor
+        bool driveIsAudioTaper;
+        double cf;                 // feedback cap
+        int forward, reverse;      // diodes in series, each way (forward: output above the - input)
+        double rin, rShunt, cp;    // the tone stage's input low-pass (rShunt 0 if none)
+        double tonePot;
+        bool toneIsWTaper;
+        double rw, cw;             // tone pot's wiper to ground
+        double rfb, cfb;           // tone op-amp's feedback
+
+        double feedbackCap() const noexcept { return cf + bandwidthCap (rg); }
+        double toneFeedbackCap() const noexcept { return cfb + bandwidthCap (rw); }
+        double inputHz1() const noexcept { return Pedal::cornerHz (inputR1, inputC1); }
+        double inputHz2() const noexcept { return Pedal::cornerHz (inputR2, inputC2); }
+
+        /** The feedback resistance at a Gain setting. */
+        double feedbackR (double setting) const noexcept
+        {
+            setting = std::clamp (setting, 0.0, 1.0);
+            return rf + drivePot * (driveIsAudioTaper ? Pedal::audioTaper (setting) : setting);
+        }
+
+        /** The tone pot's wiper, as a share of the way from the input low-pass's end (darkest) to
+            the op-amp's - input end (brightest). */
+        double wiper (double setting) const noexcept
+        {
+            setting = std::clamp (setting, 0.0, 1.0);
+            return toneIsWTaper ? Pedal::wTaper (setting) : setting;
+        }
+    };
+
+    /** The input buffer: an emitter follower, 510k bias, beta 200 into 10k || 10k, from 20 nF through 1k. */
+    static constexpr Circuit symmetric {
+        1.0e3 + 1.0 / (1.0 / 510.0e3 + 1.0 / (200.0 * 5.0e3)), 0.02e-6,
+        10.0e3, 1.0e-6,
+        4.7e3, 0.047e-6,
+        51.0e3, 500.0e3, true,
+        51.0e-12,
+        1, 1,
+        1.0e3, 10.0e3, 0.22e-6,
+        20.0e3, true,   // "20KG": the same S-curve as a W taper
+        220.0, 0.22e-6,
+        1.0e3, 0.0 };
+
+    /** R1 10k, C1 47 nF into the follower (470k bias, beta 200 into R3 10k || R4 100k), then C2 18 nF into R4 100k. */
+    static constexpr Circuit asymmetric {
+        10.0e3 + 1.0 / (1.0 / 470.0e3 + 1.0 / (200.0 / (1.0 / 10.0e3 + 1.0 / 100.0e3))), 0.047e-6,
+        100.0e3, 0.018e-6,
+        4.7e3, 0.047e-6,
+        33.0e3, 1.0e6, false,
+        0.0,
+        2, 1,
+        10.0e3, 0.0, 0.018e-6,
+        20.0e3, true,
+        470.0, 0.027e-6,
+        10.0e3, 0.01e-6 };
+
+    static const Circuit& circuitFor (int variant) noexcept { return variant == 1 ? asymmetric : symmetric; }
+
+    /** The tone stage's state equations, with x = (the low-pass's node, the wiper cap, the feedback cap). */
+    static void toneStateSpace (const Circuit& k, double wiperShare, Pedal::Matrix3& a, Pedal::Vector3& b) noexcept
+    {
+        constexpr double rMin = 1.0;   // the pot's end resistance
+        const double ga = 1.0 / std::max (wiperShare * k.tonePot, rMin);
+        const double gb = 1.0 / std::max ((1.0 - wiperShare) * k.tonePot, rMin);
+        const double gw = 1.0 / k.rw;
+        const double share = gw / (ga + gb + gw);
+        const double gShunt = k.rShunt > 0.0 ? 1.0 / k.rShunt : 0.0;
+        const double cfb = k.toneFeedbackCap();
+
+        a = { { { (-1.0 / k.rin - gShunt - ga * share) / k.cp, ga * share / k.cp, 0.0 },
+                { (ga + gb) * share / k.cw, -(ga + gb) * share / k.cw, 0.0 },
+                { gb * share / cfb, -gb * share / cfb, -1.0 / (k.rfb * cfb) } } };
+        b = { 1.0 / (k.rin * k.cp), 0.0, 0.0 };
+    }
+
+    /** Everything that a control change or the rate sets, shared by the channels. */
+    struct Coefficients
+    {
+        double period = 1.0 / 384000.0;
+        double gainLeg = 0.0;      // T / Cg
+        double feedback = 0.0;     // T / Cf
+        double conductance = 0.0;  // 1 / Rf
+        double rg = 4.7e3;
+        int forward = 1, reverse = 1;
+        Pedal::LinearStage tone;
+
+        void setRate (const Circuit& k, double fastRate) noexcept
+        {
+            period = 1.0 / fastRate;
+            gainLeg = period / k.cg;
+            feedback = period / k.feedbackCap();
+            rg = k.rg;
+            forward = k.forward;
+            reverse = k.reverse;
+        }
+
+        void setGain (const Circuit& k, double setting) noexcept { conductance = 1.0 / k.feedbackR (setting); }
+
+        void setTone (const Circuit& k, double setting) noexcept
+        {
+            Pedal::Matrix3 a;
+            Pedal::Vector3 b;
+            toneStateSpace (k, k.wiper (setting), a, b);
+            tone.design (a, b, period);
+        }
+    };
+
+    /** One channel's circuit state, at the oversampled rate. */
+    struct State
+    {
+        double gainLegCap = 0.0, gainLegCurrent = 0.0;
+        double feedbackVoltage = 0.0, feedbackRate = 0.0;   // v and dv/dt x Cf
+        Pedal::LinearStage::State tone;
+
+        void reset() noexcept
+        {
+            gainLegCap = gainLegCurrent = feedbackVoltage = feedbackRate = 0.0;
+            tone.reset();
+        }
+
+        /** One oversampled step: the input (volts, past the input couplings) to the pedal's output. */
+        double step (double in, const Coefficients& k) noexcept
+        {
+            using namespace Pedal;
+            // The gain leg: Cg charged through Rg from the - input, which follows the input
+            const double tg = k.gainLeg;
+            const double cap = (gainLegCap + tg * ((1.0 - theta) * gainLegCurrent + theta * in / k.rg)) / (1.0 + tg * theta / k.rg);
+            const double current = (in - cap) / k.rg;
+            gainLegCap = cap;
+            gainLegCurrent = current;
+
+            // The feedback: Cf dv/dt = i_g - v / Rf - I_D (v), theta method, v the one unknown
+            const double tf = k.feedback;
+            const double c = feedbackVoltage + tf * ((1.0 - theta) * feedbackRate + theta * current);
+            const double v = solveDiodes (1.0 + tf * theta * k.conductance, tf * theta, c, k.forward, k.reverse, feedbackVoltage);
+            feedbackRate = (v - feedbackVoltage - tf * (1.0 - theta) * feedbackRate) / (tf * theta);   // from the step's own equation
+            feedbackVoltage = v;
+
+            const double gainStage = softLimit (in + v, opAmpSwing, 0.8);
+
+            k.tone.step (tone, gainStage);
+            const double out = tone.x[0] + tone.x[2];   // the tone op-amp's output: its + input plus the feedback's voltage
+
+            if (! std::isfinite (out))
+            {
+                reset();
+                return 0.0;
+            }
+            return softLimit (out, opAmpSwing, 0.8);
+        }
+    };
+
+    void prepare (double newSampleRate, int numChannels)
+    {
+        sampleRate = newSampleRate;
+        smoothing = smoothingFor (0.02, sampleRate);
+        channels.assign ((size_t) std::max (1, numChannels), Channel {});
+        reset();
+    }
+
+    void reset()
+    {
+        applyTargets();
+        matchedOnce = false;
+        updateLevelMatch();
+        levelMatch.snap();
+        level.snap();
+        drive.snap();
+        gain.snap();
+        tone.snap();
+        activeVariant = target.variant;
+        setUpCircuit();
+        for (auto& ch : channels)
+        {
+            ch.os.reset();
+            ch.state.reset();
+            ch.input1.reset();
+            ch.input2.reset();
+            ch.dc.reset();
+        }
+    }
+
+    void setControls (const OverdriveControls& c) noexcept { target = c; }
+    const OverdriveControls& controls() const noexcept { return target; }
+
+    /** The reference sine's gain, in and out at full scale, through the whole pedal at these controls,
+        with Tone at Pedal::matchedTone. */
+    double referenceGainFor (const OverdriveControls& c) const noexcept
+    {
+        const auto& k = circuitFor (c.variant);
+        Coefficients co;
+        co.setRate (k, referenceRate);
+        co.setGain (k, c.gain);
+        co.setTone (k, Pedal::matchedTone);
+        Pedal::OnePoleHighPass h1, h2;
+        h1.set (k.inputHz1(), referenceRate);
+        h2.set (k.inputHz2(), referenceRate);
+        State s;
+        const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
+        return referenceGain (referenceRate, [&] (double x) { return s.step (h2.process (h1.process (g * x)), co) / Pedal::voltsAtFullScale; }, true);
+    }
+
+    void process (float* const* data, int numChannels, int numSamples) noexcept
+    {
+        applyTargets();
+        updateLevelMatch();
+        if (target.variant != activeVariant)
+        {
+            activeVariant = target.variant;
+            setUpCircuit();
+        }
+
+        const int count = std::min (numChannels, (int) channels.size());
+        for (int n = 0; n < numSamples; ++n)
+        {
+            drive.step (smoothing);
+            levelMatch.step (smoothing);
+            level.step (smoothing);
+            if (gain.moving())
+            {
+                gain.step (smoothing);
+                coefficients.setGain (circuitFor (activeVariant), gain.current);
+            }
+            if (tone.moving())
+            {
+                tone.step (smoothing);
+                coefficients.setTone (circuitFor (activeVariant), tone.current);
+            }
+            const double in = drive.current * Pedal::voltsAtFullScale;
+            const double out = levelMatch.current * level.current / Pedal::voltsAtFullScale;
+
+            for (int c = 0; c < count; ++c)
+            {
+                auto& ch = channels[(size_t) c];
+                const double x = std::clamp (in * finiteOrZero (data[c][n]), -Pedal::inputLimit, Pedal::inputLimit);
+                double fast[factor];
+                ch.os.up (ch.input2.process (ch.input1.process (x)), fast);
+                for (auto& v : fast)
+                    v = ch.state.step (v, coefficients);
+                data[c][n] = (float) (ch.dc.process (ch.os.down (fast)) * out);
+            }
+        }
+    }
+
+private:
+    struct Channel
+    {
+        Oversampler<factor> os;
+        Pedal::OnePoleHighPass input1, input2;
+        State state;
+        Biquad dc;
+    };
+
+    void setUpCircuit() noexcept
+    {
+        const auto& k = circuitFor (activeVariant);
+        coefficients.setRate (k, factor * sampleRate);
+        coefficients.setGain (k, gain.current);
+        coefficients.setTone (k, tone.current);
+        for (auto& ch : channels)
+        {
+            ch.input1.set (k.inputHz1(), sampleRate);
+            ch.input2.set (k.inputHz2(), sampleRate);
+            setDcBlocker (ch.dc, sampleRate);
+        }
+    }
+
+    void applyTargets() noexcept
+    {
+        target.variant = std::clamp (target.variant, 0, 1);
+        drive.target = gainFor (target.driveDb);
+        gain.target = std::clamp (target.gain, 0.0, 1.0);
+        tone.target = std::clamp (target.tone, 0.0, 1.0);
+        level.target = gainFor (target.levelDb);
+    }
+
+    void updateLevelMatch() noexcept
+    {
+        if (matchedOnce && matched.variant == target.variant && ! moved (matched.driveDb, target.driveDb)
+            && ! moved (matched.gain, target.gain))
+            return;
+        matched = target;
+        matchedOnce = true;
+        levelMatch.target = Pedal::levelMatchFor (referenceGainFor (target));
+    }
+
+    OverdriveControls target, matched;
+    bool matchedOnce = false;
+    int activeVariant = 0;
+    Smoothed drive, gain, tone, levelMatch, level;
+    Coefficients coefficients;
+    std::vector<Channel> channels;
+    double sampleRate = 48000.0, smoothing = 0.0;
+};
+
+using Overdrive = OverdriveModel<oversampling>;
+
+//==============================================================================
+/**
+    Distortion: the classic LM308 distortion pedal. The op-amp's gain reaches 67 dB, but the LM308
+    is slow, so its bandwidth and slew rate are much of the sound: a single-pole op-amp whose input
+    stage saturates,
+
+        dv_o/dt = SR tanh (w_t (v+ - v-) / SR),
+
+    linear with unity-gain bandwidth w_t for small errors and slew-limited at +-SR, its output
+    stopping at the rails. Then 1k and 4.7 uF into two silicon diodes to ground (hard clipping),
+    and the Filter: a pot and 1.5k into 3.3 nF, which loads the diodes' node, so they're solved
+    together. Then the JFET follower's and the output's couplings.
+
+    The Filter knob darkens clockwise; Curve's Tone turns it round, so higher is brighter.
+*/
+struct DistortionControls
+{
+    double gain = 0.5;    // 0-1: the Distortion pot's rotation
+    double tone = 0.5;    // 0-1: dark to bright (the Filter pot turned round)
+    double driveDb = 0.0;
+    double levelDb = 0.0; // the pedal's Volume: a flat gain after the level match
+};
+
+template <int factor>
+class DistortionModel
+{
+public:
+    // Input: C3 22n into R4 2.2M || R5 2.2M
+    static constexpr double inputHz = 1.0 / (2.0 * pi * 1.1e6 * 22.0e-9);
+
+    // LM308, compensated by C10 33 pF: about 1 MHz and 0.3 V/us at 30 pF, scaled by 30 / 33
+    static constexpr double gbwHz = 1.0e6 * 30.0 / 33.0;
+    static constexpr double slewRate = 0.3e6 * 30.0 / 33.0;   // V/s
+
+    // Feedback and gain leg
+    static constexpr double distortionPot = 100.0e3, c5 = 100.0e-12;
+    static constexpr double r7 = 560.0, c6 = 4.7e-6, r8 = 47.0, c7 = 2.2e-6;
+    static constexpr double minimumFeedbackR = 10.0;   // the pot's end resistance
+
+    // Clipping and Filter
+    static constexpr double r9 = 1.0e3, c11 = 4.7e-6;
+    static constexpr double filterPot = 100.0e3, r10 = 1.5e3, c12 = 3.3e-9;
+
+    // Output: C13 22n into R11 1M (the JFET's gate), and C14 1u into R13 10k || Volume 100k
+    static constexpr double outputHz1 = 1.0 / (2.0 * pi * 1.0e6 * 22.0e-9);
+    static constexpr double outputHz2 = 1.0 / (2.0 * pi * (1.0 / (1.0 / 10.0e3 + 1.0 / 100.0e3)) * 1.0e-6);
+
+    static double feedbackR (double setting) noexcept
+    {
+        return std::max (minimumFeedbackR, distortionPot * Pedal::audioTaper (setting));
+    }
+
+    static double filterR (double setting) noexcept
+    {
+        return r10 + filterPot * Pedal::audioTaper (1.0 - std::clamp (setting, 0.0, 1.0));
+    }
+
+    /** The feedback network's state equations, z = (C5, C6, C7), driven by the op-amp's output:
+        z' = A z + b v_o, with v- = v_o - z0. */
+    static void feedbackStateSpace (double rd, Pedal::Matrix3& a, Pedal::Vector3& b) noexcept
+    {
+        a = { { { -(1.0 / r7 + 1.0 / r8 + 1.0 / rd) / c5, -1.0 / (r7 * c5), -1.0 / (r8 * c5) },
+                { -1.0 / (r7 * c6), -1.0 / (r7 * c6), 0.0 },
+                { -1.0 / (r8 * c7), 0.0, -1.0 / (r8 * c7) } } };
+        b = { (1.0 / r7 + 1.0 / r8) / c5, 1.0 / (r7 * c6), 1.0 / (r8 * c7) };
+    }
+
+    struct Coefficients
+    {
+        double period = 1.0 / 384000.0;
+        // The feedback network by the theta method: z_new = P z + q v_o + k v_o,new
+        Pedal::Matrix3 p = Pedal::identity3();
+        Pedal::Vector3 q {}, k {};
+        // Clipping and Filter, as companion resistances
+        double couplingR = r9, filterSeriesR = 1.0e5;
+        double tc11 = 0.0, tc12 = 0.0, rFilter = 1.0e5;
+
+        void setRate (double fastRate) noexcept
+        {
+            period = 1.0 / fastRate;
+            tc11 = period / c11;
+            tc12 = period / c12;
+            couplingR = r9 + theta() * tc11;
+        }
+
+        static constexpr double theta() noexcept { return Pedal::theta; }
+
+        void setGain (double setting) noexcept
+        {
+            Pedal::Matrix3 a;
+            Pedal::Vector3 b;
+            feedbackStateSpace (feedbackR (setting), a, b);
+            const double t = period, th = theta();
+            Pedal::Matrix3 minus = Pedal::identity3(), plus = Pedal::identity3();
+            for (size_t i = 0; i < 3; ++i)
+                for (size_t j = 0; j < 3; ++j)
+                {
+                    minus[i][j] -= th * t * a[i][j];
+                    plus[i][j] += (1.0 - th) * t * a[i][j];
+                }
+            const auto m = Pedal::inverse (minus);
+            p = Pedal::multiply (m, plus);
+            q = Pedal::multiply (m, Pedal::Vector3 { (1.0 - th) * t * b[0], (1.0 - th) * t * b[1], (1.0 - th) * t * b[2] });
+            k = Pedal::multiply (m, Pedal::Vector3 { th * t * b[0], th * t * b[1], th * t * b[2] });
+        }
+
+        void setTone (double setting) noexcept
+        {
+            rFilter = filterR (setting);
+            filterSeriesR = rFilter + theta() * tc12;
+        }
+    };
+
+    struct State
+    {
+        double vo = 0.0, rate = 0.0;           // the op-amp's output and dv_o/dt
+        Pedal::Vector3 z {};                   // C5, C6, C7
+        double coupling = 0.0, couplingCurrent = 0.0;   // C11
+        double filter = 0.0, filterCurrent = 0.0;       // C12
+        double diodes = 0.0;
+
+        void reset() noexcept
+        {
+            vo = rate = coupling = couplingCurrent = filter = filterCurrent = diodes = 0.0;
+            z = {};
+        }
+
+        /** The op-amp's dv_o/dt for an output v and input error e, stopping at the rails: the rate
+            toward a rail falls to 0 at it, smoothly, and away from it is free. */
+        static double slew (double e, double v, double& slope, double& railSlope) noexcept
+        {
+            const double a = e * (2.0 * pi * gbwHz) / slewRate;
+            const double t = std::tanh (a);
+            const double g = slewRate * t;
+            slope = (2.0 * pi * gbwHz) * (1.0 - t * t);   // d g / d e
+
+            const double toward = g >= 0.0 ? v : -v;
+            if (toward <= 0.0)
+            {
+                railSlope = 0.0;
+                return g;
+            }
+            const double r = std::min (toward / Pedal::opAmpSwing, 1.0);
+            const double r2 = r * r, r4 = r2 * r2;
+            const double share = 1.0 - r4 * r4;
+            // d share / d v, signed by the direction toward the rail
+            railSlope = g * (-8.0 * r4 * r2 * r / Pedal::opAmpSwing) * (g >= 0.0 ? 1.0 : -1.0);
+            slope *= share;
+            return g * share;
+        }
+
+        double step (double in, const Coefficients& k) noexcept
+        {
+            using namespace Pedal;
+            const double th = Coefficients::theta(), t = k.period;
+
+            // The feedback network's prediction: z_new = zp + k v_o,new, so v- = (1 - k0) v_o,new - zp0
+            Vector3 zp = multiply (k.p, z);
+            for (size_t i = 0; i < 3; ++i)
+                zp[i] += k.q[i] * vo;
+            const double follow = 1.0 - k.k[0];
+
+            // v_o,new = v_o + T ((1 - theta) rate + theta g(v_o,new)); the residual rises with v_o,new
+            const double base = vo + t * (1.0 - th) * rate;
+            auto residual = [&] (double v, double& derivative)
+            {
+                double slope, railSlope;
+                const double g = slew (in - (follow * v - zp[0]), v, slope, railSlope);
+                derivative = 1.0 + t * th * (slope * follow - railSlope);
+                return v - base - t * th * g;
+            };
+
+            double low = -opAmpSwing, high = opAmpSwing, d;
+            double v;
+            bool solved = false;
+            if (residual (low, d) >= 0.0)
+                v = low;
+            else if (residual (high, d) <= 0.0)
+                v = high;
+            else
+            {
+                solved = true;
+                v = std::clamp (vo, low, high);
+                for (int i = 0; i < 50; ++i)
+                {
+                    const double r = residual (v, d);
+                    const double step = r / std::max (d, 1e-12);
+                    if (std::abs (step) < 1e-10)
+                    {
+                        v -= step;
+                        break;
+                    }
+                    if (r > 0.0) high = v; else low = v;
+                    v -= step;
+                    if (! (v >= low && v <= high))
+                        v = 0.5 * (low + high);
+                }
+            }
+
+            if (solved)
+                rate = (v - base) / (t * th);   // from the step's own equation
+            else
+            {
+                double slope, railSlope;
+                rate = slew (in - (follow * v - zp[0]), v, slope, railSlope);
+            }
+            for (size_t i = 0; i < 3; ++i)
+                z[i] = zp[i] + k.k[i] * v;
+            vo = v;
+
+            // Clipping and Filter: C11 and C12 as companions (a voltage behind a resistance), the
+            // diodes' node the one unknown
+            const double couplingSource = coupling + k.tc11 * (1.0 - th) * couplingCurrent;   // C11's voltage, less the new current's share
+            const double filterSource = filter + k.tc12 * (1.0 - th) * filterCurrent;
+            const double g1 = 1.0 / k.couplingR, g2 = 1.0 / k.filterSeriesR;
+            const double node = solveDiodes (g1 + g2, 1.0, (vo - couplingSource) * g1 + filterSource * g2, 1, 1, diodes);
+            couplingCurrent = (vo - couplingSource - node) * g1;
+            filterCurrent = (node - filterSource) * g2;
+            coupling = couplingSource + k.tc11 * th * couplingCurrent;
+            filter = filterSource + k.tc12 * th * filterCurrent;
+            diodes = node;
+
+            if (! std::isfinite (filter) || ! std::isfinite (vo))
+            {
+                reset();
+                return 0.0;
+            }
+            return filter;
+        }
+    };
+
+    void prepare (double newSampleRate, int numChannels)
+    {
+        sampleRate = newSampleRate;
+        smoothing = smoothingFor (0.02, sampleRate);
+        channels.assign ((size_t) std::max (1, numChannels), Channel {});
+        for (auto& ch : channels)
+        {
+            ch.input.set (inputHz, sampleRate);
+            ch.output1.set (outputHz1, sampleRate);
+            ch.output2.set (outputHz2, sampleRate);
+        }
+        reset();
+    }
+
+    void reset()
+    {
+        applyTargets();
+        matchedOnce = false;
+        updateLevelMatch();
+        levelMatch.snap();
+        level.snap();
+        drive.snap();
+        gain.snap();
+        tone.snap();
+        coefficients.setRate (factor * sampleRate);
+        coefficients.setGain (gain.current);
+        coefficients.setTone (tone.current);
+        for (auto& ch : channels)
+        {
+            ch.os.reset();
+            ch.state.reset();
+            ch.input.reset();
+            ch.output1.reset();
+            ch.output2.reset();
+        }
+    }
+
+    void setControls (const DistortionControls& c) noexcept { target = c; }
+    const DistortionControls& controls() const noexcept { return target; }
+
+    /** The reference sine's gain, in and out at full scale, through the whole pedal at these controls,
+        with Tone at Pedal::matchedTone. */
+    double referenceGainFor (const DistortionControls& c) const noexcept
+    {
+        Coefficients co;
+        co.setRate (referenceRate);
+        co.setGain (c.gain);
+        co.setTone (Pedal::matchedTone);
+        Pedal::OnePoleHighPass in, out1, out2;
+        in.set (inputHz, referenceRate);
+        out1.set (outputHz1, referenceRate);
+        out2.set (outputHz2, referenceRate);
+        State s;
+        const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
+        return referenceGain (referenceRate, [&] (double x)
+        {
+            return out2.process (out1.process (s.step (in.process (g * x), co))) / Pedal::voltsAtFullScale;
+        });
+    }
+
+    void process (float* const* data, int numChannels, int numSamples) noexcept
+    {
+        applyTargets();
+        updateLevelMatch();
+        const int count = std::min (numChannels, (int) channels.size());
+
+        for (int n = 0; n < numSamples; ++n)
+        {
+            drive.step (smoothing);
+            levelMatch.step (smoothing);
+            level.step (smoothing);
+            if (gain.moving())
+            {
+                gain.step (smoothing);
+                coefficients.setGain (gain.current);
+            }
+            if (tone.moving())
+            {
+                tone.step (smoothing);
+                coefficients.setTone (tone.current);
+            }
+            const double in = drive.current * Pedal::voltsAtFullScale;
+            const double out = levelMatch.current * level.current / Pedal::voltsAtFullScale;
+
+            for (int c = 0; c < count; ++c)
+            {
+                auto& ch = channels[(size_t) c];
+                const double x = std::clamp (in * finiteOrZero (data[c][n]), -Pedal::inputLimit, Pedal::inputLimit);
+                double fast[factor];
+                ch.os.up (ch.input.process (x), fast);
+                for (auto& v : fast)
+                    v = ch.state.step (v, coefficients);
+                data[c][n] = (float) (ch.output2.process (ch.output1.process (ch.os.down (fast))) * out);
+            }
+        }
+    }
+
+private:
+    struct Channel
+    {
+        Oversampler<factor> os;
+        Pedal::OnePoleHighPass input, output1, output2;
+        State state;
+    };
+
+    void applyTargets() noexcept
+    {
+        drive.target = gainFor (target.driveDb);
+        gain.target = std::clamp (target.gain, 0.0, 1.0);
+        tone.target = std::clamp (target.tone, 0.0, 1.0);
+        level.target = gainFor (target.levelDb);
+    }
+
+    void updateLevelMatch() noexcept
+    {
+        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.gain, target.gain))
+            return;
+        matched = target;
+        matchedOnce = true;
+        levelMatch.target = Pedal::levelMatchFor (referenceGainFor (target));
+    }
+
+    DistortionControls target, matched;
+    bool matchedOnce = false;
+    Smoothed drive, gain, tone, levelMatch, level;
+    Coefficients coefficients;
+    std::vector<Channel> channels;
+    double sampleRate = 48000.0, smoothing = 0.0;
+};
+
+using Distortion = DistortionModel<oversampling>;
 }
