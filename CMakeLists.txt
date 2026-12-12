@@ -82,6 +82,8 @@ target_sources(Curve PRIVATE
     Source/UI/IdleReleaseController.mm
     Source/UI/LoginItemManager.mm
     Source/UI/MainHostWindow.cpp
+    Source/UI/MicrophonePermission.h
+    Source/UI/MicrophonePermission.mm
     Source/UI/PresetSaveDialog.cpp
     Source/UI/SystemSleepManager.h
     Source/UI/SystemSleepManager.mm

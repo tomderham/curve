@@ -20,6 +20,7 @@
 juce::PropertiesFile* getUserSettings();
 
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
+#include "MicrophonePermission.h"
 #include "SystemSleepManager.h"
 struct MacOSSleepWakeNotifierBase
 {
@@ -93,6 +94,7 @@ public:
             {
                 consecutiveEnforceFailures = 0;
                 wokeFromSleepFlag = true;
+                microphoneConfirmed = false; // macOS may have forgotten it meanwhile: see holdForMicrophonePermission()
                 wakeRecoveryStartTimeMs = juce::Time::getMillisecondCounter();
                 setSuspended (false);
                 SystemSleepManager::applyCurrentSetting();
@@ -107,6 +109,17 @@ public:
                 stopTimer (timerDebouncedResilience);
                 setSuspended (true);
                 OutputInterfaceLoopbackNode::teardownTap();
+
+                // Closed, not left for CoreAudio to resume on wake: resuming checks the microphone
+                // permission, and if macOS has forgotten it, asks, holding the interface's lock until
+                // it's answered, which stopped the message thread at its next look at the interface.
+                // Reopened on wake, after holdForMicrophonePermission()
+                if (! isIdleReleased)
+                {
+                    isRestarting = true;
+                    deviceManager.closeAudioDevice();
+                    isRestarting = false;
+                }
             }
         });
 
@@ -264,8 +277,12 @@ public:
     // the recovery paths below may reopen it until exitIdleRelease() is called.
     void enterIdleRelease()
     {
+        idleExitHeld = false; // released again before the microphone question was answered
+
         if (isIdleReleased || isRestarting)
             return;
+
+        microphoneConfirmed = false; // as on wake: checked again before reopening
 
         stopTimer (timerDebouncedResilience);
         stopTimer (timerWakeRecovery);
@@ -281,6 +298,13 @@ public:
     {
         if (! isIdleReleased)
             return;
+
+        // Stays released until macOS's microphone question is answered, then reopens
+        if (holdForMicrophonePermission())
+        {
+            idleExitHeld = true;
+            return;
+        }
 
         isIdleReleased = false;
         consecutiveEnforceFailures = 0;
@@ -686,6 +710,10 @@ public:
         if (isSuspended || isIdleReleased)
             return;
 
+        // Before anything that could reopen the interface or the tap (wokeFromSleepFlag is kept for then)
+        if (holdForMicrophonePermission())
+            return;
+
         // Defer resilience checks while audio configuration dialogs are modal
         for (int i = 0; i < juce::Component::getNumCurrentlyModalComponents(); ++i)
         {
@@ -831,6 +859,9 @@ private:
     bool isWarmedUp = false;
     bool isSuspended = false;
     bool isIdleReleased = false;
+    bool isWaitingForMicrophone = false; // see holdForMicrophonePermission()
+    bool idleExitHeld = false;           // exitIdleRelease() waits for the answer
+    bool microphoneConfirmed = true;     // false after wake or an idle release, until checked
     bool wokeFromSleepFlag = false;
     juce::uint32 wakeRecoveryStartTimeMs = 0;
     std::shared_ptr<std::atomic<bool>> isAlive = std::make_shared<std::atomic<bool>> (true);
@@ -882,6 +913,54 @@ private:
 
             if (type->getDeviceNames(isInput).contains(name)) return true;
         }
+        return false;
+    }
+
+    // Opening an input, or the loopback tap, before macOS knows whether Curve may use the microphone
+    // makes macOS ask, and blocks the message thread until it's answered: after wake, while devices
+    // and displays come back. Asked first instead (see MicrophonePermission); true while it's being
+    // asked, and what was held up runs once it's answered
+    bool holdForMicrophonePermission()
+    {
+        if (isWaitingForMicrophone)
+            return true;
+
+        const bool usesInput = targetInputDeviceName.isNotEmpty();
+
+        if (! usesInput && ! OutputInterfaceLoopbackNode::isAnyTapActiveInGraph())
+            return false;
+
+        auto aliveToken = isAlive;
+        auto onAnswered = [this, aliveToken]
+        {
+            if (! aliveToken->load (std::memory_order_acquire))
+                return;
+
+            isWaitingForMicrophone = false;
+            microphoneConfirmed = true;
+
+            if (std::exchange (idleExitHeld, false))
+                exitIdleRelease();
+            else
+                doResilience();
+        };
+
+        if (MicrophonePermission::askIfUndetermined (onAnswered))
+        {
+            isWaitingForMicrophone = true;
+            return true;
+        }
+
+        // After wake or an idle release, before reopening. macOS forgets the answer when another copy
+        // of Curve is given access, but this process still reads the one it started with, so CoreAudio,
+        // which checks each time, is asked
+        if (! microphoneConfirmed)
+        {
+            isWaitingForMicrophone = true;
+            MicrophonePermission::checkInAnotherProcess (targetInputDeviceName, std::move (onAnswered));
+            return true;
+        }
+
         return false;
     }
 

@@ -54,6 +54,7 @@
 #include "UI/CurveColours.h"
 #include "Plugins/InternalPlugins.h"
 #include "UI/AudioResilienceManager.h"
+#include "UI/MicrophonePermission.h"
 #include "UI/IdleReleaseController.h"
 #include "Plugins/AudioRecorderNode.h"
 #include "UI/GitHubUpdater.h"
@@ -634,6 +635,10 @@ public:
   PluginHostApp() = default;
 
   void initialise(const String &commandLine) override {
+    // A copy asked to check the microphone permission (see MicrophonePermission): only that
+    if (MicrophonePermission::runCheckIfAsked(commandLine))
+      std::_Exit(0);
+
     auto scannerSubprocess = std::make_unique<PluginScannerSubprocess>();
 
     if (scannerSubprocess->initialiseFromCommandLine(commandLine, processUID,
@@ -1173,7 +1178,8 @@ public:
     return ProjectInfo::versionString;
   }
   bool moreThanOneInstanceAllowed() override {
-    return getCommandLineParameters().contains(processUID);
+    return getCommandLineParameters().contains(processUID) ||
+           getCommandLineParameters().contains(MicrophonePermission::checkArgument);
   }
 
   ApplicationCommandManager commandManager;

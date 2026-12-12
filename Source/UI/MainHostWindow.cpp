@@ -50,6 +50,7 @@
 #include "CurveColours.h"
 #include "AudioResilienceManager.h"
 #include "IdleReleaseController.h"
+#include "MicrophonePermission.h"
 #include "FilteredAudioDeviceSelectorComponent.h"
 #include "MidiMappingsComponent.h"
 #include "PresetSaveDialog.h"
@@ -929,7 +930,18 @@ MainHostWindow::MainHostWindow()
     {
         juce::String inputDeviceName = savedState->getStringAttribute ("audioInputDeviceName");
         int numInputs = inputDeviceName.isNotEmpty() ? 256 : 0;
-        deviceManager.initialise (numInputs, 256, savedState.get(), false);
+
+        // Opened once macOS's microphone question is answered: opening the input first would make
+        // macOS ask, with Curve stopped here until it's answered (see MicrophonePermission)
+        std::shared_ptr<XmlElement> setupToOpen (savedState.release());
+        const auto open = [safeThis = SafePointer<MainHostWindow> (this), numInputs, setupToOpen]
+        {
+            if (safeThis != nullptr)
+                safeThis->deviceManager.initialise (numInputs, 256, setupToOpen.get(), false);
+        };
+
+        if (numInputs == 0 || ! MicrophonePermission::askIfUndetermined (open))
+            open();
     }
     else
     {

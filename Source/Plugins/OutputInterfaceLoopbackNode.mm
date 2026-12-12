@@ -15,6 +15,7 @@
 #include "OutputInterfaceLoopbackNode.h"
 #include "../UI/AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
+#include "../UI/MicrophonePermission.h"
 #include "../UI/OutputVolume.h"
 #include "../UI/VolumeKeyManager.h"
 
@@ -737,6 +738,15 @@ struct SharedTapSession {
         if (! forceReinit && isTapHealthyInternal (resolvedName, sampleRate, samplesPerBlock))
         {
             return true;
+        }
+
+        // Starting the tap would make macOS ask about the microphone and block this thread, usually
+        // the message thread, until it's answered: asked first, and the resilience manager's health
+        // check makes the tap once it is (see MicrophonePermission)
+        if (MicrophonePermission::askIfUndetermined())
+        {
+            CURVE_AUDIO_LOG ("[SharedTapSession] ensureInitialized: waiting for microphone permission");
+            return false;
         }
 
         stopAndDestroy();
