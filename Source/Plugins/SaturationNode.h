@@ -16,24 +16,30 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
-#include "SaturationDsp.h"
+#include "SaturationPedals.h"
 
 //==============================================================================
 /**
-    An internal AudioProcessor with five saturation models. Three follow established open-source
-    designs, and two are modeled on the circuits of classic drive pedals:
+    An internal AudioProcessor with six saturation models. Three follow established open-source
+    designs, and three are modeled on the circuits of classic drive pedals, each with a choice of
+    circuits:
 
     - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
     - Transformer: a core that saturates on the lows first. Core Size.
     - Tube: after Airwindows Tube2. Character.
-    - Overdrive: an op-amp overdrive, its diodes in the feedback. Gain, Tone, Level, Clipping (Symmetric
-      or Asymmetric, two pedals' circuits; the window's accent follows it, green or yellow).
-    - Distortion: an LM308 distortion, its diodes to ground. Gain, Tone, Volume.
+    - Overdrive: op-amp overdrives, their diodes in the feedback: TS and SD (hand-derived),
+      Transparent (with a three-way Clip switch), OD (Normal and Turbo paths) and Clean Blend.
+    - Distortion: diodes to ground: Rodent (an LM308, hand-derived), DS, Guv and Shred.
+    - Fuzz: two transistors: Face (germanium) and FY (silicon), behind a passive pickup's impedance.
+
+    The circuits other than the hand-derived ones run as whole netlists (SaturationPedals.h). Each
+    shows its own knobs; they share Gain, Tone, Bass, Mid, Treble, Contour and Level where the
+    meaning matches. Level is a flat gain after the level match (Volume on the Distortion and Fuzz).
 
     All have Drive, which sets how hard the model is driven; the level is matched, so a signal at
-    -12 dBFS stays at the same level. Overdrive and Distortion share Gain, Tone and
-    Level (a flat gain after the level match, named Volume on the Distortion). Each channel has its own state. The models run
-    oversampled, so the node reports SaturationDsp::latencySamples of latency, whatever the model.
+    -12 dBFS stays at the same level. Each channel has its own state. The models run
+    oversampled: 8x, or 4x with Oversampling at Low, at about half the CPU and with more aliasing.
+    Either way the round trip rounds to SaturationDsp::latencySamples, which the node reports.
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms, and the dry signal is delayed by the latency, so
@@ -42,7 +48,10 @@
 class SaturationNode : public juce::AudioPluginInstance
 {
 public:
-    enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4 };
+    enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4, fuzz = 5 };
+    enum class OverdriveCircuit { classic = 0, asymmetric = 1, transparent = 2, turbo = 3, cleanBlend = 4 };
+    enum class DistortionCircuit { filter = 0, scooped = 1, led = 2, contour = 3 };
+    enum class FuzzCircuit { germanium = 0, twoStage = 1 };
 
     SaturationNode();
     ~SaturationNode() override;
@@ -81,18 +90,31 @@ public:
     InternalParameter& getCharacterParameter() noexcept  { return *characterParam; }
     InternalParameter& getGainParameter() noexcept       { return *gainParam; }
     InternalParameter& getToneParameter() noexcept       { return *toneParam; }
-    InternalParameter& getClippingParameter() noexcept   { return *clippingParam; }
+    InternalParameter& getBassParameter() noexcept       { return *bassParam; }
+    InternalParameter& getMidParameter() noexcept        { return *midParam; }
+    InternalParameter& getTrebleParameter() noexcept     { return *trebleParam; }
+    InternalParameter& getContourParameter() noexcept    { return *contourParam; }
+    InternalParameter& getOverdriveCircuitParameter() noexcept  { return *overdriveCircuitParam; }
+    InternalParameter& getDistortionCircuitParameter() noexcept { return *distortionCircuitParam; }
+    InternalParameter& getFuzzCircuitParameter() noexcept       { return *fuzzCircuitParam; }
+    InternalParameter& getClipParameter() noexcept       { return *clipParam; }
+    InternalParameter& getTurboParameter() noexcept      { return *turboParam; }
     InternalParameter& getDriveParameter() noexcept      { return *driveParam; }
     InternalParameter& getLevelParameter() noexcept      { return *levelParam; }
+    InternalParameter& getOversamplingParameter() noexcept { return *oversamplingParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 4, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 5, modelParam->getIndex()); }
+    OverdriveCircuit getOverdriveCircuit() const noexcept   { return (OverdriveCircuit) juce::jlimit (0, 4, overdriveCircuitParam->getIndex()); }
+    DistortionCircuit getDistortionCircuit() const noexcept { return (DistortionCircuit) juce::jlimit (0, 3, distortionCircuitParam->getIndex()); }
+    FuzzCircuit getFuzzCircuit() const noexcept             { return (FuzzCircuit) juce::jlimit (0, 1, fuzzCircuitParam->getIndex()); }
+
+    /** The model's circuit (0 for the models without a choice). */
+    int getCircuit (Model) const noexcept;
 
 private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
     void updateControls();
-    void resetModel (Model);
-    void processModel (Model, float* const* data, int numChannels, int numSamples);
     void delayDry (int channels, int numSamples);
 
     InternalParameter* modelParam = nullptr;
@@ -103,17 +125,68 @@ private:
     InternalParameter* characterParam = nullptr;
     InternalParameter* gainParam = nullptr;
     InternalParameter* toneParam = nullptr;
-    InternalParameter* clippingParam = nullptr;
+    InternalParameter* bassParam = nullptr;
+    InternalParameter* midParam = nullptr;
+    InternalParameter* trebleParam = nullptr;
+    InternalParameter* contourParam = nullptr;
+    InternalParameter* overdriveCircuitParam = nullptr;
+    InternalParameter* distortionCircuitParam = nullptr;
+    InternalParameter* fuzzCircuitParam = nullptr;
+    InternalParameter* clipParam = nullptr;
+    InternalParameter* turboParam = nullptr;
     InternalParameter* driveParam = nullptr;
     InternalParameter* levelParam = nullptr;
+    InternalParameter* oversamplingParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
-    SaturationDsp::Tape tape;
-    SaturationDsp::Transformer transformer;
-    SaturationDsp::Tube tube;
-    SaturationDsp::Overdrive overdrive;
-    SaturationDsp::Distortion distortion;
+    /** Every model, at one oversampling factor: High runs them at 8x, Low at 4x. */
+    template <int factor>
+    struct Models
+    {
+        using Pedal = SaturationDsp::Pedals::CircuitPedal<factor>;
+
+        /** The circuit pedal that runs the model's circuit (the Turbo's switch picks one of two),
+            or nullptr for the models that aren't one. */
+        Pedal* pedal (Model, int circuit, bool turbo) noexcept;
+        void setControls (const SaturationDsp::TapeControls&, const SaturationDsp::TransformerControls&,
+                          const SaturationDsp::TubeControls&, const SaturationDsp::OverdriveControls&,
+                          const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&) noexcept;
+        void prepare (double sampleRate, int channels);
+        void reset() noexcept;
+        void reset (Model, int circuit, bool turbo) noexcept;
+        void process (Model, int circuit, bool turbo, float* const* data, int numChannels, int numSamples) noexcept;
+
+        SaturationDsp::TapeModel<factor> tape;
+        SaturationDsp::TransformerModel<factor> transformer;
+        SaturationDsp::TubeModel<factor> tube;
+        SaturationDsp::OverdriveModel<factor> overdrive;
+        SaturationDsp::DistortionModel<factor> distortion;
+        Pedal transparent { SaturationDsp::Pedals::Transparent::design },
+              turboNormal { SaturationDsp::Pedals::TurboDrive::normal },
+              turboBoosted { SaturationDsp::Pedals::TurboDrive::boosted },
+              cleanBlend { SaturationDsp::Pedals::CleanBlend::design },
+              scooped { SaturationDsp::Pedals::Scooped::design },
+              led { SaturationDsp::Pedals::ThreeBand::design },
+              contour { SaturationDsp::Pedals::Contour::design },
+              germanium { SaturationDsp::Pedals::GermaniumFuzz::design },
+              twoStage { SaturationDsp::Pedals::TwoStageFuzz::design };
+
+        std::array<Pedal*, 9> pedals() noexcept
+        {
+            return { &transparent, &turboNormal, &turboBoosted, &cleanBlend, &scooped, &led, &contour, &germanium, &twoStage };
+        }
+    };
+
+    bool lowOversampling() const noexcept { return oversamplingParam->getIndex() == 1; }
+    bool turboOn() const noexcept { return turboParam->getIndex() == 1; }
+    void resetModel (Model, int circuit, bool turbo, bool low) noexcept;
+    void processModel (Model, int circuit, bool turbo, bool low, float* const* data, int numChannels, int numSamples) noexcept;
+
+    Models<SaturationDsp::oversampling> high;
+    Models<4> low;
     Model runningModel = Model::tape;
+    int runningCircuit = 0;
+    bool runningTurbo = false, runningLow = false;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the (delayed) input through
     juce::AudioBuffer<float> dryBuffer;

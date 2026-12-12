@@ -23,7 +23,8 @@
 //==============================================================================
 /**
     The Saturation node's processing: five saturation models. Tape and Tube follow established
-    open-source designs, reimplemented here; Overdrive and Distortion are drive pedals' circuits:
+    open-source designs, reimplemented here; Overdrive and Distortion are drive pedals' circuits
+    (the node's other pedal circuits, and Fuzz, run whole netlists: SaturationPedals.h):
 
     - Tape: magnetic hysteresis (Jiles-Atherton) as in Jatin Chowdhury's analog tape model
       (DAFx 2019), then the playback head's losses and head bump.
@@ -1080,8 +1081,8 @@ using Tube = TubeModel<oversampling>;
 /**
     The pedal models, Overdrive and Distortion: the circuits of classic op-amp drive pedals, in volts.
     0 dBFS is 3.16 V peak at the pedal's input (+10 dB on 1 V): with it, Drive 0 dB breaks a pedal up
-    at the same settings as a pedal maker's own software model of it (the user's comparison,
-    matched within a dB or two by ear).
+    at the same settings as a pedal maker's own software model of it (compared by ear,
+    matched within a dB or two).
 
     The nonlinear stages run at the oversampled rate, each solved per sample (the theta method,
     with one bracketed Newton solve). The linear filters before them run at the host rate; the ones

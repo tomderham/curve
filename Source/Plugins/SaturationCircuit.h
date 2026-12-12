@@ -1,0 +1,1392 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <vector>
+
+//==============================================================================
+/**
+    A general circuit solver for the Saturation node's pedal models: nodal analysis with
+    trapezoidal companion models and the nonlinear parts solved by Newton (the DK method).
+
+    Build a netlist (resistors, capacitors, inductors, an input source and DC supplies, ideal
+    op-amps, op-amps that clip at their swing, diode pairs, bipolar transistors), then finish() it
+    at a sample rate. The linear part is reduced to small matrices:
+
+        v  = P s + Q u + K i     the nonlinear parts' control voltages
+        s' = A s + B u + C i     capacitor and inductor history
+        y  = D s + E u + F i     the outputs
+
+    where u holds the input and the supplies and i the nonlinear parts' currents (or, for a
+    clipping op-amp, its output voltage). Each sample solves v = P s + Q u + K f(v) by Newton. The
+    parts are split into groups that don't depend on each other's currents (an op-amp's output
+    isolates what follows it), solved in order, so most solves are one-dimensional.
+
+    Resistances can change (pots): setResistance() marks the matrices stale and update() rebuilds
+    them. The rebuild allocates nothing; call it at a control rate while a knob moves.
+
+    Circuits with transistors need a DC operating point: finish() finds it (Newton on the circuit
+    with capacitors open, the supplies ramped up), and State::reset() starts from it.
+*/
+namespace SaturationCircuit
+{
+constexpr double thermalVoltage = 0.02585;
+
+/** Newton stops at a junction step this small (volts), taking the step and the current from the
+    tangent: what is left is about step^2 / nVt, under 1 uV. Where an op-amp shares the group, its
+    feedback makes the answer more sensitive, and the junctions are held to closeJunctionStep. */
+constexpr double junctionStep = 1e-4, closeJunctionStep = 1e-6;
+
+struct DiodeModel
+{
+    double saturationCurrent = 2.52e-9;
+    double emission = 1.752;
+    double seriesOhms = 0.0;   // bulk and contact resistance, per diode
+};
+
+/** Ebers-Moll transport model. Germanium parts have a large saturation current (leakage). */
+struct TransistorModel
+{
+    double saturationCurrent = 1e-14;
+    double forwardBeta = 100.0;
+    double reverseBeta = 2.0;
+    double emission = 1.0;
+    bool pnp = false;
+};
+
+//==============================================================================
+/** Dense linear algebra on row-major std::vector storage, sized before use. */
+namespace Dense
+{
+    /** LU with partial pivoting, in place; false if singular. */
+    inline bool decompose (std::vector<double>& a, std::vector<int>& pivot, int n) noexcept
+    {
+        for (int k = 0; k < n; ++k)
+        {
+            int best = k;
+            double biggest = std::abs (a[(size_t) (k * n + k)]);
+            for (int r = k + 1; r < n; ++r)
+            {
+                const double v = std::abs (a[(size_t) (r * n + k)]);
+                if (v > biggest) { biggest = v; best = r; }
+            }
+            if (biggest < 1e-300)
+                return false;
+            pivot[(size_t) k] = best;
+            if (best != k)
+                for (int c = 0; c < n; ++c)
+                    std::swap (a[(size_t) (k * n + c)], a[(size_t) (best * n + c)]);
+            const double inv = 1.0 / a[(size_t) (k * n + k)];
+            for (int r = k + 1; r < n; ++r)
+            {
+                const double f = (a[(size_t) (r * n + k)] *= inv);
+                if (f != 0.0)
+                    for (int c = k + 1; c < n; ++c)
+                        a[(size_t) (r * n + c)] -= f * a[(size_t) (k * n + c)];
+            }
+        }
+        return true;
+    }
+
+    /** Solves in place for one right-hand side x (length n). */
+    inline void solve (const std::vector<double>& lu, const std::vector<int>& pivot, int n, double* x) noexcept
+    {
+        for (int k = 0; k < n; ++k)
+            if (pivot[(size_t) k] != k)
+                std::swap (x[k], x[pivot[(size_t) k]]);
+        for (int r = 1; r < n; ++r)
+        {
+            double sum = x[r];
+            for (int c = 0; c < r; ++c)
+                sum -= lu[(size_t) (r * n + c)] * x[c];
+            x[r] = sum;
+        }
+        for (int r = n - 1; r >= 0; --r)
+        {
+            double sum = x[r];
+            for (int c = r + 1; c < n; ++c)
+                sum -= lu[(size_t) (r * n + c)] * x[c];
+            x[r] = sum / lu[(size_t) (r * n + r)];
+        }
+    }
+}
+
+//==============================================================================
+class Circuit
+{
+public:
+    static constexpr int ground = 0;
+
+    //==========================================================================
+    // Building
+
+    int node() { return ++nodeCount; }
+
+    /** Returns the resistor's index, for setResistance(). */
+    int resistor (int a, int b, double ohms)
+    {
+        resistors.push_back ({ a, b, ohms });
+        return (int) resistors.size() - 1;
+    }
+
+    void capacitor (int a, int b, double farads) { reactances.push_back ({ a, b, farads, false }); }
+    void inductor (int a, int b, double henries) { reactances.push_back ({ a, b, henries, true }); }
+
+    /** The audio input: a voltage source from ground to the node. One per circuit. */
+    void input (int n) { sources.insert (sources.begin(), { n, 0.0 }); hasInput = true; }
+
+    /** A DC supply from ground to the node. */
+    void supply (int n, double volts) { sources.push_back ({ n, volts }); }
+
+    /** An ideal op-amp: infinite gain and bandwidth, never clips. */
+    void opAmp (int plus, int minus, int out) { idealOpAmps.push_back ({ plus, minus, out }); }
+
+    /** An op-amp that clips: its output is centre + swing tanh (gain (v+ - v-) / swing). In a model
+        drawn around the bias (AC ground), centre is 0. */
+    void clippingOpAmp (int plus, int minus, int out, double swing, double centre = 0.0, double gain = 1e5)
+    {
+        Part p;
+        p.kind = Part::opAmp;
+        p.nodes = { plus, minus, out };
+        p.swing = swing;
+        p.centre = centre;
+        p.gain = gain;
+        parts.push_back (p);
+    }
+
+    /** Diodes from a to b: forward in series conducting a to b, reverse in series b to a.
+        Returns the part's index, for setDiodes(). */
+    int diodes (int a, int b, const DiodeModel& model, int forward, int reverse)
+    {
+        // Series resistance: one resistor for the strings, the longer string's total (the counts
+        // can change later; the resistor stays)
+        if (model.seriesOhms > 0.0)
+        {
+            const int inner = node();
+            resistor (inner, b, model.seriesOhms * std::max (forward, reverse));
+            b = inner;
+        }
+        Part p;
+        p.kind = Part::diodes;
+        p.nodes = { a, b };
+        p.diode = model;
+        p.setCounts (forward, reverse);
+        parts.push_back (p);
+        return (int) parts.size() - 1;
+    }
+
+    void transistor (int collector, int base, int emitter, const TransistorModel& model)
+    {
+        Part p;
+        p.kind = Part::transistor;
+        p.nodes = { collector, base, emitter };
+        p.bjt = model;
+        p.setJunctions();
+        parts.push_back (p);
+    }
+
+    /** Returns the output's index. */
+    int output (int n) { outputs.push_back (n); return (int) outputs.size() - 1; }
+
+    void setResistance (int index, double ohms) noexcept
+    {
+        auto& r = resistors[(size_t) index].ohms;
+        if (std::abs (r - ohms) > 0.0) { r = ohms; stale = true; }
+    }
+
+    /** Changes how many diodes conduct each way (a switch between strings of the same diode). */
+    void setDiodes (int index, int forward, int reverse) noexcept
+    {
+        parts[(size_t) index].setCounts (forward, reverse);
+    }
+
+    double resistance (int index) const noexcept { return resistors[(size_t) index].ohms; }
+
+    //==========================================================================
+    /** Lays out the matrices at this rate and finds the DC operating point. Allocates. */
+    void finish (double newSampleRate)
+    {
+        sampleRate = newSampleRate;
+        layOut();
+        stale = true;
+        update();
+        findOperatingPoint();
+    }
+
+    /** Rebuilds the matrices if a resistance changed. Allocates nothing. */
+    void update() noexcept
+    {
+        if (! stale)
+            return;
+        stale = false;
+        build (2.0 * sampleRate, matrices);
+        rebuildOperatingHistory();
+    }
+
+    bool isStale() const noexcept { return stale; }
+
+    int numOutputs() const noexcept { return (int) outputs.size(); }
+    int numStates() const noexcept { return ns; }
+
+    //==========================================================================
+    struct State
+    {
+        std::vector<double> s, w, previous, injections, u, scratch, jacobian, residual, targets, local, partials;
+        std::vector<int> pivot;
+    };
+
+    /** Sizes a state and sets it to the operating point. Allocates. */
+    void prepare (State& st) const
+    {
+        st.s.assign ((size_t) ns, 0.0);
+        st.w.assign ((size_t) nv, 0.0);
+        st.previous.assign ((size_t) nv, 0.0);
+        st.injections.assign ((size_t) ni, 0.0);
+        st.u.assign ((size_t) nu, 0.0);
+        st.scratch.assign ((size_t) std::max (padded (nv + ns + ny), nv + padded (ns + ny)), 0.0);
+        sizeSolver (st, largestGroup);
+        reset (st);
+    }
+
+    void reset (State& st) const noexcept
+    {
+        st.s = operatingHistory;
+        st.w = operatingControls;
+        st.previous = operatingControls;
+        st.injections = operatingInjections;
+        for (int k = 0; k < nu; ++k)
+            st.u[(size_t) k] = k < (int) sources.size() ? sources[(size_t) k].volts : 0.0;
+        if (hasInput)
+            st.u[0] = 0.0;
+    }
+
+    /** One sample: the input voltage in, the outputs out (out has numOutputs() entries). */
+    void step (State& st, double in, double* out) const noexcept
+    {
+        const auto& m = matrices;
+        if (hasInput)
+            st.u[0] = in;
+
+        // The control voltages' linear part, and the history's and outputs' parts from the
+        // states and inputs, in one pass: z = [P; A; D] s + [Q; B; E] u
+        double* z = st.scratch.data();
+        const int rows = padded (nv + ns + ny);
+        std::fill (z, z + rows, 0.0);
+        addProduct (m.fromStates.data(), rows, ns, st.s.data(), z);
+        addProduct (m.fromInputs.data(), rows, nu, st.u.data(), z);
+
+        for (const auto& g : groups)
+            solveGroup (st, g, z);
+
+        // History and outputs: add [C; F] i
+        double* next = z + nv;
+        addProduct (m.fromInjections.data(), padded (ns + ny), ni, st.injections.data(), next);
+        for (int k = 0; k < ny; ++k)
+            out[k] = next[ns + k];
+        for (int r = 0; r < ns; ++r)
+            st.s[(size_t) r] = next[r];
+    }
+
+    //==========================================================================
+    /** The small-signal response from the input to an output at the operating point, by a complex
+        nodal solve (no discretization): for tests. */
+    std::complex<double> response (double hz, int outputIndex) const
+    {
+        using cd = std::complex<double>;
+        const int n = unknowns;
+        std::vector<cd> a ((size_t) (n * n), cd {});
+        std::vector<cd> rhs ((size_t) n, cd {});
+        const cd jw (0.0, 2.0 * 3.14159265358979323846 * hz);
+
+        auto at = [&] (int r, int c) -> cd& { return a[(size_t) (r * n + c)]; };
+        auto stampAdmittance = [&] (int x, int y, cd g)
+        {
+            if (x > 0) at (x - 1, x - 1) += g;
+            if (y > 0) at (y - 1, y - 1) += g;
+            if (x > 0 && y > 0) { at (x - 1, y - 1) -= g; at (y - 1, x - 1) -= g; }
+        };
+        for (const auto& r : resistors)
+            stampAdmittance (r.a, r.b, 1.0 / std::max (r.ohms, minimumOhms));
+        for (const auto& x : reactances)
+            stampAdmittance (x.a, x.b, x.inductor ? 1.0 / (jw * x.value) : jw * x.value);
+        stampSourcesAndOpAmps ([&] (int r, int c, double v) { at (r, c) += v; });
+        for (int k = 0; k < nodeCount; ++k)
+            at (k, k) += 1e-12;
+        if (hasInput)
+            rhs[(size_t) sourceRow (0)] = 1.0;
+
+        // Nonlinear parts linearized at the operating point: injection = J control
+        std::vector<double> jac;
+        for (size_t pi = 0; pi < parts.size(); ++pi)
+        {
+            const auto& part = parts[pi];
+            jac.assign ((size_t) (part.numInjections() * part.numControls()), 0.0);
+            std::vector<double> currents ((size_t) part.numInjections());
+            part.evaluate (&operatingControls[(size_t) part.firstControl], currents.data(), jac.data());
+            for (int k = 0; k < part.numInjections(); ++k)
+                for (int c = 0; c < part.numControls(); ++c)
+                {
+                    const double g = jac[(size_t) (k * part.numControls() + c)];
+                    if (g == 0.0)
+                        continue;
+                    // injection column (Bn) times g times control row (Cn), moved to the left
+                    const int col = part.firstInjection + k, row = part.firstControl + c;
+                    for (const auto& [ir, iv] : injectionStamps[(size_t) col])
+                        for (const auto& [cr, cv] : controlStamps[(size_t) row])
+                            at (ir, cr) -= iv * g * cv;
+                }
+        }
+
+        // Gaussian elimination with partial pivoting
+        for (int k = 0; k < n; ++k)
+        {
+            int best = k;
+            for (int r = k + 1; r < n; ++r)
+                if (std::abs (at (r, k)) > std::abs (at (best, k))) best = r;
+            if (best != k)
+            {
+                for (int c = 0; c < n; ++c) std::swap (at (k, c), at (best, c));
+                std::swap (rhs[(size_t) k], rhs[(size_t) best]);
+            }
+            for (int r = k + 1; r < n; ++r)
+            {
+                const cd f = at (r, k) / at (k, k);
+                if (f == cd {}) continue;
+                for (int c = k; c < n; ++c) at (r, c) -= f * at (k, c);
+                rhs[(size_t) r] -= f * rhs[(size_t) k];
+            }
+        }
+        for (int r = n - 1; r >= 0; --r)
+        {
+            cd sum = rhs[(size_t) r];
+            for (int c = r + 1; c < n; ++c) sum -= at (r, c) * rhs[(size_t) c];
+            rhs[(size_t) r] = sum / at (r, r);
+        }
+        const int node = outputs[(size_t) outputIndex];
+        return node > 0 ? rhs[(size_t) (node - 1)] : cd {};
+    }
+
+    /** How far a state has moved from an earlier one's history and control voltages (st.s and
+        st.w, copied), in volts: the largest change of a nonlinear part's control voltage, or of a
+        reactance's history over its companion conductance (a capacitor's voltage; an inductor's
+        current times 2L/T). */
+    double distance (const State& st, const std::vector<double>& s0, const std::vector<double>& w0) const noexcept
+    {
+        double worst = 0.0;
+        const double twoFs = 2.0 * sampleRate;
+        for (int k = 0; k < ns; ++k)
+            worst = std::max (worst, std::abs (st.s[(size_t) k] - s0[(size_t) k]) / companion (reactances[(size_t) k], twoFs));
+        for (int k = 0; k < nv; ++k)
+            worst = std::max (worst, std::abs (st.w[(size_t) k] - w0[(size_t) k]));
+        return worst;
+    }
+
+    /** The operating point's voltage at a node: for tests. */
+    double operatingVoltage (int n) const noexcept { return n > 0 ? operatingNodes[(size_t) (n - 1)] : 0.0; }
+
+private:
+    static constexpr double minimumOhms = 0.01;
+
+    struct Resistor { int a, b; double ohms; };
+    struct Reactance { int a, b; double value; bool inductor; };
+    struct Source { int node; double volts; };
+    struct IdealOpAmp { int plus, minus, out; };
+
+    struct Part
+    {
+        enum Kind { diodes, opAmp, transistor } kind = diodes;
+        std::vector<int> nodes;
+        DiodeModel diode;
+        TransistorModel bjt;
+        int forward = 1, reverse = 1;
+        double swing = 1.0, centre = 0.0, gain = 1.0;
+        int firstControl = 0, firstInjection = 0;
+        int sourceIndex = 0;   // op-amp: its output equation's row offset among op-amp outputs
+        double nvtF = 1.0, nvtR = 1.0, kneeF = 1.0, kneeR = 1.0;   // diodes: from the counts
+
+        /** Diodes: the series strings' n Vt, and where junction limiting starts (SPICE's vcrit). */
+        void setCounts (int newForward, int newReverse) noexcept
+        {
+            forward = newForward;
+            reverse = newReverse;
+            nvtF = std::max (1, forward) * diode.emission * thermalVoltage;
+            nvtR = std::max (1, reverse) * diode.emission * thermalVoltage;
+            kneeF = nvtF * std::log (nvtF / (1.41421356 * diode.saturationCurrent));
+            kneeR = nvtR * std::log (nvtR / (1.41421356 * diode.saturationCurrent));
+        }
+
+        /** A transistor: both junctions' n Vt and knee. */
+        void setJunctions() noexcept
+        {
+            nvtF = nvtR = bjt.emission * thermalVoltage;
+            kneeF = kneeR = nvtF * std::log (nvtF / (1.41421356 * bjt.saturationCurrent));
+        }
+
+        /** Junction limiting (SPICE's pnjlim): a move of a control from v to next that goes up a
+            junction's exponential past its knee is taken in the log of the current instead, so
+            Newton never lands far up the curve (from where it would come down only about n Vt
+            an iteration). A diode string conducts both ways; a transistor's junctions forward. */
+        double limit (double v, double next) const noexcept
+        {
+            if (kind == opAmp)
+                return next;
+            if (next > v && next > kneeF && (kind == transistor || forward > 0))
+                return v + nvtF * std::log1p ((next - v) / nvtF);
+            if (kind == diodes && next < v && next < -kneeR && reverse > 0)
+                return v - nvtR * std::log1p ((v - next) / nvtR);
+            return next;
+        }
+
+        int numControls() const noexcept { return kind == transistor ? 2 : 1; }
+        int numInjections() const noexcept { return kind == transistor ? 3 : 1; }
+
+        /** Currents (or the op-amp's output voltage) and their derivatives (row-major,
+            injections x controls) at these control voltages. */
+        void evaluate (const double* v, double* f, double* df) const noexcept
+        {
+            switch (kind)
+            {
+                case diodes:
+                {
+                    const double nvt = diode.emission * thermalVoltage;
+                    double i = 0.0, g = 0.0;
+                    if (forward > 0)
+                    {
+                        const double e = std::exp (std::min (v[0] / (forward * nvt), 80.0));
+                        i += diode.saturationCurrent * (e - 1.0);
+                        g += diode.saturationCurrent * e / (forward * nvt);
+                    }
+                    if (reverse > 0)
+                    {
+                        const double e = std::exp (std::min (-v[0] / (reverse * nvt), 80.0));
+                        i -= diode.saturationCurrent * (e - 1.0);
+                        g += diode.saturationCurrent * e / (reverse * nvt);
+                    }
+                    f[0] = i;
+                    df[0] = g + 1e-12;   // a tiny leak keeps the Jacobian regular
+                    break;
+                }
+                case opAmp:
+                {
+                    const double t = std::tanh (gain * v[0] / swing);
+                    f[0] = centre + swing * t;
+                    df[0] = gain * (1.0 - t * t) + 1e-9;
+                    break;
+                }
+                case transistor:
+                {
+                    // Controls: base-emitter and base-collector, both made positive-forward for a PNP
+                    const double vt = bjt.emission * thermalVoltage, is = bjt.saturationCurrent;
+                    const double ef = std::exp (std::min (v[0] / vt, 80.0));
+                    const double er = std::exp (std::min (v[1] / vt, 80.0));
+                    const double iF = is * (ef - 1.0), iR = is * (er - 1.0);
+                    const double gF = is * ef / vt, gR = is * er / vt;
+                    f[0] = iF / bjt.forwardBeta;   // base to emitter
+                    f[1] = iR / bjt.reverseBeta;   // base to collector
+                    f[2] = iF - iR;                // collector to emitter
+                    df[0] = gF / bjt.forwardBeta + 1e-12; df[1] = 0.0;
+                    df[2] = 0.0;                          df[3] = gR / bjt.reverseBeta + 1e-12;
+                    df[4] = gF;                           df[5] = -gR;
+                    break;
+                }
+            }
+        }
+    };
+
+    struct Matrices
+    {
+        std::vector<double> P, Q, K, A, B, C, D, E, F;
+
+        // For step(): [P; A; D] and [Q; B; E] stacked (rows nv + ns + ny) and [C; F] (rows
+        // ns + ny), each stored by column, so each product is a sum of independent column
+        // updates the compiler can vectorize (a row-by-row dot product is one serial chain)
+        std::vector<double> fromStates, fromInputs, fromInjections;
+    };
+
+    /** A group of parts solved together; ordered so each depends only on earlier ones. */
+    struct Group
+    {
+        std::vector<int> parts;
+        std::vector<int> controls;     // control indices, in order
+        std::vector<int> injections;   // its parts' injections, in order
+        std::vector<int> outside;      // other parts' injections its controls depend on
+        std::vector<double> inside;    // K for its controls and its injections (row-major)
+        std::vector<double> across;    // K for its controls and the outside injections
+    };
+
+    /** Sizes a group's K blocks (its parts, controls and outside injections set). */
+    void sizeGroup (Group& g) const
+    {
+        g.injections.clear();
+        for (int a : g.parts)
+            for (int k = 0; k < parts[(size_t) a].numInjections(); ++k)
+                g.injections.push_back (parts[(size_t) a].firstInjection + k);
+        g.inside.assign (g.controls.size() * g.injections.size(), 0.0);
+        g.across.assign (g.controls.size() * g.outside.size(), 0.0);
+    }
+
+    /** Copies a group's K blocks from the matrices. */
+    void refreshGroup (Group& g, const Matrices& m) const noexcept
+    {
+        const size_t count = g.injections.size(), others = g.outside.size();
+        for (size_t row = 0; row < g.controls.size(); ++row)
+        {
+            const double* k = m.K.data() + (size_t) g.controls[row] * (size_t) ni;
+            for (size_t j = 0; j < count; ++j) g.inside[row * count + j] = k[g.injections[j]];
+            for (size_t j = 0; j < others; ++j) g.across[row * others + j] = k[g.outside[j]];
+        }
+    }
+
+    /** Sizes a state's solver workspace for groups of up to size controls. Allocates. */
+    void sizeSolver (State& st, int size) const
+    {
+        const int block = std::max (1, size);
+        st.jacobian.assign ((size_t) (block * block), 0.0);
+        st.residual.assign ((size_t) block, 0.0);
+        st.targets.assign ((size_t) block, 0.0);
+        st.pivot.assign ((size_t) block, 0);
+        st.local.assign ((size_t) std::max (1, ni), 0.0);
+        st.partials.assign ((size_t) std::max (1, (int) parts.size()) * 6, 0.0);
+    }
+
+    //==========================================================================
+    int sourceRow (int sourceIndex) const noexcept { return nodeCount + sourceIndex; }
+    int idealOpAmpRow (int index) const noexcept { return nodeCount + (int) sources.size() + index; }
+    int clippingOpAmpRow (int index) const noexcept { return nodeCount + (int) sources.size() + (int) idealOpAmps.size() + index; }
+
+    template <typename Stamp>
+    void stampSourcesAndOpAmps (Stamp&& stamp) const
+    {
+        // A voltage source: its current enters the node's equation; its row sets the node's voltage
+        for (size_t k = 0; k < sources.size(); ++k)
+        {
+            const int row = sourceRow ((int) k), n = sources[k].node;
+            if (n > 0) { stamp (n - 1, row, 1.0); stamp (row, n - 1, 1.0); }
+        }
+        // An ideal op-amp (nullor): its output current is free, its row holds v+ = v-
+        for (size_t k = 0; k < idealOpAmps.size(); ++k)
+        {
+            const auto& o = idealOpAmps[k];
+            const int row = idealOpAmpRow ((int) k);
+            if (o.out > 0) stamp (o.out - 1, row, 1.0);
+            if (o.plus > 0) stamp (row, o.plus - 1, 1.0);
+            if (o.minus > 0) stamp (row, o.minus - 1, -1.0);
+        }
+        // A clipping op-amp: a voltage source at its output, its value an injection
+        int k = 0;
+        for (const auto& part : parts)
+        {
+            if (part.kind != Part::opAmp)
+                continue;
+            const int row = clippingOpAmpRow (k++), out = part.nodes[2];
+            if (out > 0) { stamp (out - 1, row, 1.0); stamp (row, out - 1, 1.0); }
+        }
+    }
+
+    void layOut()
+    {
+        int opAmpCount = 0;
+        nv = 0;
+        ni = 0;
+        for (auto& part : parts)
+        {
+            part.firstControl = nv;
+            part.firstInjection = ni;
+            nv += part.numControls();
+            ni += part.numInjections();
+            if (part.kind == Part::opAmp)
+                part.sourceIndex = opAmpCount++;
+        }
+        unknowns = nodeCount + (int) sources.size() + (int) idealOpAmps.size() + opAmpCount;
+        ns = (int) reactances.size();
+        nu = (int) sources.size();
+        ny = (int) outputs.size();
+
+        // Where each injection enters, and what each control reads, as sparse stamps
+        injectionStamps.assign ((size_t) ni, {});
+        controlStamps.assign ((size_t) nv, {});
+        acrossStamps.assign ((size_t) ns, {});
+        for (int k = 0; k < ns; ++k)
+        {
+            const auto& x = reactances[(size_t) k];
+            if (x.a > 0) acrossStamps[(size_t) k].push_back ({ x.a - 1, 1.0 });
+            if (x.b > 0) acrossStamps[(size_t) k].push_back ({ x.b - 1, -1.0 });
+        }
+        auto pair = [] (std::vector<std::pair<int, double>>& v, int a, int b, double sign)
+        {
+            if (a > 0) v.push_back ({ a - 1, sign });
+            if (b > 0) v.push_back ({ b - 1, -sign });
+        };
+        for (const auto& part : parts)
+        {
+            const int c = part.firstControl, i = part.firstInjection;
+            switch (part.kind)
+            {
+                case Part::diodes:
+                    // A current from a to b leaves a: on the right-hand side, -1 at a, +1 at b
+                    pair (injectionStamps[(size_t) i], part.nodes[0], part.nodes[1], -1.0);
+                    pair (controlStamps[(size_t) c], part.nodes[0], part.nodes[1], 1.0);
+                    break;
+                case Part::opAmp:
+                    injectionStamps[(size_t) i].push_back ({ clippingOpAmpRow (part.sourceIndex), 1.0 });
+                    pair (controlStamps[(size_t) c], part.nodes[0], part.nodes[1], 1.0);
+                    break;
+                case Part::transistor:
+                {
+                    const int col = part.nodes[0], base = part.nodes[1], em = part.nodes[2];
+                    const double pol = part.bjt.pnp ? -1.0 : 1.0;
+                    pair (controlStamps[(size_t) c], base, em, pol);
+                    pair (controlStamps[(size_t) (c + 1)], base, col, pol);
+                    pair (injectionStamps[(size_t) i], base, em, -pol);
+                    pair (injectionStamps[(size_t) (i + 1)], base, col, -pol);
+                    pair (injectionStamps[(size_t) (i + 2)], col, em, -pol);
+                    break;
+                }
+            }
+        }
+
+        const int n = unknowns;
+        work.lu.assign ((size_t) (n * n), 0.0);
+        work.pivot.assign ((size_t) n, 0);
+        work.column.assign ((size_t) n, 0.0);
+        work.zs.assign ((size_t) (n * ns), 0.0);
+        work.zu.assign ((size_t) (n * nu), 0.0);
+        work.zi.assign ((size_t) (n * ni), 0.0);
+        for (auto* m : { &matrices, &dcMatrices })
+        {
+            m->P.assign ((size_t) (nv * ns), 0.0); m->Q.assign ((size_t) (nv * nu), 0.0); m->K.assign ((size_t) (nv * ni), 0.0);
+            m->A.assign ((size_t) (ns * ns), 0.0); m->B.assign ((size_t) (ns * nu), 0.0); m->C.assign ((size_t) (ns * ni), 0.0);
+            m->D.assign ((size_t) (ny * ns), 0.0); m->E.assign ((size_t) (ny * nu), 0.0); m->F.assign ((size_t) (ny * ni), 0.0);
+            m->fromStates.assign ((size_t) (padded (nv + ns + ny) * ns), 0.0);
+            m->fromInputs.assign ((size_t) (padded (nv + ns + ny) * nu), 0.0);
+            m->fromInjections.assign ((size_t) (padded (ns + ny) * ni), 0.0);
+        }
+        operatingNodes.assign ((size_t) nodeCount, 0.0);
+        operatingControls.assign ((size_t) nv, 0.0);
+        operatingInjections.assign ((size_t) ni, 0.0);
+        operatingReactances.assign ((size_t) ns, 0.0);
+        operatingHistory.assign ((size_t) ns, 0.0);
+
+        layOutGroups();
+    }
+
+    /** The companion conductance: 2C/T for a capacitor, T/(2L) for an inductor (twoFs = 2/T). */
+    double companion (const Reactance& x, double twoFs) const noexcept
+    {
+        return x.inductor ? 1.0 / (twoFs * x.value) : twoFs * x.value;
+    }
+
+    /** Builds the reduced matrices for companion models at twoFs = 2/T. */
+    void build (double twoFs, Matrices& m) noexcept
+    {
+        const int n = unknowns;
+        auto& a = work.lu;
+        std::fill (a.begin(), a.end(), 0.0);
+        auto stampG = [&] (int x, int y, double g)
+        {
+            if (x > 0) a[(size_t) ((x - 1) * n + x - 1)] += g;
+            if (y > 0) a[(size_t) ((y - 1) * n + y - 1)] += g;
+            if (x > 0 && y > 0) { a[(size_t) ((x - 1) * n + y - 1)] -= g; a[(size_t) ((y - 1) * n + x - 1)] -= g; }
+        };
+        for (const auto& r : resistors)
+            stampG (r.a, r.b, 1.0 / std::max (r.ohms, minimumOhms));
+        for (const auto& x : reactances)
+            stampG (x.a, x.b, companion (x, twoFs));
+        stampSourcesAndOpAmps ([&] (int r, int c, double v) { a[(size_t) (r * n + c)] += v; });
+
+        // A tiny conductance from every node to ground keeps floating nodes regular
+        for (int k = 0; k < nodeCount; ++k)
+            a[(size_t) (k * n + k)] += 1e-12;
+
+        Dense::decompose (a, work.pivot, n);
+
+        // Solve for each history, source and injection column
+        auto solveColumn = [&] (auto fill, std::vector<double>& dest, int cols, int col)
+        {
+            std::fill (work.column.begin(), work.column.end(), 0.0);
+            fill (work.column);
+            Dense::solve (a, work.pivot, n, work.column.data());
+            for (int r = 0; r < n; ++r)
+                dest[(size_t) (r * cols + col)] = work.column[(size_t) r];
+        };
+        for (int k = 0; k < ns; ++k)
+        {
+            const auto& x = reactances[(size_t) k];
+            // A capacitor's history current enters a (+), leaves b; an inductor's the other way
+            const double sign = x.inductor ? -1.0 : 1.0;
+            solveColumn ([&] (std::vector<double>& col)
+            {
+                if (x.a > 0) col[(size_t) (x.a - 1)] += sign;
+                if (x.b > 0) col[(size_t) (x.b - 1)] -= sign;
+            }, work.zs, ns, k);
+        }
+        for (int k = 0; k < nu; ++k)
+            solveColumn ([&] (std::vector<double>& col) { col[(size_t) sourceRow (k)] = 1.0; }, work.zu, nu, k);
+        for (int k = 0; k < ni; ++k)
+            solveColumn ([&] (std::vector<double>& col)
+            {
+                for (const auto& [r, v] : injectionStamps[(size_t) k])
+                    col[(size_t) r] += v;
+            }, work.zi, ni, k);
+
+        // Controls: rows of Cn applied to the solutions
+        auto reduce = [&] (const std::vector<std::pair<int, double>>& rowStamp, const std::vector<double>& z, int cols, double* dest)
+        {
+            for (int c = 0; c < cols; ++c)
+            {
+                double sum = 0.0;
+                for (const auto& [r, v] : rowStamp)
+                    sum += v * z[(size_t) (r * cols + c)];
+                dest[c] = sum;
+            }
+        };
+        for (int r = 0; r < nv; ++r)
+        {
+            reduce (controlStamps[(size_t) r], work.zs, ns, m.P.data() + (r * ns));
+            reduce (controlStamps[(size_t) r], work.zu, nu, m.Q.data() + (r * nu));
+            reduce (controlStamps[(size_t) r], work.zi, ni, m.K.data() + (r * ni));
+        }
+
+        // History: s' = 2 g v_x + sign s, with v_x the reactance's voltage (a - b); sign -1 for a
+        // capacitor (h' = 2 g v - h), +1 for an inductor (h' = 2 g v + h)
+        for (int k = 0; k < ns; ++k)
+        {
+            const auto& x = reactances[(size_t) k];
+            const double g2 = 2.0 * companion (x, twoFs);
+            const auto& across = acrossStamps[(size_t) k];
+            auto row = [&] (const std::vector<double>& z, int cols, double* dest)
+            {
+                for (int c = 0; c < cols; ++c)
+                {
+                    double sum = 0.0;
+                    for (const auto& [r, v] : across)
+                        sum += v * z[(size_t) (r * cols + c)];
+                    dest[c] = g2 * sum;
+                }
+            };
+            row (work.zs, ns, m.A.data() + (k * ns));
+            m.A[(size_t) (k * ns + k)] += x.inductor ? 1.0 : -1.0;
+            row (work.zu, nu, m.B.data() + (k * nu));
+            row (work.zi, ni, m.C.data() + (k * ni));
+        }
+
+        for (int k = 0; k < ny; ++k)
+        {
+            const int nodeIndex = outputs[(size_t) k] - 1;
+            for (int c = 0; c < ns; ++c) m.D[(size_t) (k * ns + c)] = nodeIndex >= 0 ? work.zs[(size_t) (nodeIndex * ns + c)] : 0.0;
+            for (int c = 0; c < nu; ++c) m.E[(size_t) (k * nu + c)] = nodeIndex >= 0 ? work.zu[(size_t) (nodeIndex * nu + c)] : 0.0;
+            for (int c = 0; c < ni; ++c) m.F[(size_t) (k * ni + c)] = nodeIndex >= 0 ? work.zi[(size_t) (nodeIndex * ni + c)] : 0.0;
+        }
+
+        const int rows = padded (nv + ns + ny), later = padded (ns + ny);
+        auto stack = [] (std::vector<double>& dest, int stackedRows, int cols, int firstRow, const std::vector<double>& src, int srcRows)
+        {
+            for (int r = 0; r < srcRows; ++r)
+                for (int c = 0; c < cols; ++c)
+                    dest[(size_t) (c * stackedRows + firstRow + r)] = src[(size_t) (r * cols + c)];
+        };
+        stack (m.fromStates, rows, ns, 0, m.P, nv);
+        stack (m.fromStates, rows, ns, nv, m.A, ns);
+        stack (m.fromStates, rows, ns, nv + ns, m.D, ny);
+        stack (m.fromInputs, rows, nu, 0, m.Q, nv);
+        stack (m.fromInputs, rows, nu, nv, m.B, ns);
+        stack (m.fromInputs, rows, nu, nv + ns, m.E, ny);
+        stack (m.fromInjections, later, ni, 0, m.C, ns);
+        stack (m.fromInjections, later, ni, ns, m.F, ny);
+
+        if (&m == &matrices)
+            for (auto& g : groups)
+                refreshGroup (g, m);
+    }
+
+    /** Rows rounded up to a multiple of 4, for addProduct. */
+    static int padded (int rows) noexcept { return (rows + 3) & ~3; }
+
+    /** y += M x, M stored by column (rows, a multiple of 4, x cols): four rows at a time, which
+        compiles to vector instructions with no scalar remainder. */
+    static void addProduct (const double* __restrict m, int rows, int cols, const double* __restrict x, double* __restrict y) noexcept
+    {
+        for (int c = 0; c < cols; ++c)
+        {
+            const double xc = x[c];
+            const double* __restrict column = m + (size_t) c * (size_t) rows;
+            for (int r = 0; r < rows; r += 4)
+            {
+                y[r] += column[r] * xc;
+                y[r + 1] += column[r + 1] * xc;
+                y[r + 2] += column[r + 2] * xc;
+                y[r + 3] += column[r + 3] * xc;
+            }
+        }
+    }
+
+    /** Groups parts that depend on each other's injections (strongly connected), in an order
+        where each group depends only on earlier ones. Uses the structure (not the values) of K,
+        from a build with every resistance at its laid-out value. */
+    void layOutGroups()
+    {
+        const int count = (int) parts.size();
+        groups.clear();
+        largestGroup = 0;
+        if (count == 0)
+            return;
+
+        build (2.0 * sampleRate, matrices);
+        std::vector<std::vector<bool>> dependsOn ((size_t) count, std::vector<bool> ((size_t) count, false));
+        double scale = 1e-30;
+        for (double v : matrices.K) scale = std::max (scale, std::abs (v));
+        for (int a = 0; a < count; ++a)
+            for (int b = 0; b < count; ++b)
+            {
+                if (a == b) continue;
+                const auto& pa = parts[(size_t) a];
+                const auto& pb = parts[(size_t) b];
+                for (int c = 0; c < pa.numControls(); ++c)
+                    for (int i = 0; i < pb.numInjections(); ++i)
+                    {
+                        const double k = matrices.K[(size_t) ((pa.firstControl + c) * ni + pb.firstInjection + i)];
+                        if (std::abs (k) > 1e-12 * scale)
+                            dependsOn[(size_t) a][(size_t) b] = true;
+                    }
+            }
+
+        // Transitive closure, then strongly connected components in dependency order
+        auto reach = dependsOn;
+        for (int k = 0; k < count; ++k)
+            for (int a = 0; a < count; ++a)
+                if (reach[(size_t) a][(size_t) k])
+                    for (int b = 0; b < count; ++b)
+                        if (reach[(size_t) k][(size_t) b])
+                            reach[(size_t) a][(size_t) b] = true;
+        std::vector<int> component ((size_t) count, -1);
+        std::vector<std::vector<int>> members;
+        for (int a = 0; a < count; ++a)
+        {
+            if (component[(size_t) a] >= 0) continue;
+            std::vector<int> group { a };
+            component[(size_t) a] = (int) members.size();
+            for (int b = a + 1; b < count; ++b)
+                if (component[(size_t) b] < 0 && reach[(size_t) a][(size_t) b] && reach[(size_t) b][(size_t) a])
+                {
+                    group.push_back (b);
+                    component[(size_t) b] = (int) members.size();
+                }
+            members.push_back (group);
+        }
+        // Order: a group goes after every group it depends on
+        std::vector<bool> placed (members.size(), false);
+        for (size_t done = 0; done < members.size();)
+        {
+            for (size_t g = 0; g < members.size(); ++g)
+            {
+                if (placed[g]) continue;
+                bool ready = true;
+                for (int a : members[g])
+                    for (int b = 0; b < count; ++b)
+                        if (dependsOn[(size_t) a][(size_t) b] && component[(size_t) b] != (int) g && ! placed[(size_t) component[(size_t) b]])
+                            ready = false;
+                if (! ready) continue;
+                Group group;
+                group.parts = members[g];
+                for (int a : group.parts)
+                    for (int c = 0; c < parts[(size_t) a].numControls(); ++c)
+                        group.controls.push_back (parts[(size_t) a].firstControl + c);
+                for (int b = 0; b < count; ++b)
+                {
+                    if (component[(size_t) b] == (int) g) continue;
+                    bool needed = false;
+                    for (int a : group.parts)
+                        needed = needed || dependsOn[(size_t) a][(size_t) b];
+                    if (needed)
+                        for (int k = 0; k < parts[(size_t) b].numInjections(); ++k)
+                            group.outside.push_back (parts[(size_t) b].firstInjection + k);
+                }
+                sizeGroup (group);
+                refreshGroup (group, matrices);
+                largestGroup = std::max (largestGroup, (int) group.controls.size());
+                groups.push_back (group);
+                placed[g] = true;
+                ++done;
+            }
+        }
+    }
+
+    /** Solves one group's controls: v = p + K f(v), with p the linear part plus earlier groups. */
+    void solveGroup (State& st, const Group& g, const double* p) const noexcept
+    {
+        const int size = (int) g.controls.size(), others = (int) g.outside.size();
+
+        // Newton starts from the controls extrapolated from the last two samples (oversampled,
+        // they move smoothly, and one step usually lands), limited as a Newton step would be
+        for (int a : g.parts)
+        {
+            const auto& part = parts[(size_t) a];
+            for (int c = part.firstControl; c < part.firstControl + part.numControls(); ++c)
+            {
+                const double w = st.w[(size_t) c];
+                st.w[(size_t) c] = part.limit (w, 2.0 * w - st.previous[(size_t) c]);
+                st.previous[(size_t) c] = w;
+            }
+        }
+
+        // The linear part, with the other parts' injections as they now stand
+        double* target = st.targets.data();
+        for (int k = 0; k < size; ++k)
+        {
+            double sum = p[g.controls[(size_t) k]];
+            const double* across = g.across.data() + k * others;
+            for (int j = 0; j < others; ++j)
+                sum += across[j] * st.injections[(size_t) g.outside[(size_t) j]];
+            target[k] = sum;
+        }
+
+        if (size == 1)
+            solveOne (st, g, target[0]);
+        else
+            solveMany (st, g, target);
+    }
+
+    /** One control: r(v) = v - t - k f(v), increasing for a passive or negative-feedback loop,
+        bracketed by 0 and t (f(0) = 0 and f keeps v's sign). Newton, bisecting if it leaves. */
+    void solveOne (State& st, const Group& g, double t) const noexcept
+    {
+        const auto& part = parts[(size_t) g.parts[0]];
+        const int c = part.firstControl, i = part.firstInjection;
+        const double k = std::min (g.inside[0], 0.0);
+        if (part.kind == Part::opAmp)
+        {
+            solveOpAmp (st, part, t, k);
+            return;
+        }
+        double lo = std::min (0.0, t), hi = std::max (0.0, t);
+        double v = std::clamp (st.w[(size_t) c], lo, hi);
+        double f = 0.0, df = 0.0;
+        bool fresh = false;   // f is the current at v
+        for (int iteration = 0; iteration < 60; ++iteration)
+        {
+            part.evaluate (&v, &f, &df);
+            const double r = v - t - k * f;
+            const double slope = 1.0 - k * df;
+            const double step = -r / slope;
+            // A step this small leaves an error of about step^2 / nVt: take it, and the current
+            // from the tangent, without evaluating again
+            if (std::abs (step) < junctionStep)
+            {
+                v += step;
+                f += df * step;
+                fresh = true;
+                break;
+            }
+            if (r > 0.0) hi = v; else lo = v;
+            double next = v + step;
+            next = part.limit (v, next);
+            if (! (next > lo && next < hi))
+                next = 0.5 * (lo + hi);
+            v = next;
+        }
+        if (! fresh)
+            part.evaluate (&v, &f, &df);
+        st.w[(size_t) c] = v;
+        st.injections[(size_t) i] = f;
+    }
+
+    /** An op-amp alone: solved for its output y = centre + swing tanh (gain (t + k y) / swing),
+        bounded by its swing, increasing in y for negative feedback (k <= 0). In its linear region
+        the residual is nearly linear and Newton lands in a step; clipped, the slope is about 1. */
+    void solveOpAmp (State& st, const Part& part, double t, double k) const noexcept
+    {
+        const int c = part.firstControl, i = part.firstInjection;
+        double lo = part.centre - part.swing, hi = part.centre + part.swing;
+        const double a = part.gain / part.swing;
+        // Start from the linear solution (tanh taken as linear), just inside the rails: the
+        // gain is so high that the answer is within microvolts of that, or of a rail
+        double y = (part.centre + part.gain * t) / (1.0 - part.gain * k);
+        y = std::clamp (y, lo + 1e-12 * part.swing, hi - 1e-12 * part.swing);
+        for (int iteration = 0; iteration < 40; ++iteration)
+        {
+            const double th = std::tanh (a * (t + k * y));
+            const double r = y - part.centre - part.swing * th;
+            const double slope = 1.0 - part.swing * a * k * (1.0 - th * th);
+            const double step = -r / slope;
+            if (std::abs (step) < 1e-7 * part.swing)   // what is left is about step^2: take it and stop
+            {
+                y += step;
+                break;
+            }
+            if (r > 0.0) hi = y; else lo = y;
+            double next = y + step;
+            if (! (next > lo && next < hi))
+                next = 0.5 * (lo + hi);
+            y = next;
+        }
+        st.injections[(size_t) i] = y;
+        st.w[(size_t) c] = t + k * y;
+    }
+
+    /** Several controls: Newton with each junction's step limited. A junction's unknowns are its
+        control voltages; an op-amp's is its output (its injection), bounded by its swing. */
+    void solveMany (State& st, const Group& g, const double* target) const noexcept
+    {
+        const int size = (int) g.controls.size(), count = (int) g.injections.size();
+        const double* inside = g.inside.data();
+        double* jac = st.jacobian.data();
+        double* res = st.residual.data();
+        double* f = st.local.data();          // the group's injections, in its order
+        double* partials = st.partials.data(); // [part in group][injection][unknown]: d injection / d unknown
+
+        auto evaluate = [&]
+        {
+            double df[6];
+            int io = 0, gp = 0;
+            for (int a : g.parts)
+            {
+                const auto& part = parts[(size_t) a];
+                if (part.kind == Part::opAmp)
+                {
+                    f[io] = st.injections[(size_t) part.firstInjection];   // its injection is its unknown
+                    partials[gp * 6] = 1.0;
+                }
+                else
+                {
+                    part.evaluate (&st.w[(size_t) part.firstControl], f + io, df);
+                    for (int k = 0; k < part.numInjections(); ++k)
+                        for (int c = 0; c < part.numControls(); ++c)
+                            partials[(gp * 3 + k) * 2 + c] = df[k * part.numControls() + c];
+                }
+                io += part.numInjections();
+                ++gp;
+            }
+        };
+
+        auto linearPart = [&] (int row)
+        {
+            double sum = target[row];
+            const double* k = inside + row * count;
+            for (int j = 0; j < count; ++j)
+                sum += k[j] * f[j];
+            return sum;
+        };
+
+        // Each op-amp starts from its linear solution with the other parts' currents as they
+        // stand: clipped, Newton would swing it rail to rail, the feedback unseen
+        evaluate();
+        {
+            int row = 0, io = 0;
+            for (int a : g.parts)
+            {
+                const auto& owner = parts[(size_t) a];
+                if (owner.kind == Part::opAmp)
+                {
+                    const double k = std::min (inside[row * count + io], 0.0);
+                    const double t = linearPart (row) - inside[row * count + io] * f[io];
+                    const double edge = (1.0 - 1e-6) * owner.swing;
+                    st.injections[(size_t) owner.firstInjection] = std::clamp ((owner.centre + owner.gain * t) / (1.0 - owner.gain * k),
+                                                                               owner.centre - edge, owner.centre + edge);
+                }
+                row += owner.numControls();
+                io += owner.numInjections();
+            }
+        }
+
+        double previousWorst = 1e300;
+        bool fresh = false;   // f holds the junctions' currents at the answer
+        bool withOpAmp = false;
+        for (int a : g.parts)
+            withOpAmp = withOpAmp || parts[(size_t) a].kind == Part::opAmp;
+        const double stepTolerance = withOpAmp ? closeJunctionStep : junctionStep;
+        for (int iteration = 0; iteration < 100; ++iteration)
+        {
+            evaluate();
+            double worst = 0.0;
+            int row = 0;
+            for (int a : g.parts)
+            {
+                const auto& owner = parts[(size_t) a];
+                for (int oc = 0; oc < owner.numControls(); ++oc, ++row)
+                {
+                    const double sum = linearPart (row);
+
+                    // The row: a junction's w - (t + K f); an op-amp's vd - atanh (u) / a, with
+                    // vd = t + K f and u = (y - centre) / swing: y = centre + swing tanh (a vd)
+                    // turned round, so the residual is in input volts. Linear, it reads vd and
+                    // sees the feedback; near a rail, y hardly moves (where y - tanh would swing
+                    // from rail to rail, the feedback unseen)
+                    double diagonal = 1.0, sign = -1.0;
+                    if (owner.kind == Part::opAmp)
+                    {
+                        st.w[(size_t) owner.firstControl] = sum;
+                        const double u = (st.injections[(size_t) owner.firstInjection] - owner.centre) / owner.swing;
+                        const double slope = owner.gain * (1.0 - u * u);   // dy / dvd
+                        res[row] = sum - std::atanh (u) * owner.swing / owner.gain;
+                        diagonal = -1.0 / slope;
+                        sign = 1.0;
+                        worst = std::max (worst, 1e-3 * std::abs (res[row]) * slope);   // as an error in y
+                    }
+                    else
+                    {
+                        res[row] = st.w[(size_t) (owner.firstControl + oc)] - sum;
+                        worst = std::max (worst, std::abs (res[row]));
+                    }
+
+                    // d K f / d unknown: each part's injections depend only on its own unknowns
+                    const double* k = inside + row * count;
+                    int col = 0, io = 0, gp = 0;
+                    for (int b : g.parts)
+                    {
+                        const auto& part = parts[(size_t) b];
+                        const int partUnknowns = part.kind == Part::opAmp ? 1 : part.numControls();
+                        for (int c = 0; c < partUnknowns; ++c, ++col)
+                        {
+                            double d = 0.0;
+                            for (int j = 0; j < part.numInjections(); ++j)
+                                d += k[io + j] * partials[(gp * 3 + j) * 2 + c];
+                            jac[row * size + col] = (row == col ? diagonal : 0.0) + sign * d;
+                        }
+                        io += part.numInjections();
+                        ++gp;
+                    }
+                }
+            }
+
+            // Converged; or stalled at a tiny residual (rounding, or an op-amp pinned at its rail)
+            if (worst < 1e-11 || (worst < 1e-8 && worst > 0.5 * previousWorst))
+            {
+                fresh = true;
+                break;
+            }
+            previousWorst = worst;
+
+            if (! Dense::decompose (st.jacobian, st.pivot, size))
+                break;
+            Dense::solve (st.jacobian, st.pivot, size, res);
+
+            // Steps this small leave an error of about their square: take them, the junctions'
+            // currents from the tangent, and stop without evaluating again
+            bool small = true;
+            {
+                int idx = 0;
+                for (int a : g.parts)
+                {
+                    const auto& part = parts[(size_t) a];
+                    if (part.kind == Part::opAmp)
+                        small = small && std::abs (res[idx++]) < 1e-7 * part.swing;
+                    else
+                        for (int c = 0; c < part.numControls(); ++c)
+                            small = small && std::abs (res[idx++]) < stepTolerance;
+                }
+            }
+            if (small)
+            {
+                int idx = 0, io = 0, gp = 0;
+                for (int a : g.parts)
+                {
+                    const auto& part = parts[(size_t) a];
+                    if (part.kind == Part::opAmp)
+                        st.injections[(size_t) part.firstInjection] -= res[idx++];
+                    else
+                    {
+                        for (int j = 0; j < part.numInjections(); ++j)
+                            for (int c = 0; c < part.numControls(); ++c)
+                                f[io + j] -= partials[(gp * 3 + j) * 2 + c] * res[idx + c];
+                        for (int c = 0; c < part.numControls(); ++c)
+                            st.w[(size_t) (part.firstControl + c)] -= res[idx + c];
+                        idx += part.numControls();
+                    }
+                    io += part.numInjections();
+                    ++gp;
+                }
+                fresh = true;
+                break;
+            }
+
+            int idx = 0;
+            for (int a : g.parts)
+            {
+                const auto& part = parts[(size_t) a];
+                if (part.kind == Part::opAmp)
+                {
+                    // Toward a rail, past half the way there, the step is taken in the log of the
+                    // distance to it, where the residual is about linear (as pnjlim for a junction)
+                    double& y = st.injections[(size_t) part.firstInjection];
+                    const double step = -res[idx++], lo = part.centre - part.swing, hi = part.centre + part.swing;
+                    const double closest = 1e-14 * part.swing;
+                    if (step > 0.0 && step > 0.5 * (hi - y))
+                        y = hi - std::max ((hi - y) * std::exp (-step / (hi - y)), closest);
+                    else if (step < 0.0 && -step > 0.5 * (y - lo))
+                        y = lo + std::max ((y - lo) * std::exp (step / (y - lo)), closest);
+                    else
+                        y += step;
+                    continue;
+                }
+                // A junction's step: limited up its exponential, and at most 0.5 V
+                for (int c = 0; c < part.numControls(); ++c, ++idx)
+                {
+                    double& w = st.w[(size_t) (part.firstControl + c)];
+                    w = part.limit (w, w - std::clamp (res[idx], -0.5, 0.5));
+                }
+            }
+        }
+
+        // The junctions' currents at the answer
+        if (! fresh)
+            evaluate();
+        int io = 0;
+        for (int a : g.parts)
+        {
+            const auto& part = parts[(size_t) a];
+            if (part.kind != Part::opAmp)
+                for (int k = 0; k < part.numInjections(); ++k)
+                    st.injections[(size_t) (part.firstInjection + k)] = f[io + k];
+            io += part.numInjections();
+        }
+    }
+
+    //==========================================================================
+    /** The DC operating point: capacitors open, inductors shorted (a large T), the supplies ramped
+        from zero so the transistors' Newton finds the right solution. */
+    void findOperatingPoint()
+    {
+        build (1e-9, dcMatrices);   // twoFs tiny: capacitors open, inductors short
+        State st;
+        st.s.assign ((size_t) ns, 0.0);
+        st.w.assign ((size_t) nv, 0.0);
+        st.injections.assign ((size_t) ni, 0.0);
+        st.u.assign ((size_t) nu, 0.0);
+        st.scratch.assign ((size_t) std::max ({ nv, ns, ny, 1 }), 0.0);
+        sizeSolver (st, nv);
+
+        // One group of everything: the DC circuit couples parts the AC one isolates
+        Group all;
+        for (int a = 0; a < (int) parts.size(); ++a)
+        {
+            all.parts.push_back (a);
+            for (int c = 0; c < parts[(size_t) a].numControls(); ++c)
+                all.controls.push_back (parts[(size_t) a].firstControl + c);
+        }
+        sizeGroup (all);
+        refreshGroup (all, dcMatrices);
+
+        std::swap (matrices, dcMatrices);
+        const int steps = 20;
+        std::vector<double> centres;
+        for (const auto& part : parts)
+            centres.push_back (part.centre);
+        for (int step = 1; step <= steps && ! parts.empty(); ++step)
+        {
+            // The op-amps' output centres (their bias) ramp with the supplies
+            for (size_t a = 0; a < parts.size(); ++a)
+                parts[a].centre = centres[a] * step / steps;
+            for (int k = 0; k < nu; ++k)
+                st.u[(size_t) k] = (hasInput && k == 0) ? 0.0 : sources[(size_t) k].volts * step / steps;
+            std::vector<double> target ((size_t) nv);
+            for (int r = 0; r < nv; ++r)
+            {
+                double sum = 0.0;
+                for (int c = 0; c < nu; ++c) sum += matrices.Q[(size_t) (r * nu + c)] * st.u[(size_t) c];
+                target[(size_t) r] = sum;
+            }
+            if (all.controls.size() == 1)
+                solveOne (st, all, target[0]);
+            else
+                solveMany (st, all, target.data());
+        }
+        std::swap (matrices, dcMatrices);
+
+        operatingControls = st.w;
+        operatingInjections = st.injections;
+
+        // Node voltages and reactance voltages at the operating point, from the DC solve
+        const int n = unknowns;
+        std::vector<double> z ((size_t) n, 0.0);
+        {
+            auto a = work.lu;
+            std::fill (a.begin(), a.end(), 0.0);
+            auto stampG = [&] (int x, int y, double g)
+            {
+                if (x > 0) a[(size_t) ((x - 1) * n + x - 1)] += g;
+                if (y > 0) a[(size_t) ((y - 1) * n + y - 1)] += g;
+                if (x > 0 && y > 0) { a[(size_t) ((x - 1) * n + y - 1)] -= g; a[(size_t) ((y - 1) * n + x - 1)] -= g; }
+            };
+            for (const auto& r : resistors)
+                stampG (r.a, r.b, 1.0 / std::max (r.ohms, minimumOhms));
+            for (const auto& x : reactances)
+                stampG (x.a, x.b, companion (x, 1e-9));
+            stampSourcesAndOpAmps ([&] (int r, int c, double v) { a[(size_t) (r * n + c)] += v; });
+            for (int k = 0; k < nodeCount; ++k)
+                a[(size_t) (k * n + k)] += 1e-12;
+            std::vector<int> pivot ((size_t) n);
+            Dense::decompose (a, pivot, n);
+            for (int k = 0; k < nu; ++k)
+                z[(size_t) sourceRow (k)] += st.u[(size_t) k];
+            for (int k = 0; k < ni; ++k)
+                for (const auto& [r, v] : injectionStamps[(size_t) k])
+                    z[(size_t) r] += v * st.injections[(size_t) k];
+            Dense::solve (a, pivot, n, z.data());
+        }
+        for (int k = 0; k < nodeCount; ++k)
+            operatingNodes[(size_t) k] = z[(size_t) k];
+        for (int k = 0; k < ns; ++k)
+        {
+            const auto& x = reactances[(size_t) k];
+            const double va = x.a > 0 ? z[(size_t) (x.a - 1)] : 0.0, vb = x.b > 0 ? z[(size_t) (x.b - 1)] : 0.0;
+            // A capacitor holds its voltage; an inductor carries its current (g v with g tiny's inverse)
+            operatingReactances[(size_t) k] = x.inductor ? companion (x, 1e-9) * (va - vb) : (va - vb);
+        }
+        rebuildOperatingHistory();
+    }
+
+    /** At the operating point no capacitor current flows: h = g v. An inductor's history is its
+        current. Depends on the rate and the matrices, so redone after each rebuild. */
+    void rebuildOperatingHistory() noexcept
+    {
+        if (operatingHistory.size() != (size_t) ns)
+            return;
+        const double twoFs = 2.0 * sampleRate;
+        for (int k = 0; k < ns; ++k)
+        {
+            const auto& x = reactances[(size_t) k];
+            operatingHistory[(size_t) k] = x.inductor ? operatingReactances[(size_t) k]
+                                                      : companion (x, twoFs) * operatingReactances[(size_t) k];
+        }
+    }
+
+    //==========================================================================
+    std::vector<Resistor> resistors;
+    std::vector<Reactance> reactances;
+    std::vector<Source> sources;
+    std::vector<IdealOpAmp> idealOpAmps;
+    std::vector<Part> parts;
+    std::vector<int> outputs;
+    int nodeCount = 0;
+    bool hasInput = false;
+
+    double sampleRate = 48000.0;
+    bool stale = true;
+    int unknowns = 0, ns = 0, nu = 0, ni = 0, nv = 0, ny = 0, largestGroup = 0;
+    std::vector<std::vector<std::pair<int, double>>> injectionStamps, controlStamps, acrossStamps;
+    std::vector<Group> groups;
+    Matrices matrices, dcMatrices;
+    std::vector<double> operatingNodes, operatingControls, operatingInjections, operatingReactances, operatingHistory;
+
+    struct Work
+    {
+        std::vector<double> lu, column, zs, zu, zi;
+        std::vector<int> pivot;
+    } work;
+};
+} // namespace SaturationCircuit

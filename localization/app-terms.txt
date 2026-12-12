@@ -134,6 +134,7 @@ Older Layers
 Repeat Track
 Score Viewer
 Undo Tidy Up
+Oversampling
 Temperament
 Sensitivity
 About Curve
@@ -153,6 +154,8 @@ Stop at End
 Transformer
 Normalizing
 Repeat Rate
+Clean Blend
+Transparent
 Start Over
 Compressor
 Curve Help
@@ -170,6 +173,7 @@ High Decay
 Saturation
 Asymmetric
 Distortion
+Compressed
 Listen To
 Chromatic
 Audio I/O
@@ -217,6 +221,7 @@ Optical
 Release
 Trigger
 Cut Off
+Contour
 Volume
 Chorus
 Disable
@@ -231,6 +236,9 @@ Reverb
 Freeze
 Phaser
 LFO to
+Normal
+Treble
+Rodent
 Color
 Attack
 Supply
@@ -251,6 +259,8 @@ Pedal
 Sweep
 Level
 Range
+Turbo
+Shred
 Done
 Rate
 Sync
@@ -264,9 +274,22 @@ Tube
 Bias
 Gate
 Tone
+Bass
+Clip
+Fuzz
+High
+Mode
+Face
 VCA
 OTA
 Pan
 
 Wah
 LFO
+Low
+Guv
+TS
+SD
+OD
+DS
+FY
