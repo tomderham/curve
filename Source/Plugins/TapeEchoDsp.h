@@ -36,10 +36,14 @@
       gain, a gentle curve, then its swing). Its output (J) feeds the dry leg and the record path.
     - Record path: J and the Intensity feedback meet at a passive node, then the record preamp
       (clipping at its swing), the record amp's pre-emphasis (a zero at 2.34 kHz) and its swing,
-      then the tape's hysteresis (Saturation's Jiles-Atherton model), 8x oversampled.
+      then the tape's hysteresis (Saturation's Jiles-Atherton model, set close to its
+      anhysteretic curve, as the bias makes it: quiet sounds record clean) and a little
+      square-law second harmonic, 8x oversampled.
     - Tape: a running tape position; each playback head reads what was recorded a fixed distance
       upstream, so the delay is distance over speed and a speed change glides the pitch, from one
-      rule. The heads the Mode selects are wired in parallel: their mean is played back.
+      rule. The heads the Mode selects are wired in parallel: their mean is played back. It plays
+      back inverted (the heads' windings), so the first echo is in phase with the dry and the
+      loop inverts on every pass.
     - Playback: the tape's losses at the playback speed (fitted to a measured first echo at five
       speeds) and Tape Wear's dulling, as minimum-phase FIRs from a bank, then the playback amp's
       low end. Darkening sets how much of the losses is in the loop (all of it, as the circuit
@@ -849,17 +853,21 @@ private:
 //==============================================================================
 /** The tape's hysteresis, as set for this machine: the record current and the tape's settings
     give the measured curve at 1 kHz, at the echo's output (where the tape's losses have taken
-    some of the third harmonic): 1% distortion at the nominal level, 3% 6 dB over it, 1 dB of
-    compression about 12 dB over it. */
+    some of the third harmonic): 1% distortion at the nominal level, 3% 6 dB over it, and about
+    1 dB of compression 6 dB over it. */
 struct TapeSetting
 {
-    static constexpr double saturation = 0.5, bias = 0.5;
+    /** Bias near the top: the hysteresis is almost all reversible, so its distortion falls
+        steeply with level (the third harmonic about 2 dB per dB) and a fading tail cleans up,
+        rather than keeping a floor of grit as an open loop does. */
+    static constexpr double saturation = 0.5, bias = 1.0;
     static constexpr double fieldPerVolt = 0.188;   // the record amp's volts to the field
 
-    /** A little steady field from the record head (a slightly magnetized head, or a bias that
-        isn't quite symmetric): even harmonics as the tape saturates, the second about 14 dB
-        under the third, as measured. The DC it records is blocked. */
-    static constexpr double headField = 0.03;
+    /** The second harmonic, as measured: a square law on the record field, added to what the
+        tape keeps (so the tape's saturation doesn't fold it into fourth harmonics). From -36 to
+        -24 dBFS at full Input it tracks the measured one within about 3 dB; above that it falls
+        a few dB short. The DC it records is blocked. */
+    static constexpr double secondHarmonic = -0.03;
 
     static HysteresisParameters parameters() noexcept
     {
@@ -877,12 +885,12 @@ struct TapeSetting
             Hysteresis h;
             constexpr double rate = SaturationDsp::referenceRate;
             const int perCycle = (int) std::lround (rate / 1000.0);
-            // The fundamental's gain (the head's field records DC as well)
+            // The fundamental's gain
             double in = 0.0, out = 0.0;
             for (int i = 0; i < 6 * perCycle; ++i)
             {
                 const double x = 0.01 * std::sin (2.0 * pi * i / perCycle);
-                const double y = h.process (fieldPerVolt * x + headField, 1.0 / rate, p);
+                const double y = h.process (fieldPerVolt * x, 1.0 / rate, p);
                 if (i >= 4 * perCycle) { in += x * x; out += y * x; }
             }
             return in / (out != 0.0 ? out : 1e-30);
@@ -1260,13 +1268,14 @@ public:
                     const double e = emphasize (ch, q3);
                     const double q4 = recordAmpGain * e;
                     const double drive = q4 >= 0.0 ? softLimit (q4, 7.0, 0.85) : softLimit (q4, 8.0, 0.85);
-                    const double field = std::clamp (fieldPerVolt * drive + TapeSetting::headField, -fieldLimit, fieldLimit);
-                    v = tapeScale * ch.hysteresis.process (field, period, hysteresisParameters);
+                    const double field = std::clamp (fieldPerVolt * drive, -fieldLimit, fieldLimit);
+                    v = tapeScale * (ch.hysteresis.process (field, period, hysteresisParameters)
+                                     + TapeSetting::secondHarmonic * field * field);
                 }
                 // The hysteresis holds its remanence when the signal stops; the bias doesn't let
                 // the tape keep it, so no DC is recorded
                 const double recorded = ch.dc.process (ch.os.down (fast));
-                ch.tape[written & mask] = recorded;
+                ch.tape[written & mask] = -recorded;   // the heads' windings: played back inverted
 
                 // Echo: the losses Darkening keeps out of the loop, the Echo pot and its treble
                 // cut, the tone stage

@@ -136,8 +136,8 @@ double echoPeakMs (int mode, double repeatRate, double rate = 48000.0, double sy
     return 1000.0 * (double) (peak - 100) / rate;
 }
 
-/** The third harmonic's level re the fundamental at 1 kHz through the echo, at an input level. */
-double thirdHarmonicDb (double dbfs)
+/** A harmonic's level re the fundamental at 1 kHz through the echo, at an input level. */
+double harmonicDb (int harmonic, double dbfs)
 {
     TapeEcho echo;
     echo.prepare (48000.0, 1);
@@ -145,8 +145,10 @@ double thirdHarmonicDb (double dbfs)
     echo.reset();
     auto x = sine (1000.0, dbfs, 2.0, 48000.0);
     run (echo, x);
-    return 20.0 * std::log10 (bandLevel (x, 48000, 36000, 3000.0, 48000.0) / bandLevel (x, 48000, 36000, 1000.0, 48000.0));
+    return 20.0 * std::log10 (bandLevel (x, 48000, 36000, 1000.0 * harmonic, 48000.0) / bandLevel (x, 48000, 36000, 1000.0, 48000.0));
 }
+
+double thirdHarmonicDb (double dbfs) { return harmonicDb (3, dbfs); }
 
 /** The output's rms (dBFS) over each second, after a 0.1 s burst of noise, at an Intensity. */
 std::vector<double> tail (double intensity, double seconds, double darkening = defaultDarkening)
@@ -305,8 +307,51 @@ int main()
             return 20.0 * std::log10 (bandLevel (x, 48000, 24000, 1000.0, 48000.0) / bandLevel (in, 48000, 24000, 1000.0, 48000.0));
         };
         const double small = gain (nominal - 18.0);
-        checkRange ("compression 6 dB over nominal (dB)", gain (nominal + 6.0) - small, -1.0, 0.5);
+        checkRange ("compression 6 dB over nominal (dB; measured about -1)", gain (nominal + 6.0) - small, -1.6, 0.5);
         checkRange ("compression 18 dB over nominal (dB)", gain (nominal + 18.0) - small, -14.0, -2.0);
+    }
+    // Biased tape is clean when quiet: the third harmonic falls about 2 dB per dB
+    checkRange ("third harmonic 12 dB under nominal (dB)", thirdHarmonicDb (nominal - 12.0), -100.0, -60.0);
+    checkRange ("second harmonic at the nominal level (dB)", harmonicDb (2, nominal), -60.0, -40.0);
+    checkRange ("second harmonic 12 dB over (dB)", harmonicDb (2, nominal + 12.0), -40.0, -24.0);
+
+    std::printf ("\nPolarity (a noise burst, head 1)\n");
+    {
+        auto c = echoOnly();
+        c.intensity = 0.6;
+        TapeEcho echo;
+        echo.prepare (48000.0, 1);
+        echo.setControls (c);
+        echo.reset();
+        std::vector<float> x (96000, 0.0f);
+        const double a = std::pow (10.0, nominal / 20.0);
+        uint32_t seed = 12345;
+        for (size_t i = 0; i < 1440; ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const double noise = (double) seed / 4294967296.0 * 2.0 - 1.0;
+            x[4800 + i] = (float) (a * noise * (0.5 - 0.5 * std::cos (2.0 * pi * (double) i / 1440.0)));
+        }
+        const auto in = x;
+        run (echo, x);
+        // The strongest correlation of the burst with the output around a lag
+        const auto correlation = [&] (size_t from, size_t to)
+        {
+            double best = 0.0;
+            for (size_t lag = from; lag < to; ++lag)
+            {
+                double sum = 0.0;
+                for (size_t i = 4800; i < 6240; ++i)
+                    sum += (double) in[i] * x[i + lag];
+                if (std::abs (sum) > std::abs (best))
+                    best = sum;
+            }
+            return best;
+        };
+        const auto delay = (size_t) (headOneDistance / echo.motorSpeed() * 48000.0);
+        const double first = correlation (delay - 240, delay + 240), second = correlation (2 * delay - 240, 2 * delay + 240);
+        check ("the first echo is in phase with the dry", first > 0.0);
+        check ("the second is inverted against the first (the loop inverts)", first * second < 0.0);
     }
 
     std::printf ("\nThe tone stage (dB re flat)\n");
