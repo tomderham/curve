@@ -462,6 +462,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     {
         originalPos = localPointToGlobal (Point<int>());
 
+        // Shift takes the rest of the chain along, to make room in it
+        nodesMovedAlong.clear();
+
+        if (e.mods.isShiftDown() && ! isTool && ! e.mods.isPopupMenu())
+            nodesMovedAlong = findNodesMovedAlong();
+
         toFront (true);
 
         if (e.source.isTouch())
@@ -508,7 +514,89 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 setBounds (bounds);
                 panel.updateConnectorsForNode (pluginID);
             }
+
+            // The same distance as this one, so the chain keeps its spacing
+            const auto offset = graph.getNodePosition (pluginID) - dragStartPosition;
+
+            for (const auto& moved : nodesMovedAlong)
+            {
+                auto* comp = panel.getComponentForPlugin (moved.nodeID);
+
+                if (comp == nullptr)
+                    continue;
+
+                graph.setNodePosition (moved.nodeID, moved.position + offset);
+                graph.setNodePositionFree (moved.nodeID, e.mods.isAltDown());
+
+                if (const auto bounds = comp->getBoundsForPosition (comp->getWidth(), comp->getHeight()); bounds != comp->getBounds())
+                {
+                    comp->setBounds (bounds);
+                    panel.updateConnectorsForNode (moved.nodeID);
+                }
+            }
         }
+    }
+
+    /** The rest of this node's chain, whichever way it runs: the nodes it feeds, directly or
+        through others, by their main or MIDI inputs. A connection into another input, such as
+        a sidechain, isn't followed, so the node there, and what comes after it, stays put.
+        The graph allows no loops; a node reached by two ways is still moved once. */
+    std::vector<SavedNodePosition> findNodesMovedAlong()
+    {
+        // Where the nodes are drawn, on the grid, rather than where they were dropped
+        const auto shownPosition = [this] (const Component& comp)
+        {
+            const auto centre = comp.getBounds().getCentre().toDouble();
+            return Point<double> { centre.x / jmax (1, getParentWidth()), centre.y / jmax (1, getParentHeight()) };
+        };
+
+        dragStartPosition = shownPosition (*this);
+
+        std::vector<SavedNodePosition> found;
+        std::vector<AudioProcessorGraph::NodeID> toVisit { pluginID };
+        std::set<AudioProcessorGraph::NodeID> visited { pluginID };
+
+        const auto connections = graph.graph.getConnections();
+
+        while (! toVisit.empty())
+        {
+            const auto source = toVisit.back();
+            toVisit.pop_back();
+
+            for (const auto& c : connections)
+            {
+                const auto dest = c.destination.nodeID;
+
+                if (c.source.nodeID != source || visited.count (dest) > 0 || ! isIntoMainInput (c))
+                    continue;
+
+                auto* comp = panel.getComponentForPlugin (dest);
+
+                if (comp == nullptr || comp->isTool)
+                    continue;
+
+                visited.insert (dest);
+                found.push_back ({ dest, shownPosition (*comp), graph.isNodePositionFree (dest) });
+                toVisit.push_back (dest);
+            }
+        }
+
+        return found;
+    }
+
+    bool isIntoMainInput (const AudioProcessorGraph::Connection& c) const
+    {
+        if (c.destination.isMIDI())
+            return true;
+
+        const auto node = graph.graph.getNodeForId (c.destination.nodeID);
+
+        if (node == nullptr || node->getProcessor() == nullptr)
+            return false;
+
+        int busIndex = 0;
+        node->getProcessor()->getOffsetInBusBufferForAbsoluteChannelIndex (true, c.destination.channelIndex, busIndex);
+        return busIndex == 0;
     }
 
     void mouseUp (const MouseEvent& e) override
@@ -1308,6 +1396,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     int numInputs = 0, numOutputs = 0;
     int pinSize = 16;
     Point<int> originalPos, originalTouchPos;
+    Point<double> dragStartPosition;
+    std::vector<SavedNodePosition> nodesMovedAlong;
     Font font = FontOptions { 13.0f };
     int numIns = 0, numOuts = 0;
     String hiddenPorts;
