@@ -72,6 +72,7 @@
 #include "PluginGraph.h"
 #include "ReverbNode.h"
 #include "ResonatorNode.h"
+#include "DigitalDelayNode.h"
 #include "SaturationNode.h"
 #include "TapeEchoNode.h"
 #include "TremoloNode.h"
@@ -269,6 +270,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ResonatorNode().fillInPluginDescription (rsnt);
         result.push_back (rsnt);
 
+        PluginDescription dgdl;
+        DigitalDelayNode().fillInPluginDescription (dgdl);
+        result.push_back (dgdl);
+
         PluginDescription satr;
         SaturationNode().fillInPluginDescription (satr);
         result.push_back (satr);
@@ -400,6 +405,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<PhaserNode>(); },
         [] { return std::make_unique<ReverbNode>(); },
         [] { return std::make_unique<ResonatorNode>(); },
+        [] { return std::make_unique<DigitalDelayNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },

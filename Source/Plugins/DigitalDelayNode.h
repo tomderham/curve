@@ -1,0 +1,125 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "DigitalDelayDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor: a rack digital delay of the 1980s, or a clean one (see
+    DigitalDelayDsp).
+
+    Model: 12-bit (early 1980s), 16-bit (late 1980s) or Clean. Mode: Mono, Stereo, Ping-Pong or
+    Multi-Tap. Time, up to 4 s, or with Sync a note value at the host's tempo; Right (Stereo) and
+    Taps (Multi-Tap); Feedback and Hold; Low Cut and High Cut on the repeats; Drive, the analog
+    input stage; Rate and Depth of the modulation; Mix.
+
+    Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its window can
+    have a Bypass button; Curve's bypass drives the same parameter. Switching it fades over 15 ms,
+    and switching back on starts with no repeats.
+*/
+class DigitalDelayNode : public juce::AudioPluginInstance
+{
+public:
+    DigitalDelayNode();
+    ~DigitalDelayNode() override;
+
+    static const juce::StringArray modelNames, modeNames;
+    static constexpr int defaultDivision = 5;   // 1/8.
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Digital Delay"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override;
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    InternalParameter& getModelParameter() noexcept     { return *modelParam; }
+    InternalParameter& getModeParameter() noexcept      { return *modeParam; }
+    InternalParameter& getTimeParameter() noexcept      { return *timeParam; }
+    InternalParameter& getSyncParameter() noexcept      { return *syncParam; }
+    InternalParameter& getDivisionParameter() noexcept  { return *divisionParam; }
+    InternalParameter& getRightParameter() noexcept     { return *rightParam; }
+    InternalParameter& getTapsParameter() noexcept      { return *tapsParam; }
+    InternalParameter& getFeedbackParameter() noexcept  { return *feedbackParam; }
+    InternalParameter& getHoldParameter() noexcept      { return *holdParam; }
+    InternalParameter& getLowCutParameter() noexcept    { return *lowCutParam; }
+    InternalParameter& getHighCutParameter() noexcept   { return *highCutParam; }
+    InternalParameter& getDriveParameter() noexcept     { return *driveParam; }
+    InternalParameter& getRateParameter() noexcept      { return *rateParam; }
+    InternalParameter& getDepthParameter() noexcept     { return *depthParam; }
+    InternalParameter& getMixParameter() noexcept       { return *mixParam; }
+    InternalParameter& getBypassParam() noexcept        { return *bypassParam; }
+
+    /** The delay Sync gives at the tempo last heard, in seconds (limited to 4 s), and whether
+        the note was longer than that. */
+    double getSyncedSeconds() const noexcept   { return syncedSeconds.load(); }
+    bool isSyncTooLong() const noexcept        { return syncTooLong.load(); }
+
+    /** Time's text: "375 ms", "1.20 s". */
+    static juce::String timeText (double seconds);
+
+private:
+    InternalParameter* add (std::unique_ptr<InternalParameter>);
+    InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
+    void updateControls (double bpm);
+
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* modeParam = nullptr;
+    InternalParameter* timeParam = nullptr;
+    InternalParameter* syncParam = nullptr;
+    InternalParameter* divisionParam = nullptr;
+    InternalParameter* rightParam = nullptr;
+    InternalParameter* tapsParam = nullptr;
+    InternalParameter* feedbackParam = nullptr;
+    InternalParameter* holdParam = nullptr;
+    InternalParameter* lowCutParam = nullptr;
+    InternalParameter* highCutParam = nullptr;
+    InternalParameter* driveParam = nullptr;
+    InternalParameter* rateParam = nullptr;
+    InternalParameter* depthParam = nullptr;
+    InternalParameter* mixParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+
+    DigitalDelayDsp::Delay delay;
+    double currentSampleRate = 48000.0;
+    float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
+    std::atomic<double> syncedSeconds { 0.375 };
+    std::atomic<bool> syncTooLong { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DigitalDelayNode)
+};

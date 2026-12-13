@@ -134,6 +134,7 @@ Sync to Tempo
 Toggle Bypass
 Vary by Scene
 2nd to 3rd Up
+Digital Delay
 Audio Output
 Invert Phase
 Liquid Glass
@@ -219,6 +220,8 @@ Lookahead
 Threshold
 Resonator
 Transpose
+Ping-Pong
+Multi-Tap
 Loudness
 MIDI I/O
 Settings
@@ -279,6 +282,8 @@ Modern
 Guitar
 Studio
 Spread
+12-bit
+16-bit
 Color
 Attack
 Supply
@@ -308,6 +313,7 @@ Lo-Fi
 Apply
 Ratio
 Chord
+Drive
 Done
 Rate
 Sync
@@ -333,6 +339,7 @@ Bend
 Rise
 Fall
 Knee
+Taps
 VCA
 OTA
 Pan

@@ -246,6 +246,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Reverb")
         return "Reverb: A smooth stereo reverb, from a small room to a large hall, with Freeze";
 
+    if (name == "Digital Delay")
+        return "Digital Delay: A 1980s rack digital delay, 12-bit or 16-bit, or a clean one; mono, stereo, ping-pong or multi-tap, with Hold";
+
     if (name == "Resonator")
         return "Resonator: Five tuned resonators that ring at the notes of a chord as you play into them, as late-1980s rack effects had";
 
