@@ -2359,10 +2359,15 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
 //==============================================================================
 // Unsaved changes
 
-void PluginGraph::audioProcessorChanged (AudioProcessor* processor, const ChangeDetails&)
+void PluginGraph::audioProcessorChanged (AudioProcessor* processor, const ChangeDetails& details)
 {
+    // Not the graph's latency, which it reports as it rebuilds: a plug-in such as the Pitch or
+    // Noise Gate sets its latency once it's prepared, after a load has cleared the changed flag
     if (processor == &graph)
-        changed();
+    {
+        if (details.programChanged || details.nonParameterStateChanged || details.parameterInfoChanged)
+            changed();
+    }
     else
         pluginStateTouched.store (true);
 }
