@@ -98,8 +98,10 @@ public:
                    "100%: the circuit as drawn, with all the tape's losses in the loop. The first echo is the same either way");
         setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "50% is the hardware: the dry at its level, the echoes at Echo. Lower fades the echoes out, higher fades the dry out");
 
-        for (auto* b : { &syncButton, &noiseButton })
+        for (auto* b : { &syncButton, &noiseButton, &longButton })
             content.addAndMakeVisible (b);
+        longButton.setTooltip ("Runs the tape at half speed, as later digital versions of this echo can: every delay doubles, "
+                               "and the echoes are darker, as on slow tape. With Sync, slow notes come out darker too");
         syncButton.setTooltip ("Follows the tempo: Repeat Rate becomes a note value for head 2, with heads 1 and 3 at half and one and a half of it");
         noiseButton.setTooltip ("The tape's hiss, which repeats with the echoes");
 
@@ -118,13 +120,14 @@ public:
             slider->setColour (juce::Slider::rotarySliderFillColourId, accent);
             slider->setColour (juce::Slider::thumbColourId, accent.brighter (0.3f));
         }
-        for (auto* b : { &syncButton, &noiseButton })
+        for (auto* b : { &syncButton, &noiseButton, &longButton })
             b->setColour (juce::ToggleButton::tickColourId, accent);
         setAccent (accent);
         setCompactName ("Tape Echo");
 
         syncBinding.onParameterChanged = [this] { showSync(); };
         modeBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
+        longBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
         showSync();
         openAtBaseSize();
         timerCallback();
@@ -171,6 +174,7 @@ public:
         syncButton.setBounds (14 + slotWidth, 180, slotWidth, 22);
         readout.setBounds (10 + slotWidth - 10, 204, slotWidth + 20, 14);
         noiseButton.setBounds (14, 180, slotWidth, 22);
+        longButton.setBounds (14, 204, slotWidth - 20, 22);
         place (wearSlider, wearLabel, 2, 172, 66);
         place (darkeningSlider, darkeningLabel, 3, 172, 66);
         place (mixSlider, mixLabel, 4, 172, 66);
@@ -228,7 +232,7 @@ private:
     TapeEchoNode& node;
     juce::Label titleLabel, modeLabel;
     std::array<juce::TextButton, 7> modeButtons;
-    juce::ToggleButton syncButton { "Sync" }, noiseButton { "Noise" };
+    juce::ToggleButton syncButton { "Sync" }, noiseButton { "Noise" }, longButton { "Long" };
     juce::Slider inputSlider, repeatRateSlider, divisionSlider, intensitySlider, echoSlider, bassSlider, trebleSlider, wearSlider,
                  darkeningSlider, mixSlider;
     juce::Label inputLabel, repeatRateLabel, divisionLabel, intensityLabel, echoLabel, bassLabel, trebleLabel, wearLabel,
@@ -251,6 +255,7 @@ private:
     InternalSliderBinding mixBinding        { node.getMixParameter(), mixSlider };
     InternalButtonBinding syncBinding       { node.getSyncParameter(), syncButton };
     InternalButtonBinding noiseBinding      { node.getNoiseParameter(), noiseButton };
+    InternalButtonBinding longBinding       { node.getLongParameter(), longButton };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
 };
 
@@ -309,7 +314,7 @@ TapeEchoNode::TapeEchoNode()
         options.label = "%";
         options.valueToText = [this] (float v)
         {
-            const double ratio = TapeEchoDsp::shortestRatio (modeParam != nullptr ? modeParam->getIndex() : 0);
+            const double ratio = TapeEchoDsp::shortestRatio (modeParam != nullptr ? modeParam->getIndex() : 0) * longFactor();
             return juce::String (1000.0 * ratio * TapeEchoDsp::repeatRateDelay (v / 100.0), 0) + " ms";
         };
         options.textToValue = [this] (const juce::String& text)
@@ -317,7 +322,7 @@ TapeEchoNode::TapeEchoNode()
             const auto t = text.trim();
             if (t.endsWithChar ('%'))
                 return juce::jlimit (0.0f, 100.0f, t.getFloatValue());
-            const double ratio = TapeEchoDsp::shortestRatio (modeParam != nullptr ? modeParam->getIndex() : 0);
+            const double ratio = TapeEchoDsp::shortestRatio (modeParam != nullptr ? modeParam->getIndex() : 0) * longFactor();
             const double want = 0.001 * t.getDoubleValue() / ratio;
             double low = 0.0, high = 1.0;   // the delay falls as the rate rises
             for (int i = 0; i < 40; ++i)
@@ -368,6 +373,10 @@ TapeEchoNode::TapeEchoNode()
     syncParam = sync.get();
     addHostedParameter (std::move (sync));
 
+    auto longTape = InternalParameter::makeBool ("long", "Long", false);
+    longParam = longTape.get();
+    addHostedParameter (std::move (longTape));
+
     juce::StringArray divisions;
     for (const auto& d : TremoloDsp::syncDivisions())
         divisions.add (d.name);
@@ -396,6 +405,7 @@ void TapeEchoNode::updateControls (double bpm)
     c.mix = mixParam->get() / 100.0;
     c.darkening = darkeningParam->get() / 100.0;
     c.noise = noiseParam->isOn();
+    c.longTape = longParam->isOn();
 
     if (syncParam->isOn())
     {
@@ -545,6 +555,7 @@ void TapeEchoNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("mix", (double) mixParam->get());
     xml.setAttribute ("noise", noiseParam->isOn());
     xml.setAttribute ("sync", syncParam->isOn());
+    xml.setAttribute ("long", longParam->isOn());
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
@@ -575,6 +586,7 @@ void TapeEchoNode::setStateInformation (const void* data, int sizeInBytes)
             mixParam->set ((float) xml->getDoubleAttribute ("mix", 50.0));
             noiseParam->set (xml->getBoolAttribute ("noise", false) ? 1.0f : 0.0f);
             syncParam->set (xml->getBoolAttribute ("sync", false) ? 1.0f : 0.0f);
+            longParam->set (xml->getBoolAttribute ("long", false) ? 1.0f : 0.0f);
 
             const auto divisionName = xml->getStringAttribute ("division", TremoloDsp::syncDivisions()[(size_t) defaultDivision].name);
             int division = defaultDivision;

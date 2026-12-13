@@ -291,6 +291,7 @@ Match
 Done
 Rate
 Sync
+Long
 Wave
 Gain
 Quit

@@ -98,25 +98,27 @@ double nominalDbfs()
 }
 
 /** The echo's gain at hz (re the input's level), steady state, through head 3 at a Repeat Rate. */
-double echoGainDb (double hz, double repeatRate, double rate = 48000.0, double darkening = defaultDarkening)
+double echoGainDb (double hz, double repeatRate, double rate = 48000.0, double darkening = defaultDarkening, bool longTape = false)
 {
     TapeEcho echo;
     echo.prepare (rate, 1);
     auto c = echoOnly();
     c.repeatRate = repeatRate;
     c.darkening = darkening;
+    c.longTape = longTape;
     c.mode = 2;
     echo.setControls (c);
     echo.reset();
-    auto x = sine (hz, -43.0, 1.6, rate);
+    const double settle = longTape ? 1.2 : 0.8;
+    auto x = sine (hz, -43.0, settle + 0.8, rate);
     const auto in = x;
     run (echo, x);
-    const auto start = (size_t) (0.8 * rate), length = (size_t) (0.75 * rate);
+    const auto start = (size_t) (settle * rate), length = (size_t) (0.75 * rate);
     return 20.0 * std::log10 (bandLevel (x, start, length, hz, rate) / bandLevel (in, start, length, hz, rate));
 }
 
 /** Where an impulse's echo peaks, in ms. */
-double echoPeakMs (int mode, double repeatRate, double rate = 48000.0, double syncSeconds = 0.0)
+double echoPeakMs (int mode, double repeatRate, double rate = 48000.0, double syncSeconds = 0.0, bool longTape = false)
 {
     TapeEcho echo;
     echo.prepare (rate, 1);
@@ -124,9 +126,10 @@ double echoPeakMs (int mode, double repeatRate, double rate = 48000.0, double sy
     c.repeatRate = repeatRate;
     c.mode = mode;
     c.syncSeconds = syncSeconds;
+    c.longTape = longTape;
     echo.setControls (c);
     echo.reset();
-    std::vector<float> x ((size_t) ((0.6 + 3.0 * syncSeconds) * rate), 0.0f);
+    std::vector<float> x ((size_t) ((longTape ? 1.2 : 0.6) * rate + 3.0 * syncSeconds * rate), 0.0f);
     x[100] = 0.5f;
     run (echo, x);
     size_t peak = 200;
@@ -494,6 +497,54 @@ int main()
             checkRange (name, echoPeakMs (mode, 0.5, 48000.0, 0.5), expected * 0.995, expected * 1.01);
         }
         checkRange ("synced to 2 s, head 3's echo (ms)", echoPeakMs (2, 0.5, 48000.0, 2.0), 2985.0, 3030.0);
+    }
+
+    std::printf ("\nLong\n");
+    {
+        for (int mode = 0; mode < 3; mode += 2)
+            for (double rr : { 0.0, 1.0 })
+            {
+                const double expected = 1000.0 * longFactor * repeatRateDelay (rr) * headRatios[(size_t) mode];
+                char name[96];
+                std::snprintf (name, sizeof (name), "Long, head %d's echo at Repeat Rate %.1f (ms)", mode + 1, rr);
+                checkRange (name, echoPeakMs (mode, rr, 48000.0, 0.0, true), expected * 0.995, expected * 1.01);
+            }
+
+        // Long only halves the speed: where its speed is inside the motor's range, the echo is the same
+        double rr = 0.0, low = 0.0, high = 1.0;   // the rate whose delay is Long's at the fastest
+        for (int i = 0; i < 40; ++i)
+        {
+            const double mid = 0.5 * (low + high);
+            (repeatRateDelay (mid) > longFactor * repeatRateDelay (1.0) ? low : high) = mid;
+        }
+        rr = 0.5 * (low + high);
+        for (double hz : { 1000.0, 5000.0, 10000.0 })
+        {
+            char name[96];
+            std::snprintf (name, sizeof (name), "Long at the fastest = normal at the same speed, %.0f Hz (dB)", hz);
+            checkRange (name, echoGainDb (hz, 1.0, 48000.0, 1.0, true) - echoGainDb (hz, rr, 48000.0, 1.0), -0.5, 0.5);
+        }
+
+        // Below the motor's range, the losses go on falling: the slowest row an octave lower
+        const auto treble = [] (double hz, bool longTape) { return echoGainDb (hz, 0.0, 48000.0, 1.0, longTape) - echoGainDb (1000.0, 0.0, 48000.0, 1.0, longTape); };
+        checkRange ("Long at the slowest, 5 kHz, re normal at the slowest (dB, darker)", treble (5000.0, true) - treble (5000.0, false), -20.0, -8.0);
+        for (double hz : { 2500.0, 5000.0 })
+        {
+            // The tape's part moves down an octave; the electrical part stays, so within a few dB
+            char name[96];
+            std::snprintf (name, sizeof (name), "Long at the slowest, %.0f Hz, re normal at %.0f Hz (dB)", hz, 2.0 * hz);
+            checkRange (name, treble (hz, true) - treble (2.0 * hz, false), -3.0, 3.0);
+        }
+
+        // Synced: Long changes only how far down the losses follow a slow note
+        TapeEcho echo;
+        echo.prepare (48000.0, 1);
+        Controls c;
+        c.syncSeconds = 0.5;
+        c.longTape = true;
+        echo.setControls (c);
+        echo.reset();
+        checkRange ("Long and synced, head 2's delay (ms)", 1000.0 * headOneDistance * syncRatios[1] / echo.motorSpeed(), 499.9, 500.1);
     }
 
     std::printf ("\nStability\n");

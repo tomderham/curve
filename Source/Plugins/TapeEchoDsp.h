@@ -60,6 +60,10 @@
       per loop of tape.
     - Sync: head 2 plays on the note, heads 1 and 3 at half and one and a half of it; the motor's
       range stretches to fit, and the heads slide to whole ratios.
+    - Long, as later digital versions of this echo have: the motor runs at half speed, so every
+      delay doubles, and the tape's losses follow it down (they go by wavelength, so at half speed
+      they are the bottom speed's an octave lower). With Sync the note sets the speed; Long lets
+      the losses follow slow notes down to the same half speed.
 
     Each channel has its own tape and circuits; one transport drives them all. No latency, no
     allocation after prepare().
@@ -92,6 +96,10 @@ constexpr double shortestDelay = 0.05496;       // head 1 at the top speed, s
 constexpr double longestDelay = 0.153;          // head 1 at the bottom speed, s
 constexpr double headOneDistance = topSpeed * shortestDelay;   // m
 constexpr double bottomSpeed = headOneDistance / longestDelay;
+
+/** Long: the motor at half its speed, so every delay twice as long. */
+constexpr double longFactor = 2.0;
+constexpr double longBottomSpeed = bottomSpeed / longFactor;
 
 /** Head 1's delay (ms) at the Repeat Rate knob's positions 0, 1/16, ... 15/16 and 1, as measured. */
 constexpr std::array<double, 17> repeatRateDelaysMs {
@@ -626,7 +634,9 @@ inline double curveDb (const std::array<double, 7>& db, double hz) noexcept
 using ElectricalDb = std::array<double, 7>;
 
 /** Curves measured at a few speeds (rows, by head 1's delay), less an electrical part, at hz and
-    speed: between rows by log speed, held beyond the first and last. */
+    speed: between rows by log speed, held above the fastest. Below the slowest, the tape's losses
+    go by wavelength (gap, spacing and thickness), so the slowest row is read at hz scaled up by
+    how much slower the tape is: at half speed, its curve an octave lower. */
 template <size_t Rows>
 inline double rowsDb (const std::array<std::array<double, 7>, Rows>& rows, const std::array<double, Rows>& rowDelaysMs,
                       const ElectricalDb& electrical, double hz, double speed) noexcept
@@ -635,6 +645,8 @@ inline double rowsDb (const std::array<std::array<double, 7>, Rows>& rows, const
     for (size_t r = 0; r < Rows; ++r)
         rowSpeed[r] = headOneDistance / (0.001 * rowDelaysMs[r]);
 
+    if (speed < rowSpeed.front())
+        hz *= rowSpeed.front() / std::max (speed, 1e-9);
     const double v = std::clamp (speed, rowSpeed.front(), rowSpeed.back());
     size_t r = 0;
     while (r + 2 < Rows && v > rowSpeed[r + 1])
@@ -913,6 +925,7 @@ struct Controls
     double darkening = defaultDarkening;
     int mode = 0;
     bool noise = false;
+    bool longTape = false;      // Long: the motor at half speed
     double syncSeconds = 0.0;   // above 0: Sync's note, head 2's delay
 };
 
@@ -952,17 +965,21 @@ std::vector<double> lossFir (int taps, double sampleRate, MagnitudeDb&& magnitud
 
 //==============================================================================
 /** The loss filters, the loop's and the echo's way out's: Darkening steps by speeds (log-spaced
-    over the motor's range) by Tape Wear steps. Made once per sample rate and kept. */
+    over the motor's range, carried on below it past Long's half speed) by Tape Wear steps. Made
+    once per sample rate and kept. */
 struct LossBanks
 {
-    static constexpr int darkenings = 3, speeds = 9, wears = 9;
+    static constexpr int darkenings = 3, motorSpeeds = 9, slowSpeeds = 6, speeds = motorSpeeds + slowSpeeds, wears = 9;
 
     int taps = 0;
     std::array<std::vector<double>, 2> kernels;
 
+    /** The natural log of one speed step's ratio. */
+    static double logStep() noexcept { return std::log (topSpeed / bottomSpeed) / (motorSpeeds - 1); }
+
     static double speed (int s) noexcept
     {
-        return bottomSpeed * std::pow (topSpeed / bottomSpeed, (double) s / (speeds - 1));
+        return bottomSpeed * std::exp (logStep() * (double) (s - slowSpeeds));
     }
 
     static const LossBanks& at (double sampleRate)
@@ -1025,6 +1042,7 @@ public:
         headSmoothing = smoothingFor (0.01, sampleRate);
         syncSmoothing = smoothingFor (0.25, sampleRate);
         controlRate = sampleRate / controlInterval;
+        floorSmoothing = smoothingFor (slowingSeconds, controlRate);
 
         // The loss banks, shared by every instance at this rate
         banks = &LossBanks::at (sampleRate);
@@ -1034,7 +1052,7 @@ public:
 
         // The tape: long enough for head 3 at the bottom speed, with flutter, plus margin
         size_t size = 1;
-        while ((double) size < sampleRate * (std::max (longestDelay * headRatios[2], syncLongestDelay * syncRatios[2]) * 1.2 + 0.25))
+        while ((double) size < sampleRate * (std::max (longFactor * longestDelay * headRatios[2], syncLongestDelay * syncRatios[2]) * 1.2 + 0.25))
             size <<= 1;
         mask = size - 1;
         positions.assign (size, 0.0);
@@ -1067,6 +1085,7 @@ public:
         applyTargets();
         input.snap(); intensity.snap(); echo.snap(); bass.snap(); treble.snap(); wear.snap(); mix.snap(); darkening.snap();
         syncBlend = target.syncSeconds > 0.0 ? 1.0 : 0.0;
+        lossFloor = lossFloorTarget();
 
         speed = targetSpeed();
         position = 0.0;
@@ -1322,13 +1341,17 @@ public:
     /** The speed the motor is heading for. */
     double targetSpeed() const noexcept
     {
-        double delay = repeatRateDelay (target.repeatRate);
+        double delay = repeatRateDelay (target.repeatRate) * (target.longTape ? longFactor : 1.0);
         if (target.syncSeconds > 0.0)
             delay = std::clamp (target.syncSeconds / syncRatios[1], syncShortestDelay, syncLongestDelay);
         return headOneDistance / delay;
     }
 
 private:
+    /** The slowest speed the losses follow: below it they hold, as Sync stretches the motor's
+        range. The bottom speed, or Long's half of it. */
+    double lossFloorTarget() const noexcept { return target.longTape ? longBottomSpeed : bottomSpeed; }
+
     static constexpr int bankDarkenings = LossBanks::darkenings, bankSpeeds = LossBanks::speeds, bankWears = LossBanks::wears;
 
     struct Channel
@@ -1532,7 +1555,9 @@ private:
         const double av = darkening.current * (bankDarkenings - 1);
         const int a0 = std::min (bankDarkenings - 2, (int) av);
         const double fa = av - a0;
-        const double sv = std::clamp (std::log (speed / bottomSpeed) / std::log (topSpeed / bottomSpeed), 0.0, 1.0) * (bankSpeeds - 1);
+        lossFloor += floorSmoothing * (lossFloorTarget() - lossFloor);
+        const double sv = std::clamp (std::log (std::max (speed, lossFloor) / LossBanks::speed (0)) / LossBanks::logStep(),
+                                      0.0, (double) (bankSpeeds - 1));
         const int s0 = std::min (bankSpeeds - 2, (int) sv);
         const double fs = sv - s0;
         const double wv = worn * (bankWears - 1);
@@ -1594,6 +1619,7 @@ private:
     std::array<std::vector<double>, 2> kernels;   // the loop's losses, the echo's way out's, now
     const LossBanks* banks = nullptr;
     double syncBlend = 0.0, syncSmoothing = 0.01, appliedDarkening = 0.0;
+    double lossFloor = bottomSpeed, floorSmoothing = 0.01;
     size_t mask = 0, written = 0;
     std::array<size_t, 3> readIndex {};
     std::array<int64_t, 3> spliceCount {};

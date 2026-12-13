@@ -25,10 +25,10 @@
     feedback and the tone stage (see TapeEchoDsp.h).
 
     The hardware's controls (Input, Mode, Repeat Rate, Intensity, Echo, Bass, Treble), and Curve's:
-    Tape Wear, Darkening (how much of the tape's losses is in the loop), Mix, Noise and Sync,
-    which puts head 2 on a note division of the host's tempo, heads 1 and 3 at half and one and
-    a half of it (the motor glides to it). Each channel has its own tape, driven
-    by one transport. No latency.
+    Tape Wear, Darkening (how much of the tape's losses is in the loop), Mix, Noise, Long (the
+    motor at half speed, as later digital versions have), and Sync, which puts head 2 on a note
+    division of the host's tempo, heads 1 and 3 at half and one and a half of it (the motor
+    glides to it). Each channel has its own tape, driven by one transport. No latency.
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms; switching back on starts with blank tape.
@@ -80,6 +80,7 @@ public:
     InternalParameter& getMixParameter() noexcept        { return *mixParam; }
     InternalParameter& getNoiseParameter() noexcept      { return *noiseParam; }
     InternalParameter& getSyncParameter() noexcept       { return *syncParam; }
+    InternalParameter& getLongParameter() noexcept       { return *longParam; }
     InternalParameter& getDivisionParameter() noexcept   { return *divisionParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
@@ -91,6 +92,9 @@ public:
 
 private:
     void updateControls (double bpm);
+
+    /** How much longer Long makes Repeat Rate's delays: 1, or 2 with it on. */
+    double longFactor() const noexcept { return longParam != nullptr && longParam->isOn() ? TapeEchoDsp::longFactor : 1.0; }
 
     InternalParameter* inputParam = nullptr;
     InternalParameter* modeParam = nullptr;
@@ -104,6 +108,7 @@ private:
     InternalParameter* mixParam = nullptr;
     InternalParameter* noiseParam = nullptr;
     InternalParameter* syncParam = nullptr;
+    InternalParameter* longParam = nullptr;
     InternalParameter* divisionParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
