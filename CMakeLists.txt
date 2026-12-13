@@ -84,6 +84,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/MusicAppNotifications.h
     Source/Plugins/MusicAppNotifications.mm
     Source/UI/GraphEditorPanel.cpp
+    Source/UI/ApplicationsFolder.h
+    Source/UI/ApplicationsFolder.mm
     Source/UI/DockIconManager.h
     Source/UI/DockIconManager.mm
     Source/UI/HelpBookManager.h

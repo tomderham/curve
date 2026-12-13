@@ -56,6 +56,7 @@
 #include "UI/AudioResilienceManager.h"
 #include "UI/MicrophonePermission.h"
 #include "UI/AppReplacement.h"
+#include "UI/ApplicationsFolder.h"
 #include "UI/IdleReleaseController.h"
 #include "Plugins/AudioRecorderNode.h"
 #include "UI/GitHubUpdater.h"
@@ -659,6 +660,14 @@ public:
     customLookAndFeel = std::make_unique<CurveLookAndFeel>();
     juce::LookAndFeel::setDefaultLookAndFeel (customLookAndFeel.get());
 
+    // Opened from its disk image, or from where it was downloaded, Curve offers to move itself
+    // to Applications first, before it keeps settings, opens the interface or adds a login item
+    // for a copy that won't stay
+    if (auto misplaced = ApplicationsFolder::findMisplaced(ApplicationsFolder::getRunningBundlePath())) {
+      offerToMoveToApplications(*misplaced);
+      return;
+    }
+
     // initialise our settings file..
 
     PropertiesFile::Options options;
@@ -1048,6 +1057,53 @@ public:
       }
 
       startSessionRecovery();
+    });
+  }
+
+  void offerToMoveToApplications(const ApplicationsFolder::Misplaced &misplaced) {
+    const juce::String message =
+        misplaced.diskImageVolume.empty()
+            ? "Curve needs to be in your Applications folder to open at login and show Curve "
+              "Help. Move it there now?"
+            : "Curve is running from its disk image, and stops working once the disk image is "
+              "ejected. Move it to your Applications folder now?";
+
+    auto options = juce::MessageBoxOptions::makeOptionsOkCancel(
+        juce::MessageBoxIconType::QuestionIcon, "Move Curve to Applications?", message,
+        "Move to Applications", "Quit");
+
+    // As for the recovery box: Curve stays in the background, which would leave this behind
+    // other apps' windows
+    juce::Process::makeForegroundProcess();
+
+    juce::NativeMessageBox::showAsync(options, [misplaced](int button) {
+      if (button != 0 || juce::MessageManager::getInstance()->hasStopMessageBeenSent()) {
+        JUCEApplicationBase::quit();
+        return;
+      }
+
+      std::string error;
+      const auto installed = ApplicationsFolder::install(misplaced, "/Applications", error);
+
+      if (installed.empty()) {
+        // Shown where it is, with Applications beside it, to drag across by hand
+        juce::File(misplaced.bundlePath).revealToUser();
+        juce::File("/Applications").startAsProcess();
+
+        juce::NativeMessageBox::showAsync(
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::WarningIcon)
+                .withTitle("Curve Couldn't Be Moved")
+                .withMessage("Drag Curve to your Applications folder in Finder, then open it "
+                             "from there.\n\n" + juce::String(error))
+                .withButton("Quit"),
+            [](int) { JUCEApplicationBase::quit(); });
+        return;
+      }
+
+      // Opened once this copy has quit, as only one Curve runs at a time
+      ApplicationsFolder::openOnceQuit((int) getpid(), installed, misplaced.diskImageVolume);
+      JUCEApplicationBase::quit();
     });
   }
 

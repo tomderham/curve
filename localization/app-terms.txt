@@ -59,6 +59,7 @@ Global Menu Shortcut
 Hide Plug-in Windows
 Menu Bar Panel Shows
 Show Plug-in Windows
+Move to Applications
 Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O

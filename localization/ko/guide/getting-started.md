@@ -5,7 +5,8 @@ Curve는 Apple silicon 또는 Intel Mac에서 macOS Sonoma 14.2 이상이 필요
 ## Curve 설치
 
 1. [최신 릴리스](https://github.com/tomderham/curve/releases)에서 Curve를 다운로드합니다.
-2. `Curve.app`을 응용 프로그램 폴더로 복사하고 엽니다.
+2. 디스크 이미지를 열고 `Curve.app`을 옆에 있는 응용 프로그램 폴더로 드래그합니다.
+3. 응용 프로그램 폴더에서 Curve를 엽니다. 디스크 이미지에서 열면 Curve가 응용 프로그램 폴더로 옮기도록 제안하므로 Move to Applications를 클릭합니다.
 
 Curve는 메뉴 막대에서 실행됩니다. 처음 사용할 때는 편집기 창이 열립니다. 그 이후에는 창이 열리지 않은 상태로 시작하며, 편집기나 플러그인 창이 열려 있는 동안에만 Dock에 나타납니다.
 
