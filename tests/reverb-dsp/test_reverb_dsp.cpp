@@ -1,7 +1,8 @@
 // Checks the Reverb node's processing: decay times against the
 // controls at several sample rates, the low and high decay, Freeze, stability while the
 // controls move, stereo, Mix, sleeping, sound already playing at a reset, Character (Vintage
-// and Lo-Fi), and the cost. Build and run: tests/reverb-dsp/run.sh
+// and Lo-Fi), the Plate (its bank against full-rate modes, decay, dispersion, stereo, level,
+// Freeze, switching), and the cost. Build and run: tests/reverb-dsp/run.sh
 
 #include "../../Source/Plugins/ReverbDsp.h"
 
@@ -620,6 +621,274 @@ int main()
         }
     }
 
+    std::printf ("\nPlate\n");
+    {
+        // The bank against the same modes run at the full rate, an impulse at several phases of its
+        // decimation: right to the prototype's stopband once each mode has started
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            double worst = -400.0;
+            for (int offset : { 0, 5, 11 })
+            {
+                Plate p;
+                p.setDecay (2.0, 0.6, 0.5, false);
+                p.prepare (rate);
+                const int d = p.delaySamples(), length = (int) (0.12 * rate);
+                std::vector<float> left ((size_t) (length + d + offset)), right (left.size());
+                for (size_t n = 0; n < left.size(); ++n)
+                    p.process ((int) n == offset ? 1.0f : 0.0f, left[n], right[n]);
+
+                std::vector<double> reference ((size_t) length, 0.0);
+                for (size_t i = 0; i < p.modeCount(); ++i)
+                {
+                    const auto m = p.mode (i);
+                    if (m.left == 0.0)
+                        continue;
+                    const double w = 2.0 * pi * m.hz / rate, fall = std::exp (-m.perSecond / rate);
+                    double c = 1.0, s = 0.0, a = m.left;
+                    const double cw = std::cos (w), sw = std::sin (w);
+                    for (auto& v : reference)
+                    {
+                        v += a * c;
+                        const double next = c * cw - s * sw;
+                        s = s * cw + c * sw;
+                        c = next;
+                        a *= fall;
+                    }
+                }
+                double error = 0.0, signal = 0.0;
+                for (auto n = (size_t) (0.01 * rate); n < reference.size(); ++n)
+                {
+                    const double e = left[n + (size_t) (d + offset)] - reference[n];
+                    error += e * e;
+                    signal += reference[n] * reference[n];
+                }
+                worst = std::max (worst, db (error / signal));
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Bank vs full-rate modes, 10-120 ms, at %.1f kHz (dB)", rate / 1000.0);
+            checkRange (name, worst, -400.0, -55.0);
+        }
+
+        const double rate = 48000.0;
+        // A steep band, so the lows' long ring and the highs' strong start don't leak into it
+        const auto steepBand = [rate] (const std::vector<float>& x, double hz)
+        {
+            auto y = fourthOrder (fourthOrder (x, hz / 1.19, true, rate), hz / 1.19, true, rate);
+            return fourthOrder (fourthOrder (y, hz * 1.19, false, rate), hz * 1.19, false, rate);
+        };
+        const auto platePlain = [] (double decaySeconds)
+        {
+            auto c = plain (decaySeconds);
+            c.character = plate;
+            return c;
+        };
+
+        // Decay: the controls' rate plus the plate's own loss, which is small at 1 kHz (a 4 s plate
+        // rings 3.6 s there) and caps the highs: undamped, 5 s at 500 Hz falls to about 1.5 s at 10 kHz
+        for (double decay : { 0.5, 2.0, 4.0 })
+        {
+            const auto out = run (platePlain (decay), impulse (rate, decay * 2.0 + 1.0), rate);
+            const double expected = 1.0 / (1.0 / decay + (1.0 / 1.5 - 1.0 / 5.0) * 500.0 / 9500.0);
+            char name[96];
+            std::snprintf (name, sizeof name, "Plate: RT60 at 1 kHz / expected, Decay %.1f s", decay);
+            checkRange (name, rt60 (bandPass (out.left, 1000.0, 1.0, rate), rate) / expected, 0.9, 1.1);
+        }
+        {
+            const auto out = run (platePlain (5.0), impulse (rate, 8.0), rate);
+            checkRange ("Plate, undamped (Decay 5 s): RT60 at 500 Hz (s)", rt60 (steepBand (out.left, 500.0), rate), 4.5, 5.5);
+            checkRange ("Plate, undamped (Decay 5 s): RT60 at 10 kHz (s)", rt60 (steepBand (out.left, 10000.0), rate), 1.35, 1.65);
+        }
+        {
+            auto c = platePlain (3.0);
+            c.lowDecay = c.highDecay = 0.25;
+            const auto out = run (c, impulse (rate, 5.0), rate);
+            checkRange ("Plate: RT60 at 60 Hz / Decay (Low Decay 25%)", rt60 (fourthOrder (out.left, 60.0, false, rate), rate) / 3.0, 0.2, 0.36);
+            checkRange ("Plate: RT60 at 12 kHz / Decay (High Decay 25%, and its own loss)",
+                        rt60 (fourthOrder (out.left, 12000.0, true, rate), rate) / 3.0, 0.14, 0.24);
+        }
+
+        // Dispersion: highs travel faster, so they reach the pickup first
+        {
+            auto c = platePlain (2.0);
+            c.preDelayMs = 20.0;
+            const auto out = run (c, impulse (rate, 0.1), rate);
+            const auto arrival = [&] (const std::vector<float>& x)
+            {
+                float top = 0.0f;
+                for (float v : x)
+                    top = std::max (top, std::abs (v));
+                for (size_t n = 0; n < x.size(); ++n)
+                    if (std::abs (x[n]) > 0.1f * top)
+                        return 1000.0 * (double) n / rate;
+                return 0.0;
+            };
+            // Bending waves' group velocity over the 0.59 m to the left pickup: 1.5 ms at 8 kHz, 6.0 ms
+            // at 500 Hz (plus the bands' own delay, most at 500 Hz)
+            const double high = arrival (steepBand (out.left, 8000.0)), low = arrival (steepBand (out.left, 500.0));
+            // (the evened-out mode gains let a little of the highs through 0.6 ms early)
+            checkRange ("Plate: 8 kHz arrives, Pre-delay 20 ms (ms; physics 21.5)", high, 20.6, 22.0);
+            checkRange ("Plate: 500 Hz arrives after 8 kHz (ms; physics 4.5)", low - high, 3.8, 6.0);
+        }
+
+        // Stereo: two pickups at different distances, uncorrelated; one driver for both sides
+        {
+            const auto ir = run (platePlain (2.0), impulse (rate, 2.0), rate);
+            checkRange ("Plate: correlation of left and right, impulse", correlation (ir.left, ir.right), -0.3, 0.3);
+            auto in = noise (rate, 2.0);
+            auto swapped = in;
+            std::swap (swapped.left, swapped.right);
+            const auto a = run (platePlain (2.0), in, rate), b = run (platePlain (2.0), swapped, rate);
+            double most = 0.0, top = 0.0;
+            for (size_t n = 0; n < a.left.size(); ++n)
+            {
+                most = std::max (most, (double) std::abs (a.left[n] - b.left[n]));
+                top = std::max (top, (double) std::abs (a.left[n]));
+            }
+            checkRange ("Plate: one driver, swapping the input's sides (dB re peak)", 2.0 * db (most / top), -400.0, -120.0);
+        }
+
+        // Even through the guitar's range: no mode stands far out over its neighbours (an exact 2:1
+        // plate, whose modes coincide in pairs, gives 12.7 dB here)
+        {
+            Controls c;
+            c.mix = 1.0;
+            c.character = plate;
+            const auto ir = run (c, impulse (rate, 4.0), rate);
+            double worst = 0.0;
+            for (const auto* x : { &ir.left, &ir.right })
+            {
+                std::vector<double> bins;
+                for (double f = 80.0; f < 330.0; f += 0.25)
+                {
+                    const double w = 2.0 * pi * f / rate, cw = std::cos (w), sw = std::sin (w);
+                    double re = 0.0, im = 0.0, cs = 1.0, sn = 0.0;
+                    for (float v : *x)
+                    {
+                        re += v * cs;
+                        im += v * sn;
+                        const double next = cs * cw - sn * sw;
+                        sn = sn * cw + cs * sw;
+                        cs = next;
+                    }
+                    bins.push_back (re * re + im * im);
+                }
+                double mean = 0.0;
+                for (double b : bins)
+                    mean += b / (double) bins.size();
+                for (double b : bins)
+                    worst = std::max (worst, db (b / mean));
+            }
+            checkRange ("Plate: strongest mode 80-330 Hz, re the band's mean (dB)", worst, 0.0, 10.0);
+        }
+
+        // Even through the mids too: with mode gains straight from the shapes, a few modes come out
+        // far stronger than the rest, and the spectrum's spread over 1/6 octaves was 7.2 dB (Modern
+        // 6.2, a random response 5.6); a tail like that rings on notes and sounds phasey
+        {
+            Controls c;
+            c.mix = 1.0;
+            c.character = plate;
+            const auto ir = run (c, impulse (rate, 3.0), rate);
+            double spread = 0.0;
+            int bands = 0;
+            for (const auto* x : { &ir.left, &ir.right })
+                for (double centre : { 630.0, 1000.0, 1600.0, 2500.0 })
+                {
+                    double sum = 0.0, squares = 0.0;
+                    int count = 0;
+                    for (double f = centre / 1.06; f < centre * 1.06; f += 0.33)
+                    {
+                        const double w = 2.0 * pi * f / rate, cw = std::cos (w), sw = std::sin (w);
+                        double re = 0.0, im = 0.0, cs = 1.0, sn = 0.0;
+                        for (float v : *x)
+                        {
+                            re += v * cs;
+                            im += v * sn;
+                            const double next = cs * cw - sn * sw;
+                            sn = sn * cw + cs * sw;
+                            cs = next;
+                        }
+                        const double level = db (re * re + im * im);
+                        sum += level;
+                        squares += level * level;
+                        ++count;
+                    }
+                    spread += std::sqrt (squares / count - (sum / count) * (sum / count));
+                    ++bands;
+                }
+            checkRange ("Plate: spread of the spectrum over 1/6 octaves, 0.6-2.5 kHz (dB)", spread / bands, 0.0, 6.5);
+        }
+
+        // Level: the tail matches Modern's at the defaults, for a mono source with music's spectrum
+        // (pink noise, the same in both sides). Uncorrelated sides come in 3 dB lower through the
+        // plate's one driver.
+        {
+            auto in = noise (rate, 6.0);
+            float b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;     // Paul Kellet's pink filter
+            for (size_t n = 0; n < in.left.size(); ++n)
+            {
+                const float w = in.left[n];
+                b0 = 0.99886f * b0 + w * 0.0555179f; b1 = 0.99332f * b1 + w * 0.0750759f;
+                b2 = 0.96900f * b2 + w * 0.1538520f; b3 = 0.86650f * b3 + w * 0.3104856f;
+                b4 = 0.55000f * b4 + w * 0.5329522f; b5 = -0.7616f * b5 - w * 0.0168980f;
+                in.left[n] = in.right[n] = 0.5f * (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362f);
+                b6 = w * 0.115926f;
+            }
+            Controls c;
+            c.mix = 1.0;
+            const double modern = power (run (c, in, rate).left, rate, 3.0, 6.0);
+            c.character = plate;
+            const double plateLevel = power (run (c, in, rate).left, rate, 3.0, 6.0);
+            checkRange ("Plate: wet level re Modern, defaults, mono pink noise (dB)", db (plateLevel / modern), -1.0, 1.0);
+        }
+
+        // Freeze: held, and back to decaying after
+        {
+            auto c = platePlain (2.0);
+            auto in = noise (rate, 30.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.freeze = t >= 0.9 && t < 26.0;
+                r.setControls (k);
+            });
+            // Each band's energy is held exactly; modes under 1 Hz apart still beat, so the windows are long
+            checkRange ("Plate: frozen level, 21-25 s vs 2-6 s (dB)", db (power (out.left, rate, 21.0, 25.0) / power (out.left, rate, 2.0, 6.0)), -0.15, 0.15);
+            checkRange ("Plate: after unfreezing, 27.5-28 s vs 26.5-27 s (dB)",
+                        db (power (out.left, rate, 27.5, 28.0) / power (out.left, rate, 26.5, 27.0)), -40.0, -10.0);
+        }
+
+        // Switching Modern to Plate in a tail: the tank takes no more input and rings out
+        {
+            auto c = plain (3.0);
+            auto in = noise (rate, 6.0);
+            for (size_t n = (size_t) (0.5 * rate); n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.character = t < 1.0 ? modern : plate;
+                r.setControls (k);
+            });
+            checkTrue ("Switching to Plate in a tail: finite and below 20", finiteAndBelow (out, 20.0f));
+            checkRange ("Switching to Plate: the tank's tail goes on, 1.0-1.1 s vs 0.9-1.0 s (dB)",
+                        db (power (out.left, rate, 1.0, 1.1) / power (out.left, rate, 0.9, 1.0)), -3.0, 1.0);
+
+            auto quiet = plain (2.0);
+            quiet.character = plate;
+            Reverb r;
+            r.setControls (quiet);
+            r.prepare (rate);
+            auto burst = noise (rate, 0.2);
+            auto rest = silence (rate, 12.0);
+            r.process (burst.left.data(), burst.right.data(), false, (int) burst.left.size());
+            for (size_t p = 0; p < rest.left.size(); p += 512)
+                r.process (rest.left.data() + p, rest.right.data() + p, false, 512);
+            checkTrue ("Plate: asleep 12 s after a burst at Decay 2 s", r.isAsleep());
+        }
+    }
+
     std::printf ("\nCost\n");
     {
         const double rate = 48000.0, seconds = 20.0;
@@ -644,6 +913,20 @@ int main()
         const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
         std::printf ("     stereo at 48 kHz, Lo-Fi: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
         checkCost ("Real-time factor, Lo-Fi (sanitized build)", seconds / elapsed, 15.0, 1e9);
+        (void) out;
+    }
+    {
+        const double rate = 48000.0, seconds = 10.0;
+        Controls c;
+        c.character = plate;
+        auto in = noise (rate, seconds);
+        const auto start = std::chrono::steady_clock::now();
+        const auto out = run (c, in, rate);
+        const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        std::printf ("     stereo at 48 kHz, Plate: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
+        // The sanitizer checks every load of the mode loop and stops it vectorizing: an -O2 build
+        // without it runs the Plate at about 39x real time
+        checkCost ("Real-time factor, Plate (sanitized build)", seconds / elapsed, 0.8, 1e9);
         (void) out;
     }
 

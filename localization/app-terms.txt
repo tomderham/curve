@@ -320,6 +320,7 @@ Pitch
 Cents
 Match
 Lo-Fi
+Plate
 Apply
 Ratio
 Chord

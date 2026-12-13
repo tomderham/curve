@@ -76,7 +76,7 @@ public:
     InternalParameter& getCharacterParameter() noexcept   { return *characterParam; }
 
     /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
-    static constexpr std::array<const char*, 3> characterNames { "Modern", "Vintage", "Lo-Fi" };
+    static constexpr std::array<const char*, 4> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate" };
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
 
 private:

@@ -36,6 +36,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "ReverbPlateDsp.h"
+
 //==============================================================================
 /**
     The Reverb node's processing: an algorithmic reverb for everyday use, built for
@@ -60,6 +62,10 @@
     that sample at 20 kHz with gentle 7 kHz filters (so some aliasing gets through) and 10 bits
     behind a 2:1 compander (a gritty noise that follows the level). Modern runs none of this,
     so it is exactly the reverb it was.
+
+    Plate is a studio steel plate, modeled from its vibration modes (ReverbPlateDsp.h) in place
+    of the tank: one driver from the input's sum, two pickups. Switching to or from it, the
+    other engine takes no more input and rings out its tail.
 
     Sample-rate independent (everything is in ms and Hz), no latency, no
     allocation after prepare(). Sleeps while the input and the tail are silent.
@@ -86,10 +92,10 @@ struct Controls
     double modulation = 0.3;        // 0 .. 1
     double width = 1.0;             // 0 mono .. 1 full
     bool freeze = false;
-    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi
+    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate
 };
 
-enum Character { modern = 0, vintage = 1, loFi = 2 };
+enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3 };
 
 constexpr double maxPreDelayMs = 250.0;
 constexpr double lowCrossoverHz = 200.0;
@@ -393,6 +399,9 @@ public:
             for (size_t i = 0; i < 4; ++i)
                 diffusionLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? Lengths::inputLeft : Lengths::inputRight)[i] * 0.001 * sampleRate));
 
+        plateEngine.prepare (sampleRate);
+        plateDelay = (float) plateEngine.delaySamples();
+
         maxModulation = (float) (maxModulationMs * 0.001 * sampleRate);
         for (size_t i = 0; i < lanes; ++i)
         {
@@ -429,6 +438,8 @@ public:
         }
 
         clearConverters();
+        plateLowCut.clear();
+        plateHighCut.clear();
 
         // Jump straight to the controls, with nothing to smooth from
         scale = scaleTarget();
@@ -444,6 +455,11 @@ public:
         loFiAmount = loFiAmountTarget;
         vintageRunning = characterAmountTarget > 0.0f;
         diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
+        plateInjection = plateInjectionTarget;
+        plateEngine.reset();
+        plateRunning = plateSelected();
+        tankRunning = ! plateRunning;
+        plateQuiet = tankQuiet = 0;
         inputFade = 0.0f;     // fades in, unless the next block is silent
         quietSamples = 0;
         asleep = true;
@@ -469,7 +485,21 @@ public:
         }
 
         asleep = false;
-        float wetPeak = 0.0f, inputPeak = 0.0f;
+        float tankPeak = 0.0f, platePeak = 0.0f, inputPeak = 0.0f;
+
+        // Switched to an engine that had stopped: its tail was cleared when it stopped
+        if (plateSelected() && ! plateRunning)
+        {
+            plateEngine.settle();
+            plateRunning = true;
+        }
+        if (! plateSelected())
+            tankRunning = true;
+        if (plateRunning)
+        {
+            plateEngine.updateDecay (numSamples);
+            plateEngine.setHolding (controls.freeze && plateSelected() && same (plateInjection, 0.0f));
+        }
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -483,12 +513,17 @@ public:
                 inputFade = std::min (1.0f, inputFade + inputStep);
 
             // Input: pre-delay, low and high cut, then diffusion on each side
-            float diffused[2];
+            float diffused[2] {}, plateIn[2] {};
             for (size_t s = 0; s < 2; ++s)
             {
                 const float x = inputFade * (s == 0 ? inL : inR);
                 const float delayed = preDelay[s].read (preDelaySamples + 2.0f);     // 2 samples more, for the cubic
+                if (plateRunning)     // earlier by the plate's own delay, so the two start together
+                    plateIn[s] = preDelay[s].read (std::max (0.0f, preDelaySamples - plateDelay) + 2.0f);
                 preDelay[s].write (x);
+
+                if (! tankRunning)
+                    continue;
 
                 float low, high, unused;
                 lowCut[s].process (delayed, unused, high);
@@ -502,66 +537,112 @@ public:
                 diffused[s] = y;
             }
 
-            // Tank: lane outputs, mixed by the 8x8 Hadamard matrix, scaled by 1/sqrt(8) so it's
-            // orthogonal (a fast Walsh-Hadamard transform: three stages of butterflies)
-            std::array<float, lanes> mixed;
-            for (size_t i = 0; i < lanes; ++i)
-                mixed[i] = delay2[i].read (lengths2[i]);
-
-            for (size_t half = 1; half < lanes; half *= 2)
-                for (size_t i = 0; i < lanes; i += 2 * half)
-                    for (size_t j = i; j < i + half; ++j)
-                    {
-                        const float a = mixed[j], b = mixed[j + half];
-                        mixed[j] = a + b;
-                        mixed[j + half] = a - b;
-                    }
-
-            for (auto& m : mixed)
-                m *= hadamardScale;
-
-            const float l = diffused[0], r = diffused[1];
-            const std::array<float, lanes> inject { l, r, -l, -r, l, -r, -l, r };
-
-            for (size_t i = 0; i < lanes; ++i)
+            float wetL = 0.0f, wetR = 0.0f;
+            if (tankRunning)
             {
-                // Modulation: a slow sine per lane, each at its own rate
-                lfoSin[i] += lfoStep[i] * lfoCos[i];
-                lfoCos[i] -= lfoStep[i] * lfoSin[i];
-                const float modulated = lengthsAp1[i] + modulationSamples * lfoSin[i];
+                // Tank: lane outputs, mixed by the 8x8 Hadamard matrix, scaled by 1/sqrt(8) so it's
+                // orthogonal (a fast Walsh-Hadamard transform: three stages of butterflies)
+                std::array<float, lanes> mixed;
+                for (size_t i = 0; i < lanes; ++i)
+                    mixed[i] = delay2[i].read (lengths2[i]);
 
-                const float a = allpass1[i].process (mixed[i] + injection * inject[i], modulated, diffusion * (float) Lengths::allpass1Gain);
-                const float b = delay1[i].read (lengths1[i]);
-                delay1[i].write (stored (a));
+                for (size_t half = 1; half < lanes; half *= 2)
+                    for (size_t i = 0; i < lanes; i += 2 * half)
+                        for (size_t j = i; j < i + half; ++j)
+                        {
+                            const float a = mixed[j], b = mixed[j + half];
+                            mixed[j] = a + b;
+                            mixed[j + half] = a - b;
+                        }
 
-                // Three-band decay: lows below ~200 Hz, highs above ~4 kHz, each with its own gain
-                lowState[i] = b + lowSplit * (lowState[i] - b);
-                highState[i] = b + highSplit * (highState[i] - b);
-                const float damped = gains.low[i] * lowState[i] + gains.mid[i] * (highState[i] - lowState[i])
-                                   + gains.high[i] * (b - highState[i]);
+                for (auto& m : mixed)
+                    m *= hadamardScale;
 
-                delay2[i].write (stored (allpass2[i].process (damped, lengthsAp2[i], diffusion * (float) Lengths::allpass2Gain)));
+                const float l = diffused[0], r = diffused[1];
+                const std::array<float, lanes> inject { l, r, -l, -r, l, -r, -l, r };
+
+                for (size_t i = 0; i < lanes; ++i)
+                {
+                    // Modulation: a slow sine per lane, each at its own rate
+                    lfoSin[i] += lfoStep[i] * lfoCos[i];
+                    lfoCos[i] -= lfoStep[i] * lfoSin[i];
+                    const float modulated = lengthsAp1[i] + modulationSamples * lfoSin[i];
+
+                    const float a = allpass1[i].process (mixed[i] + injection * inject[i], modulated, diffusion * (float) Lengths::allpass1Gain);
+                    const float b = delay1[i].read (lengths1[i]);
+                    delay1[i].write (stored (a));
+
+                    // Three-band decay: lows below ~200 Hz, highs above ~4 kHz, each with its own gain
+                    lowState[i] = b + lowSplit * (lowState[i] - b);
+                    highState[i] = b + highSplit * (highState[i] - b);
+                    const float damped = gains.low[i] * lowState[i] + gains.mid[i] * (highState[i] - lowState[i])
+                                       + gains.high[i] * (b - highState[i]);
+
+                    delay2[i].write (stored (allpass2[i].process (damped, lengthsAp2[i], diffusion * (float) Lengths::allpass2Gain)));
+                }
+
+                // Output: taps across the lanes
+                wetL = tapSum (leftTaps);
+                wetR = tapSum (rightTaps);
+                if (vintageRunning)
+                {
+                    wetL = outputConverter (0, wetL);
+                    wetR = outputConverter (1, wetR);
+                }
+                tankPeak = std::max (tankPeak, std::max (std::abs (wetL), std::abs (wetR)));
             }
 
-            // Output: taps across the lanes, then width and mix
-            float wetL = tapSum (leftTaps), wetR = tapSum (rightTaps);
-            if (vintageRunning)
+            // Plate: one driver from the sum of the sides, through its own low and high cut
+            if (plateRunning)
             {
-                wetL = outputConverter (0, wetL);
-                wetR = outputConverter (1, wetR);
+                float low, high, unused, plateL, plateR;
+                plateLowCut.process (0.5f * (plateIn[0] + plateIn[1]), unused, high);
+                plateHighCut.process (high, low, unused);
+                plateEngine.process (plateInjection * low, plateL, plateR);
+                platePeak = std::max (platePeak, std::max (std::abs (plateL), std::abs (plateR)));
+                wetL += plateL;
+                wetR += plateR;
             }
+
+            // Width and mix
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * width * (wetL - wetR);
             const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
-            wetPeak = std::max (wetPeak, std::max (std::abs (wetL), std::abs (wetR)));     // the tank's own level, whatever the Mix
 
             left[n] = dryGain * inL + outL;
             right[n] = dryGain * inR + outR;
         }
 
+        // The engine switched away from stops once its tail has died away
+        const int stopAfter = (int) (0.5 * sampleRate);
+        if (plateRunning && ! plateSelected())
+        {
+            plateQuiet = platePeak < silence ? plateQuiet + numSamples : 0;
+            if (plateQuiet > stopAfter)
+            {
+                plateEngine.reset();
+                plateLowCut.clear();
+                plateHighCut.clear();
+                plateRunning = false;
+                plateQuiet = 0;
+            }
+        }
+        if (tankRunning && plateSelected())
+        {
+            tankQuiet = tankPeak < silence ? tankQuiet + numSamples : 0;
+            if (tankQuiet > stopAfter)
+            {
+                clearTank();
+                tankRunning = false;
+                tankQuiet = 0;
+            }
+        }
+
         // Fall asleep once the tail has died away and the input has been silent for a while
+        // (the engines' own levels, whatever the Mix)
+        const float wetPeak = std::max (tankPeak, platePeak);
         const bool quiet = wetPeak < silence && inputPeak < silence && ! controls.freeze;
         quietSamples = quiet ? quietSamples + numSamples : 0;
-        if (quietSamples > (int) (0.5 * sampleRate))
+        if (quietSamples > stopAfter)
         {
             reset();     // asleep, at the controls as they are
             inputFade = 1.0f;     // it starts from silence: the next sound goes in whole
@@ -590,26 +671,34 @@ private:
 
     void updateTargets() noexcept
     {
+        // With Plate chosen, the tank takes no input and rings out at the controls' rates (not
+        // frozen), as the Character it was
+        if (! plateSelected())
+            tankCharacter = std::clamp (controls.character, (int) modern, (int) loFi);
+        tankFrozen = controls.freeze && ! plateSelected();
+
         const double x = sizeScale (controls.size);
         const double rt = std::clamp (controls.decaySeconds, 0.05, 100.0);
         for (size_t i = 0; i < lanes; ++i)
         {
             const double seconds = laneSeconds (i, x);
-            gainTargets.mid[i]  = controls.freeze ? 1.0f : (float) decayGain (seconds, rt);
-            gainTargets.low[i]  = controls.freeze ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.lowDecay, 0.05, 2.0));
-            gainTargets.high[i] = controls.freeze ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.highDecay, 0.05, 2.0));
+            gainTargets.mid[i]  = tankFrozen ? 1.0f : (float) decayGain (seconds, rt);
+            gainTargets.low[i]  = tankFrozen ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.lowDecay, 0.05, 2.0));
+            gainTargets.high[i] = tankFrozen ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.highDecay, 0.05, 2.0));
         }
 
-        injectionTarget = controls.freeze ? 0.0f : 0.6f;
+        injectionTarget = controls.freeze || plateSelected() ? 0.0f : 0.6f;
+        plateInjectionTarget = plateSelected() && ! controls.freeze ? 1.0f : 0.0f;
+        plateEngine.setDecay (rt, controls.lowDecay, controls.highDecay, controls.freeze && plateSelected());
         const double m = std::clamp (controls.mix, 0.0, 1.0);
         dryTarget = (float) std::cos (0.5 * pi * m);
         wetTarget = (float) std::sin (0.5 * pi * m);
         widthTarget = (float) std::clamp (controls.width, 0.0, 1.0);
-        characterAmountTarget = controls.character == modern ? 0.0f : 1.0f;
-        loFiAmountTarget = controls.character == loFi ? 1.0f : 0.0f;
-        if (controls.character != modern)
+        characterAmountTarget = tankCharacter == modern ? 0.0f : 1.0f;
+        loFiAmountTarget = tankCharacter == loFi ? 1.0f : 0.0f;
+        if (tankCharacter != modern)
         {
-            const bool steep = controls.character != loFi;
+            const bool steep = tankCharacter != loFi;
             const double band = steep ? vintageBandHz : loFiBandHz;
             for (size_t s = 0; s < 2; ++s)
             {
@@ -618,7 +707,7 @@ private:
             }
         }
         // Frozen, the modulation fades out: its fractional reads lose a little treble on each pass
-        modulationTarget = controls.freeze ? 0.0f
+        modulationTarget = tankFrozen ? 0.0f
                                            : (float) (std::clamp (controls.modulation, 0.0, 1.0) * maxModulationMs * 0.001 * sampleRate);
 
         // Cut filters change per block; the SVF takes coefficient changes smoothly
@@ -628,6 +717,8 @@ private:
             lowCut[s].setCutoff (controls.lowCutHz, sampleRate);
             highCut[s].setCutoff (highCutHz, sampleRate);
         }
+        plateLowCut.setCutoff (controls.lowCutHz, sampleRate);
+        plateHighCut.setCutoff (highCutHz, sampleRate);
 
 
         setLengths (x);
@@ -690,6 +781,7 @@ private:
         }
 
         glide (injection, injectionTarget);
+        glide (plateInjection, plateInjectionTarget);
         glide (modulationSamples, modulationTarget);
         glide (dryGain, dryTarget);
         glide (wetGain, wetTarget);
@@ -724,6 +816,29 @@ private:
         }
     }
 
+    /** The tank, its input filters and converters cleared: it has stopped. */
+    void clearTank() noexcept
+    {
+        for (size_t s = 0; s < 2; ++s)
+        {
+            lowCut[s].clear();
+            highCut[s].clear();
+            for (auto& d : diffusers[s])
+                d.clear();
+        }
+        for (size_t i = 0; i < lanes; ++i)
+        {
+            allpass1[i].clear();
+            delay1[i].clear();
+            allpass2[i].clear();
+            delay2[i].clear();
+            lowState[i] = highState[i] = 0.0f;
+        }
+        clearConverters();
+    }
+
+    bool plateSelected() const noexcept    { return controls.character == plate; }
+
     /** The input's converter: the anti-aliasing filter, then Lo-Fi's sampling, crossfaded in. */
     float inputConverter (size_t side, float x) noexcept
     {
@@ -745,7 +860,7 @@ private:
         toward zero would let a held tail fade). */
     float stored (float x) const noexcept
     {
-        if (! vintageRunning || controls.freeze)
+        if (! vintageRunning || tankFrozen)
             return x;
         return x + characterAmount * (fixedPoint (x, tankSteps) - x);
     }
@@ -765,6 +880,7 @@ private:
         stretchLengths();
         gains = gainTargets;
         injection = injectionTarget;
+        plateInjection = plateInjectionTarget;
         modulationSamples = modulationTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
@@ -773,6 +889,9 @@ private:
         loFiAmount = loFiAmountTarget;
         vintageRunning = characterAmountTarget > 0.0f;
         diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
+        // Asleep, both engines are clear: only the chosen one starts again
+        plateRunning = plateSelected();
+        tankRunning = ! plateRunning;
         inputFade = 1.0f;     // silence in: nothing to fade in
         asleep = true;
     }
@@ -837,5 +956,11 @@ private:
     float inputFade = 1.0f, inputStep = 0.0f;
     int quietSamples = 0;
     bool asleep = true;
+
+    Plate plateEngine;
+    Svf plateLowCut, plateHighCut;
+    float plateDelay = 0.0f, plateInjection = 0.0f, plateInjectionTarget = 0.0f;
+    int tankCharacter = modern, plateQuiet = 0, tankQuiet = 0;
+    bool tankFrozen = false, plateRunning = false, tankRunning = true;
 };
 } // namespace ReverbDsp

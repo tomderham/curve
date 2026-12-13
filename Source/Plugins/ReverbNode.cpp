@@ -45,10 +45,11 @@ public:
         characterLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (characterLabel);
 
-        const std::array<const char*, 3> characterTips {
+        const std::array<const char*, 4> characterTips {
             "Today's reverb: smooth and full-range",
             "A late-1980s 16-bit rack reverb: a sparser tail whose echoes stay apart longer, a 15 kHz band, and 16-bit grain at the very end",
-            "An early-1980s budget reverb: Vintage's tail through 10-bit converters at 20 kHz, with a 7 kHz band, some aliasing and a gritty noise that follows the level"
+            "An early-1980s budget reverb: Vintage's tail through 10-bit converters at 20 kHz, with a 7 kHz band, some aliasing and a gritty noise that follows the level",
+            "A studio steel plate of the late 1950s: dense from the start, with no separate echoes, bright, and darker as it fades"
         };
         for (size_t i = 0; i < characterButtons.size(); ++i)
         {
@@ -66,6 +67,9 @@ public:
         freezeButton.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
         freezeButton.setColour (juce::TextButton::buttonOnColourId, colour);
         content.addAndMakeVisible (freezeButton);
+
+        characterBinding.onParameterChanged = [this] { showCharacter(); };
+        showCharacter();
 
         setAccent (colour);
         openAtBaseSize();
@@ -106,9 +110,22 @@ private:
         freezeButton.setBounds (10 + 3 * slotWidth + 4, 286, slotWidth - 8, 24);
 
         characterLabel.setBounds (14, 266, 3 * slotWidth - 8, 16);
-        const int segment = (3 * slotWidth - 8) / 3;
+        const int segment = (3 * slotWidth - 8) / (int) characterButtons.size();
         for (size_t i = 0; i < characterButtons.size(); ++i)
             characterButtons[i].setBounds (14 + (int) i * segment, 286, segment, 24);
+    }
+
+    /** A plate is one size and doesn't move: Size and Modulation do nothing with it. */
+    void showCharacter()
+    {
+        const bool plate = node.getCharacterParameter().getIndex() == ReverbDsp::plate;
+        sizeSlider.setEnabled (! plate);
+        modulationSlider.setEnabled (! plate);
+        sizeSlider.setTooltip (plate ? "Off for Plate: a plate is one size" : "How big the space is, from a small room to a large hall");
+        modulationSlider.setTooltip (plate ? "Off for Plate: a plate doesn't move"
+                                           : "Slow movement in the tail, which smooths out metallic ringing. Lower it for a steadier pitch on held notes");
+        sizeLabel.setEnabled (! plate);
+        modulationLabel.setEnabled (! plate);
     }
 
     juce::Rectangle<int> getBypassArea() const override
@@ -138,7 +155,7 @@ private:
     juce::Label titleLabel;
     juce::TextButton freezeButton { "Freeze" };
     juce::Label characterLabel;
-    std::array<juce::TextButton, 3> characterButtons;
+    std::array<juce::TextButton, 4> characterButtons;
     juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
     juce::Label mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
@@ -156,7 +173,7 @@ private:
     InternalSliderBinding widthBinding      { node.getWidthParameter(), widthSlider };
     InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeButton };
     InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
-                                                    { &characterButtons[0], &characterButtons[1], &characterButtons[2] }, 1 };
+                                                    { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
 };
 
@@ -261,7 +278,7 @@ void ReverbNode::updateControls()
     c.highDecay = highDecayParam->get() / 100.0;
     c.width = widthParam->get() / 100.0;
     c.freeze = freezeParam->isOn();
-    c.character = juce::jlimit (0, 2, characterParam->getIndex());
+    c.character = juce::jlimit (0, (int) characterNames.size() - 1, characterParam->getIndex());
     reverb.setControls (c);
 }
 
@@ -399,7 +416,7 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
 
     xml.setAttribute ("freeze", freezeParam->isOn());
-    xml.setAttribute ("character", characterNames[(size_t) juce::jlimit (0, 2, characterParam->getIndex())]);
+    xml.setAttribute ("character", characterNames[(size_t) juce::jlimit (0, (int) characterNames.size() - 1, characterParam->getIndex())]);
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
