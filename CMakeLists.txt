@@ -54,6 +54,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/PluginGraph.cpp
     Source/Plugins/PhaserNode.cpp
     Source/Plugins/EnvelopeFilterNode.cpp
+    Source/Plugins/PitchNode.cpp
+    Source/Plugins/PitchEditor.cpp
     Source/Plugins/TapeEchoNode.cpp
     Source/Plugins/TremoloNode.cpp
     Source/Plugins/TunerNode.cpp

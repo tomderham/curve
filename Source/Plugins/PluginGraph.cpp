@@ -82,6 +82,17 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
     newDocument();
     graph.addListener (this);
 
+    // From whichever thread the plug-in reports it on, and maybe from inside a rebuild: a rebuild
+    // of its own, on the message thread, once that's done
+    latencyWatcher.onLatencyChanged = [weakSelf = WeakReference<PluginGraph> (this)]
+    {
+        MessageManager::callAsync ([weakSelf]
+        {
+            if (auto* self = weakSelf.get())
+                self->graph.rebuild();
+        });
+    };
+
     // A Tuner set to show its window when muted, e.g. from a footswitch: brought forward, and put
     // away again after if it wasn't open before
     TunerNode::setShowHandler (this, [weakSelf = WeakReference<PluginGraph> (this)] (TunerNode& tuner, bool show)
@@ -143,6 +154,8 @@ PluginGraph::~PluginGraph()
     graph.removeChangeListener (this);
     closeAnyOpenPluginWindows();
     stopWatchingPluginStates();
+    for (auto* node : graph.getNodes())
+        node->getProcessor()->removeListener (&latencyWatcher);
     graph.clear();
 }
 
@@ -163,6 +176,23 @@ void PluginGraph::listenForEdits()
 {
     lastTopology = getTopology();
     graph.addChangeListener (this);
+    watchLatencies();
+}
+
+void PluginGraph::watchLatencies()
+{
+    // Not the graph's own input and output nodes, whose latency is always none
+    Array<AudioProcessor*> processors;
+
+    for (auto* node : graph.getNodes())
+        if (auto* processor = node->getProcessor())
+            if (dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (processor) == nullptr)
+                processors.add (processor);
+
+    latencyWatcher.remember (processors);
+
+    for (auto* processor : processors)
+        processor->addListener (&latencyWatcher);   // once each, if it's already watched
 }
 
 void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
@@ -171,6 +201,7 @@ void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
     {
         lastTopology = std::move (topology);
         changed();
+        watchLatencies();
     }
 
     for (int i = activePluginWindows.size(); --i >= 0;)

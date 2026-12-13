@@ -123,6 +123,8 @@ Stereo Utility
 Tidy Up Layout
 Not normalized
 Restore Layout
+Oct Down to Up
+Detune Shallow
 Curve Plugins
 Follow System
 Open at Login
@@ -130,6 +132,7 @@ Parametric EQ
 Sync to Tempo
 Toggle Bypass
 Vary by Scene
+2nd to 3rd Up
 Audio Output
 Invert Phase
 Liquid Glass
@@ -160,6 +163,7 @@ Normalizing
 Repeat Rate
 Clean Blend
 Transparent
+Detune Deep
 Start Over
 Compressor
 Curve Help
@@ -178,6 +182,8 @@ Saturation
 Asymmetric
 Distortion
 Compressed
+1 Oct Down
+2 Oct Down
 Listen To
 Chromatic
 Audio I/O
@@ -201,6 +207,9 @@ Tape Wear
 Darkening
 Overdrive
 Symmetric
+Semitones
+Dive Bomb
+Momentary
 Loudness
 MIDI I/O
 Settings
@@ -214,6 +223,8 @@ Feedback
 Position
 Envelope
 Clipping
+2 Oct Up
+1 Oct Up
 Ceiling
 Sustain
 Limiter
@@ -226,6 +237,11 @@ Release
 Trigger
 Cut Off
 Contour
+Quality
+Treadle
+Setting
+Harmony
+Classic
 Volume
 Chorus
 Disable
@@ -243,6 +259,10 @@ LFO to
 Normal
 Treble
 Rodent
+Detune
+Engine
+Chords
+Engage
 Color
 Attack
 Supply
@@ -265,6 +285,9 @@ Level
 Range
 Turbo
 Shred
+Pitch
+Cents
+Match
 Done
 Rate
 Sync
@@ -284,6 +307,10 @@ Fuzz
 High
 Mode
 Face
+Live
+Bend
+Rise
+Fall
 VCA
 OTA
 Pan

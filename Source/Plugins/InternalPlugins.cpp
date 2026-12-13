@@ -74,6 +74,7 @@
 #include "TapeEchoNode.h"
 #include "TremoloNode.h"
 #include "EnvelopeFilterNode.h"
+#include "PitchNode.h"
 #include "TunerNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
@@ -274,6 +275,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         EnvelopeFilterNode().fillInPluginDescription (envf);
         result.push_back (envf);
 
+        PluginDescription ptch;
+        PitchNode().fillInPluginDescription (ptch);
+        result.push_back (ptch);
+
         PluginDescription tunr;
         TunerNode().fillInPluginDescription (tunr);
         result.push_back (tunr);
@@ -387,6 +392,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },
         [] { return std::make_unique<EnvelopeFilterNode>(); },
+        [] { return std::make_unique<PitchNode>(); },
         [] { return std::make_unique<TunerNode>(); },
         [] { return std::make_unique<MeterNode>(); },
         [] { return std::make_unique<ScoreViewerNode>(); },

@@ -380,6 +380,55 @@ public:
     File getSuggestedSaveAsFile (const File& defaultFile) override;
 
     //==============================================================================
+    // Rebuilds the graph when a plug-in's latency changes (as the Pitch plug-in's does when its quality
+    // or engine changes), so the delays that line up parallel paths follow it: JUCE's graph reads
+    // latencies only when it rebuilds. Declared before the graph, so it outlives the plug-ins it
+    // listens to
+    struct LatencyWatcher final : public AudioProcessorListener
+    {
+        std::function<void()> onLatencyChanged;
+
+        /** The plug-ins' latencies as they are now, which later reports are compared with. */
+        void remember (const Array<AudioProcessor*>& processors)
+        {
+            const std::lock_guard<std::mutex> lockHeld (mutex);
+            latencies.clear();
+
+            for (auto* processor : processors)
+                latencies[processor] = processor->getLatencySamples();
+        }
+
+        void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
+
+        // JUCE's default change details say the latency changed whenever anything did, and the
+        // graph reports a change to every node it rebuilds with, so only a latency that really is
+        // different counts: else each rebuild set off another, until the stack ran out
+        void audioProcessorChanged (AudioProcessor* processor, const ChangeDetails& details) override
+        {
+            if (! details.latencyChanged || processor == nullptr || onLatencyChanged == nullptr)
+                return;
+
+            {
+                const std::lock_guard<std::mutex> lockHeld (mutex);
+                const auto latency = processor->getLatencySamples();
+                const auto known = latencies.find (processor);
+
+                if (known == latencies.end() || known->second == latency)
+                    return;
+
+                known->second = latency;
+            }
+
+            onLatencyChanged();
+        }
+
+    private:
+        std::mutex mutex;   // reports come from whichever thread the plug-in makes them on
+        std::map<AudioProcessor*, int> latencies;
+    };
+    LatencyWatcher latencyWatcher;
+    void watchLatencies();   // the plug-ins in the graph now; again after adding some
+
     TransportGraph graph;
 
     //==============================================================================
