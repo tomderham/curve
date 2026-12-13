@@ -109,7 +109,8 @@ inline void upgradeWindowLayout (juce::XmlElement& graph)
 
 /** The Audio Input and Audio Output nodes, whose channel count is the audio interface's, not
     something set in the preset: it's whatever interface was in use when the scene was saved.
-    It's in their LAYOUT, and in numInputs and numOutputs on their PLUGIN description.
+    It's in their LAYOUT, and in numInputs and numOutputs on their PLUGIN description. And the
+    ends of the master's bus, Master and From Preset, whose channel count is the bus's setting.
 */
 inline bool isAudioDeviceNode (const juce::XmlElement& node)
 {
@@ -117,7 +118,7 @@ inline bool isAudioDeviceNode (const juce::XmlElement& node)
     if (plugin == nullptr || ! plugin->getStringAttribute ("format").equalsIgnoreCase ("Internal"))
         return false;
 
-    for (const auto* name : { "Audio Input", "Audio Output" })
+    for (const auto* name : { "Audio Input", "Audio Output", "Master", "From Preset" })
         if (plugin->getStringAttribute ("name").equalsIgnoreCase (name)
             || plugin->getStringAttribute ("file").equalsIgnoreCase (name))
             return true;
@@ -135,7 +136,8 @@ inline bool isNeverBypassed (const juce::XmlElement& node)
         return false;
 
     // And those with no audio or MIDI to bypass (see PluginGraph::canBeBypassed())
-    for (const auto* name : { "Audio Input", "Audio Output", "MIDI Input", "MIDI Output", "Meter", "Score Viewer", "Music Remote", "Transport" })
+    for (const auto* name : { "Audio Input", "Audio Output", "MIDI Input", "MIDI Output", "Meter", "Score Viewer", "Music Remote", "Transport", "Tuner",
+                              "Master", "From Preset" })
         if (plugin->getStringAttribute ("name").equalsIgnoreCase (name)
             || plugin->getStringAttribute ("file").equalsIgnoreCase (name))
             return true;

@@ -724,23 +724,34 @@ public:
             ch.restS = ch.state.s;
             ch.restW = ch.state.w;
         }
+        matchedOnce = false;
+        measurement.active = false;
         reset();
     }
 
+    /** Starts afresh. On the audio thread too (a switch to this circuit, or bypass switched off):
+        the level match made for these Drive, Gain and Clip settings is kept, and only measured,
+        all at once, when there isn't one. */
     void reset()
     {
         applyTargets();
         drive.snap(); gain.snap(); tone.snap(); bass.snap(); mid.snap(); treble.snap(); contour.snap(); level.snap();
         applyKnobs();
-        matchedOnce = false;
-        measurement.active = false;
-        updateLevelMatch (std::numeric_limits<int>::max());
+        const bool matchKept = matchedOnce && ! measurement.active && ! moved (matched.driveDb, target.driveDb)
+                            && ! moved (matched.gain, target.gain) && matched.clip == target.clip;
+        if (! matchKept)
+        {
+            matchedOnce = false;
+            measurement.active = false;
+            updateLevelMatch (std::numeric_limits<int>::max());
+        }
         levelMatch.snap();
         for (auto& ch : channels)
         {
             ch.os.reset();
             ch.copying = false;
             ch.resting = false;
+            ch.inSync = true;
             fast.reset (ch.state);
         }
         countdown = 0;
@@ -767,8 +778,10 @@ public:
         const int count = std::min (numChannels, (int) channels.size());
 
         // A channel whose input this block is the same as the first's (a mono source on a stereo
-        // track) copies the first's output rather than running the circuit again. One that has
-        // been copying, and now differs, takes up the first's state, which is what its own would be.
+        // track) copies the first's output rather than running the circuit again, while its circuit
+        // is where the first's is: since a reset, or since both settled at rest in the same place.
+        // Otherwise the same input (silence from both, say) would cut its own tail short. One that
+        // has been copying, and now differs, takes up the first's state, which is what its own would be.
         for (int c = 1; c < count; ++c)
         {
             auto& ch = channels[(size_t) c];
@@ -779,7 +792,9 @@ public:
                 ch.state = channels[0].state;   // the same sizes: no allocation
                 ch.resting = channels[0].resting;
             }
-            ch.copying = same;
+            if (! same)
+                ch.inSync = false;
+            ch.copying = same && ch.inSync;
         }
 
         // A channel given silence (an input with nothing connected, or the guitar's off), once its
@@ -841,7 +856,13 @@ public:
                     fast.step (ch.state, v, &y);
                     v = y;
                 }
-                const double volts = ch.os.down (up);
+                double volts = ch.os.down (up);
+                if (! std::isfinite (volts))   // NaN in the state (a solve gone wrong): start afresh
+                {
+                    fast.reset (ch.state);
+                    ch.os.reset();
+                    volts = 0.0;
+                }
                 ch.peak = std::max (ch.peak, std::abs (volts));
                 data[c][n] = (float) (volts * out);
             }
@@ -853,6 +874,16 @@ public:
             if (! ch.copying && ! ch.resting && ch.silentInput && ! knobsMoved && ch.peak < restingVolts
                 && fast.distance (ch.state, ch.restS, ch.restW) < settledVolts)
                 ch.resting = true;
+        }
+
+        // Both at rest, their circuits where each other's are: the same input from here gives the
+        // same output, so it can be copied again
+        for (int c = 1; c < count; ++c)
+        {
+            auto& ch = channels[(size_t) c];
+            if (! ch.inSync && ch.resting && channels[0].resting
+                && fast.distance (ch.state, channels[0].state.s, channels[0].state.w) < restingVolts)
+                ch.inSync = true;
         }
     }
 
@@ -870,6 +901,7 @@ private:
         Oversampler<factor> os;
         Circuit::State state;
         bool copying = false;   // copying the first channel's output (the same input)
+        bool inSync = true;     // its circuit where the first channel's is, so it may copy it
         bool resting = false;   // silent, its circuit held where it settled
         bool silentInput = false;
         double peak = 0.0;      // this block's largest output, in volts before Level

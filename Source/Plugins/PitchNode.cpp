@@ -379,6 +379,10 @@ void PitchNode::stopMatch()
 
 void PitchNode::feedMatch (const juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
 {
+    // A finished match's result is the message thread's until it has read it: a new one waits
+    if (matchFinished.load (std::memory_order_acquire))
+        return;
+
     if (matchStartRequested.exchange (false))
     {
         matchMain.reset();
@@ -458,19 +462,28 @@ void PitchNode::handleAsyncUpdate()
     if (const int latency = wantedLatency.load(); latency != getLatencySamples())
         setLatencySamples (latency);
 
-    if (matchFinished.exchange (false))
+    if (matchFinished.load (std::memory_order_acquire))
     {
-        const auto& r = resultFromKey ? keyResult : mainResult;
-        lastMatch.fromKey = resultFromKey;
+        // Read before matchFinished is cleared, which lets the audio thread start another
+        const auto r = resultFromKey ? keyResult : mainResult;
+        const bool fromKey = resultFromKey;
+        const auto samples = matchSamples.load();
+        matchFinished.store (false, std::memory_order_release);
+
+        // Match pressed again meanwhile: that one's the answer wanted
+        if (matchStartRequested.load())
+            return;
+
+        lastMatch.fromKey = fromKey;
         lastMatch.cents = r.cents;
         lastMatch.confidence = r.confidence;
-        lastMatch.seconds = (double) matchSamples.load() / currentSampleRate;
+        lastMatch.seconds = (double) samples / currentSampleRate;
 
         // Enough heard, and a clear answer: Cents set so the main input matches
         if (lastMatch.seconds >= minimumMatchSeconds && r.frames >= 20 && r.confidence >= minimumConfidence)
         {
             lastMatch.state = MatchStatus::State::applied;
-            const double cents = resultFromKey ? r.cents : -r.cents;
+            const double cents = fromKey ? r.cents : -r.cents;
             centsParam->beginChangeGesture();
             centsParam->set ((float) (std::round (cents * 10.0) / 10.0));
             centsParam->endChangeGesture();

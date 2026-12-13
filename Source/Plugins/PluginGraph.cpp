@@ -2566,11 +2566,36 @@ void PluginGraph::stopWatchingPluginStates()
 
 bool PluginGraph::hasOnlyDefaultNodes() const
 {
-    return graph.getConnections().empty()
-        && std::all_of (graph.getNodes().begin(), graph.getNodes().end(), [] (auto* node)
-           {
-               return isConfiguredByAudioSettings (*node->getProcessor());
-           });
+    // A master preset's default also has From Preset, connected to the Audio Output channel for
+    // channel (see addFromPresetToOutput())
+    const bool master = isMaster();
+
+    const bool onlyDefaultNodes = std::all_of (graph.getNodes().begin(), graph.getNodes().end(), [master] (auto* node)
+    {
+        return isConfiguredByAudioSettings (*node->getProcessor()) || (master && isMasterBusNode (*node->getProcessor()));
+    });
+
+    if (! onlyDefaultNodes)
+        return false;
+
+    const auto connections = graph.getConnections();
+
+    if (! master)
+        return connections.empty();
+
+    using IONode = AudioProcessorGraph::AudioGraphIOProcessor;
+
+    return ! connections.empty()
+        && std::all_of (connections.begin(), connections.end(), [this] (const AudioProcessorGraph::Connection& c)
+    {
+        auto* source = graph.getNodeForId (c.source.nodeID);
+        auto* destination = graph.getNodeForId (c.destination.nodeID);
+        auto* io = destination != nullptr ? dynamic_cast<IONode*> (destination->getProcessor()) : nullptr;
+
+        return source != nullptr && isMasterBusNode (*source->getProcessor())
+            && io != nullptr && io->getType() == IONode::audioOutputNode
+            && c.source.channelIndex == c.destination.channelIndex;
+    });
 }
 
 bool PluginGraph::differsFromSaved (const XmlElement& current) const
@@ -2616,14 +2641,15 @@ bool PluginGraph::differsFromSaved (const XmlElement& current) const
             Curve::Scenes::removeDescriptionTimes (*node);
 
             // The audio device nodes' channels follow the interface, not the preset, so opening it on
-            // one with more or fewer channels isn't a change to it
-            if (auto* plugin = node->getChildByName ("PLUGIN");
-                plugin != nullptr && plugin->getStringAttribute ("format").equalsIgnoreCase ("Internal")
-                && (plugin->getStringAttribute ("name").equalsIgnoreCase (Curve::AudioConstants::audioInputName)
-                    || plugin->getStringAttribute ("name").equalsIgnoreCase (Curve::AudioConstants::audioOutputName)))
+            // one with more or fewer channels isn't a change to it; the master bus's ends follow
+            // its width setting
+            if (Curve::Scenes::isAudioDeviceNode (*node))
             {
-                plugin->removeAttribute ("numInputs");
-                plugin->removeAttribute ("numOutputs");
+                if (auto* plugin = node->getChildByName ("PLUGIN"))
+                {
+                    plugin->removeAttribute ("numInputs");
+                    plugin->removeAttribute ("numOutputs");
+                }
 
                 if (auto* layout = node->getChildByName ("LAYOUT"))
                     node->removeChildElement (layout, true);

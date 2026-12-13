@@ -436,6 +436,40 @@ void testStereoCopy (const NamedDesign& p)
     checkRange (label, worst, 0.0, 1e-6);
 }
 
+void testStereoTailKept (const NamedDesign& p)
+{
+    // Different input on each channel, then silence on both (the same input): the second's tail
+    // is its own, not the first's (checked against a pedal given only the second channel)
+    Knobs k = p.base;
+    k.gain = 0.7;
+    CircuitPedal<8> both (*p.design), alone (*p.design);
+    for (auto* pedal : { &both, &alone })
+    {
+        pedal->setControls (k);
+        pedal->prepare (48000.0, 2);
+    }
+    std::vector<float> a (9600, 0.0f), b (9600, 0.0f), c;
+    for (size_t i = 0; i < 2400; ++i)
+    {
+        a[i] = (float) (0.05 * std::sin (2.0 * pi * 220.0 * (double) i / 48000.0));
+        b[i] = (float) (0.4 * std::sin (2.0 * pi * 330.0 * (double) i / 48000.0));
+    }
+    c = b;
+    for (size_t start = 0; start < a.size(); start += 480)
+    {
+        float* stereo[] = { a.data() + start, b.data() + start };
+        both.process (stereo, 2, 480);
+        float* mono[] = { c.data() + start };
+        alone.process (mono, 1, 480);
+    }
+    double worst = 0.0;
+    for (size_t i = 0; i < b.size(); ++i)
+        worst = std::max (worst, (double) std::abs (b[i] - c[i]));
+    char label[96];
+    std::snprintf (label, sizeof label, "%s: own tail kept when both go silent (max diff)", p.name);
+    checkRange (label, worst, 0.0, 1e-6);
+}
+
 // Whether a block came out exactly silent: a resting channel's (a running circuit's rarely is)
 bool silentBlock (const float* x, int n)
 {
@@ -590,6 +624,7 @@ int main()
         testLevelMatch (p);
         testLevelMatchAfterMove (p);
         testStereoCopy (p);
+        testStereoTailKept (p);
         testSilence (p);
         testLowOversampling (p);
         testCost (p, 40000.0);

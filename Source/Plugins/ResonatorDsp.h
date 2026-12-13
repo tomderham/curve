@@ -152,6 +152,8 @@ public:
         mask = size - 1;
     }
 
+    bool isAllocated() const noexcept { return ! line.empty(); }
+
     void clear() noexcept
     {
         std::fill (line.begin(), line.end(), 0.0f);
@@ -180,23 +182,31 @@ public:
         // The loop's DC blocker: as low as keeps the loop under 1 where its phase comes round to 0
         // below the note, which is about 1 - 2.4 / ratio of the blocker's gain, for a blocker at
         // the note / ratio
-        const auto lowPass = [a] (double radians)
-        {
-            return std::abs ((1.0 - a) / (1.0 - a * std::polar (1.0, -radians)));
-        };
-        double lowPassStrongest = 0.0;
-        for (int k = 1; k <= harmonics; ++k)
-            lowPassStrongest = std::max (lowPassStrongest, lowPass (w * k));
+        // The low-pass is strongest at its lowest harmonic: a one-pole's gain only falls up to Nyquist
+        const double lowPassStrongest = std::abs ((1.0 - a) / (1.0 - a * std::polar (1.0, -w)));
         const double overOne = perPeriod / std::max (lowPassStrongest, 1e-6);
         constexpr double margin = 0.002, highestRatio = 512.0;
         const double ratio = overOne <= 1.0 - margin ? highestRatio
                                                      : std::min (highestRatio, 2.4 / (1.0 - (1.0 - margin) / overOne));
         const double r = std::exp (-2.0 * pi * (hz / ratio) / sampleRate);
 
-        const auto response = [a, r] (double radians)
+        const auto responseAt = [a, r] (std::complex<double> z1)
         {
-            const std::complex<double> z1 = std::polar (1.0, -radians);
             return (1.0 - a) / (1.0 - a * z1) * (1.0 - z1) / (1.0 - r * z1);
+        };
+        const auto response = [&responseAt] (double radians) { return responseAt (std::polar (1.0, -radians)); };
+
+        // At every harmonic: z^-k by turning a phasor, rather than a sine and cosine each (thousands
+        // of harmonics for a low note at a high rate), set right again now and then
+        const std::complex<double> turn = std::polar (1.0, -w);
+        const auto forEachHarmonic = [&] (auto&& f)
+        {
+            std::complex<double> z1 = turn;
+            for (int k = 1; k <= harmonics; ++k)
+            {
+                f (responseAt (z1));
+                z1 = (k & 63) == 0 ? std::polar (1.0, -w * (k + 1)) : z1 * turn;
+            }
         };
 
         // The filters' phase delay at the note comes off the delay, so the loop is one period
@@ -205,19 +215,18 @@ public:
 
         // The comb rings only at its harmonics: the strongest of them falls 60 dB in Decay
         double strongest = 0.0;
-        for (int k = 1; k <= harmonics; ++k)
-            strongest = std::max (strongest, std::abs (response (w * k)));
+        forEachHarmonic ([&] (std::complex<double> h) { strongest = std::max (strongest, std::abs (h)); });
         const double g = perPeriod / std::max (strongest, 1e-6);
 
         // A broadband sound comes out at about its own level: each harmonic's power gain, the ring
         // without the input, is loop^2/(1 - loop^2), averaged over the band. Not below 0.01,
         // where at the shortest Decay of a low note the ring is little more than one echo
         double gain = 0.0;
-        for (int k = 1; k <= harmonics; ++k)
+        forEachHarmonic ([&] (std::complex<double> h)
         {
-            const double loop = g * std::abs (response (w * k));
+            const double loop = g * std::abs (h);
             gain += loop * loop / std::max (1e-9, 1.0 - loop * loop);
-        }
+        });
         gain = std::max (0.01, gain / harmonics);
 
         targetLow = (float) a;
@@ -329,6 +338,9 @@ public:
     /** Processes in place: left and right are the output; with monoInput, the input is in left only. */
     void process (float* left, float* right, bool monoInput, int numSamples) noexcept
     {
+        if (! voiceArray[0].isAllocated())   // not yet prepared: the input passes through
+            return;
+
         updateTargets();
 
         if (asleep && peak (left, right, monoInput, numSamples) < silence)

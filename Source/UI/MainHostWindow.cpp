@@ -1622,8 +1622,8 @@ void MainHostWindow::filesDropped (const StringArray& files, int x, int y)
             auto profile = AutoEQDataManager::parseCalibrationFile (firstFile);
             if (profile.has_value() && ! profile->bands.empty())
             {
-                auto pos = graphHolder->graphPanel != nullptr
-                             ? graphHolder->graphPanel->getLocalPoint (this, Point<int> (x, y))
+                auto pos = graphHolder->getEditedPanel() != nullptr
+                             ? graphHolder->getEditedPanel()->getLocalPoint (this, Point<int> (x, y))
                              : graphHolder->getLocalPoint (this, Point<int> (x, y));
                 applyCalibrationProfileAtLocation (*profile, pos);
                 return;
@@ -1634,8 +1634,8 @@ void MainHostWindow::filesDropped (const StringArray& files, int x, int y)
             OwnedArray<PluginDescription> typesFound;
             knownPluginList.scanAndAddDragAndDroppedFiles (formatManager, files, typesFound);
 
-            auto pos = graphHolder->graphPanel != nullptr
-                         ? graphHolder->graphPanel->getLocalPoint (this, Point<int> (x, y))
+            auto pos = graphHolder->getEditedPanel() != nullptr
+                         ? graphHolder->getEditedPanel()->getLocalPoint (this, Point<int> (x, y))
                          : graphHolder->getLocalPoint (this, Point<int> (x, y));
 
             for (int i = 0; i < jmin (5, typesFound.size()); ++i)

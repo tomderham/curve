@@ -218,6 +218,10 @@ void DigitalDelayNode::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // Not yet prepared: the input passes through, before anything reads the DSP's empty buffers
+    if (dryBuffer.getNumSamples() <= 0)
+        return;
+
     double bpm = 120.0;
     if (auto* head = getPlayHead())
         if (const auto pos = head->getPosition())

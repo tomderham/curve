@@ -155,9 +155,10 @@ namespace ApplicationsFolder
             NSURL* folder = [NSURL fileURLWithPath: toNSString (destinationFolder) isDirectory: YES];
             NSURL* destination = [folder URLByAppendingPathComponent: pathOf (source).lastPathComponent];
             NSError* error = nil;
+            NSURL* trashed = nil;
 
             if ([files fileExistsAtPath: pathOf (destination)]
-                && ! [files trashItemAtURL: destination resultingItemURL: nil error: &error])
+                && ! [files trashItemAtURL: destination resultingItemURL: &trashed error: &error])
             {
                 errorMessage = "The copy of Curve already in " + destinationFolder + " couldn't be moved to the Trash. " + describe (error);
                 return {};
@@ -170,6 +171,18 @@ namespace ApplicationsFolder
             if (! copied)
             {
                 errorMessage = describe (error);
+
+                // The copy that was there put back, so a failed install doesn't leave none: what
+                // a failed copy left behind goes first
+                if (trashed != nil)
+                {
+                    if ([files fileExistsAtPath: pathOf (destination)])
+                        [files removeItemAtURL: destination error: nil];
+
+                    if (! [files moveItemAtURL: trashed toURL: destination error: nil])
+                        errorMessage += " The copy of Curve that was in " + destinationFolder + " is in the Trash.";
+                }
+
                 return {};
             }
 
@@ -178,7 +191,7 @@ namespace ApplicationsFolder
         }
     }
 
-    void openOnceQuit (int waitForPid, const std::string& appPath, const std::string& volumeToEject)
+    bool openOnceQuit (int waitForPid, const std::string& appPath, const std::string& volumeToEject)
     {
         @autoreleasepool
         {
@@ -197,7 +210,7 @@ namespace ApplicationsFolder
             task.standardInput = NSFileHandle.fileHandleWithNullDevice;
             task.standardOutput = NSFileHandle.fileHandleWithNullDevice;
             task.standardError = NSFileHandle.fileHandleWithNullDevice;
-            [task launchAndReturnError: nil];
+            return [task launchAndReturnError: nil];
         }
     }
 }

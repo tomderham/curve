@@ -649,6 +649,10 @@ public:
         dryWrite = 0;
         smoothedTreadle = treadle;
         momentaryPhase = momentary ? 1.0 : 0.0;
+        activeSetting = setting;
+        switchOffset = 0.0;
+        dryLevel = dryLevelFor (settings()[(size_t) setting]);
+        wetLevel = wetLevelFor (settings()[(size_t) setting]);
     }
 
     void setSetting (int index) noexcept       { setting = std::clamp (index, 0, (int) settings().size() - 1); }
@@ -693,9 +697,21 @@ public:
     }
 
 private:
+    static float dryLevelFor (const Setting& s) noexcept { return s.dry ? 0.7071f : 0.0f; }
+    static float wetLevelFor (const Setting& s) noexcept { return s.dry ? 0.7071f : 1.0f; }
+
     void processBlock (const float* const* in, float* const* out, int numChannels, int numSamples)
     {
-        const auto& s = settings()[(size_t) setting];
+        // Another setting: its interval glides in from where the last one was, over a few ms, and the
+        // dry and wet levels move across, rather than stepping (a click)
+        if (setting != activeSetting)
+        {
+            const auto& next = settings()[(size_t) setting];
+            switchOffset = lastSemitones - (next.heel + (next.toe - next.heel) * lastPosition);
+            activeSetting = setting;
+        }
+        const auto& s = settings()[(size_t) activeSetting];
+        const double switchDecay = std::exp (-1.0 / (0.005 * rate));
         const double treadleSmoothing = 1.0 - std::exp (-1.0 / (0.008 * rate));
         const double riseStep = 1.0 / std::max (1.0, rise * rate), fallStep = 1.0 / std::max (1.0, fall * rate);
 
@@ -717,7 +733,8 @@ private:
                 position = smoothedTreadle;
             }
 
-            const double semitones = s.heel + (s.toe - s.heel) * position;
+            switchOffset = std::abs (switchOffset) < 1.0e-6 ? 0.0 : switchOffset * switchDecay;
+            const double semitones = s.heel + (s.toe - s.heel) * position + switchOffset;
             ratios[(size_t) n] = (float) (semitones == 0.0 ? 1.0 : semitonesToRatio (semitones));
             lastSemitones = semitones;
             lastPosition = position;
@@ -755,14 +772,18 @@ private:
         else
             chords.process (in, wetPointers.data(), numChannels, numSamples, ratios.data());
 
-        const float dryGain = s.dry ? 0.7071f : 0.0f, wetGain = s.dry ? 0.7071f : 1.0f;
+        const float dryTarget = dryLevelFor (s), wetTarget = wetLevelFor (s);
+        const float levelStep = (float) (1.0 / (0.005 * rate));
         for (int n = 0; n < numSamples; ++n)
         {
+            dryLevel = dryTarget > dryLevel ? std::min (dryTarget, dryLevel + levelStep) : std::max (dryTarget, dryLevel - levelStep);
+            wetLevel = wetTarget > wetLevel ? std::min (wetTarget, wetLevel + levelStep) : std::max (wetTarget, wetLevel - levelStep);
             const int64_t read = dryWrite + n - latency;
             for (int c = 0; c < numChannels; ++c)
             {
                 const float d = dry[(size_t) c][(size_t) (read & dmask)];
-                out[c][n] = s.dry ? dryGain * d + wetGain * wet[(size_t) c][(size_t) n] : wet[(size_t) c][(size_t) n];
+                out[c][n] = dryLevel > 0.0f ? dryLevel * d + wetLevel * wet[(size_t) c][(size_t) n]
+                                            : wetLevel * wet[(size_t) c][(size_t) n];
             }
         }
         dryWrite += numSamples;
@@ -778,7 +799,9 @@ private:
     int drySize = 0;
     int64_t dryWrite = 0;
 
-    int setting = 1;
+    int setting = 1, activeSetting = 1;
+    double switchOffset = 0.0;            // semitones still gliding from the last setting's interval
+    float dryLevel = 0.0f, wetLevel = 1.0f;
     double treadle = 0.0, smoothedTreadle = 0.0;
     Engine engine = Engine::classic;
     LowDelayShifter::Delay delay = LowDelayShifter::Delay::long10;

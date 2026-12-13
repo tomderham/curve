@@ -1198,6 +1198,7 @@ public:
                     controlUpdate();
                 counter = (counter + 1) % controlInterval;
                 advanceTransport (vTarget);
+                syncBlend += syncSmoothing * ((target.syncSeconds > 0.0 ? 1.0 : 0.0) - syncBlend);
                 positions[written & mask] = position;
                 for (auto& ch : channels)
                     ch.tape[written & mask] = 0.0;
@@ -1205,6 +1206,8 @@ public:
             }
             for (int c = 0; c < count; ++c)
                 std::fill (data[c], data[c] + numSamples, 0.0f);
+            // The delay shown still follows the controls
+            shownDelay.store (1000.0 * headOneDistance * shortestRatio (target.mode, syncBlend > 0.5) / speed);
             return;
         }
         asleep = false;
@@ -1229,6 +1232,21 @@ public:
                 const size_t oldest = written - (mask - 4);
                 if (written - i > mask - 4)
                     i = oldest;
+                // Far behind (after a reset, or waking): the positions only increase, so searched
+                // for rather than walked, which could take most of the tape in one sample
+                if (i + 67 < written && positions[(i + 64) & mask] <= want)
+                {
+                    size_t lo = i + 64, hi = written - 2;   // positions[lo] <= want; hi is past the last allowed
+                    while (hi - lo > 1)
+                    {
+                        const size_t mid = lo + (hi - lo) / 2;
+                        if (positions[mid & mask] <= want)
+                            lo = mid;
+                        else
+                            hi = mid;
+                    }
+                    i = lo;
+                }
                 while (i > oldest && positions[i & mask] > want)
                     --i;   // Sync moving the heads apart
                 while (i + 3 < written && positions[(i + 1) & mask] <= want)

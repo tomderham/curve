@@ -1102,7 +1102,20 @@ public:
       }
 
       // Opened once this copy has quit, as only one Curve runs at a time
-      ApplicationsFolder::openOnceQuit((int) getpid(), installed, misplaced.diskImageVolume);
+      if (!ApplicationsFolder::openOnceQuit((int) getpid(), installed, misplaced.diskImageVolume)) {
+        // It's installed, but can't be opened from here: shown, to open by hand
+        juce::File(installed).revealToUser();
+
+        juce::NativeMessageBox::showAsync(
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::InfoIcon)
+                .withTitle("Curve Is in Applications")
+                .withMessage("Curve couldn't reopen itself. Open it from your Applications folder.")
+                .withButton("Quit"),
+            [](int) { JUCEApplicationBase::quit(); });
+        return;
+      }
+
       JUCEApplicationBase::quit();
     });
   }

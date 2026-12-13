@@ -799,19 +799,20 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const auto model = getModel();
     const int circuit = getCircuit (model);
     const bool turbo = turboOn(), useLow = lowOversampling();
+    bool fresh = false;
     if (model != runningModel || circuit != runningCircuit || turbo != runningTurbo || useLow != runningLow)
     {
         runningModel = model;
         runningCircuit = circuit;
         runningTurbo = turbo;
         runningLow = useLow;
-        resetModel (model, circuit, turbo, useLow);
+        fresh = true;
     }
 
     const bool bypassed = bypassParam->isOn();
 
-    // Switched back on: afresh
-    if (! bypassed && bypassMix >= 1.0f)
+    // Switched back on: afresh. Once, if both
+    if (fresh || (! bypassed && bypassMix >= 1.0f))
         resetModel (model, circuit, turbo, useLow);
 
     // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy

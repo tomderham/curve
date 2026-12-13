@@ -273,17 +273,23 @@ class FrameRecorder
 public:
     explicit FrameRecorder (size_t capacity = 20000) : frames (capacity) {}
 
-    /** Message thread. */
+    /** Message thread. A new recording: the audio thread starts it over at its next push(), so
+        written is only ever stored there, even by a push() still running from the last. */
     void start()
     {
-        recording.store (false, std::memory_order_release);
-        written.store (0, std::memory_order_release);
+        generation.fetch_add (1, std::memory_order_acq_rel);
         recording.store (true, std::memory_order_release);
     }
 
     void stop()                         { recording.store (false, std::memory_order_release); }
     bool isRecording() const noexcept   { return recording.load (std::memory_order_acquire); }
-    size_t size() const noexcept        { return written.load (std::memory_order_acquire); }
+
+    /** The frames recorded since start(): none until the audio thread has started over. */
+    size_t size() const noexcept
+    {
+        const auto wanted = generation.load (std::memory_order_acquire);
+        return started.load (std::memory_order_acquire) == wanted ? written.load (std::memory_order_acquire) : 0;
+    }
 
     /** The frames written so far; only those up to size() are complete. */
     std::vector<Frame> copy() const
@@ -297,6 +303,11 @@ public:
     {
         if (! recording.load (std::memory_order_acquire))
             return;
+        if (const auto wanted = generation.load (std::memory_order_acquire); started.load (std::memory_order_relaxed) != wanted)
+        {
+            written.store (0, std::memory_order_release);
+            started.store (wanted, std::memory_order_release);
+        }
         const auto n = written.load (std::memory_order_relaxed);
         if (n >= frames.size())
             return;
@@ -307,6 +318,7 @@ public:
 private:
     std::vector<Frame> frames;
     std::atomic<size_t> written { 0 };
+    std::atomic<unsigned> generation { 0 }, started { 0 };   // start()s asked for, and the one written to
     std::atomic<bool> recording { false };
 };
 

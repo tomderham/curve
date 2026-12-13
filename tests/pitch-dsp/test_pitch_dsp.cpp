@@ -622,6 +622,41 @@ void testStereo()
     checkRange ("High: right minus half the left", worst, 0.0, 0.01);
 }
 
+void testMoreChannels()
+{
+    std::printf ("\nMore than two channels: each pair shifted as the first\n");
+    const double rate = 48000.0;
+    const auto left = harmonicTone (220.0, 2.0, rate, 0.4);
+    Signal right (left.size());
+    for (size_t i = 0; i < left.size(); ++i) right[i] = 0.5f * left[i];
+
+    for (int channels : { 3, 4 })
+    {
+        LowDelayShifter g;
+        prepareLive (g, rate, channels, semitonesToRatio (3.0));
+        std::vector<Signal> out ((size_t) channels, Signal (left.size()));
+        for (size_t i = 0; i < left.size(); i += 256)
+        {
+            const float* ip[] = { left.data() + i, right.data() + i, left.data() + i, right.data() + i };
+            float* op[] = { out[0].data() + i, out[1].data() + i, out[2].data() + i, out[3 % (size_t) channels].data() + i };
+            g.process (ip, op, channels, 256);
+        }
+        double worst = 0.0, level = 0.0;
+        for (size_t i = (size_t) (0.5 * rate); i < left.size(); ++i)
+        {
+            worst = std::max (worst, (double) std::abs (out[2][i] - out[0][i]));
+            if (channels == 4)
+                worst = std::max (worst, (double) std::abs (out[3][i] - out[1][i]));
+            level = std::max (level, (double) std::abs (out[2][i]));
+        }
+        char label[96];
+        std::snprintf (label, sizeof label, "Live, %d channels: the third as the first (max diff)", channels);
+        checkRange (label, worst, 0.0, channels == 4 ? 1.0e-6 : 0.05);
+        std::snprintf (label, sizeof label, "Live, %d channels: the third's level", channels);
+        checkRange (label, level, 0.1, 1.0);
+    }
+}
+
 void testInPlace()
 {
     std::printf ("\nIn place gives the same as out of place\n");
@@ -757,6 +792,7 @@ int main()
     testTuningEstimator();
     testShiftOnChords();
     testStereo();
+    testMoreChannels();
     testInPlace();
     testRobustness();
     testCost();

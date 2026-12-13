@@ -221,12 +221,18 @@ private:
     and what it sends to the master. The master keeps running through it, so its plug-ins aren't
     interrupted. Switching master presets fades the master out as well.
 */
-class FadingAudioProcessorPlayer final : public AudioIODeviceCallback
+class FadingAudioProcessorPlayer final : public AudioIODeviceCallback,
+                                         private AudioProcessorListener
 {
 public:
     FadingAudioProcessorPlayer() : player (true), masterPlayer (true)
     {
         masterMidiDrain.ensureSize (4096);
+    }
+
+    ~FadingAudioProcessorPlayer() override
+    {
+        setMasterProcessor (nullptr);
     }
 
     void setProcessor (AudioProcessor* proc)
@@ -237,7 +243,16 @@ public:
     /** The master's graph, which runs after the preset's while the master is wanted. */
     void setMasterProcessor (AudioProcessor* proc)
     {
+        if (auto* old = masterPlayer.getCurrentProcessor())
+            old->removeListener (this);
+
         masterPlayer.setProcessor (proc);
+
+        // Its latency as the message thread sets it, for the audio thread to read
+        masterLatency.store (proc != nullptr ? proc->getLatencySamples() : 0, std::memory_order_relaxed);
+
+        if (proc != nullptr)
+            proc->addListener (this);
     }
 
     AudioProcessor* getCurrentProcessor() const
@@ -324,8 +339,7 @@ public:
     /** The master graph's latency, while it runs, added to the preset's. */
     int getMasterLatencySamples() const
     {
-        auto* master = masterPlayer.getCurrentProcessor();
-        return master != nullptr && masterChain.isRunning() ? master->getLatencySamples() : 0;
+        return masterChain.isRunning() ? masterLatency.load (std::memory_order_relaxed) : 0;
     }
 
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
@@ -415,10 +429,8 @@ public:
         }
 
         // The master, after the preset, added to what the preset plays straight out
-        auto* master = masterPlayer.getCurrentProcessor();
-
         masterChain.process (outputChannelData, numOutputChannels, numSamples,
-                             master != nullptr ? master->getLatencySamples() : 0,
+                             masterLatency.load (std::memory_order_relaxed),
                              [&] (float* const* masterOuts, int numMasterOuts, int n)
                              {
                                  masterPlayer.audioDeviceIOCallbackWithContext (inputChannelData, numInputChannels,
@@ -476,7 +488,17 @@ public:
     }
 
 private:
+    // The master graph's latency changes on the message thread, as it's rebuilt
+    void audioProcessorChanged (AudioProcessor* proc, const ChangeDetails& details) override
+    {
+        if (details.latencyChanged && proc == masterPlayer.getCurrentProcessor())
+            masterLatency.store (proc->getLatencySamples(), std::memory_order_relaxed);
+    }
+
+    void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
+
     AudioProcessorPlayer player, masterPlayer;
+    std::atomic<int> masterLatency { 0 };
     Curve::Master::Chain masterChain;
     MidiBuffer masterMidiDrain; // audio thread only
     juce::LinearSmoothedValue<float> fadeGain { 1.0f };
@@ -592,6 +614,7 @@ private:
 
     // The node whose window's crop is being edited, as the status bar shows it
     AudioProcessorGraph::NodeID croppingNode;
+    PluginGraph* croppingGraph = nullptr;   // whose window it is
     void updateCropStatus();
 
     juce::String lastDeviceName;

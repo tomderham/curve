@@ -2032,12 +2032,15 @@ private:
 
         [root layoutSubtreeIfNeeded];
 
-        // Taller than the screen allows: the lists made shorter, presets first, down to a few rows each
+        // Taller than the screen allows: the lists made shorter, presets first, down to a few rows each.
+        // The master's presets are beside the presets, so either may be what makes that row tall:
+        // measured again after each
         if (auto excess = [stack fittingSize].height - availableHeight; excess > 0)
         {
             struct List { NSLayoutConstraint* height; CGFloat minHeight; };
 
             for (const auto& list : { List { presetsHeight, 3 * (tileHeight + tileGap) - tileGap },
+                                      List { masterHeight, 3 * (tileHeight + tileGap) - tileGap },
                                       List { pluginsHeight, 3 * (pluginRowHeight + pluginRowGap) - pluginRowGap } })
             {
                 if (list.height == nil || excess <= 0)
@@ -2048,7 +2051,8 @@ private:
                 if (by > 0)
                 {
                     [list.height setConstant: [list.height constant] - by];
-                    excess -= by;
+                    [root layoutSubtreeIfNeeded];
+                    excess = [stack fittingSize].height - availableHeight;
                 }
             }
 

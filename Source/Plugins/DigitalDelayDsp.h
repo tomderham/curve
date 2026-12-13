@@ -332,6 +332,9 @@ public:
     /** Processes in place: left and right are the output; with monoInput, the input is in left only. */
     void process (float* left, float* right, bool monoInput, int numSamples) noexcept
     {
+        if (mask == 0)   // not yet prepared: the input passes through
+            return;
+
         if (asleep && ! controls.hold && peak (left, right, monoInput, numSamples) < silence)
         {
             // Nothing in, nothing in the delay: the dry only, at the controls as they are

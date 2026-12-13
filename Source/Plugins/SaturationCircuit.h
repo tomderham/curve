@@ -1213,7 +1213,12 @@ private:
                 {
                     const auto& part = parts[(size_t) a];
                     if (part.kind == Part::opAmp)
-                        st.injections[(size_t) part.firstInjection] -= res[idx++];
+                    {
+                        // Within the rails, as the full step below keeps it
+                        double& y = st.injections[(size_t) part.firstInjection];
+                        const double closest = 1e-14 * part.swing;
+                        y = std::clamp (y - res[idx++], part.centre - part.swing + closest, part.centre + part.swing - closest);
+                    }
                     else
                     {
                         for (int j = 0; j < part.numInjections(); ++j)

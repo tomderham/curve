@@ -37,12 +37,14 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace PitchDsp
 {
 /**
-    The low-delay spectral pitch shifter, for Shift's Live quality and Bend's Chords engine. Stereo or mono.
+    The low-delay spectral pitch shifter, for Shift's Live quality and Bend's Chords engine. Stereo or mono;
+    more channels go through further shifters, a pair to each.
 
     The method is the one Fast Pitch (alvin-wrn/fast_pitch, MIT licence) describes; this is a separate
     implementation:
@@ -85,6 +87,15 @@ public:
         channels = std::clamp (newChannels, 1, 2);
         delay = newDelay;
 
+        // Channels past the first two: a pair (or one) to each further shifter
+        pairs.clear();
+        for (int first = 2; first < newChannels; first += 2)
+        {
+            pairs.push_back (std::make_unique<LowDelayShifter>());
+            pairs.back()->setRatio (targetRatio);
+            pairs.back()->prepare (rate, std::min (2, newChannels - first), newDelay);
+        }
+
         mul = rate > 132000.0 ? 4 : rate > 66000.0 ? 2 : 1;
         longest = 4096 * mul;
         heard = (delay == Delay::short5 ? 256 : 512) * mul;
@@ -114,19 +125,36 @@ public:
         ratio = targetRatio;
         dryGain = exactlyUnity() ? 1.0 : 0.0;
         resting = false;
+        for (auto& p : pairs)
+            p->reset();
     }
 
     int latencySamples() const noexcept { return heard; }
     Delay getDelay() const noexcept { return delay; }
 
     /** The ratio; followed per frame with a one-pole of about 30 ms in log frequency, landing exactly. */
-    void setRatio (double r) noexcept { targetRatio = r; }
+    void setRatio (double r) noexcept
+    {
+        targetRatio = r;
+        ratiosGiven = false;
+        for (auto& p : pairs)
+            p->setRatio (r);
+    }
 
     /** Processes in place or out of place. ratios, if given, holds a ratio per sample (already smoothed) and
         overrides setRatio. */
     void process (const float* const* in, float* const* out, int numChannels, int numSamples, const float* ratios = nullptr)
     {
+        // The channels past the first two, a pair to each further shifter
+        for (size_t p = 0; p < pairs.size(); ++p)
+        {
+            const int first = 2 + 2 * (int) p;
+            if (first < numChannels)
+                pairs[p]->process (in + first, out + first, std::min (2, numChannels - first), numSamples, ratios);
+        }
+
         numChannels = std::clamp (numChannels, 1, channels);
+        ratiosGiven = ratios != nullptr;
         const int ringSize = (int) outRing[0].size();
         const int dryMask = (int) dryRing[0].size() - 1;
         const double fadeStep = 1.0 / (0.02 * rate);
@@ -216,11 +244,14 @@ private:
     int64_t dryWrite = 0;
     double ratio = 1.0, targetRatio = 1.0, dryGain = 1.0;
     bool resting = false;
+    bool ratiosGiven = false;   // a ratio per sample, already smoothed: followed as it is
+    std::vector<std::unique_ptr<LowDelayShifter>> pairs;   // the channels past the first two
 
     static int nextPow2 (int n) { int p = 1; while (p < n) p *= 2; return p; }
     static double wrap (double x) { return x - twoPi * std::floor (x / twoPi + 0.5); }
 
-    bool exactlyUnity() const noexcept { return targetRatio == 1.0; }
+    // Not until the ratio has landed, so the dry doesn't fade in while the shift is still gliding home
+    bool exactlyUnity() const noexcept { return targetRatio == 1.0 && ratio == 1.0; }
 
     void release()
     {
@@ -331,8 +362,10 @@ private:
             resting = false;
         }
 
-        // The ratio, followed in log frequency; about 30 ms
-        if (std::abs (ratio - targetRatio) > 0.0)
+        // The ratio, followed in log frequency; about 30 ms. A ratio per sample is already smoothed
+        if (ratiosGiven)
+            ratio = targetRatio;
+        else if (std::abs (ratio - targetRatio) > 0.0)
         {
             const double k = 1.0 - std::exp (-hop / (0.03 * rate));
             const double l = std::log2 (ratio), t = std::log2 (targetRatio);

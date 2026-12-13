@@ -44,6 +44,7 @@ namespace ApplicationsFolder
     std::string install (const Misplaced&, const std::string& destinationFolder, std::string& errorMessage);
 
     /** Once the process waitForPid has quit, opens the app at appPath, then ejects the volume, if
-        one is given. Runs in a separate process, so it carries on after Curve quits. */
-    void openOnceQuit (int waitForPid, const std::string& appPath, const std::string& volumeToEject);
+        one is given. Runs in a separate process, so it carries on after Curve quits. False if
+        that process couldn't be started. */
+    bool openOnceQuit (int waitForPid, const std::string& appPath, const std::string& volumeToEject);
 }

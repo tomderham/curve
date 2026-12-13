@@ -171,6 +171,10 @@ void ResonatorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // Not yet prepared: the input passes through, before anything reads the DSP's empty buffers
+    if (dryBuffer.getNumSamples() <= 0)
+        return;
+
     updateControls();
     const bool monoInput = getTotalNumInputChannels() == 1;
 

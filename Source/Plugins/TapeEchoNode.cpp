@@ -83,7 +83,7 @@ public:
             content.addAndMakeVisible (b);
         }
 
-        setUpKnob (inputSlider, inputLabel, "Input", 70.0, "The level into the input amp and onto the tape: the lamp lights at 2 dB over the tape's nominal level");
+        setUpKnob (inputSlider, inputLabel, "Input", 100.0 * TapeEchoDsp::defaultInput, "The level into the input amp and onto the tape: the lamp lights at 2 dB over the tape's nominal level");
         setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "The tape's speed, so the delay: the motor glides to a new speed, and the pitch of the echoes with it");
         setUpKnob (divisionSlider, divisionLabel, "Repeat Rate", (double) TapeEchoNode::defaultDivision,
                    "Head 2's delay as a note value at the tempo: head 1 plays at half of it, head 3 at one and a half; the motor glides to it");

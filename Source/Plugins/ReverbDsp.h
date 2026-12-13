@@ -275,7 +275,11 @@ struct ConverterFilter
         // 1/Q of the Butterworth's pole pairs
         constexpr std::array<double, 4> eighth { 1.9616, 1.6629, 1.1111, 0.3902 };
         constexpr std::array<double, 2> fourth { 1.8478, 0.7654 };
-        used = steep ? 4 : 2;
+        // Sections coming back into use start empty, not from what they held when last used
+        const size_t wanted = steep ? 4 : 2;
+        for (size_t i = used; i < wanted; ++i)
+            sections[i].clear();
+        used = wanted;
         for (size_t i = 0; i < used; ++i)
             sections[i].setCutoff (hz, sampleRate, steep ? eighth[i] : fourth[i]);
     }

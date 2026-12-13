@@ -2402,9 +2402,15 @@ void GraphEditorPanel::changeListenerCallback (ChangeBroadcaster*)
 {
     updateMasterTitle();
 
-    // Another preset loaded: the size its graph was laid out at
+    // Another preset loaded: the size its graph was laid out at, if this graph is the one shown
+    // (the window is the other's while it's hidden, e.g. a master preset loaded from the menu bar)
     if (graph.getGraphGeneration() != editorSizeGeneration)
-        applyPresetEditorSize();
+    {
+        if (isVisible())
+            applyPresetEditorSize();
+        else
+            editorSizeGeneration = graph.getGraphGeneration();
+    }
 
     updateComponents();
 }
@@ -3159,6 +3165,7 @@ void GraphDocumentComponent::init()
         if (! midiEngine->isLearning())
         {
             croppingNode = {};
+            croppingGraph = nullptr;
             updateCropStatus();
         }
     };
@@ -3293,29 +3300,46 @@ void GraphDocumentComponent::resized()
 // As MIDI Learn shows its prompt, which has the status bar while it's on
 void GraphDocumentComponent::updateCropStatus()
 {
-    const auto node = graph != nullptr ? graph->getWindowCropEditingNode() : AudioProcessorGraph::NodeID();
+    // In the preset's graph or the master's: a crop is edited in one window at a time
+    PluginGraph* cropGraph = nullptr;
+    auto node = AudioProcessorGraph::NodeID();
 
-    if (node == croppingNode)
+    for (auto* g : { graph.get(), masterGraph.get() })
+    {
+        if (g != nullptr)
+        {
+            if (const auto n = g->getWindowCropEditingNode(); n != AudioProcessorGraph::NodeID())
+            {
+                cropGraph = g;
+                node = n;
+                break;
+            }
+        }
+    }
+
+    if (node == croppingNode && cropGraph == croppingGraph)
         return;
 
-    const bool finished = croppingNode != AudioProcessorGraph::NodeID() && node == AudioProcessorGraph::NodeID();
+    auto* finishedGraph = croppingNode != AudioProcessorGraph::NodeID() && node == AudioProcessorGraph::NodeID() ? croppingGraph : nullptr;
     croppingNode = node;
+    croppingGraph = cropGraph;
 
     // A crop is part of the window layout, which saving the preset doesn't save
     if (midiEngine == nullptr || ! midiEngine->isLearning())
     {
-        if (node != AudioProcessorGraph::NodeID())
-            showStatusMessage ("Cropping " + graph->getNodeDisplayName (node)
+        if (cropGraph != nullptr)
+            showStatusMessage ("Cropping " + cropGraph->getNodeDisplayName (node)
                                  + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in, or out to show more  "
                                  + String::fromUTF8 ("\xe2\x80\xa2") + "  Esc to finish");
-        else if (finished && graph != nullptr && graph->getFile().existsAsFile() && graph->windowsDifferFromLayout())
+        else if (finishedGraph != nullptr && finishedGraph->getFile().existsAsFile() && finishedGraph->windowsDifferFromLayout())
             showStatusMessage ("To keep the crop, select Save Window Layout from the window layout button beside the lock", 8000);
         else
             showStatusMessage ({});
     }
 
-    if (graphPanel != nullptr)
-        graphPanel->cropStateChanged();
+    for (auto* panel : { graphPanel.get(), masterPanel.get() })
+        if (panel != nullptr)
+            panel->cropStateChanged();
 }
 
 void GraphDocumentComponent::showStatusMessage (const String& message, int clearAfterMs)
@@ -3326,7 +3350,9 @@ void GraphDocumentComponent::showStatusMessage (const String& message, int clear
 
 void GraphDocumentComponent::createNewPlugin (const PluginDescriptionAndPreference& desc, Point<int> pos)
 {
-    graphPanel->createNewPlugin (desc, pos);
+    // Into the graph shown: the master's, while it's being edited
+    if (auto* panel = getEditedPanel())
+        panel->createNewPlugin (desc, pos);
 }
 
 void GraphDocumentComponent::releaseGraph()

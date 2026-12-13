@@ -218,6 +218,7 @@ public:
     void begin()
     {
         stage = Stage::intro;
+        model = node.getModel();
         setVisible (true);
         toFront (false);
         show ("Calibrate: step 1 of 2",
@@ -230,6 +231,14 @@ public:
     {
         if (! isVisible())
             return;
+
+        // Calibrating sets the model's own controls: another model chosen meanwhile (by MIDI, say)
+        // ends it, rather than applying one model's calibration to the other
+        if (node.getModel() != model)
+        {
+            close();
+            return;
+        }
 
         auto& recorder = node.getRecorder();
         const auto frames = recorder.size();
@@ -424,6 +433,8 @@ private:
         if (onClosed != nullptr)
             onClosed();
     }
+
+    NoiseGateNode::Model model {};   // the one being calibrated
 
     static constexpr double settleFrames = 500.0;     // 0.5 s of 1 ms frames, not used
     static constexpr double silenceFrames = 3000.0;   // then 3 s, measured
@@ -646,6 +657,10 @@ private:
     {
         meter.update();
         calibratePanel.tick();
+
+        // The model stays as it is while calibrating
+        for (auto* b : { &guitarButton, &studioButton })
+            b->setEnabled (! calibratePanel.isVisible());
 
         fallbackLabel.setVisible (node.parameter ("keyInput").isOn() && node.isKeyFallback());
 
