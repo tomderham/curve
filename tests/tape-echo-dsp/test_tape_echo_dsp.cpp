@@ -536,7 +536,22 @@ int main()
             checkRange (name, treble (hz, true) - treble (2.0 * hz, false), -3.0, 3.0);
         }
 
-        // Synced: Long changes only how far down the losses follow a slow note
+        // Synced: the note sets the speed, and Long does nothing
+        const auto syncedLevel = [] (bool longTape)
+        {
+            TapeEcho e;
+            e.prepare (48000.0, 1);
+            auto k = echoOnly();
+            k.mode = 2;
+            k.syncSeconds = 1.0;   // head 1 at 500 ms: below the motor's range
+            k.longTape = longTape;
+            e.setControls (k);
+            e.reset();
+            auto x = sine (5000.0, -43.0, 3.0, 48000.0);
+            run (e, x);
+            return bandLevel (x, 48000 * 3 / 2 + 24000, 24000, 5000.0, 48000.0);
+        };
+        checkRange ("Synced, 5 kHz with Long re without (dB)", 20.0 * std::log10 (syncedLevel (true) / syncedLevel (false)), -0.1, 0.1);
         TapeEcho echo;
         echo.prepare (48000.0, 1);
         Controls c;

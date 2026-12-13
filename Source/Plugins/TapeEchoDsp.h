@@ -78,8 +78,8 @@
       range stretches to fit, and the heads slide to whole ratios.
     - Long, as later digital versions of this echo have: the motor runs at half speed, so every
       delay doubles, and the tape's losses follow it down (they go by wavelength, so at half speed
-      they are the bottom speed's an octave lower). With Sync the note sets the speed; Long lets
-      the losses follow slow notes down to the same half speed.
+      they are the bottom speed's an octave lower). With Sync the note sets the speed, so Long
+      does nothing.
 
     Each channel has its own tape and circuits; one transport drives them all. No latency, no
     allocation after prepare().
@@ -1365,8 +1365,11 @@ public:
 
 private:
     /** The slowest speed the losses follow: below it they hold, as Sync stretches the motor's
-        range. The bottom speed, or Long's half of it. */
-    double lossFloorTarget() const noexcept { return target.longTape ? longBottomSpeed : bottomSpeed; }
+        range. The bottom speed, or Long's half of it (not synced: there Long does nothing). */
+    double lossFloorTarget() const noexcept
+    {
+        return target.longTape && target.syncSeconds <= 0.0 ? longBottomSpeed : bottomSpeed;
+    }
 
     static constexpr int bankDarkenings = LossBanks::darkenings, bankSpeeds = LossBanks::speeds, bankWears = LossBanks::wears;
 

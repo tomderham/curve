@@ -101,7 +101,7 @@ public:
         for (auto* b : { &syncButton, &noiseButton, &longButton })
             content.addAndMakeVisible (b);
         longButton.setTooltip ("Runs the tape at half speed, as later digital versions of this echo can: every delay doubles, "
-                               "and the echoes are darker, as on slow tape. With Sync, slow notes come out darker too");
+                               "and the echoes are darker, as on slow tape");
         syncButton.setTooltip ("Follows the tempo: Repeat Rate becomes a note value for head 2, with heads 1 and 3 at half and one and a half of it");
         noiseButton.setTooltip ("The tape's hiss, which repeats with the echoes");
 
@@ -171,10 +171,11 @@ public:
         place (trebleSlider, trebleLabel, 5, 66, 80);
         lamp.setBounds (10 + slotWidth - 22, 66, 16, 16);
 
-        syncButton.setBounds (14 + slotWidth, 180, slotWidth, 22);
-        readout.setBounds (10 + slotWidth - 10, 204, slotWidth + 20, 14);
-        noiseButton.setBounds (14, 180, slotWidth, 22);
-        longButton.setBounds (14, 204, slotWidth - 20, 22);
+        // The switches in two columns, the readout under them
+        noiseButton.setBounds (14, 180, slotWidth - 4, 22);
+        syncButton.setBounds (14 + slotWidth, 180, slotWidth - 4, 22);
+        longButton.setBounds (14, 206, slotWidth - 4, 22);
+        readout.setBounds (10 + slotWidth - 10, 232, slotWidth + 20, 14);
         place (wearSlider, wearLabel, 2, 172, 66);
         place (darkeningSlider, darkeningLabel, 3, 172, 66);
         place (mixSlider, mixLabel, 4, 172, 66);
@@ -208,6 +209,10 @@ private:
     void showSync()
     {
         const bool synced = node.getSyncParameter().isOn();
+        longButton.setEnabled (! synced);   // the note sets the speed
+        longButton.setTooltip (synced ? "Off while Sync is on: the note value sets the tape's speed"
+                                      : "Runs the tape at half speed, as later digital versions of this echo can: every delay doubles, "
+                                        "and the echoes are darker, as on slow tape");
         repeatRateSlider.setVisible (! synced);
         repeatRateLabel.setVisible (! synced);
         divisionSlider.setVisible (synced);
@@ -405,7 +410,7 @@ void TapeEchoNode::updateControls (double bpm)
     c.mix = mixParam->get() / 100.0;
     c.darkening = darkeningParam->get() / 100.0;
     c.noise = noiseParam->isOn();
-    c.longTape = longParam->isOn();
+    c.longTape = longParam->isOn() && ! syncParam->isOn();   // synced, the note sets the speed
 
     if (syncParam->isOn())
     {
