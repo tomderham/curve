@@ -1,6 +1,7 @@
 // Checks the Reverb node's processing: decay times against the
 // controls at several sample rates, the low and high decay, Freeze, stability while the
-// controls move, stereo, Mix, sleeping, sound already playing at a reset, and the cost. Build and run: tests/reverb-dsp/run.sh
+// controls move, stereo, Mix, sleeping, sound already playing at a reset, Character (Vintage
+// and Lo-Fi), and the cost. Build and run: tests/reverb-dsp/run.sh
 
 #include "../../Source/Plugins/ReverbDsp.h"
 
@@ -463,6 +464,111 @@ int main()
                     db (power (treble, rate, 0.0, 0.1) / power (treble, rate, 3.0, 4.0)), -40.0, 10.0);
     }
 
+    std::printf ("\nCharacter\n");
+    {
+        const double rate = 48000.0;
+        const auto highShare = [rate] (int character, double hz)
+        {
+            // The wet's energy above hz, re all of it, for noise in
+            auto c = plain (2.0);
+            c.character = character;
+            const auto out = run (c, noise (rate, 3.0), rate);
+            const auto high = fourthOrder (fourthOrder (out.left, hz, true, rate), hz, true, rate);
+            return db (power (high, rate, 1.0, 3.0) / power (out.left, rate, 1.0, 3.0));
+        };
+        const double modernAbove17 = highShare (modern, 17000.0), modernAbove12 = highShare (modern, 12000.0);
+        checkRange ("Vintage: above 17 kHz, re Modern (dB)", highShare (vintage, 17000.0) - modernAbove17, -200.0, -25.0);
+        checkRange ("Vintage: above 12 kHz, re Modern (dB; its band reaches 15 kHz)", highShare (vintage, 12000.0) - modernAbove12, -8.0, 0.5);
+        checkRange ("Lo-Fi: above 12 kHz, re Modern (dB)", highShare (loFi, 12000.0) - modernAbove12, -200.0, -25.0);
+
+        for (int character : { vintage, loFi })
+        {
+            auto c = plain (2.0);
+            c.character = character;
+            const auto out = run (c, impulse (rate, 6.0), rate);
+            char name[96];
+            std::snprintf (name, sizeof name, "%s: RT60 at Decay 2 s (s)", character == vintage ? "Vintage" : "Lo-Fi");
+            checkRange (name, rt60 (bandPass (out.left, 1000.0, 1.0, rate), rate), 1.8, 2.2);
+        }
+
+        // Lo-Fi's converters: a noise that follows the level, about 60 dB under it; none on Modern
+        const auto noiseShare = [rate] (int character)
+        {
+            auto c = plain (4.0);
+            c.character = character;
+            auto in = silence (rate, 3.0);
+            for (size_t n = 0; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = (float) (0.1 * std::sin (2.0 * pi * 500.0 * (double) n / rate));
+            const auto out = run (c, in, rate);
+            const auto high = fourthOrder (fourthOrder (out.left, 2500.0, true, rate), 2500.0, true, rate);
+            return db (power (high, rate, 1.5, 3.0) / power (out.left, rate, 1.5, 3.0));
+        };
+        const double modernNoise = noiseShare (modern), loFiNoise = noiseShare (loFi);
+        checkRange ("Modern: a 500 Hz sine's wet above 2.5 kHz (dB)", modernNoise, -400.0, -80.0);
+        checkRange ("Lo-Fi: a 500 Hz sine's wet above 2.5 kHz (dB; the converters' noise)", loFiNoise, -75.0, -40.0);
+        checkRange ("Vintage: a 500 Hz sine's wet above 2.5 kHz (dB; 16-bit, far down)", noiseShare (vintage), -400.0, -75.0);
+
+        // The fixed-point tank stops dead, so it sleeps
+        {
+            auto c = plain (2.0);
+            c.character = vintage;
+            Reverb r;
+            r.setControls (c);
+            r.prepare (rate);
+            auto in = impulse (rate, 16.0);
+            for (size_t p = 0; p < in.left.size(); p += 512)
+                r.process (in.left.data() + p, in.right.data() + p, false, (int) std::min<size_t> (512, in.left.size() - p));
+            checkTrue ("Vintage: asleep 16 s after an impulse at Decay 2 s", r.isAsleep());
+        }
+
+        // Frozen, the tank isn't truncated, so the tail holds
+        for (int character : { vintage, loFi })
+        {
+            auto c = plain (2.0);
+            c.character = character;
+            auto in = noise (rate, 12.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.freeze = t >= 0.9;
+                r.setControls (k);
+            });
+            char name[96];
+            std::snprintf (name, sizeof name, "%s: frozen level, 11-12 s vs 2-3 s (dB)", character == vintage ? "Vintage" : "Lo-Fi");
+            checkRange (name, db (power (out.left, rate, 11.0, 12.0) / power (out.left, rate, 2.0, 3.0)), -0.5, 0.5);
+        }
+
+        // Switching Character in a tail: a crossfade, no jump
+        {
+            auto c = plain (3.0);
+            auto in = noise (rate, 4.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.character = t < 1.5 ? modern : (t < 2.0 ? loFi : (t < 2.5 ? vintage : modern));
+                r.setControls (k);
+            });
+            checkTrue ("Switching Character in a tail: finite and below 20", finiteAndBelow (out, 20.0f));
+            double worst = 0.0;
+            for (double t : { 1.5, 2.0, 2.5 })
+            {
+                const double before = db (power (out.left, rate, t - 0.02, t)), after = db (power (out.left, rate, t, t + 0.02));
+                worst = std::max (worst, std::abs (after - before));
+            }
+            checkRange ("Switching Character: level change across a switch, 20 ms each side (dB)", worst, 0.0, 3.0);
+            const auto high = fourthOrder (fourthOrder (out.left, 16000.0, true, rate), 16000.0, true, rate);
+            double click = 0.0, around = 0.0;
+            for (double t : { 1.5, 2.0, 2.5 })
+            {
+                click = std::max (click, power (high, rate, t, t + 0.025));
+                around = std::max (around, power (high, rate, t - 0.2, t - 0.1));
+            }
+            checkRange ("Switching Character: treble burst at a switch, re 100 ms before (dB)", db (click / around), -200.0, 3.0);
+        }
+    }
+
     std::printf ("\nCost\n");
     {
         const double rate = 48000.0, seconds = 20.0;
@@ -474,6 +580,19 @@ int main()
         const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
         std::printf ("     stereo at 48 kHz: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
         checkCost ("Real-time factor (sanitized build)", seconds / elapsed, 20.0, 1e9);
+        (void) out;
+    }
+    {
+        const double rate = 48000.0, seconds = 20.0;
+        Controls c;
+        c.modulation = 0.5;
+        c.character = loFi;
+        auto in = noise (rate, seconds);
+        const auto start = std::chrono::steady_clock::now();
+        const auto out = run (c, in, rate);
+        const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        std::printf ("     stereo at 48 kHz, Lo-Fi: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
+        checkCost ("Real-time factor, Lo-Fi (sanitized build)", seconds / elapsed, 15.0, 1e9);
         (void) out;
     }
 

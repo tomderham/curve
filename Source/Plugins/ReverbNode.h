@@ -22,7 +22,8 @@
 /**
     An internal AudioProcessor for an everyday algorithmic reverb, tuned for synths:
     Mix, Pre-delay, Size, Decay and Modulation, then Low Cut, High Cut, Low Decay,
-    High Decay and Width, with Freeze. See ReverbDsp.
+    High Decay and Width, with Freeze, and Character: Modern, or a 1980s digital reverb
+    (Vintage, Lo-Fi). See ReverbDsp.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its
     window can have a Bypass button; Curve's bypass drives the same parameter.
@@ -72,6 +73,10 @@ public:
     InternalParameter& getHighDecayParameter() noexcept   { return *highDecayParam; }
     InternalParameter& getWidthParameter() noexcept       { return *widthParam; }
     InternalParameter& getFreezeParameter() noexcept      { return *freezeParam; }
+    InternalParameter& getCharacterParameter() noexcept   { return *characterParam; }
+
+    /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
+    static constexpr std::array<const char*, 3> characterNames { "Modern", "Vintage", "Lo-Fi" };
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
 
 private:
@@ -92,6 +97,7 @@ private:
     InternalParameter* highDecayParam = nullptr;
     InternalParameter* widthParam = nullptr;
     InternalParameter* freezeParam = nullptr;
+    InternalParameter* characterParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
     ReverbDsp::Reverb reverb;

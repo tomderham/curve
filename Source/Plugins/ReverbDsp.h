@@ -52,6 +52,14 @@
 
     Output: eight taps per side across all lanes' delays, then width and mix.
 
+    Character: Modern is the above. Vintage and Lo-Fi make it a 1980s digital reverb: converters
+    around the tank, steep low-passes (15 kHz for Vintage, a late-80s 16-bit unit; 10 kHz for
+    Lo-Fi, a mid-80s 12-bit one), a tank stored in 16-bit fixed point (truncated toward zero, so
+    the tail grains as it fades and then stops dead, with no limit cycles), and less diffusion,
+    for a grainier, less dense tail. Lo-Fi's converters are also 12-bit behind a 2:1 compander,
+    so a noise that follows the level rides on the reverb, as on the budget units of the time.
+    Modern runs none of this, so it is exactly the reverb it was.
+
     Sample-rate independent (everything is in ms and Hz), no latency, no
     allocation after prepare(). Sleeps while the input and the tail are silent.
 
@@ -77,13 +85,28 @@ struct Controls
     double modulation = 0.3;        // 0 .. 1
     double width = 1.0;             // 0 mono .. 1 full
     bool freeze = false;
+    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi
 };
+
+enum Character { modern = 0, vintage = 1, loFi = 2 };
 
 constexpr double maxPreDelayMs = 250.0;
 constexpr double lowCrossoverHz = 200.0;
 constexpr double highCrossoverHz = 4000.0;
 constexpr double maxModulationMs = 0.4;      // peak excursion of the modulated allpasses
 constexpr double inputFadeSeconds = 0.02;    // the input's fade in after a reset
+
+/** Character: the converters' bandwidths, the tank's word length, Lo-Fi's converters' word
+    length, and how much less the allpasses diffuse. */
+constexpr double vintageBandHz = 15000.0;
+constexpr double loFiBandHz = 10000.0;
+/** The tank's 16-bit word, its full scale 18 dB over the levels the input usually brings (as a
+    unit's input control would be set): the grain stays at the end of the tail, and the
+    truncation's loss at low levels barely shortens the decay. */
+constexpr double tankSteps = 32768.0 * 8.0;
+constexpr double loFiSteps = 2048.0;           // 12-bit
+constexpr double vintageDiffusion = 0.8;       // the allpass gains' share
+constexpr double companderReleaseSeconds = 0.03;
 
 /** The tank's scale for a Size position: 0.15x to 1.5x of the lengths below, exponentially. */
 inline double sizeScale (double size) noexcept
@@ -202,6 +225,12 @@ struct Svf
     float g = 0.0f, k = (float) std::sqrt (2.0), a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
     float ic1 = 0.0f, ic2 = 0.0f;
 
+    void setCutoff (double hz, double sampleRate, double damping) noexcept
+    {
+        k = (float) damping;
+        setCutoff (hz, sampleRate);
+    }
+
     void setCutoff (double hz, double sampleRate) noexcept
     {
         const double clamped = std::clamp (hz, 5.0, 0.45 * sampleRate);
@@ -223,6 +252,62 @@ struct Svf
         ic2 = 2.0f * v2 - ic2;
         low = v2;
         high = x - k * v1 - v2;
+    }
+};
+
+/** A converter's anti-aliasing or reconstruction filter: an 8th-order Butterworth low-pass,
+    four state-variable sections. */
+struct ConverterFilter
+{
+    std::array<Svf, 4> sections;
+
+    void setCutoff (double hz, double sampleRate) noexcept
+    {
+        // 1/Q of the 8th-order Butterworth's pole pairs
+        constexpr std::array<double, 4> damping { 1.9616, 1.6629, 1.1111, 0.3902 };
+        for (size_t i = 0; i < 4; ++i)
+            sections[i].setCutoff (hz, sampleRate, damping[i]);
+    }
+
+    void clear() noexcept    { for (auto& f : sections) f.clear(); }
+
+    float process (float x) noexcept
+    {
+        float low, high;
+        for (auto& f : sections)
+        {
+            f.process (x, low, high);
+            x = low;
+        }
+        return x;
+    }
+};
+
+/** A sample stored in a fixed-point word of `steps` per unit, truncated toward zero (no bias, and
+    no limit cycles in the loop). */
+inline float fixedPoint (float x, double steps) noexcept
+{
+    const float s = (float) steps;
+    return std::trunc (x * s) / s;
+}
+
+/** A converter behind a 2:1 compander: the signal is compressed by its envelope, stored in a
+    short word, and expanded back, so the rounding noise follows the level. */
+struct CompandedConverter
+{
+    float envelope = 0.0f, release = 0.999f;
+
+    void clear() noexcept    { envelope = 0.0f; }
+
+    float process (float x, double steps) noexcept
+    {
+        const float a = std::abs (x);
+        envelope = std::max (a, release * envelope);
+        if (envelope < 1.0e-9f)
+            return 0.0f;
+        const float gain = std::sqrt (envelope);     // a level e goes through at sqrt(e)
+        const float s = (float) steps;
+        return std::clamp (std::round (x / gain * s) / s, -1.0f, 1.0f) * gain;
     }
 };
 
@@ -278,6 +363,9 @@ public:
         inputStep = (float) (1.0 / (inputFadeSeconds * sampleRate));
         lowSplit = onePole (lowCrossoverHz, sampleRate);
         highSplit = onePole (highCrossoverHz, sampleRate);
+        const float release = (float) std::exp (-1.0 / (companderReleaseSeconds * sampleRate));
+        for (auto& c : inputConverters)  c.release = release;
+        for (auto& c : outputConverters) c.release = release;
 
         for (size_t s = 0; s < 2; ++s)
             for (size_t i = 0; i < 4; ++i)
@@ -318,6 +406,8 @@ public:
             lfoCos[i] = (float) std::cos (phase);
         }
 
+        clearConverters();
+
         // Jump straight to the controls, with nothing to smooth from
         scale = scaleTarget();
         preDelaySamples = preDelayTarget();
@@ -328,6 +418,10 @@ public:
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
+        characterAmount = characterAmountTarget;
+        loFiAmount = loFiAmountTarget;
+        vintageRunning = characterAmountTarget > 0.0f;
+        diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
         inputFade = 0.0f;     // fades in, unless the next block is silent
         quietSamples = 0;
         asleep = true;
@@ -379,8 +473,10 @@ public:
                 highCut[s].process (high, low, unused);
 
                 float y = low;
+                if (vintageRunning)
+                    y = inputConverter (s, y);
                 for (size_t i = 0; i < 4; ++i)
-                    y = diffusers[s][i].process (y, diffusionLengths[s][i], (float) Lengths::inputGain[i]);
+                    y = diffusers[s][i].process (y, diffusionLengths[s][i], diffusion * (float) Lengths::inputGain[i]);
                 diffused[s] = y;
             }
 
@@ -412,9 +508,9 @@ public:
                 lfoCos[i] -= lfoStep[i] * lfoSin[i];
                 const float modulated = lengthsAp1[i] + modulationSamples * lfoSin[i];
 
-                const float a = allpass1[i].process (mixed[i] + injection * inject[i], modulated, (float) Lengths::allpass1Gain);
+                const float a = allpass1[i].process (mixed[i] + injection * inject[i], modulated, diffusion * (float) Lengths::allpass1Gain);
                 const float b = delay1[i].read (lengths1[i]);
-                delay1[i].write (a);
+                delay1[i].write (stored (a));
 
                 // Three-band decay: lows below ~200 Hz, highs above ~4 kHz, each with its own gain
                 lowState[i] = b + lowSplit * (lowState[i] - b);
@@ -422,11 +518,16 @@ public:
                 const float damped = gains.low[i] * lowState[i] + gains.mid[i] * (highState[i] - lowState[i])
                                    + gains.high[i] * (b - highState[i]);
 
-                delay2[i].write (allpass2[i].process (damped, lengthsAp2[i], (float) Lengths::allpass2Gain));
+                delay2[i].write (stored (allpass2[i].process (damped, lengthsAp2[i], diffusion * (float) Lengths::allpass2Gain)));
             }
 
             // Output: taps across the lanes, then width and mix
-            const float wetL = tapSum (leftTaps), wetR = tapSum (rightTaps);
+            float wetL = tapSum (leftTaps), wetR = tapSum (rightTaps);
+            if (vintageRunning)
+            {
+                wetL = outputConverter (0, wetL);
+                wetR = outputConverter (1, wetR);
+            }
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * width * (wetL - wetR);
             const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
             wetPeak = std::max (wetPeak, std::max (std::abs (wetL), std::abs (wetR)));     // the tank's own level, whatever the Mix
@@ -482,6 +583,17 @@ private:
         dryTarget = (float) std::cos (0.5 * pi * m);
         wetTarget = (float) std::sin (0.5 * pi * m);
         widthTarget = (float) std::clamp (controls.width, 0.0, 1.0);
+        characterAmountTarget = controls.character == modern ? 0.0f : 1.0f;
+        loFiAmountTarget = controls.character == loFi ? 1.0f : 0.0f;
+        if (controls.character != modern)
+        {
+            const double band = controls.character == loFi ? loFiBandHz : vintageBandHz;
+            for (size_t s = 0; s < 2; ++s)
+            {
+                inputFilters[s].setCutoff (band, sampleRate);
+                outputFilters[s].setCutoff (band, sampleRate);
+            }
+        }
         // Frozen, the modulation fades out: its fractional reads lose a little treble on each pass
         modulationTarget = controls.freeze ? 0.0f
                                            : (float) (std::clamp (controls.modulation, 0.0, 1.0) * maxModulationMs * 0.001 * sampleRate);
@@ -559,6 +671,55 @@ private:
         glide (dryGain, dryTarget);
         glide (wetGain, wetTarget);
         glide (width, widthTarget);
+        updateCharacter();
+    }
+
+    /** Character's crossfade: the converters and the fixed-point tank fade in and out over 20 ms.
+        At Modern, settled, none of it runs. */
+    void updateCharacter() noexcept
+    {
+        if (! vintageRunning && characterAmountTarget > 0.0f)
+        {
+            clearConverters();     // starting afresh
+            vintageRunning = true;
+        }
+        glide (characterAmount, characterAmountTarget);
+        glide (loFiAmount, loFiAmountTarget);
+        if (vintageRunning && characterAmount <= 0.0f && characterAmountTarget <= 0.0f)
+            vintageRunning = false;
+        diffusion = vintageRunning ? 1.0f - characterAmount * (1.0f - (float) vintageDiffusion) : 1.0f;
+    }
+
+    void clearConverters() noexcept
+    {
+        for (size_t s = 0; s < 2; ++s)
+        {
+            inputFilters[s].clear();
+            outputFilters[s].clear();
+            inputConverters[s].clear();
+            outputConverters[s].clear();
+        }
+    }
+
+    /** A converter: its filter, and Lo-Fi's short word, crossfaded in. */
+    float convert (ConverterFilter& filter, CompandedConverter& converter, float x) noexcept
+    {
+        const float band = filter.process (x);
+        const float shortWord = converter.process (band, loFiSteps);
+        const float y = band + loFiAmount * (shortWord - band);
+        return x + characterAmount * (y - x);
+    }
+
+    float inputConverter (size_t side, float x) noexcept  { return convert (inputFilters[side], inputConverters[side], x); }
+    float outputConverter (size_t side, float x) noexcept { return convert (outputFilters[side], outputConverters[side], x); }
+
+    /** What the tank stores: the fixed-point word, crossfaded in (not while frozen: truncation
+        toward zero would let a held tail fade). */
+    float stored (float x) const noexcept
+    {
+        if (! vintageRunning || controls.freeze)
+            return x;
+        return x + characterAmount * (fixedPoint (x, tankSteps) - x);
     }
 
     void glide (float& value, float target) const noexcept
@@ -580,6 +741,10 @@ private:
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
+        characterAmount = characterAmountTarget;
+        loFiAmount = loFiAmountTarget;
+        vintageRunning = characterAmountTarget > 0.0f;
+        diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
         inputFade = 1.0f;     // silence in: nothing to fade in
         asleep = true;
     }
@@ -621,6 +786,10 @@ private:
     std::array<DelayLine, 2> preDelay;
     std::array<Svf, 2> lowCut, highCut;
     std::array<std::array<Allpass, 4>, 2> diffusers;
+    std::array<ConverterFilter, 2> inputFilters, outputFilters;
+    std::array<CompandedConverter, 2> inputConverters, outputConverters;
+    float characterAmount = 0.0f, characterAmountTarget = 0.0f, loFiAmount = 0.0f, loFiAmountTarget = 0.0f, diffusion = 1.0f;
+    bool vintageRunning = false;
     std::array<std::array<int, 4>, 2> diffusionLengths {};
 
     std::array<Allpass, lanes> allpass1, allpass2;

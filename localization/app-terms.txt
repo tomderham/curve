@@ -242,6 +242,7 @@ Treadle
 Setting
 Harmony
 Classic
+Vintage
 Volume
 Chorus
 Disable
@@ -263,6 +264,7 @@ Detune
 Engine
 Chords
 Engage
+Modern
 Color
 Attack
 Supply
@@ -288,6 +290,7 @@ Shred
 Pitch
 Cents
 Match
+Lo-Fi
 Done
 Rate
 Sync

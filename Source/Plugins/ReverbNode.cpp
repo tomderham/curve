@@ -39,6 +39,30 @@ public:
         setUpKnob (highDecaySlider, highDecayLabel, "High Decay", 50.0, "How long the highs (above about 4 kHz) ring, as a share of Decay. Lower gives a darker tail");
         setUpKnob (widthSlider, widthLabel, "Width", 100.0, "The stereo width of the reverb, from mono to full");
 
+        characterLabel.setText ("Character", juce::dontSendNotification);
+        characterLabel.setFont (juce::FontOptions (11.0f));
+        characterLabel.setJustificationType (juce::Justification::centred);
+        characterLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (characterLabel);
+
+        const std::array<const char*, 3> characterTips {
+            "Today's reverb: smooth and full-range",
+            "A late-1980s 16-bit rack reverb: converters with a 15 kHz band, a tank stored in 16 bits, less diffusion",
+            "A mid-1980s budget reverb: 12-bit converters behind a compander, with a 10 kHz band and a noise that follows the level"
+        };
+        for (size_t i = 0; i < characterButtons.size(); ++i)
+        {
+            auto& b = characterButtons[i];
+            b.setButtonText (ReverbNode::characterNames[i]);
+            int edges = 0;
+            if (i > 0)                           edges |= juce::Button::ConnectedOnLeft;
+            if (i + 1 < characterButtons.size()) edges |= juce::Button::ConnectedOnRight;
+            b.setConnectedEdges (edges);
+            b.setColour (juce::TextButton::buttonOnColourId, colour);
+            b.setTooltip (characterTips[i]);
+            content.addAndMakeVisible (b);
+        }
+
         freezeButton.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
         freezeButton.setColour (juce::TextButton::buttonOnColourId, colour);
         content.addAndMakeVisible (freezeButton);
@@ -80,6 +104,11 @@ private:
         place (widthSlider, widthLabel, 4, 140);
 
         freezeButton.setBounds (10 + 3 * slotWidth + 4, 286, slotWidth - 8, 24);
+
+        characterLabel.setBounds (14, 266, 3 * slotWidth - 8, 16);
+        const int segment = (3 * slotWidth - 8) / 3;
+        for (size_t i = 0; i < characterButtons.size(); ++i)
+            characterButtons[i].setBounds (14 + (int) i * segment, 286, segment, 24);
     }
 
     juce::Rectangle<int> getBypassArea() const override
@@ -108,6 +137,8 @@ private:
     const juce::Colour colour { 0xff5f86d9 };    // a cool blue
     juce::Label titleLabel;
     juce::TextButton freezeButton { "Freeze" };
+    juce::Label characterLabel;
+    std::array<juce::TextButton, 3> characterButtons;
     juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
     juce::Label mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
@@ -124,6 +155,8 @@ private:
     InternalSliderBinding highDecayBinding  { node.getHighDecayParameter(), highDecaySlider };
     InternalSliderBinding widthBinding      { node.getWidthParameter(), widthSlider };
     InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeButton };
+    InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
+                                                    { &characterButtons[0], &characterButtons[1], &characterButtons[2] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
 };
 
@@ -181,6 +214,11 @@ ReverbNode::ReverbNode()
     widthParam = addPercent ("width", "Width", 0.0f, 100.0f, 100.0f);
     freezeParam = add (InternalParameter::makeBool ("freeze", "Freeze", false));
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    juce::StringArray characters;
+    for (const auto* name : characterNames)
+        characters.add (name);
+    characterParam = add (InternalParameter::makeChoice ("character", "Character", characters, ReverbDsp::modern));
 }
 
 ReverbNode::~ReverbNode() = default;
@@ -223,6 +261,7 @@ void ReverbNode::updateControls()
     c.highDecay = highDecayParam->get() / 100.0;
     c.width = widthParam->get() / 100.0;
     c.freeze = freezeParam->isOn();
+    c.character = juce::jlimit (0, 2, characterParam->getIndex());
     reverb.setControls (c);
 }
 
@@ -360,6 +399,7 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
 
     xml.setAttribute ("freeze", freezeParam->isOn());
+    xml.setAttribute ("character", characterNames[(size_t) juce::jlimit (0, 2, characterParam->getIndex())]);
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -376,6 +416,13 @@ void ReverbNode::setStateInformation (const void* data, int sizeInBytes)
                                                          (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
 
             freezeParam->set (xml->getBoolAttribute ("freeze", false) ? 1.0f : 0.0f);
+
+            const auto characterName = xml->getStringAttribute ("character", characterNames[ReverbDsp::modern]);
+            int character = ReverbDsp::modern;
+            for (size_t i = 0; i < characterNames.size(); ++i)
+                if (characterName == characterNames[i])
+                    character = (int) i;
+            characterParam->set ((float) character);
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }
