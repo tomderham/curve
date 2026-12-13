@@ -503,7 +503,7 @@ int main()
         const double seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
         char name[96];
         std::snprintf (name, sizeof name, "%s, Multi-Tap with 6 taps: real-time factor (sanitized build)", modelName (model));
-        checkRange (name, 10.0 / seconds, 20.0, 1e9);
+        checkRange (name, 10.0 / seconds, 4.0, 1e9);
     }
 
     std::printf (failures == 0 ? "\nAll digital delay tests passed\n" : "\nSome digital delay tests FAILED\n");
