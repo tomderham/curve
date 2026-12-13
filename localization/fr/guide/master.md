@@ -1,0 +1,56 @@
+# Le master
+
+Le master est un second graphe qui s’exécute après votre preset. Il a ses propres presets, que vous choisissez indépendamment de vos presets. Utilisez-le pour les traitements qui dépendent de ce sur quoi vous écoutez plutôt que de ce que vous jouez : correction pour casque ou enceintes, limiteur, ou plug-in utilitaire voulu dans certaines configurations mais pas dans d’autres.
+
+Par exemple, vous pourriez avoir des presets pour la guitare, le piano et une piste d’accompagnement, et des presets de master pour votre casque et vos enceintes de studio. Associez n’importe quel preset à n’importe quel preset de master. Changer de preset ne recharge pas les plug-ins du master, et le master continue de jouer pendant le changement.
+
+## Fonctionnement
+
+- Un preset envoie au master via un nœud **Master**. Connectez-y tout ce que le master doit traiter, comme vous le feriez avec Audio Output.
+- Dans le master, le nœud **From Preset** restitue ce que le preset a envoyé. Un nouveau preset de master commence avec From Preset connecté à Audio Output.
+- Le master envoie à votre interface via son propre Audio Output : c’est donc lui qui décide quelles sorties reçoivent quelle correction. Par exemple, il peut prendre un mixage stéréo du preset et l’envoyer à votre casque sur les sorties 1–2 avec un EQ, et à vos enceintes sur les sorties 3–4 avec un autre.
+- Un preset sans nœud Master n’utilise pas du tout le master : il sonne exactement comme avant, et le master ne consomme aucune puissance de calcul.
+- Un preset peut aussi envoyer directement à Audio Output, en plus du nœud Master. Par exemple, une piste de clic peut aller directement vers une sortie de retour, sans la correction du master. Curve la retarde de la latence du master, pour que les deux restent synchronisés.
+
+## Envoyer un preset au master
+
+1. Dans l’éditeur, cliquez avec le bouton droit sur le graphe et sélectionnez Master. Un preset peut en avoir un.
+2. Connectez ce que vous voulez envoyer. C’est généralement ce qui était connecté à Audio Output.
+3. Enregistrez le preset.
+
+Le nœud Master indique quel preset de master est chargé, par exemple Master: Headphones.
+
+## Modifier le master
+
+Double-cliquez sur le nœud Master, ou cliquez dessus avec le bouton droit et sélectionnez Show Master. L’éditeur affiche alors le graphe du master au lieu de celui du preset, avec Master et le nom du preset de master en haut. Ajoutez des plug-ins et connectez-les comme dans un preset. Pour ajouter une correction de casque, cliquez avec le bouton droit sur le graphe et sélectionnez Parametric EQ (import from AutoEQ...). Voir [EQ casque et AutoEQ](eq-and-autoeq.md).
+
+Pour revenir au preset, cliquez sur Preset en haut à gauche, ou appuyez sur Esc.
+
+Si le preset actuel n’a pas de nœud Master, vous pouvez quand même modifier le master, mais vous ne l’entendrez pas. Le menu du master le signale.
+
+## Presets de master
+
+Dans l’éditeur du master, cliquez sur l’icône de menu en haut à gauche pour :
+
+- **New Master Preset** : repart de From Preset connecté à Audio Output.
+- **Save** et **Save Master Preset As...** : les presets de master sont enregistrés dans un dossier Master à l’intérieur de votre dossier de presets, à part de vos presets.
+- **Master Presets** : vos presets de master. Sélectionnez-en un pour y basculer. Le master s’atténue puis revient autour du changement.
+- **Show Master Presets in Finder**.
+- **Bus from Presets** : le nombre de canaux du nœud Master et de From Preset. Il est le même pour tous les presets, stéréo par défaut. Le modifier supprime les connexions aux canaux qui n’existent plus.
+
+Curve retient le dernier preset de master choisi et le charge la première fois qu’il est nécessaire.
+
+## Changer de preset de master
+
+Tant que le preset actuel comporte un nœud Master, le [panneau de la barre des menus](menu-bar-panel.md) affiche une colonne Master à côté de vos presets. Cliquez sur un preset de master pour y basculer. La colonne n’est pas affichée pour un preset sans nœud Master.
+
+Vous pouvez aussi parcourir les presets de master depuis un contrôleur MIDI. Voir [Contrôle MIDI](midi-control.md).
+
+## À savoir
+
+- Le master suit le tempo et le transport du preset. Il n’a pas les siens.
+- Le MIDI de vos contrôleurs atteint l’entrée MIDI du master comme celle du preset. Les assignations MIDI et MIDI Learn ne concernent que les nœuds du preset.
+- Show/Hide Plug-in Windows, Restore Window Layout et le verrouillage des fenêtres de plug-ins agissent sur les fenêtres du preset, pas sur celles du master.
+- Un preset de master n’a pas de nœud Audio Input ni Interface Loopback (In) : il n’entend que ce que le preset envoie. Faites entrer le son par le preset.
+- Les presets de master n’ont pas de scènes.
+- Les modifications non enregistrées du master ne sont pas conservées quand Curve quitte. Enregistrez le preset de master pour les garder.

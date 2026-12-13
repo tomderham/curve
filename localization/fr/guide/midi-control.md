@@ -79,13 +79,14 @@ Si le preset chargé assigne lui-même cette commande, c’est son assignation q
 
 ## Commandes globales
 
-Sous Plug-in Windows et Output dans le même onglet, vous pouvez assigner des boutons qui fonctionnent dans tous les presets :
+Sous Plug-in Windows, Output et Master dans le même onglet, vous pouvez assigner des boutons qui fonctionnent dans tous les presets :
 
 - **Show/Hide Windows :** affiche ou masque ensemble les fenêtres de plug-ins du preset. Voir [Fenêtres des plug-ins](editor.md).
 - **Restore Layout :** remet les fenêtres de plug-ins du preset comme le prévoit sa disposition des fenêtres.
 - **Mono**, **Dim** et **Mute Output :** les commutateurs de sortie du [panneau de la barre des menus](menu-bar-panel.md).
+- **Next Master** et **Previous Master :** passent au [preset de master](master.md) suivant ou précédent.
 
-Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouton de votre contrôleur. Chaque pression l’active ou le désactive. Cliquez sur Clear pour supprimer l’assignation.
+Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouton de votre contrôleur. Chaque pression l’active ou le désactive, ou, pour Next Master et Previous Master, change de preset de master. Cliquez sur Clear pour supprimer l’assignation.
 
 ## Commandes des plug-ins de Curve
 

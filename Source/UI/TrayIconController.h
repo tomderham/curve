@@ -656,6 +656,28 @@ public:
       *outInitialSelectedId = initialId;
     menu.addSeparator();
 
+    // The master's presets (see MasterChain.h), while the preset sends to the master
+    if (auto *holder = mainWindow.graphHolder.get();
+        holder != nullptr && holder->graph != nullptr && holder->masterGraph != nullptr && holder->graph->hasMasterNode()) {
+      menu.addSectionHeader("Master");
+      const auto current = holder->masterGraph->getFile();
+
+      for (const auto &file : PluginGraph::getMasterPresetFiles())
+        menu.addItem(file.getFileNameWithoutExtension(), true, file == current, [safeWindow, file] {
+          if (auto *w = safeWindow.getComponent())
+            w->loadMasterPreset(file);
+        });
+
+      menu.addItem("Edit Master...", [safeWindow] {
+        if (auto *w = safeWindow.getComponent()) {
+          w->showWindow();
+          if (w->graphHolder != nullptr)
+            w->graphHolder->showMaster(true);
+        }
+      });
+      menu.addSeparator();
+    }
+
     // The mappings belong to the loaded preset, so they sit with the editor's preset items. MIDI
     // Learn maps any node, the tempo and the transport, so it's here rather than on a node
     if (!includeVisibilityToggle) {

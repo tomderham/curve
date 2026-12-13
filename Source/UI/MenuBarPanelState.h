@@ -54,6 +54,12 @@ namespace MenuBarPanelState
         juce::Array<Preset> presets;
         bool isPresetModified = false;
 
+        // The master's presets (see MasterChain.h): a column beside the presets, only while the
+        // loaded preset has a Master node, which sends to the master
+        bool showsMaster = false;
+        juce::Array<Preset> masterPresets;
+        bool isMasterModified = false;
+
         std::vector<Plugin> plugins;
         std::vector<Plugin> tools; // Curve's tools, with no audio, e.g. the Transport: shown apart, in their order
 
@@ -137,6 +143,7 @@ namespace MenuBarPanelState
         std::function<void()> onChange;
 
         virtual void loadPreset (const juce::File&) = 0;
+        virtual void loadMasterPreset (const juce::File&) = 0;
 
         /** Gives a preset a key (see PresetSlots), taking it from any other; -1 for automatic. */
         virtual void assignKey (const juce::File&, int keySlot) = 0;

@@ -18,6 +18,10 @@ A tecla ao lado de cada preset o seleciona enquanto o painel está aberto. Cliqu
 
 Quando o preset atual tem alterações não salvas, o título mostra Presets • modified. Clique em Save... para salvá-lo. Consulte [Presets](presets.md).
 
+## Master
+
+Enquanto o preset atual tiver um nó Master, uma coluna Master ao lado dos seus presets lista os seus presets de master. O atual tem uma marca de seleção. Clique em um para trocar o master para ele. Um ponto laranja ao lado do título indica que o preset de master tem alterações não salvas. Veja [O master](master.md).
+
 ## Ferramentas (Tools)
 
 Desativado por padrão. Ative-o na aba Menu Bar das Preferences. Se o preset tiver ferramentas, como o Transport ou o Score Viewer, há um botão para cada uma. Ele fica aceso enquanto a janela da ferramenta está aberta. Clique nele para abrir ou fechar a janela. Para deixar uma de fora, clique com o botão direito no chip dela no editor e desative Show in Menu Bar Panel. Consulte [Curve Plugins](curve-plugins.md).

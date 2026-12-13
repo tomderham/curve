@@ -40,6 +40,7 @@
 #include "TunerNode.h"
 #include "LooperNode.h"
 #include "PlayerNode.h"
+#include "MasterNodes.h"
 #include "OutputInterfaceLoopbackNode.h"
 #include "../UI/GraphEditorPanel.h"
 #include "../AudioConstants.h"
@@ -71,11 +72,12 @@ static AudioPluginFormat::PluginCreationCallback callOnMessageThread (AudioPlugi
 
 
 //==============================================================================
-PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl)
+PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl, Role r)
     : FileBasedDocument (getFilenameSuffix(),
                          getFilenameWildcard(),
                          "Load a graph",
                          "Save a graph"),
+      role (r),
       formatManager (fm),
       knownPlugins (kpl)
 {
@@ -483,8 +485,10 @@ void PluginGraph::clear()
 
 bool PluginGraph::canBeBypassed (AudioProcessor& processor)
 {
-    // Nor a node with no audio or MIDI, e.g. the Score Viewer, which has nothing to pass through
+    // Nor a node with no audio or MIDI, e.g. the Score Viewer, which has nothing to pass through,
+    // nor the ends of the master's bus, which are its I/O
     return dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
+        && ! isMasterBusNode (processor)
         && dynamic_cast<MeterNode*> (&processor) == nullptr
         && dynamic_cast<TunerNode*> (&processor) == nullptr
         && (processor.getTotalNumInputChannels() > 0 || processor.getTotalNumOutputChannels() > 0
@@ -518,6 +522,94 @@ AudioProcessorGraph::Node* PluginGraph::findTool (const String& pluginName) cons
             return node;
 
     return nullptr;
+}
+
+//==============================================================================
+// The master
+
+bool PluginGraph::isMasterBusNode (const AudioProcessor& processor)
+{
+    return dynamic_cast<const MasterBusNode*> (&processor) != nullptr;
+}
+
+bool PluginGraph::isMasterBusNodeName (const String& pluginName)
+{
+    return pluginName == MasterBusNode::masterName || pluginName == MasterBusNode::fromPresetName;
+}
+
+bool PluginGraph::allowsMasterBusNode (const String& pluginName) const
+{
+    return pluginName == (isMaster() ? MasterBusNode::fromPresetName : MasterBusNode::masterName);
+}
+
+bool PluginGraph::isSourceNodeName (const String& pluginName)
+{
+    return pluginName == Curve::AudioConstants::audioInputName
+        || pluginName == Curve::AudioConstants::loopbackName
+        || pluginName == "Output Interface Loopback";
+}
+
+bool PluginGraph::allowsNode (const String& pluginName) const
+{
+    if (isMasterBusNodeName (pluginName))
+        return allowsMasterBusNode (pluginName);
+
+    return ! (isMaster() && isSourceNodeName (pluginName));
+}
+
+AudioProcessorGraph::Node* PluginGraph::findMasterBusNode() const
+{
+    for (auto* node : graph.getNodes())
+        if (auto* processor = node->getProcessor(); processor != nullptr && isMasterBusNode (*processor))
+            return node;
+
+    return nullptr;
+}
+
+void PluginGraph::applyMasterBusWidth()
+{
+    auto* node = findMasterBusNode();
+    auto* busNode = node != nullptr ? dynamic_cast<MasterBusNode*> (node->getProcessor()) : nullptr;
+
+    if (busNode == nullptr)
+        return;
+
+    const bool isSend = busNode->getEnd() == MasterBusNode::End::master;
+    const auto channels = isSend ? busNode->getTotalNumInputChannels() : busNode->getTotalNumOutputChannels();
+
+    if (channels == MasterBusNode::getBusChannelSet().size())
+        return;
+
+    // As Configure Audio I/O changes a node's channels: the graph released and prepared again around it
+    const auto sampleRate = graph.getSampleRate();
+    const auto blockSize = graph.getBlockSize();
+    const bool wasPrepared = sampleRate > 0.0 && blockSize > 0;
+
+    graph.suspendProcessing (true);
+
+    if (wasPrepared)
+        graph.releaseResources();
+
+    busNode->applyBusWidth();
+
+    if (wasPrepared)
+        graph.prepareToPlay (sampleRate, blockSize);
+
+    graph.removeIllegalConnections();
+    graph.suspendProcessing (false);
+    changed();
+}
+
+File PluginGraph::getMasterPresetsDirectory()
+{
+    return getPresetsDirectory().getChildFile ("Master");
+}
+
+Array<File> PluginGraph::getMasterPresetFiles()
+{
+    auto files = getMasterPresetsDirectory().findChildFiles (File::findFiles, false, getFilenameWildcard());
+    files.sort();
+    return files;
 }
 
 bool PluginGraph::isConfiguredByAudioSettings (AudioProcessor& processor)
@@ -1478,6 +1570,8 @@ String PluginGraph::describeMidiMappingTarget (const MidiMappingTarget& target) 
         case MidiMappingTarget::Kind::outputDim:        return "Dim";
         case MidiMappingTarget::Kind::outputMute:       return "Mute Output";
         case MidiMappingTarget::Kind::windowLayout:     return "Restore Window Layout";
+        case MidiMappingTarget::Kind::nextMasterPreset:     return "Next Master Preset";
+        case MidiMappingTarget::Kind::previousMasterPreset: return "Previous Master Preset";
         case MidiMappingTarget::Kind::parameter:        break;
     }
 
@@ -1526,7 +1620,7 @@ Array<File> PluginGraph::getPresetFiles()
 
 File PluginGraph::getSuggestedSaveAsFile (const File& defaultFile)
 {
-    return FileBasedDocument::getSuggestedSaveAsFile (getPresetsDirectory().getChildFile (defaultFile.getFileName()));
+    return FileBasedDocument::getSuggestedSaveAsFile (getOwnPresetsDirectory().getChildFile (defaultFile.getFileName()));
 }
 
 //==============================================================================
@@ -1676,6 +1770,10 @@ void PluginGraph::newDocument()
         bool isLoopback    = (desc.fileOrIdentifier == Curve::AudioConstants::loopbackIdentifier || desc.name == Curve::AudioConstants::loopbackName || desc.name == "Output Interface Loopback");
         bool isAudioOutput = (desc.fileOrIdentifier == Curve::AudioConstants::audioOutputName || desc.name == Curve::AudioConstants::audioOutputName);
 
+        // A master preset starts with what the preset sends, to the Audio Output (below)
+        if (isMaster() && ! isAudioOutput)
+            continue;
+
         if (isAudioInput || isLoopback || isAudioOutput)
         {
             if (auto instance = formatManager.createPluginInstance (desc, graph.getSampleRate(), graph.getBlockSize(), errorMessage))
@@ -1705,8 +1803,39 @@ void PluginGraph::newDocument()
         }
     }
 
+    if (isMaster())
+        addFromPresetToOutput();
+
     setChangedFlag (false);
     listenForEdits();
+}
+
+void PluginGraph::addFromPresetToOutput()
+{
+    auto fromPreset = graph.addNode (std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset));
+
+    if (fromPreset == nullptr)
+        return;
+
+    fromPreset->properties.set ("x", 0.5);
+    fromPreset->properties.set ("y", 0.1);
+    fromPreset->properties.set ("useARA", false);
+
+    for (auto* node : graph.getNodes())
+    {
+        auto* io = dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (node->getProcessor());
+
+        if (io == nullptr || io->getType() != AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode)
+            continue;
+
+        // Channel for channel, as far as both go
+        const auto channels = jmin (fromPreset->getProcessor()->getTotalNumOutputChannels(), io->getTotalNumInputChannels());
+
+        for (int ch = 0; ch < channels; ++ch)
+            graph.addConnection ({ { fromPreset->nodeID, ch }, { node->nodeID, ch } });
+
+        break;
+    }
 }
 
 Result PluginGraph::loadDocument (const File& file)
@@ -1741,8 +1870,17 @@ Result PluginGraph::saveDocument (const File& file)
     return saveSeparatePreset (file);
 }
 
+// The master preset chosen last, which the master loads with
+static constexpr const char* masterPresetSetting = "masterPreset";
+
 File PluginGraph::getLastDocumentOpened()
 {
+    if (isMaster())
+    {
+        auto* settings = getUserSettings();
+        return settings != nullptr ? File (settings->getValue (masterPresetSetting)) : File();
+    }
+
     RecentlyOpenedFilesList recentFiles;
     if (auto* settings = getUserSettings())
         recentFiles.restoreFromString (settings->getValue ("recentFilterGraphFiles"));
@@ -1752,6 +1890,17 @@ File PluginGraph::getLastDocumentOpened()
 
 void PluginGraph::setLastDocumentOpened (const File& file)
 {
+    if (isMaster())
+    {
+        if (auto* settings = getUserSettings())
+        {
+            settings->setValue (masterPresetSetting, file.getFullPathName());
+            settings->saveIfNeeded();
+        }
+
+        return;
+    }
+
     RecentlyOpenedFilesList recentFiles;
     if (auto* settings = getUserSettings())
     {
@@ -2338,8 +2487,11 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
                                          { NodeID ((uint32) e->getIntAttribute ("dstFilter")), e->getIntAttribute ("dstChannel") } });
     }
 
+    bool hasBusNode = false;
+
     for (auto* e : xml.getChildWithTagNameIterator ("FILTER"))
-        createNodeFromXml (*e, restorePluginWindows);
+        if (! skipsNodeOnLoad (*e, hasBusNode))
+            createNodeFromXml (*e, restorePluginWindows);
 
     for (const auto& connection : restoredConnections)
         graph.addConnection (connection);
@@ -2354,6 +2506,34 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
 
     if (pendingAsyncRestores == 0)
         showRestoreFailures();
+}
+
+bool PluginGraph::skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode)
+{
+    const auto* plugin = nodeXml.getChildByName ("PLUGIN");
+
+    if (plugin == nullptr || ! plugin->getStringAttribute ("format").equalsIgnoreCase (Curve::AudioConstants::internalPluginFormat))
+        return false;
+
+    const auto name = plugin->getStringAttribute ("name");
+
+    if (isMaster() && isSourceNodeName (name))
+    {
+        pluginsFailedToRestore.add (name + " (not in a master preset)");
+        return true;
+    }
+
+    if (! isMasterBusNodeName (name))
+        return false;
+
+    if (! allowsMasterBusNode (name) || hasBusNode)
+    {
+        pluginsFailedToRestore.add (name + (hasBusNode ? " (a preset has only one)" : isMaster() ? " (only in a preset)" : " (only in a master preset)"));
+        return true;
+    }
+
+    hasBusNode = true;
+    return false;
 }
 
 //==============================================================================
@@ -2527,7 +2707,8 @@ bool PluginGraph::doesNodeVaryByScene (NodeID nodeID) const
 bool PluginGraph::canVaryByScene (AudioProcessor& processor)
 {
     return dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
-        && ! isConfiguredByAudioSettings (processor);
+        && ! isConfiguredByAudioSettings (processor)
+        && ! isMasterBusNode (processor); // nothing of its own to vary
 }
 
 void PluginGraph::setNodeMuted (NodeID nodeID, bool shouldBeMuted)

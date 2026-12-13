@@ -18,6 +18,10 @@ Die Taste neben jedem Preset wählt es aus, solange das Panel geöffnet ist. Kli
 
 Wenn das aktuelle Preset ungesicherte Änderungen hat, lautet die Überschrift Presets • modified. Klicke auf Save..., um es zu sichern. Siehe [Presets](presets.md).
 
+## Master
+
+Solange das aktuelle Preset einen Master-Node hat, listet eine Spalte Master neben deinen Presets deine Master-Presets auf. Das aktuelle hat ein Häkchen. Klicke auf eines, um den Master darauf umzuschalten. Ein orangefarbener Punkt neben der Überschrift bedeutet, dass das Master-Preset ungesicherte Änderungen hat. Siehe [Der Master](master.md).
+
 ## Werkzeuge (Tools)
 
 Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein. Wenn das Preset Tools wie Transport oder Score Viewer enthält, gibt es für jedes eine Taste. Sie leuchtet, solange das Fenster des Tools geöffnet ist. Klicke darauf, um das Fenster zu öffnen oder zu schließen. Um ein Tool auszulassen, klicke im Editor mit der rechten Maustaste auf seinen Chip und deaktiviere Show in Menu Bar Panel. Siehe [Curve Plugins](curve-plugins.md).

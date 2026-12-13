@@ -79,13 +79,14 @@ Se o preset carregado mapear ele mesmo o mesmo controle, o mapeamento do preset 
 
 ## Controles para todo o app
 
-Em Plug-in Windows e Output, na mesma aba, você pode mapear botões que funcionam em todos os presets:
+Em Plug-in Windows, Output e Master, na mesma aba, você pode mapear botões que funcionam em todos os presets:
 
 - **Show/Hide Windows:** mostra ou oculta juntas as janelas de plug-in do preset. Consulte [Janelas de plug-ins](editor.md).
 - **Restore Layout:** deixa as janelas de plug-in do preset de novo como o layout de janelas as tem.
 - **Mono**, **Dim** e **Mute Output:** os interruptores de saída do [painel da barra de menus](menu-bar-panel.md).
+- **Next Master** e **Previous Master:** trocam para o [preset de master](master.md) seguinte ou anterior.
 
-Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador. Cada toque o liga ou desliga. Clique em Clear para removê-lo.
+Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador. Cada toque o liga ou desliga ou, em Next Master e Previous Master, troca o preset de master. Clique em Clear para removê-lo.
 
 ## Controles nos plug-ins do próprio Curve
 

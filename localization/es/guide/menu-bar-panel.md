@@ -18,6 +18,10 @@ La tecla que aparece junto a cada preset lo selecciona mientras el panel está a
 
 Cuando el preset actual tiene cambios sin guardar, el encabezado indica Presets • modified. Haz clic en Save... para guardarlo. Consulta [Presets](presets.md).
 
+## Máster (Master)
+
+Mientras el preset actual tiene un nodo Master, una columna Master junto a tus presets muestra tus presets de máster. El actual tiene una marca de verificación. Haz clic en uno para cambiar el máster a él. Un punto naranja junto al encabezado indica que el preset de máster tiene cambios sin guardar. Consulta [El máster](master.md).
+
 ## Herramientas (Tools)
 
 Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Si el preset tiene herramientas, como Transport o Score Viewer, hay un botón para cada una. Está iluminado mientras la ventana de la herramienta está abierta. Haz clic en él para abrir o cerrar la ventana. Para excluir una, haz clic con el botón derecho en su chip en el editor y desactiva Show in Menu Bar Panel. Consulta [Curve Plugins](curve-plugins.md).

@@ -661,6 +661,13 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         {
             if (auto f = graph.graph.getNodeForId (pluginID))
             {
+                // The Master node shows the master, in place of the preset
+                if (isMasterSend())
+                {
+                    showMaster();
+                    return;
+                }
+
                 // Other nodes without an editor have nothing to show; their I/O
                 // configuration stays available from the context menu.
                 if (auto* proc = f->getProcessor(); proc != nullptr
@@ -966,6 +973,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             auto customName = node->properties.getWithDefault ("customNodeName", juce::String()).toString();
             if (customName.isNotEmpty())
                 displayName = customName;
+            // The Master node says which master preset it sends to
+            else if (isMasterSend() && PluginGraph::describeMaster != nullptr)
+                displayName << ": " << PluginGraph::describeMaster();
         }
 
         const auto textWidth = GlyphArrangement::getStringWidthInt (font, displayName);
@@ -1049,9 +1059,28 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         return false;
     }
 
+    // A preset's Master node, which sends to the master (see MasterChain.h)
+    bool isMasterSend() const
+    {
+        auto* proc = getProcessor();
+        return proc != nullptr && ! graph.isMaster() && PluginGraph::isMasterBusNode (*proc);
+    }
+
+    void showMaster()
+    {
+        if (auto* doc = findParentComponentOfClass<GraphDocumentComponent>())
+            doc->showMaster (true);
+    }
+
     void showPopupMenu (Point<int> localPos)
     {
         menu.reset (new PopupMenu);
+
+        if (isMasterSend())
+        {
+            menu->addItem ("Show Master", [this] { showMaster(); });
+            menu->addSeparator();
+        }
 
         // Bypass passes the input straight through; mute passes on nothing
         if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::canBeBypassed (*proc))
@@ -1088,7 +1117,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             menu->addItem ("Clear MIDI Mappings", [this] { graph.removeMidiMappingsForNode (pluginID); });
         }
 
-        if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::canVaryByScene (*proc))
+        // A master preset has no scenes
+        if (auto* proc = getProcessor(); proc != nullptr && ! graph.isMaster() && PluginGraph::canVaryByScene (*proc))
         {
             menu->addSeparator();
             menu->addItem ("Vary by Scene", true, graph.doesNodeVaryByScene (pluginID), [this] { toggleVaryByScene(); });
@@ -2050,8 +2080,14 @@ GraphEditorPanel::GraphEditorPanel (PluginGraph& g)  : graph (g)
     burgerButton = std::make_unique<BurgerButton>();
     burgerButton->onClick = [this]
     {
+        // The master's own menu: its presets, and back to the preset
         if (auto* mw = findParentComponentOfClass<MainHostWindow>())
-            mw->showAppMenu (burgerButton.get());
+        {
+            if (graph.isMaster())
+                mw->showMasterMenu (burgerButton.get());
+            else
+                mw->showAppMenu (burgerButton.get());
+        }
     };
     addAndMakeVisible (burgerButton.get());
 
@@ -2061,11 +2097,32 @@ GraphEditorPanel::GraphEditorPanel (PluginGraph& g)  : graph (g)
     outputStrip = std::make_unique<CurveControls::OutputStrip>();
     addAndMakeVisible (outputStrip.get());
 
-    transportStrip = std::make_unique<CurveControls::TransportStrip> (graph, [this] { return midiEngine; });
-    addAndMakeVisible (transportStrip.get());
+    if (graph.isMaster())
+    {
+        backButton = std::make_unique<TextButton> (String::fromUTF8 ("\xe2\x80\xb9 Preset"));
+        backButton->setTooltip ("Back to the preset's graph (Esc)");
+        backButton->onClick = [this]
+        {
+            if (auto* doc = findParentComponentOfClass<GraphDocumentComponent>())
+                doc->showMaster (false);
+        };
+        addAndMakeVisible (backButton.get());
+
+        masterTitle.setFont (FontOptions (13.0f, Font::bold));
+        masterTitle.setColour (Label::textColourId, Curve::Colours::accent);
+        masterTitle.setInterceptsMouseClicks (false, false);
+        addAndMakeVisible (masterTitle);
+        updateMasterTitle();
+    }
+    else
+    {
+        transportStrip = std::make_unique<CurveControls::TransportStrip> (graph, [this] { return midiEngine; });
+        addAndMakeVisible (transportStrip.get());
+    }
 
     graph.addChangeListener (this);
     setOpaque (true);
+    setWantsKeyboardFocus (graph.isMaster());
 
     addMouseListener (&hoverTracker, true);
 }
@@ -2078,6 +2135,7 @@ GraphEditorPanel::~GraphEditorPanel()
     windowTools = nullptr;
     outputStrip = nullptr;
     transportStrip = nullptr;
+    backButton = nullptr;
     draggingConnector = nullptr;
     nodes.clear();
     connectors.clear();
@@ -2127,7 +2185,18 @@ bool GraphEditorPanel::keyPressed (const KeyPress& key)
         return true;
     }
 
-    if (midiEngine == nullptr || ! midiEngine->isLearning())
+    const bool learning = midiEngine != nullptr && midiEngine->isLearning();
+
+    // The master's editor: Esc goes back to the preset's
+    if (! learning && graph.isMaster() && key == KeyPress::escapeKey)
+    {
+        if (auto* doc = findParentComponentOfClass<GraphDocumentComponent>())
+            doc->showMaster (false);
+
+        return true;
+    }
+
+    if (! learning)
         return false;
 
     if (key == KeyPress::escapeKey)
@@ -2148,7 +2217,7 @@ bool GraphEditorPanel::keyPressed (const KeyPress& key)
 void GraphEditorPanel::cropStateChanged()
 {
     // Takes Esc, to finish
-    setWantsKeyboardFocus ((midiEngine != nullptr && midiEngine->isLearning()) || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
+    setWantsKeyboardFocus (graph.isMaster() || (midiEngine != nullptr && midiEngine->isLearning()) || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
     updateComponents();
     repaint();
 }
@@ -2158,7 +2227,7 @@ void GraphEditorPanel::midiLearnStateChanged()
     const bool learning = midiEngine != nullptr && midiEngine->isLearning();
 
     // Takes Esc and Delete while learning, or editing a crop
-    setWantsKeyboardFocus (learning || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
+    setWantsKeyboardFocus (graph.isMaster() || learning || graph.getWindowCropEditingNode() != AudioProcessorGraph::NodeID());
 
     if (learning && isShowing())
         grabKeyboardFocus();
@@ -2201,6 +2270,17 @@ void GraphEditorPanel::mouseDrag (const MouseEvent& e)
 
 void GraphEditorPanel::createNewPlugin (const PluginDescriptionAndPreference& desc, Point<int> position)
 {
+    // Master only in a preset, From Preset only in a master preset, and one of it; no sources in
+    // a master preset
+    if (desc.pluginDescription.pluginFormatName == "Internal")
+    {
+        if (! graph.allowsNode (desc.pluginDescription.name))
+            return;
+
+        if (PluginGraph::isMasterBusNodeName (desc.pluginDescription.name) && graph.findMasterBusNode() != nullptr)
+            return;
+    }
+
     // A preset has at most one of each tool: asked for again, it's the one there is, in front
     if (desc.pluginDescription.pluginFormatName == "Internal" && PluginGraph::isToolName (desc.pluginDescription.name))
     {
@@ -2282,6 +2362,13 @@ void GraphEditorPanel::resized()
     if (transportStrip != nullptr)
         transportStrip->setBounds (outputRight - jmax (0, outputWidth) - gap - transportWidth, 8, transportWidth, 24);
 
+    if (backButton != nullptr)
+    {
+        const auto left = 42 + WindowTools::preferredWidth + 12;
+        backButton->setBounds (left, 8, 72, 24);
+        masterTitle.setBounds (left + 80, 8, jmax (0, outputRight - jmax (0, outputWidth) - gap - left - 80), 24);
+    }
+
     // The nodes stay where they are, so a larger window has room for more rather than spreading
     // them out. The size their positions are now fractions of is saved with the preset
     if (getWidth() > 0 && getHeight() > 0)
@@ -2293,8 +2380,25 @@ void GraphEditorPanel::resized()
     updateComponents();
 }
 
+void GraphEditorPanel::updateMasterTitle()
+{
+    if (! graph.isMaster())
+        return;
+
+    const auto file = graph.getFile();
+    String title ("Master: ");
+    title << (file.existsAsFile() ? file.getFileNameWithoutExtension() : String ("Untitled"));
+
+    if (graph.hasChangedSinceSaved() && ! graph.hasOnlyDefaultNodes())
+        title << String::fromUTF8 ("  \xe2\x80\xa2 Modified");
+
+    masterTitle.setText (title, dontSendNotification);
+}
+
 void GraphEditorPanel::changeListenerCallback (ChangeBroadcaster*)
 {
+    updateMasterTitle();
+
     // Another preset loaded: the size its graph was laid out at
     if (graph.getGraphGeneration() != editorSizeGeneration)
         applyPresetEditorSize();
@@ -2402,7 +2506,7 @@ void GraphEditorPanel::updateComponents()
     }
 
     // Above the nodes, which are added after them
-    for (Component* c : { (Component*) burgerButton.get(), (Component*) windowTools.get(), (Component*) outputStrip.get(), (Component*) transportStrip.get() })
+    for (Component* c : { (Component*) burgerButton.get(), (Component*) windowTools.get(), (Component*) outputStrip.get(), (Component*) transportStrip.get(), (Component*) backButton.get(), (Component*) &masterTitle })
         if (c != nullptr)
             c->toFront (false);
 
@@ -2918,12 +3022,21 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TooltipBar)
 };
 
+// The master bus's width (see MasterChain.h)
+static constexpr const char* masterBusChannelsSetting = "masterBusChannels";
+
 GraphDocumentComponent::GraphDocumentComponent (AudioPluginFormatManager& fm,
                                                 AudioDeviceManager& dm,
                                                 KnownPluginList& kpl)
     : graph (new PluginGraph (fm, kpl)),
       deviceManager (dm)
 {
+    // Before the master's graph makes its From Preset node, which takes the bus's width
+    if (auto* settings = getUserSettings())
+        Curve::Master::Bus::setNumChannels (settings->getIntValue (masterBusChannelsSetting, Curve::Master::defaultBusChannels));
+
+    masterGraph = std::make_unique<PluginGraph> (fm, kpl, PluginGraph::Role::master);
+
     midiEngine = std::make_unique<MidiControlEngine> (graphPlayer.getMidiMessageCollector());
 
     init();
@@ -2942,6 +3055,11 @@ void GraphDocumentComponent::init()
 
     graphPanel.reset (new GraphEditorPanel (*graph));
     addAndMakeVisible (graphPanel.get());
+
+    // The master's, shown in its place (see showMaster())
+    masterPanel.reset (new GraphEditorPanel (*masterGraph));
+    addChildComponent (masterPanel.get());
+    deviceManager.addChangeListener (masterPanel.get());
 
     statusBar.reset (new TooltipBar());
     addAndMakeVisible (statusBar.get());
@@ -2970,7 +3088,7 @@ void GraphDocumentComponent::init()
                     + String (device->getCurrentBufferSizeSamples()) + " samples";
 
         if (graph != nullptr && rate > 0.0)
-            if (const auto latency = graph->graph.getLatencySamples(); latency > 0)
+            if (const auto latency = getTotalLatencySamples(); latency > 0)
                 text << dot << "Plug-in latency " << String (1000.0 * latency / rate, 1) << " ms";
 
         // The menu bar panel's output switches, which apply to everything until switched off
@@ -2990,6 +3108,20 @@ void GraphDocumentComponent::init()
     statusBar->isGraphEmpty = [this] { return graph != nullptr && graph->graph.getNumNodes() <= 3; };
 
     graphPlayer.setProcessor (&graph->graph);
+
+    // The master follows the preset's tempo and transport, as its plug-ins play along with it
+    masterGraph->graph.setPlayHead (&graph->graph.transport);
+    graphPlayer.setMasterProcessor (&masterGraph->graph);
+
+    // For the Master node's label
+    PluginGraph::describeMaster = [this]
+    {
+        if (masterGraph == nullptr)
+            return String();
+
+        return masterGraph->getFile().existsAsFile() ? masterGraph->getFile().getFileNameWithoutExtension()
+                                                     : String ("Untitled");
+    };
 
     if (auto* device = deviceManager.getCurrentAudioDevice())
     {
@@ -3030,8 +3162,11 @@ void GraphDocumentComponent::init()
 
     graph->graph.addChangeListener (this);
     graph->addChangeListener (this);
+    masterGraph->graph.addChangeListener (this);
+    masterGraph->addChangeListener (this);
 
     graphPanel->updateComponents();
+    masterPanel->updateComponents();
 }
 
 GraphDocumentComponent::~GraphDocumentComponent()
@@ -3147,6 +3282,9 @@ void GraphDocumentComponent::resized()
 
     if (graphPanel != nullptr)
         graphPanel->setBounds (r);
+
+    if (masterPanel != nullptr)
+        masterPanel->setBounds (r);
 }
 
 // As MIDI Learn shows its prompt, which has the status bar while it's on
@@ -3206,6 +3344,12 @@ void GraphDocumentComponent::releaseGraph()
         graphPanel = nullptr;
     }
 
+    if (masterPanel != nullptr)
+    {
+        deviceManager.removeChangeListener (masterPanel.get());
+        masterPanel = nullptr;
+    }
+
     statusBar = nullptr;
 
     if (graph != nullptr)
@@ -3214,10 +3358,144 @@ void GraphDocumentComponent::releaseGraph()
         graph->removeChangeListener (this);
     }
 
+    if (masterGraph != nullptr)
+    {
+        masterGraph->graph.removeChangeListener (this);
+        masterGraph->removeChangeListener (this);
+    }
+
     cancelPendingUpdate();
 
+    midiEngine->setMasterPassThrough (nullptr);
+    PluginGraph::describeMaster = nullptr;
+    graphPlayer.getMasterChain().setWanted (false);
+    graphPlayer.setMasterProcessor (nullptr);
     graphPlayer.setProcessor (nullptr);
+
+    if (masterGraph != nullptr)
+        masterGraph->graph.setPlayHead (nullptr);
+
+    masterGraph = nullptr;
     graph = nullptr;
+}
+
+//==============================================================================
+void GraphDocumentComponent::showMaster (bool shouldShow)
+{
+    if (masterPanel == nullptr || graphPanel == nullptr || shouldShow == isShowingMaster())
+        return;
+
+    // Shown to be edited, so it's loaded, even while the preset doesn't send to it
+    if (shouldShow)
+        ensureMasterLoaded();
+
+    graphPanel->setVisible (! shouldShow);
+    masterPanel->setVisible (shouldShow);
+    resized();
+
+    if (auto* shown = getEditedPanel())
+    {
+        shown->updateComponents();
+        shown->grabKeyboardFocus();
+    }
+
+    if (onShownGraphChanged != nullptr)
+        onShownGraphChanged();
+}
+
+void GraphDocumentComponent::ensureMasterLoaded()
+{
+    if (hasLoadedMaster || masterGraph == nullptr)
+        return;
+
+    hasLoadedMaster = true;
+    const auto file = masterGraph->getLastDocumentOpened();
+
+    if (! file.existsAsFile())
+        return;
+
+    // Not running yet, so nothing to fade
+    masterGraph->setRestorePluginWindowsOnLoad (false);
+
+    if (masterGraph->loadFrom (file, true).wasOk())
+        propagateDeviceSettingsToNodes();
+}
+
+void GraphDocumentComponent::updateMasterWanted()
+{
+    // Through a preset switch, as it was: the preset's faded out, and the master keeps running
+    // unless the next one doesn't send to it, which is known once it's loaded
+    if (isInPresetTransition || graph == nullptr || masterGraph == nullptr)
+        return;
+
+    const bool wanted = graph->hasMasterNode();
+
+    if (wanted == graphPlayer.getMasterChain().isWanted())
+        return;
+
+    if (wanted)
+        ensureMasterLoaded();
+
+    graphPlayer.getMasterChain().setWanted (wanted);
+    midiEngine->setMasterPassThrough (wanted ? &graphPlayer.getMasterMidiMessageCollector() : nullptr);
+
+    // The Master node's label, and the menu bar panel's Master column
+    graph->sendChangeMessage();
+}
+
+void GraphDocumentComponent::startMasterTransition()
+{
+    graphPlayer.startFadeOut();
+    graphPlayer.getMasterChain().startSwitch();
+}
+
+void GraphDocumentComponent::endMasterTransition()
+{
+    graphPlayer.getMasterChain().endSwitch();
+    graphPlayer.startFadeIn();
+}
+
+bool GraphDocumentComponent::isMasterTransitionFadedOut() const
+{
+    return graphPlayer.isFullyFadedOut() && graphPlayer.getMasterChain().isFadedOut();
+}
+
+int GraphDocumentComponent::getTotalLatencySamples() const
+{
+    return (graph != nullptr ? graph->graph.getLatencySamples() : 0) + graphPlayer.getMasterLatencySamples();
+}
+
+void GraphDocumentComponent::setMasterBusChannels (int numChannels)
+{
+    using Curve::Master::Bus;
+
+    if (numChannels == Bus::getNumChannels())
+        return;
+
+    if (auto* settings = getUserSettings())
+        settings->setValue (masterBusChannelsSetting, jlimit (1, Curve::Master::maxBusChannels, numChannels));
+
+    // Faded out around it, as the graphs are prepared again
+    const bool hasDevice = deviceManager.getCurrentAudioDevice() != nullptr;
+
+    if (hasDevice)
+    {
+        startMasterTransition();
+
+        for (int i = 0; i < 6 && ! isMasterTransitionFadedOut(); ++i)
+            Thread::sleep (5);
+    }
+
+    Bus::setNumChannels (numChannels);
+
+    if (graph != nullptr)
+        graph->applyMasterBusWidth();
+
+    if (masterGraph != nullptr)
+        masterGraph->applyMasterBusWidth();
+
+    if (hasDevice)
+        endMasterTransition();
 }
 
 void GraphDocumentComponent::propagateDeviceSettingsToNodes()
@@ -3237,15 +3515,19 @@ void GraphDocumentComponent::propagateDeviceSettingsToNodes()
 
         bool anyActiveLoopback = false;
 
-        if (graph != nullptr)
+        // The preset's, and the master's while it runs
+        for (auto* g : { graph.get(), graphPlayer.getMasterChain().isWanted() ? masterGraph.get() : nullptr })
         {
-            for (auto* node : graph->graph.getNodes())
+            if (g == nullptr)
+                continue;
+
+            for (auto* node : g->graph.getNodes())
             {
                 if (auto* captureNode = dynamic_cast<OutputInterfaceLoopbackNode*> (node->getProcessor()))
                 {
                     bool isBypassed = node->isBypassed() || node->properties[PluginGraph::mutedProp];
                     bool hasOutputConnection = false;
-                    for (const auto& conn : graph->graph.getConnections())
+                    for (const auto& conn : g->graph.getConnections())
                     {
                         if (conn.source.nodeID == node->nodeID)
                         {
@@ -3293,7 +3575,9 @@ void GraphDocumentComponent::propagateDeviceSettingsToNodes()
 
 bool GraphDocumentComponent::closeAnyOpenPluginWindows()
 {
-    return graphPanel != nullptr && graphPanel->graph.closeAnyOpenPluginWindows();
+    const bool closedPreset = graphPanel != nullptr && graphPanel->graph.closeAnyOpenPluginWindows();
+    const bool closedMaster = masterPanel != nullptr && masterPanel->graph.closeAnyOpenPluginWindows();
+    return closedPreset || closedMaster;
 }
 
 void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
@@ -3302,8 +3586,13 @@ void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
     updateCropStatus();
 
     if (source == &graph->graph)
+    {
         if (auto* idle = getIdleReleaseController())
             idle->graphChanged();
+
+        // A Master node added or removed
+        updateMasterWanted();
+    }
 
     if (source == &deviceManager)
     {

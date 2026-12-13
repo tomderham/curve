@@ -18,6 +18,10 @@
 
 当前预设有未存储的更改时，标题会显示 Presets • modified。点按 Save... 即可存储。请参阅[预设](presets.md)。
 
+## 母线 (Master)
+
+当前预设包含 Master 节点时，预设旁边的 Master 列会列出你的母线预设。当前的那个带有勾号。点按一个即可将母线切换到它。标题旁的橙色圆点表示母线预设有未存储的更改。请参阅[母线 (Master)](master.md)。
+
 ## 工具 (Tools)
 
 默认关闭。在 Preferences 的 Menu Bar 标签页中打开。如果预设包含工具（例如 Transport 或 Score Viewer），每个工具都会有一个按钮。工具窗口打开时，按钮会亮起。点按按钮可打开或关闭窗口。要隐藏某个工具，请在编辑器中右键点按它的标签，然后关闭 Show in Menu Bar Panel。请参阅 [Curve Plugins](curve-plugins.md)。

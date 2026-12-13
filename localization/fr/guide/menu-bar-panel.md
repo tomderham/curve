@@ -18,6 +18,10 @@ La touche affichée à côté de chaque preset le sélectionne tant que le panne
 
 Lorsque le preset actuel comporte des modifications non enregistrées, l’en-tête indique Presets • modified. Cliquez sur Save... pour l’enregistrer. Voir [Presets](presets.md).
 
+## Master
+
+Tant que le preset actuel comporte un nœud Master, une colonne Master à côté de vos presets liste vos presets de master. Le preset actuel est coché. Cliquez sur l’un d’eux pour y basculer le master. Un point orange à côté du titre signale que le preset de master a des modifications non enregistrées. Voir [Le master](master.md).
+
 ## Outils (Tools)
 
 Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plugins](curve-plugins.md).

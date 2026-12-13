@@ -246,12 +246,20 @@ void MidiControlEngine::handleIncomingMidiMessage (MidiInput*, const MidiMessage
     triggerAsyncUpdate();
 }
 
+void MidiControlEngine::queueForGraphs (const MidiMessage& message)
+{
+    passThrough.addMessageToQueue (message);
+
+    if (auto* master = masterPassThrough.load (std::memory_order_acquire))
+        master->addMessageToQueue (message);
+}
+
 void MidiControlEngine::forwardToGraph (const MidiMessage& message)
 {
     // Keep-alive traffic from a controller must neither hold the interface open nor wake it
     if (message.isActiveSense() || message.isMidiClock())
     {
-        passThrough.addMessageToQueue (message);
+        queueForGraphs (message);
         return;
     }
 
@@ -259,7 +267,7 @@ void MidiControlEngine::forwardToGraph (const MidiMessage& message)
 
     if (idle == nullptr || ! idle->noteMidiActivity())
     {
-        passThrough.addMessageToQueue (message);
+        queueForGraphs (message);
         return;
     }
 
@@ -282,7 +290,7 @@ void MidiControlEngine::forwardToGraph (const MidiMessage& message)
         }
 
         for (auto& m : toForward)
-            passThrough.addMessageToQueue (m);
+            queueForGraphs (m);
     });
 }
 
@@ -377,6 +385,8 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
         case MidiMappingTarget::Kind::previousPreset:
         case MidiMappingTarget::Kind::pluginWindows:
         case MidiMappingTarget::Kind::windowLayout:
+        case MidiMappingTarget::Kind::nextMasterPreset:
+        case MidiMappingTarget::Kind::previousMasterPreset:
         case MidiMappingTarget::Kind::outputMono:
         case MidiMappingTarget::Kind::outputDim:
         case MidiMappingTarget::Kind::outputMute:
@@ -411,6 +421,12 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
             {
                 if (onRestoreWindowLayout != nullptr)
                     onRestoreWindowLayout();
+            }
+            else if (m.target.kind == MidiMappingTarget::Kind::nextMasterPreset
+                     || m.target.kind == MidiMappingTarget::Kind::previousMasterPreset)
+            {
+                if (onStepMasterPreset != nullptr)
+                    onStepMasterPreset (m.target.kind == MidiMappingTarget::Kind::nextMasterPreset ? 1 : -1);
             }
             else if (m.target.isOutputSwitch())
             {

@@ -33,6 +33,8 @@ Salvo que el grafo solo tenga esos nodos, Curve pregunta antes, porque los ajust
 
 Si varios presets tienen partes en común, puedes convertirlos en escenas. Por ejemplo, las escenas pueden compartir la misma corrección de altavoces pero usar instrumentos o rutas de señal distintos, o usar los mismos instrumentos con distinta corrección de altavoces. Las escenas comparten sus plug-ins y conexiones, así que solo tienes que hacer un cambio una vez para actualizarlas todas. Cada escena sigue en el menú de Curve como cualquier otro preset, y cambias a ella de la misma forma.
 
+Para una corrección que depende de con qué escuchas, y no de lo que tocas, [el máster](master.md) suele ser más sencillo: se ejecuta después de cualquier preset que le envíe audio, con presets propios.
+
 Las escenas que comparten entre sí se marcan con el mismo color en el panel de la barra de menús, en el menú de Curve y en la ventana Save Preset.
 
 Cambiar a otra escena es rápido: Curve no vuelve a cargar sus plug-ins, sino que ajusta cada uno como lo tiene la escena, incluidos los ajustes compartidos que hayas cambiado desde que la cargaste, así que obtienes la escena tal como se guardó. Si desde que guardaste has añadido o eliminado nodos o conexiones, o falta un plug-in, la escena se carga por completo.

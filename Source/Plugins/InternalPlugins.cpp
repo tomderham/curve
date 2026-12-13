@@ -78,6 +78,7 @@
 #include "TremoloNode.h"
 #include "EnvelopeFilterNode.h"
 #include "PitchNode.h"
+#include "MasterNodes.h"
 #include "TunerNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
@@ -334,6 +335,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         TransportNode().fillInPluginDescription (trns);
         result.push_back (trns);
 
+        // The ends of the bus between a preset and the master (see MasterChain.h)
+        result.push_back (MasterBusNode::makeDescription (MasterBusNode::End::master));
+        result.push_back (MasterBusNode::makeDescription (MasterBusNode::End::fromPreset));
+
         return result;
     }();
 
@@ -418,7 +423,9 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<PlayerNode>(); },
         [] { return std::make_unique<MetronomeNode>(); },
         [] { return std::make_unique<MusicNode>(); },
-        [] { return std::make_unique<TransportNode>(); }
+        [] { return std::make_unique<TransportNode>(); },
+        [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::master); },
+        [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); }
     }
 {
 }

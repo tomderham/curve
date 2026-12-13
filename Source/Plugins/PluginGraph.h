@@ -75,8 +75,54 @@ class PluginGraph final : public FileBasedDocument,
 {
 public:
     //==============================================================================
-    PluginGraph (AudioPluginFormatManager&, KnownPluginList&);
+    /** A preset's graph, or the master's, which runs after it (see MasterChain.h). The master's
+        presets are kept apart, in the presets folder's Master folder, and start with From Preset
+        connected to the Audio Output. */
+    enum class Role { preset, master };
+
+    PluginGraph (AudioPluginFormatManager&, KnownPluginList&, Role = Role::preset);
     ~PluginGraph() override;
+
+    Role getRole() const noexcept   { return role; }
+    bool isMaster() const noexcept  { return role == Role::master; }
+
+    //==============================================================================
+    // The master (see MasterChain.h)
+
+    /** The Master node, in a preset, or From Preset, in a master preset (see MasterBusNode). */
+    static bool isMasterBusNode (const AudioProcessor&);
+    static bool isMasterBusNodeName (const String& pluginName);
+
+    /** Whether a node of this name may be added to this graph: Master only to a preset, From
+        Preset only to a master preset. */
+    bool allowsMasterBusNode (const String& pluginName) const;
+
+    /** Audio Input and Interface Loopback (In): what brings sound into Curve. A master preset has
+        none, as it hears only what the preset sends, and only while the preset has a Master node. */
+    static bool isSourceNodeName (const String& pluginName);
+
+    /** Whether a node of this name may be added to this graph: allowsMasterBusNode for the bus
+        nodes, and no sources in a master preset. */
+    bool allowsNode (const String& pluginName) const;
+
+    /** This graph's Master node (a preset's) or From Preset node (a master preset's), if it has one:
+        a graph has at most one. */
+    AudioProcessorGraph::Node* findMasterBusNode() const;
+    bool hasMasterNode() const      { return ! isMaster() && findMasterBusNode() != nullptr; }
+
+    /** Sets the Master or From Preset node to the bus's channel count, after the setting changes,
+        and drops connections to channels it no longer has. */
+    void applyMasterBusWidth();
+
+    static File getMasterPresetsDirectory();
+    static Array<File> getMasterPresetFiles();
+
+    /** The folder this graph's presets are kept in. */
+    File getOwnPresetsDirectory() const  { return isMaster() ? getMasterPresetsDirectory() : getPresetsDirectory(); }
+
+    /** The name of the master preset the preset's Master node sends to, for its label. Set by
+        whatever holds the master graph. */
+    static inline std::function<String()> describeMaster;
 
     //==============================================================================
     using NodeID = AudioProcessorGraph::NodeID;
@@ -450,7 +496,15 @@ public:
 private:
     PluginWindow* findOpenWindowFor (NodeID) const;
 
+    // A new master preset's From Preset node, connected to the Audio Output
+    void addFromPresetToOutput();
+
+    // Whether a node from a preset file is left out as it loads: a Master node in a master preset,
+    // From Preset in a preset, or a second of either
+    bool skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode);
+
     //==============================================================================
+    const Role role;
     AudioPluginFormatManager& formatManager;
     KnownPluginList& knownPlugins;
     OwnedArray<PluginWindow> activePluginWindows;

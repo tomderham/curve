@@ -138,6 +138,16 @@ public:
     void showMidiMappingsWindow();
     void loadPreset (juce::File);
 
+    //==============================================================================
+    // The master (see MasterChain.h): a graph after the preset's, with presets of its own
+
+    /** The master's editor's menu: its presets, saving, and the bus's width. */
+    void showMasterMenu (juce::Component* target);
+    void loadMasterPreset (const juce::File&);
+    void stepMasterPreset (int delta);
+    void newMasterPreset();
+    void saveMasterPreset (bool asNewPreset);
+
     // Loads unsaved changes kept when Curve quit (see SessionRecovery), as changes to their preset
     void restoreUnsavedChanges (const juce::XmlElement& kept, const juce::File& preset);
     SessionRecovery* getSessionRecovery() const  { return sessionRecovery.get(); }
@@ -188,6 +198,12 @@ private:
 
     // Fades out and suspends the audio around a change that replaces the whole graph
     void replaceGraph (const std::function<void()>& replace);
+
+    // As replaceGraph(), for the master's graph: the master fades out too
+    void replaceMaster (const std::function<void()>& replace);
+
+    // The editor's title: the preset, or the master preset while the master's shown
+    void updateTitle();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainHostWindow)
 };

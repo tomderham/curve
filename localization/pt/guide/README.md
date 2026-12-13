@@ -9,6 +9,7 @@ O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele fica na
 - [Primeiros passos](getting-started.md): instale o Curve, procure plug-ins e crie seu primeiro preset.
 - [O painel da barra de menus](menu-bar-panel.md): alterne presets, ligue e desligue plug-ins e defina a saída do Curve pela barra de menus.
 - [Presets](presets.md): salve, carregue, alterne, renomeie e apague presets.
+- [O master](master.md): correção para fones de ouvido ou caixas de som e outros processamentos depois do seu preset, com presets próprios.
 - [O editor](editor.md): adicione nós, conecte-os, ignore-os (bypass) e abra e organize as janelas dos plug-ins.
 
 ## Áudio

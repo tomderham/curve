@@ -79,13 +79,14 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 
 ## アプリ全体のコントロール
 
-同じタブのPlug-in WindowsとOutputの下で、すべてのプリセットで機能するボタンをマッピングできます。
+同じタブのPlug-in Windows、Output、Masterの下で、すべてのプリセットで機能するボタンをマッピングできます。
 
 - **Show/Hide Windows:** プリセットのプラグインウインドウをまとめて表示または非表示にします。[プラグインウインドウ](editor.md)を参照してください。
 - **Restore Layout:** プリセットのプラグインウインドウをウインドウレイアウトのとおりに戻します。
 - **Mono**、**Dim**、**Mute Output:** [メニューバーパネル](menu-bar-panel.md)の出力スイッチです。
+- **Next Master**と**Previous Master:** 次または前の[マスタープリセット](master.md)に切り替えます。
 
-どれかの横にあるMIDI Learn...をクリックし、コントローラのボタンを押します。押すたびにオン/オフが切り替わります。削除するにはClearをクリックします。
+どれかの横にあるMIDI Learn...をクリックし、コントローラのボタンを押します。押すたびにオン/オフが切り替わります。Next MasterとPrevious Masterでは、マスタープリセットが切り替わります。削除するにはClearをクリックします。
 
 ## Curve独自のプラグインのコントロール
 

@@ -7,6 +7,7 @@ Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu b
 - [Getting started](getting-started.md): install Curve, scan for plug-ins and build your first preset.
 - [The menu bar panel](menu-bar-panel.md): switch presets, turn plug-ins on and off, and set Curve's output from the menu bar.
 - [Presets](presets.md): save, load, switch, rename and delete presets.
+- [The master](master.md): headphone or speaker correction and other processing after your preset, with presets of its own.
 - [The editor](editor.md): add nodes, connect them, bypass them, and open and arrange plug-in windows.
 
 ## Audio

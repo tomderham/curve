@@ -33,6 +33,8 @@ Sofern der Graph nicht nur diese Nodes enthält, fragt Curve vorher nach, denn i
 
 Wenn mehrere Presets Teile gemeinsam haben, kannst du sie zu Szenen machen. Szenen können zum Beispiel dieselbe Lautsprecherkorrektur nutzen, aber unterschiedliche Instrumente oder Signalwege, oder dieselben Instrumente mit unterschiedlicher Lautsprecherkorrektur. Szenen teilen sich ihre Plug-ins und Verbindungen, sodass du eine Änderung nur einmal vornehmen musst, um alle zu aktualisieren. Jede Szene steht wie jedes andere Preset in Curves Menü, und du wechselst auf dieselbe Weise zu ihr.
 
+Für Korrekturen, die davon abhängen, worüber du hörst, und nicht davon, was du spielst, ist [der Master](master.md) oft einfacher: Er läuft nach jedem Preset, das an ihn sendet, und hat eigene Presets.
+
 Szenen, die miteinander teilen, sind im Menüleisten-Panel, in Curves Menü und im Fenster Save Preset mit derselben Farbe markiert.
 
 Der Wechsel zu einer anderen Szene geht schnell: Curve lädt ihre Plug-ins nicht neu, sondern stellt jedes so ein, wie die Szene es vorsieht, einschließlich gemeinsamer Einstellungen, die du seit dem Laden geändert hast. So erhältst du die Szene wie gespeichert. Hast du seit dem Speichern Nodes oder Verbindungen hinzugefügt oder entfernt, oder fehlt ein Plug-in, wird die Szene stattdessen vollständig geladen.

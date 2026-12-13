@@ -72,6 +72,13 @@ public:
                 listenedGraph = graph;
             }
 
+            // Which master preset is loaded, and whether it's changed
+            if (auto* master = getMasterGraph())
+            {
+                master->addChangeListener (this);
+                listenedMaster = master;
+            }
+
             mainWindow.getDeviceManager().addChangeListener (this);
         }
         else
@@ -81,6 +88,12 @@ public:
                 listenedGraph->removeChangeListener (this);
                 listenedGraph->graph.removeChangeListener (this);
                 listenedGraph = nullptr;
+            }
+
+            if (listenedMaster != nullptr)
+            {
+                listenedMaster->removeChangeListener (this);
+                listenedMaster = nullptr;
             }
 
             mainWindow.getDeviceManager().removeChangeListener (this);
@@ -94,13 +107,15 @@ public:
         auto* graph = getGraph();
 
         addPresets (state, graph);
+        addMasterPresets (state, graph);
 
         if (graph != nullptr)
         {
             // Only a saved preset can have changes; a new graph counts as changed from the start
             state.isPresetModified = graph->getFile().existsAsFile() && graph->hasChangedSinceSaved();
             addPlugins (state, *graph);
-            state.latencySamples = graph->graph.getLatencySamples();
+            state.latencySamples = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->getTotalLatencySamples()
+                                                                     : graph->graph.getLatencySamples();
             state.numPluginWindows = graph->getNumPluginWindows();
             state.arePluginWindowsHidden = graph->arePluginWindowsHidden();
             state.arePluginWindowPositionsLocked = PluginWindow::arePositionsLocked();
@@ -193,6 +208,12 @@ public:
         if (! isBusy())
             mainWindow.loadPreset (file);
     }
+    void loadMasterPreset (const juce::File& file) override
+    {
+        if (! isBusy())
+            mainWindow.loadMasterPreset (file);
+    }
+
     void assignKey (const juce::File& file, int slot) override { PresetSlots::assign (PresetSlots::Kind::key, file, slot); }
 
     void setTempo (double bpm) override
@@ -520,6 +541,11 @@ private:
         return mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->graph.get() : nullptr;
     }
 
+    PluginGraph* getMasterGraph() const
+    {
+        return mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->masterGraph.get() : nullptr;
+    }
+
     void addPresets (State& state, PluginGraph* graph) const
     {
         // Sorted alphabetically, matching MIDI program change numbers
@@ -566,6 +592,27 @@ private:
         }
     }
 
+    void addMasterPresets (State& state, PluginGraph* graph) const
+    {
+        auto* master = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->masterGraph.get() : nullptr;
+
+        // Only while the preset sends to the master
+        if (graph == nullptr || master == nullptr || ! graph->hasMasterNode())
+            return;
+
+        state.showsMaster = true;
+        state.isMasterModified = master->getFile().existsAsFile() && master->hasChangedSinceSaved();
+
+        for (const auto& file : PluginGraph::getMasterPresetFiles())
+        {
+            Preset preset;
+            preset.name = file.getFileNameWithoutExtension();
+            preset.file = file;
+            preset.isCurrent = file == master->getFile();
+            state.masterPresets.add (preset);
+        }
+    }
+
     static void addPlugins (State& state, PluginGraph& graph)
     {
         using IOProcessor = juce::AudioProcessorGraph::AudioGraphIOProcessor;
@@ -608,7 +655,8 @@ private:
 
             // The graph's I/O and the loopback nodes are set up in Audio Settings, not here
             const bool isIO = dynamic_cast<IOProcessor*> (processor) != nullptr
-                           || PluginGraph::isConfiguredByAudioSettings (*processor);
+                           || PluginGraph::isConfiguredByAudioSettings (*processor)
+                           || PluginGraph::isMasterBusNode (*processor);
 
             // Curve's tools have a row of their own, not a place among the plug-ins
             if (PluginGraph::isTool (*processor))
@@ -677,7 +725,7 @@ private:
 
     MainHostWindow& mainWindow;
     bool isListening = false;
-    juce::WeakReference<PluginGraph> listenedGraph;
+    juce::WeakReference<PluginGraph> listenedGraph, listenedMaster;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MenuBarPanelModel)
 };

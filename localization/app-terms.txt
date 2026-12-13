@@ -24,6 +24,7 @@ Allow Accessibility Access...
 Control Curve's Output Volume
 Frosted (same as macOS menus)
 Program Change Selects Preset
+Show Master Presets in Finder
 Convert to Standalone Preset
 Done Cropping Plug-in Window
 Headphone Speaker Emulation
@@ -38,6 +39,7 @@ Count-in (First Bar Only)
 Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
+Save Master Preset As...
 Arrange Plug-in Windows
 Interface Loopback (In)
 Previous Preset Control
@@ -89,6 +91,7 @@ Show/Hide Windows
 When Sound Starts
 Accent First Beat
 Count-in complete
+New Master Preset
 Check Intonation
 Werckmeister III
 Delete This Node
@@ -102,6 +105,7 @@ Rename This Node
 Reset to Default
 Recording failed
 (not normalized)
+Bus from Presets
 Plug-in Manager
 Record Shortcut
 Save as File...
@@ -111,6 +115,7 @@ Play Next Track
 Curve Recording
 Envelope Filter
 Stereo Inverted
+Previous Master
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -127,6 +132,7 @@ Restore Layout
 Oct Down to Up
 Detune Shallow
 Lookahead Time
+Master Presets
 Curve Plugins
 Follow System
 Open at Login
@@ -167,6 +173,9 @@ Repeat Rate
 Clean Blend
 Transparent
 Detune Deep
+Next Master
+Show Master
+From Preset
 Start Over
 Compressor
 Curve Help

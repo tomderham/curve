@@ -53,6 +53,7 @@
 #include "../AudioConstants.h"
 #include "IdleReleaseController.h"
 #include "OutputVolume.h"
+#include "../Plugins/MasterChain.h"
 
 namespace CurveControls { class OutputStrip; class TransportStrip; }
 #include "OutputMeter.h"
@@ -149,6 +150,12 @@ private:
     int nodesTop = topBarBottom;
     std::unique_ptr<CurveControls::TransportStrip> transportStrip;
 
+    // The master's editor: back to the preset's, and which master preset this is. It has no
+    // transport of its own, as it follows the preset's
+    std::unique_ptr<TextButton> backButton;
+    Label masterTitle;
+    void updateMasterTitle();
+
     PluginComponent* getComponentForPlugin (AudioProcessorGraph::NodeID) const;
     ConnectorComponent* getComponentForConnection (const AudioProcessorGraph::Connection&) const;
     PinComponent* findPinAt (Point<float>) const;
@@ -206,14 +213,31 @@ private:
 
 
 //==============================================================================
+/**
+    Plays the preset's graph, and the master's after it while the preset has a Master node (see
+    MasterChain.h), then Curve's volume, Mute, Dim and Mono.
+
+    A preset switch fades out only what the preset plays: what it sends straight to the interface,
+    and what it sends to the master. The master keeps running through it, so its plug-ins aren't
+    interrupted. Switching master presets fades the master out as well.
+*/
 class FadingAudioProcessorPlayer final : public AudioIODeviceCallback
 {
 public:
-    FadingAudioProcessorPlayer() : player (true) {}
+    FadingAudioProcessorPlayer() : player (true), masterPlayer (true)
+    {
+        masterMidiDrain.ensureSize (4096);
+    }
 
     void setProcessor (AudioProcessor* proc)
     {
         player.setProcessor (proc);
+    }
+
+    /** The master's graph, which runs after the preset's while the master is wanted. */
+    void setMasterProcessor (AudioProcessor* proc)
+    {
+        masterPlayer.setProcessor (proc);
     }
 
     AudioProcessor* getCurrentProcessor() const
@@ -226,6 +250,14 @@ public:
         return player.getMidiMessageCollector();
     }
 
+    MidiMessageCollector& getMasterMidiMessageCollector()
+    {
+        return masterPlayer.getMidiMessageCollector();
+    }
+
+    Curve::Master::Chain& getMasterChain()  { return masterChain; }
+    const Curve::Master::Chain& getMasterChain() const  { return masterChain; }
+
     void setMidiOutput (MidiOutput* midiOutputToUse)
     {
         player.setMidiOutput (midiOutputToUse);
@@ -234,6 +266,8 @@ public:
     void audioDeviceAboutToStart (AudioIODevice* device) override
     {
         player.audioDeviceAboutToStart (device);
+        masterPlayer.audioDeviceAboutToStart (device);
+
         double sr = (device != nullptr) ? device->getCurrentSampleRate() : Curve::AudioConstants::defaultSampleRate;
         currentSampleRate.store (sr, std::memory_order_relaxed);
         fadeGain.reset (sr, 0.02);
@@ -249,11 +283,18 @@ public:
         volumeGain.setCurrentAndTargetValue (volume.outputGain());
         isFadedOut.store (false, std::memory_order_release);
         monitor.prepare (sr);
+
+        // Room for the largest block the device may give, and the master's output for it
+        const int numOuts = device != nullptr ? device->getActiveOutputChannels().countNumberOfSetBits() : 0;
+        const int blockSize = device != nullptr ? jmax (device->getCurrentBufferSizeSamples(),
+                                                        device->getDefaultBufferSize()) * 2 : 1024;
+        masterChain.prepare (sr, numOuts, jmin (blockSize, Curve::Master::maxBlockSize));
     }
 
     void audioDeviceStopped() override
     {
         player.audioDeviceStopped();
+        masterPlayer.audioDeviceStopped();
     }
 
     void startFadeOut()
@@ -278,6 +319,13 @@ public:
     bool isFullyFadedOut() const
     {
         return isFadedOut.load (std::memory_order_acquire);
+    }
+
+    /** The master graph's latency, while it runs, added to the preset's. */
+    int getMasterLatencySamples() const
+    {
+        auto* master = masterPlayer.getCurrentProcessor();
+        return master != nullptr && masterChain.isRunning() ? master->getLatencySamples() : 0;
     }
 
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
@@ -311,9 +359,77 @@ public:
             volumeGain.setTargetValue (volume.outputGain());
         }
 
+        // The preset's graph: its Master node, if it has one, fills the bus
+        auto& bus = Curve::Master::Bus::get();
+        bus.begin();
+
         player.audioDeviceIOCallbackWithContext (inputChannelData, numInputChannels,
                                                  outputChannelData, numOutputChannels,
                                                  numSamples, context);
+
+        // The preset's fade, on what it plays straight out and what it sends to the master
+        float target = targetGain.load (std::memory_order_acquire);
+        if (std::abs (fadeGain.getTargetValue() - target) > 0.0001f)
+            fadeGain.setTargetValue (target);
+
+        if (fadeGain.isSmoothing())
+        {
+            auto ramp = fadeGain;   // the same gains for the bus as for the outputs
+
+            for (int s = 0; s < numSamples; ++s)
+            {
+                const float g = fadeGain.getNextValue();
+
+                for (int ch = 0; ch < numOutputChannels; ++ch)
+                    if (auto* out = outputChannelData[ch])
+                        out[s] *= g;
+            }
+
+            bus.applyGain (numSamples, [&ramp] (int) { return ramp.getNextValue(); });
+
+            if (! fadeGain.isSmoothing() && fadeGain.getCurrentValue() <= 0.0001f)
+                isFadedOut.store (true, std::memory_order_release);
+        }
+        else
+        {
+            const float g = fadeGain.getCurrentValue();
+
+            if (g <= 0.0001f)
+            {
+                isFadedOut.store (true, std::memory_order_release);
+
+                for (int ch = 0; ch < numOutputChannels; ++ch)
+                    if (outputChannelData[ch] != nullptr)
+                        juce::FloatVectorOperations::clear (outputChannelData[ch], numSamples);
+
+                bus.applyGain (0.0f);
+            }
+            else if (g != 1.0f)
+            {
+                for (int ch = 0; ch < numOutputChannels; ++ch)
+                    if (outputChannelData[ch] != nullptr)
+                        juce::FloatVectorOperations::multiply (outputChannelData[ch], g, numSamples);
+
+                bus.applyGain (g);
+            }
+        }
+
+        // The master, after the preset, added to what the preset plays straight out
+        auto* master = masterPlayer.getCurrentProcessor();
+
+        masterChain.process (outputChannelData, numOutputChannels, numSamples,
+                             master != nullptr ? master->getLatencySamples() : 0,
+                             [&] (float* const* masterOuts, int numMasterOuts, int n)
+                             {
+                                 masterPlayer.audioDeviceIOCallbackWithContext (inputChannelData, numInputChannels,
+                                                                                masterOuts, numMasterOuts, n, context);
+                             },
+                             [this] (int n)
+                             {
+                                 // MIDI sent to the master while it isn't running isn't kept for later
+                                 masterPlayer.getMidiMessageCollector().removeNextBlockOfMessages (masterMidiDrain, n);
+                                 masterMidiDrain.clear();
+                             });
 
         IdleAudioActivity::noteBlock (outputChannelData, numOutputChannels, numSamples);
 
@@ -327,63 +443,29 @@ public:
 
         AudioDiagnostics::getInstance().recordCallbackTiming (elapsedUs, deadlineUs);
 
-        float target = targetGain.load (std::memory_order_acquire);
-        if (std::abs (fadeGain.getTargetValue() - target) > 0.0001f)
-            fadeGain.setTargetValue (target);
-
-        // Curve's output volume (set above) is applied on top of the preset fade
-        if (fadeGain.isSmoothing() || volumeGain.isSmoothing())
+        // Curve's output volume, on everything
+        if (volumeGain.isSmoothing())
         {
-            if (numOutputChannels == 2 && outputChannelData[0] != nullptr && outputChannelData[1] != nullptr)
+            for (int s = 0; s < numSamples; ++s)
             {
-                auto* out0 = outputChannelData[0];
-                auto* out1 = outputChannelData[1];
-                for (int s = 0; s < numSamples; ++s)
-                {
-                    float g = fadeGain.getNextValue() * volumeGain.getNextValue();
-                    out0[s] *= g;
-                    out1[s] *= g;
-                }
-            }
-            else
-            {
-                for (int s = 0; s < numSamples; ++s)
-                {
-                    float g = fadeGain.getNextValue() * volumeGain.getNextValue();
-                    for (int ch = 0; ch < numOutputChannels; ++ch)
-                    {
-                        if (auto* out = outputChannelData[ch])
-                            out[s] *= g;
-                    }
-                }
-            }
+                const float g = volumeGain.getNextValue();
 
-            if (! fadeGain.isSmoothing() && fadeGain.getCurrentValue() <= 0.0001f)
-                isFadedOut.store (true, std::memory_order_release);
+                for (int ch = 0; ch < numOutputChannels; ++ch)
+                    if (auto* out = outputChannelData[ch])
+                        out[s] *= g;
+            }
         }
-        else
+        else if (const float g = volumeGain.getCurrentValue(); g <= 0.0001f)
         {
-            if (fadeGain.getCurrentValue() <= 0.0001f)
-                isFadedOut.store (true, std::memory_order_release);
-
-            const float g = fadeGain.getCurrentValue() * volumeGain.getCurrentValue();
-
-            if (g <= 0.0001f)
-            {
-                for (int ch = 0; ch < numOutputChannels; ++ch)
-                {
-                    if (outputChannelData[ch] != nullptr)
-                        juce::FloatVectorOperations::clear (outputChannelData[ch], numSamples);
-                }
-            }
-            else if (g != 1.0f) // untouched at full volume, so the output stays bit-perfect
-            {
-                for (int ch = 0; ch < numOutputChannels; ++ch)
-                {
-                    if (outputChannelData[ch] != nullptr)
-                        juce::FloatVectorOperations::multiply (outputChannelData[ch], g, numSamples);
-                }
-            }
+            for (int ch = 0; ch < numOutputChannels; ++ch)
+                if (outputChannelData[ch] != nullptr)
+                    juce::FloatVectorOperations::clear (outputChannelData[ch], numSamples);
+        }
+        else if (g != 1.0f) // untouched at full volume, so the output stays bit-perfect
+        {
+            for (int ch = 0; ch < numOutputChannels; ++ch)
+                if (outputChannelData[ch] != nullptr)
+                    juce::FloatVectorOperations::multiply (outputChannelData[ch], g, numSamples);
         }
 
         // Mute, Dim and Mono, last, so they apply whatever the preset plays
@@ -394,7 +476,9 @@ public:
     }
 
 private:
-    AudioProcessorPlayer player;
+    AudioProcessorPlayer player, masterPlayer;
+    Curve::Master::Chain masterChain;
+    MidiBuffer masterMidiDrain; // audio thread only
     juce::LinearSmoothedValue<float> fadeGain { 1.0f };
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
     OutputMonitor::Processor monitor; // audio thread only
@@ -439,10 +523,44 @@ public:
     std::unique_ptr<MidiControlEngine> midiEngine;
 
     //==============================================================================
+    // The master: a graph after the preset's, with presets of its own (see MasterChain.h). It runs
+    // while the loaded preset has a Master node, and the editor shows it in place of the preset's
+
+    std::unique_ptr<PluginGraph> masterGraph;
+    std::unique_ptr<GraphEditorPanel> masterPanel;
+
+    bool isShowingMaster() const  { return masterPanel != nullptr && masterPanel->isVisible(); }
+    void showMaster (bool shouldShow);
+    std::function<void()> onShownGraphChanged;
+
+    /** The graph the editor shows, the preset's or the master's, and its panel. */
+    PluginGraph* getEditedGraph() const      { return isShowingMaster() ? masterGraph.get() : graph.get(); }
+    GraphEditorPanel* getEditedPanel() const { return isShowingMaster() ? masterPanel.get() : graphPanel.get(); }
+
+    /** Whether the master runs: while the preset has a Master node. Held through a preset switch,
+        so a master the next preset also sends to isn't interrupted. */
+    void updateMasterWanted();
+    bool isMasterWanted()  { return graphPlayer.getMasterChain().isWanted(); }
+
+    /** Loads the master preset chosen last, the first time the master's wanted. */
+    void ensureMasterLoaded();
+
+    // Around replacing the master's graph: it fades out, and so does the preset
+    void startMasterTransition();
+    void endMasterTransition();
+    bool isMasterTransitionFadedOut() const;
+
+    /** The preset's latency, and the master's while it runs. */
+    int getTotalLatencySamples() const;
+
+    /** The bus's width, a setting the same for every preset: sets both ends to it. */
+    void setMasterBusChannels (int);
+
+    //==============================================================================
     void propagateDeviceSettingsToNodes();
 
-    void startPresetTransition() { graphPlayer.startFadeOut(); }
-    void endPresetTransition()   { graphPlayer.startFadeIn(); }
+    void startPresetTransition() { isInPresetTransition = true; graphPlayer.startFadeOut(); }
+    void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted(); graphPlayer.startFadeIn(); }
     void holdOutputUntilFadeIn() { graphPlayer.holdSilentUntilFadeIn(); }
     void fadeInOutput()          { graphPlayer.startFadeIn(); }
     bool isTransitionFadedOut() const { return graphPlayer.isFullyFadedOut(); }
@@ -458,6 +576,8 @@ private:
 
     FadingAudioProcessorPlayer graphPlayer;
     MidiKeyboardState keyState;
+    bool isInPresetTransition = false;
+    bool hasLoadedMaster = false;
     MidiOutput* midiOutput = nullptr;
 
     class UpdateBannerComponent;

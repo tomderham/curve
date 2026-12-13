@@ -1534,7 +1534,11 @@ struct MenuBarPanel::Impl : private juce::Timer
     }
 
 private:
-    static constexpr CGFloat panelWidth = 320, margin = 12;
+    static constexpr CGFloat basePanelWidth = 320, margin = 12;
+
+    // Wider by the Master column while the preset sends to the master (see MasterChain.h)
+    static constexpr CGFloat masterColumnWidth = 150, columnGap = 10;
+    CGFloat panelWidth = basePanelWidth;
     static constexpr CGFloat tileHeight = 30, tileGap = 1, pluginRowHeight = 30, pluginRowGap = 1, cardPadding = 3;
 
     // How tall the panel can be on the screen it opens on: below the menu bar, with room for its arrow
@@ -1543,6 +1547,7 @@ private:
     // The lists' heights, which shrink, presets first, if the panel would be taller than that
     NSLayoutConstraint* presetsHeight = nil;
     NSLayoutConstraint* pluginsHeight = nil;
+    NSLayoutConstraint* masterHeight = nil;
 
     // How tall a list may be before it scrolls: a share of the screen's height, and no more than a
     // few rows, so the panel stays short however many presets and plug-ins there are
@@ -1886,6 +1891,7 @@ private:
             return;
 
         const auto state = source.getState();
+        panelWidth = state.showsMaster ? basePanelWidth + masterColumnWidth + columnGap : basePanelWidth;
         builtAppearance = juce::String::fromUTF8 ([[[root effectiveAppearance] name] UTF8String]);
 
         for (NSView* v in [[[root subviews] copy] autorelease])
@@ -1894,6 +1900,7 @@ private:
         [actions removeAllObjects];
         presetsHeight = nil;
         pluginsHeight = nil;
+        masterHeight = nil;
         meter = nil;
         volumeSlider = nil;
         tempoField = nil;
@@ -1927,7 +1934,47 @@ private:
 
         addFullWidth (makeHeader (state));
         addFullWidth (makeSeparator());
-        addPresets (state, addFullWidth);
+
+        // The master's presets in a column of their own, beside the presets, only while the preset
+        // sends to the master
+        if (state.showsMaster)
+        {
+            const auto makeColumn = [] (CGFloat width)
+            {
+                NSStackView* column = [[[NSStackView alloc] init] autorelease];
+                [column setOrientation: NSUserInterfaceLayoutOrientationVertical];
+                [column setAlignment: NSLayoutAttributeLeading];
+                [column setSpacing: 10];
+                [[[column widthAnchor] constraintEqualToConstant: width] setActive: YES];
+                return column;
+            };
+
+            const CGFloat presetsWidth = panelWidth - 2 * margin - masterColumnWidth - columnGap;
+            NSStackView* presetsColumn = makeColumn (presetsWidth);
+            NSStackView* masterColumn = makeColumn (masterColumnWidth);
+
+            const auto adderFor = [] (NSStackView* column, CGFloat width)
+            {
+                return [column, width] (NSView* view)
+                {
+                    [column addArrangedSubview: view];
+                    [[[view widthAnchor] constraintEqualToConstant: width] setActive: YES];
+                };
+            };
+
+            addPresets (state, adderFor (presetsColumn, presetsWidth));
+            addMasterPresets (state, adderFor (masterColumn, masterColumnWidth));
+
+            NSStackView* columns = [NSStackView stackViewWithViews: @[ presetsColumn, masterColumn ]];
+            [columns setOrientation: NSUserInterfaceLayoutOrientationHorizontal];
+            [columns setAlignment: NSLayoutAttributeTop];
+            [columns setSpacing: columnGap];
+            addFullWidth (columns);
+        }
+        else
+        {
+            addPresets (state, addFullWidth);
+        }
 
         // The preset's tools, with no audio, each a button for its window
         if (getSetting (showToolsSetting, false) && ! state.tools.empty())
@@ -2106,6 +2153,59 @@ private:
         add (@"Quit Curve", callbacks.quit);
 
         [menu popUpMenuPositioningItem: nil atLocation: NSMakePoint (0, [anchor bounds].size.height + 4) inView: anchor];
+    }
+
+    // The master's presets: choosing one loads it into the master
+    template <typename AddFn>
+    void addMasterPresets (const MenuBarPanelState::State& state, AddFn&& add)
+    {
+        NSTextField* header = makeSectionHeader (@"Master");
+
+        // Unsaved changes, in orange, as the presets' are
+        if (state.isMasterModified)
+        {
+            NSMutableAttributedString* text = [[[header attributedStringValue] mutableCopy] autorelease];
+            NSMutableDictionary* attributes = [[[text attributesAtIndex: 0 effectiveRange: nullptr] mutableCopy] autorelease];
+            attributes[NSForegroundColorAttributeName] = [NSColor systemOrangeColor];
+            [text appendAttributedString: [[[NSAttributedString alloc] initWithString: @"  \u2022" attributes: attributes] autorelease]];
+            [header setAttributedStringValue: text];
+            [header setToolTip: @"The master preset has unsaved changes"];
+        }
+
+        add (header);
+
+        if (state.masterPresets.isEmpty())
+        {
+            NSTextField* none = makeLabel (@"None saved yet. Double-click the Master node in the editor to make one.", 12, NSFontWeightRegular, [NSColor secondaryLabelColor]);
+            [none setLineBreakMode: NSLineBreakByWordWrapping];
+            [none setMaximumNumberOfLines: 3];
+            add (none);
+            return;
+        }
+
+        NSStackView* list = [[[NSStackView alloc] init] autorelease];
+        [list setOrientation: NSUserInterfaceLayoutOrientationVertical];
+        [list setSpacing: 5];
+        [list setAlignment: NSLayoutAttributeLeading];
+
+        for (const auto& preset : state.masterPresets)
+        {
+            CurvePresetTile* tile = [[[CurvePresetTile alloc] init] autorelease];
+            tile->name = [toNS (preset.name) retain];
+            tile->isCurrent = preset.isCurrent;
+            // After the click, as a preset's are: loading plug-ins may run the event loop
+            tile->onClick = [this, file = preset.file] { callAsyncWhileAlive ([this, file] { source.loadMasterPreset (file); }); };
+            [tile setToolTip: toNS (preset.name)];
+            [[[tile heightAnchor] constraintEqualToConstant: tileHeight] setActive: YES];
+
+            CurvePanelCard* card = makeCard (@[ tile ], 30, 0);
+            [list addArrangedSubview: card];
+            [[[card widthAnchor] constraintEqualToAnchor: [list widthAnchor]] setActive: YES];
+        }
+
+        const CGFloat contentHeight = [list fittingSize].height;
+        const CGFloat maxHeight = getListHeightLimit (0.4, 10, tileHeight + tileGap) + 2 * cardPadding;
+        add (makeScrollingList (list, contentHeight, maxHeight, masterHeight));
     }
 
     template <typename AddFn>

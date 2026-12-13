@@ -33,6 +33,8 @@ Sauf si le graphe ne contient que ces nœuds, Curve demande d’abord confirmati
 
 Si plusieurs presets ont des parties en commun, vous pouvez en faire des scènes. Par exemple, des scènes peuvent partager la même correction d’enceintes mais utiliser des instruments ou des chemins de signal différents, ou utiliser les mêmes instruments avec une correction d’enceintes différente. Les scènes partagent leurs plug-ins et leurs connexions : il suffit de faire une modification une fois pour toutes les mettre à jour. Chaque scène reste dans le menu de Curve comme n’importe quel autre preset, et vous y passez de la même façon.
 
+Pour une correction qui dépend de ce sur quoi vous écoutez, plutôt que de ce que vous jouez, [le master](master.md) est souvent plus simple : il s’exécute après tout preset qui lui envoie du son, avec ses propres presets.
+
 Les scènes qui partagent entre elles sont marquées de la même couleur dans le panneau de la barre des menus, le menu de Curve et la fenêtre Save Preset.
 
 Passer à une autre scène est rapide : Curve ne recharge pas ses plug-ins, mais règle chacun comme la scène l’a, y compris les réglages partagés modifiés depuis le chargement, de sorte que vous retrouvez la scène telle qu’enregistrée. Si vous avez ajouté ou supprimé des nœuds ou des connexions depuis l’enregistrement, ou si un plug-in manque, la scène est chargée entièrement.

@@ -79,13 +79,14 @@ Si el preset cargado asigna ese mismo control, se usa la asignación del preset.
 
 ## Controles para toda la app
 
-En Plug-in Windows y Output, en la misma pestaña, puedes asignar botones que funcionan en todos los presets:
+En Plug-in Windows, Output y Master, en la misma pestaña, puedes asignar botones que funcionan en todos los presets:
 
 - **Show/Hide Windows:** muestra u oculta a la vez las ventanas de plug-ins del preset. Consulta [Ventanas de plug-ins](editor.md).
 - **Restore Layout:** vuelve a dejar las ventanas de plug-ins del preset como las tiene su diseño de ventanas.
 - **Mono**, **Dim** y **Mute Output:** los interruptores de salida del [panel de la barra de menús](menu-bar-panel.md).
+- **Next Master** y **Previous Master:** cambian al [preset de máster](master.md) siguiente o anterior.
 
-Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada pulsación lo activa o desactiva. Haz clic en Clear para eliminarlo.
+Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada pulsación lo activa o desactiva o, en Next Master y Previous Master, cambia de preset de máster. Haz clic en Clear para eliminarlo.
 
 ## Controles de los plug-ins propios de Curve
 

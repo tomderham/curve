@@ -702,7 +702,7 @@ private:
             };
 
             // App-wide controls, each with its own row
-            controlsHeader.setText ("Plug-in Windows and Output", juce::dontSendNotification);
+            controlsHeader.setText ("Plug-in Windows, Output and Master", juce::dontSendNotification);
             controlsHeader.setFont (juce::FontOptions (14.0f, juce::Font::bold));
 
             using K = MidiMappingTarget::Kind;
@@ -711,6 +711,8 @@ private:
             addRow (K::outputMono,    "Mono:",              "Mono Control");
             addRow (K::outputDim,     "Dim:",               "Dim Control");
             addRow (K::outputMute,    "Mute Output:",       "Mute Output Control");
+            addRow (K::nextMasterPreset,     "Next Master:",     "Next Master Preset Control");
+            addRow (K::previousMasterPreset, "Previous Master:", "Previous Master Preset Control");
 
             note.setText ("Controllers must be enabled under MIDI Inputs in Audio Settings.", juce::dontSendNotification);
             styleNote (note);

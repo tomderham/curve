@@ -1,0 +1,56 @@
+# El máster
+
+El máster es un segundo grafo que se ejecuta después de tu preset. Tiene presets propios, que eliges por separado de tus presets. Úsalo para el procesamiento que depende de con qué escuchas y no de lo que tocas: corrección de auriculares o altavoces, un limitador o un plug-in de utilidad que quieres en unas configuraciones y en otras no.
+
+Por ejemplo, podrías tener presets para guitarra, piano y una pista de acompañamiento, y presets de máster para tus auriculares y tus monitores de estudio. Combina cualquier preset con cualquier preset de máster. Al cambiar de preset no se vuelven a cargar los plug-ins del máster, y el máster sigue sonando durante el cambio.
+
+## Cómo funciona
+
+- Un preset envía al máster a través de un nodo **Master**. Conecta a él todo lo que quieras que procese el máster, como harías con Audio Output.
+- En el máster, el nodo **From Preset** entrega lo que envió el preset. Un preset de máster nuevo empieza con From Preset conectado a Audio Output.
+- El máster envía a tu interfaz a través de su propio Audio Output, así que decide qué salidas reciben qué corrección. Por ejemplo, puede tomar una mezcla estéreo del preset y enviarla a tus auriculares en las salidas 1–2 con un EQ, y a tus altavoces en las salidas 3–4 con otro.
+- Un preset sin nodo Master no usa el máster en absoluto: suena exactamente como antes y el máster no consume potencia de procesamiento.
+- Un preset también puede enviar directamente a Audio Output, además del nodo Master. Por ejemplo, una pista de clic puede ir directa a una salida de cue, sin la corrección del máster. Curve la retrasa según la latencia del máster para que ambas sigan sincronizadas.
+
+## Enviar un preset al máster
+
+1. En el editor, haz clic derecho en el grafo y selecciona Master. Un preset puede tener uno.
+2. Conecta lo que quieras enviar. Normalmente es lo que estaba conectado a Audio Output.
+3. Guarda el preset.
+
+El nodo Master muestra qué preset de máster está cargado, por ejemplo Master: Headphones.
+
+## Editar el máster
+
+Haz doble clic en el nodo Master, o haz clic derecho en él y selecciona Show Master. El editor muestra el grafo del máster en lugar del del preset, con Master y el nombre del preset de máster arriba. Añade plug-ins y conéctalos como en un preset. Para añadir corrección de auriculares, haz clic derecho en el grafo y selecciona Parametric EQ (import from AutoEQ...). Consulta [EQ de auriculares y AutoEQ](eq-and-autoeq.md).
+
+Para volver al preset, haz clic en Preset arriba a la izquierda o pulsa Esc.
+
+Si el preset actual no tiene nodo Master, puedes editar el máster igualmente, pero no lo oirás. El menú del máster lo indica.
+
+## Presets de máster
+
+En el editor del máster, haz clic en el icono de menú de arriba a la izquierda para:
+
+- **New Master Preset**: empieza de nuevo con From Preset conectado a Audio Output.
+- **Save** y **Save Master Preset As...**: los presets de máster se guardan en una carpeta Master dentro de tu carpeta de presets, separados de tus presets.
+- **Master Presets**: tus presets de máster. Selecciona uno para cambiar a él. El máster se desvanece y vuelve a aparecer durante el cambio.
+- **Show Master Presets in Finder**.
+- **Bus from Presets**: cuántos canales tienen el nodo Master y From Preset. Es igual para todos los presets, estéreo por defecto. Al cambiarlo se eliminan las conexiones a canales que ya no existen.
+
+Curve recuerda el último preset de máster que elegiste y lo carga cuando se necesita por primera vez.
+
+## Cambiar de preset de máster
+
+Mientras el preset actual tiene un nodo Master, el [panel de la barra de menús](menu-bar-panel.md) muestra una columna Master junto a tus presets. Haz clic en un preset de máster para cambiar a él. La columna no se muestra para un preset sin nodo Master.
+
+También puedes recorrer los presets de máster desde un controlador MIDI. Consulta [Control MIDI](midi-control.md).
+
+## Conviene saber
+
+- El máster sigue el tempo y el transporte del preset. No tiene los suyos propios.
+- El MIDI de tus controladores llega a la entrada MIDI del máster además de a la del preset. Las asignaciones MIDI y MIDI Learn son solo para los nodos del preset.
+- Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
+- Un preset de máster no tiene nodo Audio Input ni Interface Loopback (In): solo oye lo que envía el preset. Haz entrar el sonido a través del preset.
+- Los presets de máster no tienen escenas.
+- Los cambios sin guardar del máster no se conservan al salir de Curve. Guarda el preset de máster para conservarlos.

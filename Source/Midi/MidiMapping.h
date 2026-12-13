@@ -46,7 +46,7 @@ struct MidiTrigger
 struct MidiMappingTarget
 {
     enum class Kind { parameter, bypass, nextPreset, previousPreset, mute, tempo, tapTempo, transport, pluginWindows,
-                      outputMono, outputDim, outputMute, windowLayout };
+                      outputMono, outputDim, outputMute, windowLayout, nextMasterPreset, previousMasterPreset };
 
     Kind kind = Kind::parameter;
     AudioProcessorGraph::NodeID nodeID;

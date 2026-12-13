@@ -41,6 +41,10 @@ public:
 
     void setGraph (PluginGraph*);
 
+    /** The master's graph's MIDI input, while it runs, which gets what isn't mapped as the
+        preset's does; nullptr while it doesn't. */
+    void setMasterPassThrough (MidiMessageCollector* collector)  { masterPassThrough.store (collector, std::memory_order_release); }
+
     // All called on the message thread
     std::function<void (const File&)> onLoadPreset;
     std::function<File()> getPendingPreset;                 // one asked for that hasn't loaded yet, if any
@@ -48,6 +52,7 @@ public:
     std::function<void()> onLearnStateChanged;
     std::function<void()> onTogglePluginWindows;            // from an app-wide control
     std::function<void()> onRestoreWindowLayout;            // from an app-wide control
+    std::function<void (int)> onStepMasterPreset;           // next (1) or previous (-1) master preset
 
     //==============================================================================
     bool isLearning() const                                     { return learnMode; }
@@ -98,6 +103,8 @@ private:
     class ParameterWatcher;
 
     MidiMessageCollector& passThrough;
+    std::atomic<MidiMessageCollector*> masterPassThrough { nullptr };
+    void queueForGraphs (const MidiMessage&);
     PluginGraph* graph = nullptr;
     MidiMappingSet globalMappings;
 

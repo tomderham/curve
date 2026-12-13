@@ -964,6 +964,12 @@ MainHostWindow::MainHostWindow()
             safeThis->loadPreset (file);
     };
 
+    graphHolder->midiEngine->onStepMasterPreset = [safeThis = SafePointer<MainHostWindow> (this)] (int delta)
+    {
+        if (safeThis != nullptr)
+            safeThis->stepMasterPreset (delta);
+    };
+
     // One waiting to load, e.g. a moment after another, that the next or previous is stepped from
     graphHolder->midiEngine->getPendingPreset = [safeThis = SafePointer<MainHostWindow> (this)]
     {
@@ -1027,6 +1033,11 @@ MainHostWindow::MainHostWindow()
     if (auto* g = graphHolder->graph.get())
         g->addChangeListener (this);
 
+    if (auto* g = graphHolder->masterGraph.get())
+        g->addChangeListener (this);
+
+    graphHolder->onShownGraphChanged = [this] { updateTitle(); };
+
     // Started by PluginHostApp once the preset Curve opens with is decided
     sessionRecovery = std::make_unique<SessionRecovery> (
         [this]() -> PluginGraph* { return graphHolder != nullptr ? graphHolder->graph.get() : nullptr; },
@@ -1056,6 +1067,9 @@ MainHostWindow::~MainHostWindow()
     knownPluginList.removeChangeListener (this);
 
     if (auto* g = graphHolder->graph.get())
+        g->removeChangeListener (this);
+
+    if (auto* g = graphHolder->masterGraph.get())
         g->removeChangeListener (this);
 
     getAppProperties().getUserSettings()->setValue ("mainWindowPos", getWindowStateAsString());
@@ -1105,15 +1119,33 @@ void MainHostWindow::changeListenerCallback (ChangeBroadcaster* changed)
     {
         graphHolder->propagateDeviceSettingsToNodes();
         graphHolder->graph->updatePluginWindowTitles();
-
-        auto title = JUCEApplication::getInstance()->getApplicationName();
-        auto f = graphHolder->graph->getFile();
-
-        if (f.existsAsFile())
-            title = f.getFileNameWithoutExtension() + " - " + title;
-
-        setName (title);
+        updateTitle();
     }
+    else if (graphHolder != nullptr && changed == graphHolder->masterGraph.get())
+    {
+        graphHolder->masterGraph->updatePluginWindowTitles();
+        updateTitle();
+    }
+}
+
+void MainHostWindow::updateTitle()
+{
+    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+        return;
+
+    auto title = JUCEApplication::getInstance()->getApplicationName();
+
+    if (graphHolder->isShowingMaster() && graphHolder->masterGraph != nullptr)
+    {
+        const auto f = graphHolder->masterGraph->getFile();
+        title = "Master: " + (f.existsAsFile() ? f.getFileNameWithoutExtension() : String ("Untitled")) + " - " + title;
+    }
+    else if (const auto f = graphHolder->graph->getFile(); f.existsAsFile())
+    {
+        title = f.getFileNameWithoutExtension() + " - " + title;
+    }
+
+    setName (title);
 }
 
 void MainHostWindow::createPlugin (const PluginDescriptionAndPreference& desc, Point<int> pos)
@@ -1190,8 +1222,9 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         auto addInternalByName = [&] (const juce::String& name)
         {
             // A tool the preset has is ticked: choosing it brings its window forward
-            const bool hasTool = PluginGraph::isToolName (name) && graphHolder->graph != nullptr
-                              && graphHolder->graph->findTool (name) != nullptr;
+            auto* shown = graphHolder->getEditedGraph();
+            const bool hasTool = PluginGraph::isToolName (name) && shown != nullptr
+                              && shown->findTool (name) != nullptr;
 
             for (size_t idx = 0; idx < internalTypes.size(); ++idx)
             {
@@ -1203,6 +1236,29 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
                 }
             }
         };
+
+        // The master's end of the bus in this graph: Master in a preset, From Preset in the master.
+        // One each, ticked once it's there
+        if (auto* shown = graphHolder->getEditedGraph())
+        {
+            const juce::String busName = shown->isMaster() ? "From Preset" : "Master";
+
+            for (size_t idx = 0; idx < internalTypes.size(); ++idx)
+            {
+                if (internalTypes[idx].name == busName)
+                {
+                    const bool has = shown->findMasterBusNode() != nullptr;
+                    m.addItem ((int) idx + 1, busName, ! has, has);
+                    addedInternalIndices.insert (idx);
+                }
+                else if (PluginGraph::isMasterBusNodeName (internalTypes[idx].name))
+                {
+                    addedInternalIndices.insert (idx); // not in this graph
+                }
+            }
+
+            m.addSeparator();
+        }
 
         // Curve's tools first: no audio, only a window, in a strip of their own in the editor
         pluginsMenu.addSectionHeader ("Tools");
@@ -1279,6 +1335,10 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             }
             else if (t.category == "Audio I/O" || t.name.containsIgnoreCase ("Audio Input") || t.name.containsIgnoreCase ("Audio Output") || t.name.containsIgnoreCase ("Loopback"))
             {
+                // No sources in a master preset
+                if (auto* shown = graphHolder->getEditedGraph(); shown != nullptr && ! shown->allowsNode (t.name))
+                    continue;
+
                 audioIOMenu.addItem (itemID, t.name);
             }
         }
@@ -1884,6 +1944,267 @@ void MainHostWindow::replaceGraph (const std::function<void()>& replace)
     }
 }
 
+void MainHostWindow::replaceMaster (const std::function<void()>& replace)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    if (auto* idle = getIdleReleaseController())
+        idle->resumeIfReleased();
+
+    const bool hasActiveDevice = deviceManager.getCurrentAudioDevice() != nullptr;
+
+    // What goes through the master fades out, and the preset too, as what it sends straight out
+    // would otherwise jump as the master's latency changes
+    if (hasActiveDevice)
+    {
+        graphHolder->startMasterTransition();
+
+        for (int i = 0; i < 6 && ! graphHolder->isMasterTransitionFadedOut(); ++i)
+            juce::Thread::sleep (5);
+    }
+
+    auto& audioGraph = graphHolder->masterGraph->graph;
+    audioGraph.suspendProcessing (true);
+
+    replace();
+
+    audioGraph.suspendProcessing (false);
+
+    if (hasActiveDevice)
+        graphHolder->endMasterTransition();
+
+    // The Master node's label, and the menu bar panel
+    if (graphHolder->graph != nullptr)
+        graphHolder->graph->sendChangeMessage();
+}
+
+void MainHostWindow::loadMasterPreset (const juce::File& file)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr || ! file.existsAsFile())
+        return;
+
+    // Asked for before the master's first needed: the one chosen now, not the last one first
+    graphHolder->masterGraph->setLastDocumentOpened (file);
+    graphHolder->ensureMasterLoaded();
+
+    if (graphHolder->masterGraph->getFile() == file)
+        return;
+
+    auto& master = *graphHolder->masterGraph;
+
+    // Unsaved changes to the master preset are lost, as switching presets loses a preset's
+    replaceMaster ([this, &master, file]
+    {
+        master.setRestorePluginWindowsOnLoad (false);
+
+        if (auto result = master.loadFrom (file, true); result.wasOk())
+            graphHolder->propagateDeviceSettingsToNodes();
+    });
+
+    master.openPresetPluginWindows();
+}
+
+void MainHostWindow::stepMasterPreset (int delta)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    const auto files = PluginGraph::getMasterPresetFiles();
+
+    if (files.isEmpty())
+        return;
+
+    const auto current = files.indexOf (graphHolder->masterGraph->getFile());
+    const auto next = current < 0 ? (delta > 0 ? 0 : files.size() - 1)
+                                  : (current + delta + files.size()) % files.size();
+    loadMasterPreset (files[next]);
+}
+
+void MainHostWindow::newMasterPreset()
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    graphHolder->ensureMasterLoaded();
+
+    auto start = [safeThis = SafePointer<MainHostWindow> (this)]
+    {
+        if (auto* w = safeThis.getComponent(); w != nullptr && w->graphHolder != nullptr && w->graphHolder->masterGraph != nullptr)
+        {
+            w->replaceMaster ([w] { w->graphHolder->masterGraph->newDocument(); });
+            w->graphHolder->showMaster (true);
+        }
+    };
+
+    auto& master = *graphHolder->masterGraph;
+
+    if (master.hasOnlyDefaultNodes() || ! master.hasChangedSinceSaved())
+    {
+        start();
+        return;
+    }
+
+    juce::Process::makeForegroundProcess();
+
+    auto options = MessageBoxOptions()
+                       .withIconType (MessageBoxIconType::WarningIcon)
+                       .withTitle ("Start a New Master Preset?")
+                       .withMessage ("The master's changes since it was last saved will be lost.")
+                       .withButton ("Discard and Start New")
+                       .withButton ("Cancel")
+                       .withAssociatedComponent ((isOnDesktop() && isVisible()) ? this : nullptr);
+
+    messageBox = AlertWindow::showScopedAsync (options, [start] (int result)
+    {
+        if (result == 1)
+            start();
+    });
+}
+
+void MainHostWindow::saveMasterPreset (bool asNewPreset)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    auto& master = *graphHolder->masterGraph;
+    const auto current = master.getFile();
+
+    const auto save = [safeThis = SafePointer<MainHostWindow> (this)] (const juce::File& file)
+    {
+        auto* w = safeThis.getComponent();
+
+        if (w == nullptr || w->graphHolder == nullptr || w->graphHolder->masterGraph == nullptr)
+            return;
+
+        auto& m = *w->graphHolder->masterGraph;
+        file.getParentDirectory().createDirectory();
+
+        // With its window layout, as a new preset is saved with one
+        if (auto result = m.saveSeparatePreset (file, true); result.failed())
+        {
+            juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                         "Couldn't Save the Master Preset", result.getErrorMessage());
+            return;
+        }
+
+        m.setLastDocumentOpened (file);
+        m.sendChangeMessage();
+
+        if (w->graphHolder->graph != nullptr)
+            w->graphHolder->graph->sendChangeMessage();
+    };
+
+    if (! asNewPreset && current.existsAsFile())
+    {
+        save (current);
+        return;
+    }
+
+    juce::Process::makeForegroundProcess();
+
+    auto* alert = new AlertWindow ("Save Master Preset",
+                                   "A name for the master preset, e.g. the headphones or speakers it's for:",
+                                   MessageBoxIconType::NoIcon,
+                                   (isOnDesktop() && isVisible()) ? this : nullptr);
+    alert->addTextEditor ("name", current.existsAsFile() ? current.getFileNameWithoutExtension() : String(), {});
+    alert->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
+    alert->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+
+    alert->enterModalState (true, ModalCallbackFunction::create ([alert, save, safeThis = SafePointer<MainHostWindow> (this)] (int result)
+    {
+        const auto name = File::createLegalFileName (alert->getTextEditorContents ("name").trim());
+
+        if (result != 1 || name.isEmpty())
+            return;
+
+        const auto file = PluginGraph::getMasterPresetsDirectory().getChildFile (name + PluginGraph::getFilenameSuffix());
+
+        if (! file.existsAsFile() || safeThis == nullptr)
+        {
+            save (file);
+            return;
+        }
+
+        auto options = MessageBoxOptions::makeOptionsOkCancel (MessageBoxIconType::QuestionIcon, "Replace \"" + name + "\"?",
+                                                               "A master preset with that name already exists.", "Replace", "Cancel",
+                                                               safeThis.getComponent());
+        safeThis->messageBox = AlertWindow::showScopedAsync (options, [save, file] (int r)
+        {
+            if (r == 1)
+                save (file);
+        });
+    }), true);
+
+    alert->getTextEditor ("name")->grabKeyboardFocus();
+}
+
+void MainHostWindow::showMasterMenu (juce::Component* target)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    auto& master = *graphHolder->masterGraph;
+    const auto current = master.getFile();
+    SafePointer<MainHostWindow> safeThis (this);
+    PopupMenu menu;
+
+    menu.addItem (String::fromUTF8 ("\xe2\x80\xb9 Back to the Preset"), [safeThis]
+    {
+        if (safeThis != nullptr && safeThis->graphHolder != nullptr)
+            safeThis->graphHolder->showMaster (false);
+    });
+
+    // Said plainly, as the master's edited but not heard without one
+    if (graphHolder->graph != nullptr && ! graphHolder->graph->hasMasterNode())
+        menu.addItem ("Not heard: the preset has no Master node", false, false, nullptr);
+
+    menu.addSeparator();
+    menu.addItem ("New Master Preset", [safeThis] { if (safeThis != nullptr) safeThis->newMasterPreset(); });
+    menu.addItem (current.existsAsFile() ? "Save \"" + current.getFileNameWithoutExtension() + "\"" : String ("Save Master Preset..."),
+                  [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (false); });
+    menu.addItem ("Save Master Preset As...", [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (true); });
+
+    menu.addSeparator();
+    menu.addSectionHeader ("Master Presets");
+
+    const auto files = PluginGraph::getMasterPresetFiles();
+
+    if (files.isEmpty())
+        menu.addItem ("(None saved yet)", false, false, nullptr);
+
+    for (const auto& file : files)
+        menu.addItem (file.getFileNameWithoutExtension(), true, file == current, [safeThis, file]
+        {
+            if (safeThis != nullptr)
+                safeThis->loadMasterPreset (file);
+        });
+
+    menu.addItem ("Show Master Presets in Finder", []
+    {
+        const auto folder = PluginGraph::getMasterPresetsDirectory();
+        folder.createDirectory();
+        folder.startAsProcess();
+    });
+
+    menu.addSeparator();
+
+    // The same for every preset, as both ends of the bus have it
+    PopupMenu channels;
+    const auto width = Curve::Master::Bus::getNumChannels();
+
+    for (int n : { 1, 2, 4, 6, 8, 10, 12, 16 })
+        channels.addItem (n == 1 ? String ("Mono") : n == 2 ? String ("Stereo") : String (n) + " channels", true, n == width, [safeThis, n]
+        {
+            if (safeThis != nullptr && safeThis->graphHolder != nullptr)
+                safeThis->graphHolder->setMasterBusChannels (n);
+        });
+
+    menu.addSubMenu ("Bus from Presets: " + String (width == 1 ? "Mono" : width == 2 ? "Stereo" : String (width) + " channels"), channels);
+
+    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (target));
+}
+
 void MainHostWindow::saveAsPreset()
 {
     if (graphHolder == nullptr || graphHolder->graph == nullptr)
@@ -1927,17 +2248,18 @@ void MainHostWindow::showOnlineCalibrationDialogForCreation (Point<int> pos)
         return;
     }
 
-    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+    if (graphHolder == nullptr || graphHolder->getEditedGraph() == nullptr)
         return;
 
-    auto& pluginGraph = *(graphHolder->graph);
+    // The graph the editor shows: the preset's, or the master's
+    auto& pluginGraph = *(graphHolder->getEditedGraph());
 
     double normX = 0.5;
     double normY = 0.5;
-    if (graphHolder->graphPanel != nullptr)
+    if (graphHolder->getEditedPanel() != nullptr)
     {
-        normX = juce::jlimit (0.05, 0.95, (double) pos.x / (double) graphHolder->graphPanel->getWidth());
-        normY = juce::jlimit (0.05, 0.95, (double) pos.y / (double) graphHolder->graphPanel->getHeight());
+        normX = juce::jlimit (0.05, 0.95, (double) pos.x / (double) graphHolder->getEditedPanel()->getWidth());
+        normY = juce::jlimit (0.05, 0.95, (double) pos.y / (double) graphHolder->getEditedPanel()->getHeight());
     }
 
     String errorMessage;
@@ -1984,38 +2306,38 @@ void MainHostWindow::showOnlineCalibrationDialogForCreation (Point<int> pos)
     SafePointer<MainHostWindow> safeThis (this);
 
     // Instant Audition: update newly created node each time a profile loads
-    dialogComp->setAuditionCallback ([safeThis, newNodeId] (const CalibrationProfile& profile)
+    dialogComp->setAuditionCallback ([safeThis, newNodeId, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (const CalibrationProfile& profile)
     {
-        if (safeThis == nullptr || safeThis->graphHolder == nullptr || safeThis->graphHolder->graph == nullptr)
+        if (safeThis == nullptr || targetGraph == nullptr)
             return;
 
-        auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (newNodeId);
+        auto targetNode = targetGraph->graph.getNodeForId (newNodeId);
         if (targetNode != nullptr && targetNode->getProcessor() != nullptr)
         {
             AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), profile);
-            safeThis->graphHolder->graph->changed();
+            targetGraph->changed();
         }
     });
 
-    dialogComp->setCompletionCallback ([safeThis, newNodeId] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
+    dialogComp->setCompletionCallback ([safeThis, newNodeId, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
     {
-        if (safeThis != nullptr && safeThis->graphHolder != nullptr && safeThis->graphHolder->graph != nullptr)
+        if (safeThis != nullptr && targetGraph != nullptr)
         {
             if (! confirmed)
             {
                 // User cancelled: delete the newly created node
-                safeThis->graphHolder->graph->removeNode (newNodeId);
-                safeThis->graphHolder->graph->changed();
+                targetGraph->removeNode (newNodeId);
+                targetGraph->changed();
             }
             else if (finalProfile.has_value())
             {
-                auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (newNodeId);
+                auto targetNode = targetGraph->graph.getNodeForId (newNodeId);
                 if (targetNode != nullptr && targetNode->getProcessor() != nullptr)
                 {
                     if (finalProfile->name.isNotEmpty())
                         targetNode->properties.set ("customNodeName", finalProfile->name);
                     AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), *finalProfile);
-                    safeThis->graphHolder->graph->changed();
+                    targetGraph->changed();
                 }
             }
         }
@@ -2028,6 +2350,7 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
         return;
 
     AudioProcessorGraph::NodeID nodeID = node->nodeID;
+    juce::WeakReference<PluginGraph> targetGraph (graphHolder != nullptr ? graphHolder->getEditedGraph() : nullptr);
 
     // The node itself, not only its ID, which another preset's node can have: only compared, not
     // kept alive
@@ -2055,24 +2378,24 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
     SafePointer<MainHostWindow> safeThis (this);
 
     // Instant Audition: update existing node each time a profile loads
-    dialogComp->setAuditionCallback ([safeThis, nodeID, nodeAtOpen] (const CalibrationProfile& profile)
+    dialogComp->setAuditionCallback ([safeThis, nodeID, nodeAtOpen, targetGraph] (const CalibrationProfile& profile)
     {
-        if (safeThis == nullptr || safeThis->graphHolder == nullptr || safeThis->graphHolder->graph == nullptr)
+        if (safeThis == nullptr || targetGraph == nullptr)
             return;
 
-        auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (nodeID);
+        auto targetNode = targetGraph->graph.getNodeForId (nodeID);
         if (targetNode != nullptr && targetNode == nodeAtOpen && targetNode->getProcessor() != nullptr)
         {
             AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), profile);
-            safeThis->graphHolder->graph->changed();
+            targetGraph->changed();
         }
     });
 
-    dialogComp->setCompletionCallback ([safeThis, nodeID, nodeAtOpen, initialPluginState] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
+    dialogComp->setCompletionCallback ([safeThis, nodeID, nodeAtOpen, initialPluginState, targetGraph] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
     {
-        if (safeThis != nullptr && safeThis->graphHolder != nullptr && safeThis->graphHolder->graph != nullptr)
+        if (safeThis != nullptr && targetGraph != nullptr)
         {
-            auto targetNode = safeThis->graphHolder->graph->graph.getNodeForId (nodeID);
+            auto targetNode = targetGraph->graph.getNodeForId (nodeID);
             if (targetNode != nullptr && targetNode == nodeAtOpen && targetNode->getProcessor() != nullptr)
             {
                 if (! confirmed)
@@ -2080,7 +2403,7 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
                     // User cancelled: restore original node configuration and update GUI with smooth crossfade
                     safeThis->graphHolder->startPresetTransition();
                     AUNBandEQConverter::restoreAUNBandEQState (targetNode->getProcessor(), initialPluginState);
-                    safeThis->graphHolder->graph->changed();
+                    targetGraph->changed();
                     safeThis->graphHolder->endPresetTransition();
                 }
                 else if (finalProfile.has_value())
@@ -2089,7 +2412,7 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
                     if (finalProfile->name.isNotEmpty())
                         targetNode->properties.set ("customNodeName", finalProfile->name);
                     AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), *finalProfile);
-                    safeThis->graphHolder->graph->changed();
+                    targetGraph->changed();
                     safeThis->graphHolder->endPresetTransition();
                 }
             }
@@ -2099,16 +2422,17 @@ void MainHostWindow::showOnlineCalibrationDialogForNode (AudioProcessorGraph::No
 
 void MainHostWindow::applyCalibrationProfileAtLocation (const CalibrationProfile& profile, Point<int> pos)
 {
-    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+    if (graphHolder == nullptr || graphHolder->getEditedGraph() == nullptr)
         return;
 
-    auto& pluginGraph = *(graphHolder->graph);
+    // The graph the editor shows: the preset's, or the master's
+    auto& pluginGraph = *(graphHolder->getEditedGraph());
 
     // 1. Check if dropped directly on an existing AUNBandEQ node
     AudioProcessorGraph::Node::Ptr targetNode = nullptr;
-    if (graphHolder->graphPanel != nullptr)
+    if (graphHolder->getEditedPanel() != nullptr)
     {
-        targetNode = graphHolder->graphPanel->getNodeAt (pos);
+        targetNode = graphHolder->getEditedPanel()->getNodeAt (pos);
         if (targetNode != nullptr && ! AUNBandEQConverter::isAUNBandEQ (targetNode->getProcessor()))
             targetNode = nullptr; // Only apply EQ directly if dropped onto an EQ node
     }
@@ -2136,10 +2460,10 @@ void MainHostWindow::applyCalibrationProfileAtLocation (const CalibrationProfile
     }
 
     double normX = 0.5, normY = 0.5;
-    if (graphHolder->graphPanel != nullptr && graphHolder->graphPanel->getWidth() > 0)
+    if (graphHolder->getEditedPanel() != nullptr && graphHolder->getEditedPanel()->getWidth() > 0)
     {
-        normX = juce::jlimit (0.05, 0.95, (double) pos.x / (double) graphHolder->graphPanel->getWidth());
-        normY = juce::jlimit (0.05, 0.95, (double) pos.y / (double) graphHolder->graphPanel->getHeight());
+        normX = juce::jlimit (0.05, 0.95, (double) pos.x / (double) graphHolder->getEditedPanel()->getWidth());
+        normY = juce::jlimit (0.05, 0.95, (double) pos.y / (double) graphHolder->getEditedPanel()->getHeight());
     }
 
     String errorMessage;
@@ -2208,16 +2532,17 @@ void MainHostWindow::importCalibrationFileForNode (juce::AudioProcessorGraph::No
     auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     SafePointer<MainHostWindow> safeThis (this);
     auto nodeId = node->nodeID;
+    juce::WeakReference<PluginGraph> targetGraph (graphHolder != nullptr ? graphHolder->getEditedGraph() : nullptr);
 
-    chooser->launchAsync (flags, [safeThis, chooser, nodeId] (const juce::FileChooser& fc)
+    chooser->launchAsync (flags, [safeThis, chooser, nodeId, targetGraph] (const juce::FileChooser& fc)
     {
         auto file = fc.getResult();
-        if (file.existsAsFile() && safeThis != nullptr && safeThis->graphHolder != nullptr && safeThis->graphHolder->graph != nullptr)
+        if (file.existsAsFile() && safeThis != nullptr && safeThis->graphHolder != nullptr && targetGraph != nullptr)
         {
             auto profile = AutoEQDataManager::parseCalibrationFile (file);
             if (profile.has_value())
             {
-                auto& pluginGraph = *(safeThis->graphHolder->graph);
+                auto& pluginGraph = *targetGraph;
                 if (auto* targetNode = pluginGraph.graph.getNodeForId (nodeId))
                 {
                     safeThis->graphHolder->startPresetTransition();

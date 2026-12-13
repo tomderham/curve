@@ -18,6 +18,10 @@ The key beside each preset selects it while the panel is open. Right-click a pre
 
 When the current preset has unsaved changes, the heading says Presets • modified. Click Save... to save it. See [Presets](presets.md).
 
+## Master
+
+While the current preset has a Master node, a Master column beside your presets lists your master presets. The current one has a check mark. Click one to switch the master to it. An orange dot beside the heading means the master preset has unsaved changes. See [The master](master.md).
+
 ## Tools
 
 Off by default. Turn it on in the Menu Bar tab of Preferences. If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. To leave one out, right-click its chip in the editor and turn off Show in Menu Bar Panel. See [Curve Plugins](curve-plugins.md).

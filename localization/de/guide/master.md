@@ -1,0 +1,56 @@
+# Der Master
+
+Der Master ist ein zweiter Graph, der nach deinem Preset läuft. Er hat eigene Presets, die du unabhängig von deinen Presets wählst. Nutze ihn für Bearbeitung, die davon abhängt, worüber du hörst, und nicht davon, was du spielst: Kopfhörer- oder Lautsprecherkorrektur, einen Limiter oder ein Utility-Plug-in, das du bei manchen Setups möchtest und bei anderen nicht.
+
+Du könntest zum Beispiel Presets für Gitarre, Klavier und einen Backing-Track haben und Master-Presets für deine Kopfhörer und deine Studiolautsprecher. Kombiniere jedes Preset mit jedem Master-Preset. Beim Wechseln des Presets werden die Plug-ins des Masters nicht neu geladen, und der Master spielt während des Wechsels weiter.
+
+## So funktioniert es
+
+- Ein Preset sendet über einen **Master**-Node an den Master. Verbinde damit alles, was der Master bearbeiten soll, so wie du es mit Audio Output tun würdest.
+- Im Master gibt der Node **From Preset** aus, was das Preset gesendet hat. Ein neues Master-Preset beginnt mit From Preset, verbunden mit Audio Output.
+- Der Master sendet über sein eigenes Audio Output an dein Interface, er entscheidet also, welche Ausgänge welche Korrektur bekommen. Er kann zum Beispiel einen Stereomix vom Preset nehmen und ihn mit einem EQ an deine Kopfhörer auf den Ausgängen 1–2 senden und mit einem anderen an deine Lautsprecher auf den Ausgängen 3–4.
+- Ein Preset ohne Master-Node nutzt den Master gar nicht: Es spielt genau wie vorher, und der Master braucht keine Rechenleistung.
+- Ein Preset kann neben dem Master-Node auch direkt an Audio Output senden. Ein Klicktrack kann zum Beispiel ohne die Korrektur des Masters direkt an einen Cue-Ausgang gehen. Curve verzögert ihn um die Latenz des Masters, damit beide im Takt bleiben.
+
+## Ein Preset an den Master senden
+
+1. Klicke im Editor mit der rechten Maustaste auf den Graphen und wähle Master. Ein Preset kann einen haben.
+2. Verbinde, was du senden möchtest. Meist ist das, was mit Audio Output verbunden war.
+3. Sichere das Preset.
+
+Der Master-Node zeigt, welches Master-Preset geladen ist, zum Beispiel Master: Headphones.
+
+## Den Master bearbeiten
+
+Doppelklicke auf den Master-Node, oder klicke mit der rechten Maustaste darauf und wähle Show Master. Der Editor zeigt dann den Graphen des Masters statt den des Presets, oben mit Master und dem Namen des Master-Presets. Füge Plug-ins hinzu und verbinde sie wie in einem Preset. Um eine Kopfhörerkorrektur hinzuzufügen, klicke mit der rechten Maustaste auf den Graphen und wähle Parametric EQ (import from AutoEQ...). Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md).
+
+Um zum Preset zurückzukehren, klicke oben links auf Preset oder drücke Esc.
+
+Hat das aktuelle Preset keinen Master-Node, kannst du den Master trotzdem bearbeiten, hörst ihn aber nicht. Das Menü des Masters weist darauf hin.
+
+## Master-Presets
+
+Klicke im Editor des Masters oben links auf das Menüsymbol für:
+
+- **New Master Preset**: beginnt wieder mit From Preset, verbunden mit Audio Output.
+- **Save** und **Save Master Preset As...**: Master-Presets werden in einem Ordner Master in deinem Preset-Ordner gesichert, getrennt von deinen Presets.
+- **Master Presets**: deine Master-Presets. Wähle eines, um darauf umzuschalten. Der Master wird beim Wechsel aus- und wieder eingeblendet.
+- **Show Master Presets in Finder**.
+- **Bus from Presets**: wie viele Kanäle der Master-Node und From Preset haben. Das gilt für jedes Preset gleich, standardmäßig Stereo. Eine Änderung entfernt Verbindungen zu Kanälen, die es nicht mehr gibt.
+
+Curve merkt sich das zuletzt gewählte Master-Preset und lädt es, sobald es zum ersten Mal gebraucht wird.
+
+## Master-Presets wechseln
+
+Solange das aktuelle Preset einen Master-Node hat, zeigt das [Menüleisten-Panel](menu-bar-panel.md) neben deinen Presets eine Spalte Master. Klicke auf ein Master-Preset, um darauf umzuschalten. Bei einem Preset ohne Master-Node wird die Spalte nicht angezeigt.
+
+Du kannst Master-Presets auch mit einem MIDI-Controller durchschalten. Siehe [MIDI-Steuerung](midi-control.md).
+
+## Gut zu wissen
+
+- Der Master folgt dem Tempo und dem Transport des Presets. Er hat keine eigenen.
+- MIDI von deinen Controllern erreicht den MIDI-Eingang des Masters ebenso wie den des Presets. MIDI-Zuweisungen und MIDI Learn gelten nur für die Nodes des Presets.
+- Show/Hide Plug-in Windows, Restore Window Layout und das Sperren von Plug-in-Fenstern wirken auf die Fenster des Presets, nicht auf die des Masters.
+- Ein Master-Preset hat keinen Node Audio Input oder Interface Loopback (In): Es hört nur, was das Preset sendet. Hole Klang über das Preset herein.
+- Master-Presets haben keine Szenen.
+- Ungesicherte Änderungen am Master werden beim Beenden von Curve nicht aufbewahrt. Sichere das Master-Preset, um sie zu behalten.
