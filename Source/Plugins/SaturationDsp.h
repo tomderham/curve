@@ -3,12 +3,28 @@
    Curve
    Copyright (c) Thomas Derham
 
-   The modifications for Curve are licensed to you solely under the terms of the
-   AGPLv3 license terms.
+   SPDX-License-Identifier: MIT
 
-   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
-   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
-   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+   This file doesn't depend on JUCE, so unlike the rest of Curve (AGPLv3) it
+   is licensed under the MIT license:
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to
+   deal in the Software without restriction, including without limitation the
+   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+   sell copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+   IN THE SOFTWARE.
 ==============================================================================
 */
 
@@ -30,7 +46,7 @@
       (DAFx 2019), then the playback head's losses and head bump.
     - Transformer: a saturable magnetizing inductance driven through the source's resistance: the
       lows saturate first, as the core's flux is the integral of the voltage.
-    - Tube: the waveshaper chain of Airwindows Tube2 (Chris Johnson).
+    - Tube: the waveshaper chain of Airwindows Tube2 (Copyright (c) Chris Johnson, MIT license).
     - Overdrive: an op-amp overdrive, its diodes in the feedback, in two variants.
     - Distortion: an LM308 distortion: its slew rate and bandwidth, then diodes to ground.
 

@@ -59,6 +59,8 @@ The editor opens on first use. Click the menu bar icon for the panel, or the men
 
 Please note that this project is licensed under the AGPLv3, as it is derived from the JUCE framework. Ensure that your use of this code and any derivative works complies with the terms of this license and includes the necessary copyright notices.
 
+The exception is the plug-ins' signal processing, which doesn't depend on JUCE: the `*Dsp.h` headers in `Source/Plugins` and the others marked `SPDX-License-Identifier: MIT` at the top are under the MIT license, as each file states.
+
 The CMake build process is configured to produce a Universal 2 Binary for macOS by default.
 
 This application was developed based on the `AudioPluginHost` example provided with the JUCE framework. Many thanks to the JUCE developers for making this framework and the reference host application available under open source license.
