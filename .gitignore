@@ -6,3 +6,6 @@ site/help/
 site/*/help/
 site/sitemap.xml
 __pycache__/
+dSYMs/
+dmg_staging/
+build-release/
