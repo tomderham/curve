@@ -37,6 +37,11 @@ public:
                  "Show or hide the current preset's plug-in windows from anywhere on macOS.", false };
     }
 
+    static Purpose windowLayoutPurpose() {
+        return { "Window Layout Shortcut",
+                 "Put the current preset's plug-in windows back as its window layout has them, from anywhere on macOS.", false };
+    }
+
     GlobalShortcutDialog(bool initialEnabled,
                          uint32_t initialKeyCode,
                          uint32_t initialModifiers,

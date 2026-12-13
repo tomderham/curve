@@ -14,6 +14,10 @@
 
 Plug-in Windows Shortcut은 다른 앱이 앞에 있을 때도 현재 프리셋의 플러그인 창을 함께 보이거나 숨깁니다. 설정하기 전까지는 꺼져 있습니다. Keyboard 탭에서 Plug-in Windows Shortcut 옆의 Change...를 클릭한 다음, 위와 같이 단축키를 기록합니다. 기본값은 없습니다. [플러그인 창](editor.md)을 참조하십시오.
 
+## 어디서나 창 레이아웃 복원
+
+Window Layout Shortcut은 다른 앱이 앞에 있을 때도 현재 프리셋의 플러그인 창을 창 레이아웃대로 되돌립니다. 설정하기 전까지는 꺼져 있습니다. Keyboard 탭에서 Window Layout Shortcut 옆의 Change...를 클릭한 다음, 위와 같이 단축키를 기록합니다. 기본값은 없습니다. [플러그인 창](editor.md)을 참조하십시오.
+
 ## 음량 키로 Curve의 음량 조절
 
 일부 오디오 인터페이스에는 macOS가 사용할 수 있는 음량 컨트롤이 없어서 키보드의 음량 키가 작동하지 않습니다. 이 경우 Curve가 음량 키로 자체 출력 음량을 조절할 수 있습니다.

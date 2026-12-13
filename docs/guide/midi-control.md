@@ -82,6 +82,7 @@ If the loaded preset maps the same control itself, the preset's mapping is used 
 Under Plug-in Windows and Output in the same tab, you can map buttons that work in every preset:
 
 - **Show/Hide Windows:** shows or hides the preset's plug-in windows together. See [Plug-in windows](editor.md).
+- **Restore Layout:** puts the preset's plug-in windows back as its window layout has them.
 - **Mono**, **Dim** and **Mute Output:** the output switches in the [menu bar panel](menu-bar-panel.md).
 
 Click MIDI Learn... next to one, then press the button on your controller. Each press switches it on or off. Click Clear to remove it.

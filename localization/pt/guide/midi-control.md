@@ -82,6 +82,7 @@ Se o preset carregado mapear ele mesmo o mesmo controle, o mapeamento do preset 
 Em Plug-in Windows e Output, na mesma aba, você pode mapear botões que funcionam em todos os presets:
 
 - **Show/Hide Windows:** mostra ou oculta juntas as janelas de plug-in do preset. Consulte [Janelas de plug-ins](editor.md).
+- **Restore Layout:** deixa as janelas de plug-in do preset de novo como o layout de janelas as tem.
 - **Mono**, **Dim** e **Mute Output:** os interruptores de saída do [painel da barra de menus](menu-bar-panel.md).
 
 Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador. Cada toque o liga ou desliga. Clique em Clear para removê-lo.

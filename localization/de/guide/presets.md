@@ -42,7 +42,7 @@ Was jede Szene für sich behält:
 - Ihr Tempo und ihre Taktart. Siehe [Tempo und Transport](editor.md).
 - Ob jeder Node umgangen oder stummgeschaltet ist. Ein umgangener Node reicht sein Eingangssignal direkt durch. Ein stummgeschalteter Node gibt nichts weiter und unterbricht so den Signalweg, auf dem er liegt. Siehe [Einen Node stummschalten](editor.md).
 - Die Einstellungen von Nodes, die auf Vary by Scene gesetzt sind. Klicke mit der rechten Maustaste auf einen Node und wähle Vary by Scene. Er zeigt dann ein kleines Symbol mit gestapelten Karten.
-- Welche Plug-in-Fenster mit ihr geöffnet werden (Always Open Plug-in GUI with Preset), wo sie liegen und wie jedes zugeschnitten ist. Ein Node, den du einer Szene hinzufügst, öffnet sich nicht mit den anderen. Siehe [Plug-in-Fenster](editor.md).
+- Ihr Fensterlayout: welche Plug-in-Fenster mit ihr geöffnet werden, wo sie liegen, ob jedes im Vordergrund bleibt und wie jedes zugeschnitten ist. Ein Node, den du einer Szene hinzufügst, öffnet sich nicht mit den anderen. Siehe [Plug-in-Fenster](editor.md).
 - Ob ihre Plug-in-Fenster gesperrt sind.
 
 Alles andere wird geteilt: die übrigen Nodes und ihre Einstellungen, Verbindungen, Kanalrouting und MIDI-Zuweisungen. Ändere einen gemeinsamen Node in einer beliebigen Szene, speichere sie, und jede Szene übernimmt die Änderung. Ein Node mit Vary by Scene teilt weiterhin seine Kanäle und Verbindungen.

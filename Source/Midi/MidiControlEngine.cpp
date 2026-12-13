@@ -376,6 +376,7 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
         case MidiMappingTarget::Kind::nextPreset:
         case MidiMappingTarget::Kind::previousPreset:
         case MidiMappingTarget::Kind::pluginWindows:
+        case MidiMappingTarget::Kind::windowLayout:
         case MidiMappingTarget::Kind::outputMono:
         case MidiMappingTarget::Kind::outputDim:
         case MidiMappingTarget::Kind::outputMute:
@@ -405,6 +406,11 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
             {
                 if (onTogglePluginWindows != nullptr)
                     onTogglePluginWindows();
+            }
+            else if (m.target.kind == MidiMappingTarget::Kind::windowLayout)
+            {
+                if (onRestoreWindowLayout != nullptr)
+                    onRestoreWindowLayout();
             }
             else if (m.target.isOutputSwitch())
             {

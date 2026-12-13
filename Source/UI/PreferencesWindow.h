@@ -65,6 +65,8 @@ public:
         std::function<juce::String()> describeGlobalShortcut; // e.g. "⌥⌘C", or "(Disabled)"
         std::function<void()> changeWindowsShortcut;          // the same, for showing and hiding plug-in windows
         std::function<juce::String()> describeWindowsShortcut;
+        std::function<void()> changeLayoutShortcut;           // the same, for restoring the window layout
+        std::function<juce::String()> describeLayoutShortcut;
     };
 
     PreferencesComponent (MainHostWindow& window, GitHubUpdater& updater, Callbacks callbacksIn)
@@ -548,6 +550,13 @@ private:
             addAndMakeVisible (windowsShortcutText);
             addAndMakeVisible (changeWindowsShortcut);
 
+            layoutShortcutLabel.setText ("Window Layout Shortcut:", juce::dontSendNotification);
+            changeLayoutShortcut.setButtonText ("Change...");
+            changeLayoutShortcut.onClick = [this] { if (callbacks.changeLayoutShortcut) callbacks.changeLayoutShortcut(); };
+            addAndMakeVisible (layoutShortcutLabel);
+            addAndMakeVisible (layoutShortcutText);
+            addAndMakeVisible (changeLayoutShortcut);
+
             for (auto* comp : std::initializer_list<juce::Component*> { &volumeKeysLabel, &volumeKeysMode, &volumeKeysTarget,
                                                                        &overlay, &shortcutLabel, &shortcutText, &changeShortcut })
                 addAndMakeVisible (comp);
@@ -574,6 +583,8 @@ private:
                                   juce::dontSendNotification);
             windowsShortcutText.setText (callbacks.describeWindowsShortcut ? callbacks.describeWindowsShortcut() : juce::String(),
                                          juce::dontSendNotification);
+            layoutShortcutText.setText (callbacks.describeLayoutShortcut ? callbacks.describeLayoutShortcut() : juce::String(),
+                                        juce::dontSendNotification);
         }
 
         static juce::String describeVolumeStatus()
@@ -622,14 +633,19 @@ private:
             windowsShortcutLabel.setBounds (row.removeFromLeft (labelWidth));
             changeWindowsShortcut.setBounds (row.removeFromRight (90).reduced (0, 3));
             windowsShortcutText.setBounds (row);
+
+            row = r.removeFromTop (rowHeight);
+            layoutShortcutLabel.setBounds (row.removeFromLeft (labelWidth));
+            changeLayoutShortcut.setBounds (row.removeFromRight (90).reduced (0, 3));
+            layoutShortcutText.setBounds (row);
         }
 
         const Callbacks& callbacks;
         juce::Label volumeKeysLabel, volumeStatus, shortcutLabel, shortcutText;
-        juce::Label windowsShortcutLabel, windowsShortcutText;
+        juce::Label windowsShortcutLabel, windowsShortcutText, layoutShortcutLabel, layoutShortcutText;
         juce::ComboBox volumeKeysMode, volumeKeysTarget;
         juce::ToggleButton overlay;
-        juce::TextButton allowAccessibility, changeShortcut, changeWindowsShortcut;
+        juce::TextButton allowAccessibility, changeShortcut, changeWindowsShortcut, changeLayoutShortcut;
     };
 
     //==============================================================================
@@ -691,6 +707,7 @@ private:
 
             using K = MidiMappingTarget::Kind;
             addRow (K::pluginWindows, "Show/Hide Windows:", "Show/Hide Plug-in Windows Control");
+            addRow (K::windowLayout,  "Restore Layout:",    "Restore Window Layout Control");
             addRow (K::outputMono,    "Mono:",              "Mono Control");
             addRow (K::outputDim,     "Dim:",               "Dim Control");
             addRow (K::outputMute,    "Mute Output:",       "Mute Output Control");

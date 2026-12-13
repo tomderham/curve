@@ -64,20 +64,37 @@ O tempo e a fórmula de compasso são salvos com o preset, e em [cenas](presets.
 
 Clique duas vezes no nó ou clique no botão de janela dele. O botão fica azul enquanto a janela está aberta: clique nele de novo para fechar a janela.
 
-Para abrir a janela toda vez que o preset carregar, mesmo com o editor fechado, clique com o botão direito no nó, selecione Always Open Plug-in GUI with Preset e depois use Save As Preset... A janela abre onde estava quando você salvou, na mesma tela.
+Quais janelas abrem quando o preset carrega, mesmo com o editor fechado, e onde, é o layout de janelas do preset. Consulte Layouts de janelas, abaixo.
 
 ## Janelas de plug-ins
 
 As janelas de plug-in de um preset vêm juntas para a frente quando ele carrega ou troca de cena.
 
 - **Ocultar e mostrar todas juntas:** clique em Hide Plug-in Windows no [painel da barra de menus](menu-bar-panel.md), ou use o Plug-in Windows Shortcut ([Atalhos de teclado](keyboard-shortcuts.md)) ou um [controle MIDI](midi-control.md).
-- **Organizá-las:** selecione Arrange Plug-in Windows no menu do Curve para arrumá-las em fileiras na tela delas.
+- **Organizá-las:** clique no botão de layout de janelas, ao lado do cadeado na barra superior do editor, e selecione Arrange Plug-in Windows para organizá-las em fileiras na tela delas.
 - **Alinhá-las:** solte uma janela a poucos pontos de alinhar e ela se encaixa: rente à janela ao lado, acima ou abaixo, alinhada às bordas dela, ou às bordas da tela ou logo abaixo da barra de menus. Redimensione uma janela e as bordas que você arrastou se encaixam da mesma forma, se o plug-in puder ter esse tamanho. As janelas se alinham pelo conteúdo, não pelas barras de título, então um layout fica rente quando está bloqueado e as barras de título estão ocultas. Você pode esconder a barra de título de uma janela sob a janela acima dela.
-- **Manter uma por cima:** clique com o botão direito no nó dela e selecione Keep Plug-in Window on Top. Ela fica acima das janelas de outros apps.
-- **Recortar uma:** para mostrar só parte de um plug-in, por exemplo para deixar de fora o navegador de presets no palco, clique com o botão direito no nó dele e selecione Crop Plug-in Window. Arraste as bordas da janela para dentro para recortar o plug-in, que fica onde está, ou para fora para mostrar mais dele. Enquanto você recorta, o editor tem uma borda colorida e o nó fica destacado, como no MIDI Learn. Para terminar, pressione Esc no editor ou selecione Done Cropping Plug-in Window. O plug-in em si não muda. Para alterar o recorte depois, selecione Change Plug-in Window Crop. Para desfazê-lo, selecione Remove Plug-in Window Crop. O recorte é salvo com o preset, assim como a posição da janela. Um plug-in que pode ser redimensionado continua podendo, com a mesma parte recortada. Não é possível recortar janelas enquanto estão bloqueadas.
+- **Manter uma por cima:** clique com o botão direito no nó dela e selecione Keep Plug-in Window on Top. Ela fica acima das janelas de outros apps. Isso faz parte do layout de janelas.
+- **Recortar uma:** para mostrar só parte de um plug-in, por exemplo para deixar de fora o navegador de presets no palco, clique com o botão direito no nó dele e selecione Crop Plug-in Window. Arraste as bordas da janela para dentro para recortar o plug-in, que fica onde está, ou para fora para mostrar mais dele. Enquanto você recorta, o editor tem uma borda colorida e o nó fica destacado, como no MIDI Learn. Para terminar, pressione Esc no editor ou selecione Done Cropping Plug-in Window. O plug-in em si não muda. Para alterar o recorte depois, selecione Change Plug-in Window Crop. Para desfazê-lo, selecione Remove Plug-in Window Crop. O recorte faz parte do layout de janelas, assim como a posição da janela. Um plug-in que pode ser redimensionado continua podendo, com a mesma parte recortada. Não é possível recortar janelas enquanto estão bloqueadas.
 - **Bloqueá-las:** clique no cadeado na barra superior do editor ou selecione Lock Plug-in Windows for This Preset no menu de engrenagem do painel. Janelas bloqueadas não podem ser movidas nem redimensionadas pelas bordas, embora um plug-in ainda possa se redimensionar sozinho, e por padrão as barras de título ficam ocultas, então só os plug-ins aparecem, como em um palco. O bloqueio é salvo com o preset, e em [cenas](presets.md) cada cena tem o seu. Clique no cadeado de novo para desbloqueá-las. As janelas que você moveu para outro Space ficam lá quando você as bloqueia, e o fundo delas aparece quando você vai para esse Space.
 
 Na aba General das Preferences, você pode escolher se as janelas bloqueadas ocultam as barras de título, se mostram um fundo atrás delas que cobre a mesa, e se as janelas de plug-in aparecem em todos os Spaces. Consulte a [Referência de ajustes](settings.md).
+
+## Layouts de janelas
+
+O layout de janelas de um preset define quais janelas de plug-in abrem quando ele carrega e, para cada uma, sua posição, tamanho e tela, se fica acima das outras e seu recorte. Nas [cenas](presets.md), cada cena tem o seu.
+
+Abrir, fechar, mover ou recortar janelas não altera o preset. Para manter as janelas como estão agora:
+
+- **Salvar só o layout:** clique no botão de layout de janelas, ao lado do cadeado na barra superior do editor, e selecione Save Window Layout to, seguido do nome do preset. Isso salva as janelas diretamente no preset e nada mais, então as outras alterações continuam sem salvar. Um preset que você ainda não salvou não tem layout, então salve-o primeiro. O Curve pede sua confirmação antes.
+- **Salvá-lo com o preset:** a janela Save Preset tem a opção Save window layout. Ela fica ativada quando você salva um preset ou uma cena novos, ou salva com outro nome, e desativada quando você salva por cima do preset atual, que mantém então o seu layout.
+
+Enquanto as janelas estiverem diferentes do layout do preset, o botão de layout de janelas mostra um ponto azul.
+
+Para deixar as janelas de novo como o layout as tem, selecione Restore Window Layout no botão de layout de janelas, no menu do Curve ou no menu da engrenagem do painel da barra de menus, ou use o Window Layout Shortcut ([Atalhos de teclado](keyboard-shortcuts.md)) ou um [controle MIDI](midi-control.md). Isso abre as janelas do layout, coloca-as de volta no lugar e fecha as outras. Nada mais muda, nem mesmo as alterações que você não salvou.
+
+Carregar um preset fecha as janelas do preset anterior e abre o layout dele. Trocar de cena move as janelas para onde a nova cena as coloca.
+
+Presets salvos com versões anteriores do Curve abrem as mesmas janelas de antes: as que estavam configuradas para abrir com o preset.
 
 ## Menu do nó
 
@@ -92,8 +109,7 @@ Clique com o botão direito em um nó para estas opções:
 | Rename This Node | Muda o nome mostrado no nó. |
 | Clear MIDI Mappings | Remove os mapeamentos MIDI do nó. Só aparece se ele tiver algum. |
 | Vary by Scene | Dá a cada [cena](presets.md) seus próprios ajustes para o nó. |
-| Always Open Plug-in GUI with Preset | Abre a janela do plug-in sempre que o preset carrega. Em [cenas](presets.md), cada cena tem o seu. |
-| Keep Plug-in Window on Top | Mantém a janela do plug-in acima das janelas de outros apps. |
+| Keep Plug-in Window on Top | Mantém a janela do plug-in acima das janelas de outros apps. Faz parte do layout de janelas. |
 | Crop Plug-in Window | Mostra só parte da janela do plug-in. Arraste as bordas para dentro e selecione Done Cropping Plug-in Window. Depois de recortada, o item passa a ser Change Plug-in Window Crop. Veja acima. |
 | Remove Plug-in Window Crop | Remove o recorte. Só aparece se a janela estiver recortada. |
 | Show in Menu Bar Panel | Lista o plug-in no [painel da barra de menus](menu-bar-panel.md). Ativado por padrão. |

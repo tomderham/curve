@@ -64,20 +64,37 @@ Le tempo et la signature rythmique sont enregistrés avec le preset, et dans les
 
 Double-cliquez sur le nœud, ou cliquez sur son bouton de fenêtre. Le bouton est bleu tant que la fenêtre est ouverte : cliquez de nouveau dessus pour fermer la fenêtre.
 
-Pour que la fenêtre s’ouvre à chaque chargement du preset, même si l’éditeur est fermé, cliquez avec le bouton droit sur le nœud, sélectionnez Always Open Plug-in GUI with Preset, puis utilisez Save As Preset... La fenêtre s’ouvre à l’emplacement qu’elle occupait lors de l’enregistrement, sur le même écran.
+Les fenêtres qui s’ouvrent au chargement du preset, même lorsque l’éditeur est fermé, et leur emplacement, forment la disposition des fenêtres du preset. Voir Dispositions des fenêtres, plus bas.
 
 ## Fenêtres des plug-ins
 
 Les fenêtres de plug-ins d’un preset passent ensemble au premier plan lorsqu’il est chargé ou change de scène.
 
 - **Les masquer et les afficher ensemble :** cliquez sur Hide Plug-in Windows dans le [panneau de la barre des menus](menu-bar-panel.md), ou utilisez le Plug-in Windows Shortcut ([Raccourcis clavier](keyboard-shortcuts.md)) ou une [commande MIDI](midi-control.md).
-- **Les disposer :** sélectionnez Arrange Plug-in Windows dans le menu de Curve pour les ranger en rangées sur leur écran.
+- **Les ranger :** cliquez sur le bouton de disposition des fenêtres, à côté du cadenas dans la barre supérieure de l’éditeur, et sélectionnez Arrange Plug-in Windows pour les ranger en rangées sur leur écran.
 - **Les aligner :** déposez une fenêtre à quelques points d’un alignement et elle s’aligne d’elle-même : bord à bord avec la fenêtre voisine, au-dessus ou en dessous, alignée sur ses bords, ou contre les bords de l’écran ou juste sous la barre des menus. Redimensionnez une fenêtre et les bords que vous avez fait glisser s’alignent de la même façon, si le plug-in accepte cette taille. Les fenêtres s’alignent selon leur contenu et non leur barre de titre, de sorte qu’une disposition est bord à bord une fois verrouillée et les barres de titre masquées. Vous pouvez glisser la barre de titre d’une fenêtre sous la fenêtre placée au-dessus.
-- **En garder une au premier plan :** cliquez avec le bouton droit sur son nœud et sélectionnez Keep Plug-in Window on Top. Elle reste au-dessus des fenêtres des autres apps.
-- **En recadrer une :** pour n’afficher qu’une partie d’un plug-in, par exemple pour masquer son navigateur de presets sur scène, cliquez avec le bouton droit sur son nœud et sélectionnez Crop Plug-in Window. Faites glisser les bords de la fenêtre vers l’intérieur pour recadrer le plug-in, qui reste en place, ou vers l’extérieur pour en montrer davantage. Pendant le recadrage, l’éditeur a une bordure de couleur et le nœud est entouré, comme en MIDI Learn. Pour terminer, appuyez sur Échap dans l’éditeur ou sélectionnez Done Cropping Plug-in Window. Le plug-in lui-même ne change pas. Pour modifier le recadrage plus tard, sélectionnez Change Plug-in Window Crop. Pour l’annuler, sélectionnez Remove Plug-in Window Crop. Le recadrage est enregistré avec le preset, comme l’emplacement de la fenêtre. Un plug-in redimensionnable le reste, avec la même partie recadrée. Vous ne pouvez pas recadrer les fenêtres tant qu’elles sont verrouillées.
+- **En garder une au premier plan :** cliquez avec le bouton droit sur son nœud et sélectionnez Keep Plug-in Window on Top. Elle reste au-dessus des fenêtres des autres apps. Cela fait partie de la disposition des fenêtres.
+- **En recadrer une :** pour n’afficher qu’une partie d’un plug-in, par exemple pour masquer son navigateur de presets sur scène, cliquez avec le bouton droit sur son nœud et sélectionnez Crop Plug-in Window. Faites glisser les bords de la fenêtre vers l’intérieur pour recadrer le plug-in, qui reste en place, ou vers l’extérieur pour en montrer davantage. Pendant le recadrage, l’éditeur a une bordure de couleur et le nœud est entouré, comme en MIDI Learn. Pour terminer, appuyez sur Échap dans l’éditeur ou sélectionnez Done Cropping Plug-in Window. Le plug-in lui-même ne change pas. Pour modifier le recadrage plus tard, sélectionnez Change Plug-in Window Crop. Pour l’annuler, sélectionnez Remove Plug-in Window Crop. Le recadrage fait partie de la disposition des fenêtres, comme l’emplacement de la fenêtre. Un plug-in redimensionnable le reste, avec la même partie recadrée. Vous ne pouvez pas recadrer les fenêtres tant qu’elles sont verrouillées.
 - **Les verrouiller :** cliquez sur le cadenas dans la barre supérieure de l’éditeur, ou sélectionnez Lock Plug-in Windows for This Preset dans le menu en forme d’engrenage du panneau. Les fenêtres verrouillées ne peuvent pas être déplacées ni redimensionnées par leurs bords, même si un plug-in peut toujours se redimensionner lui-même, et par défaut leurs barres de titre sont masquées, de sorte que seuls les plug-ins sont visibles, comme sur scène. Le verrouillage est enregistré avec le preset, et dans les [scènes](presets.md) chaque scène a le sien. Cliquez de nouveau sur le cadenas pour les déverrouiller. Les fenêtres que vous avez déplacées vers un autre Space y restent lorsque vous les verrouillez, et leur arrière-plan apparaît lorsque vous allez sur ce Space.
 
 Dans l’onglet General des Preferences, vous pouvez choisir si les fenêtres verrouillées masquent leurs barres de titre, affichent derrière elles un arrière-plan qui couvre le bureau, et si les fenêtres de plug-ins apparaissent sur tous les Spaces. Voir [Référence des réglages](settings.md).
+
+## Dispositions des fenêtres
+
+La disposition des fenêtres d’un preset indique quelles fenêtres de plug-ins s’ouvrent à son chargement et, pour chacune, son emplacement, sa taille et son écran, si elle reste au premier plan, et son recadrage. Dans les [scènes](presets.md), chaque scène a la sienne.
+
+Ouvrir, fermer, déplacer ou recadrer des fenêtres ne modifie pas le preset. Pour garder les fenêtres telles qu’elles sont :
+
+- **Enregistrer seulement la disposition :** cliquez sur le bouton de disposition des fenêtres, à côté du cadenas dans la barre supérieure de l’éditeur, et sélectionnez Save Window Layout to, suivi du nom du preset. Cela enregistre les fenêtres directement dans le preset, et rien d’autre : les autres modifications restent non enregistrées. Un preset que vous n’avez pas encore enregistré n’a pas de disposition : enregistrez-le d’abord. Curve vous demande d’abord de confirmer.
+- **L’enregistrer avec le preset :** la fenêtre Save Preset a une option Save window layout. Elle est activée lorsque vous enregistrez un nouveau preset ou une nouvelle scène, ou sous un autre nom, et désactivée lorsque vous enregistrez par-dessus le preset actuel, qui garde alors sa disposition.
+
+Tant que les fenêtres diffèrent de la disposition du preset, le bouton de disposition des fenêtres affiche un point bleu.
+
+Pour remettre les fenêtres comme le prévoit la disposition, sélectionnez Restore Window Layout dans le bouton de disposition des fenêtres, le menu de Curve ou le menu de l’engrenage du panneau de la barre des menus, ou utilisez le Window Layout Shortcut ([Raccourcis clavier](keyboard-shortcuts.md)) ou une [commande MIDI](midi-control.md). Cela ouvre les fenêtres de la disposition, les remet en place et ferme les autres. Rien d’autre ne change, pas même les modifications non enregistrées.
+
+Charger un preset ferme les fenêtres du preset précédent et ouvre sa disposition. Changer de scène déplace les fenêtres là où la nouvelle scène les place.
+
+Les presets enregistrés avec des versions précédentes de Curve ouvrent les mêmes fenêtres qu’avant : celles qui étaient réglées pour s’ouvrir avec le preset.
 
 ## Menu du nœud
 
@@ -92,8 +109,7 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 | Rename This Node | Modifie le nom affiché sur le nœud. |
 | Clear MIDI Mappings | Supprime les assignations MIDI du nœud. Affiché uniquement s’il en a. |
 | Vary by Scene | Donne à chaque [scène](presets.md) ses propres réglages pour le nœud. |
-| Always Open Plug-in GUI with Preset | Ouvre la fenêtre du plug-in à chaque chargement du preset. Dans les [scènes](presets.md), chaque scène a son propre réglage. |
-| Keep Plug-in Window on Top | Garde la fenêtre du plug-in au-dessus des fenêtres des autres apps. |
+| Keep Plug-in Window on Top | Garde la fenêtre du plug-in au-dessus des fenêtres des autres apps. Fait partie de la disposition des fenêtres. |
 | Crop Plug-in Window | N’affiche qu’une partie de la fenêtre du plug-in. Faites glisser ses bords vers l’intérieur, puis sélectionnez Done Cropping Plug-in Window. Une fois la fenêtre recadrée, l’élément devient Change Plug-in Window Crop. Voir ci-dessus. |
 | Remove Plug-in Window Crop | Supprime le recadrage. Affiché uniquement si la fenêtre est recadrée. |
 | Show in Menu Bar Panel | Liste le plug-in dans le [panneau de la barre des menus](menu-bar-panel.md). Activé par défaut. |

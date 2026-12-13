@@ -61,6 +61,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Show Volume Overlay | 音量键更改 Curve 的音量时，在菜单栏的声音图标下方显示音量。 | 开 |
 | Global Menu Shortcut | 设置一个可以从任何位置打开菜单栏面板的组合键。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关 |
 | Plug-in Windows Shortcut | 设置一个可以从任何位置显示或隐藏预设插件窗口的组合键。 | 关 |
+| Window Layout Shortcut | 设置一个可以从任何位置让预设插件窗口恢复到窗口布局中样子的组合键。 | 关 |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Program Numbers... | 为预设指定专属的程序编号。 | 自动 |
 | Next Preset Control, Previous Preset Control | 控制器上用于逐个切换预设的按钮。 | |
 | Clear Preset Controls | 移除这两个按钮分配。 | |
-| Show/Hide Windows, Mono, Dim, Mute Output | 控制器上用于显示或隐藏插件窗口，或切换 Curve 输出开关的按钮。请参阅[全局控制](midi-control.md)。 | |
+| Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 控制器上用于显示或隐藏插件窗口、让它们恢复到窗口布局中的样子，或切换 Curve 输出开关的按钮。请参阅[全局控制](midi-control.md)。 | |
 
 已载入预设自己的 MIDI 映射位于编辑器菜单的 MIDI Mappings for Current Preset... 中。请参阅 [MIDI 控制](midi-control.md)。

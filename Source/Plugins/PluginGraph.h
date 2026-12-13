@@ -127,10 +127,27 @@ public:
     AudioProcessorGraph::Node* findTool (const String& pluginName) const;
     bool closeAnyOpenPluginWindows();
 
-    // Opens the windows of nodes set to open with the preset, and brings them to the front together.
+    // Opens the windows the preset's window layout has open, and brings them to the front together.
     // Called once the preset's audio is running, because plugin editors can be slow to open.
     // Doesn't take keyboard focus from the current app.
     void openPresetPluginWindows();
+
+    //==============================================================================
+    // The preset's window layout: which of its plug-ins' own windows are open (see
+    // PluginWindow::isLaidOut()), and each one's place, size, display, stacking, Keep on Top and crop.
+    // Each scene has its own. Only what the preset's file has is saved: where the windows are now
+    // isn't a change to the preset, and saving it keeps the file's layout, unless asked to save that too
+
+    // Makes the windows as the preset's layout has them: opens and places those it has, and closes
+    // the others. Nothing else changes
+    void restoreWindowLayout();
+
+    // Writes the windows as they are now to the preset's file as its layout, and nothing else, so
+    // other changes stay unsaved. Fails for a preset that's never been saved
+    Result saveWindowLayout();
+
+    // Whether the windows are other than the preset's layout has them, e.g. moved since it loaded
+    bool windowsDifferFromLayout() const;
 
     // While set, plug-ins that finish loading in the background don't open the preset's windows, as
     // MainHostWindow opens them once quick switching between presets has settled
@@ -153,7 +170,7 @@ public:
     // Shows plug-in windows on every Space, or each only on its own, and remembers the choice
     void setPluginWindowsOnAllSpaces (bool shouldBeOnAll);
 
-    // Keeps a node's plug-in window above other apps' windows. Saved with the preset, as its place is
+    // Keeps a node's plug-in window above other apps' windows. Part of the window layout, as its place is
     void setWindowKeptOnTop (NodeID, bool shouldKeepOnTop);
     bool isWindowKeptOnTop (NodeID) const;
 
@@ -179,7 +196,6 @@ public:
     bool isWindowShowing (const AudioProcessorGraph::Node&, PluginWindow::Type) const; // open, and not hidden or minimised
     void closeWindowFor (const AudioProcessorGraph::Node&, PluginWindow::Type);
 
-    static inline const Identifier openWithPresetProp { "openWithPreset" };
     static inline const Identifier freePositionProp { "freePosition" };
 
     // Left out of the menu bar panel's plug-in list. Shared by a preset's scenes, as its graph is
@@ -270,8 +286,9 @@ public:
     uint32 getSaveGeneration() const  { return saveGeneration; }
 
     //==============================================================================
-    // Without the plug-ins' states, it's quick, e.g. to compare a graph's structure
-    std::unique_ptr<XmlElement> createXml (bool includeStates = true) const;
+    // Without the plug-ins' states, it's quick, e.g. to compare a graph's structure. With the
+    // window layout the preset has, or the windows as they are now if withCurrentWindows
+    std::unique_ptr<XmlElement> createXml (bool includeStates = true, bool withCurrentWindows = false) const;
     void restoreFromXml (const XmlElement&, bool restorePluginWindows = false);
 
     void setRestorePluginWindowsOnLoad (bool shouldRestore) { restorePluginWindowsOnLoad = shouldRestore; }
@@ -321,6 +338,7 @@ public:
         Array<File> unchanged;     // in the group and already sharing what's saved, so not rewritten
         Curve::Scenes::SharedChanges changes;   // what saving changes in the scenes rewritten
         uint32 graphGeneration = 0;             // the loaded preset it was prepared for
+        bool withWindowLayout = false;          // saves the windows as they are now as its layout
     };
 
     // Saving the live graph as a scene: over the loaded scene, or as a new scene of the loaded
@@ -342,7 +360,7 @@ public:
     uint32 getGraphGeneration() const { return restoreGeneration; }
 
     // Saves the live graph as a preset of its own
-    Result saveSeparatePreset (const File&);
+    Result saveSeparatePreset (const File&, bool withWindowLayout = false);
 
     // The loaded preset's file is gone (e.g. moved to the Trash): it's no longer a scene of its
     // group either, so a later save can't rewrite the scenes it shared with
@@ -422,6 +440,21 @@ private:
     std::unique_ptr<XmlElement> loadedXml;
 
     Point<int> editorSize;
+
+    // The window layout the preset's file has, by node: the attributes of its windows that are laid
+    // out (see PluginWindow::isLaidOut()), without those of windows that aren't open
+    using WindowLayout = std::map<uint32, NamedValueSet>;
+    WindowLayout savedLayout;
+
+    static NamedValueSet readLayout (const XmlElement& node);
+    static NamedValueSet readLayout (const NamedValueSet& properties);
+    static void writeLayout (const NamedValueSet& layout, XmlElement& node);
+    WindowLayout getCurrentLayout() const;
+
+    // Moves the open windows the layout has to where it has them, reopening, later, those it gives
+    // another crop or size, and keeps them on top as it has them
+    void placeOpenWindowsAsLaidOut();
+    static WindowLayout readLayouts (const XmlElement& graph);
 
     // Each node's state as in the file it was loaded from or saved to, and as the plug-in reported
     // it just after. Many plug-ins don't report back exactly the state they were given, and those

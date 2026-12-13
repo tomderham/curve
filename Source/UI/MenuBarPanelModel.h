@@ -104,6 +104,7 @@ public:
             state.numPluginWindows = graph->getNumPluginWindows();
             state.arePluginWindowsHidden = graph->arePluginWindowsHidden();
             state.arePluginWindowPositionsLocked = PluginWindow::arePositionsLocked();
+            state.hasWindowLayout = graph->getFile().existsAsFile();
             state.isBypassingAll = graph->isBypassingAll();
         }
 
@@ -487,6 +488,12 @@ public:
     {
         if (auto* graph = getGraph())
             graph->togglePluginWindows();
+    }
+
+    void restoreWindowLayout() override
+    {
+        if (auto* graph = getGraph())
+            graph->restoreWindowLayout();
     }
 
     // Hidden if it's in view; brought to the front if it's open but behind other windows, or on

@@ -61,6 +61,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Show Volume Overlay | 음량 키로 Curve의 음량을 바꿀 때 메뉴 막대의 사운드 아이콘 아래에 음량을 표시합니다. | 켬 |
 | Global Menu Shortcut | 어디서나 메뉴 막대 패널을 여는 키 조합을 설정합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
 | Plug-in Windows Shortcut | 어디서나 프리셋의 플러그인 창을 보이거나 숨기는 키 조합을 설정합니다. | 끔 |
+| Window Layout Shortcut | 어디서나 프리셋의 플러그인 창을 창 레이아웃대로 되돌리는 키 조합을 설정합니다. | 끔 |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Program Numbers... | 프리셋에 고정 프로그램 번호를 줍니다. | 자동 |
 | Next Preset Control, Previous Preset Control | 프리셋을 차례로 넘기는 컨트롤러의 버튼입니다. | |
 | Clear Preset Controls | 두 버튼 할당을 모두 제거합니다. | |
-| Show/Hide Windows, Mono, Dim, Mute Output | 플러그인 창을 보이거나 숨기거나, Curve의 출력 스위치를 전환하는 컨트롤러의 버튼입니다. [앱 전체 컨트롤](midi-control.md)을 참조하십시오. | |
+| Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 플러그인 창을 보이거나 숨기거나, 창 레이아웃대로 되돌리거나, Curve의 출력 스위치를 전환하는 컨트롤러의 버튼입니다. [앱 전체 컨트롤](midi-control.md)을 참조하십시오. | |
 
 불러온 프리셋 자체의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.

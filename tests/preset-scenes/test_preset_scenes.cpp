@@ -306,7 +306,7 @@ static void testPluginWindowsAreEachScenes()
     CHECK (shareGraph (*early, *late));
 
     auto updated = createOtherScene (*early, *late);
-    CHECK (node (*updated, 2)->getStringAttribute ("uiopen_Normal") == "0");
+    CHECK (! node (*updated, 2)->getBoolAttribute ("uiopen_Normal"));
     CHECK (node (*updated, 2)->getStringAttribute ("uiLastX_Normal") == "300");
 
     // Nor its size, display or stacking
@@ -402,7 +402,8 @@ static void testChangedStateIsNamedByUID()
     CHECK (describeChanges (*saved, *other).changedStateUIDs.isEmpty());
 }
 
-// Opening with the preset is each scene's own, and a node added to another scene doesn't open there
+// Which windows a scene's layout opens is its own, and a node added to another scene doesn't open
+// there. Older scenes open those of nodes that were set to open with them
 static void testOpenWithPresetIsEachScenes()
 {
     auto early = parse (R"(<FILTERGRAPH sceneGroup="g">
@@ -415,9 +416,10 @@ static void testOpenWithPresetIsEachScenes()
     CHECK (shareGraph (*late, *lateOpening));
 
     auto updated = createOtherScene (*early, *late);
-    CHECK (! node (*updated, 2)->hasAttribute ("openWithPreset"));
-    CHECK (! node (*updated, 5)->hasAttribute ("openWithPreset"));
-    CHECK (node (*createOtherScene (*late, *lateOpening), 2)->getBoolAttribute ("openWithPreset"));
+    CHECK (! node (*updated, 2)->getBoolAttribute ("uiopen_Normal"));
+    CHECK (! node (*updated, 5)->getBoolAttribute ("uiopen_Normal"));
+    CHECK (node (*createOtherScene (*late, *lateOpening), 2)->getBoolAttribute ("uiopen_Normal"));
+    CHECK (! node (*createOtherScene (*late, *lateOpening), 2)->hasAttribute ("openWithPreset"));
 }
 
 // Tempo is each scene's own
@@ -447,6 +449,47 @@ static void testEditorSizeIsShownNotShared()
     CHECK (! hasSharedChangesForTest (describeChanges (*wide, *small)));
     CHECK (createOtherScene (*wide, *small)->getIntAttribute ("editorWidth") == 1200);
     CHECK (createOtherScene (*wide, *none)->getIntAttribute ("editorHeight") == 700);
+}
+
+// A preset from before window layouts opens the windows of nodes set to open with it, and not
+// those that were only open when it was saved
+static void testOldPresetUpgradesToItsWindowLayout()
+{
+    auto old = parse (R"(<FILTERGRAPH><FILTER uid="2" openWithPreset="1" uiLastX_Normal="40"><STATE>eq</STATE></FILTER>
+  <FILTER uid="3" uiopen_Normal="1" uiopen_IO="1"><STATE>comp</STATE></FILTER></FILTERGRAPH>)");
+    auto upgraded = std::make_unique<juce::XmlElement> (*old);
+    upgradeWindowLayout (*upgraded);
+
+    CHECK (upgraded->getBoolAttribute (windowLayoutAttribute));
+    CHECK (node (*upgraded, 2)->getBoolAttribute ("uiopen_Normal"));
+    CHECK (! node (*upgraded, 2)->hasAttribute ("openWithPreset"));
+    CHECK (node (*upgraded, 2)->getIntAttribute ("uiLastX_Normal") == 40);
+    CHECK (! node (*upgraded, 3)->hasAttribute ("uiopen_Normal"));
+    CHECK (! node (*upgraded, 3)->hasAttribute ("uiopen_IO"));
+    CHECK (shareGraph (*old, *upgraded));
+
+    // Once it has a layout, it's left as it is
+    auto again = std::make_unique<juce::XmlElement> (*upgraded);
+    const_cast<juce::XmlElement*> (node (*again, 3))->setAttribute ("uiopen_Normal", 1);
+    upgradeWindowLayout (*again);
+    CHECK (node (*again, 3)->getBoolAttribute ("uiopen_Normal"));
+}
+
+// Saving a scene keeps an older scene's windows as the layout it opened with
+static void testOtherSceneFromBeforeLayoutsKeepsItsWindows()
+{
+    auto saved = parse (R"(<FILTERGRAPH sceneGroup="g" windowLayout="1"><FILTER uid="2" uiopen_Normal="1"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto old = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" uiopen_Normal="1"><STATE>eq</STATE></FILTER>
+  <FILTER uid="3" openWithPreset="1"><STATE>comp</STATE></FILTER></FILTERGRAPH>)");
+    auto savedWithBoth = parse (R"(<FILTERGRAPH sceneGroup="g" windowLayout="1"><FILTER uid="2" uiopen_Normal="1"><STATE>eq</STATE></FILTER>
+  <FILTER uid="3"><STATE>comp</STATE></FILTER></FILTERGRAPH>)");
+
+    auto result = createOtherScene (*savedWithBoth, *old);
+    CHECK (result->getBoolAttribute (windowLayoutAttribute));
+    CHECK (! node (*result, 2)->hasAttribute ("uiopen_Normal"));
+    CHECK (node (*result, 3)->getBoolAttribute ("uiopen_Normal"));
+    CHECK (! node (*result, 3)->hasAttribute ("openWithPreset"));
+    CHECK (shareGraph (*saved, *createOtherScene (*saved, *saved)));
 }
 
 // A plug-in window's crop is part of its layout, which each scene has its own of: not a change
@@ -545,6 +588,8 @@ int main()
     testOpenWithPresetIsEachScenes();
     testTempoIsEachScenes();
     testEditorSizeIsShownNotShared();
+    testOldPresetUpgradesToItsWindowLayout();
+    testOtherSceneFromBeforeLayoutsKeepsItsWindows();
     testTimeSignatureIsEachScenes();
     testWindowCropIsEachScenes();
     testShareStructureIgnoresState();

@@ -61,6 +61,7 @@ Haz clic en Choose... para elegir una carpeta. Si una carpeta elegida ya no exis
 | Show Volume Overlay | Muestra el volumen de Curve bajo el icono de Sonido de la barra de menús cuando las teclas de volumen lo cambian. | Activado |
 | Global Menu Shortcut | Define una combinación de teclas que abre el panel de la barra de menús desde cualquier lugar. Consulta [Atajos de teclado](keyboard-shortcuts.md). | Desactivado |
 | Plug-in Windows Shortcut | Define una combinación de teclas que muestra u oculta las ventanas de plug-ins del preset desde cualquier lugar. | Desactivado |
+| Window Layout Shortcut | Define una combinación de teclas que vuelve a dejar las ventanas de plug-ins del preset como las tiene su diseño de ventanas, desde cualquier lugar. | Desactivado |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Haz clic en Choose... para elegir una carpeta. Si una carpeta elegida ya no exis
 | Program Numbers... | Da a los presets números de programa propios. | Automático |
 | Next Preset Control, Previous Preset Control | Botones de un controlador que recorren los presets. | |
 | Clear Preset Controls | Elimina ambas asignaciones de botones. | |
-| Show/Hide Windows, Mono, Dim, Mute Output | Botones de un controlador que muestran u ocultan las ventanas de plug-ins o accionan los interruptores de salida de Curve. Consulta [Controles para toda la app](midi-control.md). | |
+| Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Botones de un controlador que muestran u ocultan las ventanas de plug-ins, las vuelven a dejar como las tiene el diseño de ventanas o accionan los interruptores de salida de Curve. Consulta [Controles para toda la app](midi-control.md). | |
 
 Las asignaciones MIDI propias del preset cargado están en MIDI Mappings for Current Preset..., en el menú del editor. Consulta [Control MIDI](midi-control.md).

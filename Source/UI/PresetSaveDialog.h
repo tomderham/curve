@@ -98,6 +98,12 @@ private:
     juce::Label namePromptLabel;
     juce::TextEditor nameEditor;
     RadioToggle separateToggle, sceneToggle;
+
+    // Saves the windows as they are now as the preset's window layout. By default for a new
+    // preset, scene or name, not when saving over the loaded one, unless it's been changed
+    juce::ToggleButton layoutToggle;
+    bool layoutToggleChosen = false;
+    void updateLayoutToggle();
     juce::Label sharesLabel;      // the scenes it shares with
     juce::Label sceneHintLabel;   // what each scene keeps of its own, and scenes left out
     juce::Label changesLabel;     // what saving changes in the other scenes

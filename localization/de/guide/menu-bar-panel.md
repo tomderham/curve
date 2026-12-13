@@ -8,7 +8,7 @@ Wenn sich stattdessen wie in früheren Versionen Curves Menü öffnen soll, wäh
 
 Die Kopfzeile zeigt das Ausgabe-Interface und seine Samplerate. Zeige mit der Maus darauf, um Puffergröße und Plug-in-Latenz zu sehen. Wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird, steht dort Released while idle. Siehe [AirPods und automatisches Umschalten](audio-settings.md).
 
-Klicke auf das Zahnrad für das Menü Settings: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve und Quit Curve.
+Klicke auf das Zahnrad für das Menü Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve und Quit Curve.
 
 ## Presets
 

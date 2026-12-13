@@ -8,7 +8,7 @@ To open Curve's menu instead, as earlier versions did, select Settings > Prefere
 
 The header shows the output interface and its sample rate. Point at it to see the buffer size and plug-in latency. If Curve has released the interface while nothing is playing, it says Released while idle. See [AirPods and automatic switching](audio-settings.md).
 
-Click the gear for the Settings menu: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve and Quit Curve.
+Click the gear for the Settings menu: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve and Quit Curve.
 
 ## Presets
 

@@ -14,6 +14,10 @@ Cliquez sur Reset to Default pour utiliser ⌥⇧C, ou sur Disable pour désacti
 
 Le Plug-in Windows Shortcut affiche ou masque ensemble les fenêtres de plug-ins du preset actuel, même lorsqu’une autre app est au premier plan. Il reste désactivé tant que vous ne l’avez pas configuré : cliquez sur Change... à côté de Plug-in Windows Shortcut dans l’onglet Keyboard, puis enregistrez un raccourci comme ci-dessus. Il n’a pas de valeur par défaut. Voir [Fenêtres des plug-ins](editor.md).
 
+## Restaurer la disposition des fenêtres depuis n’importe où
+
+Le Window Layout Shortcut remet les fenêtres de plug-ins du preset actuel comme le prévoit sa disposition des fenêtres, même lorsqu’une autre app est au premier plan. Il reste désactivé tant que vous ne l’avez pas configuré : cliquez sur Change... à côté de Window Layout Shortcut dans l’onglet Keyboard, puis enregistrez un raccourci comme ci-dessus. Il n’a pas de valeur par défaut. Voir [Fenêtres des plug-ins](editor.md).
+
 ## Régler le volume de Curve avec les touches de volume
 
 Certaines interfaces audio n’ont pas de réglage de volume que macOS peut utiliser : les touches de volume du clavier ne font donc rien. Curve peut utiliser ces touches pour régler son propre volume de sortie.

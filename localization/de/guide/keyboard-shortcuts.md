@@ -14,6 +14,10 @@ Klicke auf Reset to Default, um ⌥⇧C zu verwenden, oder auf Disable, um den K
 
 Der Plug-in Windows Shortcut blendet die Plug-in-Fenster des aktuellen Presets gemeinsam ein oder aus, auch wenn eine andere App im Vordergrund ist. Er ist deaktiviert, bis du ihn einrichtest: Klicke im Tab Keyboard auf Change... neben Plug-in Windows Shortcut und nimm dann wie oben einen Kurzbefehl auf. Er hat keinen Standardwert. Siehe [Plug-in-Fenster](editor.md).
 
+## Das Fensterlayout von überall wiederherstellen
+
+Der Window Layout Shortcut setzt die Plug-in-Fenster des aktuellen Presets wieder so, wie sein Fensterlayout sie hat, auch wenn eine andere App im Vordergrund ist. Er ist deaktiviert, bis du ihn einrichtest: Klicke im Tab Keyboard auf Change... neben Window Layout Shortcut und nimm dann wie oben einen Kurzbefehl auf. Er hat keinen Standardwert. Siehe [Plug-in-Fenster](editor.md).
+
 ## Curves Lautstärke mit den Lautstärketasten einstellen
 
 Manche Audio-Interfaces haben keine Lautstärkeregelung, die macOS nutzen kann, daher bewirken die Lautstärketasten der Tastatur nichts. Curve kann die Tasten stattdessen für seine eigene Ausgangslautstärke verwenden.

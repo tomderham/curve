@@ -14,6 +14,10 @@ Clique em Reset to Default para usar ⌥⇧C, ou em Disable para desativar o ata
 
 O Plug-in Windows Shortcut mostra ou oculta juntas as janelas de plug-in do preset atual, mesmo quando outro app está em primeiro plano. Ele fica desativado até você configurá-lo: clique em Change... ao lado de Plug-in Windows Shortcut na aba Keyboard e grave um atalho como acima. Ele não tem valor padrão. Consulte [Janelas de plug-ins](editor.md).
 
+## Restaurar o layout de janelas de qualquer lugar
+
+O Window Layout Shortcut deixa as janelas de plug-in do preset atual de novo como o layout de janelas as tem, mesmo quando outro app está em primeiro plano. Ele fica desativado até você configurá-lo: clique em Change... ao lado de Window Layout Shortcut na aba Keyboard e grave um atalho como acima. Ele não tem valor padrão. Consulte [Janelas de plug-ins](editor.md).
+
 ## Ajustar o volume do Curve com as teclas de volume
 
 Algumas interfaces de áudio não têm um controle de volume que o macOS possa usar, então as teclas de volume do teclado não fazem nada. Em vez disso, o Curve pode usar as teclas para ajustar o próprio volume de saída.

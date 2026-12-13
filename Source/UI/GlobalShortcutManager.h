@@ -45,7 +45,8 @@ public:
     // Global Hotkey Management (Carbon RegisterEventHotKey). Each shortcut is registered on its own
     enum class Shortcut : uint32_t {
         menu = 1,          // opens the menu bar panel (or menu)
-        pluginWindows = 2  // shows or hides the plug-in windows
+        pluginWindows = 2, // shows or hides the plug-in windows
+        windowLayout = 3   // puts the plug-in windows back as the preset's window layout has them
     };
 
     static bool registerGlobalShortcut(uint32_t carbonKeyCode, uint32_t carbonModifiers, std::function<void()> callback,

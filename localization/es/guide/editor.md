@@ -64,20 +64,37 @@ El tempo y el compás se guardan con el preset, y en las [escenas](presets.md) c
 
 Haz doble clic en el nodo o haz clic en su botón de ventana. El botón está azul mientras la ventana está abierta: vuelve a hacer clic para cerrarla.
 
-Para que la ventana se abra cada vez que se carga el preset, incluso con el editor cerrado, haz clic con el botón derecho en el nodo, selecciona Always Open Plug-in GUI with Preset y luego usa Save As Preset... La ventana se abre donde estaba al guardar, en la misma pantalla.
+Qué ventanas se abren al cargar el preset, incluso con el editor cerrado, y dónde, es el diseño de ventanas del preset. Consulta Diseños de ventanas, más abajo.
 
 ## Ventanas de plug-ins
 
 Las ventanas de plug-ins de un preset pasan al frente juntas cuando se carga o cambia de escena.
 
 - **Ocultarlas y mostrarlas juntas:** haz clic en Hide Plug-in Windows en el [panel de la barra de menús](menu-bar-panel.md), o usa el Plug-in Windows Shortcut ([Atajos de teclado](keyboard-shortcuts.md)) o un [control MIDI](midi-control.md).
-- **Organizarlas:** selecciona Arrange Plug-in Windows en el menú de Curve para ordenarlas en filas en su pantalla.
+- **Ordenarlas:** haz clic en el botón de diseño de ventanas, junto al candado en la barra superior del editor, y selecciona Arrange Plug-in Windows para ordenarlas en filas en su pantalla.
 - **Alinearlas:** suelta una ventana a pocos puntos de estar alineada y se ajusta a la línea: pegada a la ventana de al lado, de arriba o de abajo, alineada con sus bordes, o contra los bordes de la pantalla o justo debajo de la barra de menús. Si cambias el tamaño de una ventana, los bordes que arrastraste se ajustan de la misma forma, si el plug-in admite ese tamaño. Las ventanas se alinean por su contenido, no por su barra de título, así que una disposición queda a ras una vez bloqueada y con las barras de título ocultas. Puedes meter la barra de título de una ventana bajo la ventana de encima.
-- **Mantener una encima:** haz clic con el botón derecho en su nodo y selecciona Keep Plug-in Window on Top. Se mantiene por encima de las ventanas de otras apps.
-- **Recortar una:** para mostrar solo parte de un plug-in, por ejemplo para ocultar su navegador de presets en directo, haz clic con el botón derecho en su nodo y selecciona Crop Plug-in Window. Arrastra los bordes de la ventana hacia dentro para recortar el plug-in, que se queda donde está, o hacia fuera para mostrar más. Mientras recortas, el editor tiene un borde de color y el nodo aparece resaltado, como en MIDI Learn. Para terminar, pulsa Esc en el editor o selecciona Done Cropping Plug-in Window. El plug-in en sí no cambia. Para cambiar el recorte más adelante, selecciona Change Plug-in Window Crop. Para deshacerlo, selecciona Remove Plug-in Window Crop. El recorte se guarda con el preset, igual que la posición de la ventana. Un plug-in que se puede redimensionar sigue pudiendo hacerlo, con el mismo recorte. No puedes recortar ventanas mientras están bloqueadas.
+- **Mantener una encima:** haz clic con el botón derecho en su nodo y selecciona Keep Plug-in Window on Top. Se mantiene por encima de las ventanas de otras apps. Forma parte del diseño de ventanas.
+- **Recortar una:** para mostrar solo parte de un plug-in, por ejemplo para ocultar su navegador de presets en directo, haz clic con el botón derecho en su nodo y selecciona Crop Plug-in Window. Arrastra los bordes de la ventana hacia dentro para recortar el plug-in, que se queda donde está, o hacia fuera para mostrar más. Mientras recortas, el editor tiene un borde de color y el nodo aparece resaltado, como en MIDI Learn. Para terminar, pulsa Esc en el editor o selecciona Done Cropping Plug-in Window. El plug-in en sí no cambia. Para cambiar el recorte más adelante, selecciona Change Plug-in Window Crop. Para deshacerlo, selecciona Remove Plug-in Window Crop. El recorte forma parte del diseño de ventanas, igual que la posición de la ventana. Un plug-in que se puede redimensionar sigue pudiendo hacerlo, con el mismo recorte. No puedes recortar ventanas mientras están bloqueadas.
 - **Bloquearlas:** haz clic en el candado de la barra superior del editor, o selecciona Lock Plug-in Windows for This Preset en el menú del engranaje del panel. Las ventanas bloqueadas no se pueden mover ni redimensionar desde sus bordes, aunque un plug-in sí puede cambiar su propio tamaño, y por defecto sus barras de título se ocultan, así que solo se ven los plug-ins, como en un escenario. El bloqueo se guarda con el preset, y en las [escenas](presets.md) cada escena tiene el suyo. Vuelve a hacer clic en el candado para desbloquearlas. Las ventanas que hayas movido a otro Espacio se quedan allí al bloquearlas, y su fondo aparece cuando vas a ese Espacio.
 
 En la pestaña General de Preferences puedes elegir si las ventanas bloqueadas ocultan sus barras de título, si muestran un fondo detrás que cubre el escritorio y si las ventanas de plug-ins se muestran en todos los Espacios. Consulta [Referencia de ajustes](settings.md).
+
+## Diseños de ventanas
+
+El diseño de ventanas de un preset indica qué ventanas de plug-ins se abren al cargarlo y, para cada una, su posición, tamaño y pantalla, si se mantiene encima y su recorte. En las [escenas](presets.md), cada escena tiene el suyo.
+
+Abrir, cerrar, mover o recortar ventanas no cambia el preset. Para conservar las ventanas tal como están ahora:
+
+- **Guardar solo el diseño:** haz clic en el botón de diseño de ventanas, junto al candado en la barra superior del editor, y selecciona Save Window Layout to, seguido del nombre del preset. Esto guarda las ventanas directamente en el preset y nada más, así que los demás cambios siguen sin guardar. Un preset que aún no has guardado no tiene diseño, así que guárdalo primero. Curve te pide confirmación antes.
+- **Guardarlo con el preset:** la ventana Save Preset tiene la opción Save window layout. Está activada cuando guardas un preset o una escena nuevos, o guardas con otro nombre, y desactivada cuando guardas sobre el preset actual, que conserva entonces su diseño.
+
+Mientras las ventanas difieren del diseño del preset, el botón de diseño de ventanas muestra un punto azul.
+
+Para volver a dejar las ventanas como las tiene el diseño, selecciona Restore Window Layout en el botón de diseño de ventanas, en el menú de Curve o en el menú del engranaje del panel de la barra de menús, o usa el Window Layout Shortcut ([Atajos de teclado](keyboard-shortcuts.md)) o un [control MIDI](midi-control.md). Abre las ventanas del diseño, las devuelve a su sitio y cierra las demás. No cambia nada más, ni siquiera los cambios que no has guardado.
+
+Al cargar un preset se cierran las ventanas del preset anterior y se abre su diseño. Al cambiar de escena, las ventanas se mueven a donde las tiene la nueva escena.
+
+Los presets guardados con versiones anteriores de Curve abren las mismas ventanas que antes: las que estaban configuradas para abrirse con el preset.
 
 ## Menú del nodo
 
@@ -92,8 +109,7 @@ Haz clic con el botón derecho en un nodo para ver estas opciones:
 | Rename This Node | Cambia el nombre que se muestra en el nodo. |
 | Clear MIDI Mappings | Elimina las asignaciones MIDI del nodo. Solo aparece si tiene alguna. |
 | Vary by Scene | Da a cada [escena](presets.md) sus propios ajustes para el nodo. |
-| Always Open Plug-in GUI with Preset | Abre la ventana del plug-in cada vez que se carga el preset. En las [escenas](presets.md), cada escena tiene el suyo. |
-| Keep Plug-in Window on Top | Mantiene la ventana del plug-in por encima de las ventanas de otras apps. |
+| Keep Plug-in Window on Top | Mantiene la ventana del plug-in por encima de las ventanas de otras apps. Forma parte del diseño de ventanas. |
 | Crop Plug-in Window | Muestra solo parte de la ventana del plug-in. Arrastra sus bordes hacia dentro y luego selecciona Done Cropping Plug-in Window. Una vez recortada, este elemento es Change Plug-in Window Crop. Consulta más arriba. |
 | Remove Plug-in Window Crop | Quita el recorte. Solo aparece si la ventana está recortada. |
 | Show in Menu Bar Panel | Muestra el plug-in en el [panel de la barra de menús](menu-bar-panel.md). Activado por defecto. |

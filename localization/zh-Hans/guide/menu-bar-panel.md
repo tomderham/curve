@@ -8,7 +8,7 @@
 
 顶部显示输出接口及其采样率。将指针移到上面可查看缓冲区大小和插件延迟。如果 Curve 在没有播放任何内容时释放了接口，这里会显示 Released while idle。请参阅 [AirPods 和自动切换](audio-settings.md)。
 
-点按齿轮图标可打开 Settings 菜单：Audio Settings...、Plug-in Manager、Preferences...、Lock Plug-in Windows for This Preset、Curve Help、About Curve 和 Quit Curve。
+点按齿轮图标可打开 Settings 菜单：Audio Settings...、Plug-in Manager、Preferences...、Restore Window Layout、Lock Plug-in Windows for This Preset、Curve Help、About Curve 和 Quit Curve。
 
 ## 预设 (Presets)
 

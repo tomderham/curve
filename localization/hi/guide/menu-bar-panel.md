@@ -8,7 +8,7 @@
 
 हेडर आउटपुट इंटरफ़ेस और उसका सैंपल रेट दिखाता है। बफ़र साइज़ और प्लग-इन लेटेंसी देखने के लिए पॉइंटर उस पर ले जाएँ। यदि कुछ न बजने के दौरान Curve ने इंटरफ़ेस छोड़ दिया है, तो यह Released while idle दिखाता है। [AirPods और ऑटोमैटिक स्विचिंग](audio-settings.md) देखें।
 
-Settings मेनू के लिए गियर पर क्लिक करें: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve और Quit Curve।
+Settings मेनू के लिए गियर पर क्लिक करें: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve और Quit Curve।
 
 ## प्रीसेट (Presets)
 

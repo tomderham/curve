@@ -8,7 +8,7 @@ Para abrir o menu do Curve em vez do painel, como nas versões anteriores, selec
 
 O cabeçalho mostra a interface de saída e sua taxa de amostragem. Aponte para ele para ver o tamanho do buffer e a latência dos plug-ins. Se o Curve tiver liberado a interface enquanto nada está tocando, ele mostra Released while idle. Consulte [AirPods e troca automática](audio-settings.md).
 
-Clique na engrenagem para abrir o menu Settings: Audio Settings..., Plug-in Manager, Preferences..., Lock Plug-in Windows for This Preset, Curve Help, About Curve e Quit Curve.
+Clique na engrenagem para abrir o menu Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve e Quit Curve.
 
 ## Presets
 

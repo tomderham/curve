@@ -14,7 +14,6 @@ Use output interface selected in macOS
 Automatic, from Its Place in the List
 Parametric EQ (import from AutoEQ...)
 Lock Plug-in Windows for This Preset
-Always Open Plug-in GUI with Preset
 MIDI Mappings for Current Preset...
 Parametric EQ (import from file...)
 Show plug-in windows on all Spaces
@@ -48,10 +47,13 @@ While a Window Is Open
 Import EQ from file...
 Show in Menu Bar Panel
 After a 1-Bar Count-in
+Window Layout Shortcut
 Clear Preset Controls
 Discard and Start New
 Hide their title bars
 Scan for New Plug-ins
+Restore Window Layout
+Save Window Layout to
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -75,6 +77,7 @@ Search Apple Music
 Use Curve's Bypass
 Change Window Crop
 Remove Window Crop
+Save window layout
 Temperament's Key
 Learn from a Note
 Custom Strings...
@@ -119,6 +122,7 @@ Show in Finder
 Stereo Utility
 Tidy Up Layout
 Not normalized
+Restore Layout
 Curve Plugins
 Follow System
 Open at Login

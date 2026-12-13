@@ -220,6 +220,7 @@ static const char* toString (MidiMappingTarget::Kind k)
         case MidiMappingTarget::Kind::outputMono:       return "outputMono";
         case MidiMappingTarget::Kind::outputDim:        return "outputDim";
         case MidiMappingTarget::Kind::outputMute:       return "outputMute";
+        case MidiMappingTarget::Kind::windowLayout:     return "windowLayout";
     }
 
     return "parameter";
@@ -284,7 +285,8 @@ std::optional<MidiMapping> MidiMapping::fromXml (const XmlElement& e)
                                     MidiMappingTarget::Kind::mute, MidiMappingTarget::Kind::tempo,
                                     MidiMappingTarget::Kind::tapTempo, MidiMappingTarget::Kind::transport,
                                     MidiMappingTarget::Kind::pluginWindows, MidiMappingTarget::Kind::outputMono,
-                                    MidiMappingTarget::Kind::outputDim, MidiMappingTarget::Kind::outputMute });
+                                    MidiMappingTarget::Kind::outputDim, MidiMappingTarget::Kind::outputMute,
+                                    MidiMappingTarget::Kind::windowLayout });
 
     if (! type.has_value() || ! kind.has_value())
         return std::nullopt;

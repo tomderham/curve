@@ -64,20 +64,37 @@ Tempo und Taktart werden mit dem Preset gespeichert, und in [Szenen](presets.md)
 
 Doppelklicke auf den Node oder klicke auf seine Fenstertaste. Die Taste ist blau, solange das Fenster geöffnet ist: Klicke erneut darauf, um das Fenster zu schließen.
 
-Damit sich das Fenster bei jedem Laden des Presets öffnet, auch wenn der Editor geschlossen ist, klicke mit der rechten Maustaste auf den Node, wähle Always Open Plug-in GUI with Preset und verwende dann Save As Preset... Das Fenster öffnet sich an der Position, die es beim Speichern hatte, auf demselben Bildschirm.
+Welche Fenster sich beim Laden des Presets öffnen, auch wenn der Editor geschlossen ist, und wo, ist das Fensterlayout des Presets. Siehe Fensterlayouts weiter unten.
 
 ## Plug-in-Fenster
 
 Die Plug-in-Fenster eines Presets kommen gemeinsam nach vorn, wenn es geladen wird oder die Szene wechselt.
 
 - **Gemeinsam aus- und einblenden:** Klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Hide Plug-in Windows oder verwende den Plug-in Windows Shortcut ([Tastaturkurzbefehle](keyboard-shortcuts.md)) oder eine [MIDI-Steuerung](midi-control.md).
-- **Anordnen:** Wähle Arrange Plug-in Windows in Curves Menü, um sie auf ihrem Bildschirm ordentlich in Reihen anzuordnen.
+- **Anordnen:** Klicke auf die Fensterlayout-Taste neben dem Schloss in der oberen Leiste des Editors und wähle Arrange Plug-in Windows, um sie auf ihrem Bildschirm ordentlich in Reihen anzuordnen.
 - **Ausrichten:** Lässt du ein Fenster wenige Punkte von einer Ausrichtung entfernt los, rastet es ein: bündig am Fenster daneben, darüber oder darunter, auf einer Linie mit dessen Kanten oder an den Bildschirmrändern bzw. direkt unter der Menüleiste. Wenn du die Größe eines Fensters änderst, rasten die gezogenen Kanten genauso ein, sofern das Plug-in diese Größe haben kann. Fenster richten sich nach ihrem Inhalt aus, nicht nach ihren Titelleisten, sodass ein Layout bündig ist, sobald es gesperrt ist und die Titelleisten ausgeblendet sind. Du kannst die Titelleiste eines Fensters unter das Fenster darüber schieben.
-- **Eines im Vordergrund halten:** Klicke mit der rechten Maustaste auf seinen Node und wähle Keep Plug-in Window on Top. Es bleibt über den Fenstern anderer Apps.
-- **Eines zuschneiden:** Um nur einen Teil eines Plug-ins zu zeigen, etwa um auf der Bühne seinen Preset-Browser wegzulassen, klicke mit der rechten Maustaste auf seinen Node und wähle Crop Plug-in Window. Ziehe die Fensterkanten nach innen, um das Plug-in zuzuschneiden, das an seinem Platz bleibt, oder nach außen, um mehr davon zu zeigen. Während des Zuschneidens hat der Editor einen farbigen Rahmen und der Node ist umrandet, wie bei MIDI Learn. Zum Abschließen drücke Esc im Editor oder wähle Done Cropping Plug-in Window. Das Plug-in selbst ändert sich nicht. Um den Zuschnitt später zu ändern, wähle Change Plug-in Window Crop. Um ihn rückgängig zu machen, wähle Remove Plug-in Window Crop. Der Zuschnitt wird wie die Position des Fensters mit dem Preset gespeichert. Ein Plug-in, dessen Größe sich ändern lässt, bleibt in der Größe veränderbar, mit demselben zugeschnittenen Anteil. Gesperrte Fenster kannst du nicht zuschneiden.
+- **Eines im Vordergrund halten:** Klicke mit der rechten Maustaste auf seinen Node und wähle Keep Plug-in Window on Top. Es bleibt über den Fenstern anderer Apps. Das gehört zum Fensterlayout.
+- **Eines zuschneiden:** Um nur einen Teil eines Plug-ins zu zeigen, etwa um auf der Bühne seinen Preset-Browser wegzulassen, klicke mit der rechten Maustaste auf seinen Node und wähle Crop Plug-in Window. Ziehe die Fensterkanten nach innen, um das Plug-in zuzuschneiden, das an seinem Platz bleibt, oder nach außen, um mehr davon zu zeigen. Während des Zuschneidens hat der Editor einen farbigen Rahmen und der Node ist umrandet, wie bei MIDI Learn. Zum Abschließen drücke Esc im Editor oder wähle Done Cropping Plug-in Window. Das Plug-in selbst ändert sich nicht. Um den Zuschnitt später zu ändern, wähle Change Plug-in Window Crop. Um ihn rückgängig zu machen, wähle Remove Plug-in Window Crop. Der Zuschnitt gehört wie die Position des Fensters zum Fensterlayout. Ein Plug-in, dessen Größe sich ändern lässt, bleibt in der Größe veränderbar, mit demselben zugeschnittenen Anteil. Gesperrte Fenster kannst du nicht zuschneiden.
 - **Sperren:** Klicke auf das Schloss in der oberen Leiste des Editors oder wähle Lock Plug-in Windows for This Preset im Zahnradmenü des Panels. Gesperrte Fenster lassen sich nicht verschieben oder an ihren Kanten in der Größe ändern, ein Plug-in kann seine Größe aber weiterhin selbst ändern. Standardmäßig sind ihre Titelleisten ausgeblendet, sodass wie auf der Bühne nur die Plug-ins zu sehen sind. Die Sperre wird mit dem Preset gespeichert, und in [Szenen](presets.md) hat jede Szene ihre eigene. Klicke erneut auf das Schloss, um sie zu entsperren. Fenster, die du in einen anderen Space verschoben hast, bleiben beim Sperren dort, und ihr Hintergrund erscheint, wenn du zu diesem Space wechselst.
 
 Im Tab General der Preferences kannst du wählen, ob gesperrte Fenster ihre Titelleisten ausblenden, ob hinter ihnen ein Hintergrund den Schreibtisch verdeckt und ob Plug-in-Fenster in allen Spaces erscheinen. Siehe [Einstellungen im Überblick](settings.md).
+
+## Fensterlayouts
+
+Das Fensterlayout eines Presets legt fest, welche Plug-in-Fenster sich beim Laden öffnen, und für jedes seine Position, Größe und seinen Bildschirm, ob es im Vordergrund bleibt und seinen Zuschnitt. In [Szenen](presets.md) hat jede Szene ihr eigenes.
+
+Fenster zu öffnen, zu schließen, zu verschieben oder zuzuschneiden ändert das Preset nicht. So behältst du die Fenster, wie sie gerade sind:
+
+- **Nur das Layout speichern:** Klicke auf die Fensterlayout-Taste neben dem Schloss in der oberen Leiste des Editors und wähle Save Window Layout to, gefolgt vom Namen des Presets. Das speichert die Fenster direkt im Preset und sonst nichts, andere Änderungen bleiben also ungespeichert. Ein Preset, das du noch nicht gespeichert hast, hat kein Layout, speichere es also zuerst. Curve fragt dich vorher, ob du das willst.
+- **Mit dem Preset speichern:** Das Fenster Save Preset hat die Option Save window layout. Sie ist eingeschaltet, wenn du ein neues Preset oder eine neue Szene speicherst oder unter einem anderen Namen speicherst, und ausgeschaltet, wenn du über das aktuelle Preset speicherst, das dann sein Layout behält.
+
+Solange die Fenster vom Layout des Presets abweichen, zeigt die Fensterlayout-Taste einen blauen Punkt.
+
+Um die Fenster wieder so anzuordnen, wie das Layout sie hat, wähle Restore Window Layout über die Fensterlayout-Taste, in Curves Menü oder im Zahnradmenü des Menüleisten-Panels, oder verwende den Window Layout Shortcut ([Tastenkurzbefehle](keyboard-shortcuts.md)) oder ein [MIDI-Bedienelement](midi-control.md). Das öffnet die Fenster des Layouts, setzt sie zurück an ihren Platz und schließt alle anderen. Sonst ändert sich nichts, auch nicht an ungespeicherten Änderungen.
+
+Beim Laden eines Presets schließen sich die Fenster des vorherigen Presets und sein Layout öffnet sich. Beim Wechseln der Szene wandern die Fenster dorthin, wo die neue Szene sie hat.
+
+Presets, die mit früheren Versionen von Curve gespeichert wurden, öffnen dieselben Fenster wie zuvor: die, die mit dem Preset geöffnet werden sollten.
 
 ## Node-Menü
 
@@ -92,8 +109,7 @@ Klicke mit der rechten Maustaste auf einen Node, um diese Optionen zu sehen:
 | Rename This Node | Ändert den auf dem Node angezeigten Namen. |
 | Clear MIDI Mappings | Entfernt die MIDI-Zuweisungen des Nodes. Wird nur angezeigt, wenn es welche gibt. |
 | Vary by Scene | Gibt jeder [Szene](presets.md) eigene Einstellungen für den Node. |
-| Always Open Plug-in GUI with Preset | Öffnet das Fenster des Plug-ins bei jedem Laden des Presets. In [Szenen](presets.md) hat jede Szene ihre eigene Einstellung. |
-| Keep Plug-in Window on Top | Hält das Fenster des Plug-ins über den Fenstern anderer Apps. |
+| Keep Plug-in Window on Top | Hält das Fenster des Plug-ins über den Fenstern anderer Apps. Gehört zum Fensterlayout. |
 | Crop Plug-in Window | Zeigt nur einen Teil des Plug-in-Fensters. Ziehe seine Kanten nach innen und wähle dann Done Cropping Plug-in Window. Sobald es zugeschnitten ist, heißt der Eintrag Change Plug-in Window Crop. Siehe oben. |
 | Remove Plug-in Window Crop | Entfernt den Zuschnitt. Wird nur angezeigt, wenn das Fenster zugeschnitten ist. |
 | Show in Menu Bar Panel | Führt das Plug-in im [Menüleisten-Panel](menu-bar-panel.md) auf. Standardmäßig an. |

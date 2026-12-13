@@ -47,6 +47,7 @@ public:
     std::function<void (const String&)> onStatusMessage;    // an empty string clears it
     std::function<void()> onLearnStateChanged;
     std::function<void()> onTogglePluginWindows;            // from an app-wide control
+    std::function<void()> onRestoreWindowLayout;            // from an app-wide control
 
     //==============================================================================
     bool isLearning() const                                     { return learnMode; }

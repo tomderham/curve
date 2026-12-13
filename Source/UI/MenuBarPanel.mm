@@ -2081,8 +2081,17 @@ private:
 
         const auto panelState = source.getState();
 
-        // Quick to reach on stage, so a layout can't be knocked out of place. Arranging them is set-up,
-        // so it's in the editor's menu
+        // Quick to reach on stage: putting the windows back as the preset has them, and locking them
+        // so they can't be knocked out of place. Saving and arranging them is set-up, in the editor
+        if (panelState.hasWindowLayout)
+        {
+            auto* restore = makeAction ([this] (id) { source.restoreWindowLayout(); });
+            NSMenuItem* restoreItem = [[[NSMenuItem alloc] initWithTitle: @"Restore Window Layout" action: @selector (perform:) keyEquivalent: @""] autorelease];
+            [restoreItem setTarget: restore];
+            [restoreItem setRepresentedObject: restore];
+            [menu addItem: restoreItem];
+        }
+
         const bool locked = panelState.arePluginWindowPositionsLocked;
         auto* lock = makeAction ([this, locked] (id) { source.setPluginWindowPositionsLocked (! locked); });
         NSMenuItem* lockItem = [[[NSMenuItem alloc] initWithTitle: @"Lock Plug-in Windows for This Preset" action: @selector (perform:) keyEquivalent: @""] autorelease];

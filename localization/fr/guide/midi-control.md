@@ -82,6 +82,7 @@ Si le preset chargé assigne lui-même cette commande, c’est son assignation q
 Sous Plug-in Windows et Output dans le même onglet, vous pouvez assigner des boutons qui fonctionnent dans tous les presets :
 
 - **Show/Hide Windows :** affiche ou masque ensemble les fenêtres de plug-ins du preset. Voir [Fenêtres des plug-ins](editor.md).
+- **Restore Layout :** remet les fenêtres de plug-ins du preset comme le prévoit sa disposition des fenêtres.
 - **Mono**, **Dim** et **Mute Output :** les commutateurs de sortie du [panneau de la barre des menus](menu-bar-panel.md).
 
 Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouton de votre contrôleur. Chaque pression l’active ou le désactive. Cliquez sur Clear pour supprimer l’assignation.

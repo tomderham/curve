@@ -78,6 +78,35 @@ inline void removeWindowAttributes (juce::XmlElement& node)
             node.removeAttribute (node.getAttributeName (i));
 }
 
+// Marks a preset whose window layout says which windows open with it, in their uiopen_
+// attributes. Before, only the windows of nodes set to openWithPreset opened, and uiopen_ said
+// only which happened to be open when it was saved
+inline constexpr const char* windowLayoutAttribute = "windowLayout";
+
+/** Gives a preset from before window layouts the layout it opened with: the plug-in windows of
+    the nodes set to open with it, where they were saved. Nothing else changes. */
+inline void upgradeWindowLayout (juce::XmlElement& graph)
+{
+    if (graph.getBoolAttribute (windowLayoutAttribute))
+        return;
+
+    for (auto* node : graph.getChildWithTagNameIterator ("FILTER"))
+    {
+        const bool opens = node->getBoolAttribute ("openWithPreset");
+
+        for (int i = node->getNumAttributes(); --i >= 0;)
+            if (node->getAttributeName (i).startsWith ("uiopen_"))
+                node->removeAttribute (node->getAttributeName (i));
+
+        node->removeAttribute ("openWithPreset");
+
+        if (opens)
+            node->setAttribute ("uiopen_Normal", 1);
+    }
+
+    graph.setAttribute (windowLayoutAttribute, 1);
+}
+
 /** The Audio Input and Audio Output nodes, whose channel count is the audio interface's, not
     something set in the preset: it's whatever interface was in use when the scene was saved.
     It's in their LAYOUT, and in numInputs and numOutputs on their PLUGIN description.
@@ -127,6 +156,7 @@ inline std::unique_ptr<juce::XmlElement> getSharedPart (const juce::XmlElement& 
     shared->removeAttribute (windowsLockedAttribute);
     shared->removeAttribute (editorWidthAttribute);
     shared->removeAttribute (editorHeightAttribute);
+    shared->removeAttribute (windowLayoutAttribute);
 
     for (auto* node : shared->getChildWithTagNameIterator ("FILTER"))
     {
@@ -203,8 +233,12 @@ inline bool shareStructure (const juce::XmlElement& a, const juce::XmlElement& b
     it doesn't have yet are bypassed in it, so adding a node doesn't change how it sounds, except
     those that can't be bypassed (see isNeverBypassed()), which pass on nothing but what they're connected to.
 */
-inline std::unique_ptr<juce::XmlElement> createOtherScene (const juce::XmlElement& saved, const juce::XmlElement& other)
+inline std::unique_ptr<juce::XmlElement> createOtherScene (const juce::XmlElement& saved, const juce::XmlElement& otherAsSaved)
 {
+    // Its windows as the layout it opened with, as saved has its own
+    juce::XmlElement other (otherAsSaved);
+    upgradeWindowLayout (other);
+
     std::map<int, const juce::XmlElement*> otherNodes;
 
     for (auto* node : other.getChildWithTagNameIterator ("FILTER"))

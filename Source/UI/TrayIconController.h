@@ -322,6 +322,7 @@ public:
   ~TrayIconController() override {
     GlobalShortcutManager::unregisterGlobalShortcut();
     GlobalShortcutManager::unregisterGlobalShortcut(GlobalShortcutManager::Shortcut::pluginWindows);
+    GlobalShortcutManager::unregisterGlobalShortcut(GlobalShortcutManager::Shortcut::windowLayout);
     if (activeMenuKeyMonitor != nullptr) {
       GlobalShortcutManager::removeMenuKeyMonitor(activeMenuKeyMonitor);
       activeMenuKeyMonitor = nullptr;
@@ -417,24 +418,45 @@ public:
     return activePresetItemId;
   }
 
-  void initWindowsShortcut() {
+  // A shortcut for something done to the loaded preset's plug-in windows, kept in the settings
+  // under its prefix, e.g. "windowsShortcutEnabled"
+  void initActionShortcut(const juce::String &prefix, GlobalShortcutManager::Shortcut shortcut,
+                          std::function<void(PluginGraph &)> action) {
     auto *settings = getAppProperties().getUserSettings();
 
-    if (settings == nullptr || !settings->getBoolValue("windowsShortcutEnabled", false)) {
-      GlobalShortcutManager::unregisterGlobalShortcut(GlobalShortcutManager::Shortcut::pluginWindows);
+    if (settings == nullptr || !settings->getBoolValue(prefix + "Enabled", false)) {
+      GlobalShortcutManager::unregisterGlobalShortcut(shortcut);
       return;
     }
 
     juce::Component::SafePointer<MainHostWindow> safeWindow(&mainWindow);
     GlobalShortcutManager::registerGlobalShortcut(
-        static_cast<uint32_t>(settings->getIntValue("windowsShortcutKeyCode", 0)),
-        static_cast<uint32_t>(settings->getIntValue("windowsShortcutModifiers", 0)),
-        [safeWindow] {
+        static_cast<uint32_t>(settings->getIntValue(prefix + "KeyCode", 0)),
+        static_cast<uint32_t>(settings->getIntValue(prefix + "Modifiers", 0)),
+        [safeWindow, action] {
           if (auto *w = safeWindow.getComponent())
             if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-              w->graphHolder->graph->togglePluginWindows();
+              action(*w->graphHolder->graph);
         },
-        GlobalShortcutManager::Shortcut::pluginWindows);
+        shortcut);
+  }
+
+  void initWindowsShortcut() {
+    initActionShortcut("windowsShortcut", GlobalShortcutManager::Shortcut::pluginWindows,
+                       [](PluginGraph &g) { g.togglePluginWindows(); });
+
+    // Only a saved preset has a layout to put them back to
+    initActionShortcut("layoutShortcut", GlobalShortcutManager::Shortcut::windowLayout, [](PluginGraph &g) {
+      if (g.getFile().existsAsFile())
+        g.restoreWindowLayout();
+    });
+  }
+
+  static juce::String describeActionShortcut(const juce::String &prefix) {
+    if (auto *settings = getAppProperties().getUserSettings())
+      if (settings->getBoolValue(prefix + "Enabled", false))
+        return settings->getValue(prefix + "Text");
+    return "(Disabled)";
   }
 
   static juce::String getGlobalShortcutDisplayString() {
@@ -459,12 +481,12 @@ public:
         if (auto *self = safeSelf.getComponent())
           self->showWindowsShortcutDialog();
       };
-      callbacks.describeWindowsShortcut = [] {
-        if (auto *settings = getAppProperties().getUserSettings())
-          if (settings->getBoolValue("windowsShortcutEnabled", false))
-            return settings->getValue("windowsShortcutText");
-        return juce::String("(Disabled)");
+      callbacks.describeWindowsShortcut = [] { return describeActionShortcut("windowsShortcut"); };
+      callbacks.changeLayoutShortcut = [safeSelf] {
+        if (auto *self = safeSelf.getComponent())
+          self->showActionShortcutDialog("layoutShortcut", GlobalShortcutDialog::windowLayoutPurpose());
       };
+      callbacks.describeLayoutShortcut = [] { return describeActionShortcut("layoutShortcut"); };
       preferencesWindow = std::make_unique<PreferencesWindow>(mainWindow, gitHubUpdater, std::move(callbacks));
     }
 
@@ -504,33 +526,38 @@ public:
 
   // Showing and hiding the plug-in windows: off until set, as it has no default
   void showWindowsShortcutDialog() {
+    showActionShortcutDialog("windowsShortcut", GlobalShortcutDialog::pluginWindowsPurpose());
+  }
+
+  // A shortcut kept under a prefix (see initActionShortcut()): off until set, as it has no default
+  void showActionShortcutDialog(const juce::String &prefix, GlobalShortcutDialog::Purpose purpose) {
     bool enabled = false;
     uint32_t keyCode = 0, modifiers = 0;
     juce::String text;
 
     if (auto *settings = getAppProperties().getUserSettings()) {
-      enabled = settings->getBoolValue("windowsShortcutEnabled", false);
-      keyCode = static_cast<uint32_t>(settings->getIntValue("windowsShortcutKeyCode", 0));
-      modifiers = static_cast<uint32_t>(settings->getIntValue("windowsShortcutModifiers", 0));
-      text = settings->getValue("windowsShortcutText");
+      enabled = settings->getBoolValue(prefix + "Enabled", false);
+      keyCode = static_cast<uint32_t>(settings->getIntValue(prefix + "KeyCode", 0));
+      modifiers = static_cast<uint32_t>(settings->getIntValue(prefix + "Modifiers", 0));
+      text = settings->getValue(prefix + "Text");
     }
 
     juce::Component::SafePointer<TrayIconController> safeSelf(this);
     GlobalShortcutDialog::showDialog(enabled, keyCode, modifiers, text,
-      [safeSelf](bool newEnabled, uint32_t newKeyCode, uint32_t newMods, const juce::String &newText) {
+      [safeSelf, prefix](bool newEnabled, uint32_t newKeyCode, uint32_t newMods, const juce::String &newText) {
         if (auto *self = safeSelf.getComponent()) {
           if (auto *settings = getAppProperties().getUserSettings()) {
             // Enabled without recording one keeps nothing to register
-            settings->setValue("windowsShortcutEnabled", newEnabled && newText.isNotEmpty());
-            settings->setValue("windowsShortcutKeyCode", (int) newKeyCode);
-            settings->setValue("windowsShortcutModifiers", (int) newMods);
-            settings->setValue("windowsShortcutText", newText);
+            settings->setValue(prefix + "Enabled", newEnabled && newText.isNotEmpty());
+            settings->setValue(prefix + "KeyCode", (int) newKeyCode);
+            settings->setValue(prefix + "Modifiers", (int) newMods);
+            settings->setValue(prefix + "Text", newText);
             settings->saveIfNeeded();
           }
           self->initGlobalShortcut();
         }
       },
-      GlobalShortcutDialog::pluginWindowsPurpose());
+      std::move(purpose));
   }
 
   void initGlobalShortcut() {
@@ -643,18 +670,17 @@ public:
           w->showMidiMappingsWindow();
       });
     }
-    // The preset's plug-in windows, tidied into rows: set-up, so only in the editor's menu, as in
-    // the menu bar panel. Locking them is for the stage, so it's in the menu bar's menu; the editor
-    // has its own lock button
+    // The preset's plug-in windows put back as its window layout has them, e.g. after one's been
+    // moved on stage. Locking them is for the stage too, so it's in the menu bar's menu; the editor
+    // has its own lock button, and the window layout button beside it saves the layout
     {
       auto *graph = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->graph.get() : nullptr;
 
-      if (!includeVisibilityToggle)
-        menu.addItem("Arrange Plug-in Windows", graph != nullptr && graph->getNumPluginWindows() > 0, false, [safeWindow] {
-          if (auto *w = safeWindow.getComponent())
-            if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-              w->graphHolder->graph->arrangePluginWindows();
-        });
+      menu.addItem("Restore Window Layout", graph != nullptr && graph->getFile().existsAsFile(), false, [safeWindow] {
+        if (auto *w = safeWindow.getComponent())
+          if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
+            w->graphHolder->graph->restoreWindowLayout();
+      });
 
       // Saved with the scene, as its window layout is
       if (includeVisibilityToggle)

@@ -82,6 +82,7 @@ namespace MenuBarPanelState
         int numPluginWindows = 0;          // Open, shown or hidden
         bool arePluginWindowsHidden = false;
         bool arePluginWindowPositionsLocked = false;
+        bool hasWindowLayout = false; // A saved preset, whose window layout its windows can be put back to
 
         // The output switches (see OutputMonitor), and Bypass All (see PluginGraph::setBypassingAll())
         bool isBypassingAll = false, isMuted = false, isDimmed = false, isMono = false;
@@ -148,6 +149,7 @@ namespace MenuBarPanelState
         virtual void setInterfaceVolume (float) = 0;
         virtual void toggleGraphEditor() = 0;
         virtual void togglePluginWindows() = 0;
+        virtual void restoreWindowLayout() = 0;
         virtual void setOutputSwitch (OutputSwitch, bool) = 0;
 
         /** The output's peak levels since the last read, 0 to 1, while metering is on. */

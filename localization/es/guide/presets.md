@@ -42,7 +42,7 @@ Lo que cada escena guarda para sí:
 - Su tempo y su compás. Consulta [Tempo y transporte](editor.md).
 - Si cada nodo está omitido o silenciado. Un nodo omitido deja pasar su entrada sin cambios. Un nodo silenciado no deja pasar nada, así que corta la ruta en la que está. Consulta [Silenciar un nodo](editor.md).
 - Los ajustes de los nodos configurados con Vary by Scene. Haz clic con el botón derecho en un nodo y selecciona Vary by Scene; mostrará una pequeña insignia de tarjetas apiladas.
-- Qué ventanas de plug-ins se abren con ella (Always Open Plug-in GUI with Preset), dónde están y cómo está recortada cada una. Un nodo que añadas a una escena no se abre con las demás. Consulta [Ventanas de plug-ins](editor.md).
+- Su diseño de ventanas: qué ventanas de plug-ins se abren con ella, dónde están, si cada una se mantiene encima y cómo está recortada. Un nodo que añadas a una escena no se abre con las demás. Consulta [Ventanas de plug-ins](editor.md).
 - Si sus ventanas de plug-ins están bloqueadas.
 
 Todo lo demás se comparte: los demás nodos y sus ajustes, las conexiones, el enrutamiento de canales y las asignaciones MIDI. Si cambias un nodo compartido en cualquier escena y la guardas, todas las escenas reciben el cambio. Un nodo con Vary by Scene sigue compartiendo sus canales y conexiones.

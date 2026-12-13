@@ -66,20 +66,37 @@ The tempo and time signature are saved with the preset, and in [scenes](presets.
 
 Double-click the node, or click the window button on it. The button is blue while the window is open: click it again to close the window.
 
-To open the window every time the preset loads, even with the editor closed, right-click the node, select Always Open Plug-in GUI with Preset, then use Save As Preset... The window opens where it was when you saved, on the same display.
+Which windows open when the preset loads, even with the editor closed, and where, is the preset's window layout. See Window layouts, below.
 
 ## Plug-in windows
 
 A preset's plug-in windows come to the front together when it loads or switches scene.
 
 - **Hide and show them together:** click Hide Plug-in Windows in the [menu bar panel](menu-bar-panel.md), or use the Plug-in Windows Shortcut ([Keyboard shortcuts](keyboard-shortcuts.md)) or a [MIDI control](midi-control.md).
-- **Arrange them:** select Arrange Plug-in Windows from Curve's menu to tidy them into rows on their display.
+- **Arrange them:** click the window layout button, beside the lock in the editor's top bar, and select Arrange Plug-in Windows to tidy them into rows on their display.
 - **Line them up:** drop a window within a few points of lining up and it snaps into line: flush against the window beside, above or below it, in line with its edges, or against the display's edges or just below the menu bar. Resize a window and the edges you dragged snap into line the same way, if the plug-in can be that size. Windows line up by their contents, not their title bars, so a layout is flush once it's locked and the title bars are hidden. You can tuck a window's title bar under the window above it.
-- **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows.
-- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, or out to show more of it. While you crop, the editor has a colored border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. To change the crop later, select Change Plug-in Window Crop. To undo it, select Remove Plug-in Window Crop. The crop is saved with the preset, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
+- **Keep one on top:** right-click its node and select Keep Plug-in Window on Top. It stays above other apps' windows. This is part of the window layout.
+- **Crop one:** to show only part of a plug-in, for example to leave out its preset browser on stage, right-click its node and select Crop Plug-in Window. Drag the window's edges in to crop the plug-in, which stays where it is, or out to show more of it. While you crop, the editor has a colored border and the node is outlined, as in MIDI Learn. To finish, press Esc in the editor or select Done Cropping Plug-in Window. The plug-in itself doesn't change. To change the crop later, select Change Plug-in Window Crop. To undo it, select Remove Plug-in Window Crop. The crop is part of the window layout, as the window's place is. A plug-in that can be resized still can be, with the same amount cropped. You can't crop windows while they're locked.
 - **Lock them:** click the lock in the editor's top bar, or select Lock Plug-in Windows for This Preset from the panel's gear menu. Locked windows can't be moved or resized from their edges, though a plug-in can still resize itself, and by default their title bars are hidden, so only the plug-ins show, as on a stage. The lock is saved with the preset, and in [scenes](presets.md) each scene has its own. Click the lock again to unlock them. Windows you've moved to another Space stay there when you lock them, and their backdrop appears when you go to that Space.
 
 In the General tab of Preferences you can choose whether locked windows hide their title bars, show a backdrop behind them that covers the desktop, and whether plug-in windows show on all Spaces. See [Settings reference](settings.md).
+
+## Window layouts
+
+A preset's window layout is which plug-in windows open when it loads, and for each one its place, size and display, whether it's kept on top, and its crop. In [scenes](presets.md), each scene has its own.
+
+Opening, closing, moving or cropping windows doesn't change the preset. To keep the windows as they are now:
+
+- **Save only the layout:** click the window layout button, beside the lock in the editor's top bar, and select Save Window Layout to, followed by the preset's name. This saves the windows straight to the preset and nothing else, so any other changes stay unsaved. A preset you haven't saved yet has no layout, so save it first. Curve asks before it saves the layout.
+- **Save it with the preset:** the Save Preset window has a Save window layout option. It's on when you save a new preset or scene, or save under another name, and off when you save over the current preset, which then keeps the layout it has.
+
+While the windows differ from the preset's layout, the window layout button shows a blue dot.
+
+To put the windows back as the layout has them, select Restore Window Layout from the window layout button, Curve's menu or the menu bar panel's gear menu, or use the Window Layout Shortcut ([Keyboard shortcuts](keyboard-shortcuts.md)) or a [MIDI control](midi-control.md). It opens the layout's windows, moves them back, and closes any others. Nothing else changes, including changes you haven't saved.
+
+Loading a preset closes the previous preset's windows and opens its layout. Switching scenes moves the windows to where the new scene has them.
+
+Presets saved with earlier versions of Curve open the same windows as before: those that were set to open with the preset.
 
 ## Node menu
 
@@ -94,8 +111,7 @@ Right-click a node for these options:
 | Rename This Node | Changes the name shown on the node. |
 | Clear MIDI Mappings | Removes the node's MIDI mappings. Shown only if it has some. |
 | Vary by Scene | Gives each [scene](presets.md) its own settings for the node. |
-| Always Open Plug-in GUI with Preset | Opens the plug-in's window whenever the preset loads. In [scenes](presets.md), each scene has its own. |
-| Keep Plug-in Window on Top | Keeps the plug-in's window above other apps' windows. |
+| Keep Plug-in Window on Top | Keeps the plug-in's window above other apps' windows. Part of the window layout. |
 | Crop Plug-in Window | Shows only part of the plug-in's window. Drag its edges in, then select Done Cropping Plug-in Window. Once it's cropped, this is Change Plug-in Window Crop. See above. |
 | Remove Plug-in Window Crop | Removes the crop. Shown only if the window is cropped. |
 | Show in Menu Bar Panel | Lists the plug-in in the [menu bar panel](menu-bar-panel.md). On by default. |

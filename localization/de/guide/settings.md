@@ -61,6 +61,7 @@ Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ord
 | Show Volume Overlay | Zeigt Curves Lautstärke unter dem Ton-Symbol in der Menüleiste an, wenn die Lautstärketasten sie ändern. | Ein |
 | Global Menu Shortcut | Legt eine Tastenkombination fest, die das Menüleisten-Panel von überall öffnet. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Aus |
 | Plug-in Windows Shortcut | Legt eine Tastenkombination fest, die die Plug-in-Fenster des Presets von überall ein- oder ausblendet. | Aus |
+| Window Layout Shortcut | Legt eine Tastenkombination fest, die die Plug-in-Fenster des Presets von überall wieder so setzt, wie sein Fensterlayout sie hat. | Aus |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ord
 | Program Numbers... | Gibt Presets eigene Programmnummern. | Automatisch |
 | Next Preset Control, Previous Preset Control | Tasten an einem Controller, mit denen du durch die Presets schaltest. | |
 | Clear Preset Controls | Entfernt beide Tastenzuweisungen. | |
-| Show/Hide Windows, Mono, Dim, Mute Output | Tasten an einem Controller, die die Plug-in-Fenster ein- oder ausblenden oder Curves Ausgabeschalter umschalten. Siehe [App-weite Bedienelemente](midi-control.md). | |
+| Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Tasten an einem Controller, die die Plug-in-Fenster ein- oder ausblenden, sie wieder so setzen, wie das Fensterlayout sie hat, oder Curves Ausgabeschalter umschalten. Siehe [App-weite Bedienelemente](midi-control.md). | |
 
 Die MIDI-Zuweisungen des geladenen Presets findest du unter MIDI Mappings for Current Preset... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).

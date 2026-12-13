@@ -976,14 +976,6 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         return false;
     }
 
-    bool isOpenedWithPreset() const
-    {
-        if (auto node = graph.graph.getNodeForId (pluginID))
-            return node->properties[PluginGraph::openWithPresetProp];
-
-        return false;
-    }
-
     bool isShownInPanel() const
     {
         if (auto node = graph.graph.getNodeForId (pluginID))
@@ -1040,16 +1032,6 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         menu->addSeparator();
         if (auto* proc = getProcessor())
         {
-            if (proc->hasEditor())
-                menu->addItem ("Always Open Plug-in GUI with Preset", true, isOpenedWithPreset(), [this]
-                {
-                    if (auto* node = graph.graph.getNodeForId (pluginID))
-                    {
-                        node->properties.set (PluginGraph::openWithPresetProp, ! isOpenedWithPreset());
-                        graph.changed();
-                    }
-                });
-
             if (proc->hasEditor() && ! PluginGraph::isConfiguredByAudioSettings (*proc))
             {
                 menu->addItem ("Keep Plug-in Window on Top", true, graph.isWindowKeptOnTop (pluginID), [this]
@@ -1794,11 +1776,20 @@ public:
 /*  Beside the menu: locking the plug-in windows' positions, which is done often while laying them
     out, so it's to hand rather than only in the menu.
 */
-class GraphEditorPanel::WindowTools final : public Component
+class GraphEditorPanel::WindowTools final : public Component,
+                                            private Timer
 {
 public:
     explicit WindowTools (PluginGraph& g) : graph (g)
     {
+        // The preset's window layout, with a dot while the windows are other than it has them
+        layoutButton.isOn = [] { return false; };
+        layoutButton.drawGlyph = [this] (Graphics& gr, Rectangle<float> r, Colour c) { drawLayout (gr, r, c, showsChanged); };
+        layoutButton.setTooltip ("Window layout: restore or save which plug-in windows are open, and where");
+        layoutButton.onClick = [this] { showLayoutMenu(); };
+        addAndMakeVisible (layoutButton);
+        startTimer (500);
+
         lockButton.isOn = [] { return PluginWindow::arePositionsLocked(); };
         lockButton.drawGlyph = [] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, PluginWindow::arePositionsLocked()); };
 
@@ -1812,18 +1803,131 @@ public:
         addAndMakeVisible (lockButton);
     }
 
+    static constexpr int preferredWidth = 24 + 4 + 24;
+
     void resized() override
     {
-        lockButton.setBounds (getLocalBounds().removeFromLeft (24));
+        auto r = getLocalBounds();
+        lockButton.setBounds (r.removeFromLeft (24));
+        r.removeFromLeft (4);
+        layoutButton.setBounds (r.removeFromLeft (24));
     }
 
     // The lock can change from the menus, and with the scene
     void update()
     {
         lockButton.repaint();
+        timerCallback();
     }
 
 private:
+    // Windows move without telling the graph, so it's looked at now and then
+    void timerCallback() override
+    {
+        const bool changed = graph.getFile().existsAsFile() && graph.windowsDifferFromLayout();
+
+        if (changed != showsChanged)
+        {
+            showsChanged = changed;
+            layoutButton.setTooltip (changed ? "Window layout: the windows differ from the preset's layout"
+                                             : "Window layout: restore or save which plug-in windows are open, and where");
+            layoutButton.repaint();
+        }
+    }
+
+    void showLayoutMenu()
+    {
+        const auto file = graph.getFile();
+        const bool isSaved = file.existsAsFile();
+        const auto name = file.getFileNameWithoutExtension();
+
+        PopupMenu m;
+        m.addItem ("Restore Window Layout", isSaved, false, [this] { graph.restoreWindowLayout(); });
+        m.addItem (isSaved ? "Save Window Layout to " + String::fromUTF8 ("\xe2\x80\x9c") + name + String::fromUTF8 ("\xe2\x80\x9d")
+                           : String ("Save Window Layout (save the preset first)"),
+                   isSaved, false, [this] { confirmSaveLayout(); });
+        m.addSeparator();
+        m.addItem ("Arrange Plug-in Windows", graph.getNumPluginWindows() > 0, false, [this] { graph.arrangePluginWindows(); });
+
+        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&layoutButton));
+    }
+
+    // It writes to the preset's file at once, so it asks first, saying what it saves and what it doesn't
+    void confirmSaveLayout()
+    {
+        const auto quote = [] (const String& name) { return String::fromUTF8 ("\xe2\x80\x9c") + name + String::fromUTF8 ("\xe2\x80\x9d"); };
+        const auto name = graph.getFile().getFileNameWithoutExtension();
+        const auto isScene = graph.getSceneGroup().isNotEmpty();
+
+        auto message = "Save the plug-in windows as they are now as the window layout of " + String (isScene ? "the scene " : "")
+                     + quote (name) + "? This replaces its saved layout: which windows open with it, where, and how each is cropped "
+                       "and kept on top.";
+
+        if (isScene)
+            message << " The other scenes keep their own layouts.";
+
+        message << (graph.hasChangedSinceSaved() ? "\n\nOnly the windows are saved. Your other changes to the preset stay unsaved."
+                                                 : "\n\nOnly the windows are saved.");
+
+        auto options = MessageBoxOptions::makeOptionsOkCancel (MessageBoxIconType::QuestionIcon, "Save Window Layout?",
+                                                               message, "Save Window Layout", "Cancel", this);
+
+        scopedAlert = AlertWindow::showScopedAsync (options, [safeThis = SafePointer<WindowTools> (this)] (int result)
+        {
+            if (result == 1 && safeThis != nullptr)
+                safeThis->saveLayout();
+        });
+    }
+
+    void saveLayout()
+    {
+        const auto name = graph.getFile().getFileNameWithoutExtension();
+        const auto isScene = graph.getSceneGroup().isNotEmpty();
+        const auto result = graph.saveWindowLayout();
+
+        if (result.failed())
+        {
+            NativeMessageBox::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Couldn't Save Window Layout", result.getErrorMessage());
+            return;
+        }
+
+        // Only the windows: anything else changed is still to be saved
+        auto message = String ("Window layout saved to ") + (isScene ? "the scene " : "")
+                     + String::fromUTF8 ("\xe2\x80\x9c") + name + String::fromUTF8 ("\xe2\x80\x9d") + ".";
+
+        if (graph.hasChangedSinceSaved())
+            message << " Other changes aren" << String::fromUTF8 ("\xe2\x80\x99") << "t saved.";
+
+        if (auto* doc = findParentComponentOfClass<GraphDocumentComponent>())
+            doc->showStatusMessage (message, 6000);
+
+        timerCallback();
+    }
+
+    // Two windows, one in front of the other, and a dot at the top right if changed
+    static void drawLayout (Graphics& g, Rectangle<float> r, Colour c, bool changed)
+    {
+        g.setColour (c);
+        const auto back = Rectangle<float> (r.getX(), r.getY() + 1.0f, 9.0f, 7.0f);
+        const auto front = Rectangle<float> (r.getX() + 4.0f, r.getY() + 5.5f, 10.0f, 8.0f);
+
+        // The back one hidden behind the front one, whatever's behind the button
+        {
+            Graphics::ScopedSaveState state (g);
+            g.excludeClipRegion (front.expanded (1.0f).getSmallestIntegerContainer());
+            g.drawRoundedRectangle (back.reduced (0.6f), 1.2f, 1.2f);
+        }
+
+        g.drawRoundedRectangle (front.reduced (0.6f), 1.2f, 1.2f);
+        g.fillRect (front.getX() + 0.6f, front.getY() + 0.6f, front.getWidth() - 1.2f, 2.0f);
+
+        if (changed)
+        {
+            g.setColour (Curve::Colours::accent);
+            g.fillEllipse (Rectangle<float> (5.0f, 5.0f).withCentre ({ r.getRight() + 1.0f, r.getY() }));
+        }
+    }
+
     struct GlyphButton final : public Button
     {
         std::function<void (Graphics&, Rectangle<float>, Colour)> drawGlyph;
@@ -1870,7 +1974,9 @@ private:
 
     PluginGraph& graph;
 
-    GlyphButton lockButton;
+    GlyphButton lockButton, layoutButton;
+    bool showsChanged = false;
+    ScopedMessageBox scopedAlert;
 };
 
 //==============================================================================
@@ -2096,14 +2202,14 @@ void GraphEditorPanel::resized()
         burgerButton->setBounds (10, 8, 24, 24);
 
     if (windowTools != nullptr)
-        windowTools->setBounds (42, 8, 24, 24);
+        windowTools->setBounds (42, 8, WindowTools::preferredWidth, 24);
 
     // The tempo and transport, then the output, as the Transport tool's window has them: the
     // output at the right, in whatever room there is beside the menu, lock and transport
     constexpr int transportWidth = 170 + CurveControls::TransportStrip::signatureWidth + 6, gap = 16;
     const auto outputRight = getWidth() - 10;
     const auto outputWidth = jmin (3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth,
-                                   outputRight - transportWidth - gap - 80);
+                                   outputRight - transportWidth - gap - 108);
 
     if (outputStrip != nullptr)
         outputStrip->setBounds (outputRight - outputWidth, 8, jmax (0, outputWidth), 24);
@@ -2835,6 +2941,7 @@ void GraphDocumentComponent::init()
     midiEngine->setGraph (graph.get());
     midiEngine->onStatusMessage = [this] (const String& message) { showStatusMessage (message); };
     midiEngine->onTogglePluginWindows = [this] { if (graph != nullptr) graph->togglePluginWindows(); };
+    midiEngine->onRestoreWindowLayout = [this] { if (graph != nullptr && graph->getFile().existsAsFile()) graph->restoreWindowLayout(); };
     midiEngine->onLearnStateChanged = [this]
     {
         if (graph != nullptr)
@@ -2981,13 +3088,21 @@ void GraphDocumentComponent::updateCropStatus()
     if (node == croppingNode)
         return;
 
+    const bool finished = croppingNode != AudioProcessorGraph::NodeID() && node == AudioProcessorGraph::NodeID();
     croppingNode = node;
 
+    // A crop is part of the window layout, which saving the preset doesn't save
     if (midiEngine == nullptr || ! midiEngine->isLearning())
-        showStatusMessage (node != AudioProcessorGraph::NodeID() ? "Cropping " + graph->getNodeDisplayName (node)
-                                                + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in, or out to show more  "
-                                                + String::fromUTF8 ("\xe2\x80\xa2") + "  Esc to finish"
-                                            : String());
+    {
+        if (node != AudioProcessorGraph::NodeID())
+            showStatusMessage ("Cropping " + graph->getNodeDisplayName (node)
+                                 + String::fromUTF8 ("\xe2\x80\x99") + "s window: drag its edges in to crop the plug-in, or out to show more  "
+                                 + String::fromUTF8 ("\xe2\x80\xa2") + "  Esc to finish");
+        else if (finished && graph != nullptr && graph->getFile().existsAsFile() && graph->windowsDifferFromLayout())
+            showStatusMessage ("To keep the crop, select Save Window Layout from the window layout button beside the lock", 8000);
+        else
+            showStatusMessage ({});
+    }
 
     if (graphPanel != nullptr)
         graphPanel->cropStateChanged();
@@ -3013,6 +3128,7 @@ void GraphDocumentComponent::releaseGraph()
     midiEngine->setGraph (nullptr);
     midiEngine->onStatusMessage = nullptr;
     midiEngine->onTogglePluginWindows = nullptr;
+    midiEngine->onRestoreWindowLayout = nullptr;
     midiEngine->onLearnStateChanged = nullptr;
 
     if (graphPanel != nullptr)

@@ -42,7 +42,7 @@ O que cada cena guarda para si:
 - Seu tempo e sua fórmula de compasso. Consulte [Tempo e transporte](editor.md).
 - Se cada nó está em bypass ou silenciado. Um nó em bypass passa sua entrada direto adiante. Um nó silenciado não passa nada, então corta o caminho em que está. Consulte [Silenciar um nó](editor.md).
 - Os ajustes dos nós definidos como Vary by Scene. Clique com o botão direito em um nó e selecione Vary by Scene, e ele mostra um pequeno selo de cartões empilhados.
-- Quais janelas de plug-in abrem com ela (Always Open Plug-in GUI with Preset), onde ficam e como cada uma está recortada. Um nó que você adiciona a uma cena não abre com os outros. Consulte [Janelas de plug-ins](editor.md).
+- Seu layout de janelas: quais janelas de plug-in abrem com ela, onde ficam, se cada uma fica acima das outras e como cada uma está recortada. Um nó que você adiciona a uma cena não abre com os outros. Consulte [Janelas de plug-ins](editor.md).
 - Se as janelas de plug-in dela estão bloqueadas.
 
 Todo o resto é compartilhado: os outros nós e seus ajustes, conexões, roteamento de canais e mapeamentos MIDI. Altere um nó compartilhado em qualquer cena, salve, e todas as cenas recebem a alteração. Um nó definido como Vary by Scene continua compartilhando seus canais e conexões.

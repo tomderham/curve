@@ -14,6 +14,10 @@ Click Reset to Default to use ⌥⇧C, or Disable to turn the shortcut off.
 
 The Plug-in Windows Shortcut shows or hides the current preset's plug-in windows together, even when another app is in front. It's off until you set it up: click Change... next to Plug-in Windows Shortcut in the Keyboard tab, then record a shortcut as above. It has no default. See [Plug-in windows](editor.md).
 
+## Restore the window layout from anywhere
+
+The Window Layout Shortcut puts the current preset's plug-in windows back as its window layout has them, even when another app is in front. It's off until you set it up: click Change... next to Window Layout Shortcut in the Keyboard tab, then record a shortcut as above. It has no default. See [Plug-in windows](editor.md).
+
 ## Set Curve's volume with the volume keys
 
 Some audio interfaces have no volume control that macOS can use, so the keyboard's volume keys do nothing. Curve can use the keys to set its own output volume instead.

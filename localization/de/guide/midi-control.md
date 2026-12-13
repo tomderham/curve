@@ -82,6 +82,7 @@ Wenn das geladene Preset dasselbe Bedienelement selbst zuweist, wird stattdessen
 Unter Plug-in Windows und Output im selben Tab kannst du Tasten zuweisen, die in jedem Preset funktionieren:
 
 - **Show/Hide Windows:** blendet die Plug-in-Fenster des Presets gemeinsam ein oder aus. Siehe [Plug-in-Fenster](editor.md).
+- **Restore Layout:** setzt die Plug-in-Fenster des Presets wieder so, wie sein Fensterlayout sie hat.
 - **Mono**, **Dim** und **Mute Output:** die Ausgabeschalter im [Menüleisten-Panel](menu-bar-panel.md).
 
 Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem Controller. Jeder Druck schaltet es ein oder aus. Klicke auf Clear, um die Zuweisung zu entfernen.

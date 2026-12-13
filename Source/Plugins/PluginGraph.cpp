@@ -407,6 +407,7 @@ void PluginGraph::clear()
     midiMappings.clear();
     sceneGroup.clear();
     loadedXml.reset();
+    savedLayout.clear();
     statesAsSaved.clear();
     ringOutEnds.clear();
     stopTimer();
@@ -543,10 +544,11 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                 }
             };
 
+            // Part of the window layout, which isn't a change to the preset
             window->onCropEditingFinished = [weakSelf = WeakReference<PluginGraph> (this)]
             {
                 if (auto* self = weakSelf.get())
-                    self->changed();
+                    self->sendChangeMessage();
             };
 
             window->onBoundsChanged = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -587,18 +589,31 @@ bool PluginGraph::closeAnyOpenPluginWindows()
     return ! wasEmpty;
 }
 
+// Whether a window layout has a node's window of a type open
+static bool isOpenInLayout (const std::map<uint32, NamedValueSet>& layout, uint32 uid, PluginWindow::Type type)
+{
+    const auto found = layout.find (uid);
+    return found != layout.end() && (bool) found->second[Identifier (PluginWindow::getOpenProp (type))];
+}
+
 void PluginGraph::openPresetPluginWindows()
 {
-    // New windows open on the Space being shown. If those already open, which a scene switch
-    // keeps, are all on another, they come to this one first, so the set isn't split between two
-    const auto opensNew = [this]
+    const auto forEachLaidOut = [this] (auto&& fn)
     {
         for (auto* node : graph.getNodes())
-            if (node->properties[openWithPresetProp] && ! hasWindowFor (*node, PluginWindow::Type::normal))
-                return true;
+            for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+                if (const auto type = (PluginWindow::Type) i;
+                    PluginWindow::isLaidOut (type) && isOpenInLayout (savedLayout, node->nodeID.uid, type))
+                    fn (node, type);
+    };
 
-        return false;
-    }();
+    // New windows open on the Space being shown. If those already open, which a scene switch
+    // keeps, are all on another, they come to this one first, so the set isn't split between two
+    bool opensNew = false;
+    forEachLaidOut ([&] (AudioProcessorGraph::Node* node, PluginWindow::Type type)
+    {
+        opensNew = opensNew || ! hasWindowFor (*node, type);
+    });
 
     if (opensNew && ! activePluginWindows.isEmpty())
     {
@@ -610,13 +625,226 @@ void PluginGraph::openPresetPluginWindows()
                 WindowArrangement::moveToActiveSpace (*w);
     }
 
-    for (auto* node : graph.getNodes())
-        if (node->properties[openWithPresetProp])
-            getOrCreateWindowFor (node, PluginWindow::Type::normal);
+    forEachLaidOut ([this] (AudioProcessorGraph::Node* node, PluginWindow::Type type)
+    {
+        getOrCreateWindowFor (node, type);
+    });
 
     // Those already open too: a scene switch keeps them, wherever they've got to behind other apps,
     // or hidden
     showPluginWindows();
+}
+
+//==============================================================================
+// Window layouts
+
+// The node properties a window layout has: those of each window type that's laid out
+static const StringArray& getLayoutProps()
+{
+    static const StringArray props = []
+    {
+        StringArray p;
+
+        for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+            if (const auto type = (PluginWindow::Type) i; PluginWindow::isLaidOut (type))
+                p.addArray (PluginWindow::getArrangementProps (type));
+
+        return p;
+    }();
+
+    return props;
+}
+
+static bool isOpenProp (const String& name)    { return name.startsWith ("uiopen_"); }
+
+NamedValueSet PluginGraph::readLayout (const XmlElement& node)
+{
+    NamedValueSet layout;
+
+    // Not a window that isn't open, which is as if it had nothing
+    for (const auto& prop : getLayoutProps())
+        if (node.hasAttribute (prop) && ! (isOpenProp (prop) && ! node.getBoolAttribute (prop)))
+            layout.set (prop, node.getStringAttribute (prop));
+
+    return layout;
+}
+
+NamedValueSet PluginGraph::readLayout (const NamedValueSet& properties)
+{
+    NamedValueSet layout;
+
+    // As text, as read from a file, so the two compare
+    for (const auto& prop : getLayoutProps())
+        if (const auto* value = properties.getVarPointer (prop); value != nullptr && ! (isOpenProp (prop) && ! (bool) *value))
+            layout.set (prop, value->toString());
+
+    return layout;
+}
+
+void PluginGraph::writeLayout (const NamedValueSet& layout, XmlElement& node)
+{
+    for (const auto& prop : getLayoutProps())
+        node.removeAttribute (prop);
+
+    for (const auto& value : layout)
+        node.setAttribute (value.name.toString(), value.value.toString());
+}
+
+PluginGraph::WindowLayout PluginGraph::readLayouts (const XmlElement& graphXml)
+{
+    WindowLayout layouts;
+
+    for (auto* e : graphXml.getChildWithTagNameIterator ("FILTER"))
+        if (auto layout = readLayout (*e); ! layout.isEmpty())
+            layouts[(uint32) e->getIntAttribute ("uid")] = std::move (layout);
+
+    return layouts;
+}
+
+PluginGraph::WindowLayout PluginGraph::getCurrentLayout() const
+{
+    WindowLayout layouts;
+
+    for (auto* node : graph.getNodes())
+        if (auto layout = readLayout (node->properties); ! layout.isEmpty())
+            layouts[node->nodeID.uid] = std::move (layout);
+
+    return layouts;
+}
+
+void PluginGraph::placeOpenWindowsAsLaidOut()
+{
+    for (int i = activePluginWindows.size(); --i >= 0;)
+    {
+        auto* w = activePluginWindows.getUnchecked (i);
+
+        if (! PluginWindow::isLaidOut (w->type))
+            continue;
+
+        // Opened again by openPresetPluginWindows(), with the crop and size the layout has
+        if (! w->moveToSavedPlace())
+        {
+            activePluginWindows.remove (i);
+            continue;
+        }
+
+        if (w->isKeptOnTop())
+            WindowArrangement::detachFromBackdrop (*w);
+
+        w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
+    }
+}
+
+void PluginGraph::restoreWindowLayout()
+{
+    // The layout has its own crops
+    for (auto* w : activePluginWindows)
+        w->setEditingCrop (false);
+
+    // Those it doesn't have open first, as a closing window records that it's closed in its node
+    for (int i = activePluginWindows.size(); --i >= 0;)
+    {
+        auto* w = activePluginWindows.getUnchecked (i);
+
+        if (PluginWindow::isLaidOut (w->type) && ! isOpenInLayout (savedLayout, w->node->nodeID.uid, w->type))
+            activePluginWindows.remove (i);
+    }
+
+    // Each node's windows as the layout has them, or as if never opened if it has none
+    for (auto* node : graph.getNodes())
+    {
+        XmlElement laidOut ("FILTER");
+
+        if (const auto saved = savedLayout.find (node->nodeID.uid); saved != savedLayout.end())
+            writeLayout (saved->second, laidOut);
+
+        for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+            if (const auto type = (PluginWindow::Type) i; PluginWindow::isLaidOut (type))
+                PluginWindow::restoreArrangement (laidOut, node->properties, type, true);
+    }
+
+    placeOpenWindowsAsLaidOut();
+    openPresetPluginWindows();
+
+    sendChangeMessage();
+    updateBackdropSoon();
+}
+
+Result PluginGraph::saveWindowLayout()
+{
+    const auto file = getFile();
+
+    if (! file.existsAsFile())
+        return Result::fail ("Save the preset first.");
+
+    auto xml = parseXMLIfTagMatches (file, "FILTERGRAPH");
+
+    if (xml == nullptr)
+        return Result::fail ("Couldn't read the preset's file.");
+
+    const auto current = getCurrentLayout();
+
+    // Only the windows: everything else in the file stays as it is. Nodes whose plug-in didn't
+    // load, or is still loading, keep the layout the file has, as they have no windows
+    const auto writeCurrent = [this, &current] (XmlElement& graphXml)
+    {
+        Curve::Scenes::upgradeWindowLayout (graphXml);
+
+        for (auto* e : graphXml.getChildWithTagNameIterator ("FILTER"))
+        {
+            const auto uid = (uint32) e->getIntAttribute ("uid");
+
+            if (graph.getNodeForId (NodeID (uid)) == nullptr)
+                continue;
+
+            const auto found = current.find (uid);
+            writeLayout (found != current.end() ? found->second : NamedValueSet(), *e);
+        }
+    };
+
+    writeCurrent (*xml);
+
+    if (! xml->writeTo (file, {}))
+        return Result::fail ("Couldn't write to the preset's file.");
+
+    // As if saved with it, for comparing with on the next save
+    if (loadedXml != nullptr)
+        writeCurrent (*loadedXml);
+
+    // Nodes added since it was saved too, so saving the preset saves them with their windows
+    for (auto* node : graph.getNodes())
+    {
+        if (const auto found = current.find (node->nodeID.uid); found != current.end())
+            savedLayout[node->nodeID.uid] = found->second;
+        else
+            savedLayout.erase (node->nodeID.uid);
+    }
+
+    sendChangeMessage();
+    return Result::ok();
+}
+
+bool PluginGraph::windowsDifferFromLayout() const
+{
+    // Not which is in front, which changes with every click on one
+    const auto withoutStacking = [] (NamedValueSet layout)
+    {
+        for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+            layout.remove (PluginWindow::getStackProp ((PluginWindow::Type) i));
+
+        return layout;
+    };
+
+    for (auto* node : graph.getNodes())
+    {
+        const auto saved = savedLayout.find (node->nodeID.uid);
+
+        if (withoutStacking (readLayout (node->properties))
+              != withoutStacking (saved != savedLayout.end() ? saved->second : NamedValueSet()))
+            return true;
+    }
+
+    return false;
 }
 
 void PluginGraph::setBypassingAll (bool shouldBypass)
@@ -916,7 +1144,8 @@ void PluginGraph::setWindowKeptOnTop (NodeID nodeID, bool shouldKeepOnTop)
             }
         }
 
-        changed();
+        // Part of the window layout, which isn't a change to the preset
+        sendChangeMessage();
         updateBackdropSoon();
     }
 }
@@ -1001,8 +1230,8 @@ void PluginGraph::removeWindowCrop (NodeID nodeID)
         PluginWindow::removeCrop (node->properties, PluginWindow::Type::normal);
     }
 
-    // A change to the preset, as the window's place is
-    changed();
+    // Part of the window layout, which isn't a change to the preset
+    sendChangeMessage();
     updateBackdropSoon();
 }
 
@@ -1189,6 +1418,7 @@ String PluginGraph::describeMidiMappingTarget (const MidiMappingTarget& target) 
         case MidiMappingTarget::Kind::outputMono:       return "Mono";
         case MidiMappingTarget::Kind::outputDim:        return "Dim";
         case MidiMappingTarget::Kind::outputMute:       return "Mute Output";
+        case MidiMappingTarget::Kind::windowLayout:     return "Restore Window Layout";
         case MidiMappingTarget::Kind::parameter:        break;
     }
 
@@ -1557,9 +1787,6 @@ static XmlElement* createNodeXml (AudioProcessorGraph::Node* const node, bool in
         if (node->properties[PluginGraph::mutedProp])
             e->setAttribute (PluginGraph::mutedProp, true);
 
-        if (node->properties[PluginGraph::openWithPresetProp])
-            e->setAttribute (PluginGraph::openWithPresetProp, true);
-
         if (node->properties[PluginGraph::freePositionProp])
             e->setAttribute (PluginGraph::freePositionProp, true);
 
@@ -1882,9 +2109,6 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
         node->properties.set ("y", jlimit (0.0, 1.0, posY));
         node->properties.set ("useARA", xml.getBoolAttribute ("useARA"));
 
-        if (xml.getBoolAttribute (openWithPresetProp))
-            node->properties.set (openWithPresetProp, true);
-
         if (xml.getBoolAttribute (freePositionProp))
             node->properties.set (freePositionProp, true);
 
@@ -1949,9 +2173,10 @@ void PluginGraph::showRestoreFailures()
     pluginsFailedToRestore.clear();
 }
 
-std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates) const
+std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates, bool withCurrentWindows) const
 {
     auto xml = std::make_unique<XmlElement> ("FILTERGRAPH");
+    xml->setAttribute (Curve::Scenes::windowLayoutAttribute, 1);
     xml->setAttribute (Curve::Scenes::tempoAttribute, graph.transport.getTempo());
 
     // Only another than 4/4, so presets that don't have one are as they were
@@ -1970,6 +2195,17 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates) const
     for (auto* node : graph.getNodes())
     {
         auto* e = createNodeXml (node, includeStates);
+
+        // The preset's window layout, not where the windows are now, unless that's being saved
+        if (withCurrentWindows)
+        {
+            writeLayout (readLayout (node->properties), *e);
+        }
+        else
+        {
+            const auto saved = savedLayout.find (node->nodeID.uid);
+            writeLayout (saved != savedLayout.end() ? saved->second : NamedValueSet(), *e);
+        }
 
         // Bypassed only to compare, so saved as it was
         if (bypassedForComparison.count (node->nodeID.uid) > 0)
@@ -2011,9 +2247,14 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates) const
     return xml;
 }
 
-void PluginGraph::restoreFromXml (const XmlElement& xml, bool restorePluginWindows)
+void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePluginWindows)
 {
     clear();
+
+    // A preset from before window layouts: the layout it opened with
+    XmlElement xml (xmlAsSaved);
+    Curve::Scenes::upgradeWindowLayout (xml);
+    savedLayout = readLayouts (xml);
 
     sceneGroup = xml.getStringAttribute (Curve::Scenes::groupAttribute);
     loadedXml = std::make_unique<XmlElement> (xml);
@@ -2145,6 +2386,10 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
 
     if (saved != nullptr)
     {
+        // Its window layout as the file has it, which Restore Window Layout goes back to
+        Curve::Scenes::upgradeWindowLayout (*saved);
+        savedLayout = readLayouts (*saved);
+
         sceneGroup = saved->getStringAttribute (Curve::Scenes::groupAttribute);
         loadedXml = std::move (saved);
         setFile (presetFile);
@@ -2397,6 +2642,9 @@ std::unique_ptr<XmlElement> PluginGraph::prepareSceneSwitch (const File& file, S
     if (scene == nullptr || scene->getStringAttribute (Curve::Scenes::groupAttribute) != sceneGroup)
         return nullptr;
 
+    // A scene from before window layouts: the layout it opened with
+    Curve::Scenes::upgradeWindowLayout (*scene);
+
     const auto loadInFull = [&] (const String& why) -> std::unique_ptr<XmlElement>
     {
         if (whyLoadedInFull != nullptr)
@@ -2428,19 +2676,20 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
     // Setting plug-ins' state changes them, which isn't an edit to this scene
     graph.removeChangeListener (this);
 
-    // As loading does, close the windows that don't open with this scene; openPresetPluginWindows()
-    // opens the rest. First, as a closing window records where it was in its node
-    std::set<uint32> opensWithScene;
-    for (auto* e : scene.getChildWithTagNameIterator ("FILTER"))
-        if (e->getBoolAttribute (openWithPresetProp))
-            opensWithScene.insert ((uint32) e->getIntAttribute ("uid"));
+    // Its window layout, exactly: close the windows it doesn't have open, move those it does to
+    // where it has them, and openPresetPluginWindows() opens the rest. First, as a closing window
+    // records that it's closed in its node
+    for (auto* w : activePluginWindows)
+        w->setEditingCrop (false);
+
+    savedLayout = readLayouts (scene);
 
     // Always the others, such as Configure Audio I/O, which prepares its plug-in again as it closes
     for (int i = activePluginWindows.size(); --i >= 0;)
     {
         auto* w = activePluginWindows.getUnchecked (i);
 
-        if (w->type != PluginWindow::Type::normal || opensWithScene.count (w->node->nodeID.uid) == 0)
+        if (! PluginWindow::isLaidOut (w->type) || ! isOpenInLayout (savedLayout, w->node->nodeID.uid, w->type))
             activePluginWindows.remove (i);
     }
 
@@ -2506,25 +2755,12 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
 
         applyMute (*node, e->getBoolAttribute (mutedProp));
 
-        if (opensWithScene.count (node->nodeID.uid) > 0)
-            node->properties.set (openWithPresetProp, true);
-        else
-            node->properties.remove (openWithPresetProp);
-
-        // Where this scene's plug-in windows were. Open ones stay where they are
+        // Where this scene's plug-in windows are
         for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
             PluginWindow::restoreArrangement (*e, node->properties, (PluginWindow::Type) i, true);
     }
 
-    // Open windows kept on top as this scene has them. They keep their crops, as their places
-    for (auto* w : activePluginWindows)
-    {
-        if (w->isKeptOnTop())
-            WindowArrangement::detachFromBackdrop (*w);
-
-        w->setAlwaysOnTop (pluginWindowsFloating || w->isKeptOnTop());
-        w->rememberArrangement();
-    }
+    placeOpenWindowsAsLaidOut();
 
     // Named as this scene names their nodes
     updatePluginWindowTitles();
@@ -2706,12 +2942,15 @@ Result PluginGraph::saveScene (const SceneSave& save, bool* wasPresetSaved)
                                  + "\n\nSave it as a standalone preset instead, or install the plug-ins and load the preset again.");
     }
 
-    auto saved = createXml();
+    auto saved = createXml (true, save.withWindowLayout);
     const auto group = sceneGroup.isNotEmpty() ? sceneGroup : Uuid().toString();
     saved->setAttribute (Curve::Scenes::groupAttribute, group);
 
     if (! saved->writeTo (save.file, {}))
         return Result::fail ("Couldn't write to the file");
+
+    if (save.withWindowLayout)
+        savedLayout = getCurrentLayout();
 
     if (wasPresetSaved != nullptr)
         *wasPresetSaved = true;
@@ -2786,12 +3025,15 @@ void PluginGraph::rememberSavedStates (const XmlElement& saved)
     }
 }
 
-Result PluginGraph::saveSeparatePreset (const File& file)
+Result PluginGraph::saveSeparatePreset (const File& file, bool withWindowLayout)
 {
-    auto xml = createXml();
+    auto xml = createXml (true, withWindowLayout);
 
     if (! xml->writeTo (file, {}))
         return Result::fail ("Couldn't write to the file");
+
+    if (withWindowLayout)
+        savedLayout = getCurrentLayout();
 
     setFile (file);
     sceneGroup.clear();

@@ -82,6 +82,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 같은 탭의 Plug-in Windows와 Output 아래에서 모든 프리셋에서 작동하는 버튼을 매핑할 수 있습니다.
 
 - **Show/Hide Windows:** 프리셋의 플러그인 창을 함께 보이거나 숨깁니다. [플러그인 창](editor.md)을 참조하십시오.
+- **Restore Layout:** 프리셋의 플러그인 창을 창 레이아웃대로 되돌립니다.
 - **Mono**, **Dim** 및 **Mute Output:** [메뉴 막대 패널](menu-bar-panel.md)의 출력 스위치입니다.
 
 옆의 MIDI Learn...을 클릭한 다음 컨트롤러의 버튼을 누릅니다. 누를 때마다 켜지거나 꺼집니다. 제거하려면 Clear를 클릭합니다.

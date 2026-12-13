@@ -64,20 +64,37 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 
 连按节点，或点按节点上的窗口按钮。窗口打开时按钮为蓝色：再次点按即可关闭窗口。
 
-要在每次载入预设时都打开窗口（即使编辑器已关闭），请右键点按节点，选择 Always Open Plug-in GUI with Preset，然后使用 Save As Preset...。窗口会在你存储时所在的位置、同一个显示器上打开。
+载入预设时哪些窗口会打开（即使编辑器已关闭）以及它们的位置，由预设的窗口布局决定。请参阅下面的“窗口布局”。
 
 ## 插件窗口
 
 预设载入或切换场景时，它的插件窗口会一起移到最前面。
 
 - **同时隐藏和显示：** 点按[菜单栏面板](menu-bar-panel.md)中的 Hide Plug-in Windows，或使用 Plug-in Windows Shortcut（[键盘快捷键](keyboard-shortcuts.md)）或 [MIDI 控制](midi-control.md)。
-- **排列：** 从 Curve 的菜单中选择 Arrange Plug-in Windows，将它们在所在显示器上整齐排成几行。
+- **整理窗口：** 点按编辑器顶部栏中锁旁边的窗口布局按钮，然后选择 Arrange Plug-in Windows，即可将窗口在所在显示器上整理成行。
 - **对齐：** 将窗口放在离对齐位置几个点以内的地方，它就会吸附对齐：紧贴旁边、上方或下方的窗口，与其边缘对齐，或贴着显示器的边缘或紧靠菜单栏下方。调整窗口大小时，你拖动的边缘也会以同样方式吸附对齐（前提是插件可以调整到该大小）。窗口按内容而不是标题栏对齐，因此锁定并隐藏标题栏后，布局是严丝合缝的。你可以将窗口的标题栏藏到上方窗口的下面。
-- **让某个窗口保持在最前面：** 右键点按其节点并选择 Keep Plug-in Window on Top。它会一直位于其他 App 的窗口之上。
-- **裁剪窗口：** 如果只想显示插件的一部分（例如在舞台上隐藏它的预设浏览器），请右键点按其节点并选择 Crop Plug-in Window。向内拖动窗口边缘可裁剪插件（插件本身保持不动），向外拖动则显示更多内容。裁剪期间，编辑器会显示彩色边框，节点也会带有轮廓，与 MIDI Learn 时相同。要结束裁剪，请在编辑器中按 Esc 键或选择 Done Cropping Plug-in Window。插件本身不会改变。之后要更改裁剪，请选择 Change Plug-in Window Crop。要撤销裁剪，请选择 Remove Plug-in Window Crop。裁剪会像窗口位置一样随预设一起存储。可调整大小的插件仍然可以调整大小，裁剪的量保持不变。窗口锁定时无法裁剪。
+- **让某个窗口保持在最前面：** 右键点按其节点并选择 Keep Plug-in Window on Top。它会一直位于其他 App 的窗口之上。 这属于窗口布局的一部分。
+- **裁剪窗口：** 如果只想显示插件的一部分（例如在舞台上隐藏它的预设浏览器），请右键点按其节点并选择 Crop Plug-in Window。向内拖动窗口边缘可裁剪插件（插件本身保持不动），向外拖动则显示更多内容。裁剪期间，编辑器会显示彩色边框，节点也会带有轮廓，与 MIDI Learn 时相同。要结束裁剪，请在编辑器中按 Esc 键或选择 Done Cropping Plug-in Window。插件本身不会改变。之后要更改裁剪，请选择 Change Plug-in Window Crop。要撤销裁剪，请选择 Remove Plug-in Window Crop。裁剪和窗口位置一样，属于窗口布局的一部分。可调整大小的插件仍然可以调整大小，裁剪的量保持不变。窗口锁定时无法裁剪。
 - **锁定：** 点按编辑器顶栏中的锁，或从面板的齿轮菜单中选择 Lock Plug-in Windows for This Preset。锁定的窗口无法通过边缘移动或调整大小（不过插件仍可以自行调整大小），并且默认会隐藏标题栏，因此只显示插件本身，就像在舞台上一样。锁定状态会随预设一起存储，在[场景](presets.md)中，每个场景都有自己的锁定状态。再次点按锁即可解锁。你移到其他空间的窗口在锁定时会留在那里，前往该空间时会显示它们的背景。
 
 在 Preferences 的 General 标签页中，你可以选择锁定的窗口是否隐藏标题栏、是否在它们后面显示覆盖桌面的背景，以及插件窗口是否在所有空间中显示。请参阅[设置参考](settings.md)。
+
+## 窗口布局
+
+预设的窗口布局决定载入预设时打开哪些插件窗口，以及每个窗口的位置、大小、所在显示器、是否保持在最前面和裁剪方式。在[场景](presets.md)中，每个场景都有自己的布局。
+
+打开、关闭、移动或裁剪窗口不会改变预设。要保留窗口的当前状态：
+
+- **只存储布局：** 点按编辑器顶部栏中锁旁边的窗口布局按钮，然后选择 Save Window Layout to（后面跟着预设名称）。这只会把窗口直接存储到预设中，其他内容都不会存储，因此其他更改仍未存储。尚未存储过的预设没有布局，请先存储它。 Curve 会先请你确认。
+- **随预设一起存储：** Save Preset 窗口有一个 Save window layout 选项。存储新预设或新场景，或以其他名称存储时，它处于打开状态；覆盖存储当前预设时，它处于关闭状态，预设会保留原有布局。
+
+当窗口与预设的布局不同时，窗口布局按钮上会显示一个蓝点。
+
+要让窗口恢复到布局中的样子，请从窗口布局按钮、Curve 的菜单或菜单栏面板的齿轮菜单中选择 Restore Window Layout，或者使用 Window Layout Shortcut（[键盘快捷键](keyboard-shortcuts.md)）或 [MIDI 控制](midi-control.md)。它会打开布局中的窗口，把它们移回原位，并关闭其他窗口。其他内容都不会改变，包括尚未存储的更改。
+
+载入预设会关闭上一个预设的窗口，并打开新预设的布局。切换场景会把窗口移到新场景中的位置。
+
+用早期版本的 Curve 存储的预设会打开与以前相同的窗口，即设置为随预设打开的窗口。
 
 ## 节点菜单
 
@@ -92,8 +109,7 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Rename This Node | 更改节点上显示的名称。 |
 | Clear MIDI Mappings | 移除节点的 MIDI 映射。仅在节点有映射时显示。 |
 | Vary by Scene | 让每个[场景](presets.md)为该节点使用各自的设置。 |
-| Always Open Plug-in GUI with Preset | 每次载入预设时打开插件窗口。在[场景](presets.md)中，每个场景都有自己的设置。 |
-| Keep Plug-in Window on Top | 让插件窗口保持在其他 App 的窗口之上。 |
+| Keep Plug-in Window on Top | 让插件窗口保持在其他 App 的窗口之上。 属于窗口布局的一部分。 |
 | Crop Plug-in Window | 只显示插件窗口的一部分。向内拖动窗口边缘，然后选择 Done Cropping Plug-in Window。裁剪后，此项变为 Change Plug-in Window Crop。请参阅上文。 |
 | Remove Plug-in Window Crop | 移除裁剪。仅在窗口已裁剪时显示。 |
 | Show in Menu Bar Panel | 在[菜单栏面板](menu-bar-panel.md)中列出该插件。默认打开。 |

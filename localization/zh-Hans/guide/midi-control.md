@@ -82,6 +82,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 在同一标签页的 Plug-in Windows 和 Output 下，你可以映射在所有预设中都有效的按钮：
 
 - **Show/Hide Windows：** 同时显示或隐藏预设的插件窗口。请参阅[插件窗口](editor.md)。
+- **Restore Layout：** 让预设的插件窗口恢复到窗口布局中的样子。
 - **Mono**、**Dim** 和 **Mute Output：** [菜单栏面板](menu-bar-panel.md)中的输出开关。
 
 点按其中一项旁边的 MIDI Learn...，然后按下控制器上的按钮。每按一次就会打开或关闭。点按 Clear 可将其移除。

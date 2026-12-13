@@ -159,6 +159,13 @@ PresetSaveDialog::PresetSaveDialog (PluginGraph& g)
     // A scene only when chosen, as saving one can change other presets
     separateToggle.setToggleState (true, juce::dontSendNotification);
 
+    layoutToggle.setButtonText ("Save window layout");
+    layoutToggle.setTooltip ("Saves which plug-in windows are open, and where, as the preset's window layout. "
+                             "Unticked, the preset keeps the layout it has.");
+    layoutToggle.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    layoutToggle.onClick = [this] { layoutToggleChosen = true; };
+    addAndMakeVisible (layoutToggle);
+
     // Buttons
     openFolderButton.setButtonText ("Open Presets Folder");
     openFolderButton.onClick = [] { getPresetsDirectory().startAsProcess(); };
@@ -203,6 +210,10 @@ void PresetSaveDialog::paint (juce::Graphics& g)
     g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
 }
 
+// Options one per line, so a long name still has the full width. What saving does goes under
+// the scene option, indented, or in the options' place when saving over a scene
+static constexpr int optionHeight = 22, sceneIndent = 22, textGap = 6;
+
 void PresetSaveDialog::resized()
 {
     auto bounds = getLocalBounds().reduced (20, 16);
@@ -225,8 +236,14 @@ void PresetSaveDialog::resized()
     auto sceneSection = bounds.removeFromBottom (juce::jmin (maxSceneHeight, juce::jmax (126, getSceneSectionHeight (sceneWidth))));
     bounds.removeFromBottom (6);
 
+    auto layoutSection = bounds.removeFromBottom (optionHeight);
+    bounds.removeFromBottom (6);
+
     auto nameSection = bounds.removeFromBottom (28);
     bounds.removeFromBottom (12);
+
+    layoutSection.removeFromLeft (90);
+    layoutToggle.setBounds (layoutSection);
 
     sceneSection.removeFromLeft (90);
     layOutSceneSection (sceneSection);
@@ -265,9 +282,6 @@ static int getTextHeight (const juce::Label& label, int width)
     return juce::roundToInt (std::ceil (layout.getHeight())) + 2;
 }
 
-// Options one per line, so a long name still has the full width. What saving does goes under
-// the scene option, indented, or in the options' place when saving over a scene
-static constexpr int optionHeight = 22, sceneIndent = 22, textGap = 6;
 
 int PresetSaveDialog::getSceneSectionHeight (int width) const
 {
@@ -818,8 +832,20 @@ void PresetSaveDialog::updateSceneNames()
     canSaveAsScene = current.existsAsFile() && current.getParentDirectory() == getPresetsDirectory();
 }
 
+void PresetSaveDialog::updateLayoutToggle()
+{
+    if (layoutToggleChosen)
+        return;
+
+    const auto target = getTargetFile();
+    const bool isLoaded = target != juce::File() && target == graph.getFile() && target.existsAsFile();
+    layoutToggle.setToggleState (! isLoaded, juce::dontSendNotification);
+}
+
 void PresetSaveDialog::updateSceneChoice()
 {
+    updateLayoutToggle();
+
     const auto target = getTargetFile();
     const bool isNewName = canSaveAsScene && target != juce::File() && ! target.existsAsFile();
     const bool isGroupScene = isSceneOfLoadedGroup (target);
@@ -1081,6 +1107,7 @@ void PresetSaveDialog::saveScene (bool isNewScene, const juce::File& file)
     // The hint has already said what this does to the other scenes
     auto sceneSave = getScenePlan (isNewScene, file);
     sceneSave.file = file;
+    sceneSave.withWindowLayout = layoutToggle.getToggleState();
 
     // Stays open if the preset itself wasn't saved, as doSave() does, to retry or save another way.
     // Saving it can succeed while rewriting some of the other scenes fails: still saved, so close
@@ -1100,7 +1127,7 @@ void PresetSaveDialog::saveScene (bool isNewScene, const juce::File& file)
 
 void PresetSaveDialog::doSave (const juce::File& file)
 {
-    auto res = graph.saveSeparatePreset (file);
+    auto res = graph.saveSeparatePreset (file, layoutToggle.getToggleState());
     if (res.wasOk())
     {
         graph.setLastDocumentOpened (file);

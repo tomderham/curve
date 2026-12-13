@@ -82,6 +82,7 @@ Si el preset cargado asigna ese mismo control, se usa la asignación del preset.
 En Plug-in Windows y Output, en la misma pestaña, puedes asignar botones que funcionan en todos los presets:
 
 - **Show/Hide Windows:** muestra u oculta a la vez las ventanas de plug-ins del preset. Consulta [Ventanas de plug-ins](editor.md).
+- **Restore Layout:** vuelve a dejar las ventanas de plug-ins del preset como las tiene su diseño de ventanas.
 - **Mono**, **Dim** y **Mute Output:** los interruptores de salida del [panel de la barra de menús](menu-bar-panel.md).
 
 Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada pulsación lo activa o desactiva. Haz clic en Clear para eliminarlo.

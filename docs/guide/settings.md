@@ -61,6 +61,7 @@ Click Choose... to pick a folder. If a chosen folder is no longer there, Curve u
 | Show Volume Overlay | Shows Curve's volume under the Sound icon in the menu bar when the volume keys change it. | On |
 | Global Menu Shortcut | Sets a key combination that opens the menu bar panel from anywhere. See [Keyboard shortcuts](keyboard-shortcuts.md). | Off |
 | Plug-in Windows Shortcut | Sets a key combination that shows or hides the preset's plug-in windows from anywhere. | Off |
+| Window Layout Shortcut | Sets a key combination that puts the preset's plug-in windows back as its window layout has them, from anywhere. | Off |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Click Choose... to pick a folder. If a chosen folder is no longer there, Curve u
 | Program Numbers... | Gives presets program numbers of their own. | Automatic |
 | Next Preset Control, Previous Preset Control | Buttons on a controller that step through the presets. | |
 | Clear Preset Controls | Removes both of those button assignments. | |
-| Show/Hide Windows, Mono, Dim, Mute Output | Buttons on a controller that show or hide the plug-in windows, or switch Curve's output switches. See [App-wide controls](midi-control.md). | |
+| Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Buttons on a controller that show or hide the plug-in windows, put them back as the window layout has them, or switch Curve's output switches. See [App-wide controls](midi-control.md). | |
 
 The loaded preset's own MIDI mappings are in MIDI Mappings for Current Preset..., in the editor's menu. See [MIDI control](midi-control.md).

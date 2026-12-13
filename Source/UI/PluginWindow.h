@@ -425,7 +425,41 @@ public:
     /** A plug-in's own window, or its generic one: what's laid out for a scene, and locked with it.
         Its other windows, e.g. Configure I/O, are tools, opened for a moment, so they're neither
         locked in place nor without a title bar. */
-    bool isLockable() const     { return type == Type::normal || type == Type::generic; }
+    bool isLockable() const     { return isLaidOut (type); }
+
+    /** The window types a preset's window layout has: a plug-in's own window and its generic one. */
+    static bool isLaidOut (Type t)  { return t == Type::normal || t == Type::generic; }
+
+    /** Moves an open window to where its node's properties now have it, e.g. as a restored window
+        layout has it. False, leaving it as it is, if they give it another crop or size, which it's
+        opened again for. */
+    bool moveToSavedPlace()
+    {
+        if (node == nullptr || (isLockable() && readCrop() != crop))
+            return false;
+
+        if (isResizable())
+        {
+            const auto savedWidth  = (int) node->properties.getWithDefault (getLastWidthProp (type), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getLastHeightProp (type), 0);
+
+            if (savedWidth > 0 && savedHeight > 0 && (savedWidth != getWidth() || savedHeight != getHeight()))
+                return false;
+        }
+
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            placeAsSaved();
+        }
+
+        lastBounds = getBounds();
+
+        // A displaced one keeps the display it was saved on, as when it opens
+        if (! isDisplaced)
+            rememberBounds();
+
+        return true;
+    }
 
     //==============================================================================
     /** A crop shows only part of the plug-in's window, e.g. to leave out a preset browser on stage.

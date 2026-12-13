@@ -14,6 +14,10 @@
 
 Plug-in Windows Shortcut 可以同时显示或隐藏当前预设的所有插件窗口，即使其他 App 位于前台也可以。在你设置之前，它处于关闭状态：在 Keyboard 标签页中点按 Plug-in Windows Shortcut 旁边的 Change...，然后按上述方法录制快捷键。它没有默认值。请参阅[插件窗口](editor.md)。
 
+## 从任何位置恢复窗口布局
+
+Window Layout Shortcut 可以让当前预设的插件窗口恢复到窗口布局中的样子，即使其他 App 位于前台也可以。在你设置之前，它处于关闭状态：在 Keyboard 标签页中点按 Window Layout Shortcut 旁边的 Change...，然后按上述方法录制快捷键。它没有默认值。请参阅[插件窗口](editor.md)。
+
 ## 用音量键设置 Curve 的音量
 
 有些音频接口没有 macOS 可以使用的音量控制，因此键盘的音量键不起作用。Curve 可以改用这些按键来设置它自己的输出音量。

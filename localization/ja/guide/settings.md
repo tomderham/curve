@@ -61,6 +61,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Show Volume Overlay | 音量キーで音量を変えたときに、メニューバーのサウンドアイコンの下にCurveの音量を表示します。 | オン |
 | Global Menu Shortcut | どこからでもメニューバーパネルを開くキーの組み合わせを設定します。[キーボードショートカット](keyboard-shortcuts.md)を参照してください。 | オフ |
 | Plug-in Windows Shortcut | どこからでもプリセットのプラグインウインドウを表示/非表示にするキーの組み合わせを設定します。 | オフ |
+| Window Layout Shortcut | どこからでもプリセットのプラグインウインドウをウインドウレイアウトのとおりに戻すキーの組み合わせを設定します。 | オフ |
 
 ### MIDI
 
@@ -70,6 +71,6 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Program Numbers... | プリセットに専用のプログラム番号を割り当てます。 | 自動 |
 | Next Preset Control、Previous Preset Control | プリセットを順に切り替えるコントローラのボタン。 | |
 | Clear Preset Controls | これら両方のボタンの割り当てを削除します。 | |
-| Show/Hide Windows、Mono、Dim、Mute Output | プラグインウインドウを表示/非表示にしたり、Curveの出力スイッチを切り替えたりするコントローラのボタン。[アプリ全体のコントロール](midi-control.md)を参照してください。 | |
+| Show/Hide Windows、Restore Layout、Mono、Dim、Mute Output | プラグインウインドウを表示/非表示にしたり、ウインドウレイアウトのとおりに戻したり、Curveの出力スイッチを切り替えたりするコントローラのボタン。[アプリ全体のコントロール](midi-control.md)を参照してください。 | |
 
 読み込まれているプリセット自体のMIDIマッピングは、エディタのメニューのMIDI Mappings for Current Preset...にあります。[MIDIコントロール](midi-control.md)を参照してください。
