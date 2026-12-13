@@ -98,6 +98,10 @@ public:
     void setEditorSize (Point<int> size)  { editorSize = size; }
     Point<int> getEditorSize() const      { return editorSize; }
 
+    /** Keeps the nodes where they are on the screen as the editor's graph is resized to newSize:
+        their positions, fractions of its size, are scaled to suit, and may be past its edges. */
+    void keepNodePositionsForEditorSize (Point<int> newSize);
+
     //==============================================================================
     // Remove nodes through these rather than graph.removeNode()/clear() directly,
     // so loopback nodes stop holding the shared tap open as soon as they leave the graph.

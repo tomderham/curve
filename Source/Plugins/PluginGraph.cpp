@@ -275,8 +275,36 @@ void PluginGraph::setNodePosition (NodeID nodeID, Point<double> pos)
 {
     if (auto* n = graph.getNodeForId (nodeID))
     {
-        n->properties.set ("x", jlimit (0.0, 1.0, pos.x));
-        n->properties.set ("y", jlimit (0.0, 1.0, pos.y));
+        // Past the graph's edges once it's been made smaller, which the editor shows at the edge
+        n->properties.set ("x", jmax (0.0, pos.x));
+        n->properties.set ("y", jmax (0.0, pos.y));
+    }
+}
+
+void PluginGraph::keepNodePositionsForEditorSize (Point<int> newSize)
+{
+    if (editorSize.x <= 0 || editorSize.y <= 0 || newSize.x <= 0 || newSize.y <= 0 || newSize == editorSize)
+        return;
+
+    const auto scaleX = editorSize.x / (double) newSize.x, scaleY = editorSize.y / (double) newSize.y;
+
+    for (auto* node : graph.getNodes())
+    {
+        node->properties.set ("x", (double) node->properties["x"] * scaleX);
+        node->properties.set ("y", (double) node->properties["y"] * scaleY);
+    }
+
+    editorSize = newSize;
+}
+
+// For a preset without the editor's size, from before it was saved: the size its positions were
+// taken against, the editor's as it loaded, so it's compared with the graph as it is
+static void setEditorSizeIfMissing (XmlElement& graphXml, Point<int> size)
+{
+    if (size.x > 0 && size.y > 0 && ! graphXml.hasAttribute (Curve::Scenes::editorWidthAttribute))
+    {
+        graphXml.setAttribute (Curve::Scenes::editorWidthAttribute, size.x);
+        graphXml.setAttribute (Curve::Scenes::editorHeightAttribute, size.y);
     }
 }
 
@@ -2105,8 +2133,8 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
 
         const double posX = xml.hasAttribute ("x") ? xml.getDoubleAttribute ("x") : 0.5;
         const double posY = xml.hasAttribute ("y") ? xml.getDoubleAttribute ("y") : 0.5;
-        node->properties.set ("x", jlimit (0.0, 1.0, posX));
-        node->properties.set ("y", jlimit (0.0, 1.0, posY));
+        node->properties.set ("x", jmax (0.0, posX));
+        node->properties.set ("y", jmax (0.0, posY));
         node->properties.set ("useARA", xml.getBoolAttribute ("useARA"));
 
         if (xml.getBoolAttribute (freePositionProp))
@@ -2258,6 +2286,7 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
 
     sceneGroup = xml.getStringAttribute (Curve::Scenes::groupAttribute);
     loadedXml = std::make_unique<XmlElement> (xml);
+    setEditorSizeIfMissing (*loadedXml, editorSize);
     graph.transport.setTempo (xml.getDoubleAttribute (Curve::Scenes::tempoAttribute, HostTransport::defaultTempo));
     graph.transport.setTimeSignature (HostTransport::TimeSignature::parse (xml.getStringAttribute (Curve::Scenes::timeSignatureAttribute, "4/4")));
 
@@ -2339,7 +2368,23 @@ bool PluginGraph::differsFromSaved (const XmlElement& current) const
         auto copy = std::make_unique<XmlElement> (xml);
         copy->removeAttribute (Curve::Scenes::groupAttribute);
 
-        // Resizing the editor isn't a change to the preset, though saving it keeps the size
+        // Resizing the editor isn't a change to the preset, though saving it keeps the size. The
+        // nodes stay where they are as it's resized, so they're compared where they are, in points
+        const auto width = copy->getIntAttribute (Curve::Scenes::editorWidthAttribute);
+        const auto height = copy->getIntAttribute (Curve::Scenes::editorHeightAttribute);
+
+        if (width > 0 && height > 0)
+        {
+            for (auto* node : copy->getChildWithTagNameIterator ("FILTER"))
+            {
+                if (node->hasAttribute ("x"))
+                    node->setAttribute ("x", roundToInt (node->getDoubleAttribute ("x") * width));
+
+                if (node->hasAttribute ("y"))
+                    node->setAttribute ("y", roundToInt (node->getDoubleAttribute ("y") * height));
+            }
+        }
+
         copy->removeAttribute (Curve::Scenes::editorWidthAttribute);
         copy->removeAttribute (Curve::Scenes::editorHeightAttribute);
 
@@ -2392,6 +2437,7 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
 
         sceneGroup = saved->getStringAttribute (Curve::Scenes::groupAttribute);
         loadedXml = std::move (saved);
+        setEditorSizeIfMissing (*loadedXml, editorSize);
         setFile (presetFile);
         setLastDocumentOpened (presetFile);
     }
@@ -2704,8 +2750,8 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
 
         // Where it is on the graph, its name, and whether it varies by scene, as the scene has
         // them (see Curve::Scenes::getStructure()). First, as varying decides which state it gets
-        node->properties.set ("x", jlimit (0.0, 1.0, e->hasAttribute ("x") ? e->getDoubleAttribute ("x") : 0.5));
-        node->properties.set ("y", jlimit (0.0, 1.0, e->hasAttribute ("y") ? e->getDoubleAttribute ("y") : 0.5));
+        node->properties.set ("x", jmax (0.0, e->hasAttribute ("x") ? e->getDoubleAttribute ("x") : 0.5));
+        node->properties.set ("y", jmax (0.0, e->hasAttribute ("y") ? e->getDoubleAttribute ("y") : 0.5));
 
         for (const auto& prop : { freePositionProp, hiddenFromPanelProp, varyBySceneProp })
         {
@@ -2771,7 +2817,14 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
 
     // Another preset is loaded, for anything planned for the previous one, e.g. a save
     ++restoreGeneration;
+    // Its nodes' positions are fractions of its editor size, which a scene saved with it has
+    if (const Point<int> size { scene.getIntAttribute (Curve::Scenes::editorWidthAttribute),
+                                scene.getIntAttribute (Curve::Scenes::editorHeightAttribute) };
+        size.x > 0 && size.y > 0)
+        editorSize = size;
+
     loadedXml = std::make_unique<XmlElement> (scene);
+    setEditorSizeIfMissing (*loadedXml, editorSize);
     setFile (file);
     setLastDocumentOpened (file);
 

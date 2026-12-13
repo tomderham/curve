@@ -501,9 +501,39 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
             pos += getLocalBounds().getCentre();
 
-            graph.setNodePosition (pluginID,
-                                   { pos.x / (double) getParentWidth(),
-                                     pos.y / (double) getParentHeight() });
+            Point<double> target { pos.x / (double) getParentWidth(), pos.y / (double) getParentHeight() };
+
+            // Wholly inside the graph, below the top bar: positions are fractions of its size, so a
+            // node left over an edge would stay over it however large the window's made. Taken along
+            // with others, they stop together, so the chain keeps its spacing
+            if (nodesMovedAlong.empty())
+            {
+                target = { getCentreRangeX (*this).clipValue (target.x), getCentreRangeY (*this).clipValue (target.y) };
+            }
+            else
+            {
+                auto offset = target - dragStartPosition;
+                Range<double> allowedX (-1.0e9, 1.0e9), allowedY (-1.0e9, 1.0e9);
+
+                const auto allow = [&] (const Component& comp, Point<double> start)
+                {
+                    allowedX = allowedX.getIntersectionWith (getCentreRangeX (comp) - start.x);
+                    allowedY = allowedY.getIntersectionWith (getCentreRangeY (comp) - start.y);
+                };
+
+                allow (*this, dragStartPosition);
+
+                for (const auto& moved : nodesMovedAlong)
+                    if (auto* comp = panel.getComponentForPlugin (moved.nodeID))
+                        allow (*comp, moved.position);
+
+                // Empty if the chain's larger than the graph: it can't go further either way
+                offset = { allowedX.isEmpty() ? 0.0 : allowedX.clipValue (offset.x),
+                           allowedY.isEmpty() ? 0.0 : allowedY.clipValue (offset.y) };
+                target = dragStartPosition + offset;
+            }
+
+            graph.setNodePosition (pluginID, target);
 
             // Option places the node freely, off the grid
             graph.setNodePositionFree (pluginID, e.mods.isAltDown());
@@ -849,6 +879,21 @@ struct GraphEditorPanel::PluginComponent final : public Component,
              + (isBusShown (processor, isInput, PluginGraph::midiBus) ? 1 : 0);
     }
 
+    // Where a node's centre can be, as a fraction of the graph's width or height, with all of it inside
+    // the graph and below the top bar
+    Range<double> getCentreRangeX (const Component& comp) const
+    {
+        const auto half = comp.getWidth() * 0.5 / jmax (1, getParentWidth());
+        return { half, jmax (half, 1.0 - half) };
+    }
+
+    Range<double> getCentreRangeY (const Component& comp) const
+    {
+        const auto height = (double) jmax (1, getParentHeight());
+        const auto top = (panel.getNodesTop() + comp.getHeight() * 0.5) / height;
+        return { top, jmax (top, 1.0 - comp.getHeight() * 0.5 / height) };
+    }
+
     Rectangle<int> getBoundsForPosition (int w, int h) const
     {
         const auto p = graph.getNodePosition (pluginID);
@@ -859,10 +904,18 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         // says, e.g. the inputs' default near the top
         const int belowTopBar = panel.getNodesTop();
 
-        if (graph.isNodePositionFree (pluginID))
-            return { roundToInt (left), jmax (belowTopBar, roundToInt (top)), w, h };
+        // All of it in the graph, even where its position is over an edge, e.g. in a window made
+        // smaller since, so it's never partly hidden
+        const auto keepInside = [&] (int x, int y) -> Rectangle<int>
+        {
+            return { jlimit (0, jmax (0, getParentWidth() - w), x),
+                     jlimit (belowTopBar, jmax (belowTopBar, getParentHeight() - h), y), w, h };
+        };
 
-        return { snapToGraphGrid (left), jmax (belowTopBar, snapToGraphGrid (top)), w, h };
+        if (graph.isNodePositionFree (pluginID))
+            return keepInside (roundToInt (left), roundToInt (top));
+
+        return keepInside (snapToGraphGrid (left), snapToGraphGrid (top));
     }
 
     Point<float> getPinPos (int index, bool isInput) const
@@ -2217,9 +2270,13 @@ void GraphEditorPanel::resized()
     if (transportStrip != nullptr)
         transportStrip->setBounds (outputRight - jmax (0, outputWidth) - gap - transportWidth, 8, transportWidth, 24);
 
-    // The size the nodes' positions are now fractions of, saved with the preset
+    // The nodes stay where they are, so a larger window has room for more rather than spreading
+    // them out. The size their positions are now fractions of is saved with the preset
     if (getWidth() > 0 && getHeight() > 0)
+    {
+        graph.keepNodePositionsForEditorSize ({ getWidth(), getHeight() });
         graph.setEditorSize ({ getWidth(), getHeight() });
+    }
 
     updateComponents();
 }
