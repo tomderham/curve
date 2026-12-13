@@ -579,6 +579,64 @@ void testLowOversampling (const NamedDesign& p)
     checkRange (label, lowDb - highDb, -0.3, 0.3);
 }
 
+/** A design run by its engine against the same design run as one circuit: the level, and every
+    harmonic within 30 dB of the fundamental, over the knobs' range, quiet and hot. */
+/** The design's engine (its fixed-size solver, or stages) against its circuit run by the general
+    solver: the same sound. */
+void testEngine (const NamedDesign& p)
+{
+    const Design plain { p.design->build, p.design->set, p.design->settleCycles };
+    bool runsEngine = true;
+    const auto run = [&runsEngine] (const Design& d, const Knobs& k, double amp)
+    {
+        CircuitPedal<8> pedal (d);
+        pedal.setControls (k);
+        pedal.prepare (48000.0, 1);
+        if (d.engine != nullptr)
+            runsEngine = runsEngine && pedal.runsEngine();
+        std::vector<float> a (24000);
+        for (size_t i = 0; i < a.size(); ++i)
+            a[i] = (float) (amp * std::sin (2.0 * pi * 220.0 * (double) i / 48000.0));
+        float* x[] = { a.data() };
+        pedal.process (x, 1, (int) a.size());
+        return a;
+    };
+    const auto harmonic = [] (const std::vector<float>& v, int n)
+    {
+        double re = 0.0, im = 0.0;
+        for (size_t i = v.size() / 2; i < v.size(); ++i)
+        {
+            re += v[i] * std::cos (2.0 * pi * 220.0 * n * (double) i / 48000.0);
+            im += v[i] * std::sin (2.0 * pi * 220.0 * n * (double) i / 48000.0);
+        }
+        return std::hypot (re, im);
+    };
+    double worstLevel = 0.0, worstHarmonic = 0.0;
+    for (int clip = 0; clip < p.clipModes; ++clip)
+    for (double gain : { 0.1, 1.0 })
+        for (double tone : { 0.0, 1.0 })
+            for (double amp : { 0.03, 0.3 })
+            {
+                Knobs k = p.base;
+                k.clip = clip;
+                k.gain = gain;
+                k.tone = k.bass = k.mid = k.treble = k.contour = tone;
+                const auto a = run (plain, k, amp), b = run (*p.design, k, amp);
+                const double fundamental = harmonic (a, 1);
+                worstLevel = std::max (worstLevel, std::abs (dbOf (harmonic (b, 1) / fundamental)));
+                for (int n = 2; n <= 20; ++n)
+                    if (harmonic (a, n) > 0.03 * fundamental)
+                        worstHarmonic = std::max (worstHarmonic, std::abs (dbOf (harmonic (b, n) / harmonic (a, n))));
+            }
+    char label[96];
+    std::snprintf (label, sizeof label, "%s: runs its engine (1 = yes)", p.name);
+    checkRange (label, runsEngine ? 1.0 : 0.0, 1.0, 1.0);
+    std::snprintf (label, sizeof label, "%s: engine's level against the circuit's (dB)", p.name);
+    checkRange (label, worstLevel, 0.0, 0.1);
+    std::snprintf (label, sizeof label, "%s: engine's harmonics within 30 dB, worst (dB)", p.name);
+    checkRange (label, worstHarmonic, 0.0, 1.0);
+}
+
 void testCost (const NamedDesign& p, double limitNs)
 {
     Knobs k = p.base;
@@ -627,6 +685,7 @@ int main()
         testStereoTailKept (p);
         testSilence (p);
         testLowOversampling (p);
+        testEngine (p);
         testCost (p, 40000.0);
     }
 

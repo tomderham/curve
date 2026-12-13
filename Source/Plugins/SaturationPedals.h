@@ -34,6 +34,7 @@
 #include "SaturationDsp.h"
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 //==============================================================================
 /**
@@ -112,11 +113,96 @@ struct Wiring
     set() moves it for the knobs. settleCycles: how many cycles of the level match's reference sine
     to run before measuring, for circuits whose bias moves with the signal (large coupling and
     bypass caps on transistor stages). */
+/** A faster way to run a design at the oversampled rate than its Circuit: the whole circuit as a
+    Circuit::Fixed (Whole), or split into stages where an op-amp's output isolates what follows.
+    The design's circuit still sets the level match. Each channel has its own state. */
+class Engine
+{
+public:
+    virtual ~Engine() = default;
+    /** Builds it at this rate, with these knobs; whole is the design's circuit, finished at that
+        rate and set to them. False if it can't run this circuit. Allocates. */
+    virtual bool prepare (double fastRate, int channels, const Knobs&, const Circuit& whole) = 0;
+    /** After the knobs move, and the whole circuit's update(): takes up its matrices. Allocates
+        nothing. */
+    virtual void setKnobs (const Knobs&, const Circuit& whole) noexcept = 0;
+    virtual void reset (int channel) noexcept = 0;
+    virtual void copy (int from, int to) noexcept = 0;
+    virtual double step (int channel, double in) noexcept = 0;
+    /** Remembers the channel's state, for moved(). */
+    virtual void mark (int channel) noexcept = 0;
+    /** How far the channel's state has moved since mark(), in volts (as Circuit::distance()). */
+    virtual double moved (int channel) const noexcept = 0;
+    /** How far apart two channels' states are, in volts. */
+    virtual double apart (int a, int b) const noexcept = 0;
+};
+
 struct Design
 {
     void (*build) (Circuit&, Wiring&);
     void (*set) (Circuit&, const Wiring&, const Knobs&);
     int settleCycles = 0;
+    std::unique_ptr<Engine> (*engine)() = nullptr;   // runs it faster, if it has one
+};
+
+/** A design's whole circuit as a Circuit::Fixed of these sizes. */
+template <int states, int controls, int injections, int inputs, int outputs>
+class Whole final : public Engine
+{
+public:
+    bool prepare (double, int numChannels, const Knobs&, const Circuit& whole) override
+    {
+        if (! solver.bind (whole))
+            return false;
+        channels.assign ((size_t) std::max (1, numChannels), State {});
+        marks.assign (channels.size(), State {});
+        for (auto& ch : channels)
+            solver.reset (ch);
+        return true;
+    }
+
+    void setKnobs (const Knobs&, const Circuit& whole) noexcept override { solver.load (whole); }
+    void reset (int c) noexcept override { solver.reset (channels[(size_t) c]); }
+    void copy (int from, int to) noexcept override { channels[(size_t) to] = channels[(size_t) from]; }
+
+    double step (int c, double in) noexcept override
+    {
+        double y[outputs];
+        solver.step (channels[(size_t) c], in, y);
+        return y[0];
+    }
+
+    void mark (int c) noexcept override { marks[(size_t) c] = channels[(size_t) c]; }
+    double moved (int c) const noexcept override { return solver.distance (channels[(size_t) c], marks[(size_t) c]); }
+    double apart (int a, int b) const noexcept override { return solver.distance (channels[(size_t) a], channels[(size_t) b]); }
+
+private:
+    using Solver = Circuit::Fixed<states, controls, injections, inputs, outputs>;
+    using State = typename Solver::State;
+    Solver solver;
+    std::vector<State> channels, marks;
+};
+
+/** Makes a Whole: a Design's engine. */
+template <int states, int controls, int injections, int inputs, int outputs>
+std::unique_ptr<Engine> whole() { return std::make_unique<Whole<states, controls, injections, inputs, outputs>>(); }
+
+/** A one-pole high-pass by the trapezoidal rule, as a capacitor into a resistance. */
+struct CouplingHighPass
+{
+    double a = 0.0, b = 0.0;   // y = a (x - x1) + b y1
+    void set (double ohms, double farads, double rate) noexcept
+    {
+        const double twoFs = 2.0 * rate, w = 1.0 / (ohms * farads);
+        a = twoFs / (twoFs + w);
+        b = (twoFs - w) / (twoFs + w);
+    }
+    double process (double x, double& x1, double& y1) const noexcept
+    {
+        y1 = a * (x - x1) + b * y1;
+        x1 = x;
+        return y1;
+    }
 };
 
 //==============================================================================
@@ -179,7 +265,7 @@ namespace ThreeBand
         setPot (c, pots[4], 0.5);
     }
 
-    inline const Design design { build, set };
+    inline const Design design { build, set, 0, whole<12, 3, 3, 1, 1> };
 }
 
 //==============================================================================
@@ -250,7 +336,7 @@ namespace Contour
         setPot (c, pots[3], linearTaper (k.contour));
     }
 
-    inline const Design design { build, set };
+    inline const Design design { build, set, 0, whole<17, 5, 5, 1, 1> };
 }
 
 //==============================================================================
@@ -303,7 +389,7 @@ namespace Transparent
         c.setDiodes (w.diodes[0], forward[mode], reverse[mode]);
     }
 
-    inline const Design design { build, set };
+    inline const Design design { build, set, 0, whole<7, 3, 3, 1, 1> };
 }
 
 //==============================================================================
@@ -383,7 +469,7 @@ namespace CleanBlend
         setPot (c, pots[2], linearTaper (k.treble));
     }
 
-    inline const Design design { build, set };
+    inline const Design design { build, set, 0, whole<15, 2, 2, 1, 1> };
 }
 
 //==============================================================================
@@ -460,7 +546,183 @@ namespace Scooped
         setPot (c, pots[1], linearTaper (k.tone));
     }
 
-    inline const Design design { build, set, 20 };
+    /** The same circuit in three stages, split where the op-amps' outputs isolate what follows:
+        the input follower and the booster (their two transistors solved together), the op-amp
+        stage, and the diodes with the tone control. The output buffer's coupling is a one-pole
+        high-pass. The op-amp stage and what follows are drawn around the bias. */
+    class Staged final : public Engine
+    {
+    public:
+        bool prepare (double fastRate, int numChannels, const Knobs& k, const Circuit&) override
+        {
+            rate = fastRate;
+            booster = Circuit {};
+            buildBooster (booster);
+            booster.finish (rate);
+            bool bound = boosterStage.bind (booster);
+
+            gainCircuit = Circuit {};
+            distPot = buildGainStage (gainCircuit);
+            setPot (gainCircuit, distPot, linearTaper (k.gain));
+            gainCircuit.finish (rate);
+            bound = gainStage.bind (gainCircuit) && bound;
+
+            clipCircuit = Circuit {};
+            tonePot = buildClipper (clipCircuit);
+            setPot (clipCircuit, tonePot, linearTaper (k.tone));
+            clipCircuit.finish (rate);
+            bound = clipStage.bind (clipCircuit) && bound;
+
+            output.set (100e3, 1e-6, rate);
+            channels.assign ((size_t) std::max (1, numChannels), Channel {});
+            marks.assign (channels.size(), Channel {});
+            for (int c = 0; c < (int) channels.size(); ++c)
+                reset (c);
+            return bound;
+        }
+
+        void setKnobs (const Knobs& k, const Circuit&) noexcept override
+        {
+            setPot (gainCircuit, distPot, linearTaper (k.gain));
+            if (gainCircuit.isStale())
+            {
+                gainCircuit.update();
+                gainStage.load (gainCircuit);
+            }
+            setPot (clipCircuit, tonePot, linearTaper (k.tone));
+            if (clipCircuit.isStale())
+            {
+                clipCircuit.update();
+                clipStage.load (clipCircuit);
+            }
+        }
+
+        void reset (int c) noexcept override
+        {
+            auto& ch = channels[(size_t) c];
+            ch = {};
+            boosterStage.reset (ch.booster);
+            gainStage.reset (ch.gain);
+            clipStage.reset (ch.clip);
+        }
+
+        void copy (int from, int to) noexcept override { channels[(size_t) to] = channels[(size_t) from]; }
+
+        double step (int c, double in) noexcept override
+        {
+            auto& ch = channels[(size_t) c];
+            double p, o, b3;
+            boosterStage.step (ch.booster, in, &p);
+            gainStage.step (ch.gain, p - 4.5, &o);
+            clipStage.step (ch.clip, o, &b3);
+            return output.process (b3, ch.outX, ch.outY);
+        }
+
+        void mark (int c) noexcept override { marks[(size_t) c] = channels[(size_t) c]; }
+        double moved (int c) const noexcept override { return distance (channels[(size_t) c], marks[(size_t) c]); }
+        double apart (int a, int b) const noexcept override { return distance (channels[(size_t) a], channels[(size_t) b]); }
+
+    private:
+        using Booster = Circuit::Fixed<5, 4, 6, 3, 1>;
+        using GainStage = Circuit::Fixed<2, 1, 1, 2, 1>;
+        using Clipper = Circuit::Fixed<5, 1, 1, 1, 1>;
+
+        struct Channel
+        {
+            Booster::State booster;
+            GainStage::State gain;
+            Clipper::State clip;
+            double outX = 0.0, outY = 0.0;
+        };
+
+        double distance (const Channel& a, const Channel& b) const noexcept
+        {
+            return std::max ({ boosterStage.distance (a.booster, b.booster), gainStage.distance (a.gain, b.gain),
+                               clipStage.distance (a.clip, b.clip), std::abs (a.outY - b.outY) });
+        }
+
+        /** The input follower and the booster, to the op-amp's + input. */
+        static void buildBooster (Circuit& c)
+        {
+            const auto n = [&c] { return c.node(); };
+            const int in = n(), vcc = n(), vb = n(), i1 = n(), b1 = n(), e1 = n(), c2 = n(), b2 = n(), c2c = n(), e2 = n(), p = n();
+            c.input (in);
+            c.supply (vcc, 9.0);
+            c.supply (vb, 4.5);
+            c.resistor (in, i1, 1e3);
+            c.capacitor (i1, b1, 47e-9);
+            c.resistor (b1, vb, 470e3);
+            c.transistor (vcc, b1, e1, smallSignal);
+            c.resistor (e1, Circuit::ground, 10e3);
+            c.capacitor (e1, c2, 0.47e-6);
+            c.resistor (c2, vb, 100e3);
+            c.capacitor (c2, b2, 47e-9);
+            c.resistor (b2, Circuit::ground, 100e3);
+            c.resistor (c2c, b2, 470e3);
+            c.capacitor (c2c, b2, 250e-12);
+            c.resistor (vcc, c2c, 10e3);
+            c.transistor (c2c, b2, e2, smallSignal);
+            c.resistor (e2, Circuit::ground, 22.0);
+            c.capacitor (c2c, p, 0.47e-6);
+            c.resistor (p, vb, 100e3);
+            c.output (p);
+        }
+
+        /** The op-amp stage, about the bias: ground is a supply at -4.5 V. */
+        static Pot buildGainStage (Circuit& c)
+        {
+            const auto n = [&c] { return c.node(); };
+            const int in = n(), o = n(), m = n(), r13 = n(), x = n(), g = n();
+            c.input (in);
+            c.supply (g, -4.5);
+            const Pot dist = pot (c, o, m, r13, 100e3);
+            c.capacitor (o, m, 250e-12);
+            c.resistor (r13, x, 4.7e3);
+            c.capacitor (x, g, 1e-6);
+            c.clippingOpAmp (in, m, o, tl072Swing);
+            c.output (o);
+            return dist;
+        }
+
+        /** The diodes and the tone control, about the bias, to the output buffer's input. */
+        static Pot buildClipper (Circuit& c)
+        {
+            const auto n = [&c] { return c.node(); };
+            const int in = n(), c9 = n(), l = n(), t8 = n(), c11 = n(), t7 = n(), tw = n(), c13 = n(), b3 = n();
+            const int gnd = Circuit::ground;
+            c.input (in);
+            c.resistor (in, c9, 2.2e3);
+            c.capacitor (c9, l, 0.47e-6);
+            c.diodes (l, gnd, silicon, 1, 1);
+            c.capacitor (l, gnd, 10e-9);
+            c.resistor (l, t8, 6.8e3);
+            c.capacitor (t8, gnd, 100e-9);
+            c.capacitor (l, c11, 22e-9);
+            c.resistor (c11, t7, 2.2e3);
+            c.resistor (t7, gnd, 6.8e3);
+            const Pot tone = pot (c, t8, tw, t7, 20e3);
+            c.resistor (tw, gnd, 100e3);
+            c.resistor (tw, c13, 10e3);
+            c.resistor (c13, gnd, 1e6);
+            c.capacitor (c13, b3, 47e-9);
+            c.resistor (b3, gnd, 1e6);
+            c.output (b3);
+            return tone;
+        }
+
+        double rate = 384000.0;
+        Circuit booster, gainCircuit, clipCircuit;
+        Pot distPot, tonePot;
+        Booster boosterStage;
+        GainStage gainStage;
+        Clipper clipStage;
+        CouplingHighPass output;
+        std::vector<Channel> channels, marks;
+    };
+
+    inline std::unique_ptr<Engine> makeEngine() { return std::make_unique<Staged>(); }
+
+    inline const Design design { build, set, 20, makeEngine };
 }
 
 //==============================================================================
@@ -575,8 +837,8 @@ namespace TurboDrive
         setPot (c, w.pots[1], linearTaper (k.tone));
     }
 
-    inline const Design normal { [] (Circuit& c, Wiring& w) { build (c, w, false); }, set };
-    inline const Design boosted { [] (Circuit& c, Wiring& w) { build (c, w, true); }, set };
+    inline const Design normal { [] (Circuit& c, Wiring& w) { build (c, w, false); }, set, 0, whole<13, 2, 2, 1, 1> };
+    inline const Design boosted { [] (Circuit& c, Wiring& w) { build (c, w, true); }, set, 0, whole<18, 2, 2, 1, 1> };
 }
 
 //==============================================================================
@@ -636,7 +898,7 @@ namespace GermaniumFuzz
         setPot (c, w.pots[0], linearTaper (k.gain));
     }
 
-    inline const Design design { build, set, 20 };
+    inline const Design design { build, set, 20, whole<5, 4, 6, 2, 1> };
 }
 
 //==============================================================================
@@ -686,7 +948,7 @@ namespace TwoStageFuzz
         setPot (c, w.pots[0], linearTaper (k.gain));
     }
 
-    inline const Design design { build, set, 20 };
+    inline const Design design { build, set, 20, whole<10, 4, 6, 2, 1> };
 }
 
 //==============================================================================
@@ -697,7 +959,7 @@ template <int factor>
 class CircuitPedal
 {
 public:
-    explicit CircuitPedal (const Design& d) : design (d) {}
+    explicit CircuitPedal (const Design& d) : design (d), engine (d.engine != nullptr ? d.engine() : nullptr) {}
 
     void prepare (double newSampleRate, int numChannels)
     {
@@ -724,6 +986,10 @@ public:
             ch.restS = ch.state.s;
             ch.restW = ch.state.w;
         }
+        if (engine == nullptr && design.engine != nullptr)
+            engine = design.engine();
+        if (engine != nullptr && ! engine->prepare (factor * sampleRate, (int) channels.size(), target, fast))
+            engine.reset();   // runs the circuit itself
         matchedOnce = false;
         measurement.active = false;
         reset();
@@ -752,13 +1018,16 @@ public:
             ch.copying = false;
             ch.resting = false;
             ch.inSync = true;
-            fast.reset (ch.state);
         }
+        for (int c = 0; c < (int) channels.size(); ++c)
+            resetChannel (c);
         countdown = 0;
     }
 
     void setControls (const Knobs& k) noexcept { target = k; }
     const Knobs& controls() const noexcept { return target; }
+    /** Whether it runs the design's engine (false: its circuit, by the general solver). */
+    bool runsEngine() const noexcept { return engine != nullptr; }
 
     /** The reference sine's gain through the whole pedal at these controls, its tone knobs at
         Pedal::matchedTone: the design's settling cycles, then four, measured over the last two
@@ -789,7 +1058,10 @@ public:
             if (ch.copying && ! same)
             {
                 ch.os = channels[0].os;
-                ch.state = channels[0].state;   // the same sizes: no allocation
+                if (engine != nullptr)
+                    engine->copy (0, c);
+                else
+                    ch.state = channels[0].state;   // the same sizes: no allocation
                 ch.resting = channels[0].resting;
             }
             if (! same)
@@ -811,8 +1083,13 @@ public:
             ch.peak = 0.0;
             if (ch.silentInput && ! ch.resting && ! ch.copying)
             {
-                ch.restS = ch.state.s;   // the same sizes: no allocation
-                ch.restW = ch.state.w;
+                if (engine != nullptr)
+                    engine->mark (c);
+                else
+                {
+                    ch.restS = ch.state.s;   // the same sizes: no allocation
+                    ch.restW = ch.state.w;
+                }
             }
         }
 
@@ -850,16 +1127,24 @@ public:
                 const double x = std::clamp (in * finiteOrZero (data[c][n]), -Pedal::inputLimit, Pedal::inputLimit);
                 double up[factor];
                 ch.os.up (x, up);
-                double y = 0.0;
-                for (auto& v : up)
+                if (engine != nullptr)
                 {
-                    fast.step (ch.state, v, &y);
-                    v = y;
+                    for (auto& v : up)
+                        v = engine->step (c, v);
+                }
+                else
+                {
+                    double y = 0.0;
+                    for (auto& v : up)
+                    {
+                        fast.step (ch.state, v, &y);
+                        v = y;
+                    }
                 }
                 double volts = ch.os.down (up);
                 if (! std::isfinite (volts))   // NaN in the state (a solve gone wrong): start afresh
                 {
-                    fast.reset (ch.state);
+                    resetChannel (c);
                     ch.os.reset();
                     volts = 0.0;
                 }
@@ -872,7 +1157,7 @@ public:
         {
             auto& ch = channels[(size_t) c];
             if (! ch.copying && ! ch.resting && ch.silentInput && ! knobsMoved && ch.peak < restingVolts
-                && fast.distance (ch.state, ch.restS, ch.restW) < settledVolts)
+                && (engine != nullptr ? engine->moved (c) : fast.distance (ch.state, ch.restS, ch.restW)) < settledVolts)
                 ch.resting = true;
         }
 
@@ -882,7 +1167,7 @@ public:
         {
             auto& ch = channels[(size_t) c];
             if (! ch.inSync && ch.resting && channels[0].resting
-                && fast.distance (ch.state, channels[0].state.s, channels[0].state.w) < restingVolts)
+                && (engine != nullptr ? engine->apart (c, 0) : fast.distance (ch.state, channels[0].state.s, channels[0].state.w)) < restingVolts)
                 ch.inSync = true;
         }
     }
@@ -895,6 +1180,14 @@ private:
     static constexpr double settledVolts = 1e-7;       // the most its circuit may move in a block to rest
 
     bool knobsMoved = false;   // this block: no channel starts resting
+
+    void resetChannel (int c) noexcept
+    {
+        if (engine != nullptr)
+            engine->reset (c);
+        else
+            fast.reset (channels[(size_t) c].state);
+    }
 
     struct Channel
     {
@@ -934,6 +1227,8 @@ private:
         applied.mid = mid.current; applied.treble = treble.current; applied.contour = contour.current;
         design.set (fast, fastWiring, applied);
         fast.update();
+        if (engine != nullptr)
+            engine->setKnobs (applied, fast);
         knobsMoved = true;
         for (auto& ch : channels)
             ch.resting = false;
@@ -1010,6 +1305,7 @@ private:
     }
 
     const Design& design;
+    std::unique_ptr<Engine> engine;   // the design's faster way to run, if it has one
     Circuit fast, reference;
     Wiring fastWiring, referenceWiring;
     Circuit::State referenceState;

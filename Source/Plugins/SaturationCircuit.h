@@ -31,9 +31,19 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <vector>
+
+// Full unrolling of the fixed-size solver's loops, where the compiler takes the hint
+#if defined (__clang__)
+ #define SATURATION_CIRCUIT_UNROLL _Pragma ("clang loop unroll(full)")
+#else
+ #define SATURATION_CIRCUIT_UNROLL
+#endif
 
 //==============================================================================
 /**
@@ -55,6 +65,10 @@
 
     Resistances can change (pots): setResistance() marks the matrices stale and update() rebuilds
     them. The rebuild allocates nothing; call it at a control rate while a knob moves.
+
+    A circuit with one nonlinear part can also run as a Circuit::Fixed, its sizes fixed at compile
+    time: the same equations, several times cheaper per sample. A pedal split into such stages,
+    where an op-amp's output isolates what follows it, runs much faster than as one circuit.
 
     Circuits with transistors need a DC operating point: finish() finds it (Newton on the circuit
     with capacitors open, the supplies ramped up), and State::reset() starts from it.
@@ -426,7 +440,7 @@ private:
     struct Part
     {
         enum Kind { diodes, opAmp, transistor } kind = diodes;
-        std::vector<int> nodes;
+        std::array<int, 3> nodes {};
         DiodeModel diode;
         TransistorModel bjt;
         int forward = 1, reverse = 1;
@@ -1409,5 +1423,666 @@ private:
         std::vector<double> lu, column, zs, zu, zi;
         std::vector<int> pivot;
     } work;
+
+public:
+    //==========================================================================
+    /** A circuit run by step()'s equations, solved the same way, with its sizes fixed at compile
+        time: the number of states, controls, injections, inputs (the input and the supplies) and
+        outputs. The loops unroll and nothing is reached through a vector, which makes it several
+        times faster. bind() takes the parts, groups and sizes from a finished circuit; it is
+        false if they don't fit, or a group's parts aren't consecutive. load() copies the
+        circuit's matrices and operating point, again after each update(). Neither allocates. */
+    template <int states, int controls, int injections, int inputs, int outputs>
+    class Fixed
+    {
+    public:
+        static constexpr int rows = controls + states + outputs;
+
+        struct State
+        {
+            std::array<double, states> s {};
+            std::array<double, controls> w {}, previous {};
+            std::array<double, injections> f {};
+        };
+
+        bool bind (const Circuit& c) noexcept
+        {
+            bound = false;
+            if (c.ns != states || c.nv != controls || c.ni != injections || c.nu != inputs || c.ny != outputs
+                || ! c.hasInput || c.parts.empty() || c.parts.size() > (size_t) controls
+                || c.groups.size() > (size_t) controls || injections > 64)
+                return false;
+            for (size_t i = 0; i < c.parts.size(); ++i)
+                parts[i] = c.parts[i];
+            for (int g = 0; g < (int) c.groups.size(); ++g)
+            {
+                const auto& group = c.groups[(size_t) g];
+                auto& slot = slots[(size_t) g];
+                slot.firstPart = group.parts.front();
+                slot.partCount = (int) group.parts.size();
+                slot.firstControl = parts[(size_t) slot.firstPart].firstControl;
+                slot.controlCount = (int) group.controls.size();
+                slot.firstInjection = parts[(size_t) slot.firstPart].firstInjection;
+                slot.injectionCount = (int) group.injections.size();
+                slot.outside = 0;
+                for (int j : group.outside)
+                    slot.outside |= std::uint64_t { 1 } << j;
+                bool allTransistors = true;
+                for (int m = 0; m < slot.partCount; ++m)
+                {
+                    if (group.parts[(size_t) m] != slot.firstPart + m)
+                        return false;
+                    allTransistors = allTransistors && parts[(size_t) (slot.firstPart + m)].kind == Part::transistor;
+                }
+                for (int m = 0; m < slot.controlCount; ++m)
+                    if (group.controls[(size_t) m] != slot.firstControl + m)
+                        return false;
+                for (int m = 0; m < slot.injectionCount; ++m)
+                    if (group.injections[(size_t) m] != slot.firstInjection + m)
+                        return false;
+                slot.kind = slot.partCount == 1 && ! allTransistors ? Slot::one
+                          : allTransistors && slot.partCount <= 3 ? Slot::transistors
+                          : Slot::mixed;
+                for (int m = 0; m < slot.controlCount; ++m)
+                    ownerOf[(size_t) (slot.firstControl + m)] = slot.firstPart + (allTransistors ? m / 2 : m);
+            }
+            groupCount = (int) c.groups.size();
+            // Mixed groups of anything but single-control parts aren't laid out as ownerOf assumes
+            for (int g = 0; g < groupCount; ++g)
+                if (slots[(size_t) g].kind == Slot::mixed)
+                    for (int m = 0; m < slots[(size_t) g].partCount; ++m)
+                        if (parts[(size_t) (slots[(size_t) g].firstPart + m)].numControls() != 1)
+                            return false;
+            bound = true;
+            load (c);
+            return true;
+        }
+
+        bool isBound() const noexcept { return bound; }
+
+        void load (const Circuit& c) noexcept
+        {
+            if (! bound)
+                return;
+            const auto& m = c.matrices;
+            const int stacked = padded (controls + states + outputs), later = padded (states + outputs);
+            for (int col = 0; col < states; ++col)
+                for (int r = 0; r < rows; ++r)
+                    fromStates[(size_t) (r * states + col)] = m.fromStates[(size_t) (col * stacked + r)];
+            for (int r = 0; r < rows; ++r)
+            {
+                fromInput[(size_t) r] = m.fromInputs[(size_t) r];   // column 0: the input
+                double sum = 0.0;
+                for (int col = 1; col < inputs && col < (int) c.sources.size(); ++col)
+                    sum += m.fromInputs[(size_t) (col * stacked + r)] * c.sources[(size_t) col].volts;
+                constant[(size_t) r] = sum;
+            }
+            for (int col = 0; col < injections; ++col)
+                for (int r = 0; r < states + outputs; ++r)
+                    fromInjections[(size_t) (r * injections + col)] = m.fromInjections[(size_t) (col * later + r)];
+            for (int r = 0; r < controls; ++r)
+                for (int col = 0; col < injections; ++col)
+                    k[(size_t) (r * injections + col)] = m.K[(size_t) (r * c.ni + col)];
+
+            // A group's controls see the earlier groups' injections it depends on, as step()
+            across.fill (0.0);
+            for (int g = 0; g < groupCount; ++g)
+            {
+                const auto& slot = slots[(size_t) g];
+                for (int r = slot.firstControl; r < slot.firstControl + slot.controlCount; ++r)
+                    for (int j = 0; j < injections; ++j)
+                        if ((slot.outside >> j) & 1)
+                            across[(size_t) (r * injections + j)] = k[(size_t) (r * injections + j)];
+            }
+
+            // Transistors: their constants, and each control row's Jacobian terms per transistor
+            // (the junctions' conductances times what K makes of them)
+            for (int g = 0; g < groupCount; ++g)
+            {
+                const auto& slot = slots[(size_t) g];
+                if (slot.kind != Slot::transistors)
+                    continue;
+                for (int t = 0; t < slot.partCount; ++t)
+                {
+                    const int p = slot.firstPart + t;
+                    const auto& b = parts[(size_t) p].bjt;
+                    inverseVt[(size_t) p] = 1.0 / (b.emission * thermalVoltage);
+                    inverseBetaF[(size_t) p] = 1.0 / b.forwardBeta;
+                    inverseBetaR[(size_t) p] = 1.0 / b.reverseBeta;
+                    for (int r = slot.firstControl; r < slot.firstControl + slot.controlCount; ++r)
+                    {
+                        const double* kr = k.data() + r * injections + slot.firstInjection + 3 * t;
+                        jacobianF[(size_t) (r * maxTransistors + t)] = kr[0] * inverseBetaF[(size_t) p] + kr[2];
+                        jacobianR[(size_t) (r * maxTransistors + t)] = kr[1] * inverseBetaR[(size_t) p] - kr[2];
+                    }
+                }
+            }
+
+            const double twoFs = 2.0 * c.sampleRate;
+            for (int r = 0; r < states; ++r)
+            {
+                history[(size_t) r] = c.operatingHistory[(size_t) r];
+                conductance[(size_t) r] = c.companion (c.reactances[(size_t) r], twoFs);
+            }
+            for (int r = 0; r < controls; ++r)
+                operatingControls[(size_t) r] = c.operatingControls[(size_t) r];
+            for (int r = 0; r < injections; ++r)
+                operatingInjections[(size_t) r] = c.operatingInjections[(size_t) r];
+            // A diode string's counts move with a switch
+            for (int p = 0; p < controls; ++p)
+                if (p < (int) c.parts.size() && parts[(size_t) p].kind == Part::diodes)
+                    parts[(size_t) p].setCounts (c.parts[(size_t) p].forward, c.parts[(size_t) p].reverse);
+        }
+
+        void reset (State& st) const noexcept
+        {
+            st.s = history;
+            st.w = operatingControls;
+            st.previous = operatingControls;
+            st.f = operatingInjections;
+        }
+
+        /** One sample, as Circuit::step(). */
+        void step (State& st, double in, double* out) const noexcept
+        {
+            std::array<double, rows> z;
+            for (int r = 0; r < rows; ++r)
+            {
+                double sum = constant[(size_t) r] + fromInput[(size_t) r] * in;
+                const double* row = fromStates.data() + r * states;
+                for (int col = 0; col < states; ++col)
+                    sum += row[col] * st.s[(size_t) col];
+                z[(size_t) r] = sum;
+            }
+
+            // Newton starts from the controls extrapolated from the last two samples, limited
+            for (int c = 0; c < controls; ++c)
+            {
+                const double w = st.w[(size_t) c];
+                st.w[(size_t) c] = parts[(size_t) ownerOf[(size_t) c]].limit (w, 2.0 * w - st.previous[(size_t) c]);
+                st.previous[(size_t) c] = w;
+            }
+
+            for (int g = 0; g < groupCount; ++g)
+            {
+                const auto& slot = slots[(size_t) g];
+                double target[controls];
+                for (int r = 0; r < slot.controlCount; ++r)
+                {
+                    const int row = slot.firstControl + r;
+                    double sum = z[(size_t) row];
+                    const double* a = across.data() + row * injections;
+                    for (int j = 0; j < injections; ++j)
+                        sum += a[j] * st.f[(size_t) j];
+                    target[r] = sum;
+                }
+                if (slot.kind == Slot::one)
+                    solveOne (st, slot, target[0]);
+                else if (slot.kind == Slot::transistors)
+                {
+                    if constexpr (controls >= 2)
+                    {
+                        if (slot.partCount == 1)
+                            solveTransistors<1> (st, slot, target);
+                        else if constexpr (controls >= 4)
+                        {
+                            if (slot.partCount == 2)
+                                solveTransistors<2> (st, slot, target);
+                            else if constexpr (controls >= 6)
+                                solveTransistors<3> (st, slot, target);
+                        }
+                    }
+                }
+                else
+                    solveMixed (st, slot, target);
+            }
+
+            for (int r = 0; r < states + outputs; ++r)
+            {
+                double sum = z[(size_t) (controls + r)];
+                const double* row = fromInjections.data() + r * injections;
+                for (int col = 0; col < injections; ++col)
+                    sum += row[col] * st.f[(size_t) col];
+                if (r < states)
+                    st.s[(size_t) r] = sum;
+                else
+                    out[r - states] = sum;
+            }
+        }
+
+        /** How far a state has moved from another, in volts, as Circuit::distance(). */
+        double distance (const State& a, const State& b) const noexcept
+        {
+            double worst = 0.0;
+            for (int r = 0; r < states; ++r)
+                worst = std::max (worst, std::abs (a.s[(size_t) r] - b.s[(size_t) r]) / conductance[(size_t) r]);
+            for (int r = 0; r < controls; ++r)
+                worst = std::max (worst, std::abs (a.w[(size_t) r] - b.w[(size_t) r]));
+            return worst;
+        }
+
+    private:
+        static constexpr int maxTransistors = std::max (1, controls / 2);
+
+        struct Slot
+        {
+            enum Kind { one, transistors, mixed } kind = one;
+            int firstPart = 0, partCount = 0, firstControl = 0, controlCount = 0, firstInjection = 0, injectionCount = 0;
+            std::uint64_t outside = 0;   // the earlier groups' injections its controls depend on
+        };
+
+        bool bound = false;
+        int groupCount = 0;
+        std::array<Slot, controls> slots {};
+        std::array<Part, controls> parts {};
+        std::array<int, controls> ownerOf {};   // each control's part
+        std::array<double, rows * states> fromStates {};
+        std::array<double, rows> fromInput {}, constant {};
+        std::array<double, (states + outputs) * injections> fromInjections {};
+        std::array<double, controls * injections> k {}, across {};
+        std::array<double, controls * maxTransistors> jacobianF {}, jacobianR {};
+        std::array<double, controls> inverseVt {}, inverseBetaF {}, inverseBetaR {};
+        std::array<double, states> history {}, conductance {};
+        std::array<double, controls> operatingControls {};
+        std::array<double, injections> operatingInjections {};
+
+        double inside (int control, int injection) const noexcept { return k[(size_t) (control * injections + injection)]; }
+
+        /** One diode string or op-amp, as Circuit::solveOne() and solveOpAmp(). */
+        void solveOne (State& st, const Slot& slot, double t) const noexcept
+        {
+            const auto& part = parts[(size_t) slot.firstPart];
+            const int c = slot.firstControl, i = slot.firstInjection;
+            const double kk = std::min (inside (c, i), 0.0);
+            if (part.kind == Part::opAmp)
+            {
+                double lo = part.centre - part.swing, hi = part.centre + part.swing;
+                const double a = part.gain / part.swing;
+                double y = (part.centre + part.gain * t) / (1.0 - part.gain * kk);
+                y = std::clamp (y, lo + 1e-12 * part.swing, hi - 1e-12 * part.swing);
+                for (int iteration = 0; iteration < 40; ++iteration)
+                {
+                    const double th = std::tanh (a * (t + kk * y));
+                    const double r = y - part.centre - part.swing * th;
+                    const double slope = 1.0 - part.swing * a * kk * (1.0 - th * th);
+                    const double step = -r / slope;
+                    if (std::abs (step) < 1e-7 * part.swing)
+                    {
+                        y += step;
+                        break;
+                    }
+                    if (r > 0.0) hi = y; else lo = y;
+                    double next = y + step;
+                    if (! (next > lo && next < hi))
+                        next = 0.5 * (lo + hi);
+                    y = next;
+                }
+                st.f[(size_t) i] = y;
+                st.w[(size_t) c] = t + kk * y;
+                return;
+            }
+
+            double lo = std::min (0.0, t), hi = std::max (0.0, t);
+            double v = std::clamp (st.w[(size_t) c], lo, hi);
+            double f = 0.0, df = 0.0;
+            bool fresh = false;
+            for (int iteration = 0; iteration < 60; ++iteration)
+            {
+                part.evaluate (&v, &f, &df);
+                const double r = v - t - kk * f;
+                const double step = -r / (1.0 - kk * df);
+                if (std::abs (step) < junctionStep)
+                {
+                    v += step;
+                    f += df * step;
+                    fresh = true;
+                    break;
+                }
+                if (r > 0.0) hi = v; else lo = v;
+                double next = part.limit (v, v + step);
+                if (! (next > lo && next < hi))
+                    next = 0.5 * (lo + hi);
+                v = next;
+            }
+            if (! fresh)
+                part.evaluate (&v, &f, &df);
+            st.w[(size_t) c] = v;
+            st.f[(size_t) i] = f;
+        }
+
+        /** n x n, in place, by Gaussian elimination with partial pivoting: res becomes the
+            solution. Unrolled, rows swapped by selection rather than branches. False if singular. */
+        template <int n>
+        static bool solveSmall (double* jac, double* res) noexcept
+        {
+            double inverses[n];
+SATURATION_CIRCUIT_UNROLL
+            for (int col = 0; col < n; ++col)
+            {
+                int pivot = col;
+                double best = std::abs (jac[col * n + col]);
+SATURATION_CIRCUIT_UNROLL
+                for (int r = col + 1; r < n; ++r)
+                {
+                    const double a = std::abs (jac[r * n + col]);
+                    pivot = a > best ? r : pivot;
+                    best = a > best ? a : best;
+                }
+                if (! (best > 1e-300))
+                    return false;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = col + 1; r < n; ++r)
+                {
+                    const bool swap = pivot == r;
+SATURATION_CIRCUIT_UNROLL
+                    for (int c = col; c < n; ++c)
+                    {
+                        const double x = jac[col * n + c], y = jac[r * n + c];
+                        jac[col * n + c] = swap ? y : x;
+                        jac[r * n + c] = swap ? x : y;
+                    }
+                    const double x = res[col], y = res[r];
+                    res[col] = swap ? y : x;
+                    res[r] = swap ? x : y;
+                }
+                const double inverse = 1.0 / jac[col * n + col];
+                inverses[col] = inverse;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = col + 1; r < n; ++r)
+                {
+                    const double m = jac[r * n + col] * inverse;
+SATURATION_CIRCUIT_UNROLL
+                    for (int c = col + 1; c < n; ++c)
+                        jac[r * n + c] -= m * jac[col * n + c];
+                    res[r] -= m * res[col];
+                }
+            }
+SATURATION_CIRCUIT_UNROLL
+            for (int r = n - 1; r >= 0; --r)
+            {
+                double sum = res[r];
+SATURATION_CIRCUIT_UNROLL
+                for (int c = r + 1; c < n; ++c)
+                    sum -= jac[r * n + c] * res[c];
+                res[r] = sum * inverses[r];
+            }
+            return true;
+        }
+
+        /** As Circuit::solveMany() for count transistors alone: two junction controls each, three
+            injections each (base to emitter, base to collector, collector to emitter). */
+        template <int count>
+        void solveTransistors (State& st, const Slot& slot, const double* target) const noexcept
+        {
+            constexpr int n = 2 * count;
+            const int c0 = slot.firstControl, i0 = slot.firstInjection, p0 = slot.firstPart;
+            double* w = st.w.data() + c0;
+            double f[3 * count], gF[count], gR[count];
+            const auto evaluate = [&]
+            {
+SATURATION_CIRCUIT_UNROLL
+                for (int t = 0; t < count; ++t)
+                {
+                    const int p = p0 + t;
+                    const double is = parts[(size_t) p].bjt.saturationCurrent, iv = inverseVt[(size_t) p];
+                    const double ef = std::exp (std::min (w[2 * t] * iv, 80.0));
+                    const double er = std::exp (std::min (w[2 * t + 1] * iv, 80.0));
+                    const double iF = is * (ef - 1.0), iR = is * (er - 1.0);
+                    gF[t] = is * iv * ef;
+                    gR[t] = is * iv * er;
+                    f[3 * t] = iF * inverseBetaF[(size_t) p];
+                    f[3 * t + 1] = iR * inverseBetaR[(size_t) p];
+                    f[3 * t + 2] = iF - iR;
+                }
+            };
+            double previousWorst = 1e300;
+            bool fresh = false;
+            for (int iteration = 0; iteration < 100; ++iteration)
+            {
+                evaluate();
+                double res[n], jac[n * n], worst = 0.0;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                {
+                    const double* kr = k.data() + (c0 + r) * injections + i0;
+                    double sum = target[r];
+SATURATION_CIRCUIT_UNROLL
+                    for (int j = 0; j < 3 * count; ++j)
+                        sum += kr[j] * f[j];
+                    res[r] = w[r] - sum;
+                    worst = std::max (worst, std::abs (res[r]));
+                    const double* jf = jacobianF.data() + (c0 + r) * maxTransistors;
+                    const double* jr = jacobianR.data() + (c0 + r) * maxTransistors;
+SATURATION_CIRCUIT_UNROLL
+                    for (int t = 0; t < count; ++t)
+                    {
+                        // The tiny leaks evaluate() adds to the base currents' slopes, as Part::evaluate()
+                        jac[r * n + 2 * t] = (r == 2 * t ? 1.0 : 0.0) - (gF[t] * jf[t] + kr[3 * t] * 1e-12);
+                        jac[r * n + 2 * t + 1] = (r == 2 * t + 1 ? 1.0 : 0.0) - (gR[t] * jr[t] + kr[3 * t + 1] * 1e-12);
+                    }
+                }
+                if (worst < 1e-11 || (worst < 1e-8 && worst > 0.5 * previousWorst))
+                {
+                    fresh = true;
+                    break;
+                }
+                previousWorst = worst;
+
+                if (! solveSmall<n> (jac, res))
+                    break;
+
+                bool small = true;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                    small = small && std::abs (res[r]) < junctionStep;
+                if (small)
+                {
+SATURATION_CIRCUIT_UNROLL
+                    for (int t = 0; t < count; ++t)
+                    {
+                        const int p = p0 + t;
+                        const double dF = gF[t] * res[2 * t], dR = gR[t] * res[2 * t + 1];
+                        f[3 * t] -= (gF[t] * inverseBetaF[(size_t) p] + 1e-12) * res[2 * t];
+                        f[3 * t + 1] -= (gR[t] * inverseBetaR[(size_t) p] + 1e-12) * res[2 * t + 1];
+                        f[3 * t + 2] -= dF - dR;
+                    }
+SATURATION_CIRCUIT_UNROLL
+                    for (int r = 0; r < n; ++r)
+                        w[r] -= res[r];
+                    fresh = true;
+                    break;
+                }
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                    w[r] = parts[(size_t) (p0 + r / 2)].limit (w[r], w[r] - std::clamp (res[r], -0.5, 0.5));
+            }
+            if (! fresh)
+                evaluate();
+SATURATION_CIRCUIT_UNROLL
+            for (int j = 0; j < 3 * count; ++j)
+                st.f[(size_t) (i0 + j)] = f[j];
+        }
+
+        /** Single-control parts solved together (an op-amp with diodes in its feedback), as
+            Circuit::solveMany(): a junction's unknown is its control voltage, an op-amp's its
+            output. */
+        void solveMixed (State& st, const Slot& slot, const double* target) const noexcept
+        {
+            const int size = slot.controlCount, c0 = slot.firstControl, i0 = slot.firstInjection, p0 = slot.firstPart;
+            double f[controls], partial[controls];   // each part's injection, and its slope in its unknown
+            bool withOpAmp = false;
+
+            const auto evaluate = [&]
+            {
+                for (int a = 0; a < size; ++a)
+                {
+                    const auto& part = parts[(size_t) (p0 + a)];
+                    if (part.kind == Part::opAmp)
+                    {
+                        f[a] = st.f[(size_t) (i0 + a)];
+                        partial[a] = 1.0;
+                    }
+                    else
+                        part.evaluate (&st.w[(size_t) (c0 + a)], f + a, partial + a);
+                }
+            };
+            const auto linearPart = [&] (int row)
+            {
+                double sum = target[row];
+                for (int j = 0; j < size; ++j)
+                    sum += inside (c0 + row, i0 + j) * f[j];
+                return sum;
+            };
+
+            evaluate();
+            for (int a = 0; a < size; ++a)
+            {
+                const auto& owner = parts[(size_t) (p0 + a)];
+                if (owner.kind != Part::opAmp)
+                    continue;
+                withOpAmp = true;
+                const double self = inside (c0 + a, i0 + a), kk = std::min (self, 0.0);
+                const double t = linearPart (a) - self * f[a];
+                const double edge = (1.0 - 1e-6) * owner.swing;
+                st.f[(size_t) (i0 + a)] = std::clamp ((owner.centre + owner.gain * t) / (1.0 - owner.gain * kk),
+                                                      owner.centre - edge, owner.centre + edge);
+            }
+
+            double previousWorst = 1e300;
+            bool fresh = false;
+            const double stepTolerance = withOpAmp ? closeJunctionStep : junctionStep;
+            for (int iteration = 0; iteration < 100; ++iteration)
+            {
+                evaluate();
+                double res[controls], jac[controls * controls], worst = 0.0;
+                for (int row = 0; row < size; ++row)
+                {
+                    const auto& owner = parts[(size_t) (p0 + row)];
+                    const double sum = linearPart (row);
+                    double diagonal = 1.0, sign = -1.0;
+                    if (owner.kind == Part::opAmp)
+                    {
+                        st.w[(size_t) (c0 + row)] = sum;
+                        const double u = (st.f[(size_t) (i0 + row)] - owner.centre) / owner.swing;
+                        const double slope = owner.gain * (1.0 - u * u);
+                        res[row] = sum - std::atanh (u) * owner.swing / owner.gain;
+                        diagonal = -1.0 / slope;
+                        sign = 1.0;
+                        worst = std::max (worst, 1e-3 * std::abs (res[row]) * slope);
+                    }
+                    else
+                    {
+                        res[row] = st.w[(size_t) (c0 + row)] - sum;
+                        worst = std::max (worst, std::abs (res[row]));
+                    }
+                    for (int col = 0; col < size; ++col)
+                        jac[row * size + col] = (row == col ? diagonal : 0.0) + sign * inside (c0 + row, i0 + col) * partial[col];
+                }
+
+                if (worst < 1e-11 || (worst < 1e-8 && worst > 0.5 * previousWorst))
+                {
+                    fresh = true;
+                    break;
+                }
+                previousWorst = worst;
+
+                if (! solveAny (jac, res, size))
+                    break;
+
+                bool small = true;
+                for (int a = 0; a < size; ++a)
+                {
+                    const auto& part = parts[(size_t) (p0 + a)];
+                    small = small && std::abs (res[a]) < (part.kind == Part::opAmp ? 1e-7 * part.swing : stepTolerance);
+                }
+                if (small)
+                {
+                    for (int a = 0; a < size; ++a)
+                    {
+                        const auto& part = parts[(size_t) (p0 + a)];
+                        if (part.kind == Part::opAmp)
+                        {
+                            double& y = st.f[(size_t) (i0 + a)];
+                            const double closest = 1e-14 * part.swing;
+                            y = std::clamp (y - res[a], part.centre - part.swing + closest, part.centre + part.swing - closest);
+                        }
+                        else
+                        {
+                            f[a] -= partial[a] * res[a];
+                            st.w[(size_t) (c0 + a)] -= res[a];
+                        }
+                    }
+                    fresh = true;
+                    break;
+                }
+
+                for (int a = 0; a < size; ++a)
+                {
+                    const auto& part = parts[(size_t) (p0 + a)];
+                    if (part.kind == Part::opAmp)
+                    {
+                        double& y = st.f[(size_t) (i0 + a)];
+                        const double step = -res[a], lo = part.centre - part.swing, hi = part.centre + part.swing;
+                        const double closest = 1e-14 * part.swing;
+                        if (step > 0.0 && step > 0.5 * (hi - y))
+                            y = hi - std::max ((hi - y) * std::exp (-step / (hi - y)), closest);
+                        else if (step < 0.0 && -step > 0.5 * (y - lo))
+                            y = lo + std::max ((y - lo) * std::exp (step / (y - lo)), closest);
+                        else
+                            y += step;
+                        continue;
+                    }
+                    double& w = st.w[(size_t) (c0 + a)];
+                    w = part.limit (w, w - std::clamp (res[a], -0.5, 0.5));
+                }
+            }
+
+            if (! fresh)
+                evaluate();
+            for (int a = 0; a < size; ++a)
+                if (parts[(size_t) (p0 + a)].kind != Part::opAmp)
+                    st.f[(size_t) (i0 + a)] = f[a];
+        }
+
+        /** As solveSmall() for a size known only at run time (at most controls). */
+        static bool solveAny (double* jac, double* res, int n) noexcept
+        {
+            for (int col = 0; col < n; ++col)
+            {
+                int pivot = col;
+                double best = std::abs (jac[col * n + col]);
+                for (int r = col + 1; r < n; ++r)
+                    if (std::abs (jac[r * n + col]) > best)
+                    {
+                        best = std::abs (jac[r * n + col]);
+                        pivot = r;
+                    }
+                if (! (best > 1e-300))
+                    return false;
+                if (pivot != col)
+                {
+                    for (int c = 0; c < n; ++c)
+                        std::swap (jac[col * n + c], jac[pivot * n + c]);
+                    std::swap (res[col], res[pivot]);
+                }
+                const double inverse = 1.0 / jac[col * n + col];
+                for (int r = col + 1; r < n; ++r)
+                {
+                    const double m = jac[r * n + col] * inverse;
+                    for (int c = col + 1; c < n; ++c)
+                        jac[r * n + c] -= m * jac[col * n + c];
+                    res[r] -= m * res[col];
+                }
+            }
+            for (int r = n - 1; r >= 0; --r)
+            {
+                double sum = res[r];
+                for (int c = r + 1; c < n; ++c)
+                    sum -= jac[r * n + c] * res[c];
+                res[r] = sum / jac[r * n + r];
+            }
+            return true;
+        }
+    };
 };
 } // namespace SaturationCircuit
