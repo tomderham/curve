@@ -25,8 +25,10 @@
 
     It talks to the apps with AppleScript, run by osascript on a thread of its own, as an app can be
     slow to answer. macOS asks the first time whether Curve may control each app. It asks the apps
-    what's playing only while its window is open; Play/Pause, Next and Previous are parameters, so
-    MIDI Learn maps controls to them, and they work whether its window is open or not.
+    what's playing only while its window is open, and then only when they say it's changed, after
+    its own controls, and every so often, rather than every second: each answer starts a process,
+    and the position shown is counted on in between. Play/Pause, Next and Previous are parameters,
+    so MIDI Learn maps controls to them, and they work whether its window is open or not.
 */
 class MusicNode final : public juce::AudioPluginInstance,
                         public juce::ChangeBroadcaster,
@@ -74,7 +76,7 @@ public:
     /** Spotify: plays a link copied from it, e.g. https://open.spotify.com/track/... */
     void playSpotifyLink (const juce::String& link);
 
-    /** While its window is open, it asks the apps what's playing, once a second. */
+    /** While its window is open, it asks the apps what's playing, as they say it's changed. */
     void setWatching (bool shouldWatch);
 
     InternalParameter& getPlayPauseParameter() noexcept { return *playPauseParam; }
@@ -112,6 +114,7 @@ private:
 
     // Runs a script on the worker, and calls back with its output on the message thread
     void run (const juce::String& script, std::function<void (const juce::String&)> onDone = nullptr);
+    void runControl (const juce::String& script);   // then asks what's playing, if watching
     juce::String controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand) const;
 
     void updateNowPlaying (const juce::String& musicOutput, const juce::String& spotifyOutput);
@@ -122,6 +125,8 @@ private:
 
     mutable juce::CriticalSection lock;
     NowPlaying nowPlaying;
+    double positionReadAtMs = 0.0;          // when nowPlaying.position was last known
+    std::shared_ptr<void> appNotifications; // while watching (see MusicAppNotifications)
     juce::String problem, artworkFor;
 
     InternalParameter* playPauseParam = nullptr;

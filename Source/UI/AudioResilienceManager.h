@@ -862,6 +862,7 @@ private:
     bool isWaitingForMicrophone = false; // see holdForMicrophonePermission()
     bool idleExitHeld = false;           // exitIdleRelease() waits for the answer
     bool microphoneConfirmed = true;     // false after wake or an idle release, until checked
+    bool microphoneStatusRead = false;   // see holdForMicrophonePermission()
     bool wokeFromSleepFlag = false;
     juce::uint32 wakeRecoveryStartTimeMs = 0;
     std::shared_ptr<std::atomic<bool>> isAlive = std::make_shared<std::atomic<bool>> (true);
@@ -938,6 +939,7 @@ private:
 
             isWaitingForMicrophone = false;
             microphoneConfirmed = true;
+            microphoneStatusRead = true;
 
             if (std::exchange (idleExitHeld, false))
                 exitIdleRelease();
@@ -945,10 +947,17 @@ private:
                 doResilience();
         };
 
-        if (MicrophonePermission::askIfUndetermined (onAnswered))
+        // Read once: this process keeps the answer it started with (see MicrophonePermission), so
+        // reading it again, a round trip to macOS on this thread at every health check, tells nothing new
+        if (! microphoneStatusRead)
         {
-            isWaitingForMicrophone = true;
-            return true;
+            if (MicrophonePermission::askIfUndetermined (onAnswered))
+            {
+                isWaitingForMicrophone = true;
+                return true;
+            }
+
+            microphoneStatusRead = true;
         }
 
         // After wake or an idle release, before reopening. macOS forgets the answer when another copy

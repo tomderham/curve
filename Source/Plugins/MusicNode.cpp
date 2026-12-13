@@ -13,6 +13,7 @@
 */
 
 #include "MusicNode.h"
+#include "MusicAppNotifications.h"
 #include "../UI/CurveColours.h"
 
 #include <spawn.h>
@@ -68,7 +69,7 @@ return ""
 
 //==============================================================================
 /*  Runs the node's AppleScripts, and other slow work, one at a time on a thread of its own, and
-    while watching, asks the apps what's playing once a second.
+    while watching, asks the apps what's playing when asked to (see refresh()), and every so often.
 */
 class MusicNode::Worker final : public juce::Thread
 {
@@ -76,8 +77,8 @@ public:
     using Job = std::function<juce::String()>;
     using Done = std::function<void (const juce::String&)>;
 
-    // onWatchToUse is called on this thread, once a second while watching. Given here, before the
-    // thread starts, as it's never changed while it runs
+    // onWatchToUse is called on this thread while watching, after refresh() and every so often.
+    // Given here, before the thread starts, as it's never changed while it runs
     explicit Worker (std::function<void()> onWatchToUse) : Thread ("Curve Music"), onWatch (std::move (onWatchToUse))
     {
         startThread();
@@ -112,6 +113,14 @@ public:
     }
 
     std::atomic<bool> watching { false };
+
+    /** Asks the apps what's playing, soon, if watching: as they say it's changed, rather than every
+        second, which started a script each time. Any thread. */
+    void refresh()
+    {
+        refreshWanted = true;
+        notify();
+    }
 
     // On the worker's thread. Given up on after five seconds, e.g. an app that isn't answering, or
     // one waiting for macOS to ask whether Curve may control it, or as the worker stops.
@@ -253,7 +262,11 @@ public:
 private:
     void run() override
     {
-        auto lastWatch = juce::Time::getMillisecondCounter() - 1000;
+        // Asked again every so often anyway: the apps don't say when a track's moved to a new
+        // place in it, e.g. with the scrubber in Music, and the position shown is counted on from
+        // the last answer
+        constexpr juce::uint32 askAgainAfterMs = 15000;
+        auto lastWatch = juce::Time::getMillisecondCounter();
 
         while (! threadShouldExit())
         {
@@ -280,7 +293,8 @@ private:
                 continue;
             }
 
-            if (watching.load() && juce::Time::getMillisecondCounter() - lastWatch >= 1000)
+            if (watching.load() && (refreshWanted.exchange (false)
+                                     || juce::Time::getMillisecondCounter() - lastWatch >= askAgainAfterMs))
             {
                 lastWatch = juce::Time::getMillisecondCounter();
 
@@ -295,6 +309,7 @@ private:
     }
 
     const std::function<void()> onWatch;
+    std::atomic<bool> refreshWanted { false };
     juce::CriticalSection queueLock;
     std::deque<std::pair<Job, Done>> queue;
 
@@ -710,11 +725,14 @@ private:
         repaint();
     }
 
-    // A search once typing pauses
+    // A search once typing pauses. The position moves on while playing, between the apps' answers
     void timerCallback() override
     {
         if (searchPending != 0 && juce::Time::getMillisecondCounter() - searchPending > 500)
             runSearch();
+
+        if (music.getNowPlaying().isPlaying)
+            repaint (positionArea.getUnion (timesArea));
     }
 
     void update()
@@ -890,6 +908,7 @@ MusicNode::~MusicNode()
 {
     *alive = false;
     cancelPendingUpdate();
+    appNotifications = nullptr; // before the worker its callback refreshes
 
     // A script stops within a few milliseconds of being told to, but a download can take seconds
     // to give up, which would hold up the message thread, e.g. switching presets. The worker is
@@ -936,7 +955,13 @@ bool MusicNode::isSpotifyInstalled()
 MusicNode::NowPlaying MusicNode::getNowPlaying() const
 {
     const juce::ScopedLock sl (lock);
-    return nowPlaying;
+    auto n = nowPlaying;
+
+    // Counted on from when the app last said, as it's asked only when something changes
+    if (n.isPlaying && n.duration > 0.0)
+        n.position = juce::jmin (n.duration, n.position + (juce::Time::getMillisecondCounterHiRes() - positionReadAtMs) / 1000.0);
+
+    return n;
 }
 
 juce::String MusicNode::getProblem() const
@@ -1011,27 +1036,34 @@ end if
     return "tell application \"Music\" to " + musicCommand;
 }
 
-void MusicNode::playPause()         { run (controlScript ("playpause", "playpause")); }
-void MusicNode::next()              { run (controlScript ("next track", "next track")); }
-void MusicNode::previous()          { run (controlScript ("previous track", "previous track")); }
+// What's playing asked again once it's done, if the window's open, as not every change is announced
+void MusicNode::runControl (const juce::String& script)
+{
+    run (script, [this] (const juce::String&) { getWorker().refresh(); });
+}
+
+void MusicNode::playPause()         { runControl (controlScript ("playpause", "playpause")); }
+void MusicNode::next()              { runControl (controlScript ("next track", "next track")); }
+void MusicNode::previous()          { runControl (controlScript ("previous track", "previous track")); }
 
 void MusicNode::seek (double seconds)
 {
     const auto value = juce::String (seconds, 1).replaceCharacter (',', '.');
-    run (controlScript ("set player position to " + value, "set player position to " + value));
+    runControl (controlScript ("set player position to " + value, "set player position to " + value));
 
     const juce::ScopedLock sl (lock);
     nowPlaying.position = seconds;
+    positionReadAtMs = juce::Time::getMillisecondCounterHiRes();
 }
 
 void MusicNode::playTrack (const juce::String& id)
 {
-    run ("tell application \"Music\" to play (first track of library playlist 1 whose persistent ID is " + quoted (id) + ")");
+    runControl ("tell application \"Music\" to play (first track of library playlist 1 whose persistent ID is " + quoted (id) + ")");
 }
 
 void MusicNode::playPlaylist (const juce::String& id)
 {
-    run ("tell application \"Music\" to play (first user playlist whose persistent ID is " + quoted (id) + ")");
+    runControl ("tell application \"Music\" to play (first user playlist whose persistent ID is " + quoted (id) + ")");
 }
 
 void MusicNode::playSpotifyLink (const juce::String& link)
@@ -1054,7 +1086,7 @@ void MusicNode::playSpotifyLink (const juce::String& link)
     }
 
     if (uri.startsWith ("spotify:"))
-        run ("tell application \"Spotify\" to play track " + quoted (uri));
+        runControl ("tell application \"Spotify\" to play track " + quoted (uri));
 }
 
 static juce::Array<MusicNode::Item> parseItems (const juce::String& output, bool detailIsSecond)
@@ -1116,7 +1148,20 @@ end songWord
 
 void MusicNode::setWatching (bool shouldWatch)
 {
-    getWorker().watching = shouldWatch;
+    auto& w = getWorker();
+    w.watching = shouldWatch;
+
+    if (! shouldWatch)
+    {
+        appNotifications = nullptr;
+        return;
+    }
+
+    // Asked now, then whenever an app says what's playing has changed
+    if (appNotifications == nullptr)
+        appNotifications = MusicAppNotifications::observe ([&w] { w.refresh(); });
+
+    w.refresh();
 }
 
 void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::String& spotifyOutput)
@@ -1173,6 +1218,7 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
             chosen.artwork = nowPlaying.artwork;
 
         nowPlaying = chosen;
+        positionReadAtMs = juce::Time::getMillisecondCounterHiRes();
         problem = newProblem;
     }
 

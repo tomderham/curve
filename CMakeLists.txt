@@ -73,6 +73,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/SpeakerEmulationNode.cpp
     Source/Plugins/StereoUtilityNode.cpp
     Source/Plugins/OutputInterfaceLoopbackNode.mm
+    Source/Plugins/MusicAppNotifications.h
+    Source/Plugins/MusicAppNotifications.mm
     Source/UI/GraphEditorPanel.cpp
     Source/UI/DockIconManager.h
     Source/UI/DockIconManager.mm
