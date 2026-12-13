@@ -212,6 +212,22 @@ double combPeak (const std::vector<float>& x, double sampleRate, double from, do
     return best;
 }
 
+/** Normalized echo density (Abel and Huang): in a 20 ms window from `from`, the share of samples
+    more than one standard deviation out, over Gaussian noise's (0.3173). About 1 once the echoes
+    have merged into noise; lower while they're still apart. */
+double echoDensity (const std::vector<float>& x, double sampleRate, double from)
+{
+    const auto a = (size_t) (from * sampleRate), n = (size_t) (0.02 * sampleRate);
+    double sum = 0.0;
+    for (size_t i = a; i < a + n; ++i)
+        sum += (double) x[i] * x[i];
+    const double sd = std::sqrt (sum / (double) n);
+    size_t out = 0;
+    for (size_t i = a; i < a + n; ++i)
+        out += std::abs (x[i]) > sd ? 1 : 0;
+    return (double) out / (double) n / 0.3173;
+}
+
 bool finiteAndBelow (const Stereo& s, float limit)
 {
     for (size_t n = 0; n < s.left.size(); ++n)
@@ -479,7 +495,42 @@ int main()
         const double modernAbove17 = highShare (modern, 17000.0), modernAbove12 = highShare (modern, 12000.0);
         checkRange ("Vintage: above 17 kHz, re Modern (dB)", highShare (vintage, 17000.0) - modernAbove17, -200.0, -25.0);
         checkRange ("Vintage: above 12 kHz, re Modern (dB; its band reaches 15 kHz)", highShare (vintage, 12000.0) - modernAbove12, -8.0, 0.5);
-        checkRange ("Lo-Fi: above 12 kHz, re Modern (dB)", highShare (loFi, 12000.0) - modernAbove12, -200.0, -25.0);
+        checkRange ("Lo-Fi: above 12 kHz, re Modern (dB; gentler filters)", highShare (loFi, 12000.0) - modernAbove12, -200.0, -15.0);
+
+        // Vintage's sparser tank: the echoes stay apart for longer
+        const auto density = [rate] (int character, double from)
+        {
+            auto c = plain (2.0);
+            c.character = character;
+            c.preDelayMs = 0.0;
+            const auto out = run (c, impulse (rate, 1.0), rate);
+            return echoDensity (out.left, rate, from);
+        };
+        for (double from : { 0.04, 0.08 })
+        {
+            char name[96];
+            std::snprintf (name, sizeof name, "Echo density at %.0f ms: Modern", 1000.0 * from);
+            const double modernDensity = density (modern, from);
+            checkRange (name, modernDensity, 0.6, 1.3);
+            std::snprintf (name, sizeof name, "Echo density at %.0f ms: Vintage, re Modern", 1000.0 * from);
+            checkRange (name, density (vintage, from) / modernDensity, 0.0, 0.8);
+        }
+        checkRange ("Echo density at 400 ms: Vintage (merged by then)", density (vintage, 0.4), 0.6, 1.3);
+
+        // Lo-Fi samples at 20 kHz behind gentle filters: a 15 kHz tone partly aliases to 5 kHz
+        const auto alias = [rate] (int character)
+        {
+            auto c = plain (2.0);
+            c.character = character;
+            auto in = silence (rate, 2.0);
+            for (size_t n = 0; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = (float) (0.1 * std::sin (2.0 * pi * 15000.0 * (double) n / rate));
+            const auto out = run (c, in, rate);
+            const auto at5k = bandPass (bandPass (out.left, 5000.0, 8.0, rate), 5000.0, 8.0, rate);
+            return db (power (at5k, rate, 1.0, 2.0) / power (in.left, rate, 1.0, 2.0));
+        };
+        checkRange ("Vintage: a 15 kHz tone's wet at 5 kHz (dB; no aliasing, only its 16-bit grain)", alias (vintage), -400.0, -60.0);
+        checkRange ("Lo-Fi: a 15 kHz tone's wet at 5 kHz (dB; aliased)", alias (loFi), -50.0, -15.0);
 
         for (int character : { vintage, loFi })
         {
@@ -505,8 +556,8 @@ int main()
         };
         const double modernNoise = noiseShare (modern), loFiNoise = noiseShare (loFi);
         checkRange ("Modern: a 500 Hz sine's wet above 2.5 kHz (dB)", modernNoise, -400.0, -80.0);
-        checkRange ("Lo-Fi: a 500 Hz sine's wet above 2.5 kHz (dB; the converters' noise)", loFiNoise, -75.0, -40.0);
-        checkRange ("Vintage: a 500 Hz sine's wet above 2.5 kHz (dB; 16-bit, far down)", noiseShare (vintage), -400.0, -75.0);
+        checkRange ("Lo-Fi: a 500 Hz sine's wet above 2.5 kHz (dB; the converters' noise and aliasing)", loFiNoise, -50.0, -30.0);
+        checkRange ("Vintage: a 500 Hz sine's wet above 2.5 kHz (dB; 16-bit, far down)", noiseShare (vintage), -400.0, -65.0);
 
         // The fixed-point tank stops dead, so it sleeps
         {

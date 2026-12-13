@@ -52,13 +52,14 @@
 
     Output: eight taps per side across all lanes' delays, then width and mix.
 
-    Character: Modern is the above. Vintage and Lo-Fi make it a 1980s digital reverb: converters
-    around the tank, steep low-passes (15 kHz for Vintage, a late-80s 16-bit unit; 10 kHz for
-    Lo-Fi, a mid-80s 12-bit one), a tank stored in 16-bit fixed point (truncated toward zero, so
-    the tail grains as it fades and then stops dead, with no limit cycles), and less diffusion,
-    for a grainier, less dense tail. Lo-Fi's converters are also 12-bit behind a 2:1 compander,
-    so a noise that follows the level rides on the reverb, as on the budget units of the time.
-    Modern runs none of this, so it is exactly the reverb it was.
+    Character: Modern is the above. Vintage makes it a late-1980s 16-bit rack reverb:
+    converters around the tank with steep 15 kHz low-passes, a tank stored in 16-bit fixed point
+    (truncated toward zero, so the tail grains as it fades and then stops dead, with no limit
+    cycles), and much less diffusion, so the echoes stay apart longer: a sparser, grainier tail.
+    Lo-Fi goes further, to a budget unit of the early 1980s: on top of Vintage's tank, converters
+    that sample at 20 kHz with gentle 7 kHz filters (so some aliasing gets through) and 10 bits
+    behind a 2:1 compander (a gritty noise that follows the level). Modern runs none of this,
+    so it is exactly the reverb it was.
 
     Sample-rate independent (everything is in ms and Hz), no latency, no
     allocation after prepare(). Sleeps while the input and the tail are silent.
@@ -96,16 +97,17 @@ constexpr double highCrossoverHz = 4000.0;
 constexpr double maxModulationMs = 0.4;      // peak excursion of the modulated allpasses
 constexpr double inputFadeSeconds = 0.02;    // the input's fade in after a reset
 
-/** Character: the converters' bandwidths, the tank's word length, Lo-Fi's converters' word
-    length, and how much less the allpasses diffuse. */
-constexpr double vintageBandHz = 15000.0;
-constexpr double loFiBandHz = 10000.0;
+/** Character: the converters' bandwidths and filters, Lo-Fi's sample rate and word length, the
+    tank's word length, and how much less the allpasses diffuse. */
+constexpr double vintageBandHz = 15000.0;       // 8th-order filters
+constexpr double loFiBandHz = 7000.0;           // 4th-order: gentle, so some aliasing gets through
+constexpr double loFiRateHz = 20000.0;
 /** The tank's 16-bit word, its full scale 18 dB over the levels the input usually brings (as a
     unit's input control would be set): the grain stays at the end of the tail, and the
     truncation's loss at low levels barely shortens the decay. */
 constexpr double tankSteps = 32768.0 * 8.0;
-constexpr double loFiSteps = 2048.0;           // 12-bit
-constexpr double vintageDiffusion = 0.8;       // the allpass gains' share
+constexpr double loFiSteps = 512.0;            // 10-bit
+constexpr double vintageDiffusion = 0.25;      // the allpass gains' share
 constexpr double companderReleaseSeconds = 0.03;
 
 /** The tank's scale for a Size position: 0.15x to 1.5x of the lengths below, exponentially. */
@@ -255,18 +257,21 @@ struct Svf
     }
 };
 
-/** A converter's anti-aliasing or reconstruction filter: an 8th-order Butterworth low-pass,
-    four state-variable sections. */
+/** A converter's anti-aliasing or reconstruction filter: a Butterworth low-pass, 8th-order (four
+    state-variable sections) or 4th-order (the first two). */
 struct ConverterFilter
 {
     std::array<Svf, 4> sections;
+    size_t used = 4;
 
-    void setCutoff (double hz, double sampleRate) noexcept
+    void setCutoff (double hz, double sampleRate, bool steep) noexcept
     {
-        // 1/Q of the 8th-order Butterworth's pole pairs
-        constexpr std::array<double, 4> damping { 1.9616, 1.6629, 1.1111, 0.3902 };
-        for (size_t i = 0; i < 4; ++i)
-            sections[i].setCutoff (hz, sampleRate, damping[i]);
+        // 1/Q of the Butterworth's pole pairs
+        constexpr std::array<double, 4> eighth { 1.9616, 1.6629, 1.1111, 0.3902 };
+        constexpr std::array<double, 2> fourth { 1.8478, 0.7654 };
+        used = steep ? 4 : 2;
+        for (size_t i = 0; i < used; ++i)
+            sections[i].setCutoff (hz, sampleRate, steep ? eighth[i] : fourth[i]);
     }
 
     void clear() noexcept    { for (auto& f : sections) f.clear(); }
@@ -274,9 +279,9 @@ struct ConverterFilter
     float process (float x) noexcept
     {
         float low, high;
-        for (auto& f : sections)
+        for (size_t i = 0; i < used; ++i)
         {
-            f.process (x, low, high);
+            sections[i].process (x, low, high);
             x = low;
         }
         return x;
@@ -291,23 +296,36 @@ inline float fixedPoint (float x, double steps) noexcept
     return std::trunc (x * s) / s;
 }
 
-/** A converter behind a 2:1 compander: the signal is compressed by its envelope, stored in a
-    short word, and expanded back, so the rounding noise follows the level. */
+/** A low-rate converter behind a 2:1 compander: it takes a sample at its own rate (so what it
+    can't represent aliases), compressed by the envelope, stored in a short word and expanded
+    back, so the rounding noise follows the level. Between its samples it interpolates, one of
+    its periods late: holding each would fold its images back down at the host's rate, a grit
+    the real units didn't have. */
 struct CompandedConverter
 {
-    float envelope = 0.0f, release = 0.999f;
+    float envelope = 0.0f, release = 0.999f, previous = 0.0f, latest = 0.0f, lastInput = 0.0f;
+    double phase = 1.0, step = 1.0;     // step: the converter's rate over the sample rate
 
-    void clear() noexcept    { envelope = 0.0f; }
+    void clear() noexcept    { envelope = previous = latest = lastInput = 0.0f; phase = 1.0; }
 
     float process (float x, double steps) noexcept
     {
-        const float a = std::abs (x);
-        envelope = std::max (a, release * envelope);
-        if (envelope < 1.0e-9f)
-            return 0.0f;
-        const float gain = std::sqrt (envelope);     // a level e goes through at sqrt(e)
-        const float s = (float) steps;
-        return std::clamp (std::round (x / gain * s) / s, -1.0f, 1.0f) * gain;
+        envelope = std::max (std::abs (x), release * envelope);
+        phase += step;
+        if (phase >= 1.0)
+        {
+            // Its sample falls between the last input and this one: taken there, on its own even
+            // grid (taking this one instead would jitter it by up to a sample)
+            phase -= std::floor (phase);
+            const float since = (float) (phase / step);     // how far back the instant is, in samples
+            const float at = x + since * (lastInput - x);
+            previous = latest;
+            const float gain = std::sqrt (envelope);     // a level e goes through at sqrt(e)
+            const float s = (float) steps;
+            latest = envelope < 1.0e-9f ? 0.0f : std::clamp (std::round (at / gain * s) / s, -1.0f, 1.0f) * gain;
+        }
+        lastInput = x;
+        return previous + (float) phase * (latest - previous);
     }
 };
 
@@ -364,8 +382,12 @@ public:
         lowSplit = onePole (lowCrossoverHz, sampleRate);
         highSplit = onePole (highCrossoverHz, sampleRate);
         const float release = (float) std::exp (-1.0 / (companderReleaseSeconds * sampleRate));
-        for (auto& c : inputConverters)  c.release = release;
-        for (auto& c : outputConverters) c.release = release;
+        for (auto* converters : { &inputConverters, &outputConverters })
+            for (auto& c : *converters)
+            {
+                c.release = release;
+                c.step = std::min (1.0, loFiRateHz / sampleRate);
+            }
 
         for (size_t s = 0; s < 2; ++s)
             for (size_t i = 0; i < 4; ++i)
@@ -587,11 +609,12 @@ private:
         loFiAmountTarget = controls.character == loFi ? 1.0f : 0.0f;
         if (controls.character != modern)
         {
-            const double band = controls.character == loFi ? loFiBandHz : vintageBandHz;
+            const bool steep = controls.character != loFi;
+            const double band = steep ? vintageBandHz : loFiBandHz;
             for (size_t s = 0; s < 2; ++s)
             {
-                inputFilters[s].setCutoff (band, sampleRate);
-                outputFilters[s].setCutoff (band, sampleRate);
+                inputFilters[s].setCutoff (band, sampleRate, steep);
+                outputFilters[s].setCutoff (band, sampleRate, steep);
             }
         }
         // Frozen, the modulation fades out: its fractional reads lose a little treble on each pass
@@ -701,17 +724,22 @@ private:
         }
     }
 
-    /** A converter: its filter, and Lo-Fi's short word, crossfaded in. */
-    float convert (ConverterFilter& filter, CompandedConverter& converter, float x) noexcept
+    /** The input's converter: the anti-aliasing filter, then Lo-Fi's sampling, crossfaded in. */
+    float inputConverter (size_t side, float x) noexcept
     {
-        const float band = filter.process (x);
-        const float shortWord = converter.process (band, loFiSteps);
-        const float y = band + loFiAmount * (shortWord - band);
+        const float band = inputFilters[side].process (x);
+        const float sampled = inputConverters[side].process (band, loFiSteps);
+        const float y = band + loFiAmount * (sampled - band);
         return x + characterAmount * (y - x);
     }
 
-    float inputConverter (size_t side, float x) noexcept  { return convert (inputFilters[side], inputConverters[side], x); }
-    float outputConverter (size_t side, float x) noexcept { return convert (outputFilters[side], outputConverters[side], x); }
+    /** The output's: Lo-Fi's sampling, crossfaded in, then the reconstruction filter. */
+    float outputConverter (size_t side, float x) noexcept
+    {
+        const float sampled = outputConverters[side].process (x, loFiSteps);
+        const float y = outputFilters[side].process (x + loFiAmount * (sampled - x));
+        return x + characterAmount * (y - x);
+    }
 
     /** What the tank stores: the fixed-point word, crossfaded in (not while frozen: truncation
         toward zero would let a held tail fade). */

@@ -47,8 +47,8 @@ public:
 
         const std::array<const char*, 3> characterTips {
             "Today's reverb: smooth and full-range",
-            "A late-1980s 16-bit rack reverb: converters with a 15 kHz band, a tank stored in 16 bits, less diffusion",
-            "A mid-1980s budget reverb: 12-bit converters behind a compander, with a 10 kHz band and a noise that follows the level"
+            "A late-1980s 16-bit rack reverb: a sparser tail whose echoes stay apart longer, a 15 kHz band, and 16-bit grain at the very end",
+            "An early-1980s budget reverb: Vintage's tail through 10-bit converters at 20 kHz, with a 7 kHz band, some aliasing and a gritty noise that follows the level"
         };
         for (size_t i = 0; i < characterButtons.size(); ++i)
         {
