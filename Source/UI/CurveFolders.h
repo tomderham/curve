@@ -17,11 +17,12 @@
 
 juce::PropertiesFile* getUserSettings();
 
-/** The folders chosen in Preferences > Files: where the recorder saves, and where scores and backing
-    tracks are opened from first. A folder that's gone falls back to the default. */
+/** The folders chosen in Preferences > Files: where the recorder saves, and where scores, backing
+    tracks and impulse responses are opened from first. A folder that's gone falls back to the
+    default. */
 namespace CurveFolders
 {
-    enum class Kind { recordings, scores, backingTracks };
+    enum class Kind { recordings, scores, backingTracks, impulseResponses };
 
     inline const char* getSettingKey (Kind kind)
     {
@@ -29,6 +30,7 @@ namespace CurveFolders
         {
             case Kind::scores:          return "scoresFolder";
             case Kind::backingTracks:   return "backingTracksFolder";
+            case Kind::impulseResponses: return "impulseResponsesFolder";
             case Kind::recordings:      break;
         }
 
@@ -44,6 +46,7 @@ namespace CurveFolders
         {
             case Kind::scores:          return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
             case Kind::backingTracks:   return juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+            case Kind::impulseResponses: return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
             case Kind::recordings:      break;
         }
 
@@ -66,7 +69,7 @@ namespace CurveFolders
             if (isFolder (chosen))
                 return juce::File (chosen);
 
-            if (kind != Kind::recordings && chosen.isEmpty())
+            if ((kind == Kind::scores || kind == Kind::backingTracks) && chosen.isEmpty())
                 if (const auto path = settings->getValue (sharedMediaKey); isFolder (path))
                     return juce::File (path);
         }

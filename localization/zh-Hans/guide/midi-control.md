@@ -104,5 +104,6 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Metronome | 音量、重音和 Clicks |
 | Music Remote | Play/Pause、Next Track 和 Previous Track |
 | Score Viewer | Next Page 和 Previous Page |
+| IR Loader | Next IR 和 Previous IR，以及它的旋钮 |
 
 Headphone Speaker Emulation、Invert Phase 以及 Mid/Side Encoder 和 Decoder 没有设置，因此请改为映射它们的旁通。Delay 无法映射。

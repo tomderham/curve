@@ -50,6 +50,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Recordings | Audio Recorder 存储录音的位置，也是 Looper 首先建议存储循环的位置。 | 桌面 |
 | Scores | Score Viewer 打开乐谱时首先查找的位置。 | 文稿 |
 | Backing Tracks | Player 添加音轨时首先查找的位置。 | 音乐 |
+| Impulse Responses | IR Loader 打开 IR 时首先查找的位置，也是尚未打开 IR 时它依次切换的 IR 所在的位置。 | 文稿 |
 
 点按 Choose... 来选取文件夹。如果所选文件夹已不存在，Curve 会使用默认位置。请参阅 [Curve Plugins](curve-plugins.md)。
 

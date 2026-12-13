@@ -1,0 +1,155 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "InternalParameter.h"
+#include "ConvolutionDsp.h"
+
+//==============================================================================
+/**
+    An internal AudioProcessor that plays an impulse response from a file: a guitar cabinet and
+    its microphone, a room, a hall, a spring or plate, or anything else recorded or made as an IR
+    (see ConvolutionDsp).
+
+    WAV, AIFF, FLAC or CAF; mono, stereo, or true stereo (four channels: left to left, left to
+    right, right to left, right to right). Brought to the session's sample rate when loaded. No
+    latency, whatever the IR's length. The file's path is saved, not the file.
+
+    Length (a share of the IR, faded out), Pre-delay, Low Cut and High Cut, Width, Level, Auto
+    Level (matches each IR's level), and Mix. ◀ ▶ step through the IRs in the file's folder, as
+    parameters, so MIDI can do it too.
+
+    Stereo out, from a mono or stereo input. With no IR, or one that can't be read, the input
+    passes through. It has its own bypass, so its window can have a Bypass button; Curve's bypass
+    drives the same parameter. Switching it fades over 15 ms, and switching back on starts with
+    nothing of what was playing before.
+*/
+class IRLoaderNode final : public juce::AudioPluginInstance,
+                           public juce::ChangeBroadcaster,
+                           private juce::AudioProcessorParameter::Listener,
+                           private juce::AsyncUpdater
+{
+public:
+    IRLoaderNode();
+    ~IRLoaderNode() override;
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    void reset() override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    //==============================================================================
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "IR Loader"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override;
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+    void fillInPluginDescription (juce::PluginDescription& description) const override;
+
+    //==============================================================================
+    /** The files it opens. */
+    static constexpr const char* fileWildcard = "*.wav;*.wave;*.aif;*.aiff;*.flac;*.caf";
+    static bool canOpen (const juce::File&);
+
+    /** The IRs in a folder, in the order the Finder lists them. */
+    static juce::Array<juce::File> listIrs (const juce::File& folder);
+
+    /** Message thread. Loads it (none: no IR). Says so to change listeners. */
+    void setFile (const juce::File&);
+    juce::File getFile() const { return file; }
+
+    /** The next (1) or previous (-1) IR in the file's folder, round to the start or end; with no
+        file, the first or last in the IR folder chosen in Preferences. Message thread. */
+    void step (int direction);
+
+    /** What's loaded, for the window. */
+    struct Info
+    {
+        enum class Status { none, loading, loaded, missing, unreadable };
+        Status status = Status::none;
+        int numChannels = 0;
+        double fileSampleRate = 0.0;
+        double seconds = 0.0;
+        bool cut = false;                 // longer than maxSeconds: the rest is left off
+        std::vector<float> envelopeDb;    // its level over time, for a picture
+    };
+    Info getInfo() const;
+
+    static constexpr double maxSeconds = 30.0;
+
+    //==============================================================================
+    InternalParameter& getMixParameter() noexcept         { return *mixParam; }
+    InternalParameter& getLengthParameter() noexcept      { return *lengthParam; }
+    InternalParameter& getPreDelayParameter() noexcept    { return *preDelayParam; }
+    InternalParameter& getLowCutParameter() noexcept      { return *lowCutParam; }
+    InternalParameter& getHighCutParameter() noexcept     { return *highCutParam; }
+    InternalParameter& getWidthParameter() noexcept       { return *widthParam; }
+    InternalParameter& getLevelParameter() noexcept       { return *levelParam; }
+    InternalParameter& getAutoLevelParameter() noexcept   { return *autoLevelParam; }
+    InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
+    InternalParameter& getNextParameter() noexcept        { return *nextParam; }
+    InternalParameter& getPreviousParameter() noexcept    { return *previousParam; }
+
+    /** For tests: waits until the loader has nothing left to do (up to the time given). */
+    bool waitUntilLoaded (int milliseconds);
+
+private:
+    class Loader;
+
+    InternalParameter* add (std::unique_ptr<InternalParameter>);
+    void parameterValueChanged (int, float) override;
+    void parameterGestureChanged (int, bool) override {}
+    void handleAsyncUpdate() override;
+    void requestLoad();
+    ConvolutionDsp::Settings currentSettings() const;
+
+    InternalParameter* mixParam = nullptr;
+    InternalParameter* lengthParam = nullptr;
+    InternalParameter* preDelayParam = nullptr;
+    InternalParameter* lowCutParam = nullptr;
+    InternalParameter* highCutParam = nullptr;
+    InternalParameter* widthParam = nullptr;
+    InternalParameter* levelParam = nullptr;
+    InternalParameter* autoLevelParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
+    InternalParameter* nextParam = nullptr;
+    InternalParameter* previousParam = nullptr;
+
+    juce::File file;
+    ConvolutionDsp::Player player;
+    std::unique_ptr<Loader> loader;   // after the player: goes first
+
+    double preparedRate = 0.0;
+    int preparedInputs = 2;
+    float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    juce::AudioBuffer<float> dryBuffer;
+    std::atomic<int> pendingSteps { 0 };
+    std::atomic<bool> lengthChanged { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IRLoaderNode)
+};

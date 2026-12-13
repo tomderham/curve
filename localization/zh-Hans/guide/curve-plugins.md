@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Gain、Compressor、Clipper、Pan、Stereo Utility、Delay、Headphone Crossfeed 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Gain、Compressor、Clipper、Pan、Stereo Utility、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。
@@ -42,6 +42,15 @@ Gain、Compressor、Clipper、Pan、Stereo Utility、Delay、Headphone Crossfeed
 ## EQ
 
 - **Parametric EQ：** 指向 Apple 多频段参数均衡器 AUNBandEQ 的快捷方式，常用于校准。多通道。同一菜单还可以[导入耳机配置文件或 EQ 文件](eq-and-autoeq.md)。
+
+## 脉冲响应 (Impulse Responses)
+
+- **IR Loader：** 从文件播放一段脉冲响应（IR）。IR 记录了一个空间或一件设备对一次单击的响应，所以你通过它演奏的任何声音，听起来都像是在那里演奏的：吉他箱体和它的话筒、房间、大厅、弹簧或板式混响，或任何其他 IR，包括你自己制作的。输出为立体声，输入可以是单声道或立体声。
+  - **Open...** 打开一个 IR，即 WAV、AIFF、FLAC 或 CAF 文件，也可以把文件拖放到窗口上。◀ 和 ▶ 切换到同一文件夹中的上一个和下一个 IR，到头后回到开头；点按名称会列出该文件夹中的 IR。尚未打开任何 IR 时，它们会在你的“文稿”文件夹中查找，或在 Preferences 的 Files 标签页中选择的文件夹中查找。单声道文件在两侧播放，立体声文件左到左、右到右。四声道文件为真立体声：左到左、左到右、右到左、右到右。窗口显示 IR 随时间变化的电平、声道数、长度和采样率。采样率不同的 IR 会在载入时转换。
+  - 预设存储的是文件的位置，而不是文件本身。如果文件被移动了，窗口会显示 File not found，输入会原样通过，直到文件回来或你打开另一个文件。将 IR Loader 设为 Vary by Scene，即可让每个[场景](presets.md)有自己的 IR，例如为独奏换一个箱体；切换 IR 时会从一个交叉淡化到另一个。
+  - **Length** 设置从开头起播放 IR 的多少，用来缩短混响或箱体的余响：低于 100% 时其余部分被舍去，保留的部分在其最后五分之一内淡出。窗口会以阴影显示被舍去的部分。**Pre-delay** 把 IR 的声音最多延后 250 ms，在音符与其混响之间留出空间。**Low Cut** 和 **High Cut** 对 IR 的声音滤波；在范围的两端它们处于关闭状态。**Width** 把 IR 的声音收窄到单声道（0%），或展宽到两倍（200%）。**Level** 设置它的电平。
+  - **Auto Level** 默认开启，它把每个 IR 调到与输入大致相同的电平，方便你在相同电平下比较和切换 IR。关闭时，IR 的响度由其文件决定。**Mix** 设置输入与 IR 声音的比例，从纯输入到纯 IR 声音；在两者之间，例如可以把吉他直录信号与其箱体声音混合。窗口里的脚踏开关与节点自身的旁通按钮作用相同。
+  - 无论 IR 多长都没有延迟。较长的 IR（如大厅）比较短的 IR（如箱体）占用更多 CPU，但即使是 96 kHz、10 秒的真立体声 IR，也只占用一个核心的百分之几。
 
 ## 耳机 (Headphones)
 

@@ -1,0 +1,973 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   SPDX-License-Identifier: MIT
+
+   This file doesn't depend on JUCE, so unlike the rest of Curve (AGPLv3) it
+   is licensed under the MIT license:
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to
+   deal in the Software without restriction, including without limitation the
+   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+   sell copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+   IN THE SOFTWARE.
+==============================================================================
+*/
+
+#pragma once
+
+// The IR Loader's processing, with no JUCE, so the tests build it on its own.
+//
+// Engine: convolution with no latency, at a cost that grows with the IR's length but not with how
+// small the host's blocks are, and without the audio thread ever doing a long IR's work at once:
+//
+//   IR [0, 64)        a direct FIR, sample by sample
+//   IR [64, 512)      FFT partitions of 64 (7 of them)
+//   IR [512, 4096)    FFT partitions of 512 (7)
+//   IR [4096, end)    FFT partitions of 4096, as many as the IR needs
+//
+// Each FFT stage handles the IR from its own block size on, so a block's result is due the moment
+// the block is complete (uniformly partitioned overlap-save, with a frequency-domain delay line).
+// At each block boundary a stage does one forward FFT per input and one inverse per output, with
+// the newest block's partition; the other partitions' multiply-adds, which use only older blocks,
+// are spread evenly over the block before. So a 10 s reverb costs a little in every block, rather
+// than everything every 4096 samples.
+//
+// Player: what's around the engine, on the audio thread. Engines are built elsewhere (a loader
+// thread) and handed over without locks; changing the IR crossfades from the old engine to the new
+// over 50 ms. Pre-delay (crossfaded when it changes), Width, Low Cut and High Cut, Level, the IR's
+// own level match (Auto Level), and Mix. With no IR, the input passes through.
+//
+// Also here: building an engine from a file's channels (mono, stereo or true stereo; trimmed to
+// Length with a fade), the level match, and the offline resampler that brings an IR to the
+// session's sample rate.
+
+#include <vecLib/vDSP.h>   // just vDSP: Accelerate.h brings in CarbonCore, whose global pi clashes
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+namespace ConvolutionDsp
+{
+
+constexpr double pi = 3.14159265358979323846;
+
+//==============================================================================
+/** A real FFT of 2^log2n points, through vDSP, in its packed split format: bin 0's real part is
+    DC and its imaginary part Nyquist. A forward then inverse transform scales by 4n. */
+class Fft
+{
+public:
+    explicit Fft (int log2Size)
+        : log2n (log2Size), n (1 << log2Size), setup (vDSP_create_fftsetup ((vDSP_Length) log2Size, kFFTRadix2)) {}
+    ~Fft() { if (setup != nullptr) vDSP_destroy_fftsetup (setup); }
+    Fft (const Fft&) = delete;
+    Fft& operator= (const Fft&) = delete;
+
+    int size() const noexcept { return n; }
+
+    /** n samples in, n/2 packed bins out. */
+    void forward (const float* time, float* re, float* im) const noexcept
+    {
+        DSPSplitComplex z { re, im };
+        vDSP_ctoz (reinterpret_cast<const DSPComplex*> (time), 2, &z, 1, (vDSP_Length) (n / 2));
+        vDSP_fft_zrip (setup, &z, 1, (vDSP_Length) log2n, kFFTDirection_Forward);
+    }
+
+    /** n/2 packed bins in (overwritten), n samples out. */
+    void inverse (float* re, float* im, float* time) const noexcept
+    {
+        DSPSplitComplex z { re, im };
+        vDSP_fft_zrip (setup, &z, 1, (vDSP_Length) log2n, kFFTDirection_Inverse);
+        vDSP_ztoc (&z, 1, reinterpret_cast<DSPComplex*> (time), 2, (vDSP_Length) (n / 2));
+    }
+
+private:
+    int log2n, n;
+    FFTSetup setup;
+};
+
+/** acc += x * h, over `bins` packed bins (bin 0's two halves are real). */
+inline void multiplyAdd (const float* xr, const float* xi, const float* hr, const float* hi,
+                         float* ar, float* ai, int bins) noexcept
+{
+    ar[0] += xr[0] * hr[0];
+    ai[0] += xi[0] * hi[0];
+    DSPSplitComplex x { const_cast<float*> (xr + 1), const_cast<float*> (xi + 1) };
+    DSPSplitComplex h { const_cast<float*> (hr + 1), const_cast<float*> (hi + 1) };
+    DSPSplitComplex a { ar + 1, ai + 1 };
+    vDSP_zvma (&x, 1, &h, 1, &a, 1, &a, 1, (vDSP_Length) (bins - 1));
+}
+
+//==============================================================================
+/** The IRs from each input to each output: ir[input][output], empty where there's none. */
+using Matrix = std::array<std::array<std::vector<float>, 2>, 2>;
+
+/** Convolves one or two inputs into two outputs, with no latency (see the top of this file).
+    Built off the audio thread; process() and reset() don't allocate. */
+class Engine
+{
+public:
+    static constexpr int firSize = 64;
+    static constexpr int stageSizes[] = { 64, 512, 4096 };
+    static constexpr int stageParts[] = { 7, 7, 0 };   // 0: as many as needed
+
+    /** numInputs 1 or 2. With duplicateOutput, only output 0's IRs are used, and output 1 is a
+        copy of it. autoGain is the IR's level match, for the Player to use if asked. An engine
+        with no IRs at all is "empty": it means no IR, and the Player passes the input through. */
+    Engine (const Matrix& ir, int numInputs, bool duplicateOutput, double sampleRateIn, double autoGainIn)
+        : numIn (std::clamp (numInputs, 1, 2)), numOut (duplicateOutput ? 1 : 2), duplicate (duplicateOutput),
+          rate (sampleRateIn), autoGainValue (autoGainIn)
+    {
+        size_t length = 0;
+        for (int i = 0; i < numIn; ++i)
+            for (int o = 0; o < numOut; ++o)
+                if (! ir[(size_t) i][(size_t) o].empty())
+                {
+                    pairs.push_back ({ i, o, {} });
+                    length = std::max (length, ir[(size_t) i][(size_t) o].size());
+                }
+        irLength = length;
+
+        for (int i = 0; i < numIn; ++i)
+            history[(size_t) i].assign ((size_t) (2 * firSize - 1), 0.0f);
+        firScratch.assign ((size_t) firSize, 0.0f);
+
+        for (auto& p : pairs)
+        {
+            const auto& h = ir[(size_t) p.in][(size_t) p.out];
+            // Reversed, for vDSP_conv's correlation
+            p.fir.assign ((size_t) firSize, 0.0f);
+            for (size_t m = 0; m < std::min (h.size(), (size_t) firSize); ++m)
+                p.fir[(size_t) firSize - 1 - m] = h[m];
+        }
+
+        for (int s = 0; s < 3; ++s)
+        {
+            const size_t start = (size_t) stageSizes[s];
+            if (length <= start)
+                break;
+
+            const size_t end = stageParts[s] > 0 ? std::min (length, start + (size_t) stageParts[s] * (size_t) stageSizes[s]) : length;
+            const int parts = (int) ((end - start + (size_t) stageSizes[s] - 1) / (size_t) stageSizes[s]);
+            stages.push_back (std::make_unique<Stage> (stageSizes[s], parts, start, ir, pairs, numIn, numOut));
+        }
+    }
+
+    bool isEmpty() const noexcept         { return pairs.empty(); }
+    int numInputs() const noexcept        { return numIn; }
+    double sampleRate() const noexcept    { return rate; }
+    double autoGain() const noexcept      { return autoGainValue; }
+    size_t length() const noexcept        { return irLength; }
+
+    void reset() noexcept
+    {
+        for (int i = 0; i < numIn; ++i)
+            std::fill (history[(size_t) i].begin(), history[(size_t) i].end(), 0.0f);
+        for (auto& s : stages)
+            s->reset();
+        phase = 0;
+    }
+
+    /** Writes both outputs, n samples, from numInputs() inputs. Outputs may not be inputs. */
+    void process (const float* const* in, float* const* out, int n) noexcept
+    {
+        if (pairs.empty())
+        {
+            std::fill (out[0], out[0] + n, 0.0f);
+            std::fill (out[1], out[1] + n, 0.0f);
+            return;
+        }
+
+        for (int done = 0; done < n;)
+        {
+            // Never across a block boundary: every stage's boundaries fall on the FIR's
+            const int chunk = std::min (n - done, firSize - phase);
+            const float* ins[2] = { in[0] + done, numIn > 1 ? in[1] + done : nullptr };
+            float* outs[2] = { out[0] + done, out[1] + done };
+
+            for (int o = 0; o < numOut; ++o)
+                std::fill (outs[o], outs[o] + chunk, 0.0f);
+
+            // The direct FIR: each input's last 63 samples, then this chunk
+            for (int i = 0; i < numIn; ++i)
+                std::copy (ins[i], ins[i] + chunk, history[(size_t) i].data() + firSize - 1);
+
+            for (const auto& p : pairs)
+            {
+                vDSP_conv (history[(size_t) p.in].data(), 1, p.fir.data(), 1, firScratch.data(), 1,
+                           (vDSP_Length) chunk, (vDSP_Length) firSize);
+                vDSP_vadd (outs[p.out], 1, firScratch.data(), 1, outs[p.out], 1, (vDSP_Length) chunk);
+            }
+
+            for (int i = 0; i < numIn; ++i)
+            {
+                auto* h = history[(size_t) i].data();
+                std::memmove (h, h + chunk, sizeof (float) * (size_t) (firSize - 1));
+            }
+
+            for (auto& s : stages)
+                s->process (ins, outs, chunk);
+
+            if (duplicate)
+                std::copy (outs[0], outs[0] + chunk, outs[1]);
+
+            phase = (phase + chunk) % firSize;
+            done += chunk;
+        }
+    }
+
+private:
+    struct Pair
+    {
+        int in, out;
+        std::vector<float> fir;
+    };
+
+    /** One uniformly partitioned stage: block size S, the IR from `offset` (= S) on. */
+    struct Stage
+    {
+        Stage (int blockSize, int numParts, size_t offset, const Matrix& ir, const std::vector<Pair>& pairList, int inputs, int outputs)
+            : S (blockSize), P (numParts), numIn (inputs), numOut (outputs), fft (log2 (2 * blockSize))
+        {
+            for (const auto& p : pairList)
+                pairs.push_back ({ p.in, p.out });
+
+            const size_t bins = (size_t) S;
+            hRe.assign (pairs.size() * (size_t) P * bins, 0.0f);
+            hIm.assign (hRe.size(), 0.0f);
+
+            // Each partition zero-padded to 2S, its spectrum scaled for the round trip
+            std::vector<float> time ((size_t) (2 * S));
+            const float scale = 1.0f / (4.0f * (float) (2 * S));
+            for (size_t k = 0; k < pairs.size(); ++k)
+            {
+                const auto& h = ir[(size_t) pairs[k].in][(size_t) pairs[k].out];
+                for (int part = 0; part < P; ++part)
+                {
+                    std::fill (time.begin(), time.end(), 0.0f);
+                    const size_t from = offset + (size_t) part * (size_t) S;
+                    for (size_t m = 0; m < (size_t) S && from + m < h.size(); ++m)
+                        time[m] = h[from + m] * scale;
+                    const size_t at = (k * (size_t) P + (size_t) part) * bins;
+                    fft.forward (time.data(), hRe.data() + at, hIm.data() + at);
+                }
+            }
+
+            for (int i = 0; i < numIn; ++i)
+            {
+                input[(size_t) i].assign ((size_t) (2 * S), 0.0f);
+                fdlRe[(size_t) i].assign ((size_t) P * bins, 0.0f);
+                fdlIm[(size_t) i].assign ((size_t) P * bins, 0.0f);
+            }
+            for (int o = 0; o < numOut; ++o)
+            {
+                accRe[(size_t) o].assign (bins, 0.0f);
+                accIm[(size_t) o].assign (bins, 0.0f);
+                output[(size_t) o].assign (bins, 0.0f);
+            }
+            scratch.assign ((size_t) (2 * S), 0.0f);
+            units = (P - 1) * (int) pairs.size();
+        }
+
+        static int log2 (int n) { int l = 0; while ((1 << l) < n) ++l; return l; }
+
+        /** Cheap, for the audio thread: the delay line's blocks aren't cleared, only marked as
+            not holding any yet, so a long IR's megabytes aren't written at once. */
+        void reset() noexcept
+        {
+            for (int i = 0; i < numIn; ++i)
+                std::fill (input[(size_t) i].begin(), input[(size_t) i].end(), 0.0f);
+            for (int o = 0; o < numOut; ++o)
+            {
+                std::fill (accRe[(size_t) o].begin(), accRe[(size_t) o].end(), 0.0f);
+                std::fill (accIm[(size_t) o].begin(), accIm[(size_t) o].end(), 0.0f);
+                std::fill (output[(size_t) o].begin(), output[(size_t) o].end(), 0.0f);
+            }
+            pos = 0;
+            head = 0;
+            done = 0;
+            filled = 0;
+        }
+
+        /** n samples, which never cross this stage's block boundary. */
+        void process (const float* const* in, float* const* out, int n) noexcept
+        {
+            for (int i = 0; i < numIn; ++i)
+                std::copy (in[i], in[i] + n, input[(size_t) i].data() + S + pos);
+            for (int o = 0; o < numOut; ++o)
+                vDSP_vadd (out[o], 1, output[(size_t) o].data() + pos, 1, out[o], 1, (vDSP_Length) n);
+
+            pos += n;
+
+            // The older partitions' share of the work, in proportion to how far into the block
+            // this is; all of it by the boundary
+            work (pos >= S ? units : (int) ((long long) units * pos / S));
+
+            if (pos >= S)
+                boundary();
+        }
+
+        void work (int target) noexcept
+        {
+            const int numPairs = (int) pairs.size();
+            const size_t bins = (size_t) S;
+            for (; done < target; ++done)
+            {
+                // For the next boundary's block: partition p meets the block p-1 before the newest,
+                // if the delay line holds one that old since the last reset
+                const int part = 1 + done / numPairs;
+                if (part > filled)
+                {
+                    done = target - 1;
+                    continue;
+                }
+                const auto& pair = pairs[(size_t) (done % numPairs)];
+                const size_t slot = (size_t) ((head + 1 - part + P) % P) * bins;
+                const size_t h = ((size_t) (done % numPairs) * (size_t) P + (size_t) part) * bins;
+                multiplyAdd (fdlRe[(size_t) pair.in].data() + slot, fdlIm[(size_t) pair.in].data() + slot,
+                             hRe.data() + h, hIm.data() + h,
+                             accRe[(size_t) pair.out].data(), accIm[(size_t) pair.out].data(), S);
+            }
+        }
+
+        void boundary() noexcept
+        {
+            const size_t bins = (size_t) S;
+            head = (head + 1) % P;
+            filled = std::min (P, filled + 1);
+            for (int i = 0; i < numIn; ++i)
+            {
+                auto& x = input[(size_t) i];
+                fft.forward (x.data(), fdlRe[(size_t) i].data() + (size_t) head * bins, fdlIm[(size_t) i].data() + (size_t) head * bins);
+                std::copy (x.begin() + S, x.end(), x.begin());
+            }
+
+            for (size_t k = 0; k < pairs.size(); ++k)
+            {
+                const auto& pair = pairs[k];
+                const size_t slot = (size_t) head * bins;
+                const size_t h = k * (size_t) P * bins;
+                multiplyAdd (fdlRe[(size_t) pair.in].data() + slot, fdlIm[(size_t) pair.in].data() + slot,
+                             hRe.data() + h, hIm.data() + h,
+                             accRe[(size_t) pair.out].data(), accIm[(size_t) pair.out].data(), S);
+            }
+
+            // Overlap-save: the second half is this block's result
+            for (int o = 0; o < numOut; ++o)
+            {
+                fft.inverse (accRe[(size_t) o].data(), accIm[(size_t) o].data(), scratch.data());
+                std::copy (scratch.begin() + S, scratch.end(), output[(size_t) o].begin());
+                std::fill (accRe[(size_t) o].begin(), accRe[(size_t) o].end(), 0.0f);
+                std::fill (accIm[(size_t) o].begin(), accIm[(size_t) o].end(), 0.0f);
+            }
+
+            pos = 0;
+            done = 0;
+        }
+
+        struct Route { int in, out; };
+
+        const int S, P, numIn, numOut;
+        Fft fft;
+        std::vector<Route> pairs;
+        std::vector<float> hRe, hIm;                       // [pair][partition][bin]
+        std::array<std::vector<float>, 2> input;           // the last two blocks, per input
+        std::array<std::vector<float>, 2> fdlRe, fdlIm;    // [partition][bin], per input
+        std::array<std::vector<float>, 2> accRe, accIm, output;
+        std::vector<float> scratch;
+        int pos = 0, head = 0, done = 0, units = 0;
+        int filled = 0;   // how many of the delay line's blocks are real, since the last reset
+    };
+
+    const int numIn, numOut;
+    const bool duplicate;
+    const double rate, autoGainValue;
+    size_t irLength = 0;
+    std::vector<Pair> pairs;
+    std::array<std::vector<float>, 2> history;
+    std::vector<float> firScratch;
+    std::vector<std::unique_ptr<Stage>> stages;
+    int phase = 0;
+};
+
+//==============================================================================
+/** How a file's channels are heard: 1 mono, 2 stereo (left to left, right to right), 4 true
+    stereo (left to left, left to right, right to left, right to right). 3, or more than 4: the
+    first two, as stereo. */
+enum class Layout { mono, stereo, trueStereo };
+
+inline Layout layoutFor (int numChannels) noexcept
+{
+    return numChannels >= 4 ? Layout::trueStereo : numChannels >= 2 ? Layout::stereo : Layout::mono;
+}
+
+/** The level match: a gain that brings the IR's average power gain, over the outputs, to 1 (0 dB
+    for noise). 1 if the IR is silent. */
+inline double levelMatch (const Matrix& ir, int numInputs, int numOutputs)
+{
+    double total = 0.0;
+    for (int o = 0; o < numOutputs; ++o)
+        for (int i = 0; i < numInputs; ++i)
+            for (float v : ir[(size_t) i][(size_t) o])
+                total += (double) v * v;
+    total /= std::max (1, numOutputs);
+    return total > 1.0e-12 ? 1.0 / std::sqrt (total) : 1.0;
+}
+
+/** Builds an engine from a file's channels, already at the session's sample rate, for numInputs
+    (1 or 2). Length is the share of the IR kept, from its start (0 to 1); below 1 the kept part
+    fades out over its last fifth. Trailing silence (below -120 dB of the peak) is left off.
+    The level match is the whole IR's, so Length doesn't change the level. No channels: an empty
+    engine. */
+inline std::unique_ptr<Engine> makeEngine (const std::vector<std::vector<float>>& channels, double sampleRate,
+                                           int numInputs, double lengthShare)
+{
+    Matrix m;
+    numInputs = std::clamp (numInputs, 1, 2);
+    bool duplicate = false;
+
+    if (! channels.empty() && ! channels[0].empty())
+    {
+        const auto layout = layoutFor ((int) channels.size());
+        const auto add = [] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            std::vector<float> sum (std::max (a.size(), b.size()), 0.0f);
+            for (size_t n = 0; n < a.size(); ++n) sum[n] += a[n];
+            for (size_t n = 0; n < b.size(); ++n) sum[n] += b[n];
+            return sum;
+        };
+
+        if (layout == Layout::mono)
+        {
+            if (numInputs == 1) { m[0][0] = channels[0]; duplicate = true; }
+            else                { m[0][0] = channels[0]; m[1][1] = channels[0]; }
+        }
+        else if (layout == Layout::stereo)
+        {
+            if (numInputs == 1) { m[0][0] = channels[0]; m[0][1] = channels[1]; }
+            else                { m[0][0] = channels[0]; m[1][1] = channels[1]; }
+        }
+        else
+        {
+            if (numInputs == 1)
+            {
+                // A mono input feeds both of the IR's inputs
+                m[0][0] = add (channels[0], channels[2]);
+                m[0][1] = add (channels[1], channels[3]);
+            }
+            else
+            {
+                m[0][0] = channels[0];
+                m[0][1] = channels[1];
+                m[1][0] = channels[2];
+                m[1][1] = channels[3];
+            }
+        }
+    }
+
+    const int numOutputs = duplicate ? 1 : 2;
+    const double gain = levelMatch (m, numInputs, numOutputs);
+
+    // The end: where every IR has fallen below -120 dB of the loudest
+    float peak = 0.0f;
+    size_t length = 0;
+    for (auto& row : m)
+        for (auto& h : row)
+            for (float v : h)
+                peak = std::max (peak, std::abs (v));
+    const float floor = peak * 1.0e-6f;
+    for (auto& row : m)
+        for (auto& h : row)
+            for (size_t n = h.size(); n > length; --n)
+                if (std::abs (h[n - 1]) > floor)
+                {
+                    length = n;
+                    break;
+                }
+
+    const double share = std::clamp (lengthShare, 0.0, 1.0);
+    const size_t kept = std::max<size_t> (1, (size_t) std::llround ((double) length * share));
+    const size_t fade = share < 1.0 ? kept / 5 : 0;
+
+    bool any = false;
+    for (auto& row : m)
+        for (auto& h : row)
+        {
+            if (h.empty())
+                continue;
+            h.resize (std::min (h.size(), kept), 0.0f);
+            for (size_t n = 0; n < fade && n < h.size(); ++n)
+            {
+                const size_t at = kept - fade + n;
+                if (at < h.size())
+                    h[at] *= (float) (0.5 * (1.0 + std::cos (pi * (double) (n + 1) / (double) (fade + 1))));
+            }
+            any = true;
+        }
+
+    if (! any)
+        m = {};
+
+    return std::make_unique<Engine> (m, numInputs, duplicate, sampleRate, gain);
+}
+
+//==============================================================================
+/** Resamples an IR, offline: a Kaiser-windowed sinc, 32 zero crossings each side, cut off at 96%
+    of the lower Nyquist. The level is kept as a response: scaled by from/to, so the IR's frequency
+    response is the same at the new rate. */
+inline std::vector<float> resample (const std::vector<float>& in, double fromRate, double toRate)
+{
+    if (in.empty() || fromRate <= 0.0 || toRate <= 0.0 || std::abs (fromRate - toRate) < 1.0e-6)
+        return in;
+
+    constexpr int zeroCrossings = 32;
+    constexpr int resolution = 512;   // table points per zero crossing
+    constexpr double beta = 9.0;
+
+    const auto besselI0 = [] (double x)
+    {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 50; ++k)
+        {
+            term *= (x / (2.0 * k)) * (x / (2.0 * k));
+            sum += term;
+            if (term < 1.0e-12 * sum)
+                break;
+        }
+        return sum;
+    };
+
+    // sinc(x) * window(x / zeroCrossings), for x in zero crossings from 0
+    std::vector<double> table ((size_t) (zeroCrossings * resolution + 2));
+    const double i0Beta = besselI0 (beta);
+    for (size_t k = 0; k < table.size(); ++k)
+    {
+        const double x = (double) k / resolution;
+        const double r = x / zeroCrossings;
+        const double window = r < 1.0 ? besselI0 (beta * std::sqrt (1.0 - r * r)) / i0Beta : 0.0;
+        table[k] = (x == 0.0 ? 1.0 : std::sin (pi * x) / (pi * x)) * window;
+    }
+
+    const double ratio = toRate / fromRate;
+    const double cutoff = std::min (1.0, ratio) * 0.96;   // of the input's Nyquist
+    const double halfWidth = zeroCrossings / cutoff;       // in input samples
+    const size_t outLength = (size_t) std::ceil ((double) in.size() * ratio);
+    const double levelScale = fromRate / toRate;
+
+    std::vector<float> out (outLength, 0.0f);
+    for (size_t j = 0; j < outLength; ++j)
+    {
+        const double t = (double) j / ratio;
+        const long first = std::max (0L, (long) std::ceil (t - halfWidth));
+        const long last = std::min ((long) in.size() - 1, (long) std::floor (t + halfWidth));
+        double sum = 0.0;
+        for (long i = first; i <= last; ++i)
+        {
+            const double x = std::abs (t - (double) i) * cutoff * resolution;
+            const size_t k = (size_t) x;
+            if (k + 1 >= table.size())
+                continue;
+            const double frac = x - (double) k;
+            sum += (double) in[(size_t) i] * (table[k] + frac * (table[k + 1] - table[k]));
+        }
+        out[j] = (float) (sum * cutoff * levelScale);
+    }
+    return out;
+}
+
+/** The IR's level over time, for a picture: the loudest of its channels in each of `points`
+    stretches, in dB of the loudest sample (at most 0, at least floorDb). */
+inline std::vector<float> envelopeDb (const std::vector<std::vector<float>>& channels, int points, float floorDb = -72.0f)
+{
+    std::vector<float> result ((size_t) std::max (0, points), floorDb);
+    size_t length = 0;
+    float peak = 0.0f;
+    for (const auto& c : channels)
+    {
+        length = std::max (length, c.size());
+        for (float v : c)
+            peak = std::max (peak, std::abs (v));
+    }
+    if (length == 0 || peak <= 0.0f || points <= 0)
+        return result;
+
+    for (int p = 0; p < points; ++p)
+    {
+        const size_t from = length * (size_t) p / (size_t) points;
+        const size_t to = std::max (from + 1, length * (size_t) (p + 1) / (size_t) points);
+        float loudest = 0.0f;
+        for (const auto& c : channels)
+            for (size_t n = from; n < to && n < c.size(); ++n)
+                loudest = std::max (loudest, std::abs (c[n]));
+        result[(size_t) p] = loudest > 0.0f ? std::max (floorDb, 20.0f * std::log10 (loudest / peak)) : floorDb;
+    }
+    return result;
+}
+
+//==============================================================================
+/** A 12 dB/octave Butterworth high- or low-pass, or none (passes through). */
+struct Biquad
+{
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    double z1 = 0, z2 = 0;
+
+    void setNone() noexcept { b0 = 1; b1 = b2 = a1 = a2 = 0; }
+
+    void set (bool highPass, double hz, double sampleRate) noexcept
+    {
+        const double w = 2.0 * pi * std::clamp (hz, 1.0, 0.45 * sampleRate) / sampleRate;
+        const double cosw = std::cos (w), alpha = std::sin (w) / (2.0 * std::sqrt (0.5));
+        const double a0 = 1.0 + alpha;
+        if (highPass)
+        {
+            b0 = (1.0 + cosw) / 2.0 / a0;
+            b1 = -(1.0 + cosw) / a0;
+        }
+        else
+        {
+            b0 = (1.0 - cosw) / 2.0 / a0;
+            b1 = (1.0 - cosw) / a0;
+        }
+        b2 = b0;
+        a1 = -2.0 * cosw / a0;
+        a2 = (1.0 - alpha) / a0;
+    }
+
+    float process (float x) noexcept
+    {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return (float) y;
+    }
+
+    void reset() noexcept { z1 = z2 = 0; }
+};
+
+//==============================================================================
+struct Settings
+{
+    double mix = 1.0;              // 0 dry, 1 all IR
+    double preDelayMs = 0.0;       // 0 to maxPreDelayMs
+    double lowCutHz = 20.0;        // at or below 20: off
+    double highCutHz = 20000.0;    // at or above 20 kHz: off
+    double width = 1.0;            // 0 mono, 1 as the IR has it, 2 twice as wide
+    double levelDb = 0.0;
+    bool autoLevel = true;
+};
+
+constexpr double maxPreDelayMs = 250.0;
+constexpr double lowCutOffHz = 20.0, highCutOffHz = 20000.0;
+
+/** The convolver and what's around it (see the top of this file). Engines are offered from any
+    thread and taken up by process(); the ones it has finished with wait in a slot for the loader
+    to delete, so the audio thread never frees memory. */
+class Player
+{
+public:
+    static constexpr double fadeSeconds = 0.05;
+
+    Player() = default;
+    ~Player()
+    {
+        delete current;
+        delete previous;
+        delete incoming.exchange (nullptr);
+        delete retired.exchange (nullptr);
+    }
+    Player (const Player&) = delete;
+    Player& operator= (const Player&) = delete;
+
+    /** Off the audio thread, while it isn't running. Engines for another rate or input count are
+        dropped here; the caller offers new ones. */
+    void prepare (double sampleRate, int numInputs, int maxBlock)
+    {
+        rate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        inputs = std::clamp (numInputs, 1, 2);
+        blockSize = std::max (1, maxBlock);
+
+        const auto unsuitable = [this] (Engine* e) { return e != nullptr && (std::abs (e->sampleRate() - rate) > 0.01 || e->numInputs() != inputs); };
+        if (unsuitable (current)) { delete current; current = nullptr; }
+        delete previous;
+        previous = nullptr;
+
+        const size_t delaySize = (size_t) std::ceil (maxPreDelayMs * 0.001 * rate) + (size_t) blockSize + 2;
+        for (auto& d : delay)
+            d.assign (delaySize, 0.0f);
+        for (auto* set : { &dry, &delayed, &wet, &wetOld })
+            for (auto& b : *set)
+                b.assign ((size_t) blockSize, 0.0f);
+
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        for (auto& d : delay)
+            std::fill (d.begin(), d.end(), 0.0f);
+        writePos = 0;
+        for (auto& f : lowCut)  f.reset();
+        for (auto& f : highCut) f.reset();
+        if (current != nullptr)
+            current->reset();
+        if (previous != nullptr)
+            previous->reset();
+        fade = 1.0;
+        delayFade = 1.0;
+        delaySamples = targetDelaySamples();
+        nextDelaySamples = delaySamples;
+        mixNow = settings.mix;
+        levelNow = gainFor (settings.levelDb);
+        autoNow = settings.autoLevel ? 1.0 : 0.0;
+        presenceNow = presenceTarget();
+        filtersFor = {};
+        updateFilters();
+    }
+
+    /** From the audio thread, before process(). */
+    void setSettings (const Settings& s) noexcept { settings = s; }
+
+    /** Hands an engine over, from any thread; one offered before it was taken is deleted here. An
+        empty engine means no IR. */
+    void offer (std::unique_ptr<Engine> engine)
+    {
+        delete incoming.exchange (engine.release(), std::memory_order_acq_rel);
+    }
+
+    /** An engine the audio thread has finished with, for the caller to delete. */
+    std::unique_ptr<Engine> takeRetired() noexcept
+    {
+        return std::unique_ptr<Engine> (retired.exchange (nullptr, std::memory_order_acq_rel));
+    }
+
+    /** While an IR is being loaded with none yet to play, the IR's share of Mix is silent rather
+        than the input passing through. Any thread. */
+    void setExpecting (bool shouldExpect) noexcept { expecting.store (shouldExpect); }
+
+    /** Whether an IR is playing (not empty), from the audio thread or while it's stopped. */
+    bool hasIr() const noexcept { return current != nullptr && ! current->isEmpty(); }
+
+    /** The playing IR's length, in seconds (without Pre-delay). Any thread. */
+    double irSeconds() const noexcept
+    {
+        return (double) lastLength.load() / rate;
+    }
+
+    /** Left and right in place. With monoInput, only left holds the input. Any length. */
+    void process (float* left, float* right, bool monoInput, int numSamples) noexcept
+    {
+        takeIncoming();
+        updateFilters();
+
+        for (int start = 0; start < numSamples; start += blockSize)
+            processChunk (left + start, right + start, monoInput, std::min (blockSize, numSamples - start));
+    }
+
+private:
+    static double gainFor (double db) noexcept { return std::pow (10.0, db / 20.0); }
+
+    int targetDelaySamples() const noexcept
+    {
+        return (int) std::lround (std::clamp (settings.preDelayMs, 0.0, maxPreDelayMs) * 0.001 * rate);
+    }
+
+    double presenceTarget() const noexcept { return hasIr() || expecting.load() ? 1.0 : 0.0; }
+
+    void takeIncoming() noexcept
+    {
+        // One change at a time: the last must have finished fading, and its engine been collected
+        if (previous != nullptr || retired.load (std::memory_order_acquire) != nullptr)
+            return;
+
+        Engine* e = incoming.exchange (nullptr, std::memory_order_acq_rel);
+        if (e == nullptr)
+            return;
+
+        if (std::abs (e->sampleRate() - rate) > 0.01 || e->numInputs() != inputs)
+        {
+            retired.store (e, std::memory_order_release);   // made for another setup
+            return;
+        }
+
+        previous = current;
+        current = e;
+        fade = 0.0;
+        lastLength.store (e->length());
+    }
+
+    void updateFilters() noexcept
+    {
+        const std::array<double, 2> wanted { settings.lowCutHz, settings.highCutHz };
+        if (wanted == filtersFor)
+            return;
+        filtersFor = wanted;
+        for (auto& f : lowCut)
+        {
+            if (wanted[0] <= lowCutOffHz + 0.01) f.setNone();
+            else                                 f.set (true, wanted[0], rate);
+        }
+        for (auto& f : highCut)
+        {
+            if (wanted[1] >= highCutOffHz - 0.01) f.setNone();
+            else                                  f.set (false, wanted[1], rate);
+        }
+    }
+
+    float readDelay (int channel, int position, int delaySamplesToRead) const noexcept
+    {
+        const auto& d = delay[(size_t) channel];
+        const int size = (int) d.size();
+        int at = position - delaySamplesToRead;
+        if (at < 0)
+            at += size;
+        return d[(size_t) at];
+    }
+
+    void processChunk (float* left, float* right, bool monoInput, int n) noexcept
+    {
+        std::copy (left, left + n, dry[0].begin());
+        std::copy (monoInput ? left : right, (monoInput ? left : right) + n, dry[1].begin());
+
+        // Pre-delay, crossfading to a new time over 30 ms. The engine has one input (a stereo
+        // input summed into it) or two
+        const int size = (int) delay[0].size();
+        const double delayStep = 1.0 / (0.03 * rate);
+        for (int k = 0; k < n; ++k)
+        {
+            if (delayFade >= 1.0 && targetDelaySamples() != delaySamples)
+            {
+                nextDelaySamples = targetDelaySamples();
+                delayFade = 0.0;
+            }
+
+            for (int c = 0; c < inputs; ++c)
+            {
+                float x = dry[(size_t) c][(size_t) k];
+                if (inputs == 1 && ! monoInput)
+                    x = 0.5f * (dry[0][(size_t) k] + dry[1][(size_t) k]);
+                delay[(size_t) c][(size_t) writePos] = x;
+            }
+
+            for (int c = 0; c < inputs; ++c)
+            {
+                float y = readDelay (c, writePos, delaySamples);
+                if (delayFade < 1.0)
+                {
+                    const float z = readDelay (c, writePos, nextDelaySamples);
+                    y += (float) delayFade * (z - y);
+                }
+                delayed[(size_t) c][(size_t) k] = y;
+            }
+
+            if (delayFade < 1.0)
+            {
+                delayFade = std::min (1.0, delayFade + delayStep);
+                if (delayFade >= 1.0)
+                    delaySamples = nextDelaySamples;
+            }
+
+            if (++writePos >= size)
+                writePos = 0;
+        }
+
+        const float* ins[2] = { delayed[0].data(), delayed[1].data() };
+        float* outs[2] = { wet[0].data(), wet[1].data() };
+        float* oldOuts[2] = { wetOld[0].data(), wetOld[1].data() };
+
+        if (current != nullptr) current->process (ins, outs, n);
+        else                    { std::fill (wet[0].begin(), wet[0].begin() + n, 0.0f); std::fill (wet[1].begin(), wet[1].begin() + n, 0.0f); }
+
+        const bool fading = fade < 1.0;
+        if (fading && previous != nullptr)
+            previous->process (ins, oldOuts, n);
+
+        const double fadeStep = 1.0 / (fadeSeconds * rate);
+        const double smooth = 1.0 - std::exp (-1.0 / (0.02 * rate));
+        const double autoTarget = settings.autoLevel ? 1.0 : 0.0;
+        const double levelTarget = gainFor (settings.levelDb);
+        const double presenceStep = 1.0 / (fadeSeconds * rate);
+        const double newGain = current != nullptr ? current->autoGain() : 1.0;
+        const double oldGain = previous != nullptr ? previous->autoGain() : 1.0;
+        const float width = (float) std::clamp (settings.width, 0.0, 2.0);
+
+        for (int k = 0; k < n; ++k)
+        {
+            autoNow += (autoTarget - autoNow) * smooth;
+            levelNow += (levelTarget - levelNow) * smooth;
+            mixNow += (settings.mix - mixNow) * smooth;
+            const double presenceWanted = presenceTarget();
+            presenceNow = presenceWanted > presenceNow ? std::min (presenceWanted, presenceNow + presenceStep)
+                                                       : std::max (presenceWanted, presenceNow - presenceStep);
+
+            const double gNew = 1.0 + autoNow * (newGain - 1.0);
+            float l = (float) gNew * wet[0][(size_t) k];
+            float r = (float) gNew * wet[1][(size_t) k];
+
+            if (fade < 1.0)
+            {
+                const double gOld = 1.0 + autoNow * (oldGain - 1.0);
+                const float f = (float) fade;
+                const float lOld = previous != nullptr ? (float) gOld * wetOld[0][(size_t) k] : 0.0f;
+                const float rOld = previous != nullptr ? (float) gOld * wetOld[1][(size_t) k] : 0.0f;
+                l = lOld + f * (l - lOld);
+                r = rOld + f * (r - rOld);
+                fade = std::min (1.0, fade + fadeStep);
+            }
+
+            const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * width;
+            l = lowCut[0].process (highCut[0].process (mid + side));
+            r = lowCut[1].process (highCut[1].process (mid - side));
+
+            const float wetGain = (float) (levelNow * mixNow * presenceNow);
+            const float dryGain = (float) (1.0 - mixNow * presenceNow);
+            left[k]  = dryGain * dry[0][(size_t) k] + wetGain * l;
+            right[k] = dryGain * dry[1][(size_t) k] + wetGain * r;
+        }
+
+        // Faded: the old engine goes to the slot, for the loader to delete
+        if (fade >= 1.0 && previous != nullptr)
+        {
+            retired.store (previous, std::memory_order_release);
+            previous = nullptr;
+        }
+    }
+
+    Settings settings;
+    double rate = 48000.0;
+    int inputs = 2, blockSize = 512;
+
+    Engine* current = nullptr;
+    Engine* previous = nullptr;   // fading out
+    std::atomic<Engine*> incoming { nullptr }, retired { nullptr };
+    std::atomic<bool> expecting { false };
+    std::atomic<size_t> lastLength { 0 };
+
+    std::array<std::vector<float>, 2> delay, dry, delayed, wet, wetOld;
+    int writePos = 0, delaySamples = 0, nextDelaySamples = 0;
+    double delayFade = 1.0, fade = 1.0;
+    double mixNow = 1.0, levelNow = 1.0, autoNow = 1.0, presenceNow = 0.0;
+    std::array<Biquad, 2> lowCut, highCut;
+    std::array<double, 2> filtersFor {};
+};
+
+} // namespace ConvolutionDsp

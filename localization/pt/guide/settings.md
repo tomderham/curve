@@ -50,6 +50,7 @@ Consulte [O painel da barra de menus](menu-bar-panel.md).
 | Recordings | Onde o Audio Recorder salva as gravações e onde o Looper primeiro sugere salvar os loops. | Mesa |
 | Scores | Onde o Score Viewer procura primeiro quando você abre uma partitura. | Documentos |
 | Backing Tracks | Onde o Player procura primeiro quando você adiciona faixas. | Música |
+| Impulse Responses | Onde o IR Loader procura primeiro quando você abre uma IR, e as IRs que ele percorre enquanto nenhuma está aberta. | Documentos |
 
 Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir mais, o Curve usa a padrão. Consulte [Curve Plugins](curve-plugins.md).
 

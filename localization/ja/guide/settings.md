@@ -50,6 +50,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Recordings | Audio Recorderが録音を保存し、Looperがループの保存先として最初に提示する場所。 | デスクトップ |
 | Scores | スコアを開くときにScore Viewerが最初に参照する場所。 | 書類 |
 | Backing Tracks | トラックを追加するときにPlayerが最初に参照する場所。 | ミュージック |
+| Impulse Responses | IRを開くときにIR Loaderが最初に参照する場所。何も開いていないときに切り替えるIRもここから選ばれます。 | 書類 |
 
 フォルダを選ぶにはChoose...をクリックします。選んだフォルダがなくなっている場合、Curveはデフォルトを使います。[Curve Plugins](curve-plugins.md)を参照してください。
 

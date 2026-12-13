@@ -104,5 +104,6 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Metronome | Volume, Accent und Clicks |
 | Music Remote | Play/Pause, Next Track und Previous Track |
 | Score Viewer | Next Page und Previous Page |
+| IR Loader | Next IR und Previous IR sowie seine Regler |
 
 Headphone Speaker Emulation, Invert Phase sowie Mid/Side Encoder und Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Delay lässt sich nicht zuweisen.

@@ -104,5 +104,6 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Metronome | Volume, Accent and Clicks |
 | Music Remote | Play/Pause, Next Track and Previous Track |
 | Score Viewer | Next Page and Previous Page |
+| IR Loader | Next IR and Previous IR, and its knobs |
 
 Headphone Speaker Emulation, Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Delay isn't mappable.

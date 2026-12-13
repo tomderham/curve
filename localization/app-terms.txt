@@ -92,6 +92,7 @@ When Sound Starts
 Accent First Beat
 Count-in complete
 New Master Preset
+Impulse Responses
 Check Intonation
 Werckmeister III
 Delete This Node
@@ -133,6 +134,7 @@ Oct Down to Up
 Detune Shallow
 Lookahead Time
 Master Presets
+File not found
 Curve Plugins
 Follow System
 Open at Login
@@ -176,6 +178,7 @@ Detune Deep
 Next Master
 Show Master
 From Preset
+Previous IR
 Start Over
 Compressor
 Curve Help
@@ -199,6 +202,7 @@ Compressed
 Noise Gate
 Hysteresis
 Key Listen
+Auto Level
 Listen To
 Chromatic
 Audio I/O
@@ -232,6 +236,7 @@ Resonator
 Transpose
 Ping-Pong
 Multi-Tap
+IR Loader
 Loudness
 MIDI I/O
 Settings
@@ -267,6 +272,7 @@ Classic
 Vintage
 Key HPF
 Key LPF
+Next IR
 Volume
 Chorus
 Disable

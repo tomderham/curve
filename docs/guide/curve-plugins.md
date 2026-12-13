@@ -6,7 +6,7 @@ Point at a control in one of their windows to see what it does, whether or not t
 
 Make the window of the Meter, Tuner, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
-The windows of Gain, Compressor, Clipper, Pan, Stereo Utility, Delay, Headphone Crossfeed and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
+The windows of Gain, Compressor, Clipper, Pan, Stereo Utility, Delay, Headphone Crossfeed, IR Loader and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
 
 ## Tools
 
@@ -42,6 +42,15 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 ## EQ
 
 - **Parametric EQ:** a shortcut to Apple's AUNBandEQ multi-band parametric EQ, often used for calibration. Multi-channel. The same menu can [import a headphone profile or EQ file](eq-and-autoeq.md).
+
+## Impulse Responses
+
+- **IR Loader:** plays an impulse response (IR) from a file. An IR records how a space or a piece of gear answers a single click, so whatever you play through it sounds as if it were played there: a guitar cabinet and its microphone, a room, a hall, a spring or a plate, or any other IR, including ones you make yourself. Its output is stereo, from a mono or stereo input.
+  - **Open...** opens an IR, a WAV, AIFF, FLAC or CAF file, or drop one on the window. ◀ and ▶ step to the previous and next IR in the same folder, round to the start, and clicking the name lists the folder's IRs. Before one is open, they look in your Documents folder, or the folder chosen in Preferences, in the Files tab. A mono file plays on both sides, and a stereo one left to left and right to right. A four-channel file is true stereo: left to left, left to right, right to left and right to right. The window shows the IR's level over time, its channels, length and sample rate. An IR at another sample rate is converted when it's loaded.
+  - The preset saves where the file is, not the file itself. If it has moved, the window says File not found, and the input passes through until the file is back or you open another. Set the IR Loader to Vary by Scene to give each [scene](presets.md) its own IR, for example another cabinet for a solo; changing IR crossfades from one to the other.
+  - **Length** sets how much of the IR plays, from its start, to shorten a reverb or a cabinet's ring: below 100% the rest is left off, and what's kept fades out over its last fifth. The window shades what's left off. **Pre-delay** holds back the IR's sound by up to 250 ms, for space between a note and its reverb. **Low Cut** and **High Cut** filter the IR's sound; at the ends of their range they're off. **Width** narrows the IR's sound to mono (0%), or widens it up to twice as wide (200%). **Level** sets its level.
+  - **Auto Level**, on at first, brings each IR to about the level of its input, so you can compare and switch IRs at the same level. Off, an IR is as loud as its file makes it. **Mix** sets the input against the IR's sound, from the input alone to the IR's sound alone; in between, for example, it blends a direct guitar with its cabinet. The footswitch in the window does the same as the node's own bypass button.
+  - No latency, however long the IR. A long IR, such as a hall, uses more CPU than a short one, such as a cabinet, but even a 10-second true-stereo IR at 96 kHz uses only a few percent of one core.
 
 ## Headphones
 

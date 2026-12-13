@@ -329,7 +329,7 @@ private:
     };
 
     //==============================================================================
-    // The folders the recorder saves to, and scores and backing tracks are each opened from first
+    // The folders the recorder saves to, and scores, backing tracks and IRs are each opened from first
     struct FilesPage final : public juce::Component
     {
         FilesPage()
@@ -341,6 +341,8 @@ private:
                     "Where the Score Viewer looks first when you open a score.");
             addRow (CurveFolders::Kind::backingTracks, "Backing Tracks:",
                     "Where the Player looks first when you add tracks.");
+            addRow (CurveFolders::Kind::impulseResponses, "Impulse Responses:",
+                    "Where the IR Loader looks first when you open an IR, and the IRs it steps through before one is open.");
         }
 
         void refresh()
@@ -353,8 +355,8 @@ private:
         {
             auto r = getLocalBounds().reduced (margin, 12);
 
-            // Wide enough for "Backing Tracks:"
-            constexpr int folderLabelWidth = 130;
+            // Wide enough for "Impulse Responses:"
+            constexpr int folderLabelWidth = 145;
 
             for (auto* row : rows)
             {

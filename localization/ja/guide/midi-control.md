@@ -104,5 +104,6 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Metronome | Volume、Accent、Clicks |
 | Music Remote | Play/Pause、Next Track、Previous Track |
 | Score Viewer | Next Page、Previous Page |
+| IR Loader | Next IR、Previous IR、各ノブ |
 
 Headphone Speaker Emulation、Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Delayはマッピングできません。

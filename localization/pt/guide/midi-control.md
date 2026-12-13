@@ -104,5 +104,6 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Metronome | Volume, Accent e Clicks |
 | Music Remote | Play/Pause, Next Track e Previous Track |
 | Score Viewer | Next Page e Previous Page |
+| IR Loader | Next IR e Previous IR, e seus controles |
 
 Headphone Speaker Emulation, Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Delay não pode ser mapeado.

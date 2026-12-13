@@ -104,5 +104,6 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Metronome | Volume, Accent और Clicks |
 | Music Remote | Play/Pause, Next Track और Previous Track |
 | Score Viewer | Next Page और Previous Page |
+| IR Loader | Next IR और Previous IR, और इसके नॉब |
 
 Headphone Speaker Emulation, Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Delay मैप नहीं किया जा सकता।

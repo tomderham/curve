@@ -50,6 +50,7 @@ See [The menu bar panel](menu-bar-panel.md).
 | Recordings | Where the Audio Recorder saves recordings, and the Looper first offers to save loops. | Desktop |
 | Scores | Where the Score Viewer looks first when you open a score. | Documents |
 | Backing Tracks | Where the Player looks first when you add tracks. | Music |
+| Impulse Responses | Where the IR Loader looks first when you open an IR, and the IRs it steps through before one is open. | Documents |
 
 Click Choose... to pick a folder. If a chosen folder is no longer there, Curve uses the default. See [Curve Plugins](curve-plugins.md).
 
