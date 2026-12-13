@@ -21,6 +21,7 @@ juce::PropertiesFile* getUserSettings();
 
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 #include "MicrophonePermission.h"
+#include "AppReplacement.h"
 #include "SystemSleepManager.h"
 struct MacOSSleepWakeNotifierBase
 {
@@ -930,6 +931,11 @@ private:
 
         if (! usesInput && ! OutputInterfaceLoopbackNode::isAnyTapActiveInGraph())
             return false;
+
+        // Replaced on disk, macOS would take Curve for another app and ask again, each time: left
+        // closed until Curve is reopened (see AppReplacement)
+        if (AppReplacement::holdIfReplaced())
+            return true;
 
         auto aliveToken = isAlive;
         auto onAnswered = [this, aliveToken]

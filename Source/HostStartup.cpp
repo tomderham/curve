@@ -55,6 +55,7 @@
 #include "Plugins/InternalPlugins.h"
 #include "UI/AudioResilienceManager.h"
 #include "UI/MicrophonePermission.h"
+#include "UI/AppReplacement.h"
 #include "UI/IdleReleaseController.h"
 #include "Plugins/AudioRecorderNode.h"
 #include "UI/GitHubUpdater.h"
@@ -638,6 +639,8 @@ public:
     // A copy asked to check the microphone permission (see MicrophonePermission): only that
     if (MicrophonePermission::runCheckIfAsked(commandLine))
       std::_Exit(0);
+
+    AppReplacement::remember(); // the app as it is now, to notice a rebuild under it
 
     auto scannerSubprocess = std::make_unique<PluginScannerSubprocess>();
 

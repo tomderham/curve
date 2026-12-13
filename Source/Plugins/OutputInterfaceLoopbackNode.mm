@@ -16,6 +16,7 @@
 #include "../UI/AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
 #include "../UI/MicrophonePermission.h"
+#include "../UI/AppReplacement.h"
 #include "../UI/OutputVolume.h"
 #include "../UI/VolumeKeyManager.h"
 
@@ -746,6 +747,13 @@ struct SharedTapSession {
         if (MicrophonePermission::askIfUndetermined())
         {
             CURVE_AUDIO_LOG ("[SharedTapSession] ensureInitialized: waiting for microphone permission");
+            return false;
+        }
+
+        // Likewise when Curve was replaced on disk: macOS would ask again, each time (see AppReplacement)
+        if (AppReplacement::holdIfReplaced())
+        {
+            CURVE_AUDIO_LOG ("[SharedTapSession] ensureInitialized: Curve was replaced on disk, not tapping");
             return false;
         }
 
