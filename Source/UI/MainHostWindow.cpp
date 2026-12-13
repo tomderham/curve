@@ -1230,7 +1230,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         // StringArrays, which own their names (an initializer_list in a pair wouldn't outlive the line)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
             { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
-            { "Level",           { "Gain", "Compressor", "Clipper", "Meter" } },
+            { "Level",           { "Gain", "Noise Gate", "Compressor", "Clipper", "Meter" } },
             { "Stereo",          { "Pan", "Stereo Utility", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Tuning",          { "Tuner" } },

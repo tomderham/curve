@@ -246,6 +246,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Reverb")
         return "Reverb: A smooth stereo reverb, from a small room to a large hall, with Freeze";
 
+    if (name == "Noise Gate")
+        return "Noise Gate: Cuts the noise between notes; a simple guitar gate with calibration, and a full gate and expander";
+
     if (name == "Compressor")
         return "Compressor: Two classic compressor pedals, an optical levelling amplifier and a limiter";
 

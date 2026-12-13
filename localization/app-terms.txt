@@ -125,6 +125,7 @@ Not normalized
 Restore Layout
 Oct Down to Up
 Detune Shallow
+Lookahead Time
 Curve Plugins
 Follow System
 Open at Login
@@ -184,6 +185,9 @@ Distortion
 Compressed
 1 Oct Down
 2 Oct Down
+Noise Gate
+Hysteresis
+Key Listen
 Listen To
 Chromatic
 Audio I/O
@@ -210,6 +214,9 @@ Symmetric
 Semitones
 Dive Bomb
 Momentary
+Calibrate
+Lookahead
+Threshold
 Loudness
 MIDI I/O
 Settings
@@ -243,6 +250,8 @@ Setting
 Harmony
 Classic
 Vintage
+Key HPF
+Key LPF
 Volume
 Chorus
 Disable
@@ -265,6 +274,8 @@ Engine
 Chords
 Engage
 Modern
+Guitar
+Studio
 Color
 Attack
 Supply
@@ -291,6 +302,8 @@ Pitch
 Cents
 Match
 Lo-Fi
+Apply
+Ratio
 Done
 Rate
 Sync
@@ -315,6 +328,7 @@ Live
 Bend
 Rise
 Fall
+Knee
 VCA
 OTA
 Pan

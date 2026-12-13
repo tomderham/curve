@@ -1,0 +1,475 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+// The Noise Gate node: parameters, the models' mapping onto the engine, the Key input, bypass and
+// state. Its window is in NoiseGateEditor.cpp.
+
+#include "NoiseGateNode.h"
+
+namespace
+{
+std::unique_ptr<InternalParameter> makeDecibels (const juce::String& id, const juce::String& name, float low, float high,
+                                                  float defaultDb, const juce::String& unit,
+                                                  std::function<juce::String (float)> text = {})
+{
+    InternalParameter::Options options;
+    options.label = unit;
+    options.valueToText = text != nullptr ? text : [unit] (float v) { return juce::String (v, 1) + " " + unit; };
+    return std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (low, high, 0.1f), defaultDb, options);
+}
+
+std::unique_ptr<InternalParameter> makeTime (const juce::String& id, const juce::String& name, float low, float high,
+                                              float centre, float defaultMs)
+{
+    InternalParameter::Options options;
+    options.label = "ms";
+    options.valueToText = [] (float v)
+    {
+        if (v >= 1000.0f) return juce::String (v / 1000.0f, 2) + " s";
+        if (v >= 10.0f)   return juce::String (juce::roundToInt (v)) + " ms";
+        if (v >= 1.0f)    return juce::String (v, 1) + " ms";
+        return juce::String (v, 2) + " ms";
+    };
+    juce::NormalisableRange<float> range (low, high, 0.0f);
+    range.setSkewForCentre (centre);
+    return std::make_unique<InternalParameter> (id, name, range, defaultMs, options);
+}
+
+std::unique_ptr<InternalParameter> makeFrequency (const juce::String& id, const juce::String& name, float low, float high,
+                                                   float centre, float defaultHz, float offAt)
+{
+    InternalParameter::Options options;
+    options.label = "Hz";
+    options.valueToText = [offAt] (float v)
+    {
+        if (std::abs (v - offAt) < 0.5f) return juce::String ("Off");
+        return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+    };
+    juce::NormalisableRange<float> range (low, high, 0.0f);
+    range.setSkewForCentre (centre);
+    return std::make_unique<InternalParameter> (id, name, range, defaultHz, options);
+}
+
+/** A parameter's default, in its own units: what a setting missing from a saved preset gets. */
+float defaultOf (const InternalParameter& parameter)
+{
+    return parameter.getRange().convertFrom0to1 (parameter.getDefaultValue());
+}
+
+void setWithGesture (InternalParameter& parameter, float value)
+{
+    parameter.beginChangeGesture();
+    parameter.set (value);
+    parameter.endChangeGesture();
+}
+
+constexpr float keyHighPassOff = 20.0f, keyLowPassOff = 20000.0f;
+constexpr float ratioGate = (float) NoiseGateDsp::gateRatio;
+}
+
+//==============================================================================
+NoiseGateNode::NoiseGateNode()
+    : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                           .withInput ("Key", juce::AudioChannelSet::stereo(), true))
+{
+    modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Guitar", "Studio" }, 0));
+    thresholdParam = add (makeDecibels ("threshold", "Threshold", -96.0f, 0.0f, -60.0f, "dBFS"));
+    decayParam = add (makeTime ("decay", "Decay", 30.0f, 1500.0f, 200.0f, 120.0f));
+
+    hysteresisParam = add (makeDecibels ("hysteresis", "Hysteresis", 0.0f, 20.0f, 4.0f, "dB"));
+    {
+        InternalParameter::Options options;
+        options.valueToText = [] (float v) { return v >= ratioGate - 0.05f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e:1")) : juce::String (v, 1) + ":1"; };
+        juce::NormalisableRange<float> range (1.2f, ratioGate, 0.0f);
+        range.setSkewForCentre (4.0f);
+        ratioParam = add (std::make_unique<InternalParameter> ("ratio", "Ratio", range, ratioGate, options));
+    }
+    rangeParam = add (makeDecibels ("range", "Range", (float) NoiseGateDsp::muteDb, 0.0f, (float) NoiseGateDsp::muteDb, "dB",
+                                    [] (float v) { return v <= (float) NoiseGateDsp::muteDb + 0.05f ? juce::String ("Mute") : juce::String (v, 1) + " dB"; }));
+    kneeParam = add (makeDecibels ("knee", "Knee", 0.0f, 24.0f, 0.0f, "dB"));
+    attackParam = add (makeTime ("attack", "Attack", 0.02f, 50.0f, 1.0f, 0.3f));
+    holdParam = add (makeTime ("hold", "Hold", 0.0f, 500.0f, 50.0f, 20.0f));
+    releaseParam = add (makeTime ("release", "Release", 5.0f, 4000.0f, 300.0f, 200.0f));
+    keyHighPassParam = add (makeFrequency ("keyHighPass", "Key High-Pass", keyHighPassOff, 5000.0f, 300.0f, keyHighPassOff, keyHighPassOff));
+    keyLowPassParam = add (makeFrequency ("keyLowPass", "Key Low-Pass", 500.0f, keyLowPassOff, 4000.0f, keyLowPassOff, keyLowPassOff));
+    keyListenParam = add (InternalParameter::makeBool ("keyListen", "Key Listen", false, false));
+
+    keyInputParam = add (InternalParameter::makeBool ("keyInput", "Key Input", false));
+    lookaheadParam = add (InternalParameter::makeBool ("lookahead", "Lookahead", false));
+    lookaheadAmountParam = add (makeTime ("lookaheadAmount", "Lookahead Amount", 0.0f, (float) NoiseGateDsp::maxLookaheadMs, 2.0f, 2.0f));
+    linkParam = add (InternalParameter::makeBool ("link", "Link", true));
+    bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    // Lookahead changes the latency, which is set on the message thread
+    lookaheadParam->addListener (this);
+    setLatencySamples (0);
+}
+
+NoiseGateNode::~NoiseGateNode()
+{
+    lookaheadParam->removeListener (this);
+    cancelPendingUpdate();
+}
+
+InternalParameter* NoiseGateNode::add (std::unique_ptr<InternalParameter> parameter)
+{
+    auto* raw = parameter.get();
+    byId[raw->getParameterID()] = raw;
+    addHostedParameter (std::move (parameter));
+    return raw;
+}
+
+InternalParameter& NoiseGateNode::parameter (const juce::String& id) const
+{
+    auto found = byId.find (id);
+    jassert (found != byId.end());
+    return *found->second;
+}
+
+double NoiseGateNode::currentHysteresisDb() const
+{
+    return getModel() == Model::guitar ? getGuitarHysteresisDb() : (double) hysteresisParam->get();
+}
+
+double NoiseGateNode::currentFadeDb() const
+{
+    return getModel() == Model::guitar ? getGuitarFadeDb()
+                                       : NoiseGateDsp::fadeDepthDb ((double) ratioParam->get(), (double) rangeParam->get());
+}
+
+void NoiseGateNode::updateControls()
+{
+    NoiseGateDsp::Controls c;
+    c.thresholdDb = thresholdParam->get();
+    c.link = linkParam->isOn();
+    c.lookahead = lookaheadParam->isOn();
+
+    if (getModel() == Model::guitar)
+    {
+        c.hysteresisDb = getGuitarHysteresisDb();
+        c.ratio = NoiseGateDsp::ratioForFade (getGuitarFadeDb());
+        c.rangeDb = NoiseGateDsp::muteDb;
+        c.kneeDb = 0.0;
+        c.attackMs = 0.25;
+        c.holdMs = 10.0;
+        c.releaseMs = decayParam->get();
+        c.keyHighPassHz = 30.0;
+        c.keyLowPassHz = 0.0;
+        c.steepKeyFilter = false;
+        c.keyListen = false;
+        c.lookaheadMs = NoiseGateDsp::guitarLookaheadMs;
+    }
+    else
+    {
+        c.hysteresisDb = hysteresisParam->get();
+        c.ratio = ratioParam->get() >= ratioGate - 0.05f ? NoiseGateDsp::gateRatio : (double) ratioParam->get();
+        c.rangeDb = rangeParam->get();
+        c.kneeDb = kneeParam->get();
+        c.attackMs = attackParam->get();
+        c.holdMs = holdParam->get();
+        c.releaseMs = releaseParam->get();
+        const float high = keyHighPassParam->get(), low = keyLowPassParam->get();
+        c.keyHighPassHz = high <= keyHighPassOff + 0.5f ? 0.0 : (double) high;
+        c.keyLowPassHz = low >= keyLowPassOff - 0.5f ? 0.0 : (double) low;
+        c.steepKeyFilter = true;
+        c.keyListen = keyListenParam->isOn();
+        c.lookaheadMs = lookaheadAmountParam->get();
+    }
+
+    gate.setControls (c);
+}
+
+void NoiseGateNode::parameterValueChanged (int, float)
+{
+    triggerAsyncUpdate();
+}
+
+void NoiseGateNode::handleAsyncUpdate()
+{
+    setLatencySamples (NoiseGateDsp::latencySamples (currentSampleRate, lookaheadParam->isOn()));
+}
+
+void NoiseGateNode::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+    const int channels = juce::jlimit (1, NoiseGateDsp::Gate::maxChannels, getMainBusNumInputChannels());
+    gate.prepare (currentSampleRate, channels);
+    gate.setRecorder (&recorder);
+    updateControls();
+    setLatencySamples (gate.getLatency());
+
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
+    const int maxLatency = NoiseGateDsp::latencySamples (currentSampleRate, true);
+    dryRings.assign ((size_t) channels, std::vector<float> ((size_t) maxLatency + 1, 0.0f));
+    dryPosition = 0;
+    windowMinimum = 0.0;
+    windowSamples = 0;
+}
+
+void NoiseGateNode::reset()
+{
+    updateControls();
+    gate.reset();
+    for (auto& ring : dryRings)
+        std::fill (ring.begin(), ring.end(), 0.0f);
+}
+
+void NoiseGateNode::lowerTo (std::atomic<float>& value, float v) noexcept
+{
+    auto previous = value.load (std::memory_order_relaxed);
+    while (v < previous && ! value.compare_exchange_weak (previous, v, std::memory_order_relaxed)) {}
+}
+
+void NoiseGateNode::raiseTo (std::atomic<float>& value, float v) noexcept
+{
+    auto previous = value.load (std::memory_order_relaxed);
+    while (v > previous && ! value.compare_exchange_weak (previous, v, std::memory_order_relaxed)) {}
+}
+
+void NoiseGateNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    if (isSuspended())
+        return;
+
+    const int numChannels = juce::jmin (buffer.getNumChannels(), getMainBusNumInputChannels(), getMainBusNumOutputChannels(),
+                                        NoiseGateDsp::Gate::maxChannels);
+    const int numSamples = buffer.getNumSamples();
+    const int chunk = dryBuffer.getNumSamples();
+    if (numSamples == 0 || numChannels == 0 || chunk <= 0 || dryRings.empty())   // not yet prepared: the input passes through
+        return;
+
+    updateControls();
+    const int latency = gate.getLatency();
+
+    // The Key input, when it's on and there
+    const float* const* key = nullptr;
+    int keyChannels = 0;
+    if (keyInputParam->isOn() && getBusCount (true) > 1)
+    {
+        if (auto* bus = getBus (true, 1); bus != nullptr && bus->isEnabled())
+        {
+            const int offset = getChannelIndexInProcessBlockBuffer (true, 1, 0);
+            keyChannels = juce::jmin (bus->getNumberOfChannels(), buffer.getNumChannels() - offset);
+            if (keyChannels > 0)
+                key = buffer.getArrayOfReadPointers() + offset;
+        }
+    }
+
+    const bool bypassed = bypassParam->isOn();
+    if (! bypassed && bypassMix >= 1.0f)
+        gate.reset();   // switched back on: afresh
+
+    // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy
+    // always runs through the latency's delay, so bypassing doesn't shift the timing.
+    const float step = (float) (1.0 / (0.015 * currentSampleRate));
+    const float target = bypassed ? 1.0f : 0.0f;
+    const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryRings.size());
+    auto* const* data = buffer.getArrayOfWritePointers();
+    const int ringSize = (int) dryRings[0].size();
+
+    for (int start = 0; start < numSamples; start += chunk)
+    {
+        const int length = juce::jmin (chunk, numSamples - start);
+
+        // The dry copy, delayed by the latency
+        int p = dryPosition;
+        for (int n = 0; n < length; ++n)
+        {
+            const int read = (p - latency + ringSize) % ringSize;
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                auto& ring = dryRings[(size_t) ch];
+                ring[(size_t) p] = data[ch][start + n];
+                dryBuffer.setSample (ch, n, ring[(size_t) read]);
+            }
+            p = p + 1 == ringSize ? 0 : p + 1;
+        }
+        dryPosition = p;
+
+        if (bypassed && bypassMix >= 1.0f)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+                buffer.copyFrom (ch, start, dryBuffer, ch, 0, length);
+            continue;
+        }
+
+        std::array<const float*, NoiseGateDsp::Gate::maxChannels> keyPart {};
+        const int keyUsed = juce::jmin (keyChannels, (int) keyPart.size());
+        for (int ch = 0; ch < keyUsed; ++ch)
+            keyPart[(size_t) ch] = key[ch] + start;
+        for (int ch = 0; ch < channels; ++ch)
+            partPointers[(size_t) ch] = data[ch] + start;
+
+        gate.process (partPointers.data(), channels, length, keyUsed > 0 ? keyPart.data() : nullptr, keyUsed);
+
+        // The meter's readings, and the recalibrate hint's lowest level over 5 s
+        raiseTo (meterLevel, (float) gate.getLevelDb());
+        raiseTo (meterPeak, (float) gate.getPeakDb());
+        lowerTo (meterGain, (float) gate.getGainDb());
+        meterState.store ((int) gate.getState(), std::memory_order_relaxed);
+        meterHasAudio.store (true, std::memory_order_relaxed);
+        keyFallback.store (gate.isKeyFallback(), std::memory_order_relaxed);
+
+        windowMinimum = windowSamples == 0 ? gate.getLevelDb() : juce::jmin (windowMinimum, gate.getLevelDb());
+        windowSamples += length;
+        if (windowSamples >= (std::int64_t) (5.0 * currentSampleRate))
+        {
+            recentFloor.store (windowMinimum, std::memory_order_relaxed);
+            windowSamples = 0;
+        }
+
+        if (! bypassed && bypassMix <= 0.0f)
+            continue;
+
+        float mix = bypassMix;
+        for (int n = 0; n < length; ++n)
+        {
+            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                auto* out = data[ch] + start;
+                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+            }
+        }
+        bypassMix = mix;
+    }
+}
+
+NoiseGateNode::Reading NoiseGateNode::consumeReading() noexcept
+{
+    Reading r;
+    r.levelDb = meterLevel.exchange (-120.0f, std::memory_order_relaxed);
+    r.peakDb = meterPeak.exchange (-120.0f, std::memory_order_relaxed);
+    r.gainDb = meterGain.exchange (0.0f, std::memory_order_relaxed);
+    r.state = (NoiseGateDsp::State) meterState.load (std::memory_order_relaxed);
+    r.hasAudio = meterHasAudio.exchange (false, std::memory_order_relaxed);
+    return r;
+}
+
+void NoiseGateNode::applyCalibration (const NoiseGateDsp::CalibrationResult& result)
+{
+    if (! result.canApply())
+        return;
+
+    setWithGesture (*thresholdParam, (float) result.thresholdDb);
+    if (getModel() == Model::guitar)
+    {
+        guitarHysteresis.store (result.hysteresisDb, std::memory_order_relaxed);
+        guitarFade.store (result.fadeDb, std::memory_order_relaxed);
+    }
+    else
+    {
+        setWithGesture (*hysteresisParam, (float) result.hysteresisDb);
+    }
+
+    calibratedFloor.store (result.floorDb, std::memory_order_relaxed);
+    calibratedSoftest.store (result.status == NoiseGateDsp::CalibrationStatus::silenceOnly
+                                 ? std::numeric_limits<double>::quiet_NaN() : result.softestDb,
+                             std::memory_order_relaxed);
+    recentFloor.store (std::numeric_limits<double>::quiet_NaN(), std::memory_order_relaxed);
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void NoiseGateNode::resetModelControls()
+{
+    std::vector<InternalParameter*> parameters;
+    if (getModel() == Model::guitar)
+    {
+        parameters = { thresholdParam, decayParam };
+        guitarHysteresis.store (guitarHysteresisDb, std::memory_order_relaxed);
+        guitarFade.store (guitarFadeDb, std::memory_order_relaxed);
+    }
+    else
+    {
+        parameters = { thresholdParam, hysteresisParam, ratioParam, rangeParam, kneeParam, attackParam, holdParam,
+                       releaseParam, keyHighPassParam, keyLowPassParam, keyListenParam, lookaheadAmountParam };
+    }
+
+    for (auto* p : parameters)
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->getDefaultValue());
+        p->endChangeGesture();
+    }
+}
+
+bool NoiseGateNode::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto inSet  = layouts.getMainInputChannelSet();
+    const auto outSet = layouts.getMainOutputChannelSet();
+
+    if (inSet.isDisabled() || inSet != outSet || inSet.size() <= 0 || inSet.size() > NoiseGateDsp::Gate::maxChannels)
+        return false;
+
+    // The Key input: off, mono or stereo
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto key = layouts.inputBuses[1];
+        if (! key.isDisabled() && key.size() > 2)
+            return false;
+    }
+    return true;
+}
+
+void NoiseGateNode::fillInPluginDescription (juce::PluginDescription& description) const
+{
+    description.name = getName();
+    description.descriptiveName = getName();
+    description.pluginFormatName = "Internal";
+    description.category = "Plugins";
+    description.fileOrIdentifier = "Noise Gate";
+    description.uniqueId = 0x4E474154; // "NGAT"
+    description.isInstrument = false;
+    description.numInputChannels = getMainBusNumInputChannels();
+    description.numOutputChannels = getMainBusNumOutputChannels();
+}
+
+void NoiseGateNode::getStateInformation (juce::MemoryBlock& destData)
+{
+    juce::XmlElement xml ("NOISE_GATE_SETTINGS");
+    xml.setAttribute ("model", getModel() == Model::studio ? "studio" : "guitar");
+    for (const auto& [id, p] : byId)
+        if (p != modelParam)
+            xml.setAttribute (id, (double) p->get());
+    xml.setAttribute ("guitarHysteresis", getGuitarHysteresisDb());
+    xml.setAttribute ("guitarFade", getGuitarFadeDb());
+    if (! std::isnan (getCalibratedFloorDb()))
+        xml.setAttribute ("calibratedFloor", getCalibratedFloorDb());
+    if (! std::isnan (getCalibratedSoftestDb()))
+        xml.setAttribute ("calibratedSoftest", getCalibratedSoftestDb());
+    copyXmlToBinary (xml, destData);
+}
+
+void NoiseGateNode::setStateInformation (const void* data, int sizeInBytes)
+{
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName ("NOISE_GATE_SETTINGS"))
+        return;
+
+    modelParam->set (xml->getStringAttribute ("model") == "studio" ? 1.0f : 0.0f);
+    for (const auto& [id, p] : byId)
+        if (p != modelParam)
+            p->set ((float) xml->getDoubleAttribute (id, (double) defaultOf (*p)));
+
+    guitarHysteresis.store (juce::jlimit (0.0, 20.0, xml->getDoubleAttribute ("guitarHysteresis", guitarHysteresisDb)), std::memory_order_relaxed);
+    guitarFade.store (juce::jlimit (0.5, 40.0, xml->getDoubleAttribute ("guitarFade", guitarFadeDb)), std::memory_order_relaxed);
+    const auto nan = std::numeric_limits<double>::quiet_NaN();
+    calibratedFloor.store (xml->hasAttribute ("calibratedFloor") ? xml->getDoubleAttribute ("calibratedFloor") : nan, std::memory_order_relaxed);
+    calibratedSoftest.store (xml->hasAttribute ("calibratedSoftest") ? xml->getDoubleAttribute ("calibratedSoftest") : nan, std::memory_order_relaxed);
+    recentFloor.store (nan, std::memory_order_relaxed);
+}
