@@ -217,6 +217,8 @@ Momentary
 Calibrate
 Lookahead
 Threshold
+Resonator
+Transpose
 Loudness
 MIDI I/O
 Settings
@@ -276,6 +278,7 @@ Engage
 Modern
 Guitar
 Studio
+Spread
 Color
 Attack
 Supply
@@ -304,6 +307,7 @@ Match
 Lo-Fi
 Apply
 Ratio
+Chord
 Done
 Rate
 Sync

@@ -64,6 +64,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/TunerEditor.cpp
     Source/Plugins/RecordingNormalizer.cpp
     Source/Plugins/ReverbNode.cpp
+    Source/Plugins/ResonatorNode.cpp
+    Source/Plugins/ResonatorEditor.cpp
     Source/Plugins/SaturationNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp

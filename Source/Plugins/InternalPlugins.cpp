@@ -71,6 +71,7 @@
 #include "NoiseGateNode.h"
 #include "PluginGraph.h"
 #include "ReverbNode.h"
+#include "ResonatorNode.h"
 #include "SaturationNode.h"
 #include "TapeEchoNode.h"
 #include "TremoloNode.h"
@@ -264,6 +265,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ReverbNode().fillInPluginDescription (revb);
         result.push_back (revb);
 
+        PluginDescription rsnt;
+        ResonatorNode().fillInPluginDescription (rsnt);
+        result.push_back (rsnt);
+
         PluginDescription satr;
         SaturationNode().fillInPluginDescription (satr);
         result.push_back (satr);
@@ -394,6 +399,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ModulationNode>(); },
         [] { return std::make_unique<PhaserNode>(); },
         [] { return std::make_unique<ReverbNode>(); },
+        [] { return std::make_unique<ResonatorNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },
