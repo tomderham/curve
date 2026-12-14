@@ -217,6 +217,10 @@ public:
     bool arePluginWindowsHidden() const;
     int getNumPluginWindows() const   { return activePluginWindows.size(); }
 
+    // The open plug-in windows that are minimised, in the order they opened, e.g. for the Dock menu
+    // to list, as they're in the Dock icon with no other way back
+    Array<Component::SafePointer<PluginWindow>> getMinimisedPluginWindows() const;
+
     // Shows plug-in windows on every Space, or each only on its own, and remembers the choice
     void setPluginWindowsOnAllSpaces (bool shouldBeOnAll);
 

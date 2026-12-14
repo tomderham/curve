@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "../UI/CurveColours.h"
+#include "../UI/ZoomableEditor.h"
 
 namespace Curve
 {
@@ -170,6 +171,11 @@ private:
     two lets the controls be larger, and lays them out again when that changes. layoutContent()
     asks isNarrow() which it's doing.
 
+    It may also offer a reduced layout, with only the controls played live, e.g. a knob or two
+    beside the bypass switch, again wide and optionally narrow: once the window is too small for
+    the full layout to be usable, it uses the reduced one. layoutContent() asks isReduced(), and
+    shows only those controls.
+
     With a bypass switch, too small for the controls to be usable, it shows only the switch,
     under the name set with setCompactName(). Without one, it can be made as small as the
     controls stay usable.
@@ -178,7 +184,8 @@ private:
     coordinates. With a bypass switch, it says where the switch goes in getBypassArea() and binds
     `bypassSwitch` to its bypass parameter. It calls openAtBaseSize() at the end of its constructor.
 */
-class ScalingEditor : public juce::AudioProcessorEditor
+class ScalingEditor : public juce::AudioProcessorEditor,
+                      public ZoomableEditor
 {
 public:
     enum class Bypass { none, withSwitch };
@@ -226,12 +233,24 @@ public:
             return;
 
         const auto scaleFor = [this] (juce::Point<int> size) { return juce::jmin ((float) getWidth() / (float) size.x, (float) getHeight() / (float) size.y); };
-        const bool useNarrow = ! narrowSize.isOrigin() && scaleFor (narrowSize) > scaleFor (wideSize);
-        if (useNarrow != narrow || layoutPending)
+        const auto prefersNarrow = [&] (juce::Point<int> wide, juce::Point<int> narrowBase) { return ! narrowBase.isOrigin() && scaleFor (narrowBase) > scaleFor (wide); };
+
+        // The full layout while it's usable, then the reduced one, if there is one
+        bool useNarrow = prefersNarrow (wideSize, narrowSize);
+        bool useReduced = false;
+        if (! reducedWideSize.isOrigin() && scaleFor (useNarrow ? narrowSize : wideSize) < smallestScale)
+        {
+            useReduced = true;
+            useNarrow = prefersNarrow (reducedWideSize, reducedNarrowSize);
+        }
+
+        if (useNarrow != narrow || useReduced != reduced || layoutPending)
         {
             narrow = useNarrow;
+            reduced = useReduced;
             layoutPending = false;
-            baseSize = narrow ? narrowSize : wideSize;
+            baseSize = reduced ? (narrow ? reducedNarrowSize : reducedWideSize)
+                               : (narrow ? narrowSize : wideSize);
             content.setTransform ({});
             content.setSize (baseSize.x, baseSize.y);
             layoutContent();
@@ -263,18 +282,28 @@ public:
         repaint();
     }
 
+    /** The full layout at its base size: the narrow one if the window's using it, else the wide. */
+    juce::Point<int> getZoomSize() const override
+    {
+        return narrow && ! reduced ? narrowSize : wideSize;
+    }
+
 protected:
     /** Lays the controls out in `content`, at the base size: from openAtBaseSize(), and again
         whenever the window switches between the wide and narrow layouts. */
     virtual void layoutContent() = 0;
 
     /** Changes the base size, and offers a second layout for windows narrower than they are wide
-        (none if narrowBase is (0, 0)). Once the window is open, lays the controls out again at the
-        size that fits it best; the window keeps its size. */
-    void setBaseSizes (juce::Point<int> wideBase, juce::Point<int> narrowBase = {})
+        (none if narrowBase is (0, 0)), and a reduced layout for small windows, at its own wide and
+        narrow sizes (none if reducedWide is (0, 0)). Once the window is open, lays the controls out
+        again at the size that fits it best; the window keeps its size. */
+    void setBaseSizes (juce::Point<int> wideBase, juce::Point<int> narrowBase = {},
+                       juce::Point<int> reducedWide = {}, juce::Point<int> reducedNarrow = {})
     {
         wideSize = wideBase;
         narrowSize = narrowBase;
+        reducedWideSize = reducedWide;
+        reducedNarrowSize = reducedWide.isOrigin() ? juce::Point<int>() : reducedNarrow;
         if (! isOpen)
         {
             baseSize = wideSize;
@@ -289,6 +318,9 @@ protected:
 
     /** Whether layoutContent() is laying out the narrow layout. */
     bool isNarrow() const noexcept { return narrow; }
+
+    /** Whether layoutContent() is laying out the reduced layout. */
+    bool isReduced() const noexcept { return reduced; }
 
     /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
     virtual juce::Rectangle<int> getBypassArea() const { return {}; }
@@ -337,8 +369,15 @@ private:
         else
         {
             // From the base sizes just given, not the one in use until the next resized()
-            const int smallestWidth = narrowSize.isOrigin() ? wideSize.x : juce::jmin (wideSize.x, narrowSize.x);
-            const int smallestHeight = narrowSize.isOrigin() ? wideSize.y : juce::jmin (wideSize.y, narrowSize.y);
+            int smallestWidth = wideSize.x, smallestHeight = wideSize.y;
+            for (const auto size : { narrowSize, reducedWideSize, reducedNarrowSize })
+            {
+                if (! size.isOrigin())
+                {
+                    smallestWidth = juce::jmin (smallestWidth, size.x);
+                    smallestHeight = juce::jmin (smallestHeight, size.y);
+                }
+            }
             setResizeLimits (juce::roundToInt (smallestScale * (float) smallestWidth), juce::roundToInt (smallestScale * (float) smallestHeight),
                              3 * largest.x, 3 * largest.y);
         }
@@ -349,12 +388,12 @@ private:
     static constexpr int minimumWidth = 64, minimumHeight = 84;
 
     juce::Point<int> wideSize;
-    juce::Point<int> baseSize, narrowSize, largest;
+    juce::Point<int> baseSize, narrowSize, reducedWideSize, reducedNarrowSize, largest;
     const bool hasBypassSwitch;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
     juce::Rectangle<int> nameArea;
-    bool isOpen = false, compact = false, narrow = false, layoutPending = false;
+    bool isOpen = false, compact = false, narrow = false, reduced = false, layoutPending = false;
 };
 
 }

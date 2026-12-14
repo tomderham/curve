@@ -1212,6 +1212,17 @@ bool PluginGraph::arePluginWindowsHidden() const
                          [] (PluginWindow* w) { return w->isVisible() && ! w->isMinimised(); });
 }
 
+Array<Component::SafePointer<PluginWindow>> PluginGraph::getMinimisedPluginWindows() const
+{
+    Array<Component::SafePointer<PluginWindow>> minimised;
+
+    for (auto* w : activePluginWindows)
+        if (w->isMinimised())
+            minimised.add (w);
+
+    return minimised;
+}
+
 void PluginGraph::showPluginWindows()
 {
     for (auto* w : activePluginWindows)

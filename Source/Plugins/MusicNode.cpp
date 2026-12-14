@@ -15,6 +15,7 @@
 #include "MusicNode.h"
 #include "MusicAppNotifications.h"
 #include "../UI/CurveColours.h"
+#include "../UI/ZoomableEditor.h"
 
 #include <spawn.h>
 #include <fcntl.h>
@@ -325,6 +326,7 @@ private:
 
 //==============================================================================
 class MusicEditor final : public juce::AudioProcessorEditor,
+                          public Curve::ZoomableEditor,
                           private juce::ChangeListener,
                           private juce::Timer,
                           private juce::ListBoxModel
@@ -528,11 +530,15 @@ public:
         }
     }
 
+    // The full layout, with room for a few songs in the library
+    juce::Point<int> getZoomSize() const override   { return { 440, 560 }; }
+
     void resized() override
     {
         // Narrower or shorter than the full layout, what's playing and the transport go on one
-        // compact row, with the library still below them while there's room for a few songs. Only
-        // a very short window has what's playing alone
+        // compact row, with where it is in the track below them, and the library below that while
+        // there's room for a few songs. A very short window drops the library first, then the
+        // position
         const auto wasLayout = std::tuple (isCompact, showsLibrary, catalogueFits);
         isCompact = getWidth() < 360 || getHeight() < 420;
 
@@ -555,9 +561,9 @@ public:
             artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
             header.removeFromLeft (12);
 
+            layOutPositionBelow (header);
             auto transport = header.removeFromBottom (buttonSize + 4);
             infoArea = header;
-            positionArea = timesArea = {};
 
             allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
             previousButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
@@ -578,14 +584,14 @@ public:
             const auto buttonSize = small ? 28 : 32;
 
             auto r = getLocalBounds().reduced (10, 10);
-            auto header = showsLibrary ? r.removeFromTop (headerHeight) : r;
+            auto header = showsLibrary ? r.removeFromTop (headerHeight + positionHeight) : r;
+            layOutPositionBelow (header);
             const auto side = juce::jmin (header.getHeight(), 96);
             artArea = header.removeFromLeft (side).withSizeKeepingCentre (side, side);
             header.removeFromLeft (12);
 
             auto transport = header.removeFromBottom (buttonSize + 4);
             infoArea = header;
-            positionArea = timesArea = {};
 
             allowButton.setBounds (transport.withSizeKeepingCentre (juce::jmin (transport.getWidth(), 220), 26));
             previousButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
@@ -636,6 +642,21 @@ public:
 
         if (std::tuple (isCompact, showsLibrary, catalogueFits) != wasLayout)
             update();
+    }
+
+    // Where it is in the track, across the bottom of the header, if the rest still fits above it
+    void layOutPositionBelow (juce::Rectangle<int>& header)
+    {
+        if (header.getHeight() < smallHeaderHeight + positionHeight)
+        {
+            positionArea = timesArea = {};
+            return;
+        }
+
+        auto strip = header.removeFromBottom (positionHeight);
+        strip.removeFromTop (6);
+        positionArea = strip.removeFromTop (12);
+        timesArea = strip;
     }
 
     // The tabs, with Search Apple Music beside them if it fits, then the search or link field and
@@ -875,8 +896,9 @@ private:
     // The library shows from this tall, with the search and two results beside a small header,
     // and from roomyLibraryHeight with the full-size compact header and three
     static constexpr int smallHeaderHeight = 64, smallFieldHeight = 26, smallRowHeight = 34, smallTabWidth = 66;
-    static constexpr int libraryMinHeight = 10 + smallHeaderHeight + 8 + smallFieldHeight + 6 + 2 * smallRowHeight + 10;
-    static constexpr int roomyLibraryHeight = 10 + 96 + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
+    static constexpr int positionHeight = 6 + 12 + 14;    // a gap, the bar, the times
+    static constexpr int libraryMinHeight = 10 + smallHeaderHeight + positionHeight + 8 + smallFieldHeight + 6 + 2 * smallRowHeight + 10;
+    static constexpr int roomyLibraryHeight = 10 + 96 + positionHeight + 10 + 26 + 6 + 28 + 6 + 3 * 40 + 10;
 
     // Side by side from this wide, and twice as wide as tall: the search and a result beside what's playing
     static constexpr int sideBySideMinWidth = 520;

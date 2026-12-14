@@ -740,7 +740,7 @@ public:
     trayIcon.reset(new TrayIconController(*mainWindow, *githubUpdater));
 
     // optional Dock icon; clicking it brings the plug-in windows to the front, showing them if
-    // they're hidden, and the editor if it's open, or opens the editor if no window is
+    // they're hidden or minimised, and the editor if it's open, or opens the editor if no window is
     DockIconManager::applyCurrentSetting();
 
     // An alert, such as About Curve, or an Open or Save panel, on the Space being shown
@@ -753,7 +753,7 @@ public:
             const bool hasPluginWindows = graph != nullptr && graph->getNumPluginWindows() > 0;
 
             if (hasPluginWindows) {
-              if (graph->arePluginWindowsHidden())
+              if (graph->arePluginWindowsHidden() || !graph->getMinimisedPluginWindows().isEmpty())
                 graph->showPluginWindows();
               else
                 graph->bringPluginWindowsToFront();
@@ -796,6 +796,18 @@ public:
                                  if (window->graphHolder != nullptr && window->graphHolder->graph != nullptr)
                                    window->graphHolder->graph->togglePluginWindows();
                              }});
+
+          // A minimised window goes into the Dock icon, with no other way back: each by its name,
+          // to restore it on its own
+          if (graph != nullptr)
+            for (auto minimised : graph->getMinimisedPluginWindows())
+              if (minimised != nullptr)
+                items.push_back({minimised->getName(), [minimised] {
+                                   if (auto *pluginWindow = minimised.getComponent()) {
+                                     pluginWindow->setMinimised(false);
+                                     WindowArrangement::bringToFront({pluginWindow});
+                                   }
+                                 }});
 
           return items;
         });

@@ -14,6 +14,8 @@
 
 // The Pitch window. Shift: Semitones and Cents, Quality, what the shift does to A4, and Match. Bend: the
 // setting, the engine, the treadle (or, with Momentary, a pad to hold and the rise and fall times).
+// Too small for all that, what's played live: Semitones and Cents, or the treadle or pad, beside the
+// footswitch; smaller still, the footswitch alone.
 
 #include "PitchNode.h"
 #include "ScalingEditor.h"
@@ -183,13 +185,27 @@ public:
     void layoutContent() override
     {
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 8, width - 20, 18);
-        placeGroup (modelGroup, width / 2 - 100, 30, 200, 22);
+        const bool isShift = node.getModel() == PitchNode::Model::shift;
 
-        if (node.getModel() == PitchNode::Model::shift)
-            layoutShift (width);
+        if (isReduced())
+        {
+            if (isShift)
+                layoutReducedShift();
+            else
+                layoutReducedBend();
+        }
         else
-            layoutBend (width);
+        {
+            titleLabel.setBounds (10, 8, width - 20, 18);
+            placeGroup (modelGroup, width / 2 - 100, 30, 200, 22);
+
+            if (isShift)
+                layoutShift (width);
+            else
+                layoutBend (width);
+        }
+
+        showControls();
     }
 
 private:
@@ -198,6 +214,18 @@ private:
     static juce::Point<int> baseSizeFor (PitchNode::Model model)
     {
         return model == PitchNode::Model::shift ? juce::Point<int> { 460, 300 } : juce::Point<int> { 440, 360 };
+    }
+
+    // Reduced: Shift's knobs and the footswitch in a row, or the knobs over the footswitch; Bend's
+    // treadle (or pad) beside the footswitch
+    static juce::Point<int> reducedSizeFor (PitchNode::Model model)
+    {
+        return model == PitchNode::Model::shift ? juce::Point<int> { 330, 144 } : juce::Point<int> { 250, 234 };
+    }
+
+    static juce::Point<int> reducedNarrowSizeFor (PitchNode::Model model)
+    {
+        return model == PitchNode::Model::shift ? juce::Point<int> { 220, 250 } : juce::Point<int>();
     }
 
     void layoutShift (int width)
@@ -214,6 +242,27 @@ private:
         bypassArea = { width - 10 - slotWidth, 66, slotWidth, 124 };
     }
 
+    void layoutReducedShift()
+    {
+        placeKnob ("semitones", 10, 10, slotWidth, 84);
+        placeKnob ("cents", 10 + slotWidth, 10, slotWidth, 84);
+        bypassArea = isNarrow() ? juce::Rectangle<int> { 60, 116, slotWidth, 124 }
+                                : juce::Rectangle<int> { 20 + 2 * slotWidth, 10, slotWidth, 124 };
+    }
+
+    void layoutReducedBend()
+    {
+        placePedal ({ 25, 10, 90, 190 });
+        bypassArea = { 140, 40, slotWidth, 124 };
+    }
+
+    void placePedal (juce::Rectangle<int> pedal)
+    {
+        treadle.setBounds (pedal);
+        holdPad.setBounds (pedal.withSizeKeepingCentre (90, 120));
+        bendReadout.setBounds (pedal.getX() - 20, pedal.getBottom() + 4, pedal.getWidth() + 40, 20);
+    }
+
     void layoutBend (int width)
     {
         settingCaption.setBounds (10, 62, 190, 16);
@@ -226,10 +275,7 @@ private:
         placeKnob ("rise", 10, 232, 90, 64);
         placeKnob ("fall", 105, 232, 90, 64);
 
-        const juce::Rectangle<int> pedal { 214, 66, 90, 200 };
-        treadle.setBounds (pedal);
-        holdPad.setBounds (pedal.withSizeKeepingCentre (90, 120));
-        bendReadout.setBounds (pedal.getX() - 20, pedal.getBottom() + 4, pedal.getWidth() + 40, 20);
+        placePedal ({ 214, 66, 90, 200 });
         bypassArea = { width - 10 - slotWidth, 66, slotWidth, 124 };
     }
 
@@ -341,11 +387,10 @@ private:
     void showModel()
     {
         const bool isShift = node.getModel() == PitchNode::Model::shift;
-        const bool momentary = node.parameter ("momentary").isOn();
         const auto colour = isShift ? shiftColour : bendColour;
         setAccent (colour);
         setCompactName (isShift ? "Pitch Shift" : "Pitch Bend");
-        setBaseSizes (baseSizeFor (node.getModel()));
+        setBaseSizes (baseSizeFor (node.getModel()), {}, reducedSizeFor (node.getModel()), reducedNarrowSizeFor (node.getModel()));
 
         for (auto& [id, k] : knobs)
         {
@@ -361,32 +406,42 @@ private:
         treadle.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         holdPad.colour = colour;
 
-        showGroup (modelGroup, true);
-        showKnob ("semitones", isShift);
-        showKnob ("cents", isShift);
-        showGroup (qualityGroup, isShift);
-        shiftReadout.setVisible (isShift);
-        matchButton.setVisible (isShift);
-        matchStatus.setVisible (isShift);
-
-        settingCaption.setVisible (! isShift);
-        settingBox.setVisible (! isShift);
-        showGroup (engineGroup, ! isShift);
-
         // Delay is the low-delay shifter's: Live and Chords. Shown but off for High and Classic
-        showGroup (delayGroup, true);
         const bool hasDelay = isShift ? node.parameter ("quality").getIndex() == 0 : node.parameter ("engine").getIndex() == 1;
         delayGroup.caption.setEnabled (hasDelay);
         for (auto* b : delayGroup.buttons)
             b->setEnabled (hasDelay);
-        toggles["momentary"]->button.setVisible (! isShift);
-        showKnob ("rise", ! isShift && momentary);
-        showKnob ("fall", ! isShift && momentary);
+
+        showControls();
+        timerCallback();
+    }
+
+    /** Shows the model's controls: all of them, or in the reduced layout only those played live. */
+    void showControls()
+    {
+        const bool isShift = node.getModel() == PitchNode::Model::shift;
+        const bool momentary = node.parameter ("momentary").isOn();
+        const bool full = ! isReduced();
+
+        titleLabel.setVisible (full);
+        showGroup (modelGroup, full);
+        showKnob ("semitones", isShift);
+        showKnob ("cents", isShift);
+        showGroup (qualityGroup, full && isShift);
+        shiftReadout.setVisible (full && isShift);
+        matchButton.setVisible (full && isShift);
+        matchStatus.setVisible (full && isShift);
+
+        settingCaption.setVisible (full && ! isShift);
+        settingBox.setVisible (full && ! isShift);
+        showGroup (engineGroup, full && ! isShift);
+        showGroup (delayGroup, full);
+        toggles["momentary"]->button.setVisible (full && ! isShift);
+        showKnob ("rise", full && ! isShift && momentary);
+        showKnob ("fall", full && ! isShift && momentary);
         treadle.setVisible (! isShift && ! momentary);
         holdPad.setVisible (! isShift && momentary);
         bendReadout.setVisible (! isShift);
-
-        timerCallback();
     }
 
     static void setText (juce::Label& label, const juce::String& text)

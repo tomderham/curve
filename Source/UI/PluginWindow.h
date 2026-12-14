@@ -50,6 +50,7 @@
 #include "../Plugins/ARAPlugin.h"
 #include "WindowArrangement.h"
 #include "WindowLock.h"
+#include "ZoomableEditor.h"
 
 class PluginGraph;
 
@@ -241,6 +242,11 @@ public:
         isPlacing = false;
         lastBounds = getBounds();
 
+        // The size it opens at, unless a zoomed one, is where zooming back returns to. Not written to
+        // the node, which would make the preset's windows differ from its layout as they open
+        if (isResizable())
+            rememberZoomReturnSize (false);
+
         // Where it opened, if nothing was saved, or where a preset saved before displays were
         // remembered has it. A displaced one keeps the display it was saved on
         if (! isDisplaced)
@@ -378,6 +384,10 @@ public:
         {
             node->properties.set (getLastWidthProp (type), getWidth());
             node->properties.set (getLastHeightProp (type), getHeight());
+
+            // Dragged to this size: where zooming back returns to
+            if (! isFitting && ! isSnapping && WindowArrangement::isMouseButtonDown())
+                rememberZoomReturnSize (true);
         }
     }
 
@@ -633,6 +643,79 @@ public:
             onBoundsChanged();
     }
 
+    /** Zooming (the green title-bar button) takes one of Curve's own plug-ins to the size that shows
+        all its controls, and back to the size it was given (see rememberZoomReturnSize()), which is
+        kept with the node so it's there when the window's opened again. Others, and a cropped
+        window, zoom as JUCE does.
+
+        Only a question: macOS asks it whenever it checks whether the window's zoomed, many times
+        over as it animates a zoom, so it changes nothing and gives the same answer for a size. */
+    std::optional<Rectangle<int>> getZoomTarget() override
+    {
+        const auto full = getZoomedSize();
+
+        if (! full.has_value())
+            return {};
+
+        Rectangle<int> target;
+
+        if (getWidth() == full->x && getHeight() == full->y)
+        {
+            // Zoomed: back to the size it was, if there's one to go back to
+            const auto saved = Point<int> ((int) node->properties[getZoomWidthProp (type)], (int) node->properties[getZoomHeightProp (type)]);
+            const auto [width, height] = zoomReturnSize.has_value() ? std::pair (zoomReturnSize->x, zoomReturnSize->y)
+                                                                    : std::pair (saved.x, saved.y);
+
+            if (width <= 0 || height <= 0 || (width == full->x && height == full->y))
+                return getBounds();
+
+            target = getBounds().withSize (width, height);
+        }
+        else
+        {
+            target = getBounds().withSize (full->x, full->y);
+        }
+
+        // Kept on its display, below the menu bar
+        if (const auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (getBounds()))
+            target = target.constrainedWithin (display->userBounds.toNearestInt().withTrimmedTop (hasTitleBar() ? titleBarHeight : 0));
+
+        return target;
+    }
+
+    /** The window's size with its editor's controls all showing, for one of Curve's own plug-ins that
+        isn't cropped; nothing for others. */
+    std::optional<Point<int>> getZoomedSize() const
+    {
+        auto* editor = dynamic_cast<Curve::ZoomableEditor*> (getContentComponent());
+
+        if (editor == nullptr || node == nullptr || isCropped() || editingCrop)
+            return {};
+
+        const auto size = editor->getZoomSize();
+        const auto full = DocumentWindow::getContentComponentBorder().addedTo (Rectangle<int> (size.x, size.y));
+        return Point<int> { full.getWidth(), full.getHeight() };
+    }
+
+    /** The size zooming back takes it to: the size it opened at, or was dragged to, unless that's
+        the zoomed size itself. Not a size macOS gives it as it animates a zoom. With save, kept
+        with the node too, for when the window's next opened zoomed. */
+    void rememberZoomReturnSize (bool save)
+    {
+        if (const auto full = getZoomedSize(); full.has_value() && (getWidth() != full->x || getHeight() != full->y))
+        {
+            zoomReturnSize = Point<int> (getWidth(), getHeight());
+
+            if (save)
+            {
+                node->properties.set (getZoomWidthProp (type), getWidth());
+                node->properties.set (getZoomHeightProp (type), getHeight());
+            }
+        }
+    }
+
+    std::optional<Point<int>> zoomReturnSize;    // Since it opened
+
     /** Whether plug-in windows show on every Space, rather than only the one each is on. Off by
         default: windows stay on the Space they're put on (see PluginGraph::openPresetPluginWindows()). */
     static bool isShownOnAllSpaces()
@@ -749,6 +832,8 @@ public:
     static String getDisplayYProp    (Type type)    { return "uiDisplayY_" + getTypeName (type); }
     static String getStackProp       (Type type)    { return "uiStack_"    + getTypeName (type); }
     static String getOnTopProp       (Type type)    { return "uiOnTop_"    + getTypeName (type); }
+    static String getZoomWidthProp   (Type type)    { return "uiZoomW_"    + getTypeName (type); }   // The size before it was zoomed
+    static String getZoomHeightProp  (Type type)    { return "uiZoomH_"    + getTypeName (type); }
 
     // How much of the plug-in is cropped from each side: left, top, right, bottom
     static StringArray getCropProps (Type type)
@@ -765,7 +850,8 @@ public:
         StringArray props { getOpenProp (type), getLastXProp (type), getLastYProp (type),
                             getLastWidthProp (type), getLastHeightProp (type),
                             getDisplayProp (type), getDisplayXProp (type), getDisplayYProp (type),
-                            getStackProp (type), getOnTopProp (type) };
+                            getStackProp (type), getOnTopProp (type),
+                            getZoomWidthProp (type), getZoomHeightProp (type) };
         props.addArray (getCropProps (type));
         return props;
     }
