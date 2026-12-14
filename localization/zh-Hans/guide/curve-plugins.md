@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Gain、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Graphic EQ、Gain、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。
@@ -42,6 +42,12 @@ Gain、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone
 ## EQ
 
 - **Parametric EQ：** 指向 Apple 多频段参数均衡器 AUNBandEQ 的快捷方式，常用于校准。多通道。同一菜单还可以[导入耳机配置文件或 EQ 文件](eq-and-autoeq.md)。
+- **Graphic EQ：** 一款用于吉他或贝斯的七段图示均衡器踏板。用顶部的按钮选择 **Guitar** 或 **Bass**；各自保留自己的设置，切换时会从一个交叉淡化到另一个。推子上方的曲线会随着你的设置，显示它对每个频率的作用。
+  - **Guitar** 依照 GE-7 风格吉他均衡器踏板的电路建模，频段为 100、200、400、800 Hz 和 1.6、3.2、6.4 kHz。6.4 kHz 频段是搁架式：它提升或衰减约 4 kHz 以上的所有内容。
+  - **Bass** 依照同一踏板的 GE-7B 风格贝斯版本的电路建模，频段为 62、125、250、500 Hz 和 1、2 kHz。4 kHz 频段是从约 4 kHz 开始的搁架式。
+  - 每个推子可将其频段提升或衰减最多 15 dB，其数值表示在频段中心处的量；最高的频段是搁架式，在 Guitar 上约达 11 dB，在 Bass 上约达 12 dB。与踏板一样，各频段相互影响：推子推得越远，其频段越窄；相邻频段会叠加，因此一起推高的两个推子对它们之间频率的提升，比单独任何一个都多。**Level** 设置输出电平，范围为 -15 到 +15 dB。双击推子可将其归中。
+  - 例如：独奏时开启的中频提升，可推高 800 Hz 和 1.6 kHz，并稍微提高 Level；在失真之前，衰减 100 和 200 Hz 让低频更紧实；在失真之后，衰减 3.2 和 6.4 kHz 来驯服刺耳的嘶嘶声。
+  - 踏板的底噪和削波没有建模：无论推子推多远，声音都保持干净。窗口中的脚踏开关与节点自身的旁通按钮作用相同。无延迟。多通道。缩小窗口（例如用于舞台布局）时，只显示推子、Level 和脚踏开关；再小时只显示脚踏开关。
 
 ## 脉冲响应 (Impulse Responses)
 

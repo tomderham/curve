@@ -6,7 +6,7 @@ Point at a control in one of their windows to see what it does, whether or not t
 
 Make the window of the Meter, Tuner, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
-The windows of Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
+The windows of Graphic EQ, Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
 
 ## Tools
 
@@ -42,6 +42,12 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 ## EQ
 
 - **Parametric EQ:** a shortcut to Apple's AUNBandEQ multi-band parametric EQ, often used for calibration. Multi-channel. The same menu can [import a headphone profile or EQ file](eq-and-autoeq.md).
+- **Graphic EQ:** a seven-band graphic EQ pedal, for guitar or bass. Choose **Guitar** or **Bass** with the buttons at the top; each keeps its own settings, and switching crossfades from one to the other. The curve above the sliders shows what it does to each frequency, as you set it.
+  - **Guitar** is modeled on the circuit of a GE-7-style guitar EQ pedal, with bands at 100, 200, 400 and 800 Hz and 1.6, 3.2 and 6.4 kHz. The 6.4 kHz band is a shelf: it lifts or cuts everything above about 4 kHz.
+  - **Bass** is modeled on the circuit of the GE-7B-style bass version of the same pedal, with bands at 62, 125, 250 and 500 Hz and 1 and 2 kHz. The 4 kHz band is a shelf from about 4 kHz.
+  - Each slider boosts or cuts its band by up to 15 dB, and its number is how much, at the band's center; the top band, a shelf, reaches about 11 dB on Guitar and 12 dB on Bass. As on the pedal, the bands interact: the further a slider goes, the narrower its band, and neighboring bands add up, so two sliders raised together lift the frequencies between them more than either alone. **Level** sets the output level, from -15 to +15 dB. Double-click a slider to center it.
+  - For example: raise 800 Hz and 1.6 kHz, and Level a little, for a mid boost to switch on for solos; before a drive, cut 100 and 200 Hz for a tighter low end; after one, cut 3.2 and 6.4 kHz to tame the fizz.
+  - The pedal's hiss and clipping aren't modeled: it stays clean however far the sliders go. The footswitch in the window does the same as the node's own bypass button. No latency. Multi-channel. Made smaller, for example for a stage layout, its window shows only the sliders, Level and the footswitch, and smaller still, only the footswitch.
 
 ## Impulse Responses
 

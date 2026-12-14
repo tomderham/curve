@@ -7,7 +7,7 @@ Aponte para um controle em uma das janelas deles para ver o que ele faz, com o e
 Diminua a janela do Meter, Tuner, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
 
 
-As janelas de Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader e dos efeitos (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo e Tremolo) podem ter qualquer tamanho, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco.
+As janelas de Graphic EQ, Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader e dos efeitos (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo e Tremolo) podem ter qualquer tamanho, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco.
 ## Ferramentas (Tools)
 
 As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o Music Remote. Elas aparecem primeiro em Curve Plugins e, no editor, aparecem como chips em uma faixa no topo, fora do fluxo do sinal, em vez de nós a conectar. Clique duas vezes em um chip, ou clique no botão de janela dele, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nele com o botão direito para ter as mesmas opções de um nó. Um preset tem no máximo uma de cada: escolher uma que ele já tem, que fica marcada no menu, traz a janela dela para a frente. O [painel da barra de menus](menu-bar-panel.md) pode ter um botão para cada uma, na seção Tools, que fica desativada até você ativá-la em Preferences > Menu Bar.
@@ -42,6 +42,12 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 ## EQ
 
 - **Parametric EQ:** um atalho para o AUNBandEQ da Apple, um EQ paramétrico multibanda, muito usado para calibração. Multicanal. O mesmo menu pode [importar um perfil de fone de ouvido ou um arquivo de EQ](eq-and-autoeq.md).
+- **Graphic EQ:** um pedal de EQ gráfico de sete bandas, para guitarra ou baixo. Escolha **Guitar** ou **Bass** com os botões no topo; cada um guarda os próprios ajustes, e a troca faz um crossfade de um para o outro. A curva acima dos controles deslizantes mostra o que ele faz com cada frequência, enquanto você ajusta.
+  - **Guitar** é modelado no circuito de um pedal de EQ para guitarra no estilo do GE-7, com bandas em 100, 200, 400 e 800 Hz e 1,6, 3,2 e 6,4 kHz. A banda de 6,4 kHz é um shelf: ela realça ou corta tudo acima de cerca de 4 kHz.
+  - **Bass** é modelado no circuito da versão para baixo do mesmo pedal, no estilo do GE-7B, com bandas em 62, 125, 250 e 500 Hz e 1 e 2 kHz. A banda de 4 kHz é um shelf a partir de cerca de 4 kHz.
+  - Cada controle deslizante realça ou corta sua banda em até 15 dB, e seu número mostra quanto, no centro da banda; a banda mais alta, um shelf, chega a cerca de 11 dB no Guitar e 12 dB no Bass. Como no pedal, as bandas interagem: quanto mais um controle se move, mais estreita fica sua banda, e bandas vizinhas se somam, então dois controles levantados juntos elevam as frequências entre eles mais do que cada um sozinho. **Level** ajusta o nível de saída, de -15 a +15 dB. Clique duas vezes num controle para centralizá-lo.
+  - Por exemplo: suba 800 Hz e 1,6 kHz, e um pouco o Level, para um realce de médios que você liga nos solos; antes de um drive, corte 100 e 200 Hz para graves mais firmes; depois de um, corte 3,2 e 6,4 kHz para domar o chiado áspero.
+  - O chiado e a saturação do pedal não são modelados: ele continua limpo, por mais longe que os controles vão. O footswitch da janela faz o mesmo que o botão de bypass do próprio nó. Sem latência. Multicanal. Menor, por exemplo num layout de palco, a janela mostra só os controles deslizantes, o Level e o footswitch, e menor ainda, só o footswitch.
 
 ## Respostas ao impulso (Impulse Responses)
 

@@ -73,6 +73,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/DigitalDelayEditor.cpp
     Source/Plugins/IRLoaderNode.cpp
     Source/Plugins/IRLoaderEditor.cpp
+    Source/Plugins/GraphicEqNode.cpp
+    Source/Plugins/GraphicEqEditor.cpp
     Source/Plugins/SaturationNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
     Source/Plugins/TransportNode.cpp

@@ -75,6 +75,7 @@
 #include "WidenerNode.h"
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
+#include "GraphicEqNode.h"
 #include "SaturationNode.h"
 #include "TapeEchoNode.h"
 #include "TremoloNode.h"
@@ -285,6 +286,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         IRLoaderNode().fillInPluginDescription (irld);
         result.push_back (irld);
 
+        PluginDescription geq;
+        GraphicEqNode().fillInPluginDescription (geq);
+        result.push_back (geq);
+
         PluginDescription satr;
         SaturationNode().fillInPluginDescription (satr);
         result.push_back (satr);
@@ -423,6 +428,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<WidenerNode>(); },
         [] { return std::make_unique<DigitalDelayNode>(); },
         [] { return std::make_unique<IRLoaderNode>(); },
+        [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },

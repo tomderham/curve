@@ -7,7 +7,7 @@ Curve에는 다음 플러그인이 포함되어 있습니다. 프리셋에 플�
 Meter, Tuner, Audio Recorder, Looper, Player, Metronome, Music Remote의 창을 무대용 레이아웃에 맞추는 등의 이유로 작게 줄이면, 연주에 쓰는 컨트롤은 남기고 작아질수록 옵션을 생략합니다. 창을 키우면 다시 나타납니다.
 
 
-Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader와 이펙트(BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo, Tremolo)의 창은 원하는 크기로 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다.
+Graphic EQ, Gain, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader와 이펙트(BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo, Tremolo)의 창은 원하는 크기로 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다.
 ## 도구 (Tools)
 
 도구는 오디오 없이 창만 있는 플러그인으로, Transport, Score Viewer, Music Remote가 있습니다. Curve Plugins 메뉴의 맨 앞에 있으며, 편집기에서는 연결할 노드가 아니라 신호 흐름 밖, 맨 위 띠에 칩으로 표시됩니다. 칩을 더블 클릭하거나 창 버튼을 클릭하면 창이 열리고, 버튼을 다시 클릭하면 닫힙니다. 칩을 오른쪽 클릭하면 노드와 같은 옵션이 나타납니다. 프리셋에는 각 도구가 하나씩만 들어갈 수 있으며, 이미 있는 도구(메뉴에 체크 표시됨)를 선택하면 그 창이 앞으로 옵니다. [메뉴 막대 패널](menu-bar-panel.md)의 Tools 섹션에 도구마다 버튼을 둘 수 있으며, Preferences > Menu Bar에서 켜기 전까지는 꺼져 있습니다.
@@ -42,6 +42,12 @@ Music 앱이나 Spotify를 제어하므로, Curve를 떠나지 않고 곡에 맞
 ## EQ
 
 - **Parametric EQ:** 캘리브레이션에 자주 사용되는 Apple의 멀티밴드 파라메트릭 EQ인 AUNBandEQ의 바로 가기입니다. 멀티채널. 같은 메뉴에서 [헤드폰 프로필이나 EQ 파일을 가져올](eq-and-autoeq.md) 수 있습니다.
+- **Graphic EQ:** 기타나 베이스를 위한 7밴드 그래픽 EQ 페달입니다. 위쪽 버튼으로 **Guitar**나 **Bass**를 고릅니다. 각각 자신의 설정을 유지하며, 전환하면 한쪽에서 다른 쪽으로 크로스페이드됩니다. 슬라이더 위의 곡선은 설정하는 대로 각 주파수에 어떤 일이 일어나는지 보여 줍니다.
+  - **Guitar**는 GE-7 스타일 기타 EQ 페달의 회로를 모델링했으며, 100, 200, 400, 800 Hz와 1.6, 3.2, 6.4 kHz에 밴드가 있습니다. 6.4 kHz 밴드는 셸프로, 약 4 kHz 위의 모든 것을 올리거나 내립니다.
+  - **Bass**는 같은 페달의 GE-7B 스타일 베이스 버전 회로를 모델링했으며, 62, 125, 250, 500 Hz와 1, 2 kHz에 밴드가 있습니다. 4 kHz 밴드는 약 4 kHz부터의 셸프입니다.
+  - 각 슬라이더는 자기 밴드를 최대 15 dB까지 부스트하거나 컷하며, 그 숫자는 밴드 중심에서 얼마나인지를 나타냅니다. 맨 위 밴드는 셸프라서 Guitar에서는 약 11 dB, Bass에서는 약 12 dB까지 올라갑니다. 페달처럼 밴드들은 서로 영향을 줍니다. 슬라이더를 멀리 움직일수록 그 밴드는 좁아지고, 이웃한 밴드는 더해지므로 두 슬라이더를 함께 올리면 그 사이 주파수가 하나만 올릴 때보다 더 많이 올라갑니다. **Level**은 출력 레벨을 -15에서 +15 dB까지 설정합니다. 슬라이더를 더블 클릭하면 가운데로 돌아갑니다.
+  - 예를 들어, 솔로 때 켜는 미드 부스트를 원하면 800 Hz와 1.6 kHz를 올리고 Level도 조금 올리세요. 드라이브 앞에서는 100 Hz와 200 Hz를 내려 저음을 단단하게 하고, 드라이브 뒤에서는 3.2 kHz와 6.4 kHz를 내려 거친 고음을 다듬으세요.
+  - 페달의 히스 노이즈와 클리핑은 모델링하지 않았습니다. 슬라이더를 아무리 움직여도 깨끗하게 유지됩니다. 창의 풋스위치는 노드 자체의 바이패스 버튼과 같은 일을 합니다. 레이턴시 없음. 멀티채널. 무대용 레이아웃 등을 위해 창을 작게 하면 슬라이더, Level, 풋스위치만 보이고, 더 작게 하면 풋스위치만 보입니다.
 
 ## 임펄스 응답 (Impulse Responses)
 

@@ -253,6 +253,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Digital Delay")
         return "Digital Delay: A 1980s rack digital delay, 12-bit or 16-bit, or a clean one; mono, stereo, ping-pong or multi-tap, with Hold";
 
+    if (name == "Graphic EQ")
+        return "Graphic EQ: A seven-band graphic EQ pedal, for guitar or bass, with its response drawn as you set it";
+
     if (name == "IR Loader")
         return "IR Loader: Plays your own impulse responses: a guitar cabinet and its microphone, a room, a hall, or any other IR file";
 

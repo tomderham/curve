@@ -207,6 +207,7 @@ Noise Gate
 Hysteresis
 Key Listen
 Auto Level
+Graphic EQ
 Listen To
 Chromatic
 Audio I/O
