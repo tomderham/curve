@@ -245,6 +245,7 @@ IR Loader
 Tightness
 Mono Fold
 Bass Mono
+Harmonics
 Loudness
 MIDI I/O
 Settings
@@ -284,6 +285,7 @@ Next IR
 Widener
 Delay L
 Delay R
+Exciter
 Volume
 Chorus
 Disable
@@ -312,6 +314,9 @@ Spread
 12-bit
 16-bit
 1 core
++Boost
+Op-Amp
+Bright
 Color
 Attack
 Supply
@@ -343,6 +348,7 @@ Apply
 Ratio
 Chord
 Drive
+Boost
 Done
 Rate
 Sync
@@ -369,6 +375,9 @@ Rise
 Fall
 Knee
 Taps
+Full
+Tune
+Solo
 VCA
 OTA
 Pan
@@ -377,6 +386,8 @@ Wah
 LFO
 Low
 Guv
+Mid
+Mix
 TS
 SD
 OD

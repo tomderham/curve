@@ -253,6 +253,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Digital Delay")
         return "Digital Delay: A 1980s rack digital delay, 12-bit or 16-bit, or a clean one; mono, stereo, ping-pong or multi-tap, with Hold";
 
+    if (name == "Exciter")
+        return "Exciter: Adds harmonics made from the highs, under the dry signal, for brightness and presence";
     if (name == "Graphic EQ")
         return "Graphic EQ: A seven-band graphic EQ pedal, for guitar or bass, with its response drawn as you set it";
 
@@ -272,7 +274,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Tuner: A tuner for guitar, bass and other instruments, with a needle, a strobe and an intonation check";
 
     if (name == "Saturation")
-        return "Saturation: Tape, transformer, tube, and overdrive, distortion and fuzz pedals";
+        return "Saturation: Tape, transformer, tube, and overdrive, distortion, fuzz and boost pedals";
 
     if (name == "Envelope Filter")
         return "Envelope Filter: Auto-wahs, optical, synth-style and triggered, and an inductor wah for an expression pedal";

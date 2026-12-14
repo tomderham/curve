@@ -31,6 +31,9 @@
       Transparent (with a three-way Clip switch), OD (Normal and Turbo paths) and Clean Blend.
     - Distortion: diodes to ground: Rodent (an LM308, hand-derived), DS, Guv and Shred.
     - Fuzz: two transistors: Face (germanium) and FY (silicon), behind a passive pickup's impedance.
+    - Boost: Treble (a germanium treble booster with a Range switch, behind a pickup), Op-Amp and
+      JFET (with Bright and +Boost switches). Their Boost knob is real gain, as on the pedal, and
+      they have no Level: the level match holds the level only as Drive moves.
 
     The circuits other than the hand-derived ones run as whole netlists (SaturationPedals.h). Each
     shows its own knobs; they share Gain, Tone, Bass, Mid, Treble, Contour and Level where the
@@ -48,10 +51,11 @@
 class SaturationNode : public juce::AudioPluginInstance
 {
 public:
-    enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4, fuzz = 5 };
+    enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4, fuzz = 5, boost = 6 };
     enum class OverdriveCircuit { classic = 0, asymmetric = 1, transparent = 2, turbo = 3, cleanBlend = 4 };
     enum class DistortionCircuit { filter = 0, scooped = 1, led = 2, contour = 3 };
     enum class FuzzCircuit { germanium = 0, twoStage = 1 };
+    enum class BoostCircuit { treble = 0, opAmp = 1, jfet = 2 };
 
     SaturationNode();
     ~SaturationNode() override;
@@ -97,6 +101,10 @@ public:
     InternalParameter& getOverdriveCircuitParameter() noexcept  { return *overdriveCircuitParam; }
     InternalParameter& getDistortionCircuitParameter() noexcept { return *distortionCircuitParam; }
     InternalParameter& getFuzzCircuitParameter() noexcept       { return *fuzzCircuitParam; }
+    InternalParameter& getBoostCircuitParameter() noexcept      { return *boostCircuitParam; }
+    InternalParameter& getRangeParameter() noexcept      { return *rangeParam; }
+    InternalParameter& getBrightParameter() noexcept     { return *brightParam; }
+    InternalParameter& getExtraBoostParameter() noexcept { return *extraBoostParam; }
     InternalParameter& getClipParameter() noexcept       { return *clipParam; }
     InternalParameter& getTurboParameter() noexcept      { return *turboParam; }
     InternalParameter& getDriveParameter() noexcept      { return *driveParam; }
@@ -104,10 +112,11 @@ public:
     InternalParameter& getOversamplingParameter() noexcept { return *oversamplingParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 5, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 6, modelParam->getIndex()); }
     OverdriveCircuit getOverdriveCircuit() const noexcept   { return (OverdriveCircuit) juce::jlimit (0, 4, overdriveCircuitParam->getIndex()); }
     DistortionCircuit getDistortionCircuit() const noexcept { return (DistortionCircuit) juce::jlimit (0, 3, distortionCircuitParam->getIndex()); }
     FuzzCircuit getFuzzCircuit() const noexcept             { return (FuzzCircuit) juce::jlimit (0, 1, fuzzCircuitParam->getIndex()); }
+    BoostCircuit getBoostCircuit() const noexcept           { return (BoostCircuit) juce::jlimit (0, 2, boostCircuitParam->getIndex()); }
 
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
@@ -132,6 +141,10 @@ private:
     InternalParameter* overdriveCircuitParam = nullptr;
     InternalParameter* distortionCircuitParam = nullptr;
     InternalParameter* fuzzCircuitParam = nullptr;
+    InternalParameter* boostCircuitParam = nullptr;
+    InternalParameter* rangeParam = nullptr;
+    InternalParameter* brightParam = nullptr;
+    InternalParameter* extraBoostParam = nullptr;
     InternalParameter* clipParam = nullptr;
     InternalParameter* turboParam = nullptr;
     InternalParameter* driveParam = nullptr;
@@ -150,7 +163,8 @@ private:
         Pedal* pedal (Model, int circuit, bool turbo) noexcept;
         void setControls (const SaturationDsp::TapeControls&, const SaturationDsp::TransformerControls&,
                           const SaturationDsp::TubeControls&, const SaturationDsp::OverdriveControls&,
-                          const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&) noexcept;
+                          const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&,
+                          const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept;
         void prepare (double sampleRate, int channels);
         void reset() noexcept;
         void reset (Model, int circuit, bool turbo) noexcept;
@@ -169,12 +183,17 @@ private:
               led { SaturationDsp::Pedals::ThreeBand::design },
               contour { SaturationDsp::Pedals::Contour::design },
               germanium { SaturationDsp::Pedals::GermaniumFuzz::design },
-              twoStage { SaturationDsp::Pedals::TwoStageFuzz::design };
+              twoStage { SaturationDsp::Pedals::TwoStageFuzz::design },
+              trebleBoost { SaturationDsp::Pedals::TrebleBooster::design },
+              opAmpBoost { SaturationDsp::Pedals::OpAmpBooster::design },
+              jfetBoost { SaturationDsp::Pedals::JfetBooster::design };
 
-        std::array<Pedal*, 9> pedals() noexcept
+        std::array<Pedal*, 12> pedals() noexcept
         {
-            return { &transparent, &turboNormal, &turboBoosted, &cleanBlend, &scooped, &led, &contour, &germanium, &twoStage };
+            return { &transparent, &turboNormal, &turboBoosted, &cleanBlend, &scooped, &led, &contour, &germanium, &twoStage,
+                     &trebleBoost, &opAmpBoost, &jfetBoost };
         }
+        std::array<Pedal*, 3> boosts() noexcept { return { &trebleBoost, &opAmpBoost, &jfetBoost }; }
     };
 
     bool lowOversampling() const noexcept { return oversamplingParam->getIndex() == 1; }

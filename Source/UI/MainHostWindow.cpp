@@ -1283,6 +1283,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         pluginsMenu.addItem (onlineCalibrationCreateMenuID, "Parametric EQ (import from AutoEQ...)", true, false);
         pluginsMenu.addItem (importCalibrationCreateMenuID, "Parametric EQ (import from file...)", true, false);
         addInternalByName ("Graphic EQ");
+        addInternalByName ("Exciter");
 
         // StringArrays, which own their names (an initializer_list in a pair wouldn't outlive the line)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {

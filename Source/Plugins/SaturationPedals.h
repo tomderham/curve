@@ -143,6 +143,9 @@ struct Design
     void (*set) (Circuit&, const Wiring&, const Knobs&);
     int settleCycles = 0;
     std::unique_ptr<Engine> (*engine)() = nullptr;   // runs it faster, if it has one
+    /** The level match holds the level as Drive moves, but not as the knobs do: at Drive 0 dB it
+        has the circuit's own gain, as a boost pedal's knob raises the level. */
+    bool realGain = false;
 };
 
 /** A design's whole circuit as a Circuit::Fixed of these sizes. */
@@ -952,6 +955,159 @@ namespace TwoStageFuzz
 }
 
 //==============================================================================
+/** A germanium treble booster: one PNP germanium transistor in common emitter, its emitter
+    resistor bypassed by a large cap, a small input cap that passes only the treble (a Range
+    switch adds caps beside it, for the mids or the full range), and the collector load a pot that
+    is the output level. Behind a passive pickup, whose impedance shapes it. */
+namespace TrebleBooster
+{
+    // An OC44-class germanium PNP: low Vbe, and the gain (hFE 70-110) these were picked for
+    inline const SaturationCircuit::TransistorModel pnp { 5e-7, 90.0, 2.0, 1.2, true };
+    constexpr double leakageOhms = 2e6;          // collector-base leakage, as GermaniumFuzz
+    constexpr double switchOn = 100.0, switchOff = 1e9;   // a switch closed (a little contact and wiring), open
+
+    inline void build (Circuit& c, Wiring& w)
+    {
+        auto& pots = w.pots;
+        const auto n = [&c] { return c.node(); };
+        const int vee = n(), b = n(), mid = n(), full = n(), e = n(), col = n(), wiper = n(), out = n();
+        const int jack = pickup (c);
+        // Positive ground: the emitter's rail is ground, the other -9 V
+        c.supply (vee, -9.0);
+        c.capacitor (jack, b, 5.6e-9);
+        // Range: 6.8 nF or 15 nF beside it, each through a switch
+        c.capacitor (jack, mid, 6.8e-9);
+        pots.push_back ({ c.resistor (mid, b, switchOff), -1, 1.0 });    // 0: the Mid switch
+        c.capacitor (jack, full, 15e-9);
+        pots.push_back ({ c.resistor (full, b, switchOff), -1, 1.0 });   // 1: the Full switch
+        c.resistor (b, vee, 470e3);
+        c.resistor (b, Circuit::ground, 68e3);
+        c.transistor (col, b, e, pnp);
+        c.resistor (col, b, leakageOhms);
+        c.resistor (e, Circuit::ground, 3.9e3);
+        c.capacitor (e, Circuit::ground, 47e-6);
+        pots.push_back (pot (c, vee, wiper, col, 10e3));                // 2: Boost, the collector load
+        c.capacitor (wiper, out, 10e-9);
+        // 1M to ground at the jack, and the amp's 1M
+        c.resistor (out, Circuit::ground, 500e3);
+        c.output (out);
+    }
+
+    inline void set (Circuit& c, const Wiring& w, const Knobs& k)
+    {
+        // clip: the Range switch, Treble (the input cap alone), Mid, Full
+        c.setResistance (w.pots[0].toWiper, k.clip == 1 ? switchOn : switchOff);
+        c.setResistance (w.pots[1].toWiper, k.clip == 2 ? switchOn : switchOff);
+        setPot (c, w.pots[2], audioTaper (k.gain));
+    }
+
+    inline const Design design { build, set, 20, whole<7, 2, 3, 2, 1>, true };
+}
+
+//==============================================================================
+/** An op-amp clean boost: a non-inverting stage whose gain, 1 + 56k / (Gain + 2k7), runs from
+    unity to about 27 dB, the Gain pot a 500k reverse-audio rheostat. A 47 pF cap across the
+    feedback rolls off the far treble at high gain. */
+namespace OpAmpBooster
+{
+    inline void build (Circuit& c, Wiring& w)
+    {
+        auto& pots = w.pots;
+        const auto n = [&c] { return c.node(); };
+        const int in = n(), a = n(), plus = n(), minus = n(), o = n(), r = n(), q = n(), x = n(), out = n();
+        c.input (in);
+        c.resistor (in, Circuit::ground, 22e6);
+        c.capacitor (in, a, 100e-9);
+        c.resistor (a, Circuit::ground, 10e6);   // to the 4.5 V bias
+        c.resistor (a, plus, 1e3);
+        c.clippingOpAmp (plus, minus, o, tl072Swing);   // a TL061: the same output stage
+        c.resistor (o, minus, 56e3);
+        c.capacitor (o, minus, 47e-12);
+        pots.push_back (rheostat (c, minus, r, 500e3));   // 0: Gain
+        c.resistor (r, q, 2.7e3);
+        c.capacitor (q, Circuit::ground, 4.7e-6);
+        c.capacitor (o, x, 15e-6);
+        c.resistor (x, out, 470.0);
+        c.resistor (out, Circuit::ground, 10e3);
+        c.resistor (out, Circuit::ground, 1e6);   // the amp
+        c.output (out);
+    }
+
+    inline void set (Circuit& c, const Wiring& w, const Knobs& k)
+    {
+        // Reverse audio: clockwise takes the resistance down, fastest at first
+        setPot (c, w.pots[0], 1.0 - reverseAudioTaper (k.gain));
+    }
+
+    inline const Design design { build, set, 0, whole<4, 1, 1, 1, 1>, true };
+}
+
+//==============================================================================
+/** A JFET boost: a common-source JFET stage, its source resistor bypassed through the Boost pot
+    (a 10k reverse-audio rheostat in series with a large cap), into a low-pass and an emitter
+    follower, then an output divider. Bright shorts part of the low-pass's resistance; the second
+    switch shorts the divider's series resistor, for a few dB more. */
+namespace JfetBooster
+{
+    // A 2N5457-class n-channel JFET (Idss about 2 mA, pinch-off -1.4 V), the common SPICE model
+    inline const SaturationCircuit::JfetModel jfet { 1.125e-3, -1.372, 2.3e-3, 1.813e-13, 1.0, false };
+    // A BC849C: a small-signal NPN of high gain
+    inline const SaturationCircuit::TransistorModel npn { 2e-14, 500.0, 4.0, 1.0, false };
+    constexpr double shorted = 1.0;
+
+    inline void build (Circuit& c, Wiring& w)
+    {
+        auto& pots = w.pots;
+        const auto n = [&c] { return c.node(); };
+        const int in = n(), raw = n(), va = n(), vb = n(), g1 = n(), g = n(), d = n(), s = n(), t = n(), y = n(), z = n(),
+                  b = n(), e = n(), h = n(), k = n(), out = n();
+        c.input (in);
+        // The supply: 9 V less a Schottky's drop, through 390R, with 47 uF; half of it for the
+        // follower's bias
+        c.supply (raw, 8.8);
+        c.resistor (raw, va, 390.0);
+        c.capacitor (va, Circuit::ground, 47e-6);
+        c.resistor (va, vb, 10e3);
+        c.resistor (vb, Circuit::ground, 10e3);
+        c.capacitor (vb, Circuit::ground, 47e-6);
+
+        c.resistor (in, Circuit::ground, 1e6);
+        c.capacitor (in, g1, 47e-9);
+        c.resistor (g1, g, 33e3);
+        c.resistor (g, Circuit::ground, 1e6);
+        c.jfet (d, g, s, jfet);
+        c.resistor (va, d, 8.2e3);
+        c.resistor (s, Circuit::ground, 4.7e3);
+        c.capacitor (s, t, 10e-6);
+        pots.push_back (rheostat (c, t, Circuit::ground, 10e3));   // 0: Boost
+
+        c.capacitor (d, y, 10e-6);
+        c.resistor (y, z, 1e3);
+        pots.push_back ({ c.resistor (z, b, 15e3), -1, 15e3 });   // 1: shorted by Bright
+        c.resistor (b, vb, 1e6);
+        c.capacitor (b, Circuit::ground, 3.3e-9);
+        c.transistor (va, b, e, npn);
+        c.resistor (e, Circuit::ground, 10e3);
+        c.capacitor (e, h, 10e-6);
+        c.resistor (h, k, 100.0);
+        pots.push_back ({ c.resistor (k, out, 18e3), -1, 18e3 });   // 2: shorted by the second switch
+        c.resistor (out, Circuit::ground, 47e3);
+        c.resistor (out, Circuit::ground, 1e6);   // the amp
+        c.output (out);
+    }
+
+    inline void set (Circuit& c, const Wiring& w, const Knobs& k)
+    {
+        setPot (c, w.pots[0], 1.0 - reverseAudioTaper (k.gain));
+        // clip: bit 0 Bright, bit 1 the extra boost
+        c.setResistance (w.pots[1].toWiper, (k.clip & 1) != 0 ? shorted : 15e3);
+        c.setResistance (w.pots[2].toWiper, (k.clip & 2) != 0 ? shorted : 18e3);
+    }
+
+    inline const Design design { build, set, 20, whole<7, 4, 6, 2, 1>, true };
+}
+
+//==============================================================================
 /** Runs a Design at factor x the host rate, with the round-1 pedals' Drive, level match and
     Level. Knob changes rebuild the circuit's matrices every controlInterval host samples while
     they move. */
@@ -1241,6 +1397,8 @@ private:
         bool active = false;
         int step = 0, total = 0, perCycle = 1;
         double drive = 1.0, in = 0.0, out = 0.0, sum = 0.0, gain = 1.0;
+        bool second = false;   // a real-gain design's: at Drive, after the first at 0 dB
+        double unity = 1.0;    // ... which measured this
     };
 
     void startMeasurement (const Knobs& k) noexcept
@@ -1288,7 +1446,10 @@ private:
 
     /** Starts a level match when Drive, Gain or a switch has moved since the last, and runs the one
         in progress for up to maxSteps reference samples. One finishing before the controls move on
-        is followed by another. */
+        is followed by another.
+
+        A real-gain design's match is the gain at Drive 0 dB over the gain at Drive, both at the
+        knobs: two measurements, the second in the blocks after the first (none at 0 dB). */
     void updateLevelMatch (int maxSteps) noexcept
     {
         if (! measurement.active)
@@ -1298,10 +1459,40 @@ private:
                 return;
             matched = target;
             matchedOnce = true;
-            startMeasurement (target);
+            measurement.second = false;
+            if (design.realGain && ! moved (target.driveDb, 0.0))
+            {
+                levelMatch.target = 1.0;
+                return;
+            }
+            Knobs first = target;
+            if (design.realGain)
+                first.driveDb = 0.0;
+            startMeasurement (first);
         }
-        if (advanceMeasurement (maxSteps))
-            levelMatch.target = Pedal::levelMatchFor (measurement.gain);
+        while (advanceMeasurement (maxSteps))
+        {
+            if (! design.realGain)
+            {
+                levelMatch.target = Pedal::levelMatchFor (measurement.gain);
+                return;
+            }
+            if (! measurement.second)
+            {
+                const double unity = measurement.gain;
+                startMeasurement (matched);
+                measurement.second = true;
+                measurement.unity = unity;
+                if (maxSteps != std::numeric_limits<int>::max())
+                    return;
+                continue;
+            }
+            // Pedal::levelMatchFor() bounds it; a circuit turned all the way down has neither
+            const double tiny = 1e-6;
+            levelMatch.target = measurement.unity < tiny || measurement.gain < tiny
+                                    ? 1.0 : Pedal::levelMatchFor (measurement.gain / measurement.unity);
+            return;
+        }
     }
 
     const Design& design;

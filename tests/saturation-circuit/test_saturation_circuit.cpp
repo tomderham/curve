@@ -1,5 +1,6 @@
 // Checks the circuit solver against closed forms (an RC low-pass, a diode clipper, op-amp gain
-// and rails, diodes in an op-amp's feedback, a transistor stage's bias and gain), the time
+// and rails, diodes in an op-amp's feedback, a transistor stage's and a JFET stage's bias and
+// gain), the time
 // solution against the small-signal one, and the circuit pedals: their knobs' directions and
 // ranges, their bias, every clip mode and knob extreme at a hot level, and their cost.
 // Build and run: tests/saturation-circuit/run.sh
@@ -224,6 +225,42 @@ void testTransistor()
     checkRange ("transistor stage, simulated over small-signal at 1 kHz", sinePeak (c, 1000.0, 0.01) / 0.01 / small, 0.98, 1.02);
 }
 
+void testJfet()
+{
+    // A self-biased common-source stage: 9 V, 4k7 drain, 1k source, 1M gate to ground. In
+    // saturation Id = beta (Vgs - Vt)^2 with Vgs = -Id Rs: solved by bisection
+    const JfetModel q { 1e-3, -2.0, 0.0, 1e-14, 1.0, false };
+    Circuit c;
+    const int in = c.node(), vdd = c.node(), g = c.node(), d = c.node(), s = c.node(), out = c.node();
+    c.input (in);
+    c.supply (vdd, 9.0);
+    c.capacitor (in, g, 1e-6);
+    c.resistor (g, Circuit::ground, 1e6);
+    c.resistor (vdd, d, 4.7e3);
+    c.resistor (s, Circuit::ground, 1e3);
+    c.jfet (d, g, s, q);
+    c.capacitor (d, out, 10e-6);
+    c.resistor (out, Circuit::ground, 1e6);
+    c.output (out);
+    c.finish (rate);
+    double lo = 0.0, hi = 2e-3;
+    for (int k = 0; k < 200; ++k)
+    {
+        const double id = 0.5 * (lo + hi), vgs = -id * 1e3;
+        (q.beta * (vgs - q.threshold) * (vgs - q.threshold) > id ? lo : hi) = id;
+    }
+    const double id = 0.5 * (lo + hi);
+    checkRange ("JFET stage, source voltage against the square law (V)", c.operatingVoltage (s), id * 1e3 - 1e-4, id * 1e3 + 1e-4);
+    checkRange ("JFET stage, drain voltage (V)", c.operatingVoltage (d), 9.0 - id * 4.7e3 - 1e-3, 9.0 - id * 4.7e3 + 1e-3);
+    // Gain gm Rd / (1 + gm Rs), gm = 2 beta (Vgs - Vt)
+    const double gm = 2.0 * q.beta * (-id * 1e3 - q.threshold);
+    const double small = std::abs (c.response (1000.0, 0));
+    checkRange ("JFET stage, small-signal gain against gm Rd / (1 + gm Rs)", small / (gm * 4.7e3 / (1.0 + gm * 1e3)), 0.99, 1.01);
+    checkRange ("JFET stage, simulated over small-signal at 1 kHz", sinePeak (c, 1000.0, 0.01) / 0.01 / small, 0.98, 1.02);
+    // Driven hard, the drain swings no higher than the supply and stays finite
+    checkRange ("JFET stage, driven at 5 V, output peak (V)", sinePeak (c, 1000.0, 5.0), 1.0, 9.0);
+}
+
 //==============================================================================
 struct NamedDesign
 {
@@ -309,7 +346,8 @@ void testDirections (const NamedDesign& p)
                     - (gainAt (*p.design, low, 5000.0) - gainAt (*p.design, low, 300.0));
         char label[96];
         std::snprintf (label, sizeof label, "%s: %s clockwise raises its band (dB)", p.name, name);
-        checkRange (label, change, 3.0, 80.0);
+        // A boost's level knob all the way down (the treble booster's collector pot) is silence
+        checkRange (label, change, 3.0, p.design->realGain ? 200.0 : 80.0);
     }
 }
 
@@ -585,7 +623,7 @@ void testLowOversampling (const NamedDesign& p)
     solver: the same sound. */
 void testEngine (const NamedDesign& p)
 {
-    const Design plain { p.design->build, p.design->set, p.design->settleCycles };
+    const Design plain { p.design->build, p.design->set, p.design->settleCycles, nullptr, p.design->realGain };
     bool runsEngine = true;
     const auto run = [&runsEngine] (const Design& d, const Knobs& k, double amp)
     {
@@ -637,6 +675,48 @@ void testEngine (const NamedDesign& p)
     checkRange (label, worstHarmonic, 0.0, 1.0);
 }
 
+/** A boost's level is its own (real gain): at Drive 0 dB, a quiet 1 kHz sine comes out at the
+    circuit's small-signal gain; with Drive up, the reference sine comes out where it does at 0 dB,
+    and the level match catches up as Drive moves in 64-sample blocks. */
+void testRealGain (const NamedDesign& p)
+{
+    const auto outputDb = [&p] (Knobs k, double amp, double startDrive)
+    {
+        CircuitPedal<8> pedal (*p.design);
+        Knobs first = k;
+        first.driveDb = startDrive;
+        pedal.setControls (first);
+        pedal.prepare (48000.0, 1);
+        pedal.setControls (k);
+        std::vector<float> x (48000);
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = (float) (amp * std::sin (2.0 * pi * 1000.0 * (double) i / 48000.0));
+        for (size_t start = 0; start < x.size(); start += 64)
+        {
+            float* channels[] = { x.data() + start };
+            pedal.process (channels, 1, 64);
+        }
+        double sum = 0.0;
+        for (size_t i = 24000; i < x.size(); ++i)
+            sum += (double) x[i] * x[i];
+        return dbOf (std::sqrt (sum / 24000.0) / (amp / std::sqrt (2.0)));
+    };
+    for (double gain : { 0.3, 1.0 })
+    {
+        Knobs k = p.base;
+        k.gain = gain;
+        char label[96];
+        std::snprintf (label, sizeof label, "%s: Boost %.1f, quiet, gain against small-signal (dB)", p.name, gain);
+        checkRange (label, outputDb (k, 0.001, 0.0) - gainAt (*p.design, k, 1000.0), -0.3, 0.3);
+        const double unity = outputDb (k, 0.25, 0.0);
+        k.driveDb = 12.0;
+        std::snprintf (label, sizeof label, "%s: Boost %.1f, reference at Drive +12 against 0 dB", p.name, gain);
+        checkRange (label, outputDb (k, 0.25, 12.0) - unity, -1.0, 1.0);
+        std::snprintf (label, sizeof label, "%s: Boost %.1f, after Drive moves to +12 (dB)", p.name, gain);
+        checkRange (label, outputDb (k, 0.25, -12.0) - unity, -1.0, 1.0);
+    }
+}
+
 void testCost (const NamedDesign& p, double limitNs)
 {
     Knobs k = p.base;
@@ -663,6 +743,7 @@ int main()
     testDiodes();
     testOpAmps();
     testTransistor();
+    testJfet();
 
     const NamedDesign designs[] {
         { "Three-band LED distortion", &ThreeBand::design, { "gain", "bass", "mid", "treble" } },
@@ -675,6 +756,65 @@ int main()
         { "Germanium fuzz", &GermaniumFuzz::design, { "fuzz" } },
         { "Two-stage fuzz", &TwoStageFuzz::design, { "blend" } },
     };
+    // The boosts: their level is real gain, matched only as Drive moves. Switches: the treble
+    // booster's Range (Treble, Mid, Full); the JFET boost's Bright and extra boost, as bits
+    const NamedDesign boosts[] {
+        { "Treble booster", &TrebleBooster::design, { "gain" }, 3 },
+        { "Op-amp boost", &OpAmpBooster::design, { "gain" } },
+        { "JFET boost", &JfetBooster::design, { "gain" }, 4 },
+    };
+    for (const auto& p : boosts)
+    {
+        testDirections (p);
+        testHot (p);
+        testRealGain (p);
+        testStereoCopy (p);
+        testStereoTailKept (p);
+        testSilence (p);
+        testLowOversampling (p);
+        testEngine (p);
+        testCost (p, 40000.0);
+    }
+
+    // The boosts' figures, from their parts. The treble booster idles with its collector near
+    // -6.5 V; Range lifts the lows (Mid and Full against Treble at 100 Hz) and leaves the treble.
+    // The op-amp boost spans 1 + 56k / 502k7 to 1 + 56k / 2k7 (0.9 to 26.7 dB, less 0.4 dB in the
+    // output's 470R into 10k). The JFET boost
+    // idles at about 0.2 mA (its drain near 6.8 V); Bright lifts 5 kHz, the second switch the
+    // level by 47k / 65k (2.8 dB)
+    {
+        Circuit t = built (TrebleBooster::design, Knobs {});
+        checkRange ("Treble booster: collector at DC (V)", t.operatingVoltage (6), -7.5, -5.5);
+        Knobs treble, mid, full;
+        mid.clip = 1;
+        full.clip = 2;
+        checkRange ("Treble booster: Mid against Treble at 100 Hz (dB)",
+                    gainAt (TrebleBooster::design, mid, 100.0) - gainAt (TrebleBooster::design, treble, 100.0), 5.0, 9.0);
+        checkRange ("Treble booster: Full against Treble at 100 Hz (dB)",
+                    gainAt (TrebleBooster::design, full, 100.0) - gainAt (TrebleBooster::design, treble, 100.0), 9.0, 13.0);
+        checkRange ("Treble booster: Full against Treble at 6 kHz (dB)",
+                    gainAt (TrebleBooster::design, full, 6000.0) - gainAt (TrebleBooster::design, treble, 6000.0), -0.5, 0.5);
+
+        Knobs low, high;
+        low.gain = 0.0;
+        high.gain = 1.0;
+        checkRange ("Op-amp boost: gain at the lowest Boost, 1 kHz (dB)", gainAt (OpAmpBooster::design, low, 1000.0), 0.3, 0.8);
+        checkRange ("Op-amp boost: gain at the highest Boost, 1 kHz (dB)", gainAt (OpAmpBooster::design, high, 1000.0), 25.8, 26.6);
+
+        Circuit j = built (JfetBooster::design, Knobs {});
+        checkRange ("JFET boost: drain at DC (V)", j.operatingVoltage (7), 6.0, 7.5);
+        checkRange ("JFET boost: drain current at DC (mA)", j.operatingVoltage (8) / 4.7, 0.15, 0.3);
+        Knobs plain, bright, hot;
+        bright.clip = 1;
+        hot.clip = 2;
+        checkRange ("JFET boost: Bright at 5 kHz (dB)",
+                    gainAt (JfetBooster::design, bright, 5000.0) - gainAt (JfetBooster::design, plain, 5000.0), 3.0, 9.0);
+        checkRange ("JFET boost: extra boost at 1 kHz (dB)",
+                    gainAt (JfetBooster::design, hot, 1000.0) - gainAt (JfetBooster::design, plain, 1000.0), 2.5, 3.1);
+        checkRange ("JFET boost: Boost range at 1 kHz (dB)",
+                    gainAt (JfetBooster::design, high, 1000.0) - gainAt (JfetBooster::design, low, 1000.0), 10.0, 16.0);
+    }
+
     for (const auto& p : designs)
     {
         testDirections (p);

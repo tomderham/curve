@@ -19,6 +19,7 @@
 static juce::StringArray overdriveCircuitNames()  { return { "TS", "SD", "Transparent", "OD", "Clean Blend" }; }
 static juce::StringArray distortionCircuitNames() { return { "Rodent", "DS", "Guv", "Shred" }; }
 static juce::StringArray fuzzCircuitNames()       { return { "Face", "FY" }; }
+static juce::StringArray boostCircuitNames()      { return { "Treble", "Op-Amp", "JFET" }; }
 
 //==============================================================================
 class SaturationEditor final : public Curve::ScalingEditor
@@ -33,18 +34,20 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpSegments ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton });
+        setUpSegments ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton });
         tapeButton.setTooltip ("Magnetic tape");
         transformerButton.setTooltip ("An audio transformer, saturating on the lows");
         tubeButton.setTooltip ("A tube preamp stage");
         overdriveButton.setTooltip ("Overdrive pedals: soft clipping over the clean sound");
         distortionButton.setTooltip ("Distortion pedals: hard clipping, diodes to ground");
         fuzzButton.setTooltip ("Fuzz pedals: two transistors driven into clipping, behind a guitar pickup");
+        boostButton.setTooltip ("Boost pedals: more level into the amp, clean or treble-heavy, at the pedal's own gain");
 
-        const auto o = overdriveCircuitNames(), d = distortionCircuitNames(), f = fuzzCircuitNames();
+        const auto o = overdriveCircuitNames(), d = distortionCircuitNames(), f = fuzzCircuitNames(), b = boostCircuitNames();
         for (int i = 0; i < 5; ++i) overdriveButtons[i].setButtonText (o[i]);
         for (int i = 0; i < 4; ++i) distortionButtons[i].setButtonText (d[i]);
         for (int i = 0; i < 2; ++i) fuzzButtons[i].setButtonText (f[i]);
+        for (int i = 0; i < 3; ++i) boostButtons[i].setButtonText (b[i]);
 
         setUpSegments (overdriveButtons, false);
         overdriveButtons[0].setTooltip ("An op-amp with diodes in its feedback, and a mid hump");
@@ -60,6 +63,10 @@ public:
         setUpSegments (fuzzButtons, false);
         fuzzButtons[0].setTooltip ("Germanium transistors: a soft, warm fuzz that cleans up as you pick lighter");
         fuzzButtons[1].setTooltip ("Two silicon stages, the second always clipping: a buzzy, mid-heavy fuzz");
+        setUpSegments (boostButtons, false);
+        boostButtons[0].setTooltip ("A germanium treble booster, behind a guitar pickup: a bright, upper-mid boost that breaks up when pushed");
+        boostButtons[1].setTooltip ("An op-amp clean boost: flat, up to 26 dB");
+        boostButtons[2].setTooltip ("A JFET boost: a little fuller and warmer than flat, with Bright and +Boost switches");
 
         setUpKnob (saturationSlider, saturationLabel, "Saturation", 50.0, "Higher saturates sooner");
         setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Higher is cleaner");
@@ -86,6 +93,17 @@ public:
         clipButtons[1].setTooltip ("Two diodes each way: more headroom, more open");
         clipButtons[2].setTooltip ("One diode one way and two the other: even harmonics too");
 
+        setUpCaption (rangeLabel, "Range");
+        setUpSegments ({ &rangeButtons[0], &rangeButtons[1], &rangeButtons[2] }, false);
+        rangeButtons[0].setTooltip ("The input cap alone: the treble only");
+        rangeButtons[1].setTooltip ("A larger input cap: down into the mids");
+        rangeButtons[2].setTooltip ("The largest input cap: more of the lows too");
+
+        for (auto* toggle : { &brightButton, &extraBoostButton })
+            content.addChildComponent (toggle);
+        brightButton.setTooltip ("Opens the low-pass before the output: brighter");
+        extraBoostButton.setTooltip ("Shorts the output's series resistor: about 3 dB more level");
+
         setUpCaption (modeLabel, "Mode");
         setUpSegments ({ &modeButtons[0], &modeButtons[1] }, false);
         modeButtons[0].setTooltip ("One stage into asymmetric diodes, then a low-pass");
@@ -100,7 +118,7 @@ public:
         oversamplingButtons[0].setTooltip ("8x oversampling: the least aliasing");
         oversamplingButtons[1].setTooltip ("4x oversampling: about half the CPU, with more aliasing at high gain");
 
-        for (auto* binding : { &modelBinding, &overdriveBinding, &distortionBinding, &fuzzBinding })
+        for (auto* binding : { &modelBinding, &overdriveBinding, &distortionBinding, &fuzzBinding, &boostBinding })
             binding->onParameterChanged = [this] { showModel(); };
         showModel();
         openAtBaseSize();
@@ -115,10 +133,11 @@ public:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        placeRow ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton }, 34, 84);
+        placeRow ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton }, 34, 74);
         placeRow (asList (overdriveButtons), 60, 96);
         placeRow (asList (distortionButtons), 60, 96);
         placeRow (asList (fuzzButtons), 60, 96);
+        placeRow (asList (boostButtons), 60, 96);
 
         // The model's own controls in a row, then Drive below, with any switches beside it and
         // Bypass at the end
@@ -163,6 +182,12 @@ public:
         const int modeX = 10 + 2 * slotWidth - switchWidth;
         for (int i = 0; i < 2; ++i)
             modeButtons[i].setBounds (modeX + switchWidth * i, bottom + 28, switchWidth, 22);
+        rangeLabel.setBounds (10 + slotWidth, bottom, 2 * slotWidth, 16);
+        for (int i = 0; i < 3; ++i)
+            rangeButtons[i].setBounds (clipX + switchWidth * i, bottom + 28, switchWidth, 22);
+        // Two separate switches, a gap between
+        brightButton.setBounds (modeX - 4, bottom + 28, switchWidth, 22);
+        extraBoostButton.setBounds (modeX + switchWidth + 4, bottom + 28, switchWidth, 22);
 
         driveLabel.setBounds (10, bottom, slotWidth, 16);
         driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 60);
@@ -180,6 +205,7 @@ private:
     using OverdriveCircuit = SaturationNode::OverdriveCircuit;
     using DistortionCircuit = SaturationNode::DistortionCircuit;
     using FuzzCircuit = SaturationNode::FuzzCircuit;
+    using BoostCircuit = SaturationNode::BoostCircuit;
 
     juce::Rectangle<int> getBypassArea() const override
     {
@@ -286,6 +312,14 @@ private:
             case Model::fuzz:
                 return (FuzzCircuit) circuit == FuzzCircuit::twoStage ? juce::Colour (0xff7c93b5)    // blue-gray
                                                                       : juce::Colour (0xffb03a3a);   // deep red
+            case Model::boost:
+                switch ((BoostCircuit) circuit)
+                {
+                    case BoostCircuit::treble: return juce::Colour (0xffc0c6cc);   // hammered silver
+                    case BoostCircuit::opAmp:  return juce::Colour (0xff8fa3b8);   // gray-blue
+                    case BoostCircuit::jfet:   return juce::Colour (0xffd07a3a);   // copper
+                }
+                break;
         }
         return Curve::Colours::accent;
     }
@@ -300,6 +334,7 @@ private:
             case Model::overdrive:   return "Overdrive";
             case Model::distortion:  return "Distortion";
             case Model::fuzz:        return "Fuzz";
+            case Model::boost:       return "Boost";
         }
         return {};
     }
@@ -340,6 +375,8 @@ private:
                 break;
             case Model::fuzz:
                 return { gain, level };
+            case Model::boost:
+                return { gain };   // the pedal's one knob; Level isn't one of its controls
             case Model::tape:
             case Model::transformer:
             case Model::tube:
@@ -366,12 +403,14 @@ private:
         // A pale accent (white, yellow) needs dark text on a selected button
         const bool pale = colour.getPerceivedBrightness() > 0.7f;
         std::vector<juce::TextButton*> buttons { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton,
-                                                 &speedButtons[0], &speedButtons[1], &speedButtons[2],
+                                                 &boostButton, &speedButtons[0], &speedButtons[1], &speedButtons[2],
                                                  &clipButtons[0], &clipButtons[1], &clipButtons[2], &modeButtons[0], &modeButtons[1],
+                                                 &rangeButtons[0], &rangeButtons[1], &rangeButtons[2], &brightButton, &extraBoostButton,
                                                  &oversamplingButtons[0], &oversamplingButtons[1] };
         for (auto& b : overdriveButtons)  buttons.push_back (&b);
         for (auto& b : distortionButtons) buttons.push_back (&b);
         for (auto& b : fuzzButtons)       buttons.push_back (&b);
+        for (auto& b : boostButtons)      buttons.push_back (&b);
         for (auto* b : buttons)
         {
             b->setColour (juce::TextButton::buttonOnColourId, colour);
@@ -393,6 +432,7 @@ private:
         for (auto& b : overdriveButtons)  b.setVisible (model == Model::overdrive);
         for (auto& b : distortionButtons) b.setVisible (model == Model::distortion);
         for (auto& b : fuzzButtons)       b.setVisible (model == Model::fuzz);
+        for (auto& b : boostButtons)      b.setVisible (model == Model::boost);
 
         // The pedal's knobs, named as on the pedal it models
         for (auto* c : std::initializer_list<juce::Component*> { &gainSlider, &gainLabel, &toneSlider, &toneLabel, &bassSlider, &bassLabel,
@@ -405,11 +445,13 @@ private:
             label->setVisible (true);
         }
 
-        const bool isFuzz = model == Model::fuzz;
+        const bool isFuzz = model == Model::fuzz, isBoost = model == Model::boost;
         const bool volume = isFuzz || (model == Model::distortion && circuit != (int) DistortionCircuit::scooped);
         levelLabel.setText (volume ? "Volume" : "Level", juce::dontSendNotification);
-        gainLabel.setText (isFuzz ? "Fuzz" : "Gain", juce::dontSendNotification);
-        gainSlider.setTooltip (! isFuzz ? "The pedal's gain: higher clips harder"
+        gainLabel.setText (isFuzz ? "Fuzz" : isBoost ? "Boost" : "Gain", juce::dontSendNotification);
+        gainSlider.setTooltip (isBoost ? (circuit == (int) BoostCircuit::treble ? "The output level, as on the pedal: its transistor's gain is fixed"
+                                                                                : "The pedal's gain, and so its level: not matched, as on the pedal")
+                               : ! isFuzz ? "The pedal's gain: higher clips harder"
                                : circuit == (int) FuzzCircuit::twoStage ? "Blends the first stage into the second, always clipping: higher is darker and fuller"
                                                                         : "How much of the second transistor's emitter resistor is bypassed: higher is more gain and fuzz");
         toneSlider.setTooltip (model == Model::distortion && circuit == (int) DistortionCircuit::scooped
@@ -422,7 +464,15 @@ private:
         const bool turbo = model == Model::overdrive && circuit == (int) OverdriveCircuit::turbo;
         for (auto* c : std::initializer_list<juce::Component*> { &modeLabel, &modeButtons[0], &modeButtons[1] })
             c->setVisible (turbo);
+        const bool range = isBoost && circuit == (int) BoostCircuit::treble;
+        for (auto* c : std::initializer_list<juce::Component*> { &rangeLabel, &rangeButtons[0], &rangeButtons[1], &rangeButtons[2] })
+            c->setVisible (range);
+        const bool jfet = isBoost && circuit == (int) BoostCircuit::jfet;
+        brightButton.setVisible (jfet);
+        extraBoostButton.setVisible (jfet);
 
+        driveSlider.setTooltip (isBoost ? "How hard the signal drives the pedal: Drive's level is matched, the Boost knob's isn't"
+                                        : "How hard the signal drives the model, with the level matched");
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
 
@@ -434,19 +484,22 @@ private:
     SaturationNode& node;
     juce::Label titleLabel;
     juce::TextButton tapeButton { "Tape" }, transformerButton { "Transformer" }, tubeButton { "Tube" },
-                     overdriveButton { "Overdrive" }, distortionButton { "Distortion" }, fuzzButton { "Fuzz" };
-    juce::TextButton overdriveButtons[5], distortionButtons[4], fuzzButtons[2];
+                     overdriveButton { "Overdrive" }, distortionButton { "Distortion" }, fuzzButton { "Fuzz" }, boostButton { "Boost" };
+    juce::TextButton overdriveButtons[5], distortionButtons[4], fuzzButtons[2], boostButtons[3];
+    juce::TextButton rangeButtons[3] { juce::TextButton ("Treble"), juce::TextButton ("Mid"), juce::TextButton ("Full") };
+    juce::TextButton brightButton { "Bright" }, extraBoostButton { "+Boost" };
     juce::TextButton clipButtons[3] { juce::TextButton ("Compressed"), juce::TextButton ("Open"), juce::TextButton ("Asymmetric") };
     juce::TextButton modeButtons[2] { juce::TextButton ("Normal"), juce::TextButton ("Turbo") };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
     juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, bassSlider, midSlider,
                  trebleSlider, contourSlider, levelSlider, driveSlider;
     juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, bassLabel, midLabel, trebleLabel,
-                contourLabel, levelLabel, driveLabel, speedLabel, clipLabel, modeLabel;
+                contourLabel, levelLabel, driveLabel, speedLabel, clipLabel, modeLabel, rangeLabel;
     juce::TextButton oversamplingButtons[2] { juce::TextButton ("High"), juce::TextButton ("Low") };
     juce::Label oversamplingLabel;
 
-    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton }, 1 };
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton,
+                                                                            &fuzzButton, &boostButton }, 1 };
     InternalSliderBinding saturationBinding   { node.getSaturationParameter(), saturationSlider };
     InternalSliderBinding biasBinding         { node.getBiasParameter(), biasSlider };
     InternalChoiceButtonsBinding speedBinding { node.getSpeedParameter(), { &speedButtons[0], &speedButtons[1], &speedButtons[2] }, 2 };
@@ -467,6 +520,10 @@ private:
     InternalChoiceButtonsBinding clipBinding  { node.getClipParameter(), { &clipButtons[0], &clipButtons[1], &clipButtons[2] }, 6 };
     InternalChoiceButtonsBinding modeBinding  { node.getTurboParameter(), { &modeButtons[0], &modeButtons[1] }, 7 };
     InternalChoiceButtonsBinding oversamplingBinding { node.getOversamplingParameter(), { &oversamplingButtons[0], &oversamplingButtons[1] }, 8 };
+    InternalChoiceButtonsBinding boostBinding { node.getBoostCircuitParameter(), { &boostButtons[0], &boostButtons[1], &boostButtons[2] }, 9 };
+    InternalChoiceButtonsBinding rangeBinding { node.getRangeParameter(), { &rangeButtons[0], &rangeButtons[1], &rangeButtons[2] }, 10 };
+    InternalButtonBinding brightBinding       { node.getBrightParameter(), brightButton };
+    InternalButtonBinding extraBoostBinding   { node.getExtraBoostParameter(), extraBoostButton };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
     InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
@@ -476,7 +533,7 @@ SaturationNode::SaturationNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    auto model = InternalParameter::makeChoice ("model", "Model", { "Tape", "Transformer", "Tube", "Overdrive", "Distortion", "Fuzz" }, 0);
+    auto model = InternalParameter::makeChoice ("model", "Model", { "Tape", "Transformer", "Tube", "Overdrive", "Distortion", "Fuzz", "Boost" }, 0);
     modelParam = model.get();
     addHostedParameter (std::move (model));
 
@@ -527,6 +584,16 @@ SaturationNode::SaturationNode()
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
+
+    // Added with Boost: after the others, which keep their places
+    boostCircuitParam = addChoice ("boostCircuit", "Boost Circuit", boostCircuitNames());
+    rangeParam = addChoice ("range", "Range", { "Treble", "Mid", "Full" });
+    for (auto [id, name, raw] : { std::make_tuple ("bright", "Bright", &brightParam), std::make_tuple ("extraBoost", "+Boost", &extraBoostParam) })
+    {
+        auto parameter = InternalParameter::makeBool (id, name, false);
+        *raw = parameter.get();
+        addHostedParameter (std::move (parameter));
+    }
 
     setLatencySamples (SaturationDsp::latencySamples);
 }
@@ -586,8 +653,18 @@ void SaturationNode::updateControls()
     k.clip = juce::jlimit (0, 2, clipParam->getIndex());
     k.driveDb = drive;
     k.levelDb = o.levelDb;
-    high.setControls (t, x, u, o, d, k);
-    low.setControls (t, x, u, o, d, k);
+
+    // The boosts: no Level; the switches each has (Range, or Bright and +Boost) as its clip
+    std::array<SaturationDsp::Pedals::Knobs, 3> b { k, k, k };
+    for (auto& boost : b)
+    {
+        boost.levelDb = 0.0;
+        boost.clip = 0;
+    }
+    b[(size_t) BoostCircuit::treble].clip = juce::jlimit (0, 2, rangeParam->getIndex());
+    b[(size_t) BoostCircuit::jfet].clip = (brightParam->isOn() ? 1 : 0) | (extraBoostParam->isOn() ? 2 : 0);
+    high.setControls (t, x, u, o, d, k, b);
+    low.setControls (t, x, u, o, d, k, b);
 }
 
 int SaturationNode::getCircuit (Model model) const noexcept
@@ -597,6 +674,7 @@ int SaturationNode::getCircuit (Model model) const noexcept
         case Model::overdrive:  return (int) getOverdriveCircuit();
         case Model::distortion: return (int) getDistortionCircuit();
         case Model::fuzz:       return (int) getFuzzCircuit();
+        case Model::boost:      return (int) getBoostCircuit();
         case Model::tape:
         case Model::transformer:
         case Model::tube:       break;
@@ -632,13 +710,24 @@ typename SaturationNode::Models<factor>::Pedal* SaturationNode::Models<factor>::
     {
         return circuit == (int) FuzzCircuit::twoStage ? &twoStage : &germanium;
     }
+    else if (model == Model::boost)
+    {
+        switch ((BoostCircuit) circuit)
+        {
+            case BoostCircuit::opAmp:  return &opAmpBoost;
+            case BoostCircuit::jfet:   return &jfetBoost;
+            case BoostCircuit::treble: break;
+        }
+        return &trebleBoost;
+    }
     return nullptr;
 }
 
 template <int factor>
 void SaturationNode::Models<factor>::setControls (const SaturationDsp::TapeControls& t, const SaturationDsp::TransformerControls& x,
                                                   const SaturationDsp::TubeControls& u, const SaturationDsp::OverdriveControls& o,
-                                                  const SaturationDsp::DistortionControls& d, const SaturationDsp::Pedals::Knobs& k) noexcept
+                                                  const SaturationDsp::DistortionControls& d, const SaturationDsp::Pedals::Knobs& k,
+                                                  const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept
 {
     tape.setControls (t);
     transformer.setControls (x);
@@ -647,6 +736,9 @@ void SaturationNode::Models<factor>::setControls (const SaturationDsp::TapeContr
     distortion.setControls (d);
     for (auto* p : pedals())
         p->setControls (k);
+    const auto b = boosts();
+    for (size_t i = 0; i < b.size(); ++i)
+        b[i]->setControls (boostKnobs[i]);
 }
 
 template <int factor>
@@ -688,7 +780,8 @@ void SaturationNode::Models<factor>::reset (Model model, int circuit, bool turbo
         case Model::overdrive:   overdrive.reset(); break;
         case Model::distortion:  distortion.reset(); break;
         case Model::tape:        tape.reset(); break;
-        case Model::fuzz:        break;
+        case Model::fuzz:
+        case Model::boost:       break;
     }
 }
 
@@ -707,7 +800,8 @@ void SaturationNode::Models<factor>::process (Model model, int circuit, bool tur
         case Model::overdrive:   overdrive.process (data, numChannels, numSamples); break;
         case Model::distortion:  distortion.process (data, numChannels, numSamples); break;
         case Model::tape:        tape.process (data, numChannels, numSamples); break;
-        case Model::fuzz:        break;
+        case Model::fuzz:
+        case Model::boost:       break;
     }
 }
 
@@ -862,10 +956,12 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     }
 }
 
-static const char* const modelIds[] = { "tape", "transformer", "tube", "overdrive", "distortion", "fuzz" };
+static const char* const modelIds[] = { "tape", "transformer", "tube", "overdrive", "distortion", "fuzz", "boost" };
 static const char* const overdriveCircuitIds[] = { "classic", "asymmetric", "transparent", "turbo", "cleanBlend" };
 static const char* const distortionCircuitIds[] = { "filter", "scooped", "led", "contour" };
 static const char* const fuzzCircuitIds[] = { "germanium", "twoStage" };
+static const char* const boostCircuitIds[] = { "treble", "opAmp", "jfet" };
+static const char* const rangeIds[] = { "treble", "mid", "full" };
 static const char* const clipIds[] = { "compressed", "open", "asymmetric" };
 
 /** The index of id in ids, or fallback. */
@@ -926,6 +1022,10 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("overdriveCircuit", overdriveCircuitIds[(int) getOverdriveCircuit()]);
     xml.setAttribute ("distortionCircuit", distortionCircuitIds[(int) getDistortionCircuit()]);
     xml.setAttribute ("fuzzCircuit", fuzzCircuitIds[(int) getFuzzCircuit()]);
+    xml.setAttribute ("boostCircuit", boostCircuitIds[(int) getBoostCircuit()]);
+    xml.setAttribute ("range", rangeIds[juce::jlimit (0, 2, rangeParam->getIndex())]);
+    xml.setAttribute ("bright", brightParam->isOn());
+    xml.setAttribute ("extraBoost", extraBoostParam->isOn());
     xml.setAttribute ("clip", clipIds[juce::jlimit (0, 2, clipParam->getIndex())]);
     xml.setAttribute ("turbo", turboParam->getIndex() == 1);
     xml.setAttribute ("drive", (double) driveParam->get());
@@ -959,6 +1059,10 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
             overdriveCircuitParam->set ((float) indexOf (xml->getStringAttribute ("overdriveCircuit", fromClipping), overdriveCircuitIds));
             distortionCircuitParam->set ((float) indexOf (xml->getStringAttribute ("distortionCircuit", "filter"), distortionCircuitIds));
             fuzzCircuitParam->set ((float) indexOf (xml->getStringAttribute ("fuzzCircuit", "germanium"), fuzzCircuitIds));
+            boostCircuitParam->set ((float) indexOf (xml->getStringAttribute ("boostCircuit", "treble"), boostCircuitIds));
+            rangeParam->set ((float) indexOf (xml->getStringAttribute ("range", "treble"), rangeIds));
+            brightParam->set (xml->getBoolAttribute ("bright", false) ? 1.0f : 0.0f);
+            extraBoostParam->set (xml->getBoolAttribute ("extraBoost", false) ? 1.0f : 0.0f);
             clipParam->set ((float) indexOf (xml->getStringAttribute ("clip", "compressed"), clipIds));
             turboParam->set (xml->getBoolAttribute ("turbo", false) ? 1.0f : 0.0f);
             driveParam->set ((float) xml->getDoubleAttribute ("drive", 0.0));

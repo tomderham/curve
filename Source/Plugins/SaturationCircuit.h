@@ -51,7 +51,7 @@
     trapezoidal companion models and the nonlinear parts solved by Newton (the DK method).
 
     Build a netlist (resistors, capacitors, inductors, an input source and DC supplies, ideal
-    op-amps, op-amps that clip at their swing, diode pairs, bipolar transistors), then finish() it
+    op-amps, op-amps that clip at their swing, diode pairs, bipolar transistors, JFETs), then finish() it
     at a sample rate. The linear part is reduced to small matrices:
 
         v  = P s + Q u + K i     the nonlinear parts' control voltages
@@ -97,6 +97,19 @@ struct TransistorModel
     double reverseBeta = 2.0;
     double emission = 1.0;
     bool pnp = false;
+};
+
+/** A JFET: the square law (Shichman-Hodges) in the channel, symmetric in drain and source, and
+    the gate's junctions to each as diodes. threshold is the pinch-off voltage (negative for an
+    n-channel part); Idss = beta threshold^2. */
+struct JfetModel
+{
+    double beta = 1e-3;          // A/V^2
+    double threshold = -1.5;     // V
+    double lambda = 0.0;         // channel-length modulation, 1/V
+    double gateSaturationCurrent = 1e-14;
+    double gateEmission = 1.0;
+    bool pChannel = false;
 };
 
 //==============================================================================
@@ -226,6 +239,16 @@ public:
         p.kind = Part::transistor;
         p.nodes = { collector, base, emitter };
         p.bjt = model;
+        p.setJunctions();
+        parts.push_back (p);
+    }
+
+    void jfet (int drain, int gate, int source, const JfetModel& model)
+    {
+        Part p;
+        p.kind = Part::jfet;
+        p.nodes = { drain, gate, source };
+        p.fet = model;
         p.setJunctions();
         parts.push_back (p);
     }
@@ -439,10 +462,11 @@ private:
 
     struct Part
     {
-        enum Kind { diodes, opAmp, transistor } kind = diodes;
+        enum Kind { diodes, opAmp, transistor, jfet } kind = diodes;
         std::array<int, 3> nodes {};
         DiodeModel diode;
         TransistorModel bjt;
+        JfetModel fet;
         int forward = 1, reverse = 1;
         double swing = 1.0, centre = 0.0, gain = 1.0;
         int firstControl = 0, firstInjection = 0;
@@ -460,12 +484,15 @@ private:
             kneeR = nvtR * std::log (nvtR / (1.41421356 * diode.saturationCurrent));
         }
 
-        /** A transistor: both junctions' n Vt and knee. */
+        /** A transistor or JFET: both junctions' n Vt and knee. */
         void setJunctions() noexcept
         {
-            nvtF = nvtR = bjt.emission * thermalVoltage;
-            kneeF = kneeR = nvtF * std::log (nvtF / (1.41421356 * bjt.saturationCurrent));
+            const bool isFet = kind == jfet;
+            nvtF = nvtR = (isFet ? fet.gateEmission : bjt.emission) * thermalVoltage;
+            kneeF = kneeR = nvtF * std::log (nvtF / (1.41421356 * (isFet ? fet.gateSaturationCurrent : bjt.saturationCurrent)));
         }
+
+        bool twoControls() const noexcept { return kind == transistor || kind == jfet; }
 
         /** Junction limiting (SPICE's pnjlim): a move of a control from v to next that goes up a
             junction's exponential past its knee is taken in the log of the current instead, so
@@ -475,15 +502,15 @@ private:
         {
             if (kind == opAmp)
                 return next;
-            if (next > v && next > kneeF && (kind == transistor || forward > 0))
+            if (next > v && next > kneeF && (twoControls() || forward > 0))
                 return v + nvtF * std::log1p ((next - v) / nvtF);
             if (kind == diodes && next < v && next < -kneeR && reverse > 0)
                 return v - nvtR * std::log1p ((v - next) / nvtR);
             return next;
         }
 
-        int numControls() const noexcept { return kind == transistor ? 2 : 1; }
-        int numInjections() const noexcept { return kind == transistor ? 3 : 1; }
+        int numControls() const noexcept { return twoControls() ? 2 : 1; }
+        int numInjections() const noexcept { return twoControls() ? 3 : 1; }
 
         /** Currents (or the op-amp's output voltage) and their derivatives (row-major,
             injections x controls) at these control voltages. */
@@ -532,6 +559,29 @@ private:
                     df[0] = gF / bjt.forwardBeta + 1e-12; df[1] = 0.0;
                     df[2] = 0.0;                          df[3] = gR / bjt.reverseBeta + 1e-12;
                     df[4] = gF;                           df[5] = -gR;
+                    break;
+                }
+                case jfet:
+                {
+                    // Controls: gate-source and gate-drain, made positive-forward for a p-channel
+                    // part. The channel's current, drain to source, is beta ((vgs - Vt)+^2 -
+                    // (vgd - Vt)+^2): saturation where only the first is above threshold, the
+                    // triode region where both are, and the same reversed
+                    const double vt = fet.gateEmission * thermalVoltage, is = fet.gateSaturationCurrent;
+                    const double es = std::exp (std::min (v[0] / vt, 80.0));
+                    const double ed = std::exp (std::min (v[1] / vt, 80.0));
+                    f[0] = is * (es - 1.0);
+                    f[1] = is * (ed - 1.0);
+                    const double ps = std::max (v[0] - fet.threshold, 0.0), pd = std::max (v[1] - fet.threshold, 0.0);
+                    const double vds = v[0] - v[1];
+                    const double modulation = 1.0 + fet.lambda * std::abs (vds);
+                    const double square = fet.beta * (ps * ps - pd * pd);
+                    const double slope = fet.lambda * (vds >= 0.0 ? 1.0 : -1.0) * fet.beta * (ps * ps - pd * pd);
+                    f[2] = square * modulation;
+                    df[0] = is * es / vt + 1e-12; df[1] = 0.0;
+                    df[2] = 0.0;                  df[3] = is * ed / vt + 1e-12;
+                    df[4] = 2.0 * fet.beta * ps * modulation + slope + 1e-12;
+                    df[5] = -2.0 * fet.beta * pd * modulation - slope - 1e-12;
                     break;
                 }
             }
@@ -677,9 +727,12 @@ private:
                     pair (controlStamps[(size_t) c], part.nodes[0], part.nodes[1], 1.0);
                     break;
                 case Part::transistor:
+                case Part::jfet:
                 {
+                    // A JFET's drain, gate and source stand where a transistor's collector, base
+                    // and emitter do
                     const int col = part.nodes[0], base = part.nodes[1], em = part.nodes[2];
-                    const double pol = part.bjt.pnp ? -1.0 : 1.0;
+                    const double pol = (part.kind == Part::jfet ? part.fet.pChannel : part.bjt.pnp) ? -1.0 : 1.0;
                     pair (controlStamps[(size_t) c], base, em, pol);
                     pair (controlStamps[(size_t) (c + 1)], base, col, pol);
                     pair (injectionStamps[(size_t) i], base, em, -pol);
@@ -1467,12 +1520,13 @@ public:
                 slot.outside = 0;
                 for (int j : group.outside)
                     slot.outside |= std::uint64_t { 1 } << j;
-                bool allTransistors = true;
+                bool allTransistors = true, allTwoControls = true;
                 for (int m = 0; m < slot.partCount; ++m)
                 {
                     if (group.parts[(size_t) m] != slot.firstPart + m)
                         return false;
                     allTransistors = allTransistors && parts[(size_t) (slot.firstPart + m)].kind == Part::transistor;
+                    allTwoControls = allTwoControls && parts[(size_t) (slot.firstPart + m)].twoControls();
                 }
                 for (int m = 0; m < slot.controlCount; ++m)
                     if (group.controls[(size_t) m] != slot.firstControl + m)
@@ -1480,11 +1534,12 @@ public:
                 for (int m = 0; m < slot.injectionCount; ++m)
                     if (group.injections[(size_t) m] != slot.firstInjection + m)
                         return false;
-                slot.kind = slot.partCount == 1 && ! allTransistors ? Slot::one
+                slot.kind = slot.partCount == 1 && ! allTwoControls ? Slot::one
                           : allTransistors && slot.partCount <= 3 ? Slot::transistors
+                          : allTwoControls && slot.partCount <= 3 ? Slot::devices
                           : Slot::mixed;
                 for (int m = 0; m < slot.controlCount; ++m)
-                    ownerOf[(size_t) (slot.firstControl + m)] = slot.firstPart + (allTransistors ? m / 2 : m);
+                    ownerOf[(size_t) (slot.firstControl + m)] = slot.firstPart + (allTwoControls ? m / 2 : m);
             }
             groupCount = (int) c.groups.size();
             // Mixed groups of anything but single-control parts aren't laid out as ownerOf assumes
@@ -1633,6 +1688,21 @@ public:
                         }
                     }
                 }
+                else if (slot.kind == Slot::devices)
+                {
+                    if constexpr (controls >= 2)
+                    {
+                        if (slot.partCount == 1)
+                            solveDevices<1> (st, slot, target);
+                        else if constexpr (controls >= 4)
+                        {
+                            if (slot.partCount == 2)
+                                solveDevices<2> (st, slot, target);
+                            else if constexpr (controls >= 6)
+                                solveDevices<3> (st, slot, target);
+                        }
+                    }
+                }
                 else
                     solveMixed (st, slot, target);
             }
@@ -1666,7 +1736,7 @@ public:
 
         struct Slot
         {
-            enum Kind { one, transistors, mixed } kind = one;
+            enum Kind { one, transistors, devices, mixed } kind = one;
             int firstPart = 0, partCount = 0, firstControl = 0, controlCount = 0, firstInjection = 0, injectionCount = 0;
             std::uint64_t outside = 0;   // the earlier groups' injections its controls depend on
         };
@@ -1886,6 +1956,85 @@ SATURATION_CIRCUIT_UNROLL
                         f[3 * t + 1] -= (gR[t] * inverseBetaR[(size_t) p] + 1e-12) * res[2 * t + 1];
                         f[3 * t + 2] -= dF - dR;
                     }
+SATURATION_CIRCUIT_UNROLL
+                    for (int r = 0; r < n; ++r)
+                        w[r] -= res[r];
+                    fresh = true;
+                    break;
+                }
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                    w[r] = parts[(size_t) (p0 + r / 2)].limit (w[r], w[r] - std::clamp (res[r], -0.5, 0.5));
+            }
+            if (! fresh)
+                evaluate();
+SATURATION_CIRCUIT_UNROLL
+            for (int j = 0; j < 3 * count; ++j)
+                st.f[(size_t) (i0 + j)] = f[j];
+        }
+
+        /** As solveTransistors() for two-control parts of any kind (JFETs among them), each
+            evaluated by Part::evaluate(): its three currents' slopes in both controls. */
+        template <int count>
+        void solveDevices (State& st, const Slot& slot, const double* target) const noexcept
+        {
+            constexpr int n = 2 * count;
+            const int c0 = slot.firstControl, i0 = slot.firstInjection, p0 = slot.firstPart;
+            double* w = st.w.data() + c0;
+            double f[3 * count], df[6 * count];   // each part's currents, and their slopes (3 x 2)
+            const auto evaluate = [&]
+            {
+SATURATION_CIRCUIT_UNROLL
+                for (int t = 0; t < count; ++t)
+                    parts[(size_t) (p0 + t)].evaluate (w + 2 * t, f + 3 * t, df + 6 * t);
+            };
+            double previousWorst = 1e300;
+            bool fresh = false;
+            for (int iteration = 0; iteration < 100; ++iteration)
+            {
+                evaluate();
+                double res[n], jac[n * n], worst = 0.0;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                {
+                    const double* kr = k.data() + (c0 + r) * injections + i0;
+                    double sum = target[r];
+SATURATION_CIRCUIT_UNROLL
+                    for (int j = 0; j < 3 * count; ++j)
+                        sum += kr[j] * f[j];
+                    res[r] = w[r] - sum;
+                    worst = std::max (worst, std::abs (res[r]));
+SATURATION_CIRCUIT_UNROLL
+                    for (int t = 0; t < count; ++t)
+SATURATION_CIRCUIT_UNROLL
+                        for (int c = 0; c < 2; ++c)
+                        {
+                            const double* d = df + 6 * t;
+                            jac[r * n + 2 * t + c] = (r == 2 * t + c ? 1.0 : 0.0)
+                                                   - (kr[3 * t] * d[c] + kr[3 * t + 1] * d[2 + c] + kr[3 * t + 2] * d[4 + c]);
+                        }
+                }
+                if (worst < 1e-11 || (worst < 1e-8 && worst > 0.5 * previousWorst))
+                {
+                    fresh = true;
+                    break;
+                }
+                previousWorst = worst;
+
+                if (! solveSmall<n> (jac, res))
+                    break;
+
+                bool small = true;
+SATURATION_CIRCUIT_UNROLL
+                for (int r = 0; r < n; ++r)
+                    small = small && std::abs (res[r]) < junctionStep;
+                if (small)
+                {
+SATURATION_CIRCUIT_UNROLL
+                    for (int t = 0; t < count; ++t)
+SATURATION_CIRCUIT_UNROLL
+                        for (int j = 0; j < 3; ++j)
+                            f[3 * t + j] -= df[6 * t + 2 * j] * res[2 * t] + df[6 * t + 2 * j + 1] * res[2 * t + 1];
 SATURATION_CIRCUIT_UNROLL
                     for (int r = 0; r < n; ++r)
                         w[r] -= res[r];
