@@ -733,7 +733,7 @@ void SaturationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     updateControls();
     runningModel = getModel();
     runningCircuit = getCircuit (runningModel);
-    runningTurbo = turboOn();
+    runningTurbo = turboFor (runningModel, runningCircuit);
     runningLow = lowOversampling();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
@@ -792,13 +792,18 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (numSamples == 0 || numChannels == 0)
         return;
 
+    // Not yet prepared: the input passes through
+    const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)
+        return;
+
     updateControls();
 
     // A model, circuit or oversampling switched to starts afresh (the Turbo's switch picks one of
     // two circuits)
     const auto model = getModel();
     const int circuit = getCircuit (model);
-    const bool turbo = turboOn(), useLow = lowOversampling();
+    const bool turbo = turboFor (model, circuit), useLow = lowOversampling();
     bool fresh = false;
     if (model != runningModel || circuit != runningCircuit || turbo != runningTurbo || useLow != runningLow)
     {
@@ -820,9 +825,6 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const float step = (float) (1.0 / (0.015 * currentSampleRate));
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryDelay.size());
-    const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)    // not yet prepared: the input passes through
-        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

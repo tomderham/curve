@@ -14,6 +14,8 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "DockIconManager.h"
 
+#include <set>
+
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
@@ -263,12 +265,19 @@ namespace DockIconManager
         setShowInDock (isWanted(), std::move (onceDone));
     }
 
-    void setPluginWindowsOpen (bool areOpen)
+    void setPluginWindowsOpen (const void* graph, bool areOpen)
     {
-        if (pluginWindowsOpen == areOpen)
+        static std::set<const void*> graphsWithWindows;
+
+        if (areOpen)
+            graphsWithWindows.insert (graph);
+        else
+            graphsWithWindows.erase (graph);
+
+        if (pluginWindowsOpen == ! graphsWithWindows.empty())
             return;
 
-        pluginWindowsOpen = areOpen;
+        pluginWindowsOpen = ! graphsWithWindows.empty();
 
         if (getMode() != Mode::whileWindowsOpen)
             return;

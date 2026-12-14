@@ -1985,14 +1985,25 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
     if (graphHolder == nullptr || graphHolder->masterGraph == nullptr || ! file.existsAsFile())
         return;
 
-    // Asked for before the master's first needed: the one chosen now, not the last one first
-    graphHolder->masterGraph->setLastDocumentOpened (file);
-    graphHolder->ensureMasterLoaded();
-
-    if (graphHolder->masterGraph->getFile() == file)
-        return;
-
     auto& master = *graphHolder->masterGraph;
+
+    // Asked for before the master's first needed: the one chosen now, not the last one first
+    if (graphHolder->ensureMasterLoaded (file))
+    {
+        if (master.getFile() == file)
+        {
+            master.openPresetPluginWindows();
+
+            // The Master node's label, and the menu bar panel
+            if (graphHolder->graph != nullptr)
+                graphHolder->graph->sendChangeMessage();
+        }
+
+        return;
+    }
+
+    if (master.getFile() == file)
+        return;
 
     // Unsaved changes to the master preset are lost, as switching presets loses a preset's
     replaceMaster ([this, &master, file]
@@ -2071,7 +2082,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
     auto& master = *graphHolder->masterGraph;
     const auto current = master.getFile();
 
-    const auto save = [safeThis = SafePointer<MainHostWindow> (this)] (const juce::File& file)
+    const auto save = [safeThis = SafePointer<MainHostWindow> (this)] (const juce::File& file, bool withWindowLayout)
     {
         auto* w = safeThis.getComponent();
 
@@ -2081,8 +2092,8 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
         auto& m = *w->graphHolder->masterGraph;
         file.getParentDirectory().createDirectory();
 
-        // With its window layout, as a new preset is saved with one
-        if (auto result = m.saveSeparatePreset (file, true); result.failed())
+        // A new preset is saved with its window layout; saving over one keeps the layout it was saved with
+        if (auto result = m.saveSeparatePreset (file, withWindowLayout); result.failed())
         {
             juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
                                                          "Couldn't Save the Master Preset", result.getErrorMessage());
@@ -2098,7 +2109,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
 
     if (! asNewPreset && current.existsAsFile())
     {
-        save (current);
+        save (current, false);
         return;
     }
 
@@ -2123,7 +2134,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
 
         if (! file.existsAsFile() || safeThis == nullptr)
         {
-            save (file);
+            save (file, true);
             return;
         }
 
@@ -2133,7 +2144,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
         safeThis->messageBox = AlertWindow::showScopedAsync (options, [save, file] (int r)
         {
             if (r == 1)
-                save (file);
+                save (file, true);
         });
     }), true);
 

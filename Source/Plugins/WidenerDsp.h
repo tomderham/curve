@@ -1009,6 +1009,13 @@ inline double gaussian (Random& r) noexcept
 }
 
 //==============================================================================
+/** A splice search's spacing, in samples, for its window and the lags it tries: 1 up to 48 kHz, and in
+    proportion above, so a search costs about the same at any rate. */
+inline int spliceStride (double sampleRate) noexcept
+{
+    return std::max (1, (int) std::lround (sampleRate / 48000.0));
+}
+
 /** One double: the dry sound replayed as another take.
 
     It reads the dry sound from a delay line. On each note's start (from the onset detector), it picks the new
@@ -1162,14 +1169,17 @@ private:
 
     /** The lag within 5 ms of 'target' (and within the range), and at least 1.5 ms from the current lag, where
         the dry sound read over the next crossfade best matches what the current head will read: the highest
-        normalized correlation, every 2nd sample. */
+        normalized correlation, every 2nd sample. Above 48 kHz the samples and the lags tried are spaced out in
+        proportion, and the best lag is then refined, so the search, done all in one sample, costs about the
+        same at any rate. */
     double splice (double target, double current) noexcept
     {
-        const int length = std::min ((int) spliceWindow.size(), fadeSamples / 2);
+        const int q = spliceStride (rate);
+        const int length = std::min ((int) spliceWindow.size(), fadeSamples / (2 * q));
         double currentEnergy = 0.0;
         for (int k = 0; k < length; ++k)
         {
-            spliceWindow[(size_t) k] = audio.read (std::max (1.0, current - 2.0 * k));
+            spliceWindow[(size_t) k] = audio.read (std::max (1.0, current - 2.0 * q * k));
             currentEnergy += (double) spliceWindow[(size_t) k] * spliceWindow[(size_t) k];
         }
         if (currentEnergy < 1e-12)
@@ -1181,16 +1191,16 @@ private:
         // The current lag itself would always match best; a new note needs a new lag.
         const double apart = 0.0015 * rate;
         double best = -2.0, bestLag = target;
-        for (int d = lo; d <= hi; ++d)
+        const auto tryLag = [&] (int d)
         {
             if (std::abs ((double) d - current) < apart)
-                continue;
+                return;
             if (dryLag > 0.0 && std::abs ((double) d - dryLag) < avoidSeconds * rate)
-                continue;   // Studio: too close to the dry sound
+                return;   // Studio: too close to the dry sound
             double cross = 0.0, energy = 0.0;
             for (int k = 0; k < length; ++k)
             {
-                const float b = audio.readNearest (std::max (1.0, (double) d - 2.0 * k));
+                const float b = audio.readNearest (std::max (1.0, (double) d - 2.0 * q * k));
                 cross += (double) spliceWindow[(size_t) k] * b;
                 energy += (double) b * b;
             }
@@ -1200,6 +1210,15 @@ private:
                 best = score;
                 bestLag = d;
             }
+        };
+        for (int d = lo; d <= hi; d += q)
+            tryLag (d);
+        if (q > 1 && best > -2.0)
+        {
+            const auto coarse = (int) bestLag;
+            for (int d = std::max (lo, coarse - q + 1); d <= std::min (hi, coarse + q - 1); ++d)
+                if (d != coarse)
+                    tryLag (d);
         }
         return bestLag;
     }
@@ -1305,6 +1324,7 @@ public:
         for (auto& f : bassMono) f.clear();
         level = targetLevel();
         fold = (float) std::clamp (controls.monoFold, 0.0, 1.0);
+        wasCenter = controls.layout == Layout::center;
     }
 
     /** In place. With monoInput, 'left' holds the input and 'right' is written. */
@@ -1313,6 +1333,15 @@ public:
         const float levelTarget = targetLevel();
         const auto foldTarget = (float) std::clamp (controls.monoFold, 0.0, 1.0);
         const bool center = controls.layout == Layout::center;
+        if (center && ! wasCenter)
+        {
+            // Side runs only the first double, and its filters for Complementary: what Center adds starts
+            // afresh, rather than from what it held when Center was last used
+            voices[1].reset();
+            for (auto* d : { &complementary[1], &highs[0], &highs[1] }) d->clear();
+            for (auto* f : { &splitLow[0], &splitLow[1], &splitHigh[0], &splitHigh[1] }) for (auto& b : *f) b.clear();
+        }
+        wasCenter = center;
         const bool bass = controls.bassMonoHz > 0.0;
         const auto attackAmount = (float) (feel.attackDuckDb * controls.attackDuckScale / 6.0);
         const bool studio = controls.quality == Quality::studio;
@@ -1471,6 +1500,7 @@ private:
     std::array<Biquad, 2> bassMono;
     float highPower = 0.0f, fullPower = 0.0f, duck = 1.0f, sibilanceCoefficient = 0.0f, duckAttack = 0.0f, duckRelease = 0.0f;
     float level = 1.0f, fold = 0.0f, glide = 0.0f;
+    bool wasCenter = false;
 
     float targetLevel() const noexcept    { return (float) std::pow (10.0, std::clamp (controls.levelDb, -60.0, 6.0) / 20.0); }
 
@@ -1586,30 +1616,35 @@ private:
     int active = 0;
     float fade = 1.0f, fadeStep = 0.01f;
 
+    std::array<float, 512> spliceWindow {};
+
     /** The lag within searchSeconds of 'target' where the last windowSeconds read most like they did at the
-        current lag, every 2nd sample. */
-    double splice (double target, double current) const noexcept
+        current lag, every 2nd sample. Above 48 kHz the samples and the lags tried are spaced out in proportion,
+        and the best lag is then refined, so the search, done all in one sample, costs about the same at any
+        rate. */
+    double splice (double target, double current) noexcept
     {
-        const int length = (int) (windowSeconds * rate / 2.0);
+        const int q = spliceStride (rate);
+        const int length = std::min ((int) spliceWindow.size(), (int) (windowSeconds * rate / (2.0 * q)));
         const double reach = searchSeconds * rate;
         double currentEnergy = 0.0;
         for (int k = 0; k < length; ++k)
         {
-            const float a = audio.read (current + 2.0 * k);
-            currentEnergy += (double) a * a;
+            spliceWindow[(size_t) k] = audio.read (current + 2.0 * q * k);
+            currentEnergy += (double) spliceWindow[(size_t) k] * spliceWindow[(size_t) k];
         }
         if (currentEnergy < 1e-12)
             return target;
 
         const auto lo = (int) std::ceil (std::max (1.0, target - reach)), hi = (int) std::floor (target + reach);
         double best = -2.0, bestLag = target;
-        for (int d = lo; d <= hi; ++d)
+        const auto tryLag = [&] (int d)
         {
             double cross = 0.0, energy = 0.0;
             for (int k = 0; k < length; ++k)
             {
-                const float a = audio.read (current + 2.0 * k), b = audio.readNearest ((double) d + 2.0 * k);
-                cross += (double) a * b;
+                const float b = audio.readNearest ((double) d + 2.0 * q * k);
+                cross += (double) spliceWindow[(size_t) k] * b;
                 energy += (double) b * b;
             }
             const double score = cross / std::sqrt (currentEnergy * energy + 1e-24);
@@ -1618,6 +1653,15 @@ private:
                 best = score;
                 bestLag = d;
             }
+        };
+        for (int d = lo; d <= hi; d += q)
+            tryLag (d);
+        if (q > 1 && best > -2.0)
+        {
+            const auto coarse = (int) bestLag;
+            for (int d = std::max (lo, coarse - q + 1); d <= std::min (hi, coarse + q - 1); ++d)
+                if (d != coarse)
+                    tryLag (d);
         }
         return bestLag;
     }

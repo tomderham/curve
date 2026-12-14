@@ -101,6 +101,7 @@ public:
     Info getInfo() const;
 
     static constexpr double maxSeconds = 30.0;
+    static constexpr double maxFileRate = 768000.0;   // the highest sample rate a file is read at
 
     //==============================================================================
     InternalParameter& getMixParameter() noexcept         { return *mixParam; }

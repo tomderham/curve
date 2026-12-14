@@ -648,7 +648,7 @@ public:
         for (auto& d : dry) std::fill (d.begin(), d.end(), 0.0f);
         dryWrite = 0;
         smoothedTreadle = treadle;
-        momentaryPhase = momentary ? 1.0 : 0.0;
+        momentaryPhase = momentary && momentaryEngaged ? 1.0 : 0.0;
         activeSetting = setting;
         switchOffset = 0.0;
         dryLevel = dryLevelFor (settings()[(size_t) setting]);

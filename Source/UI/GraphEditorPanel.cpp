@@ -2375,6 +2375,12 @@ void GraphEditorPanel::resized()
         masterTitle.setBounds (left + 80, 8, jmax (0, outputRight - jmax (0, outputWidth) - gap - left - 80), 24);
     }
 
+    matchEditorSizeToPanel();
+    updateComponents();
+}
+
+void GraphEditorPanel::matchEditorSizeToPanel()
+{
     // The nodes stay where they are, so a larger window has room for more rather than spreading
     // them out. The size their positions are now fractions of is saved with the preset
     if (getWidth() > 0 && getHeight() > 0)
@@ -2382,8 +2388,6 @@ void GraphEditorPanel::resized()
         graph.keepNodePositionsForEditorSize ({ getWidth(), getHeight() });
         graph.setEditorSize ({ getWidth(), getHeight() });
     }
-
-    updateComponents();
 }
 
 void GraphEditorPanel::updateMasterTitle()
@@ -2413,6 +2417,10 @@ void GraphEditorPanel::changeListenerCallback (ChangeBroadcaster*)
             applyPresetEditorSize();
         else
             editorSizeGeneration = graph.getGraphGeneration();
+
+        // Where the window couldn't be resized (full screen, hidden, or at its limits), the nodes
+        // are kept at this panel's size, as a resize would; showing it again may not resize it
+        matchEditorSizeToPanel();
     }
 
     updateComponents();
@@ -3435,22 +3443,26 @@ void GraphDocumentComponent::showMaster (bool shouldShow)
         onShownGraphChanged();
 }
 
-void GraphDocumentComponent::ensureMasterLoaded()
+bool GraphDocumentComponent::ensureMasterLoaded (const File& chosen)
 {
     if (hasLoadedMaster || masterGraph == nullptr)
-        return;
+        return false;
 
     hasLoadedMaster = true;
-    const auto file = masterGraph->getLastDocumentOpened();
 
-    if (! file.existsAsFile())
-        return;
-
-    // Not running yet, so nothing to fade
+    // Not running yet, so nothing to fade. A preset that loads becomes the one chosen last
     masterGraph->setRestorePluginWindowsOnLoad (false);
 
-    if (masterGraph->loadFrom (file, true).wasOk())
-        propagateDeviceSettingsToNodes();
+    for (const auto& file : { chosen, masterGraph->getLastDocumentOpened() })
+    {
+        if (file.existsAsFile() && masterGraph->loadFrom (file, true).wasOk())
+        {
+            propagateDeviceSettingsToNodes();
+            break;
+        }
+    }
+
+    return true;
 }
 
 void GraphDocumentComponent::updateMasterWanted()

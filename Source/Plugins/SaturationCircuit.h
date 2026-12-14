@@ -115,7 +115,7 @@ namespace Dense
                 const double v = std::abs (a[(size_t) (r * n + k)]);
                 if (v > biggest) { biggest = v; best = r; }
             }
-            if (biggest < 1e-300)
+            if (! (biggest > 1e-300))    // a NaN too
                 return false;
             pivot[(size_t) k] = best;
             if (best != k)

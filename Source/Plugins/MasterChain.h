@@ -236,7 +236,7 @@ public:
         {
             running = true;
             gain.setCurrentAndTarget (0.0f);
-            clearDelay();
+            lastDelay = 0;   // what's left in the delay line goes as it's next used
         }
 
         if (running)
@@ -293,11 +293,19 @@ private:
     std::vector<float> delay;   // numOuts lines of maxDelaySamples
     int delayWrite = 0, lastDelay = 0;
 
-    void clearDelay() noexcept
+    // Silence for the next 'latency' samples read: only those, as the whole line is megabytes
+    void clearDelay (int latency) noexcept
     {
-        std::fill (delay.begin(), delay.end(), 0.0f);
-        delayWrite = 0;
-        lastDelay = 0;
+        constexpr int mask = maxDelaySamples - 1;
+        const int start = (delayWrite - latency) & mask;
+        const int first = std::min (latency, maxDelaySamples - start);
+
+        for (int ch = 0; ch < numOuts; ++ch)
+        {
+            float* line = delay.data() + (size_t) ch * (size_t) maxDelaySamples;
+            std::fill (line + start, line + start + first, 0.0f);
+            std::fill (line, line + (latency - first), 0.0f);
+        }
     }
 
     // What the preset sends straight out, delayed by the master's latency, so it lines up with
@@ -311,7 +319,7 @@ private:
 
         // A change of latency comes with a master switch, faded out; what was in the line goes
         if (latency != lastDelay)
-            clearDelay();
+            clearDelay (latency);
 
         lastDelay = latency;
         constexpr int mask = maxDelaySamples - 1;

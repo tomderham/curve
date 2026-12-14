@@ -1042,6 +1042,7 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        knobsMoved = false;   // before applyTargets(), which may move them this block
         applyTargets();
         updateLevelMatch (stepsPerBlock);
         const int count = std::min (numChannels, (int) channels.size());
@@ -1074,7 +1075,6 @@ public:
         // as it is until there's input again, or a knob moves (applyKnobs()). Settled is quiet,
         // and barely moving over a block: a slow bias still recovering from clipping can take
         // many seconds to settle, and is held on the way, inaudibly.
-        knobsMoved = false;
         for (int c = 0; c < count; ++c)
         {
             auto& ch = channels[(size_t) c];

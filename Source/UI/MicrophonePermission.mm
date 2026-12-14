@@ -130,6 +130,9 @@ namespace MicrophonePermission
         {
             const std::lock_guard<std::mutex> lockHeld (mutex);
 
+            if (gaveUp)    // since isUndetermined(), on another thread
+                return false;
+
             waiting.push_back (std::move (onAnswered));
 
             if (asking)

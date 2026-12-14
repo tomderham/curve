@@ -509,7 +509,9 @@ public:
         {
             smoothControls();
 
-            const float inL = left[n], inR = monoInput ? inL : right[n];
+            // A NaN or infinity let in would stay in the tank (and the plate's modes) for good
+            const float inL = std::isfinite (left[n]) ? left[n] : 0.0f;
+            const float inR = monoInput ? inL : (std::isfinite (right[n]) ? right[n] : 0.0f);
             inputPeak = std::max (inputPeak, std::max (std::abs (inL), std::abs (inR)));
 
             // Into the reverb, fading in after a reset (the dry is left alone)
@@ -879,6 +881,7 @@ private:
     /** While asleep nothing glides: the next sound starts at the controls as they are. */
     void settleSmoothing() noexcept
     {
+        plateEngine.settle();     // at the Decay set while asleep, rather than gliding to it
         scale = scaleTarget();
         preDelaySamples = preDelayTarget();
         stretchLengths();

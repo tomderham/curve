@@ -729,7 +729,7 @@ void PluginGraph::updatePluginWindowTitles()
 bool PluginGraph::closeAnyOpenPluginWindows()
 {
     backdrop.hide();
-    DockIconManager::setPluginWindowsOpen (false);
+    DockIconManager::setPluginWindowsOpen (this, false);
 
     bool wasEmpty = activePluginWindows.isEmpty();
     activePluginWindows.clear();
@@ -1130,7 +1130,7 @@ void PluginGraph::updateBackdrop()
 
     // With a Dock icon while any are open, if that's set, to bring them forward by, or show them
     // again if they're hidden
-    DockIconManager::setPluginWindowsOpen (! activePluginWindows.isEmpty());
+    DockIconManager::setPluginWindowsOpen (this, ! activePluginWindows.isEmpty());
 
     if (! PluginWindow::arePositionsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
     {

@@ -40,9 +40,10 @@ namespace DockIconManager
         to the Dock and back, and would leave a window shown meanwhile behind other apps'. */
     void setEditorOpen (bool isOpen, std::function<void()> onceDone = nullptr);
 
-    /** Told whether any plug-in windows are open, shown or hidden, for whileWindowsOpen. The icon follows a
-        moment later, so switching presets, which closes windows and opens others, leaves it. */
-    void setPluginWindowsOpen (bool areOpen);
+    /** Told by each graph (the preset's, the master's) whether any of its plug-in windows are open, shown or
+        hidden, for whileWindowsOpen: any open in either. The icon follows a moment later, so switching presets,
+        which closes windows and opens others, leaves it. */
+    void setPluginWindowsOpen (const void* graph, bool areOpen);
 
     /** While set, e.g. while the menu bar panel's open, the icon isn't added or taken away, as that
         hands the focus to the Dock and back; it is once it's cleared, if it should have been. */

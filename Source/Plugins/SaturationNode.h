@@ -179,6 +179,13 @@ private:
 
     bool lowOversampling() const noexcept { return oversamplingParam->getIndex() == 1; }
     bool turboOn() const noexcept { return turboParam->getIndex() == 1; }
+
+    /** The Turbo's switch, where it picks the circuit (the Overdrive's Turbo), so that it doesn't reset
+        any other. */
+    bool turboFor (Model model, int circuit) const noexcept
+    {
+        return turboOn() && model == Model::overdrive && circuit == (int) OverdriveCircuit::turbo;
+    }
     void resetModel (Model, int circuit, bool turbo, bool low) noexcept;
     void processModel (Model, int circuit, bool turbo, bool low, float* const* data, int numChannels, int numSamples) noexcept;
 

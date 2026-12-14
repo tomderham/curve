@@ -110,6 +110,17 @@ int main()
         check ("no file: nothing to show", node.getInfo().status == IRLoaderNode::Info::Status::none);
     }
 
+    std::printf ("Not prepared\n");
+    {
+        IRLoaderNode node;
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> buffer (2, 64);
+        buffer.clear();
+        buffer.setSample (0, 0, 1.0f);
+        node.processBlock (buffer, midi);
+        check ("before prepareToPlay(): the input passes through", buffer.getSample (0, 0) == 1.0f);
+    }
+
     std::printf ("No IR\n");
     {
         IRLoaderNode node;
@@ -183,6 +194,12 @@ int main()
         check ("it says so", node.getInfo().status == IRLoaderNode::Info::Status::missing);
         const auto out = impulseResponse (node, 256);
         check ("and the input passes through", std::abs (out.getSample (0, 0) - 1.0f) < 1.0e-5f && std::abs (out.getSample (0, 10)) < 1.0e-5f);
+
+        // Prepared again (a buffer size change), the same missing file isn't read again: still the input
+        node.prepareToPlay (48000.0, 128);
+        node.waitUntilLoaded (5000);
+        const auto again = impulseResponse (node, 256);
+        check ("prepared again: still the input, not silence", std::abs (again.getSample (0, 0) - 1.0f) < 1.0e-5f);
 
         const auto text = folder.getChildFile ("notes.txt");
         text.replaceWithText ("not audio");

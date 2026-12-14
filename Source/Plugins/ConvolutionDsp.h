@@ -534,8 +534,10 @@ inline std::unique_ptr<Engine> makeEngine (const std::vector<std::vector<float>>
 //==============================================================================
 /** Resamples an IR, offline: a Kaiser-windowed sinc, 32 zero crossings each side, cut off at 96%
     of the lower Nyquist. The level is kept as a response: scaled by from/to, so the IR's frequency
-    response is the same at the new rate. */
-inline std::vector<float> resample (const std::vector<float>& in, double fromRate, double toRate)
+    response is the same at the new rate. shouldStop() is asked now and then; once it's true, what's
+    returned is empty. */
+template <typename ShouldStop>
+inline std::vector<float> resample (const std::vector<float>& in, double fromRate, double toRate, ShouldStop&& shouldStop)
 {
     if (in.empty() || fromRate <= 0.0 || toRate <= 0.0 || std::abs (fromRate - toRate) < 1.0e-6)
         return in;
@@ -577,6 +579,9 @@ inline std::vector<float> resample (const std::vector<float>& in, double fromRat
     std::vector<float> out (outLength, 0.0f);
     for (size_t j = 0; j < outLength; ++j)
     {
+        if ((j & 4095) == 0 && shouldStop())
+            return {};
+
         const double t = (double) j / ratio;
         const long first = std::max (0L, (long) std::ceil (t - halfWidth));
         const long last = std::min ((long) in.size() - 1, (long) std::floor (t + halfWidth));
@@ -593,6 +598,11 @@ inline std::vector<float> resample (const std::vector<float>& in, double fromRat
         out[j] = (float) (sum * cutoff * levelScale);
     }
     return out;
+}
+
+inline std::vector<float> resample (const std::vector<float>& in, double fromRate, double toRate)
+{
+    return resample (in, fromRate, toRate, [] { return false; });
 }
 
 /** The IR's level over time, for a picture: the loudest of its channels in each of `points`
@@ -707,7 +717,7 @@ public:
         blockSize = std::max (1, maxBlock);
 
         const auto unsuitable = [this] (Engine* e) { return e != nullptr && (std::abs (e->sampleRate() - rate) > 0.01 || e->numInputs() != inputs); };
-        if (unsuitable (current)) { delete current; current = nullptr; }
+        if (unsuitable (current)) { delete current; current = nullptr; lastLength.store (0); }
         delete previous;
         previous = nullptr;
 
@@ -776,6 +786,9 @@ public:
     /** Left and right in place. With monoInput, only left holds the input. Any length. */
     void process (float* left, float* right, bool monoInput, int numSamples) noexcept
     {
+        if (dry[0].empty())    // not prepared
+            return;
+
         takeIncoming();
         updateFilters();
 
@@ -909,13 +922,13 @@ private:
         const double newGain = current != nullptr ? current->autoGain() : 1.0;
         const double oldGain = previous != nullptr ? previous->autoGain() : 1.0;
         const float width = (float) std::clamp (settings.width, 0.0, 2.0);
+        const double presenceWanted = presenceTarget();
 
         for (int k = 0; k < n; ++k)
         {
             autoNow += (autoTarget - autoNow) * smooth;
             levelNow += (levelTarget - levelNow) * smooth;
             mixNow += (settings.mix - mixNow) * smooth;
-            const double presenceWanted = presenceTarget();
             presenceNow = presenceWanted > presenceNow ? std::min (presenceWanted, presenceNow + presenceStep)
                                                        : std::max (presenceWanted, presenceNow - presenceStep);
 

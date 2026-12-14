@@ -203,6 +203,9 @@ private:
     // Resizes the window, within its limits and its display, so this panel is the size given
     void resizeWindowForPanelSize (Point<int>);
 
+    // The nodes kept where they are at this panel's size, which becomes the graph's editor size
+    void matchEditorSizeToPanel();
+
     //==============================================================================
     Point<int> originalTouchPos;
 
@@ -564,8 +567,9 @@ public:
     void updateMasterWanted();
     bool isMasterWanted()  { return graphPlayer.getMasterChain().isWanted(); }
 
-    /** Loads the master preset chosen last, the first time the master's wanted. */
-    void ensureMasterLoaded();
+    /** The first time it's called: loads 'chosen', or if that can't be, the master preset chosen last.
+        True if it did so now. */
+    bool ensureMasterLoaded (const File& chosen = {});
 
     // Around replacing the master's graph: it fades out, and so does the preset
     void startMasterTransition();

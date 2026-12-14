@@ -54,6 +54,10 @@ public:
             const juce::ScopedLock sl (lock);
             if (! force && hasPosted && job == lastPosted)
                 return;
+
+            // Until it's loaded, the IR's share of Mix is silent; with no file, or if this one fails, the
+            // input passes through. Only for a job that will run: one already done has set it
+            owner.player.setExpecting (job.file != juce::File());
             lastPosted = job;
             hasPosted = true;
             pending = job;
@@ -149,7 +153,9 @@ private:
             }
 
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (job.file));
-            if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels == 0)
+            // A rate no real file has (a damaged header) would ask for more memory than there is
+            if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate > 0.0)
+                || reader->sampleRate > maxFileRate || reader->numChannels == 0)
             {
                 fail (job, Info::Status::unreadable);
                 return;
@@ -174,10 +180,15 @@ private:
 
             // Its trailing silence left off (below -120 dB of the peak), as the engine would, so
             // the picture and Length match what plays
+            // A NaN or infinity in the file is left out, as it would silence everything after it
             float peak = 0.0f;
-            for (const auto& c : raw)
-                for (float v : c)
+            for (auto& c : raw)
+                for (float& v : c)
+                {
+                    if (! std::isfinite (v))
+                        v = 0.0f;
                     peak = juce::jmax (peak, std::abs (v));
+                }
             size_t audible = 0;
             for (const auto& c : raw)
                 for (size_t n = c.size(); n > audible; --n)
@@ -203,7 +214,12 @@ private:
             {
                 if (threadShouldExit())
                     return;
-                resampled.push_back (ConvolutionDsp::resample (c, fileRate, job.rate));
+                resampled.push_back (ConvolutionDsp::resample (c, fileRate, job.rate, [this] { return threadShouldExit(); }));
+            }
+            if (threadShouldExit())
+            {
+                resampled.clear();
+                return;
             }
             resampledRate = job.rate;
         }
@@ -399,7 +415,6 @@ juce::Array<juce::File> IRLoaderNode::listIrs (const juce::File& folder)
 void IRLoaderNode::setFile (const juce::File& newFile)
 {
     file = newFile;
-    player.setExpecting (file != juce::File());
     loader->post ({ file, preparedRate, preparedInputs, lengthParam->get() / 100.0 }, true);
     sendChangeMessage();
 }
@@ -444,8 +459,6 @@ bool IRLoaderNode::waitUntilLoaded (int milliseconds)
 
 void IRLoaderNode::requestLoad()
 {
-    if (file != juce::File())
-        player.setExpecting (true);
     loader->post ({ file, preparedRate, preparedInputs, lengthParam->get() / 100.0 }, false);
 }
 
@@ -532,6 +545,11 @@ void IRLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // Not yet prepared: the input passes through
+    const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0 || preparedRate <= 0.0)
+        return;
+
     player.setSettings (currentSettings());
     const bool monoInput = getTotalNumInputChannels() == 1;
 
@@ -558,9 +576,6 @@ void IRLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here
     const float step = (float) (1.0 / (0.015 * preparedRate));
     const float target = bypassed ? 1.0f : 0.0f;
-    const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0 || preparedRate <= 0.0)    // not yet prepared: the input passes through
-        return;
 
     for (int start = 0; start < numSamples; start += chunk)
     {

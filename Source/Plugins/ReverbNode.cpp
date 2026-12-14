@@ -327,6 +327,11 @@ void ReverbNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // Not yet prepared: the input passes through
+    const int chunk = dryBuffer.getNumSamples();
+    if (chunk <= 0)
+        return;
+
     updateControls();
     const bool monoInput = getTotalNumInputChannels() == 1;
 
@@ -353,9 +358,6 @@ void ReverbNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     // Fading: in pieces no longer than the dry copy prepared, so nothing is allocated here
     const float step = (float) (1.0 / (0.015 * currentSampleRate));
     const float target = bypassed ? 1.0f : 0.0f;
-    const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)    // not yet prepared: the input passes through
-        return;
 
     for (int start = 0; start < numSamples; start += chunk)
     {
