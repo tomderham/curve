@@ -5,7 +5,7 @@
 // mono first. The mono sum of every render is the (mono) input. Writes 32-bit float WAVs.
 //
 // Build: clang++ -std=c++17 -O2 tests/widener-dsp/listen.cpp -o listen
-// Usage: listen input.wav output-folder [spread | guitar | vocal]
+// Usage: listen input.wav output-folder [spread | guitar | vocal | micro]
 
 #include "../../Source/Plugins/WidenerDsp.h"
 
@@ -101,6 +101,24 @@ Channels doubled (const Channels& in, double rate, const DoubleControls& c)
     Channels out { in[0], in.size() > 1 ? in[1] : in[0] };
     for (size_t at = 0; at < out[0].size(); at += 256)
         d.process (out[0].data() + at, out[1].data() + at, in.size() == 1, (int) std::min<size_t> (256, out[0].size() - at));
+    // Studio holds everything back by its latency, which the host makes up for: take it off again here.
+    const auto latency = (size_t) d.latencySamples();
+    for (auto& channel : out)
+    {
+        channel.erase (channel.begin(), channel.begin() + (std::ptrdiff_t) latency);
+        channel.resize (channel.size() + latency, 0.0f);
+    }
+    return out;
+}
+
+Channels microPitch (const Channels& in, double rate, const MicroPitchControls& c)
+{
+    MicroPitch m;
+    m.setControls (c);
+    m.prepare (rate);
+    Channels out { in[0], in.size() > 1 ? in[1] : in[0] };
+    for (size_t at = 0; at < out[0].size(); at += 256)
+        m.process (out[0].data() + at, out[1].data() + at, in.size() == 1, (int) std::min<size_t> (256, out[0].size() - at));
     return out;
 }
 
@@ -136,7 +154,7 @@ int main (int argc, char** argv)
 {
     if (argc < 3)
     {
-        std::fprintf (stderr, "usage: listen input.wav output-folder [spread | guitar | vocal]\n");
+        std::fprintf (stderr, "usage: listen input.wav output-folder [spread | guitar | vocal | micro]\n");
         return 1;
     }
     Channels in;
@@ -180,6 +198,18 @@ int main (int argc, char** argv)
                     writeWav (folder + name + "-mono-sum.wav", monoSum (out), rate);
                     c.monoFold = 1.0;
                     writeWav (folder + name + "-complementary.wav", doubled (in, rate, c), rate);
+                    c.monoFold = 0.0;
+                    if (layout == Layout::side)
+                    {
+                        c.quality = Quality::studio;
+                        const auto studio = doubled (in, rate, c);
+                        writeWav (folder + name + "-studio.wav", studio, rate);
+                        writeWav (folder + name + "-studio-mono-sum.wav", monoSum (studio), rate);
+                        c.tightness = 0.0;
+                        writeWav (folder + "/double-side-loose-studio.wav", doubled (in, rate, c), rate);
+                        c.tightness = 0.5;
+                        c.quality = Quality::live;
+                    }
                     if (model == "guitar")
                     {
                         c.monoFold = 0.0;
@@ -188,6 +218,25 @@ int main (int argc, char** argv)
                     }
                 }
             }
+        return 0;
+    }
+    if (model == "micro")
+    {
+        for (double detune : { 5.0, 9.0, 15.0 })
+        {
+            MicroPitchControls c;
+            c.detuneCents = detune;
+            const auto out = microPitch (in, rate, c);
+            char name[64];
+            std::snprintf (name, sizeof name, "/micro-pitch-%02.0f-cents.wav", detune);
+            writeWav (folder + name, out, rate);
+            if (detune == 9.0)
+            {
+                writeWav (folder + "/micro-pitch-09-cents-mono-sum.wav", monoSum (out), rate);
+                c.bassMonoHz = 150.0;
+                writeWav (folder + "/micro-pitch-09-cents-bass-mono-150.wav", microPitch (in, rate, c), rate);
+            }
+        }
         return 0;
     }
     for (double amount : { 0.4, 0.7, 1.0 })

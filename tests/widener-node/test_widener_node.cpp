@@ -49,7 +49,13 @@ int main()
     std::printf ("Saved state\n");
     {
         WidenerNode a;
-        a.getModelParameter().set (1.0f);
+        a.getModelParameter().set ((float) WidenerNode::spreadModel);
+        a.getQualityParameter().set (1.0f);
+        a.getDetuneParameter().set (14.5f);
+        a.getLeftDelayParameter().set (8.0f);
+        a.getRightDelayParameter().set (23.0f);
+        a.getMicroMixParameter().set (35.0f);
+        a.getMicroBassMonoParameter().set (150.0f);
         a.getSourceParameter().set (1.0f);
         a.getLayoutParameter().set (1.0f);
         a.getTightnessParameter().set (20.0f);
@@ -67,8 +73,12 @@ int main()
 
         WidenerNode b;
         b.setStateInformation (state.getData(), (int) state.getSize());
-        check ("the choices come back", b.getModelParameter().getIndex() == 1 && b.getSourceParameter().getIndex() == 1
-                                            && b.getLayoutParameter().getIndex() == 1);
+        check ("the choices come back", b.getModelParameter().getIndex() == WidenerNode::spreadModel && b.getSourceParameter().getIndex() == 1
+                                            && b.getLayoutParameter().getIndex() == 1 && b.getQualityParameter().getIndex() == 1);
+        check ("Micro-Pitch's knobs come back",
+               near (b.getDetuneParameter().get(), 14.5f) && near (b.getLeftDelayParameter().get(), 8.0f)
+                   && near (b.getRightDelayParameter().get(), 23.0f) && near (b.getMicroMixParameter().get(), 35.0f)
+                   && near (b.getMicroBassMonoParameter().get(), 150.0f));
         check ("the knobs come back",
                near (b.getTightnessParameter().get(), 20.0f) && near (b.getLevelParameter().get(), -7.5f)
                    && near (b.getMonoFoldParameter().get(), 40.0f) && near (b.getDoubleBassMonoParameter().get(), 90.0f)
@@ -78,7 +88,8 @@ int main()
 
         auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
         check ("choices are saved by name", xml != nullptr && xml->getStringAttribute ("model") == "Spread"
-                                                && xml->getStringAttribute ("source") == "Vocal");
+                                                && xml->getStringAttribute ("source") == "Vocal"
+                                                && xml->getStringAttribute ("quality") == "Studio");
 
         juce::XmlElement partial ("WIDENER_SETTINGS");
         partial.setAttribute ("model", "Width");
@@ -88,7 +99,7 @@ int main()
         c.getAmountParameter().set (10.0f);
         c.getGuardParameter().set (0.0f);
         c.setStateInformation (partialState.getData(), (int) partialState.getSize());
-        check ("missing attributes take defaults", c.getModelParameter().getIndex() == 2 && near (c.getAmountParameter().get(), 70.0f)
+        check ("missing attributes take defaults", c.getModelParameter().getIndex() == WidenerNode::widthModel && near (c.getAmountParameter().get(), 70.0f)
                                                        && c.getGuardParameter().isOn() && near (c.getSpreadBassMonoParameter().get(), 150.0f));
     }
 
@@ -141,12 +152,17 @@ int main()
         check ("Double from a mono input: the right side has sound", right > 0.01);
 
         // Switching to Spread: a crossfade, and the mono sum stays the input throughout
-        node.getModelParameter().set (1.0f);
+        node.getModelParameter().set ((float) WidenerNode::spreadModel);
         runBlocks (40, worst, right);
         check ("switching Double to Spread: the mono sum stays the input", worst < 1e-6);
 
+        // Micro-Pitch: both sides have the voices, and Mix 0% is the dry sound
+        node.getModelParameter().set ((float) WidenerNode::microPitchModel);
+        runBlocks (40, worst, right);
+        check ("Micro-Pitch from a mono input: the right side has sound", right > 0.01);
+
         // Width, from a mono input, has nothing to widen: both sides are the input
-        node.getModelParameter().set (2.0f);
+        node.getModelParameter().set ((float) WidenerNode::widthModel);
         runBlocks (20, worst, right);
         buffer.clear();
         for (int n = 0; n < block; ++n)
@@ -183,7 +199,7 @@ int main()
     {
         WidenerNode node;
         node.setBusesLayout ({ { juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::stereo() } });
-        node.getModelParameter().set (2.0f);
+        node.getModelParameter().set ((float) WidenerNode::widthModel);
         node.prepareToPlay (sr, block);
         juce::AudioBuffer<float> buffer (2, block);
         bool same = true;
@@ -201,6 +217,67 @@ int main()
                     same = same && buffer.getSample (ch, n) == in.getSample (ch, n);
         }
         check ("Width at 100%: a stereo input passes bit for bit", same);
+    }
+
+    std::printf ("Studio\n");
+    {
+        WidenerNode node;
+        node.setBusesLayout ({ { juce::AudioChannelSet::mono() }, { juce::AudioChannelSet::stereo() } });
+        node.prepareToPlay (sr, block);
+        check ("Live: no latency", node.getLatencySamples() == 0);
+
+        juce::AudioBuffer<float> buffer (2, block);
+        long long at = 0;
+        const auto run = [&] (int blocks)
+        {
+            double loudestStep = 0.0;
+            float previous = 0.0f;
+            for (int b = 0; b < blocks; ++b)
+            {
+                buffer.clear();
+                for (int n = 0; n < block; ++n)
+                    buffer.setSample (0, n, pluck (at + n, sr));
+                node.processBlock (buffer, midi);
+                for (int n = 0; n < block; ++n)
+                {
+                    loudestStep = juce::jmax (loudestStep, (double) std::abs (buffer.getSample (0, n) - previous));
+                    previous = buffer.getSample (0, n);
+                }
+                at += block;
+            }
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);   // the latency is reported asynchronously
+            return loudestStep;
+        };
+        const double liveStep = run (100);
+
+        node.getQualityParameter().set (1.0f);
+        const double switchStep = run (100);
+        check ("Studio: 30 ms of latency", node.getLatencySamples() == (int) std::lround (0.03 * sr));
+        check ("switching to Studio dips rather than clicks", switchStep <= liveStep * 1.05);
+
+        // The left (dry) side is the input, 30 ms late
+        bool late = true;
+        for (int b = 0; b < 4; ++b)
+        {
+            buffer.clear();
+            for (int n = 0; n < block; ++n)
+                buffer.setSample (0, n, pluck (at + n, sr));
+            node.processBlock (buffer, midi);
+            for (int n = 0; n < block; ++n)
+                late = late && std::abs (buffer.getSample (0, n) - pluck (at + n - 1440, sr)) < 1e-7f;
+            at += block;
+        }
+        check ("Studio: the left is the input 30 ms late", late);
+
+        node.getBypassParam().set (1.0f);
+        run (20);
+        check ("Studio, bypassed: no latency", node.getLatencySamples() == 0);
+        node.getBypassParam().set (0.0f);
+        run (20);
+        check ("Studio, on again: its latency again", node.getLatencySamples() == 1440);
+        node.getModelParameter().set ((float) WidenerNode::spreadModel);
+        run (20);
+        check ("Spread, with Quality at Studio: no latency", node.getLatencySamples() == 0);
     }
 
     std::printf (failures == 0 ? "\nAll Widener node tests passed.\n" : "\n%d FAILED\n", failures);

@@ -1,4 +1,6 @@
-// Checks the Widener's processing. Double: the dry side untouched, the mono sum at Complementary, one lag per
+// Checks the Widener's processing. Micro-Pitch: the voices' tuning, level and steps through splices, their
+// delays, Mix 0% bit for bit, block sizes. Studio: its latency, the double early and late, never too close.
+// Double: the dry side untouched, the mono sum at Complementary, one lag per
 // note within the feel's range, the detuning, no clicks, the vocal sibilant duck, block sizes, seeds, silence.
 // Width: bit for bit at 100%, the mono sum, the correlation guard overall and
 // per band, Bass Mono, block sizes. Spread: the mono sum is the input's, for a mono and a stereo input; the
@@ -822,6 +824,203 @@ void testDouble()
         checkCost ("Double, Center, vocal, at 48 kHz: share of one core, % (sanitized; about 0.4 at -O2)", seconds / 10.0 * 100.0, 0.0, 3.0);
     }
 }
+//==============================================================================
+Stereo runMicro (const MicroPitchControls& c, Stereo s, double rate, bool mono, int block = 0)
+{
+    MicroPitch m;
+    m.setControls (c);
+    m.prepare (rate);
+    const int sizes[] = { 64, 512, 37, 256, 1024 };
+    size_t at = 0;
+    for (int b = 0; at < s.left.size(); ++b)
+    {
+        const auto n = std::min<size_t> (s.left.size() - at, (size_t) (block > 0 ? block : sizes[b % 5]));
+        m.process (s.left.data() + at, s.right.data() + at, mono, (int) n);
+        at += n;
+    }
+    return s;
+}
+
+/** A tone with a few harmonics, as a held note. */
+Stereo tone (double rate, double seconds, double hz)
+{
+    auto s = silence (rate, seconds);
+    for (size_t i = 0; i < s.left.size(); ++i)
+    {
+        const double t = (double) i / rate;
+        s.left[i] = s.right[i] = (float) (0.3 * std::sin (2.0 * pi * hz * t) + 0.15 * std::sin (4.0 * pi * hz * t + 0.5)
+                                          + 0.08 * std::sin (6.0 * pi * hz * t + 1.0));
+    }
+    return s;
+}
+
+/** Frequency from upward zero crossings, interpolated, between two times. */
+double frequency (const std::vector<float>& x, double rate, double from, double to)
+{
+    double first = -1.0, last = -1.0;
+    int count = 0;
+    for (auto i = (size_t) (from * rate); i + 1 < (size_t) (to * rate); ++i)
+        if (x[i] <= 0.0f && x[i + 1] > 0.0f)
+        {
+            const double at = (double) i + x[i] / (x[i] - x[i + 1]);
+            if (first < 0.0) first = at; else ++count;
+            last = at;
+        }
+    return count * rate / (last - first);
+}
+
+void testMicroPitch()
+{
+    const double rate = 48000.0;
+
+    {
+        MicroPitchControls c;
+        c.mix = 0.0;
+        const auto in = noise (rate, 1.0, 0.1f, 3, true);
+        const auto out = runMicro (c, in, rate, false);
+        checkTrue ("Micro-Pitch, Mix 0%: a stereo input passes bit for bit", out.left == in.left && out.right == in.right);
+    }
+
+    // The voices' tuning: a held note, the voices alone (Mix 100%), over 8 s and several splices
+    const double hz = 220.0;
+    for (double cents : { 5.0, 9.0, 25.0 })
+    {
+        MicroPitchControls c;
+        c.detuneCents = cents;
+        c.mix = 1.0;
+        const auto out = runMicro (c, tone (rate, 8.0, hz), rate, true);
+        char name[96];
+        std::snprintf (name, sizeof name, "Micro-Pitch %.0f cents: left voice's tuning, cents", cents);
+        checkRange (name, 1200.0 * std::log2 (frequency (out.left, rate, 0.5, 8.0) / hz), cents - 0.3, cents + 0.3);
+        std::snprintf (name, sizeof name, "Micro-Pitch %.0f cents: right voice's tuning, cents", cents);
+        checkRange (name, 1200.0 * std::log2 (frequency (out.right, rate, 0.5, 8.0) / hz), -cents - 0.3, -cents + 0.3);
+    }
+
+    // Splices: on a held note the voice's level holds through them (5 ms windows), and its steps are no
+    // larger than the dry note's
+    {
+        MicroPitchControls c;
+        c.detuneCents = 25.0;   // a splice every 0.3 s
+        c.mix = 1.0;
+        const auto in = tone (rate, 6.0, hz);
+        const auto out = runMicro (c, in, rate, true);
+        // 5 ms windows: not a whole number of the note's periods, so even the dry note's level wobbles a little
+        const auto levelRange = [&] (const std::vector<float>& x)
+        {
+            const auto window = (size_t) (0.005 * rate);
+            double lowest = 1e9, highest = -1e9;
+            for (auto at = (size_t) (0.5 * rate); at + window < x.size(); at += window)
+            {
+                double sum = 0.0;
+                for (size_t i = at; i < at + window; ++i) sum += (double) x[i] * x[i];
+                lowest = std::min (lowest, db (sum / (double) window));
+                highest = std::max (highest, db (sum / (double) window));
+            }
+            return highest - lowest;
+        };
+        checkRange ("Micro-Pitch 25 cents, held note: the voice's level range, over the dry note's, dB", levelRange (out.left) - levelRange (in.left), -0.5, 0.5);
+        double dryStep = 0.0, voiceStep = 0.0;
+        for (auto i = (size_t) (0.5 * rate); i < in.left.size(); ++i)   // after the note's start has reached the voice
+        {
+            dryStep = std::max (dryStep, (double) std::abs (in.left[i] - in.left[i - 1]));
+            voiceStep = std::max (voiceStep, (double) std::abs (out.left[i] - out.left[i - 1]));
+        }
+        checkRange ("Micro-Pitch 25 cents: the voice's largest step, against the dry note's", voiceStep / dryStep, 0.0, 1.1);
+    }
+
+    // The delays: each voice stays within its range around its delay
+    {
+        MicroPitchControls c;
+        c.detuneCents = 25.0;
+        c.leftDelayMs = 11.0;
+        c.rightDelayMs = 30.0;
+        MicroPitch m;
+        m.setControls (c);
+        m.prepare (rate);
+        auto s = noise (rate, 3.0);
+        double lo[2] = { 1e9, 1e9 }, hi[2] = { 0.0, 0.0 };
+        for (size_t at = 0; at < s.left.size(); at += 64)
+        {
+            m.process (s.left.data() + at, s.right.data() + at, true, 64);
+            if (at > (size_t) rate / 10)
+                for (size_t v = 0; v < 2; ++v)
+                {
+                    const double ms = m.getVoice (v).currentDelay() / rate * 1000.0;
+                    lo[v] = std::min (lo[v], ms);
+                    hi[v] = std::max (hi[v], ms);
+                }
+        }
+        checkRange ("Micro-Pitch, Delay L 11 ms: shortest lag, ms", lo[0], 11.0 - 7.1, 11.0);
+        checkRange ("Micro-Pitch, Delay L 11 ms: longest lag, ms", hi[0], 11.0, 11.0 + 7.1);
+        checkRange ("Micro-Pitch, Delay R 30 ms: shortest lag, ms", lo[1], 30.0 - 7.1, 30.0);
+        checkRange ("Micro-Pitch, Delay R 30 ms: longest lag, ms", hi[1], 30.0, 30.0 + 7.1);
+    }
+
+    {
+        MicroPitchControls c;
+        c.bassMonoHz = 120.0;
+        const auto in = tone (rate, 1.0, hz);
+        const auto a = runMicro (c, in, rate, true, 1), b = runMicro (c, in, rate, true, 4096), u = runMicro (c, in, rate, true);
+        checkTrue ("Micro-Pitch: block sizes 1, 4096 and uneven give the same output", a.left == b.left && a.left == u.left && a.right == b.right && a.right == u.right);
+    }
+}
+
+void testStudio()
+{
+    // Studio: the dry sound is the input 30 ms late; the double comes both before and after it
+    const double rate = 48000.0;
+    const auto in = plucks (rate, 40, 0.25);
+    DoubleControls c;
+    c.quality = Quality::studio;
+    Double d;
+    d.setControls (c);
+    d.prepare (rate);
+    const int latency = d.latencySamples();
+    checkRange ("Studio: latency, ms", latency / rate * 1000.0, 29.9, 30.1);
+
+    auto s = in;
+    int early = 0, late = 0, near = 0;
+    double last = -1.0;
+    for (size_t i = 0; i < s.left.size(); ++i)
+    {
+        d.process (s.left.data() + i, s.right.data() + i, true, 1);
+        const double lag = d.getVoice (0).currentDelay();
+        if (std::abs (lag - last) > 1.0 && last >= 0.0)
+        {
+            const double offsetMs = (lag - latency) / rate * 1000.0;
+            (offsetMs < 0.0 ? early : late) += 1;
+            near += std::abs (offsetMs) < 3.9 ? 1 : 0;
+        }
+        last = lag;
+    }
+    bool dryLate = true;
+    for (size_t i = (size_t) latency + (size_t) (0.006 * rate); i < s.left.size(); ++i)   // after its 5 ms fade-in from the start
+        dryLate = dryLate && s.left[i] == in.left[i - (size_t) latency];
+    checkTrue ("Studio, Side, Natural: the left is the input 30 ms late, bit for bit", dryLate);
+    // Starting mid-note (a sine at its peak), the dry sound fades in rather than jumping in
+    {
+        Double fresh;
+        fresh.setControls (c);
+        fresh.prepare (rate);
+        auto held = silence (rate, 0.1);
+        for (size_t i = 0; i < held.left.size(); ++i)
+            held.left[i] = held.right[i] = 0.3f * (float) std::cos (2.0 * pi * 220.0 * (double) i / rate);
+        fresh.process (held.left.data(), held.right.data(), true, (int) held.left.size());
+        double startStep = 0.0;
+        for (size_t i = 1; i < held.left.size(); ++i)
+            startStep = std::max (startStep, (double) std::abs (held.left[i] - held.left[i - 1]));
+        checkRange ("Studio, starting mid-note: the dry side's largest step (the sine's own is 0.0086)", startStep, 0.0, 0.015);
+    }
+    checkRange ("Studio: notes where the double comes early, of 40", (double) early, 10.0, 30.0);
+    checkRange ("Studio: notes where the double comes late, of 40", (double) late, 10.0, 30.0);
+    checkRange ("Studio: notes where the double is within 3.9 ms of the dry sound", (double) near, 0.0, 0.0);
+
+    DoubleControls live;
+    Double l;
+    l.setControls (live);
+    l.prepare (rate);
+    checkRange ("Live: latency, samples", (double) l.latencySamples(), 0.0, 0.0);
+}
 } // namespace
 
 int main()
@@ -837,6 +1036,8 @@ int main()
     testSilence();
     testWidth();
     testDouble();
+    testStudio();
+    testMicroPitch();
     testCost();
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "PASSED" : "FAILED", failures, failures == 1 ? "" : "s");

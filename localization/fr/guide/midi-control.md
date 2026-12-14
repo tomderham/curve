@@ -97,6 +97,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Clipper | Plafond (Ceiling) |
 | Tuner | Coupure du son, référence et Tone |
 | Stereo Utility | Mode et largeur |
+| Widener | Modèle, ses boutons et ses potentiomètres |
 | Headphone Crossfeed | Quantité |
 | Audio Recorder | Démarrage et arrêt de l’enregistrement, et Auto (démarrage au son) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse et Half Speed |

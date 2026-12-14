@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Gain、Compressor、Clipper、Pan、Stereo Utility、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Gain、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。
@@ -81,6 +81,13 @@ Gain、Compressor、Clipper、Pan、Stereo Utility、Delay、Headphone Crossfeed
 
 - **Pan：** 将单声道输入放置在立体声输出中，中央声像定律可选 0、-3、-4.5 或 -6 dB。通过 Configure Audio I/O 设置为立体声输入时，它用作平衡控制。
 - **Stereo Utility：** 交换左右声道、单声道混合、仅左声道或仅右声道，以及 0 到 200% 的立体声宽度。立体声。
+- **Widener：** 把单声道声音变成立体声，或把立体声变得更宽，并保证立体声被合成单声道时依然好听，例如在手机上、在俱乐部的单声道扩声上，或使用[菜单栏面板](menu-bar-panel.md)中的 **Mono** 时。用顶部的按钮选择模型；切换时会从一个交叉淡化到另一个。
+  - **Double** 为这一声部再加一条录音，就像你又弹了或唱了一遍：它的时值会漂移，并随每个音变化，音准和电平也会略有偏差，就像真正的双轨录音，而不是一份会产生梳状滤波和拍音错位的延迟副本。**Guitar** 跟随每次拨弦，**Vocal** 跟随每个音节，偏差更大，并压低叠录中的齿音（S 音）。**Side** 把干声放在左边、叠录放在右边，就像左右声像分开的两条录音；**Center** 让干声居中，两侧各有一条叠录。**Tightness** 从松散的录音到紧凑、排练过的录音，**Level** 设置叠录相对于干声的电平：人声叠录通常低 6 到 10 dB。**Mono Fold** 决定单声道合成得到什么：0% 时两条录音像真实录音一样相加，100% 时叠录只存在于左右两侧的差中，所以在单声道下你听到的正是干声。**Bass Mono** 让低于它的一切保持居中；调到最低即关闭。
+  - 默认的 **Live** 没有延迟，所以叠录总是比你稍晚一点。**Studio** 把干声推迟 30 ms（48 kHz 下 1,440 个采样），Curve 会对此进行补偿，这样叠录可以像真正的第二条录音一样，既能早于干声也能晚于干声：适用于伴奏音轨和录音，而不是现场演奏。切换到 Studio 或从 Studio 切走，或将其旁通时，在延迟变化期间会短暂静音。
+  - **Micro-Pitch** 是经典的录音室加倍器：声音的两份副本，左边高几音分，右边低几音分，各自稍有延迟。**Detune** 设置偏移多少，最多 50 音分，**Delay L** 和 **Delay R** 设置每份副本延迟多少，从 6 到 50 ms，**Mix** 设置干声与副本的比例，**Bass Mono** 让低于它的一切保持居中。
+  - **Spread** 把单声道声音，例如合成器、键盘或吉他，变成立体声，且没有可听出的延迟：它在左右两侧的差中加入一份去相关的副本，这份副本在单声道下会抵消，所以单声道合成始终正是干声。**Amount** 设置宽度，低于 **Bass Mono** 的部分不会被展宽。每个音的起音会保持稍窄，让它清晰并居中。
+  - **Width** 把立体声输入收窄到单声道（0%）、保持不变（100%），或展宽到两倍（200%）。只有左右两侧的差会改变，所以单声道合成保持不变。**Guard** 默认开启，在超过 100% 时，凡是左右两侧开始彼此反相的地方就收住宽度，低频、中频和高频分别处理，让声音不会变得空洞。**Bass Mono** 让低于它的一切变为单声道；调到最低即关闭。Width 需要立体声输入，可用 Configure Audio I/O 设置。
+  - 对于立体声输入，Double 和 Micro-Pitch 加倍的是两侧共有的部分，即它的中间。Micro-Pitch 和 Double 的 Center 还会保留输入本身的立体声；Double 的 Side 把这个中间放在左边，作为一条单声道录音。输出为立体声，输入可以是单声道或立体声。除 Double 的 Studio 外没有延迟。窗口中的脚踏开关与节点自身的旁通按钮作用相同。
 - **Mid/Side Encoder：** 将左右声道转换为第一个引脚上的 Mid 和第二个引脚上的 Side。立体声。
 - **Mid/Side Decoder：** 将 Mid 和 Side 转换回左右声道。将编码器和解码器放在对两个引脚分别处理的环节前后。往返转换逐位精确。立体声。
 

@@ -97,6 +97,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Clipper | Ceiling |
 | Tuner | mute, रेफ़रेंस और Tone |
 | Stereo Utility | Mode और width |
+| Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse और Half Speed |

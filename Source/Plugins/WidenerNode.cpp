@@ -14,9 +14,10 @@
 
 #include "WidenerNode.h"
 
-const juce::StringArray WidenerNode::modelNames { "Double", "Spread", "Width" };
+const juce::StringArray WidenerNode::modelNames { "Double", "Micro-Pitch", "Spread", "Width" };
 const juce::StringArray WidenerNode::sourceNames { "Guitar", "Vocal" };
 const juce::StringArray WidenerNode::layoutNames { "Side", "Center" };
+const juce::StringArray WidenerNode::qualityNames { "Live", "Studio" };
 
 //==============================================================================
 WidenerNode::WidenerNode()
@@ -26,10 +27,12 @@ WidenerNode::WidenerNode()
     const WidenerDsp::DoubleControls doubleDefaults;
     const WidenerDsp::SpreadControls spreadDefaults;
     const WidenerDsp::WidthControls widthDefaults;
+    const WidenerDsp::MicroPitchControls microDefaults;
 
     modelParam = add (InternalParameter::makeChoice ("model", "Model", modelNames, doubleModel));
     sourceParam = add (InternalParameter::makeChoice ("source", "Source", sourceNames, (int) doubleDefaults.source));
     layoutParam = add (InternalParameter::makeChoice ("layout", "Layout", layoutNames, (int) doubleDefaults.layout));
+    qualityParam = add (InternalParameter::makeChoice ("quality", "Quality", qualityNames, (int) doubleDefaults.quality));
     tightnessParam = addPercent ("tightness", "Tightness", 100.0f, (float) doubleDefaults.tightness * 100.0f);
 
     {
@@ -42,6 +45,17 @@ WidenerNode::WidenerNode()
 
     monoFoldParam = addPercent ("monoFold", "Mono Fold", 100.0f, (float) doubleDefaults.monoFold * 100.0f);
     doubleBassMonoParam = addBassMono ("doubleBassMono", bassMonoOffHz);
+    {
+        InternalParameter::Options options;
+        options.label = "cents";
+        options.valueToText = [] (float v) { return juce::String (v, 1) + " cents"; };
+        detuneParam = add (std::make_unique<InternalParameter> ("detune", "Detune", juce::NormalisableRange<float> (0.0f, (float) WidenerDsp::maxDetuneCents, 0.1f),
+                                                                (float) microDefaults.detuneCents, options));
+    }
+    leftDelayParam = addDelay ("delayLeft", "Delay L", (float) microDefaults.leftDelayMs);
+    rightDelayParam = addDelay ("delayRight", "Delay R", (float) microDefaults.rightDelayMs);
+    microMixParam = addPercent ("microMix", "Mix", 100.0f, (float) microDefaults.mix * 100.0f);
+    microBassMonoParam = addBassMono ("microBassMono", bassMonoOffHz);
     amountParam = addPercent ("amount", "Amount", 100.0f, (float) spreadDefaults.amount * 100.0f);
     spreadBassMonoParam = addBassMono ("spreadBassMono", (float) spreadDefaults.bassMonoHz);
     widthParam = addPercent ("width", "Width", 200.0f, (float) widthDefaults.width * 100.0f);
@@ -82,6 +96,15 @@ InternalParameter* WidenerNode::addBassMono (const juce::String& id, float defau
     return add (std::make_unique<InternalParameter> (id, "Bass Mono", range, defaultHz, options));
 }
 
+InternalParameter* WidenerNode::addDelay (const juce::String& id, const juce::String& name, float defaultMs)
+{
+    InternalParameter::Options options;
+    options.label = "ms";
+    options.valueToText = [] (float v) { return juce::String (v, 1) + " ms"; };
+    return add (std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> ((float) WidenerDsp::minMicroDelayMs, (float) WidenerDsp::maxMicroDelayMs, 0.1f),
+                                                     defaultMs, options));
+}
+
 double WidenerNode::bassMonoHz (const InternalParameter& p) noexcept
 {
     const float hz = p.get();
@@ -93,11 +116,21 @@ void WidenerNode::updateControls()
     WidenerDsp::DoubleControls d;
     d.source = (WidenerDsp::Source) juce::jlimit (0, 1, sourceParam->getIndex());
     d.layout = (WidenerDsp::Layout) juce::jlimit (0, 1, layoutParam->getIndex());
+    // Studio only once its latency is the one running (see processBlock)
+    d.quality = runningLatency > 0 ? WidenerDsp::Quality::studio : WidenerDsp::Quality::live;
     d.tightness = tightnessParam->get() / 100.0;
     d.levelDb = levelParam->get();
     d.monoFold = monoFoldParam->get() / 100.0;
     d.bassMonoHz = bassMonoHz (*doubleBassMonoParam);
     doubler.setControls (d);
+
+    WidenerDsp::MicroPitchControls m;
+    m.detuneCents = detuneParam->get();
+    m.leftDelayMs = leftDelayParam->get();
+    m.rightDelayMs = rightDelayParam->get();
+    m.mix = microMixParam->get() / 100.0;
+    m.bassMonoHz = bassMonoHz (*microBassMonoParam);
+    microPitch.setControls (m);
 
     WidenerDsp::SpreadControls s;
     s.amount = amountParam->get() / 100.0;
@@ -112,18 +145,32 @@ void WidenerNode::updateControls()
     width.setControls (w);
 }
 
+int WidenerNode::latencyFor (int model, bool bypassed) const noexcept
+{
+    if (bypassed || model != doubleModel || qualityParam->getIndex() != (int) WidenerDsp::Quality::studio)
+        return 0;
+    return (int) std::lround (WidenerDsp::studioLatencySeconds * currentSampleRate);
+}
+
 void WidenerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    updateControls();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
-    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
-    activeModel = juce::jlimit (0, 2, modelParam->getIndex());
+    activeModel = juce::jlimit (0, models - 1, modelParam->getIndex());
+    runningBypassed = bypassParam->isOn();
+    runningLatency = latencyFor (activeModel, runningBypassed);
+    wantedLatency.store (runningLatency);
+    setLatencySamples (runningLatency);
+    bypassMix = runningBypassed ? 1.0f : 0.0f;
     fadingModel = -1;
     modelFade = 1.0f;
+    dipping = false;
+    dipGain = 1.0f;
+    updateControls();
     dryBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
     modelBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
     // Allocates their delay lines and designs the decorrelators, off the audio thread
     doubler.prepare (currentSampleRate);
+    microPitch.prepare (currentSampleRate);
     spread.prepare (currentSampleRate);
     width.prepare (currentSampleRate);
 }
@@ -135,9 +182,25 @@ void WidenerNode::releaseResources()
 void WidenerNode::reset()
 {
     updateControls();
-    doubler.reset();
-    spread.reset();
-    width.reset();
+    for (int m = 0; m < models; ++m)
+        resetModel (m);
+}
+
+void WidenerNode::resetModel (int model) noexcept
+{
+    switch (model)
+    {
+        case doubleModel:     doubler.reset(); break;
+        case microPitchModel: microPitch.reset(); break;
+        case spreadModel:     spread.reset(); break;
+        default:              width.reset(); break;
+    }
+}
+
+void WidenerNode::handleAsyncUpdate()
+{
+    if (const int latency = wantedLatency.load(); latency != getLatencySamples())
+        setLatencySamples (latency);
 }
 
 void WidenerNode::processModel (int model, float* left, float* right, bool monoInput, int length) noexcept
@@ -146,6 +209,10 @@ void WidenerNode::processModel (int model, float* left, float* right, bool monoI
     {
         case doubleModel:
             doubler.process (left, right, monoInput, length);
+            break;
+
+        case microPitchModel:
+            microPitch.process (left, right, monoInput, length);
             break;
 
         case spreadModel:
@@ -210,70 +277,105 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     if (dryBuffer.getNumSamples() <= 0)
         return;
 
-    updateControls();
     const bool monoInput = getTotalNumInputChannels() == 1;
-
-    // A new model starts from clean state and fades in over the old one
-    const int model = juce::jlimit (0, 2, modelParam->getIndex());
-    if (model != activeModel)
-    {
-        fadingModel = activeModel;
-        activeModel = model;
-        modelFade = 0.0f;
-        switch (model)
-        {
-            case doubleModel: doubler.reset(); break;
-            case spreadModel: spread.reset(); break;
-            default:          width.reset(); break;
-        }
-    }
-
-    // Bypassed and faded out: the input passes through (to both sides, from a mono input), and
-    // nothing runs
+    const int model = juce::jlimit (0, models - 1, modelParam->getIndex());
     const bool bypassed = bypassParam->isOn();
-    if (bypassed && bypassMix >= 1.0f)
+
+    // A switch that changes the latency (to or from Studio, or bypassing it) dips to silence, and the new
+    // setting starts afresh with its latency reported. Until then, the running one carries on.
+    if (! dipping && latencyFor (model, bypassed) != runningLatency)
+        dipping = true;
+
+    updateControls();
+
+    // Otherwise a new model starts from clean state and fades in over the old one, and the bypass fades
+    if (! dipping)
     {
-        if (monoInput)
-            buffer.copyFrom (1, 0, buffer, 0, 0, numSamples);
-        fadingModel = -1;
-        return;
+        if (model != activeModel)
+        {
+            fadingModel = activeModel;
+            activeModel = model;
+            modelFade = 0.0f;
+            resetModel (model);
+        }
+        runningBypassed = bypassed;
     }
 
-    // Switched back on: from clean state, rather than what was left when it was switched off
-    if (! bypassed && bypassMix >= 1.0f)
-        reset();
+    const float bypassStep = (float) (1.0 / (0.015 * currentSampleRate));
+    const float dipStep = (float) (1.0 / (0.005 * currentSampleRate));
+    const float bypassTarget = runningBypassed ? 1.0f : 0.0f;
 
     // In pieces no longer than the copies prepared, so nothing is allocated here
     const int chunk = dryBuffer.getNumSamples();
-    if (! bypassed && bypassMix <= 0.0f)
-    {
-        for (int start = 0; start < numSamples; start += chunk)
-            processEffect (buffer, start, juce::jmin (chunk, numSamples - start), monoInput);
-        return;
-    }
-
-    // Fading the bypass
-    const float step = (float) (1.0 / (0.015 * currentSampleRate));
-    const float target = bypassed ? 1.0f : 0.0f;
     for (int start = 0; start < numSamples; start += chunk)
     {
         const int length = juce::jmin (chunk, numSamples - start);
-        dryBuffer.copyFrom (0, 0, buffer, 0, start, length);
-        dryBuffer.copyFrom (1, 0, buffer, monoInput ? 0 : 1, start, length);
 
-        processEffect (buffer, start, length, monoInput);
-
-        float mix = bypassMix;
-        for (int n = 0; n < length; ++n)
+        if (bypassMix >= 1.0f && runningBypassed)
         {
-            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
-            for (int ch = 0; ch < 2; ++ch)
+            // Bypassed and faded out: the input passes through (to both sides, from a mono input)
+            if (monoInput)
+                buffer.copyFrom (1, start, buffer, 0, start, length);
+            fadingModel = -1;
+        }
+        else
+        {
+            // Switched back on: from clean state, rather than what was left when it was switched off
+            if (bypassMix >= 1.0f)
+                resetModel (activeModel);
+
+            const bool fading = bypassMix > 0.0f || runningBypassed;
+            if (fading)
             {
-                auto* out = buffer.getWritePointer (ch, start);
-                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+                dryBuffer.copyFrom (0, 0, buffer, 0, start, length);
+                dryBuffer.copyFrom (1, 0, buffer, monoInput ? 0 : 1, start, length);
+            }
+
+            processEffect (buffer, start, length, monoInput);
+
+            if (fading)
+            {
+                float mix = bypassMix;
+                for (int n = 0; n < length; ++n)
+                {
+                    mix = bypassTarget > mix ? juce::jmin (bypassTarget, mix + bypassStep) : juce::jmax (bypassTarget, mix - bypassStep);
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        auto* out = buffer.getWritePointer (ch, start);
+                        out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+                    }
+                }
+                bypassMix = mix;
             }
         }
-        bypassMix = mix;
+
+        // The dip, down while switching and back up after
+        if (dipping || dipGain < 1.0f)
+        {
+            float gain = dipGain;
+            for (int n = 0; n < length; ++n)
+            {
+                gain = dipping ? juce::jmax (0.0f, gain - dipStep) : juce::jmin (1.0f, gain + dipStep);
+                for (int ch = 0; ch < 2; ++ch)
+                    buffer.getWritePointer (ch, start)[n] *= gain;
+            }
+            dipGain = gain;
+
+            if (dipping && dipGain <= 0.0f)
+            {
+                // Silent: switch to the new setting, from clean state, with its latency
+                activeModel = model;
+                fadingModel = -1;
+                runningBypassed = bypassed;
+                bypassMix = bypassed ? 1.0f : 0.0f;
+                runningLatency = latencyFor (model, bypassed);
+                updateControls();
+                resetModel (activeModel);
+                dipping = false;
+                wantedLatency.store (runningLatency);
+                triggerAsyncUpdate();
+            }
+        }
     }
 }
 
@@ -307,8 +409,8 @@ void WidenerNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("model", modelNames[modelParam->getIndex()]);
     xml.setAttribute ("source", sourceNames[sourceParam->getIndex()]);
     xml.setAttribute ("layout", layoutNames[layoutParam->getIndex()]);
-    for (auto* p : { tightnessParam, levelParam, monoFoldParam, doubleBassMonoParam, amountParam, spreadBassMonoParam,
-                     widthParam, widthBassMonoParam })
+    xml.setAttribute ("quality", qualityNames[qualityParam->getIndex()]);
+    for (auto* p : continuousParameters())
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { guardParam, bypassParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
@@ -330,10 +432,16 @@ void WidenerNode::setStateInformation (const void* data, int sizeInBytes)
     choice (modelParam, modelNames, "model");
     choice (sourceParam, sourceNames, "source");
     choice (layoutParam, layoutNames, "layout");
+    choice (qualityParam, qualityNames, "quality");
 
-    for (auto* p : { tightnessParam, levelParam, monoFoldParam, doubleBassMonoParam, amountParam, spreadBassMonoParam,
-                     widthParam, widthBassMonoParam })
+    for (auto* p : continuousParameters())
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) defaultOf (p)));
     for (auto* p : { guardParam, bypassParam })
         p->set (xml->getBoolAttribute (p->getParameterID(), defaultOf (p) >= 0.5f) ? 1.0f : 0.0f);
+}
+
+std::vector<InternalParameter*> WidenerNode::continuousParameters() const
+{
+    return { tightnessParam, levelParam, monoFoldParam, doubleBassMonoParam, detuneParam, leftDelayParam, rightDelayParam,
+             microMixParam, microBassMonoParam, amountParam, spreadBassMonoParam, widthParam, widthBassMonoParam };
 }

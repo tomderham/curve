@@ -97,6 +97,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Clipper | Ceiling |
 | Tuner | 뮤트, 기준음, Tone |
 | Stereo Utility | 모드 및 폭 |
+| Widener | Model, 버튼, 노브 |
 | Headphone Crossfeed | 양 |
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse, Half Speed |

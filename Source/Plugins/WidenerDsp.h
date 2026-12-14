@@ -30,8 +30,9 @@
 
 #pragma once
 
-// The Widener's processing, with no JUCE, so the tests build it on its own. Three models so far: Spread (below),
-// Width (stereo width with a correlation guard) and Double (another take of the part, see Double).
+// The Widener's processing, with no JUCE, so the tests build it on its own. Four models: Spread (below), Width
+// (stereo width with a correlation guard), Double (another take of the part, see Double) and Micro-Pitch (the
+// classic studio doubler, see MicroPitch).
 //
 // Why it's built in mid and side: with L = M + S and R = M - S, the mono sum L + R is 2M whatever S is,
 // so anything the Widener adds to the side is gone in mono, and the mono sum is the dry sound. No fixed
@@ -853,13 +854,40 @@ private:
 };
 
 //==============================================================================
+/** After a reset, a delay line holds silence: a read at a lag would bring the input in abruptly once the lag
+    has passed, mid-note, a click. This counts the samples since the reset and gives the gain for a read at a
+    lag: 0 until the input reaches it, then up to 1 over 5 ms. */
+class WarmUp
+{
+public:
+    void prepare (double sampleRate) noexcept    { fade = std::max (1.0, 0.005 * sampleRate); }
+    void reset() noexcept                        { samples = 0.0; }
+    void tick() noexcept                         { samples = std::min (samples + 1.0, 1e9); }
+    bool done (double longestLag) const noexcept { return samples > longestLag + fade; }
+
+    float gain (double lag) const noexcept
+    {
+        return (float) std::clamp ((samples - lag - 1.0) / fade, 0.0, 1.0);
+    }
+
+private:
+    double samples = 1e9, fade = 240.0;
+};
+
+//==============================================================================
 enum class Source { guitar = 0, vocal = 1 };
 enum class Layout { side = 0, center = 1 };
+enum class Quality { live = 0, studio = 1 };
+
+/** Studio's latency: the dry sound is held back this long, so that the double can come before it as well
+    as after. */
+constexpr double studioLatencySeconds = 0.030;
 
 struct DoubleControls
 {
     Source source = Source::guitar;
     Layout layout = Layout::side;
+    Quality quality = Quality::live;
     double tightness = 0.5;       // 0 loose .. 1 tight: how far the double's timing, pitch, level and tone stray
     double levelDb = 0.0;         // the double(s) against the dry sound
     double monoFold = 0.0;        // 0 Natural (each take on its own side) .. 1 Complementary (mono is the dry sound)
@@ -879,13 +907,14 @@ struct Feel
     double attackDuckDb;                                    // how far the double's attacks are turned down
     double sibilanceDuckDb;                                 // how far the double's sibilants are turned down
     double crossfadeMs;                                     // the splice from one note's lag to the next's
-    double sideBalanceDb;                                   // Side layout: the double's lift, so that it sounds as loud as the dry sound
+    double sideBalanceDb;                                   // Side layout, Live: the double's lift, so that it sounds as loud as the dry sound
+    double studioSpreadMsLoose, studioSpreadMsTight;        // Studio: how far before or after the dry sound the double may come
 };
 
 inline const Feel& feelOf (Source s) noexcept
 {
-    static const Feel guitar { 9.0, 32.0, 16.0,   5.0, 1.5,   1.5, 0.5,   1.0, 0.3,   2.0, 0.002, 0.050, 0.070,   3.0,  0.0,   6.0,  2.0 };
-    static const Feel vocal  { 12.0, 40.0, 22.0,  8.0, 2.5,   2.0, 0.7,   1.0, 0.3,   1.6, 0.005, 0.080, 0.120,   0.0, 10.0,  10.0,  1.5 };
+    static const Feel guitar { 9.0, 32.0, 16.0,   5.0, 1.5,   1.5, 0.5,   1.0, 0.3,   2.0, 0.002, 0.050, 0.070,   3.0,  0.0,   6.0,  2.0,  18.0,  9.0 };
+    static const Feel vocal  { 12.0, 40.0, 22.0,  8.0, 2.5,   2.0, 0.7,   1.0, 0.3,   1.6, 0.005, 0.080, 0.120,   0.0, 10.0,  10.0,  1.5,  18.0, 10.0 };
     return s == Source::vocal ? vocal : guitar;
 }
 
@@ -1002,13 +1031,14 @@ public:
     void prepare (double sampleRate, uint32_t seed)
     {
         rate = sampleRate;
-        audio.allocate ((int) (0.06 * sampleRate));
-        gains.allocate ((int) (0.06 * sampleRate));
+        audio.allocate ((int) (0.08 * sampleRate));
+        gains.allocate ((int) (0.08 * sampleRate));
         random = Random (seed);
         levelGlide = (float) (1.0 - std::exp (-1.0 / (0.010 * sampleRate)));
         toneGlide = (float) (1.0 - std::exp (-1.0 / (0.050 * sampleRate)));
         turnGlide = 1.0 / (0.3 * sampleRate);
         gainLookahead = 0.0015 * sampleRate;
+        warmUp.prepare (sampleRate);
         const double w = std::exp (-2.0 * pi * 1500.0 / sampleRate);
         tiltPole = (float) w;
         reset();
@@ -1018,6 +1048,7 @@ public:
     {
         audio.clear();
         gains.clear();
+        warmUp.reset();
         heads[0] = heads[1] = Head { 0.5 * (minDelay + maxDelay), 0.0, 1.0, 1.0 };
         active = 0;
         fade = 1.0f;
@@ -1026,7 +1057,8 @@ public:
         lowState = 0.0f;
     }
 
-    void setFeel (const Feel& f, double tightness) noexcept
+    /** 'studioLag' is the dry sound's own lag in Studio (in samples), or 0 in Live. */
+    void setFeel (const Feel& f, double tightness, double studioLag = 0.0) noexcept
     {
         feel = f;
         const double t = std::clamp (tightness, 0.0, 1.0);
@@ -1035,6 +1067,15 @@ public:
         fadeSamples = std::max (1, (int) (feel.crossfadeMs * 1e-3 * rate));
         fadeStep = 1.0f / (float) fadeSamples;
         maxDelay = mix (feel.maxDelayMsLoose, feel.maxDelayMsTight) * 1e-3 * rate;
+        dryLag = studioLag;
+        if (studioLag > 0.0)
+        {
+            // Studio: the double comes up to the spread before or after the dry sound, but never within
+            // avoidSeconds of it, where the two would flange
+            const double spreadSamples = mix (feel.studioSpreadMsLoose, feel.studioSpreadMsTight) * 1e-3 * rate;
+            minDelay = studioLag - spreadSamples;
+            maxDelay = studioLag + spreadSamples;
+        }
         pitchCents = mix (feel.pitchCentsLoose, feel.pitchCentsTight);
         levelDb = mix (feel.levelDbLoose, feel.levelDbTight);
         toneDb = mix (feel.toneDbLoose, feel.toneDbTight);
@@ -1046,7 +1087,15 @@ public:
         const int next = 1 - active;
         // Lags are spread evenly over the range, so a tight take stays close and a loose one roams.
         auto& head = heads[(size_t) next];
-        head.delay = splice (minDelay + (maxDelay - minDelay) * random.uniform(), heads[(size_t) active].delay);
+        double target = minDelay + (maxDelay - minDelay) * random.uniform();
+        if (dryLag > 0.0)
+        {
+            // Studio: early or late at random, by avoidSeconds to the spread
+            const double avoid = avoidSeconds * rate, reach = 0.5 * (maxDelay - minDelay);
+            const double offset = avoid + (reach - avoid) * random.uniform();
+            target = dryLag + ((random.next() & 0x10000u) != 0 ? offset : -offset);
+        }
+        head.delay = splice (target, heads[(size_t) active].delay);
         head.rate = clampRate (centsToRate (pitchCents * gaussian (random)));
         head.direction = head.turn = 1.0;
         active = next;
@@ -1060,6 +1109,7 @@ public:
     {
         audio.push (dry);
         gains.push (gain);
+        warmUp.tick();
 
         float y = 0.0f;
         if (fade < 1.0f)
@@ -1074,6 +1124,9 @@ public:
             y = readHead (heads[(size_t) active]);
         }
         advance (heads[(size_t) active]);
+
+        if (! warmUp.done (maxDelay * 1.5))
+            y *= warmUp.gain (std::max (heads[0].delay, heads[1].delay));
 
         level += levelGlide * (targetLevel - level);
         tilt += toneGlide * (targetTilt - tilt);
@@ -1092,9 +1145,12 @@ private:
     struct Head { double delay, rate, direction, turn; };
 
     DelayLine audio, gains;
+    WarmUp warmUp;
     Feel feel = feelOf (Source::guitar);
     Random random;
     double rate = 48000.0, minDelay = 400.0, maxDelay = 800.0, pitchCents = 3.0, levelDb = 1.0, toneDb = 0.5;
+    double dryLag = 0.0;   // Studio: the dry sound's lag; 0 in Live
+    static constexpr double avoidSeconds = 0.004;
     std::array<Head, 2> heads {};
     int active = 0;
     float fade = 1.0f, fadeStep = 0.01f;
@@ -1129,6 +1185,8 @@ private:
         {
             if (std::abs ((double) d - current) < apart)
                 continue;
+            if (dryLag > 0.0 && std::abs ((double) d - dryLag) < avoidSeconds * rate)
+                continue;   // Studio: too close to the dry sound
             double cross = 0.0, energy = 0.0;
             for (int k = 0; k < length; ++k)
             {
@@ -1189,11 +1247,12 @@ class Double
 public:
     void setControls (const DoubleControls& c) noexcept
     {
-        const bool sourceChanged = c.source != controls.source, tightnessChanged = std::abs (c.tightness - controls.tightness) > 0.0;
+        const bool sourceChanged = c.source != controls.source, tightnessChanged = std::abs (c.tightness - controls.tightness) > 0.0,
+                   qualityChanged = c.quality != controls.quality;
         controls = c;
         if (sampleRate > 0.0)
         {
-            if (sourceChanged || tightnessChanged)
+            if (sourceChanged || tightnessChanged || qualityChanged)
                 applyFeel (sourceChanged);
             updateFilters();
         }
@@ -1218,6 +1277,8 @@ public:
         for (auto& f : splitLow) for (auto& b : f) b = Biquad::lowPass (highsCrossoverHz, std::sqrt (0.5), sampleRate);
         for (auto& f : splitHigh) for (auto& b : f) b = Biquad::highPass (highsCrossoverHz, std::sqrt (0.5), sampleRate);
         guard.prepare (sampleRate);
+        for (auto& d : dryLines) d.allocate ((int) (studioLatencySeconds * sampleRate) + 4);
+        dryWarmUp.prepare (sampleRate);
         sibilanceHigh = Biquad::highPass (5000.0, std::sqrt (0.5), sampleRate);
         const auto coefficient = [this] (double seconds) { return (float) std::exp (-1.0 / (seconds * sampleRate)); };
         sibilanceCoefficient = coefficient (0.005);
@@ -1232,6 +1293,8 @@ public:
     void reset() noexcept
     {
         for (auto& v : voices) v.reset();
+        for (auto& d : dryLines) d.clear();
+        dryWarmUp.reset();
         for (auto* d : { &complementary[0], &complementary[1], &highs[0], &highs[1] }) d->clear();
         for (auto* f : { &splitLow[0], &splitLow[1], &splitHigh[0], &splitHigh[1] }) for (auto& b : *f) b.clear();
         onsets.clear();
@@ -1252,23 +1315,39 @@ public:
         const bool center = controls.layout == Layout::center;
         const bool bass = controls.bassMonoHz > 0.0;
         const auto attackAmount = (float) (feel.attackDuckDb * controls.attackDuckScale / 6.0);
-        const auto sideBalance = (float) std::pow (10.0, feel.sideBalanceDb / 20.0);
+        const bool studio = controls.quality == Quality::studio;
+        const auto sideBalance = studio ? 1.0f : (float) std::pow (10.0, feel.sideBalanceDb / 20.0);
+        const auto lag = (double) latencySamples();
         const auto sibilanceFloor = (float) std::pow (10.0, -feel.sibilanceDuckDb / 20.0);
 
         for (int n = 0; n < numSamples; ++n)
         {
-            const float l = left[n], r = monoInput ? l : right[n];
+            const float inLeft = left[n], inRight = monoInput ? inLeft : right[n];
+            const float input = monoInput ? inLeft : 0.5f * (inLeft + inRight);
+
+            // Studio holds the dry sound back; the doubles, the detector and the ducks work on the input as it
+            // comes, so they see each note 30 ms before the dry sound plays it
+            float l = inLeft, r = inRight;
+            if (studio)
+            {
+                dryLines[0].push (inLeft);
+                dryLines[1].push (inRight);
+                dryWarmUp.tick();
+                const float warm = dryWarmUp.done (lag) ? 1.0f : dryWarmUp.gain (lag);
+                l = warm * dryLines[0].readNearest (lag);
+                r = monoInput ? l : warm * dryLines[1].readNearest (lag);
+            }
             const float dry = monoInput ? l : 0.5f * (l + r);
 
             // The gain for the double's copy of this sample: down on attacks (guitar) or sibilants (vocal).
             float gain = 1.0f;
             if (attackAmount > 0.0f)
-                gain = guard.process (dry, attackAmount);
+                gain = guard.process (input, attackAmount);
             if (feel.sibilanceDuckDb > 0.0)
             {
-                const auto h = (float) sibilanceHigh.process (dry);
+                const auto h = (float) sibilanceHigh.process (input);
                 highPower = h * h + sibilanceCoefficient * (highPower - h * h);
-                fullPower = dry * dry + sibilanceCoefficient * (fullPower - dry * dry);
+                fullPower = input * input + sibilanceCoefficient * (fullPower - input * input);
                 // Sibilants carry most of their power above 5 kHz; voiced sounds very little.
                 const float share = fullPower > 1e-10f ? highPower / fullPower : 0.0f;
                 const float wanted = share > 0.25f ? std::max (sibilanceFloor, 0.25f / share) : 1.0f;
@@ -1276,11 +1355,11 @@ public:
                 gain *= duck;
             }
 
-            if (onsets.process (dry))
+            if (onsets.process (input))
                 for (auto& v : voices) v.onset();
 
-            const float b1 = voices[0].process (dry, gain);
-            const float b2 = center ? voices[1].process (dry, gain) : 0.0f;
+            const float b1 = voices[0].process (input, gain);
+            const float b2 = center ? voices[1].process (input, gain) : 0.0f;
 
             level += glide * (levelTarget - level);
             fold += glide * (foldTarget - fold);
@@ -1357,6 +1436,12 @@ public:
 
     const DoubleVoice& getVoice (size_t v) const noexcept    { return voices[v]; }
 
+    /** Studio's latency, or 0 in Live. */
+    int latencySamples() const noexcept
+    {
+        return controls.quality == Quality::studio ? (int) std::lround (studioLatencySeconds * sampleRate) : 0;
+    }
+
     static constexpr double highsCrossoverHz = 1500.0;
     static constexpr float highsDirect = 0.8f, highsDecorrelated = 0.6f;   // power 1 between them
 
@@ -1378,6 +1463,8 @@ private:
     double sampleRate = 0.0;
     uint32_t seed = 1;
     std::array<DoubleVoice, 2> voices;
+    std::array<DelayLine, 2> dryLines;   // Studio: the dry sound, held back
+    WarmUp dryWarmUp;
     OnsetDetector onsets;
     TransientGuard guard;
     Biquad sibilanceHigh;
@@ -1392,11 +1479,228 @@ private:
         feel = feelOf (controls.source);
         if (newSource)
             onsets.prepare (feel, sampleRate);
-        for (auto& v : voices) v.setFeel (feel, controls.tightness);
+        for (auto& v : voices) v.setFeel (feel, controls.tightness, (double) latencySamples());
     }
 
     void updateFilters() noexcept
     {
+        const double hz = std::clamp (controls.bassMonoHz, minBassMonoHz, maxBassMonoHz);
+        bassMono[0].setCoefficientsFrom (Biquad::highPass (hz, 0.54119610, sampleRate));
+        bassMono[1].setCoefficientsFrom (Biquad::highPass (hz, 1.30656296, sampleRate));
+    }
+};
+//==============================================================================
+struct MicroPitchControls
+{
+    double detuneCents = 9.0;     // the left voice up and the right voice down by this much
+    double leftDelayMs = 11.0;    // each voice's delay behind the dry sound
+    double rightDelayMs = 17.0;
+    double mix = 0.5;             // 0 dry .. 1 voices only, equal-power
+    double bassMonoHz = 0.0;      // 0 is off
+};
+
+constexpr double minMicroDelayMs = 6.0, maxMicroDelayMs = 50.0, maxDetuneCents = 50.0;
+
+/** One Micro-Pitch voice: the dry sound a few cents up or down, behind it by about its delay.
+
+    A pitch shifter that reads a delay line faster or slower than it's written: the lag shrinks (up) or grows
+    (down) steadily, within 4 ms either side of the delay, and when it reaches the end of that range a second
+    read head starts back at the other end and the two crossfade over 15 ms. The classic shifters start it
+    exactly a range away, so the two heads read sounds that don't match and the crossfade swirls, every
+    second or so. Here it starts, within 3 ms of there, where the two heads have just read the most alike
+    sound (the highest correlation over the last 10 ms): on a pitched sound a whole number of periods away,
+    and the splice is seamless. */
+class MicroPitchVoice
+{
+public:
+    static constexpr double rangeSeconds = 0.004, fadeSeconds = 0.015, searchSeconds = 0.003, windowSeconds = 0.010;
+
+    void prepare (double sampleRate)
+    {
+        rate = sampleRate;
+        audio.allocate ((int) ((maxMicroDelayMs * 1e-3 + rangeSeconds + searchSeconds + windowSeconds) * sampleRate) + 8);
+        fadeStep = 1.0f / (float) (fadeSeconds * sampleRate);
+        warmUp.prepare (sampleRate);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        audio.clear();
+        warmUp.reset();
+        heads[0] = heads[1] = centre;
+        active = 0;
+        fade = 1.0f;
+    }
+
+    void set (double cents, double delayMs) noexcept
+    {
+        shrink = std::pow (2.0, std::clamp (cents, -maxDetuneCents, maxDetuneCents) / 1200.0) - 1.0;
+        centre = std::clamp (delayMs, minMicroDelayMs, maxMicroDelayMs) * 1e-3 * rate;
+    }
+
+    float process (float x) noexcept
+    {
+        audio.push (x);
+        warmUp.tick();
+
+        const double range = rangeSeconds * rate;
+        auto& head = heads[(size_t) active];
+        // At the end of the range for the way it's moving, or well outside it (the delay was turned)
+        const bool atEnd = (shrink > 0.0 && head < centre - range) || (shrink < 0.0 && head > centre + range)
+                           || std::abs (head - centre) > 2.0 * range;
+        if (atEnd && fade >= 1.0f)
+        {
+            const int next = 1 - active;
+            const double target = shrink > 0.0 ? centre + range : shrink < 0.0 ? centre - range : centre;
+            heads[(size_t) next] = splice (target, head);
+            active = next;
+            fade = 0.0f;
+        }
+
+        float y;
+        if (fade < 1.0f)
+        {
+            fade = std::min (1.0f, fade + fadeStep);
+            const float in = 0.5f - 0.5f * std::cos ((float) pi * fade);
+            y = in * audio.read (heads[(size_t) active]) + (1.0f - in) * audio.read (heads[(size_t) (1 - active)]);
+            heads[(size_t) (1 - active)] -= shrink;
+        }
+        else
+        {
+            y = audio.read (heads[(size_t) active]);
+        }
+        heads[(size_t) active] -= shrink;
+        if (! warmUp.done (maxMicroDelayMs * 1e-3 * rate + 3.0 * range))
+            y *= warmUp.gain (std::max (heads[0], heads[1]));
+        return y;
+    }
+
+    double currentDelay() const noexcept    { return heads[(size_t) active]; }
+
+private:
+    DelayLine audio;
+    WarmUp warmUp;
+    double rate = 48000.0, shrink = 0.0, centre = 500.0;
+    std::array<double, 2> heads {};
+    int active = 0;
+    float fade = 1.0f, fadeStep = 0.01f;
+
+    /** The lag within searchSeconds of 'target' where the last windowSeconds read most like they did at the
+        current lag, every 2nd sample. */
+    double splice (double target, double current) const noexcept
+    {
+        const int length = (int) (windowSeconds * rate / 2.0);
+        const double reach = searchSeconds * rate;
+        double currentEnergy = 0.0;
+        for (int k = 0; k < length; ++k)
+        {
+            const float a = audio.read (current + 2.0 * k);
+            currentEnergy += (double) a * a;
+        }
+        if (currentEnergy < 1e-12)
+            return target;
+
+        const auto lo = (int) std::ceil (std::max (1.0, target - reach)), hi = (int) std::floor (target + reach);
+        double best = -2.0, bestLag = target;
+        for (int d = lo; d <= hi; ++d)
+        {
+            double cross = 0.0, energy = 0.0;
+            for (int k = 0; k < length; ++k)
+            {
+                const float a = audio.read (current + 2.0 * k), b = audio.readNearest ((double) d + 2.0 * k);
+                cross += (double) a * b;
+                energy += (double) b * b;
+            }
+            const double score = cross / std::sqrt (currentEnergy * energy + 1e-24);
+            if (score > best)
+            {
+                best = score;
+                bestLag = d;
+            }
+        }
+        return bestLag;
+    }
+};
+
+/** Micro-Pitch: the classic studio doubler. Two voices of the dry sound, the left a few cents up and the right
+    as far down, each a little behind it; with the dry sound in the center, a thick, wide double that stays a
+    plain, slightly chorused sound in mono. A stereo input keeps its own stereo; the voices are made from its
+    mid. No latency. */
+class MicroPitch
+{
+public:
+    void setControls (const MicroPitchControls& c) noexcept
+    {
+        controls = c;
+        if (sampleRate > 0.0)
+            apply();
+    }
+
+    const MicroPitchControls& getControls() const noexcept    { return controls; }
+
+    void prepare (double newSampleRate)
+    {
+        sampleRate = newSampleRate;
+        for (auto& v : voices) v.prepare (sampleRate);
+        glide = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate)));
+        apply();
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        apply();
+        for (auto& v : voices) v.reset();
+        for (auto& f : bassMono) f.clear();
+        dryGain = targetDry;
+        wetGain = targetWet;
+    }
+
+    /** In place. With monoInput, 'left' holds the input and 'right' is written. */
+    void process (float* left, float* right, bool monoInput, int numSamples) noexcept
+    {
+        const bool bass = controls.bassMonoHz > 0.0;
+        for (int n = 0; n < numSamples; ++n)
+        {
+            const float l = left[n], r = monoInput ? l : right[n];
+            const float mid = monoInput ? l : 0.5f * (l + r);
+            const float up = voices[0].process (mid), down = voices[1].process (mid);
+            dryGain += glide * (targetDry - dryGain);
+            wetGain += glide * (targetWet - wetGain);
+            float outLeft = dryGain * l + wetGain * up;
+            float outRight = dryGain * r + wetGain * down;
+            if (bass)
+            {
+                const float side = 0.5f * (outLeft - outRight);
+                double s = side;
+                for (auto& f : bassMono) s = f.process (s);
+                const auto change = (float) s - side;
+                outLeft += change;
+                outRight -= change;
+            }
+            left[n] = outLeft;
+            right[n] = outRight;
+        }
+        for (auto& f : bassMono) f.flushDenormals();
+    }
+
+    const MicroPitchVoice& getVoice (size_t v) const noexcept    { return voices[v]; }
+
+private:
+    MicroPitchControls controls;
+    double sampleRate = 0.0;
+    std::array<MicroPitchVoice, 2> voices;
+    std::array<Biquad, 2> bassMono;
+    float dryGain = 1.0f, wetGain = 0.0f, targetDry = 1.0f, targetWet = 0.0f, glide = 0.0f;
+
+    void apply() noexcept
+    {
+        voices[0].set (controls.detuneCents, controls.leftDelayMs);
+        voices[1].set (-controls.detuneCents, controls.rightDelayMs);
+        const double m = std::clamp (controls.mix, 0.0, 1.0) * 0.5 * pi;
+        targetDry = m <= 0.0 ? 1.0f : (float) std::cos (m);
+        targetWet = (float) std::sin (m);
         const double hz = std::clamp (controls.bassMonoHz, minBassMonoHz, maxBassMonoHz);
         bassMono[0].setCoefficientsFrom (Biquad::highPass (hz, 0.54119610, sampleRate));
         bassMono[1].setCoefficientsFrom (Biquad::highPass (hz, 1.30656296, sampleRate));

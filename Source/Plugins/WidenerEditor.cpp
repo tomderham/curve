@@ -12,8 +12,9 @@
 ==============================================================================
 */
 
-// The Widener's window: the model; for Double, Source, Layout, Tightness, Level, Mono Fold and Bass
-// Mono; for Spread, Amount and Bass Mono; for Width, Width, Guard and Bass Mono.
+// The Widener's window: the model; for Double, Source, Quality, Layout, Tightness, Level, Mono Fold and
+// Bass Mono; for Micro-Pitch, Detune, Delay L, Delay R, Mix and Bass Mono; for Spread, Amount and Bass
+// Mono; for Width, Width, Guard and Bass Mono.
 
 #include "WidenerNode.h"
 #include "ScalingEditor.h"
@@ -35,12 +36,18 @@ public:
 
         setUpButtons (modelButtons, WidenerNode::modelNames, {
             "Another take of the part, as if it had been played or sung again, for a double-tracked sound",
+            "The classic studio doubler: two copies a few cents up and down, a little behind, on either side",
             "Stereo from a mono sound, which sums back to exactly the dry sound in mono",
             "Stereo width for a stereo input, from mono to twice as wide"
         });
         setUpButtons (sourceButtons, WidenerNode::sourceNames, {
             "For guitar and other plucked or picked parts: the double's timing changes with each pick",
             "For vocals: the double's timing changes with each syllable, it strays further, and its S sounds are turned down"
+        });
+        setUpButtons (qualityButtons, WidenerNode::qualityNames, {
+            "No latency, for playing live: the double always comes a little after the dry sound",
+            "Holds the dry sound back 30 ms (Curve makes up for it), so the double can come before it as well as after, "
+            "as a real second take does: for backing tracks and recording, not for playing live"
         });
         setUpButtons (layoutButtons, WidenerNode::layoutNames, {
             "The dry sound on the left and the double on the right, as two takes panned apart",
@@ -54,6 +61,12 @@ public:
                    "What the mono sum gets. At 0%, each take is on its own side, and in mono they add up like two real takes. "
                    "At 100%, the double is only in the stereo difference, so in mono you hear exactly the dry sound");
         setUpKnob (doubleBassMonoSlider, doubleBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
+                   "Keeps everything below this frequency in the center: Off at the bottom");
+        setUpKnob (detuneSlider, detuneLabel, "Detune", 9.0, "How far the left copy is tuned up and the right copy down, in cents (hundredths of a semitone)");
+        setUpKnob (leftDelaySlider, leftDelayLabel, "Delay L", 11.0, "How far the left copy is behind the dry sound");
+        setUpKnob (rightDelaySlider, rightDelayLabel, "Delay R", 17.0, "How far the right copy is behind the dry sound");
+        setUpKnob (microMixSlider, microMixLabel, "Mix", 50.0, "The dry sound against the copies, from dry to copies only");
+        setUpKnob (microBassMonoSlider, microBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
                    "Keeps everything below this frequency in the center: Off at the bottom");
         setUpKnob (amountSlider, amountLabel, "Amount", 70.0,
                    "How wide: how much of a decorrelated copy goes into the sides. In mono it cancels, so the mono sum is always the dry sound");
@@ -113,6 +126,9 @@ public:
         };
         row (modelButtons, 14, 38, false);
         row (sourceButtons, 14, 70, false);
+        int qualityWidth = 0;
+        for (auto& b : qualityButtons) qualityWidth += widthOf (b);
+        row (qualityButtons, (width - qualityWidth) / 2, 70, false);
         row (layoutButtons, width - 14, 70, true);
 
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
@@ -127,6 +143,12 @@ public:
         place (monoFoldSlider, monoFoldLabel, 2);
         place (doubleBassMonoSlider, doubleBassMonoLabel, 3);
 
+        place (detuneSlider, detuneLabel, 0);
+        place (leftDelaySlider, leftDelayLabel, 1);
+        place (rightDelaySlider, rightDelayLabel, 2);
+        place (microMixSlider, microMixLabel, 3);
+        place (microBassMonoSlider, microBassMonoLabel, 4);
+
         place (amountSlider, amountLabel, 0);
         place (spreadBassMonoSlider, spreadBassMonoLabel, 1);
 
@@ -137,14 +159,14 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 78;   // six slots across the base width
-    static constexpr int baseWidth = 20 + 6 * slotWidth;
+    static constexpr int slotWidth = 78;   // seven slots across the base width
+    static constexpr int baseWidth = 20 + 7 * slotWidth;
     static constexpr int knobTop = 108;
     const juce::Colour accent { 0xffc79a5b };   // a warm amber
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth, knobTop - 4, 2 * slotWidth, 116 };
+        return { 10 + 5 * slotWidth, knobTop - 4, 2 * slotWidth, 116 };
     }
 
     template <size_t N>
@@ -186,9 +208,13 @@ private:
     {
         const int model = node.getModelParameter().getIndex();
         const bool isDouble = model == WidenerNode::doubleModel, isSpread = model == WidenerNode::spreadModel,
-                   isWidth = model == WidenerNode::widthModel;
+                   isWidth = model == WidenerNode::widthModel, isMicro = model == WidenerNode::microPitchModel;
 
         for (auto& b : sourceButtons) b.setVisible (isDouble);
+        for (auto& b : qualityButtons) b.setVisible (isDouble);
+        for (auto* c : std::initializer_list<juce::Component*> { &detuneSlider, &detuneLabel, &leftDelaySlider, &leftDelayLabel, &rightDelaySlider,
+                                                                 &rightDelayLabel, &microMixSlider, &microMixLabel, &microBassMonoSlider, &microBassMonoLabel })
+            c->setVisible (isMicro);
         for (auto& b : layoutButtons) b.setVisible (isDouble);
         for (auto* c : std::initializer_list<juce::Component*> { &tightnessSlider, &tightnessLabel, &levelSlider, &levelLabel,
                                                                  &monoFoldSlider, &monoFoldLabel, &doubleBassMonoSlider, &doubleBassMonoLabel })
@@ -214,21 +240,27 @@ private:
 
     WidenerNode& node;
     juce::Label titleLabel, monoNote;
-    std::array<juce::TextButton, 3> modelButtons;
-    std::array<juce::TextButton, 2> sourceButtons, layoutButtons;
-    juce::Slider tightnessSlider, levelSlider, monoFoldSlider, doubleBassMonoSlider, amountSlider, spreadBassMonoSlider,
-                 widthSlider, widthBassMonoSlider;
-    juce::Label tightnessLabel, levelLabel, monoFoldLabel, doubleBassMonoLabel, amountLabel, spreadBassMonoLabel,
-                widthLabel, widthBassMonoLabel;
+    std::array<juce::TextButton, 4> modelButtons;
+    std::array<juce::TextButton, 2> sourceButtons, qualityButtons, layoutButtons;
+    juce::Slider tightnessSlider, levelSlider, monoFoldSlider, doubleBassMonoSlider, detuneSlider, leftDelaySlider, rightDelaySlider,
+                 microMixSlider, microBassMonoSlider, amountSlider, spreadBassMonoSlider, widthSlider, widthBassMonoSlider;
+    juce::Label tightnessLabel, levelLabel, monoFoldLabel, doubleBassMonoLabel, detuneLabel, leftDelayLabel, rightDelayLabel,
+                microMixLabel, microBassMonoLabel, amountLabel, spreadBassMonoLabel, widthLabel, widthBassMonoLabel;
     juce::ToggleButton guardButton { "Guard" };
 
-    InternalChoiceButtonsBinding modelBinding     { node.getModelParameter(), { &modelButtons[0], &modelButtons[1], &modelButtons[2] }, 1 };
+    InternalChoiceButtonsBinding modelBinding     { node.getModelParameter(), { &modelButtons[0], &modelButtons[1], &modelButtons[2], &modelButtons[3] }, 1 };
+    InternalChoiceButtonsBinding qualityBinding   { node.getQualityParameter(), { &qualityButtons[0], &qualityButtons[1] }, 4 };
     InternalChoiceButtonsBinding sourceBinding    { node.getSourceParameter(), { &sourceButtons[0], &sourceButtons[1] }, 2 };
     InternalChoiceButtonsBinding layoutBinding    { node.getLayoutParameter(), { &layoutButtons[0], &layoutButtons[1] }, 3 };
     InternalSliderBinding tightnessBinding        { node.getTightnessParameter(), tightnessSlider };
     InternalSliderBinding levelBinding            { node.getLevelParameter(), levelSlider };
     InternalSliderBinding monoFoldBinding         { node.getMonoFoldParameter(), monoFoldSlider };
     InternalSliderBinding doubleBassMonoBinding   { node.getDoubleBassMonoParameter(), doubleBassMonoSlider };
+    InternalSliderBinding detuneBinding           { node.getDetuneParameter(), detuneSlider };
+    InternalSliderBinding leftDelayBinding        { node.getLeftDelayParameter(), leftDelaySlider };
+    InternalSliderBinding rightDelayBinding       { node.getRightDelayParameter(), rightDelaySlider };
+    InternalSliderBinding microMixBinding         { node.getMicroMixParameter(), microMixSlider };
+    InternalSliderBinding microBassMonoBinding    { node.getMicroBassMonoParameter(), microBassMonoSlider };
     InternalSliderBinding amountBinding           { node.getAmountParameter(), amountSlider };
     InternalSliderBinding spreadBassMonoBinding   { node.getSpreadBassMonoParameter(), spreadBassMonoSlider };
     InternalSliderBinding widthBinding            { node.getWidthParameter(), widthSlider };

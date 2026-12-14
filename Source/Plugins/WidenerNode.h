@@ -20,26 +20,33 @@
 
 //==============================================================================
 /**
-    An internal AudioProcessor that makes or widens stereo, with three models (see WidenerDsp):
+    An internal AudioProcessor that makes or widens stereo, with four models (see WidenerDsp):
 
     - Double: another take of the part, as if it had been played or sung again: Source (Guitar or
-      Vocal), Layout (Side or Center), Tightness, Level, Mono Fold and Bass Mono.
+      Vocal), Layout (Side or Center), Quality (Live, or Studio with 30 ms of latency, where the
+      double can come early as well as late), Tightness, Level, Mono Fold and Bass Mono.
+    - Micro-Pitch: the classic studio doubler, two voices a few cents up and down: Detune, Delay L,
+      Delay R, Mix and Bass Mono.
     - Spread: stereo from a mono sound, which sums back to exactly the dry sound in mono: Amount
       and Bass Mono.
     - Width: stereo width for a stereo input, 0 to 200%, with a correlation guard and Bass Mono.
 
-    Stereo out, from a mono or stereo input. No latency. Switching model crossfades over 20 ms. It
-    has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
-    parameter. Switching it fades over 15 ms.
+    Stereo out, from a mono or stereo input. No latency, but for Double's Studio. Switching model
+    crossfades over 20 ms; a switch that changes the latency (to or from Studio) dips to silence for
+    5 ms instead, as the new latency is reported. It has its own bypass, so its window can have a
+    Bypass button; Curve's bypass drives the same parameter. Switching it fades over 15 ms, or dips
+    in Studio: bypassed, there's no latency.
 */
-class WidenerNode : public juce::AudioPluginInstance
+class WidenerNode : public juce::AudioPluginInstance,
+                    private juce::AsyncUpdater
 {
 public:
     WidenerNode();
     ~WidenerNode() override;
 
-    enum Model { doubleModel = 0, spreadModel = 1, widthModel = 2 };
-    static const juce::StringArray modelNames, sourceNames, layoutNames;
+    enum Model { doubleModel = 0, microPitchModel = 1, spreadModel = 2, widthModel = 3 };
+    static constexpr int models = 4;
+    static const juce::StringArray modelNames, sourceNames, layoutNames, qualityNames;
 
     /** Bass Mono at the bottom of its knob is Off. */
     static constexpr float bassMonoOffHz = 20.0f;
@@ -73,10 +80,16 @@ public:
     InternalParameter& getModelParameter() noexcept          { return *modelParam; }
     InternalParameter& getSourceParameter() noexcept         { return *sourceParam; }
     InternalParameter& getLayoutParameter() noexcept         { return *layoutParam; }
+    InternalParameter& getQualityParameter() noexcept        { return *qualityParam; }
     InternalParameter& getTightnessParameter() noexcept      { return *tightnessParam; }
     InternalParameter& getLevelParameter() noexcept          { return *levelParam; }
     InternalParameter& getMonoFoldParameter() noexcept       { return *monoFoldParam; }
     InternalParameter& getDoubleBassMonoParameter() noexcept { return *doubleBassMonoParam; }
+    InternalParameter& getDetuneParameter() noexcept         { return *detuneParam; }
+    InternalParameter& getLeftDelayParameter() noexcept      { return *leftDelayParam; }
+    InternalParameter& getRightDelayParameter() noexcept     { return *rightDelayParam; }
+    InternalParameter& getMicroMixParameter() noexcept       { return *microMixParam; }
+    InternalParameter& getMicroBassMonoParameter() noexcept  { return *microBassMonoParam; }
     InternalParameter& getAmountParameter() noexcept         { return *amountParam; }
     InternalParameter& getSpreadBassMonoParameter() noexcept { return *spreadBassMonoParam; }
     InternalParameter& getWidthParameter() noexcept          { return *widthParam; }
@@ -91,7 +104,12 @@ private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float maxPercent, float defaultPercent);
     InternalParameter* addBassMono (const juce::String& id, float defaultHz);
+    InternalParameter* addDelay (const juce::String& id, const juce::String& name, float defaultMs);
     void updateControls();
+    void resetModel (int model) noexcept;
+    int latencyFor (int model, bool bypassed) const noexcept;
+    void handleAsyncUpdate() override;
+    std::vector<InternalParameter*> continuousParameters() const;
     void processModel (int model, float* left, float* right, bool monoInput, int length) noexcept;
     void processEffect (juce::AudioBuffer<float>& buffer, int start, int length, bool monoInput);
     static double bassMonoHz (const InternalParameter& p) noexcept;
@@ -99,10 +117,16 @@ private:
     InternalParameter* modelParam = nullptr;
     InternalParameter* sourceParam = nullptr;
     InternalParameter* layoutParam = nullptr;
+    InternalParameter* qualityParam = nullptr;
     InternalParameter* tightnessParam = nullptr;
     InternalParameter* levelParam = nullptr;
     InternalParameter* monoFoldParam = nullptr;
     InternalParameter* doubleBassMonoParam = nullptr;
+    InternalParameter* detuneParam = nullptr;
+    InternalParameter* leftDelayParam = nullptr;
+    InternalParameter* rightDelayParam = nullptr;
+    InternalParameter* microMixParam = nullptr;
+    InternalParameter* microBassMonoParam = nullptr;
     InternalParameter* amountParam = nullptr;
     InternalParameter* spreadBassMonoParam = nullptr;
     InternalParameter* widthParam = nullptr;
@@ -111,12 +135,18 @@ private:
     InternalParameter* bypassParam = nullptr;
 
     WidenerDsp::Double doubler;
+    WidenerDsp::MicroPitch microPitch;
     WidenerDsp::Spread spread;
     WidenerDsp::Width width;
     double currentSampleRate = 48000.0;
     int activeModel = doubleModel, fadingModel = -1;
     float modelFade = 1.0f;                  // 0 to 1, from fadingModel to activeModel
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
+    bool runningBypassed = false;            // the bypass the running latency is for
+    int runningLatency = 0;
+    bool dipping = false;                    // fading to silence, to switch to another latency
+    float dipGain = 1.0f;
+    std::atomic<int> wantedLatency { 0 };
     juce::AudioBuffer<float> dryBuffer, modelBuffer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WidenerNode)

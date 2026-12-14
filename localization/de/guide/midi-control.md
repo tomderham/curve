@@ -97,6 +97,7 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Clipper | Ceiling |
 | Tuner | Stummschaltung, Kammerton und Tone |
 | Stereo Utility | Modus und Breite |
+| Widener | Modell, seine Tasten und seine Regler |
 | Headphone Crossfeed | Stärke |
 | Audio Recorder | Aufnahme starten und stoppen sowie Auto (Start bei Ton) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse und Half Speed |

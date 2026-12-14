@@ -179,6 +179,7 @@ Next Master
 Show Master
 From Preset
 Previous IR
+Micro-Pitch
 Start Over
 Compressor
 Curve Help
@@ -237,6 +238,9 @@ Transpose
 Ping-Pong
 Multi-Tap
 IR Loader
+Tightness
+Mono Fold
+Bass Mono
 Loudness
 MIDI I/O
 Settings
@@ -273,6 +277,9 @@ Vintage
 Key HPF
 Key LPF
 Next IR
+Widener
+Delay L
+Delay R
 Volume
 Chorus
 Disable

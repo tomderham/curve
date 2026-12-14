@@ -97,6 +97,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Clipper | Ceiling |
 | Tuner | ミュート、基準音、Tone |
 | Stereo Utility | モードと幅 |
+| Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Loop Volume、Older Layers、Reverse、Half Speed |
