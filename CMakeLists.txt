@@ -173,4 +173,5 @@ if(APPLE)
     )
 
     add_subdirectory(tests/au-stability EXCLUDE_FROM_ALL)
+    add_subdirectory(tests/au-parallel EXCLUDE_FROM_ALL)
 endif()

@@ -31,6 +31,12 @@ Arrastra un nodo para moverlo. Los nodos se ajustan a una cuadrícula, así que 
 
 Para organizar todo el grafo según el flujo de la señal, haz clic con el botón derecho en el fondo y selecciona Tidy Up Layout. Si el grafo necesita más espacio, la ventana crece para que quepa, hasta el tamaño de tu pantalla. Undo Tidy Up restaura después tu disposición y el tamaño de la ventana, hasta que vuelvas a mover un nodo.
 
+## Ver cuánto consume cada nodo
+
+Haz clic derecho en el fondo y selecciona Show Processing Load. Cada nodo muestra entonces qué parte del tiempo de búfer de la interfaz de audio le lleva procesar, como cifra y como barra a lo largo de su borde inferior. Verde es menos de un cuarto, naranja menos de la mitad y rojo más. La barra de estado muestra la carga del preset, la carga de su cadena más larga, que es lo mínimo que puede consumir el preset, y en cuántos núcleos se ejecuta. Un nodo marcado con 1 core está excluido de Multi-Core Processing. Selecciona Show Processing Load de nuevo para ocultarlo.
+
+Si el audio cruje con un preset pesado, así ves qué plug-ins revisar. Con Multi-Core Processing activado, los plug-ins de ramas separadas reparten el trabajo entre núcleos, de modo que un preset puede consumir más de un núcleo, siempre que ninguna cadena por sí sola consuma más de uno. Consulta [Referencia de ajustes](settings.md).
+
 ## Omitir un nodo
 
 Haz clic en el botón de encendido del nodo. Vuelve a hacer clic para reactivarlo. También puedes hacer clic con el botón derecho en el nodo y seleccionar Bypass.
@@ -116,6 +122,7 @@ Haz clic con el botón derecho en un nodo para ver estas opciones:
 | Import EQ from AutoEQ... | Aparece en los nodos Parametric EQ. Consulta [EQ para auriculares y AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Aparece en los nodos Parametric EQ. Consulta [EQ para auriculares y AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Cambia la disposición de canales de un plug-in y desactiva u oculta sus pines. Consulta más abajo. |
+| Exclude from Multi-Core Processing | Se muestra en los plug-ins. Mantiene el plug-in fuera de los demás núcleos que usa Multi-Core Processing, para un plug-in que cruje o se bloquea solo cuando está activado. Se aplica a todas las instancias del plug-in y no acelera nada. Consulta [Referencia de ajustes](settings.md). |
 | Use Curve's Bypass | Aparece en los plug-ins que tienen su propio bypass, que es el que usa el botón de omisión. Algunos plug-ins no responden al suyo: activa esta opción y Curve omitirá el plug-in por sí mismo, dejando pasar su entrada sin cambios. Mientras Curve lo omite, un plug-in con latencia no retrasa la señal. |
 | Audio Settings... | Aparece en los nodos de entrada y salida de audio. Abre Audio Settings. |
 | Save Plug-in State | Guarda los ajustes del plug-in en un archivo. |

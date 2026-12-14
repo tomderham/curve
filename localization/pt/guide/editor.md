@@ -31,6 +31,12 @@ Arraste um nó para movê-lo. Os nós se encaixam em uma grade, então nós alin
 
 Para organizar o grafo inteiro pelo fluxo do sinal, clique com o botão direito no fundo e selecione Tidy Up Layout. Se o grafo precisar de mais espaço, a janela cresce para caber, até o tamanho da sua tela. Undo Tidy Up restaura então seu layout e o tamanho da janela, até você mover um nó de novo.
 
+## Veja quanto cada nó consome
+
+Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó passa a mostrar quanto do tempo de buffer da interface de áudio seu processamento consome, como número e como barra ao longo da borda inferior. Verde é menos de um quarto, laranja menos da metade e vermelho mais. A barra de status mostra a carga do preset, a carga da sua cadeia mais longa, que é o mínimo que o preset pode consumir, e em quantos núcleos ele está. Um nó marcado com 1 core está excluído do Multi-Core Processing. Selecione Show Processing Load de novo para ocultar.
+
+Se o áudio estala com um preset pesado, isso mostra quais plug-ins examinar. Com o Multi-Core Processing ativado, plug-ins em ramos separados dividem o trabalho entre núcleos, então um preset pode consumir mais de um núcleo, desde que nenhuma cadeia sozinha consuma mais de um. Consulte [Referência de ajustes](settings.md).
+
 ## Bypass de um nó
 
 Clique no botão liga/desliga do nó. Clique de novo para reativar o nó. Você também pode clicar com o botão direito no nó e selecionar Bypass.
@@ -116,6 +122,7 @@ Clique com o botão direito em um nó para estas opções:
 | Import EQ from AutoEQ... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Altera os layouts de canais de um plug-in e desativa ou oculta os pinos dele. Veja abaixo. |
+| Exclude from Multi-Core Processing | Aparece para plug-ins. Mantém o plug-in fora dos outros núcleos que o Multi-Core Processing usa, para um plug-in que estala ou trava só quando ele está ativado. Vale para todas as instâncias do plug-in e não deixa nada mais rápido. Consulte [Referência de ajustes](settings.md). |
 | Use Curve's Bypass | Aparece para plug-ins que têm bypass próprio, que o botão de bypass usa. Alguns plug-ins não respeitam o seu: ative esta opção, e o Curve coloca o plug-in em bypass por conta própria, passando a entrada direto adiante. Enquanto o Curve o mantém em bypass, a latência do plug-in não atrasa o sinal. |
 | Audio Settings... | Aparece em nós de entrada e saída de áudio. Abre Audio Settings. |
 | Save Plug-in State | Salva os ajustes do plug-in em um arquivo. |

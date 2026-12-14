@@ -45,6 +45,14 @@ Release audio interface when idle está ativado, e o Curve liberou a interface p
 
 Alguns plug-ins têm um bypass próprio, que o botão de bypass do nó usa, mas não o respeitam. O botão então mostra o plug-in em bypass enquanto ele continua processando. Clique com o botão direito no nó e selecione Use Curve's Bypass: o Curve passa a colocar o plug-in em bypass por conta própria. Consulte [Menu do nó](editor.md).
 
+## O áudio estala com um preset pesado
+
+Clique com o botão direito no fundo do editor e selecione Show Processing Load para ver quais plug-ins consomem mais. Verifique se o Multi-Core Processing está em Automatic em Preferences. Ele distribui entre núcleos os plug-ins em ramos separados, mas plug-ins um após o outro em uma cadeia continuam se revezando em um núcleo, então uma cadeia longa de plug-ins pesados ainda pode ser demais. Um tamanho de buffer maior em [Audio Settings](audio-settings.md) dá mais tempo a cada plug-in, ao custo de latência. Consulte [Veja quanto cada nó consome](editor.md).
+
+## Um plug-in estala ou trava só com o Multi-Core Processing
+
+Alguns plug-ins mais antigos não funcionam quando duas cópias deles rodam ao mesmo tempo. Clique com o botão direito no nó do plug-in e selecione Exclude from Multi-Core Processing, que mantém todas as cópias dele em um núcleo. Se isso não ajudar, coloque o Multi-Core Processing em Off em Preferences.
+
 ## Um plug-in não desliga com Bypass Effects
 
 Bypass Effects só coloca efeitos em bypass. Fontes de áudio, como instrumentos, o Player e o Looper, e os Meters continuam funcionando, pois colocá-los em bypass só os deixaria em silêncio. Para desligar um deles, use o interruptor dele.

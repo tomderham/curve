@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs every automated test suite (each tests/*/run.sh) and says which failed. The other folders
-# in tests/ are tools run by hand: the AU stability test, the loopback capture checks and the
-# AirPods idle probes.
+# in tests/ are tools run by hand: the AU stability and AU parallel tests, the loopback capture
+# checks and the AirPods idle probes.
 #
 # Usage: sh tests/run_all.sh
 here="$(cd "$(dirname "$0")" && pwd)"

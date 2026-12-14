@@ -25,6 +25,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Release audio interface when idle | 5秒間無音が続くとインターフェイスを解放し、AirPodsの自動切り替えを可能にします。[オーディオ設定](audio-settings.md)を参照してください。 | オフ |
 | Show plug-in windows on all Spaces | プラグインウインドウを、それがある操作スペースだけでなく、すべての操作スペースに表示します。 | オフ |
 | Show Dock Icon | Never、While a Window Is Open、またはAlways。While a Window Is Openは、非表示のものを含め、エディタとプラグインウインドウが対象です。Dockアイコンがあると、CurveはCommand-Tabの切り替えにも表示されます。アイコンをクリックするとプラグインウインドウが最前面に移動し(非表示の場合は表示され)、エディタが開いていればエディタも最前面に移動します。ウインドウが1つも開いていない場合は、エディタが開きます。アイコンを右クリックすると、メニューバーパネル下部にあるエディタとプラグインウインドウのボタンが使えます。 | While a Window Is Open |
+| Multi-Core Processing | AutomaticまたはOff。プリセットが重いとき、Automaticは別々のブランチにあるプラグイン（独自のエフェクトを持つインストゥルメントなど）を他のコアで同時に処理します。チェーン内で前後に並ぶプラグインは、引き続き1つのコアで順番に処理されます。Offではすべてを1つのコアで処理します。[各ノードの処理負荷を確認する](editor.md)を参照してください。 | Automatic |
 | When a preset's plug-in windows are locked: Hide their title bars | ロックされたプラグインウインドウにプラグインだけを表示します。[プラグインウインドウ](editor.md)を参照してください。 | オン |
 | When a preset's plug-in windows are locked: Show a backdrop behind them | ロックされたプラグインウインドウの背後のデスクトップを覆います。 | オン |
 | Unsaved changes to current preset: Save when Curve quits and restore on re-open | 読み込まれているプリセットへの未保存の変更を、プラグインの設定も含めて保持し、次にCurveを開いたときに復元します。保存しない限りプリセットファイルは変更されず、別のプリセットを読み込むと変更は破棄されます。Curveが正常に終了しなかった場合、別のプリセットを開くよう求められた場合、または使用中のインターフェイスに別のデフォルトプリセットがある場合は、復元する前に確認します。 | オン |

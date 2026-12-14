@@ -31,6 +31,12 @@ Ziehe einen Node, um ihn zu verschieben. Nodes rasten in einem Raster ein, sodas
 
 Um den gesamten Graphen nach Signalfluss anzuordnen, klicke mit der rechten Maustaste auf den Hintergrund und wähle Tidy Up Layout. Braucht der Graph mehr Platz, wird das Fenster passend vergrößert, bis zur Größe deines Bildschirms. Undo Tidy Up stellt dann dein Layout und die Fenstergröße wieder her, bis du das nächste Mal einen Node verschiebst.
 
+## Sehen, wie viel jeder Node beansprucht
+
+Klicke mit der rechten Maustaste auf den Hintergrund und wähle Show Processing Load. Jeder Node zeigt dann, wie viel von der Pufferzeit des Audio-Interfaces seine Verarbeitung beansprucht, als Zahl und als Balken an seiner Unterkante. Grün steht für weniger als ein Viertel, Orange für weniger als die Hälfte und Rot für mehr. Die Statusleiste zeigt die Last des Presets, die Last seiner längsten Kette, also das Mindeste, was das Preset beansprucht, und auf wie vielen Kernen es läuft. Ein mit 1 core markierter Node ist von Multi-Core Processing ausgenommen. Wähle Show Processing Load erneut, um die Anzeige auszublenden.
+
+Wenn der Ton bei einem aufwendigen Preset knackt, siehst du so, welche Plug-ins du dir ansehen solltest. Mit eingeschaltetem Multi-Core Processing teilen sich Plug-ins auf getrennten Zweigen die Arbeit auf mehreren Kernen. Ein Preset kann so mehr als einen Kern auslasten, solange keine einzelne Kette mehr als einen beansprucht. Siehe [Einstellungen im Überblick](settings.md).
+
 ## Einen Node umgehen
 
 Klicke auf die Ein/Aus-Taste am Node. Klicke erneut darauf, um den Node wieder zu aktivieren. Du kannst auch mit der rechten Maustaste auf den Node klicken und Bypass wählen.
@@ -116,6 +122,7 @@ Klicke mit der rechten Maustaste auf einen Node, um diese Optionen zu sehen:
 | Import EQ from AutoEQ... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Ändert die Kanal-Layouts eines Plug-ins und schaltet seine Pins aus oder blendet sie aus. Siehe unten. |
+| Exclude from Multi-Core Processing | Wird bei Plug-ins angezeigt. Hält das Plug-in von den weiteren Kernen fern, die Multi-Core Processing nutzt, für ein Plug-in, das nur dann knackt oder abstürzt, wenn es eingeschaltet ist. Gilt für jede Instanz des Plug-ins und macht nichts schneller. Siehe [Einstellungen im Überblick](settings.md). |
 | Use Curve's Bypass | Wird bei Plug-ins mit eigenem Bypass angezeigt, den die Bypass-Taste verwendet. Manche Plug-ins reagieren nicht auf ihren eigenen: Schalte diese Option ein, dann umgeht Curve das Plug-in selbst und reicht sein Eingangssignal direkt durch. Solange Curve es umgeht, wird das Signal durch die Latenz des Plug-ins nicht verzögert. |
 | Audio Settings... | Wird bei Audioeingangs- und -ausgangs-Nodes angezeigt. Öffnet Audio Settings. |
 | Save Plug-in State | Speichert die Einstellungen des Plug-ins in einer Datei. |

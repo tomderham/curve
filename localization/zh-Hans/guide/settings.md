@@ -25,6 +25,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Release audio interface when idle | 静音 5 秒后释放接口，以便 AirPods 自动切换。请参阅[音频设置](audio-settings.md)。 | 关 |
 | Show plug-in windows on all Spaces | 在每个空间中显示插件窗口，而不是只在窗口所在的空间中显示。 | 关 |
 | Show Dock Icon | Never、While a Window Is Open 或 Always。While a Window Is Open 涵盖编辑器和插件窗口，包括已隐藏的窗口。有程序坞图标时，Curve 也会出现在 Command-Tab 切换器中，点按该图标会将它的插件窗口移到最前面（如果已隐藏则会显示），如果编辑器已打开，也会将编辑器移到最前面。如果没有打开任何窗口，则会打开编辑器。右键点按图标可使用菜单栏面板底部的编辑器和插件窗口按钮。 | While a Window Is Open |
+| Multi-Core Processing | Automatic 或 Off。当预设负载较重时，Automatic 会在其他核心上同时处理位于不同分支上的插件，例如带有各自效果器的乐器。链中前后相接的插件仍在一个核心上轮流处理。Off 会在一个核心上处理所有内容。请参阅[查看每个节点占用多少处理能力](editor.md)。 | Automatic |
 | When a preset's plug-in windows are locked: Hide their title bars | 锁定的插件窗口只显示插件本身。请参阅[插件窗口](editor.md)。 | 开 |
 | When a preset's plug-in windows are locked: Show a backdrop behind them | 在锁定的插件窗口后面覆盖桌面。 | 开 |
 | Unsaved changes to current preset: Save when Curve quits and restore on re-open | 保留对已载入预设所做但尚未存储的更改（包括插件设置），并在下次打开 Curve 时恢复。除非你存储，否则预设文件不会更改；如果载入了其他预设，这些更改会被丢弃。如果 Curve 上次未正常关闭、被要求打开其他预设，或当前使用的接口有不同的默认预设，Curve 会在恢复前询问。 | 开 |

@@ -25,6 +25,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Release audio interface when idle | 5초 동안 소리가 없으면 인터페이스를 놓아 주어 AirPods 자동 전환을 허용합니다. [오디오 설정](audio-settings.md)을 참조하십시오. | 끔 |
 | Show plug-in windows on all Spaces | 플러그인 창을 해당 Space뿐 아니라 모든 Space에 표시합니다. | 끔 |
 | Show Dock Icon | Never, While a Window Is Open 또는 Always. While a Window Is Open은 숨겨진 창을 포함하여 편집기와 플러그인 창에 적용됩니다. Dock 아이콘이 있으면 Curve가 Command-Tab 전환기에도 나타나며, 아이콘을 클릭하면 플러그인 창이 앞으로 나오고(숨겨져 있으면 표시됨) 편집기가 열려 있으면 편집기도 앞으로 나옵니다. 열린 창이 없으면 편집기를 엽니다. 아이콘을 오른쪽 클릭하면 메뉴 막대 패널 하단에 있는 편집기 및 플러그인 창 버튼을 사용할 수 있습니다. | While a Window Is Open |
+| Multi-Core Processing | Automatic 또는 Off. 프리셋이 무거우면 Automatic은 서로 다른 분기에 있는 플러그인(예: 자체 이펙트가 있는 악기)을 다른 코어에서 동시에 처리합니다. 체인에서 차례로 이어진 플러그인은 계속 한 코어에서 번갈아 처리됩니다. Off는 모든 것을 한 코어에서 처리합니다. [각 노드가 차지하는 부하 확인](editor.md)을 참조하십시오. | Automatic |
 | When a preset's plug-in windows are locked: Hide their title bars | 잠긴 플러그인 창에 플러그인만 표시합니다. [플러그인 창](editor.md)을 참조하십시오. | 켬 |
 | When a preset's plug-in windows are locked: Show a backdrop behind them | 잠긴 플러그인 창 뒤의 데스크탑을 가립니다. | 켬 |
 | Unsaved changes to current preset: Save when Curve quits and restore on re-open | 불러온 프리셋에서 저장하지 않은 변경 사항을 플러그인 설정까지 포함하여 보관하고, 다음에 Curve를 열 때 복원합니다. 저장하지 않는 한 프리셋 파일은 바뀌지 않으며, 다른 프리셋을 불러오면 변경 사항은 버려집니다. Curve가 정상적으로 종료되지 않았거나, 다른 프리셋을 열도록 요청받았거나, 사용 중인 인터페이스에 다른 기본 프리셋이 있으면 복원하기 전에 묻습니다. | 켬 |

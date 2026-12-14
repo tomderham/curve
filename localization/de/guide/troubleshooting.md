@@ -45,6 +45,14 @@ Release audio interface when idle ist aktiviert, und Curve hat das Interface fre
 
 Manche Plug-ins haben einen eigenen Bypass, den die Bypass-Taste an ihrem Node verwendet, reagieren aber nicht darauf. Die Taste zeigt das Plug-in dann als umgangen an, während es weiter verarbeitet. Klicke mit der rechten Maustaste auf den Node und wähle Use Curve's Bypass: Curve umgeht das Plug-in dann selbst. Siehe [Node-Menü](editor.md).
 
+## Der Ton knackt bei einem aufwendigen Preset
+
+Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Show Processing Load, um zu sehen, welche Plug-ins am meisten beanspruchen. Prüfe, ob Multi-Core Processing in den Preferences auf Automatic steht. Es verteilt Plug-ins auf getrennten Zweigen auf mehrere Kerne, doch Plug-ins, die in einer Kette aufeinander folgen, wechseln sich weiterhin auf einem Kern ab. Eine lange Kette aufwendiger Plug-ins kann also trotzdem zu viel sein. Eine größere Puffergröße in den [Audio Settings](audio-settings.md) gibt jedem Plug-in mehr Zeit, auf Kosten der Latenz. Siehe [Sehen, wie viel jeder Node beansprucht](editor.md).
+
+## Ein Plug-in knackt oder stürzt nur mit Multi-Core Processing ab
+
+Einige ältere Plug-ins funktionieren nicht, wenn zwei Kopien von ihnen gleichzeitig laufen. Klicke mit der rechten Maustaste auf den Node des Plug-ins und wähle Exclude from Multi-Core Processing. Damit bleibt jede Kopie davon auf einem Kern. Hilft das nicht, stelle Multi-Core Processing in den Preferences auf Off.
+
 ## Ein Plug-in schaltet sich mit Bypass Effects nicht aus
 
 Bypass Effects umgeht nur Effekte. Audioquellen wie Instrumente, der Player und der Looper sowie Meter laufen weiter, da sie beim Umgehen nur verstummen würden. Um eines davon auszuschalten, verwende seinen eigenen Schalter.

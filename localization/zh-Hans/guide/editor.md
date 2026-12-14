@@ -31,6 +31,12 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 
 要按信号流排列整个图，请右键点按背景并选择 Tidy Up Layout。如果图需要更多空间，窗口会随之扩大，最大到屏幕尺寸。之后，在你再次移动节点之前，Undo Tidy Up 都可以恢复布局和窗口大小。
 
+## 查看每个节点占用多少处理能力
+
+右键点按背景并选择 Show Processing Load。每个节点随后会显示其处理占用音频接口缓冲区时间的比例，以数字和沿节点底边的条形表示。绿色表示不到四分之一，橙色表示不到一半，红色表示更多。状态栏会显示预设的负载、其最长链的负载（即该预设至少要占用的负载），以及它在几个核心上运行。标有 1 core 的节点已从 Multi-Core Processing 中排除。再次选择 Show Processing Load 即可隐藏。
+
+如果重型预设导致音频出现爆音，这可以告诉你该检查哪些插件。开启 Multi-Core Processing 后，位于不同分支上的插件会在多个核心之间分担工作，因此只要没有任何一条链单独占用超过一个核心，预设的总负载就可以超过一个核心。请参阅[设置参考](settings.md)。
+
 ## 旁通节点
 
 点按节点上的电源按钮。再次点按可重新启用节点。你也可以右键点按节点并选择 Bypass。
@@ -116,6 +122,7 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Import EQ from AutoEQ... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |
 | Import EQ from file... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |
 | Configure Audio I/O | 更改插件的通道布局，以及关闭或隐藏其引脚。请参阅下文。 |
+| Exclude from Multi-Core Processing | 针对插件显示。让插件不在 Multi-Core Processing 使用的其他核心上处理，适用于只在开启该功能时才出现爆音或崩溃的插件。此设置适用于该插件的所有实例，且不会让任何处理变快。请参阅[设置参考](settings.md)。 |
 | Use Curve's Bypass | 对于自带旁通功能（旁通按钮会使用它）的插件显示。有些插件不会响应自己的旁通：打开此项后，Curve 会自行旁通该插件，让其输入原样通过。在 Curve 旁通期间，有延迟的插件不会再带来延迟。 |
 | Audio Settings... | 在音频输入和输出节点上显示。打开 Audio Settings。 |
 | Save Plug-in State | 将插件的设置存储到文件。 |

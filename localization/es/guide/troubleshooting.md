@@ -45,6 +45,14 @@ Release audio interface when idle está activado y Curve ha liberado la interfaz
 
 Algunos plug-ins tienen su propio bypass, que es el que usa el botón de omisión de su nodo, pero no responden a él. El botón muestra entonces el plug-in como omitido mientras sigue procesando. Haz clic con el botón derecho en el nodo y selecciona Use Curve's Bypass: Curve omitirá entonces el plug-in por sí mismo. Consulta [Menú del nodo](editor.md).
 
+## El audio cruje con un preset pesado
+
+Haz clic derecho en el fondo del editor y selecciona Show Processing Load para ver qué plug-ins consumen más. Comprueba que Multi-Core Processing esté en Automatic en Preferences. Reparte entre núcleos los plug-ins de ramas separadas, pero los plug-ins que van uno tras otro en una cadena siguen turnándose en un núcleo, así que una cadena larga de plug-ins pesados puede seguir siendo demasiado. Un tamaño de búfer mayor en [Audio Settings](audio-settings.md) da más tiempo a cada plug-in, a costa de latencia. Consulta [Ver cuánto consume cada nodo](editor.md).
+
+## Un plug-in cruje o se bloquea solo con Multi-Core Processing
+
+Algunos plug-ins antiguos no funcionan cuando dos copias suyas se ejecutan a la vez. Haz clic derecho en el nodo del plug-in y selecciona Exclude from Multi-Core Processing, que mantiene todas sus copias en un núcleo. Si eso no ayuda, pon Multi-Core Processing en Off en Preferences.
+
 ## Un plug-in no se desactiva con Bypass Effects
 
 Bypass Effects solo omite los efectos. Las fuentes de audio, como los instrumentos, Player y Looper, y los Meter siguen funcionando, ya que omitirlos solo los dejaría en silencio. Para desactivar uno, usa su propio interruptor.

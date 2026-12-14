@@ -45,6 +45,14 @@ Release audio interface when idle이 켜져 있고, 재생 중인 소리가 없�
 
 일부 플러그인은 노드의 바이패스 버튼이 사용하는 자체 바이패스가 있지만 이에 반응하지 않습니다. 그러면 버튼에는 플러그인이 바이패스된 것으로 표시되지만 처리는 계속됩니다. 노드를 오른쪽 클릭하고 Use Curve's Bypass를 선택하십시오. 그러면 Curve가 직접 플러그인을 바이패스합니다. [노드 메뉴](editor.md)를 참조하십시오.
 
+## 무거운 프리셋에서 오디오가 끊김
+
+편집기의 배경을 오른쪽 클릭하고 Show Processing Load를 선택하여 어떤 플러그인이 가장 많은 부하를 차지하는지 확인하십시오. Preferences에서 Multi-Core Processing이 Automatic으로 설정되어 있는지 확인하십시오. 이 기능은 서로 다른 분기에 있는 플러그인을 여러 코어에 나누지만, 체인에서 차례로 이어진 플러그인은 계속 한 코어에서 번갈아 처리되므로 무거운 플러그인이 길게 이어진 체인은 여전히 부담이 클 수 있습니다. [Audio Settings](audio-settings.md)에서 버퍼 크기를 늘리면 각 플러그인에 더 많은 시간이 주어지지만 레이턴시가 늘어납니다. [각 노드가 차지하는 부하 확인](editor.md)을 참조하십시오.
+
+## Multi-Core Processing에서만 플러그인이 끊기거나 충돌함
+
+일부 오래된 플러그인은 두 개의 사본이 동시에 실행되면 제대로 동작하지 않습니다. 플러그인의 노드를 오른쪽 클릭하고 Exclude from Multi-Core Processing을 선택하면 해당 플러그인의 모든 사본이 한 코어에서 처리됩니다. 그래도 해결되지 않으면 Preferences에서 Multi-Core Processing을 Off로 설정하십시오.
+
 ## Bypass Effects로 플러그인이 꺼지지 않음
 
 Bypass Effects는 이펙트만 바이패스합니다. 악기, Player, Looper 같은 오디오 소스와 Meter는 바이패스해 봤자 소리가 나지 않게 될 뿐이므로 계속 작동합니다. 이런 플러그인을 끄려면 각자의 스위치를 사용하십시오.

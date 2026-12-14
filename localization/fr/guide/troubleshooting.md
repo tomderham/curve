@@ -45,6 +45,14 @@ Release audio interface when idle est activé, et Curve a libéré l’interface
 
 Certains plug-ins ont leur propre contournement, qu’utilise le bouton de contournement de leur nœud, mais ne l’appliquent pas. Le bouton indique alors le plug-in comme contourné alors qu’il continue de traiter le son. Cliquez avec le bouton droit sur le nœud et sélectionnez Use Curve's Bypass : Curve contourne alors lui-même le plug-in. Voir [Menu du nœud](editor.md).
 
+## Le son craque avec un préréglage lourd
+
+Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Show Processing Load pour voir quels plug-ins prennent le plus. Vérifiez que Multi-Core Processing est réglé sur Automatic dans Preferences. Ce réglage répartit sur plusieurs cœurs les plug-ins de branches séparées, mais les plug-ins qui se suivent dans une chaîne passent toujours à tour de rôle sur un seul cœur : une longue chaîne de plug-ins lourds peut donc rester trop lourde. Une taille de mémoire tampon plus grande dans [Audio Settings](audio-settings.md) donne plus de temps à chaque plug-in, au prix de la latence. Voir [Voir ce que prend chaque nœud](editor.md).
+
+## Un plug-in craque ou plante seulement avec Multi-Core Processing
+
+Quelques plug-ins anciens ne fonctionnent pas quand deux copies d’eux tournent en même temps. Cliquez avec le bouton droit sur le nœud du plug-in et sélectionnez Exclude from Multi-Core Processing, qui garde toutes ses copies sur un seul cœur. Si cela ne suffit pas, réglez Multi-Core Processing sur Off dans Preferences.
+
 ## Un plug-in ne s’arrête pas avec Bypass Effects
 
 Bypass Effects ne contourne que les effets. Les sources audio, comme les instruments, le Player et le Looper, ainsi que les Meters, continuent de fonctionner, car les contourner ne ferait que les rendre silencieux. Pour en arrêter un, utilisez son propre interrupteur.

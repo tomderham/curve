@@ -53,6 +53,7 @@
 #include "FilteredAudioDeviceSelectorComponent.h"
 #include "GitHubUpdater.h"
 #include "GraphLayout.h"
+#include "MultiCoreProcessing.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/MeterNode.h"
 #include "MainHostWindow.h"
@@ -765,6 +766,47 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         g.setColour (findColour (TextEditor::textColourId).withMultipliedAlpha (isMuted ? 0.35f : isBypassed ? 0.5f : 1.0f));
         g.setFont (font);
         g.drawFittedText (getName(), textArea, Justification::centred, 2);
+
+        if (Curve::MultiCore::isLoadShown())
+            paintLoad (g, box);
+    }
+
+    // While asked for, for diagnosing: the node's load, as a bar along its bottom edge and a figure,
+    // its share of the block's time. Kept on the device's thread, it says so
+    void paintLoad (Graphics& g, Rectangle<float> box)
+    {
+        auto node = graph.graph.getNodeForId (pluginID);
+
+        if (node == nullptr || node->getProcessor() == nullptr)
+            return;
+
+        const auto load = node->getProcessingLoad();
+        const auto colour = load.average < 0.25f ? Colours::limegreen
+                          : load.average < 0.5f  ? Colours::orange
+                                                 : Colours::red;
+
+        {
+            Path outline;
+            outline.addRoundedRectangle (box, cornerSize);
+            Graphics::ScopedSaveState clip (g);
+            g.reduceClipRegion (outline);
+
+            const auto track = box.withTop (box.getBottom() - 3.0f);
+            g.setColour (colour.withAlpha (0.85f));
+            g.fillRect (track.withWidth (track.getWidth() * jlimit (0.0f, 1.0f, load.average)));
+
+            // The peak, as a tick
+            g.setColour (colour.withAlpha (0.5f));
+            g.fillRect (Rectangle<float> (track.getX() + track.getWidth() * jlimit (0.0f, 1.0f, load.peak) - 1.0f,
+                                          track.getY(), 2.0f, track.getHeight()));
+        }
+
+        const auto percent = load.average < 0.0095f ? String ("<1%") : String (roundToInt (100.0f * load.average)) + "%";
+        g.setColour (findColour (TextEditor::textColourId).withAlpha (0.6f));
+        g.setFont (FontOptions (9.5f));
+        g.drawText (percent + (node->runsOnRenderingThread() ? String::fromUTF8 (" \xc2\xb7 1 core") : String()),
+                    box.withTrimmedBottom (4.0f).withTrimmedRight (6.0f).toNearestInt(),
+                    Justification::bottomRight, false);
     }
 
     // A tool: its name on a chip, with its kind's colour at the left, as a node's box has it, and its
@@ -1165,6 +1207,24 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
                         graph.changed();
                     }
+                });
+
+            // For a plug-in that crackles or crashes when it runs beside other plug-ins: not for
+            // speed, as it then waits for the rest, on the device's thread
+            if (const auto key = Curve::MultiCore::getPluginKey (*proc); key.isNotEmpty())
+                menu->addItem ("Exclude from Multi-Core Processing", true, Curve::MultiCore::isExcluded (key), [this, key]
+                {
+                    Curve::MultiCore::setExcluded (key, ! Curve::MultiCore::isExcluded (key));
+                    Curve::MultiCore::applyToNodes (graph.graph);
+
+                    // Every instance of it, the master's included
+                    if (auto* mainWin = findParentComponentOfClass<MainHostWindow>())
+                        if (auto* holder = mainWin->graphHolder.get())
+                            for (auto* g : { holder->graph.get(), holder->masterGraph.get() })
+                                if (g != nullptr)
+                                    Curve::MultiCore::applyToNodes (g->graph);
+
+                    repaint();
                 });
 
             if (AUNBandEQConverter::isAUNBandEQ (proc))
@@ -2083,6 +2143,9 @@ private:
 //==============================================================================
 GraphEditorPanel::GraphEditorPanel (PluginGraph& g)  : graph (g)
 {
+    // The nodes' loads, while they're shown
+    loadRefresh.startTimer (250);
+
     burgerButton = std::make_unique<BurgerButton>();
     burgerButton->onClick = [this]
     {
@@ -2774,6 +2837,17 @@ void GraphEditorPanel::undoTidyLayout()
     updateComponents();
 }
 
+void GraphEditorPanel::refreshLoads()
+{
+    const auto shown = Curve::MultiCore::isLoadShown();
+
+    if (shown || wasShowingLoad)
+        for (auto* node : nodes)
+            node->repaint();
+
+    wasShowingLoad = shown;
+}
+
 void GraphEditorPanel::showPopupMenu (Point<int> localMousePos)
 {
     menu.reset (new PopupMenu);
@@ -2787,6 +2861,12 @@ void GraphEditorPanel::showPopupMenu (Point<int> localMousePos)
 
         if (! layoutBeforeTidy.empty())
             menu->addItem ("Undo Tidy Up", [this] { undoTidyLayout(); });
+
+        // For diagnosing: each node's load, and the preset's in the status bar
+        menu->addItem ("Show Processing Load", true, Curve::MultiCore::isLoadShown(), []
+        {
+            Curve::MultiCore::setLoadShown (! Curve::MultiCore::isLoadShown());
+        });
 
         menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localMousePos))),
                              ModalCallbackFunction::create ([this, localMousePos] (int r)
@@ -3121,6 +3201,35 @@ void GraphDocumentComponent::init()
         if (! switches.isEmpty())
             text << dot << switches.joinIntoString (", ");
 
+        // While each node's load is shown: the preset's, as measured (each node's average, as on
+        // its bar), and how many cores it's on
+        if (graph != nullptr && Curve::MultiCore::isLoadShown())
+        {
+            const auto info = graph->graph.getParallelInfo();
+            float load = 0.0f;
+
+            for (auto* node : graph->graph.getNodes())
+                load += node->getProcessingLoad().average;
+
+            text << dot << "Load " << roundToInt (100.0f * load) << "%";
+
+            if (info.numTasks > 0)
+                text << ", longest chain " << roundToInt (100.0f * info.measuredCriticalPath) << "%";
+
+            if (info.renderingInParallel && graphWorkers != nullptr)
+            {
+                const auto stats = graphWorkers->getStats();
+                text << ", on " << (graphWorkers->getNumWorkers() + 1) << " cores";
+
+                if (stats.workersInWorkgroup < graphWorkers->getNumWorkers())
+                    text << " (" << stats.workersInWorkgroup << " of " << graphWorkers->getNumWorkers() << " in the device's workgroup)";
+            }
+            else
+            {
+                text << ", on one core";
+            }
+        }
+
         return text;
     };
 
@@ -3132,6 +3241,12 @@ void GraphDocumentComponent::init()
     // The master follows the preset's tempo and transport, as its plug-ins play along with it
     masterGraph->graph.setPlayHead (&graph->graph.transport);
     graphPlayer.setMasterProcessor (&masterGraph->graph);
+
+    Curve::MultiCore::loadLoadShownSetting();
+    Curve::MultiCore::applyToNodes (graph->graph);
+    Curve::MultiCore::applyToNodes (masterGraph->graph);
+    applyMultiCoreProcessing();
+    saveBusyLoads.startTimer (60 * 1000);
 
     // For the Master node's label
     PluginGraph::describeMaster = [this]
@@ -3369,6 +3484,15 @@ void GraphDocumentComponent::createNewPlugin (const PluginDescriptionAndPreferen
 void GraphDocumentComponent::releaseGraph()
 {
     deviceManager.removeAudioCallback (&graphPlayer);
+
+    // Nothing renders now, so the graphs can let go of the workers
+    saveBusyLoads.stopTimer();
+    saveMultiCoreLoads();
+
+    for (auto* g : { graph.get(), masterGraph.get() })
+        if (g != nullptr)
+            g->graph.setParallelProcessing (nullptr, AudioProcessorGraph::ParallelMode::off);
+
     deviceManager.removeMidiInputDeviceCallback ({}, midiEngine.get());
 
     midiEngine->setLearning (false);
@@ -3542,8 +3666,56 @@ void GraphDocumentComponent::setMasterBusChannels (int numChannels)
         endMasterTransition();
 }
 
+void GraphDocumentComponent::applyMultiCoreProcessing()
+{
+    const auto mode = Curve::MultiCore::getMode();
+
+    if (mode != Curve::MultiCore::Mode::off && graphWorkers == nullptr && AudioGraphWorkers::getDefaultNumWorkers() > 0)
+    {
+        graphWorkers = std::make_unique<AudioGraphWorkers>();
+        lastWorkgroup = {};
+        workersBlockSize = 0;
+        passDeviceToWorkers();
+    }
+
+    for (auto* g : { graph.get(), masterGraph.get() })
+        if (g != nullptr)
+            g->graph.setParallelProcessing (graphWorkers.get(), graphWorkers != nullptr ? Curve::MultiCore::toGraphMode (mode)
+                                                                                         : AudioProcessorGraph::ParallelMode::off);
+}
+
+// The device's workgroup, which the workers join, and its block, for their scheduling. Whenever
+// the device changes, even if its settings are the same, as a device opened again can have a new
+// workgroup
+void GraphDocumentComponent::passDeviceToWorkers()
+{
+    if (graphWorkers == nullptr)
+        return;
+
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto workgroup = deviceManager.getDeviceAudioWorkgroup();
+    const auto rate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+    const auto block = device != nullptr ? device->getCurrentBufferSizeSamples() : 0;
+
+    if (workgroup == lastWorkgroup && exactlyEqual (rate, workersSampleRate) && block == workersBlockSize && device != nullptr)
+        return;
+
+    lastWorkgroup = workgroup;
+    workersSampleRate = rate;
+    workersBlockSize = block;
+    graphWorkers->setDeviceDetails (workgroup, rate, block);
+}
+
+void GraphDocumentComponent::saveMultiCoreLoads()
+{
+    Curve::MultiCore::saveBusyLoads ({ graph != nullptr ? &graph->graph : nullptr,
+                                       masterGraph != nullptr ? &masterGraph->graph : nullptr });
+}
+
 void GraphDocumentComponent::propagateDeviceSettingsToNodes()
 {
+    passDeviceToWorkers();
+
     if (auto* device = deviceManager.getCurrentAudioDevice())
     {
         juce::String currentDeviceName = device->getName();
@@ -3628,6 +3800,16 @@ void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
 {
     updateMidiOutput();
     updateCropStatus();
+
+    // A node added: kept on the rendering thread if it must be, and told how busy it was last time
+    if (graph != nullptr && source == &graph->graph)
+        Curve::MultiCore::applyToNodes (graph->graph);
+
+    if (masterGraph != nullptr && source == &masterGraph->graph)
+        Curve::MultiCore::applyToNodes (masterGraph->graph);
+
+    if (source == &deviceManager)
+        passDeviceToWorkers();
 
     if (source == &graph->graph)
     {

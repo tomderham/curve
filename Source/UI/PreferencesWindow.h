@@ -27,6 +27,7 @@
 #include "CurveFolders.h"
 #include "ProgramNumbersComponent.h"
 #include "SessionRecovery.h"
+#include "MultiCoreProcessing.h"
 
 inline bool attemptToEnableLoginItem()
 {
@@ -89,7 +90,7 @@ public:
         for (auto* page : std::initializer_list<juce::Component*> { &general, &menuBar, &files, &keyboard, &midi })
             matchLabelSizes (*page);
 
-        setSize (560, 550);
+        setSize (560, 580);
     }
 
     void resized() override { tabs.setBounds (getLocalBounds().reduced (8)); }
@@ -174,6 +175,25 @@ private:
                     settings->saveIfNeeded();
                 }
                 SystemSleepManager::setPreventSystemSleep (newState);
+            };
+
+            multiCoreLabel.setText ("Multi-Core Processing:", juce::dontSendNotification);
+            multiCore.addItem ("Automatic", 1);
+            multiCore.addItem ("Off", 2);
+            multiCore.setTooltip ("When a preset is heavy, plug-ins on separate branches, such as instruments with "
+                                  "effects of their own, are processed at the same time on other cores");
+            multiCore.onChange = [this]
+            {
+                // Testing's "always" is kept until another choice is made here
+                const auto chosen = multiCore.getSelectedId() == 2 ? Curve::MultiCore::Mode::off : Curve::MultiCore::Mode::automatic;
+
+                if ((chosen == Curve::MultiCore::Mode::off) != (Curve::MultiCore::getMode() == Curve::MultiCore::Mode::off))
+                {
+                    Curve::MultiCore::setMode (chosen);
+
+                    if (window.graphHolder != nullptr)
+                        window.graphHolder->applyMultiCoreProcessing();
+                }
             };
 
             releaseWhenIdle.setButtonText ("Release audio interface when idle");
@@ -261,7 +281,7 @@ private:
                         u->checkForUpdates (true);
             };
 
-            for (auto* c : std::initializer_list<juce::Component*> { &openAtLogin, &dockLabel, &dockMode, &preventSleep, &releaseWhenIdle,
+            for (auto* c : std::initializer_list<juce::Component*> { &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle,
                                                                     &pluginWindowsOnAllSpaces, &lockedLabel, &hideTitleBars, &showBackdrop,
                                                                     &unsavedLabel, &keepOnQuit, &saveForCrashes, &updatesLabel, &autoCheck, &checkNow })
                 addAndMakeVisible (c);
@@ -271,6 +291,7 @@ private:
         {
             openAtLogin.setToggleState (LoginItemManager::getStatus() == LoginItemManager::Status::enabled, juce::dontSendNotification);
             dockMode.setSelectedId ((int) DockIconManager::getMode() + 1, juce::dontSendNotification);
+            multiCore.setSelectedId (Curve::MultiCore::getMode() == Curve::MultiCore::Mode::off ? 2 : 1, juce::dontSendNotification);
             releaseWhenIdle.setToggleState (IdleReleaseController::isEnabledInSettings(), juce::dontSendNotification);
             pluginWindowsOnAllSpaces.setToggleState (PluginWindow::isShownOnAllSpaces(), juce::dontSendNotification);
             hideTitleBars.setToggleState (PluginWindow::areTitleBarsHiddenWhenLocked(), juce::dontSendNotification);
@@ -298,6 +319,12 @@ private:
                 dockMode.setBounds (row.removeFromLeft (220).reduced (0, 3));
             }
 
+            {
+                auto row = r.removeFromTop (rowHeight);
+                multiCoreLabel.setBounds (row.removeFromLeft (160));
+                multiCore.setBounds (row.removeFromLeft (180).reduced (0, 3));
+            }
+
             lockedLabel.setBounds (r.removeFromTop (rowHeight));
 
             // Under the lock, which it goes with
@@ -319,8 +346,8 @@ private:
 
         MainHostWindow& window;
         std::shared_ptr<std::atomic<GitHubUpdater*>> updaterToken;
-        juce::Label dockLabel;
-        juce::ComboBox dockMode;
+        juce::Label dockLabel, multiCoreLabel;
+        juce::ComboBox dockMode, multiCore;
         juce::ToggleButton openAtLogin, preventSleep, releaseWhenIdle, pluginWindowsOnAllSpaces, hideTitleBars, showBackdrop, autoCheck;
         juce::ToggleButton keepOnQuit, saveForCrashes;
         juce::Label lockedLabel, unsavedLabel;

@@ -4,13 +4,20 @@
 # so each test that needs them doesn't build them again.
 #
 # Usage: objects="$(sh tests/common/juce_modules.sh)"
+# With CURVE_TEST_SANITIZE=thread, built with ThreadSanitizer instead, kept apart by its flags
 # Then compile with: $JUCE_TEST_FLAGS (printed by: sh tests/common/juce_modules.sh --flags)
 set -e
 
 here="$(cd "$(dirname "$0")" && pwd)"
 juce="$here/../../JUCE/modules"
 
-flags="-std=c++17 -O1 -fsanitize=address,undefined -DDEBUG=1 -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
+# CURVE_TEST_SANITIZE picks the sanitizers, e.g. thread for the tests of threads (see graph-parallel)
+sanitize="${CURVE_TEST_SANITIZE:-address,undefined}"
+
+# CURVE_TEST_ARCH builds for another architecture, e.g. x86_64 to run under Rosetta
+arch="${CURVE_TEST_ARCH:+-arch $CURVE_TEST_ARCH}"
+
+flags="$arch -std=c++17 -O1 -fsanitize=$sanitize -DDEBUG=1 -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
 -DJUCE_STANDALONE_APPLICATION=1 -DJUCE_USE_CURL=0 -DJUCE_WEB_BROWSER=0 -DJUCE_MODAL_LOOPS_PERMITTED=1 \
 -DJUCE_PLUGINHOST_AU=0 -DJUCE_PLUGINHOST_VST3=0 -DJUCE_PLUGINHOST_LV2=0 -DJUCE_PLUGINHOST_ARA=0 \
 -I$juce -I$here"

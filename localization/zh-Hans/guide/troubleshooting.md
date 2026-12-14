@@ -45,6 +45,14 @@ Release audio interface when idle 已打开，并且由于没有播放任何内�
 
 有些插件有自己的旁通功能（其节点上的旁通按钮会使用它），但并不响应。这时按钮会显示插件已被旁通，而插件仍在继续处理。右键点按节点并选择 Use Curve's Bypass：Curve 就会自行旁通该插件。请参阅[节点菜单](editor.md)。
 
+## 重型预设导致音频出现爆音
+
+右键点按编辑器背景并选择 Show Processing Load，查看哪些插件占用最多。确认 Preferences 中的 Multi-Core Processing 设为 Automatic。它会将位于不同分支上的插件分散到多个核心，但链中前后相接的插件仍在一个核心上轮流处理，因此由重型插件组成的长链仍可能负载过高。在 [Audio Settings](audio-settings.md) 中增大缓冲区大小可以给每个插件更多时间，但会增加延迟。请参阅[查看每个节点占用多少处理能力](editor.md)。
+
+## 插件只在 Multi-Core Processing 下出现爆音或崩溃
+
+少数较旧的插件在其两个副本同时运行时无法正常工作。右键点按该插件的节点并选择 Exclude from Multi-Core Processing，这会让它的所有副本都在一个核心上处理。如果仍无帮助，请在 Preferences 中将 Multi-Core Processing 设为 Off。
+
 ## 插件不会随 Bypass Effects 关闭
 
 Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）以及 Meter 会继续运行，因为旁通它们只会让它们变得无声。要关闭其中某个，请使用它自己的开关。

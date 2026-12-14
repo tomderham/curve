@@ -45,6 +45,14 @@ Release audio interface when idle is on, and Curve has let the interface go beca
 
 Some plug-ins have a bypass of their own, which the bypass button on their node uses, but don't act on it. The button then shows the plug-in as bypassed while it goes on processing. Right-click the node and select Use Curve's Bypass: Curve then bypasses the plug-in itself. See [Node menu](editor.md).
 
+## The audio crackles with a heavy preset
+
+Right-click the editor's background and select Show Processing Load, to see which plug-ins take the most. Check that Multi-Core Processing is set to Automatic in Preferences. It spreads plug-ins on separate branches across cores, but plug-ins one after another in a chain still take turns on one core, so a long chain of heavy plug-ins can still be too much. A larger buffer size in [Audio settings](audio-settings.md) gives each plug-in more time, at the cost of latency. See [See how much each node takes](editor.md).
+
+## A plug-in crackles or crashes only with Multi-Core Processing
+
+A few older plug-ins don't work when two copies of them run at the same time. Right-click the plug-in's node and select Exclude from Multi-Core Processing, which keeps every copy of it on one core. If that doesn't help, set Multi-Core Processing to Off in Preferences.
+
 ## A plug-in doesn't turn off with Bypass Effects
 
 Bypass Effects only bypasses effects. Audio sources, such as instruments, the Player and the Looper, and Meters keep running, as bypassing them would only make them go silent. To turn one off, use its own switch.

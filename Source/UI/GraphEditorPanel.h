@@ -48,6 +48,7 @@
 
 #include <JuceHeader.h>
 #include "../Plugins/PluginGraph.h"
+#include "MultiCoreProcessing.h"
 #include "../Midi/MidiControlEngine.h"
 #include "../AudioDiagnostics.h"
 #include "../AudioConstants.h"
@@ -133,6 +134,10 @@ private:
     OwnedArray<ConnectorComponent> connectors;
     std::unique_ptr<ConnectorComponent> draggingConnector;
     std::unique_ptr<PopupMenu> menu;
+    // Repaints the nodes while their loads are shown, and once more as they're hidden
+    TimedCallback loadRefresh { [this] { refreshLoads(); } };
+    bool wasShowingLoad = false;
+    void refreshLoads();
 
     class BurgerButton;
     std::unique_ptr<BurgerButton> burgerButton;
@@ -585,6 +590,14 @@ public:
     //==============================================================================
     void propagateDeviceSettingsToNodes();
 
+    /** Multi-Core Processing, from its setting: on or off for the preset's graph and the master's
+        (see MultiCoreProcessing.h). Call when the setting changes. */
+    void applyMultiCoreProcessing();
+
+    /** The workers rendering the graphs with the device's thread, or null while Multi-Core
+        Processing has been off since Curve opened. */
+    const AudioGraphWorkers* getGraphWorkers() const  { return graphWorkers.get(); }
+
     void startPresetTransition() { isInPresetTransition = true; graphPlayer.startFadeOut(); }
     void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted(); graphPlayer.startFadeIn(); }
     void holdOutputUntilFadeIn() { graphPlayer.holdSilentUntilFadeIn(); }
@@ -620,6 +633,16 @@ private:
     AudioProcessorGraph::NodeID croppingNode;
     PluginGraph* croppingGraph = nullptr;   // whose window it is
     void updateCropStatus();
+
+    // Multi-Core Processing's workers, made the first time it's on and kept until the graphs have
+    // gone, as they render with them. The busy loads are saved each minute
+    std::unique_ptr<AudioGraphWorkers> graphWorkers;
+    AudioWorkgroup lastWorkgroup;
+    double workersSampleRate = 0.0;
+    int workersBlockSize = 0;
+    TimedCallback saveBusyLoads { [this] { saveMultiCoreLoads(); } };
+    void passDeviceToWorkers();
+    void saveMultiCoreLoads();
 
     juce::String lastDeviceName;
     double lastSampleRate = 0.0;

@@ -31,6 +31,12 @@ Faites glisser un nœud pour le déplacer. Les nœuds s’alignent sur une grill
 
 Pour organiser tout le graphe selon le flux du signal, cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Tidy Up Layout. Si le graphe a besoin de plus de place, la fenêtre s’agrandit pour le contenir, jusqu’à la taille de votre écran. Undo Tidy Up restaure ensuite votre disposition et la taille de la fenêtre, jusqu’à ce que vous déplaciez de nouveau un nœud.
 
+## Voir ce que prend chaque nœud
+
+Cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Show Processing Load. Chaque nœud indique alors la part du temps de mémoire tampon de l’interface audio que prend son traitement, sous forme de chiffre et de barre le long de son bord inférieur. Le vert indique moins d’un quart, l’orange moins de la moitié, et le rouge davantage. La barre d’état indique la charge du préréglage, la charge de sa plus longue chaîne, qui est le minimum que le préréglage peut prendre, et le nombre de cœurs qu’il utilise. Un nœud marqué 1 core est exclu de Multi-Core Processing. Sélectionnez de nouveau Show Processing Load pour masquer l’affichage.
+
+Si le son craque avec un préréglage lourd, vous voyez ainsi quels plug-ins examiner. Avec Multi-Core Processing activé, les plug-ins de branches séparées se partagent le travail entre plusieurs cœurs : un préréglage peut donc prendre plus d’un cœur, tant qu’aucune chaîne à elle seule n’en prend plus d’un. Voir [Référence des réglages](settings.md).
+
 ## Contourner un nœud
 
 Cliquez sur le bouton d’alimentation du nœud. Cliquez de nouveau pour le réactiver. Vous pouvez aussi cliquer avec le bouton droit sur le nœud et sélectionner Bypass.
@@ -116,6 +122,7 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 | Import EQ from AutoEQ... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Modifie les dispositions de canaux d’un plug-in, et désactive ou masque ses broches. Voir ci-dessous. |
+| Exclude from Multi-Core Processing | Affiché pour les plug-ins. Tient le plug-in à l’écart des autres cœurs qu’utilise Multi-Core Processing, pour un plug-in qui craque ou plante seulement quand ce réglage est activé. S’applique à toutes les instances du plug-in et n’accélère rien. Voir [Référence des réglages](settings.md). |
 | Use Curve's Bypass | Affiché pour les plug-ins qui ont leur propre contournement, utilisé par le bouton de contournement. Certains plug-ins n’appliquent pas le leur : activez cette option, et Curve contourne lui-même le plug-in en laissant passer son entrée telle quelle. Tant que Curve le contourne, un plug-in ayant de la latence ne retarde pas le signal. |
 | Audio Settings... | Affiché sur les nœuds d’entrée et de sortie audio. Ouvre Audio Settings. |
 | Save Plug-in State | Enregistre les réglages du plug-in dans un fichier. |

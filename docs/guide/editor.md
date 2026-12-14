@@ -33,6 +33,12 @@ To make room in a chain, for example for a new node, hold Shift while dragging a
 
 To arrange the whole graph by signal flow, right-click the background and select Tidy Up Layout. If the graph needs more room, the window grows to fit, up to the size of your screen. Undo Tidy Up then restores your layout and window size, until you next move a node.
 
+## See how much each node takes
+
+Right-click the background and select Show Processing Load. Each node then shows how much of the audio interface's buffer time it takes to process, as a figure and a bar along its bottom edge. Green is under a quarter, orange under a half, and red more. The status bar shows the preset's load, the load of its longest chain, which is the least the preset can take, and how many cores it's on. A node marked 1 core is excluded from Multi-Core Processing. Select Show Processing Load again to hide it.
+
+If the audio crackles with a heavy preset, this shows which plug-ins to look at. With Multi-Core Processing on, plug-ins on separate branches share the work across cores, so a preset can take more than one core's worth, as long as no single chain takes more than one. See [Settings](settings.md).
+
 ## Bypass a node
 
 Click the power button on the node. Click it again to re-enable the node. You can also right-click the node and select Bypass.
@@ -118,6 +124,7 @@ Right-click a node for these options:
 | Import EQ from AutoEQ... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Changes a plug-in's channel layouts, and turns off or hides its pins. See below. |
+| Exclude from Multi-Core Processing | Shown for plug-ins. Keeps the plug-in off the other cores that Multi-Core Processing uses, for a plug-in that crackles or crashes only when it's on. It applies to every instance of the plug-in, and doesn't make anything faster. See [Settings](settings.md). |
 | Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. While Curve bypasses it, a plug-in with latency isn't delayed by it. |
 | Audio Settings... | Shown on audio input and output nodes. Opens Audio Settings. |
 | Save Plug-in State | Saves the plug-in's settings to a file. |

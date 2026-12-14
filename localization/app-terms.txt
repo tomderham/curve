@@ -17,6 +17,7 @@ Lock Plug-in Windows for This Preset
 MIDI Mappings for Current Preset...
 Parametric EQ (import from file...)
 Show plug-in windows on all Spaces
+Exclude from Multi-Core Processing
 Control Interface Loopback Volume
 Release audio interface when idle
 Unsaved changes to current preset
@@ -56,12 +57,14 @@ Hide their title bars
 Scan for New Plug-ins
 Restore Window Layout
 Save Window Layout to
+Multi-Core Processing
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
 Menu Bar Panel Shows
 Show Plug-in Windows
 Move to Applications
+Show Processing Load
 Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O
@@ -307,6 +310,7 @@ Studio
 Spread
 12-bit
 16-bit
+1 core
 Color
 Attack
 Supply
