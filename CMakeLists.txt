@@ -67,6 +67,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/ReverbNode.cpp
     Source/Plugins/ResonatorNode.cpp
     Source/Plugins/ResonatorEditor.cpp
+    Source/Plugins/WidenerNode.cpp
+    Source/Plugins/WidenerEditor.cpp
     Source/Plugins/DigitalDelayNode.cpp
     Source/Plugins/DigitalDelayEditor.cpp
     Source/Plugins/IRLoaderNode.cpp

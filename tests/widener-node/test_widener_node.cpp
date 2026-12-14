@@ -1,0 +1,208 @@
+/*  The Widener node: its saved state, Bass Mono's Off, the layouts it accepts, a mono input reaching both
+    sides, each model's mono sum, the crossfade when the model changes, and bypass (and its fade).
+
+    Built against Curve's own WidenerNode.cpp (see run.sh). The processing itself is tested in
+    tests/widener-dsp.
+*/
+
+#include "../../Source/Plugins/WidenerNode.h"
+#include <cmath>
+#include <cstdio>
+
+juce::AudioProcessorEditor* WidenerNode::createEditor() { return nullptr; }
+
+static int failures = 0;
+
+static void check (const char* what, bool ok)
+{
+    std::printf ("%s %s\n", ok ? "  ok  " : "FAILED", what);
+    failures += ok ? 0 : 1;
+}
+
+static bool near (float a, float b) { return std::abs (a - b) < 0.01f; }
+
+static double rms (const juce::AudioBuffer<float>& b, int ch, int from, int to)
+{
+    double sum = 0.0;
+    for (int n = from; n < to; ++n)
+        sum += (double) b.getSample (ch, n) * b.getSample (ch, n);
+    return std::sqrt (sum / juce::jmax (1, to - from));
+}
+
+/** A plucked tone, as a guitar note, starting every 0.25 s, at sample 'at' of the run. */
+static float pluck (long long at, double sr)
+{
+    const double t = std::fmod ((double) at / sr, 0.25);
+    const auto k = (unsigned) (at * 2654435761ull >> 7);
+    const double noise = ((double) (k & 0xffff) / 32768.0 - 1.0);
+    return (float) (0.3 * std::exp (-t / 0.2) * std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * t)
+                    + 0.1 * std::exp (-t / 0.004) * noise);
+}
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    constexpr double sr = 48000.0;
+    constexpr int block = 256;
+    juce::MidiBuffer midi;
+
+    std::printf ("Saved state\n");
+    {
+        WidenerNode a;
+        a.getModelParameter().set (1.0f);
+        a.getSourceParameter().set (1.0f);
+        a.getLayoutParameter().set (1.0f);
+        a.getTightnessParameter().set (20.0f);
+        a.getLevelParameter().set (-7.5f);
+        a.getMonoFoldParameter().set (40.0f);
+        a.getDoubleBassMonoParameter().set (90.0f);
+        a.getAmountParameter().set (55.0f);
+        a.getSpreadBassMonoParameter().set (200.0f);
+        a.getWidthParameter().set (160.0f);
+        a.getGuardParameter().set (0.0f);
+        a.getWidthBassMonoParameter().set (120.0f);
+        a.getBypassParam().set (1.0f);
+        juce::MemoryBlock state;
+        a.getStateInformation (state);
+
+        WidenerNode b;
+        b.setStateInformation (state.getData(), (int) state.getSize());
+        check ("the choices come back", b.getModelParameter().getIndex() == 1 && b.getSourceParameter().getIndex() == 1
+                                            && b.getLayoutParameter().getIndex() == 1);
+        check ("the knobs come back",
+               near (b.getTightnessParameter().get(), 20.0f) && near (b.getLevelParameter().get(), -7.5f)
+                   && near (b.getMonoFoldParameter().get(), 40.0f) && near (b.getDoubleBassMonoParameter().get(), 90.0f)
+                   && near (b.getAmountParameter().get(), 55.0f) && near (b.getSpreadBassMonoParameter().get(), 200.0f)
+                   && near (b.getWidthParameter().get(), 160.0f) && near (b.getWidthBassMonoParameter().get(), 120.0f));
+        check ("the switches come back", ! b.getGuardParameter().isOn() && b.getBypassParam().isOn());
+
+        auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+        check ("choices are saved by name", xml != nullptr && xml->getStringAttribute ("model") == "Spread"
+                                                && xml->getStringAttribute ("source") == "Vocal");
+
+        juce::XmlElement partial ("WIDENER_SETTINGS");
+        partial.setAttribute ("model", "Width");
+        juce::MemoryBlock partialState;
+        juce::AudioProcessor::copyXmlToBinary (partial, partialState);
+        WidenerNode c;
+        c.getAmountParameter().set (10.0f);
+        c.getGuardParameter().set (0.0f);
+        c.setStateInformation (partialState.getData(), (int) partialState.getSize());
+        check ("missing attributes take defaults", c.getModelParameter().getIndex() == 2 && near (c.getAmountParameter().get(), 70.0f)
+                                                       && c.getGuardParameter().isOn() && near (c.getSpreadBassMonoParameter().get(), 150.0f));
+    }
+
+    std::printf ("Bass Mono\n");
+    {
+        WidenerNode node;
+        auto& p = node.getDoubleBassMonoParameter();
+        check ("Double's starts Off", p.getText (p.getValue(), 16) == "Off");
+        check ("typing Off sets the bottom", p.getRange().convertFrom0to1 (p.getValueForText ("off")) == WidenerNode::bassMonoOffHz);
+        check ("a frequency shows in Hz", p.getText (p.getRange().convertTo0to1 (120.0f), 16) == "120 Hz");
+    }
+
+    std::printf ("Processing\n");
+    {
+        WidenerNode node;
+        check ("stereo and mono inputs are allowed, mono output is not",
+               node.setBusesLayout ({ { juce::AudioChannelSet::mono() }, { juce::AudioChannelSet::stereo() } })
+                   && node.setBusesLayout ({ { juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::stereo() } })
+                   && ! node.checkBusesLayoutSupported ({ { juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::mono() } }));
+
+        node.setBusesLayout ({ { juce::AudioChannelSet::mono() }, { juce::AudioChannelSet::stereo() } });
+        node.getMonoFoldParameter().set (100.0f);   // Complementary: the mono sum is the dry sound
+        node.prepareToPlay (sr, block);
+        juce::AudioBuffer<float> buffer (2, block);
+        long long at = 0;
+
+        // Runs 'blocks' blocks of plucks; returns the worst error of the mono sum against the input, and the
+        // right side's level
+        const auto runBlocks = [&] (int blocks, double& worstMono, double& rightLevel)
+        {
+            worstMono = 0.0;
+            rightLevel = 0.0;
+            for (int b = 0; b < blocks; ++b)
+            {
+                buffer.clear();
+                for (int n = 0; n < block; ++n)
+                    buffer.setSample (0, n, pluck (at + n, sr));
+                juce::AudioBuffer<float> in (buffer);
+                node.processBlock (buffer, midi);
+                for (int n = 0; n < block; ++n)
+                    worstMono = juce::jmax (worstMono, (double) std::abs (0.5f * (buffer.getSample (0, n) + buffer.getSample (1, n)) - in.getSample (0, n)));
+                rightLevel += rms (buffer, 1, 0, block) / blocks;
+                at += block;
+            }
+        };
+
+        double worst = 0.0, right = 0.0;
+        runBlocks (200, worst, right);
+        check ("Double at Mono Fold 100%, from a mono input: the mono sum is the input", worst < 1e-6);
+        check ("Double from a mono input: the right side has sound", right > 0.01);
+
+        // Switching to Spread: a crossfade, and the mono sum stays the input throughout
+        node.getModelParameter().set (1.0f);
+        runBlocks (40, worst, right);
+        check ("switching Double to Spread: the mono sum stays the input", worst < 1e-6);
+
+        // Width, from a mono input, has nothing to widen: both sides are the input
+        node.getModelParameter().set (2.0f);
+        runBlocks (20, worst, right);
+        buffer.clear();
+        for (int n = 0; n < block; ++n)
+            buffer.setSample (0, n, pluck (at + n, sr));
+        juce::AudioBuffer<float> in (buffer);
+        node.processBlock (buffer, midi);
+        bool same = true;
+        for (int n = 0; n < block; ++n)
+            same = same && buffer.getSample (0, n) == in.getSample (0, n) && buffer.getSample (1, n) == in.getSample (0, n);
+        check ("Width from a mono input: both sides are the input", same);
+
+        // Bypassed: after the fade, the input passes straight through
+        node.getModelParameter().set (0.0f);
+        node.getBypassParam().set (1.0f);
+        runBlocks (6, worst, right);
+        buffer.clear();
+        for (int n = 0; n < block; ++n)
+            buffer.setSample (0, n, std::sin (n * 0.1f) * 0.5f);
+        juce::AudioBuffer<float> sine (buffer);
+        node.processBlock (buffer, midi);
+        bool through = true;
+        for (int n = 0; n < block; ++n)
+            through = through && buffer.getSample (0, n) == sine.getSample (0, n) && buffer.getSample (1, n) == sine.getSample (0, n);
+        check ("bypassed, the mono input passes through to both sides", through);
+
+        // Back on: from clean state, so silence in gives silence out
+        node.getBypassParam().set (0.0f);
+        buffer.clear();
+        node.processBlock (buffer, midi);
+        check ("switched back on, it starts silent", rms (buffer, 0, 0, block) == 0.0 && rms (buffer, 1, 0, block) == 0.0);
+    }
+
+    std::printf ("Stereo input\n");
+    {
+        WidenerNode node;
+        node.setBusesLayout ({ { juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::stereo() } });
+        node.getModelParameter().set (2.0f);
+        node.prepareToPlay (sr, block);
+        juce::AudioBuffer<float> buffer (2, block);
+        bool same = true;
+        for (int b = 0; b < 20; ++b)
+        {
+            for (int n = 0; n < block; ++n)
+            {
+                buffer.setSample (0, n, pluck (b * block + n, sr));
+                buffer.setSample (1, n, 0.5f * pluck (b * block + n + 100, sr));
+            }
+            juce::AudioBuffer<float> in (buffer);
+            node.processBlock (buffer, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int n = 0; n < block; ++n)
+                    same = same && buffer.getSample (ch, n) == in.getSample (ch, n);
+        }
+        check ("Width at 100%: a stereo input passes bit for bit", same);
+    }
+
+    std::printf (failures == 0 ? "\nAll Widener node tests passed.\n" : "\n%d FAILED\n", failures);
+    return failures == 0 ? 0 : 1;
+}

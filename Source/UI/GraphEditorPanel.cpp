@@ -228,6 +228,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Stereo Utility")
         return "Stereo Utility: Swaps L/R, mixes to mono, keeps the left or right only, and sets stereo width (0-200%)";
 
+    if (name == "Widener")
+        return "Widener: A natural double take of a guitar or vocal, mono-safe stereo from a mono sound, or stereo width with a guard";
+
     if (name == "Mid/Side Encoder")
         return "Mid/Side Encoder: Encodes L/R into Mid (pin 1) and Side (pin 2), to process them separately (pair it with a decoder)";
 

@@ -1288,7 +1288,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             { "Impulse Responses", { "IR Loader" } },
             { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
             { "Level",           { "Gain", "Noise Gate", "Compressor", "Clipper", "Meter" } },
-            { "Stereo",          { "Pan", "Stereo Utility", "Mid/Side Encoder", "Mid/Side Decoder" } },
+            { "Stereo",          { "Pan", "Stereo Utility", "Widener", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Tuning",          { "Tuner" } },
             { "Effects",         { "BBD Modulation", "Digital Delay", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
