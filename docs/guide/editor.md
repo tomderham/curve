@@ -35,7 +35,7 @@ To arrange the whole graph by signal flow, right-click the background and select
 
 ## See how much each node takes
 
-Right-click the background and select Show Processing Load. Each node then shows how much of the audio interface's buffer time it takes to process, as a figure and a bar along its bottom edge. Green is under a quarter, orange under a half, and red more. The status bar shows the preset's load, the load of its longest chain, which is the least the preset can take, and how many cores it's on. A node marked 1 core is excluded from Multi-Core Processing. Select Show Processing Load again to hide it.
+Right-click the background and select Show Processing Load. Each node then shows how much of the audio interface's buffer time it takes to process, as a figure and a bar along its bottom edge. Green is under a quarter, orange under a half, and red more. The status bar shows the preset's load, the load of its longest chain, which is the least the preset can take, and how many cores it's on. While you're editing the master, it shows the master's instead. A node marked 1 core is excluded from Multi-Core Processing. Select Show Processing Load again to hide it.
 
 If the audio crackles with a heavy preset, this shows which plug-ins to look at. With Multi-Core Processing on, plug-ins on separate branches share the work across cores, so a preset can take more than one core's worth, as long as no single chain takes more than one. See [Settings](settings.md).
 

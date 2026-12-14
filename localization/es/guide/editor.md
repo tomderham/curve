@@ -33,7 +33,7 @@ Para organizar todo el grafo según el flujo de la señal, haz clic con el botó
 
 ## Ver cuánto consume cada nodo
 
-Haz clic derecho en el fondo y selecciona Show Processing Load. Cada nodo muestra entonces qué parte del tiempo de búfer de la interfaz de audio le lleva procesar, como cifra y como barra a lo largo de su borde inferior. Verde es menos de un cuarto, naranja menos de la mitad y rojo más. La barra de estado muestra la carga del preset, la carga de su cadena más larga, que es lo mínimo que puede consumir el preset, y en cuántos núcleos se ejecuta. Un nodo marcado con 1 core está excluido de Multi-Core Processing. Selecciona Show Processing Load de nuevo para ocultarlo.
+Haz clic derecho en el fondo y selecciona Show Processing Load. Cada nodo muestra entonces qué parte del tiempo de búfer de la interfaz de audio le lleva procesar, como cifra y como barra a lo largo de su borde inferior. Verde es menos de un cuarto, naranja menos de la mitad y rojo más. La barra de estado muestra la carga del preset, la carga de su cadena más larga, que es lo mínimo que puede consumir el preset, y en cuántos núcleos se ejecuta. Mientras editas el máster, muestra en su lugar las del máster. Un nodo marcado con 1 core está excluido de Multi-Core Processing. Selecciona Show Processing Load de nuevo para ocultarlo.
 
 Si el audio cruje con un preset pesado, así ves qué plug-ins revisar. Con Multi-Core Processing activado, los plug-ins de ramas separadas reparten el trabajo entre núcleos, de modo que un preset puede consumir más de un núcleo, siempre que ninguna cadena por sí sola consuma más de uno. Consulta [Referencia de ajustes](settings.md).
 

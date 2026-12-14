@@ -535,7 +535,7 @@ static void testAutomatic()
 {
     juce::AudioGraphWorkers workers (3);
 
-    const auto run = [&] (double busySeconds, float hint, int blocks)
+    const auto run = [&] (double busySeconds, float hint, int blocks, bool excluded = false)
     {
         Graph graph;
         graph.setPlayConfigDetails (0, 2, rate, blockSize);
@@ -548,6 +548,7 @@ static void testAutomatic()
             spec.busySeconds = busySeconds;
             auto node = graph.addNode (std::make_unique<TestNode> (spec), {}, Update::none);
             node->setBusyLoadHint (hint);
+            node->setRunsOnRenderingThread (excluded);
             graph.addConnection ({ { node->nodeID, 0 }, { out->nodeID, 0 } }, Update::none);
         }
 
@@ -571,12 +572,68 @@ static void testAutomatic()
     const auto heavy = run (0.2 * blockSeconds, 0.0f, 20);
     const auto light = run (0.0, 0.0f, 20);
     const auto waiting = run (0.0, 0.3f, 1);   // idle instruments, which were busy when last played
+    const auto excluded = run (0.2 * blockSeconds, 0.0f, 20, true);
 
     std::printf ("        (heavy: load %.2f, longest chain %.2f; light: load %.3f; waiting for notes: load %.2f)\n",
                  heavy.expectedLoad, heavy.criticalPath, light.expectedLoad, waiting.expectedLoad);
     check ("four heavy instruments render in parallel", heavy.renderingInParallel);
     check ("four light ones render on one thread", ! light.renderingInParallel);
     check ("instruments idle now, but busy when last played, render in parallel from the first block", waiting.renderingInParallel);
+    check ("four heavy instruments all kept on the rendering thread don't wake the workers for nothing",
+           ! excluded.renderingInParallel && excluded.criticalPath >= 0.75f * excluded.expectedLoad);
+}
+
+//==============================================================================
+// One heavy node, the only root, branching into three heavy ones: the workers woken at the start
+// of the block have long gone back to sleep when the root finishes, and must be woken again for
+// the branches
+static void testFanOut()
+{
+    juce::AudioGraphWorkers workers (3);
+    const auto blockSeconds = blockSize / rate;
+
+    Graph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+    const auto in = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    const auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+
+    NodeSpec rootSpec;
+    rootSpec.busySeconds = 0.2 * blockSeconds;
+    const auto root = graph.addNode (std::make_unique<TestNode> (rootSpec), {}, Update::none);
+    graph.addConnection ({ { in->nodeID, 0 }, { root->nodeID, 0 } }, Update::none);
+
+    for (int i = 0; i < 3; ++i)
+    {
+        NodeSpec spec;
+        spec.seed = (uint32_t) i + 2;
+        spec.busySeconds = 0.2 * blockSeconds;
+        const auto branch = graph.addNode (std::make_unique<TestNode> (spec), {}, Update::none);
+        graph.addConnection ({ { root->nodeID, 0 }, { branch->nodeID, 0 } }, Update::none);
+        graph.addConnection ({ { branch->nodeID, 0 }, { out->nodeID, i % 2 } }, Update::none);
+    }
+
+    graph.setParallelProcessing (&workers, Mode::always);
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+    const auto before = workers.getStats().tasksOnWorkers;
+    const int blocks = 40;
+
+    for (int b = 0; b < blocks; ++b)
+    {
+        graph.processBlock (buffer, midi);
+        juce::Thread::sleep (2);   // long enough between blocks for the workers to sleep
+    }
+
+    const auto onWorkers = workers.getStats().tasksOnWorkers - before;
+    graph.setParallelProcessing (nullptr, Mode::off);
+    graph.releaseResources();
+
+    std::printf ("        (one root branching three ways: %llu tasks on the workers in %d blocks)\n",
+                 (unsigned long long) onWorkers, blocks);
+    check ("a lone root's branches still go to the workers", onWorkers >= (juce::uint64) blocks);
 }
 
 //==============================================================================
@@ -1083,6 +1140,7 @@ int main (int argc, char** argv)
         testPinned();
         testTasks();
         testAutomatic();
+        testFanOut();
         testRebuildWhileRendering();
         testChaos (3.0);
         testWorkersComeAndGo();

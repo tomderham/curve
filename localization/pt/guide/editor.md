@@ -33,7 +33,7 @@ Para organizar o grafo inteiro pelo fluxo do sinal, clique com o botão direito 
 
 ## Veja quanto cada nó consome
 
-Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó passa a mostrar quanto do tempo de buffer da interface de áudio seu processamento consome, como número e como barra ao longo da borda inferior. Verde é menos de um quarto, laranja menos da metade e vermelho mais. A barra de status mostra a carga do preset, a carga da sua cadeia mais longa, que é o mínimo que o preset pode consumir, e em quantos núcleos ele está. Um nó marcado com 1 core está excluído do Multi-Core Processing. Selecione Show Processing Load de novo para ocultar.
+Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó passa a mostrar quanto do tempo de buffer da interface de áudio seu processamento consome, como número e como barra ao longo da borda inferior. Verde é menos de um quarto, laranja menos da metade e vermelho mais. A barra de status mostra a carga do preset, a carga da sua cadeia mais longa, que é o mínimo que o preset pode consumir, e em quantos núcleos ele está. Enquanto você edita o master, ela mostra os do master. Um nó marcado com 1 core está excluído do Multi-Core Processing. Selecione Show Processing Load de novo para ocultar.
 
 Se o áudio estala com um preset pesado, isso mostra quais plug-ins examinar. Com o Multi-Core Processing ativado, plug-ins em ramos separados dividem o trabalho entre núcleos, então um preset pode consumir mais de um núcleo, desde que nenhuma cadeia sozinha consuma mais de um. Consulte [Referência de ajustes](settings.md).
 

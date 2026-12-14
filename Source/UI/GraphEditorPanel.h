@@ -542,6 +542,12 @@ public:
     void createNewPlugin (const PluginDescriptionAndPreference&, Point<int> position);
     bool closeAnyOpenPluginWindows();
 
+private:
+    // Multi-Core Processing's workers, made the first time it's on. Declared before the graphs,
+    // which render with them, so they're destroyed after them
+    std::unique_ptr<AudioGraphWorkers> graphWorkers;
+
+public:
     //==============================================================================
     std::unique_ptr<PluginGraph> graph;
 
@@ -634,9 +640,7 @@ private:
     PluginGraph* croppingGraph = nullptr;   // whose window it is
     void updateCropStatus();
 
-    // Multi-Core Processing's workers, made the first time it's on and kept until the graphs have
-    // gone, as they render with them. The busy loads are saved each minute
-    std::unique_ptr<AudioGraphWorkers> graphWorkers;
+    // What the workers (declared above) were last given, and the busy loads, saved each minute
     AudioWorkgroup lastWorkgroup;
     double workersSampleRate = 0.0;
     int workersBlockSize = 0;

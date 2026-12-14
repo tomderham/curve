@@ -3201,17 +3201,17 @@ void GraphDocumentComponent::init()
         if (! switches.isEmpty())
             text << dot << switches.joinIntoString (", ");
 
-        // While each node's load is shown: the preset's, as measured (each node's average, as on
-        // its bar), and how many cores it's on
-        if (graph != nullptr && Curve::MultiCore::isLoadShown())
+        // While each node's load is shown: that of the graph being edited, the preset's or the
+        // master's, as measured (each node's average, as on its bar), and how many cores it's on
+        if (auto* edited = getEditedGraph(); edited != nullptr && Curve::MultiCore::isLoadShown())
         {
-            const auto info = graph->graph.getParallelInfo();
+            const auto info = edited->graph.getParallelInfo();
             float load = 0.0f;
 
-            for (auto* node : graph->graph.getNodes())
+            for (auto* node : edited->graph.getNodes())
                 load += node->getProcessingLoad().average;
 
-            text << dot << "Load " << roundToInt (100.0f * load) << "%";
+            text << dot << (edited == masterGraph.get() ? "Master load " : "Load ") << roundToInt (100.0f * load) << "%";
 
             if (info.numTasks > 0)
                 text << ", longest chain " << roundToInt (100.0f * info.measuredCriticalPath) << "%";
