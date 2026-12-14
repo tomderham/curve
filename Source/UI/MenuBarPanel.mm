@@ -1416,8 +1416,8 @@ struct MenuBarPanel::Impl : private juce::Timer
         rebuild();
 
         // Curve has no Dock icon by default, so it's made active for the panel to take keys
-        // While it's open, the Dock icon stays as it is: adding or taking it away hands the focus
-        // to the Dock and back, which would close the panel, e.g. as a plug-in window opens from it
+        // While it's open, the Dock icon stays as it is: adding or taking it away changes Curve's
+        // activation policy, which can move the focus and close the panel, e.g. as a plug-in window opens from it
         DockIconManager::setChangesDeferred (true);
         statusButtonWindow = [button window];
 

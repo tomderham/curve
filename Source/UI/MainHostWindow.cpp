@@ -2616,9 +2616,9 @@ void MainHostWindow::showAboutBox()
 
 void MainHostWindow::showWindow()
 {
-    // A Dock icon first, while it's open, if that's set, so it can be found again. Adding one hands
-    // the focus to the Dock and back, so the editor's shown once that's done, or it'd be left behind
-    // other apps' windows
+    // A Dock icon first, while it's open, if that's set, so it can be found again. Adding one changes
+    // Curve's activation policy, which can move the focus, so the editor's shown once that's done, or
+    // it'd be left behind other apps' windows
     DockIconManager::setEditorOpen (true, [safeThis = SafePointer<MainHostWindow> (this)]
     {
         if (safeThis != nullptr)

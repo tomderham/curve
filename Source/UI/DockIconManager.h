@@ -36,8 +36,9 @@ namespace DockIconManager
     void setMode (Mode);
 
     /** Told as the editor opens and closes, for whileWindowsOpen. onceDone runs when Curve is ready
-        for the editor to be shown: at once, or once a Dock icon's been added, which hands the focus
-        to the Dock and back, and would leave a window shown meanwhile behind other apps'. */
+        for the editor to be shown: at once, or once a Dock icon's been added, which can move the focus
+        and would leave a window shown meanwhile behind other apps'. While changes are held (see
+        setChangesDeferred), at once, and the icon follows once they're not. */
     void setEditorOpen (bool isOpen, std::function<void()> onceDone = nullptr);
 
     /** Told by each graph (the preset's, the master's) whether any of its plug-in windows are open, shown or
@@ -46,7 +47,8 @@ namespace DockIconManager
     void setPluginWindowsOpen (const void* graph, bool areOpen);
 
     /** While set, e.g. while the menu bar panel's open, the icon isn't added or taken away, as that
-        hands the focus to the Dock and back; it is once it's cleared, if it should have been. */
+        can move the focus; it is once it's cleared, if it should have been. Changes are also held while
+        the Mac or its displays sleep, the screensaver runs or the screen's locked, and for a moment after. */
     void setChangesDeferred (bool shouldDefer);
 
     /** Applies the current setting from user preferences. */

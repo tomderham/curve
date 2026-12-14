@@ -176,11 +176,9 @@ namespace DockIconManager
 
         if (showInDock)
         {
-            // An app that becomes Regular while it's already active can end up with a
-            // menu bar that doesn't respond until it's re-activated, so hand focus to
-            // the Dock and take it back.
-            if (auto* dock = [[NSRunningApplication runningApplicationsWithBundleIdentifier: @"com.apple.dock"] firstObject])
-                [dock activateWithOptions: 0];
+            // The Dock isn't made active to take the focus back from it, as was once done for a menu bar
+            // that didn't respond after becoming Regular: that could leave the Dock stuck, the display black
+            // but for it, until it was restarted. Curve's windows are brought back once the icon's added.
 
             // Copied, as a block keeps a copy of what it uses. Done only if nothing's changed the Dock
             // icon since, e.g. the editor opened and closed again within the moment it takes
@@ -206,7 +204,10 @@ namespace DockIconManager
 
             // Changing policy can deactivate the app, which leaves its windows behind
             // other apps; bring it back to the front so open windows stay visible.
-            reactivate (windows, keyWindow);
+            // With none left, it isn't: macOS gives the focus to the app that had it.
+            if ([windows count] > 0)
+                reactivate (windows, keyWindow);
+
             [windows release];
             [keyWindow release];
 
@@ -238,6 +239,77 @@ namespace DockIconManager
         return mode == Mode::always || (mode == Mode::whileWindowsOpen && (editorOpen || pluginWindowsOpen));
     }
 
+    // Changes are also held while the Mac or its displays sleep, the screensaver runs or the screen's
+    // locked, and for a moment once they're back: changing the activation policy while the Dock rebuilds
+    // the displays' Spaces, as it does at wake, is suspected of leaving it stuck, the display black but
+    // for the Dock, until it's restarted.
+    static bool machineAsleep = false, screensAsleep = false, screensaverRunning = false, screenLocked = false,
+                settlingAfterAway = false;
+    static unsigned int awayGeneration = 0;
+
+    static bool areChangesHeld()
+    {
+        return changesDeferred || machineAsleep || screensAsleep || screensaverRunning || screenLocked
+            || settlingAfterAway;
+    }
+
+    static void applyWaitingChange()
+    {
+        if (! areChangesHeld() && std::exchange (changeWaiting, false))
+            setShowInDock (isWanted());
+    }
+
+    static void setAway (bool& flag, bool isAway)
+    {
+        flag = isAway;
+        const auto generation = ++awayGeneration;
+
+        if (isAway)
+        {
+            settlingAfterAway = false;
+            return;
+        }
+
+        settlingAfterAway = true;
+
+        dispatch_after (dispatch_time (DISPATCH_TIME_NOW, (int64_t) (2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (generation != awayGeneration)
+                return;
+
+            settlingAfterAway = false;
+            applyWaitingChange();
+        });
+    }
+
+    static void watchForAway()
+    {
+        static bool watching = false;
+
+        if (std::exchange (watching, true))
+            return;
+
+        // The centers keep the observers for as long as Curve runs
+        const auto observe = [] (NSNotificationCenter* center, NSNotificationName name, bool& flag, bool isAway)
+        {
+            bool* f = &flag;
+            [center addObserverForName: name object: nil queue: [NSOperationQueue mainQueue] usingBlock: ^(NSNotification*) {
+                setAway (*f, isAway);
+            }];
+        };
+
+        auto* workspace = [[NSWorkspace sharedWorkspace] notificationCenter];
+        observe (workspace, NSWorkspaceWillSleepNotification, machineAsleep, true);
+        observe (workspace, NSWorkspaceDidWakeNotification, machineAsleep, false);
+        observe (workspace, NSWorkspaceScreensDidSleepNotification, screensAsleep, true);
+        observe (workspace, NSWorkspaceScreensDidWakeNotification, screensAsleep, false);
+
+        auto* distributed = [NSDistributedNotificationCenter defaultCenter];
+        observe (distributed, @"com.apple.screensaver.didstart", screensaverRunning, true);
+        observe (distributed, @"com.apple.screensaver.didstop", screensaverRunning, false);
+        observe (distributed, @"com.apple.screenIsLocked", screenLocked, true);
+        observe (distributed, @"com.apple.screenIsUnlocked", screenLocked, false);
+    }
+
     void setMode (Mode mode)
     {
         if (auto* settings = getUserSettings())
@@ -262,6 +334,18 @@ namespace DockIconManager
         }
 
         editorOpen = isOpen;
+
+        // E.g. opened from the menu bar panel: shown now, and the icon follows once the panel's closed
+        if (areChangesHeld())
+        {
+            changeWaiting = true;
+
+            if (onceDone)
+                onceDone();
+
+            return;
+        }
+
         setShowInDock (isWanted(), std::move (onceDone));
     }
 
@@ -290,19 +374,15 @@ namespace DockIconManager
             if (generation != pluginWindowsGeneration)
                 return;
 
-            if (changesDeferred)
-                changeWaiting = true;
-            else
-                setShowInDock (isWanted());
+            changeWaiting = true;
+            applyWaitingChange();
         });
     }
 
     void setChangesDeferred (bool shouldDefer)
     {
         changesDeferred = shouldDefer;
-
-        if (! shouldDefer && std::exchange (changeWaiting, false))
-            setShowInDock (isWanted());
+        applyWaitingChange();
     }
 
     void applyCurrentSetting()
@@ -310,6 +390,7 @@ namespace DockIconManager
         // Called at launch, before AppKit finishes launching: setting the policy now
         // is enough, and Curve shouldn't take focus when it opens at login.
         setActivationPolicy (isWanted());
+        watchForAway();
     }
 
     void setMenuItems (std::function<std::vector<MenuItem>()> getItems)
