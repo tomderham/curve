@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Graphic EQ、Exciter、Gain、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。
@@ -71,6 +71,10 @@ Graphic EQ、Exciter、Gain、Compressor、Clipper、Pan、Stereo Utility、Wide
 ## 电平 (Level)
 
 - **Gain：** 从 -96 dB 到 +24 dB 的音量调整，带静音开关。多通道。0 dB 位于旋钮中间。如需更大增益，请再添加一个 Gain 节点。
+- **Volume：** 一个音量踏板，和一个自动音量渐强。用顶部的按钮选择。多通道，所有通道电平相同。无延迟。
+  - **Pedal** 是音量踏板。**Position** 从 0% 的脚跟到 100% 的脚尖，采用和真实踏板一样的音频曲线，所以一半处低 12 dB。用 [MIDI Learn](midi-control.md) 把表情踏板映射到它。**Min Volume** 设置脚跟处的电平：Off 为静音，或最高 0 dB，让踏板在较低和较高的电平之间切换，例如节奏和独奏电平。
+  - **Swell** 让每个音从静音中渐入，无需转动吉他的音量旋钮即可得到小提琴般的渐强。**Rise** 设置每个音渐强所需的时间，从 50 ms 到 4 秒。**Sensitivity** 设置多轻的音仍会渐强；更轻的音保持静音。新的拨弦会重新开始渐强，即使前一个音仍在响；但扫弦和弦的各根弦，或仍在渐强时的拨弦，会并入正在进行的渐强。声音停止后它就为下一个音做好准备。要得到氛围铺底，把 Swell 放在延迟或混响之前。Position 仍然设置电平，所以表情踏板依旧是总音量。
+  - 旋钮下方的条显示当前增益。窗口中的脚踏开关与节点自己的旁通按钮作用相同。
 - **Noise Gate：** 切掉音符之间的噪声，比如不弹奏时吉他的嘶声和嗡声。把它放在链路最前面、紧接在音频接口的输入之后，或者借助 **Key Input**（见下文）放在链路后面。用顶部的按钮选择型号，切换时声音不会中断。底部的表头显示门听到的声音，并对照它打开的位置（亮线）和关闭的位置（暗线），下方是增益。旁边的灯在门打开时为绿色，淡出一个音符时为琥珀色，关闭时为红色。
   - **Guitar** 有两个旋钮。**Threshold** 设置打开的位置，**Decay** 设置停止弹奏后关闭的速度，以下降 60 dB 所需的时间表示，30 ms 到 1.5 秒。慢慢消失的音符会在噪声之上的最后几 dB 内随音符一起淡出，而不是被切掉。它在不到一毫秒内打开，所以拨片的起音能完整通过。
   - **Studio** 拥有全部控制，除了吉他，也适合鼓、人声和混音。**Hysteresis** 设置在 **Threshold** 以下多少处关闭，0 到 20 dB，以免声音在那附近徘徊时门来回抖动。**Ratio** 最高为 ∞:1，即门；较低的比率会像扩展器一样在阈值以下逐渐压低声音，并随衰减的声音一起下降。**Range** 是最多压低多少，从 0 dB 到 Mute：在鼓上，-10 到 -20 dB 听起来自然。**Knee** 让阈值处的过渡更柔和。**Attack** 为 0.02 到 50 ms，设置打开的速度：做渐强（swell）时调慢。**Hold** 最长 500 ms，在声音降到关闭位置以下后让门保持打开；**Release** 为 5 ms 到 4 秒，设置之后关闭的速度，以下降 60 dB 所需的时间表示。**Key HPF** 和 **Key LPF** 以 24 dB/倍频程过滤门所听的声音，例如用来忽略嗡声，或军鼓话筒里串入的底鼓声；**Key Listen** 播放经过这些滤波器后它听到的声音。**Link** 默认开启，让所有声道共用一个检测器，从而一起打开和关闭。

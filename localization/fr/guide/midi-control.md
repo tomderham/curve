@@ -93,6 +93,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Plug-in | Commandes |
 |---|---|
 | Gain | Gain et coupure du son |
+| Volume | Mode, Position, Min Volume, Rise et Sensitivity |
 | Pan | Pan |
 | Clipper | Plafond (Ceiling) |
 | Tuner | Coupure du son, référence et Tone |

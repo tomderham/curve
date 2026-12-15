@@ -93,6 +93,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | 插件 | 控件 |
 |---|---|
 | Gain | 增益和静音 |
+| Volume | Mode、Position、Min Volume、Rise 和 Sensitivity |
 | Pan | 声像 |
 | Clipper | Ceiling |
 | Tuner | 静音、基准音和 Tone |

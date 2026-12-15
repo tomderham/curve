@@ -73,6 +73,7 @@
 #include "ReverbNode.h"
 #include "ResonatorNode.h"
 #include "WidenerNode.h"
+#include "VolumeNode.h"
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
 #include "GraphicEqNode.h"
@@ -359,6 +360,11 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         result.push_back (MasterBusNode::makeDescription (MasterBusNode::End::master));
         result.push_back (MasterBusNode::makeDescription (MasterBusNode::End::fromPreset));
 
+        // Added later, so the others keep their places
+        PluginDescription volm;
+        VolumeNode().fillInPluginDescription (volm);
+        result.push_back (volm);
+
         return result;
     }();
 
@@ -449,7 +455,8 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MusicNode>(); },
         [] { return std::make_unique<TransportNode>(); },
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::master); },
-        [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); }
+        [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); },
+        [] { return std::make_unique<VolumeNode>(); }
     }
 {
 }

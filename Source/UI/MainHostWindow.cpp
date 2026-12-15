@@ -1292,7 +1292,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
             { "Impulse Responses", { "IR Loader" } },
             { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
-            { "Level",           { "Gain", "Noise Gate", "Compressor", "Clipper", "Meter" } },
+            { "Level",           { "Gain", "Volume", "Noise Gate", "Compressor", "Clipper", "Meter" } },
             { "Stereo",          { "Pan", "Stereo Utility", "Widener", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Tuning",          { "Tuner" } },

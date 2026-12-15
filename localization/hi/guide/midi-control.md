@@ -93,6 +93,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | प्लग-इन | कंट्रोल |
 |---|---|
 | Gain | Gain और mute |
+| Volume | Mode, Position, Min Volume, Rise और Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
 | Tuner | mute, रेफ़रेंस और Tone |

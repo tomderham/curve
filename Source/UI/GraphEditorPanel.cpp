@@ -214,6 +214,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Gain")
         return "Gain: Volume trim (-96 dB to +24 dB) and mute";
 
+    if (name == "Volume")
+        return "Volume: A volume pedal for an expression pedal, or an automatic swell that fades each note in";
+
     if (name == "Invert Phase")
         return "Invert Phase: Inverts the polarity of each channel";
 

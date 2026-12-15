@@ -93,6 +93,7 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Plug-in | Controls |
 |---|---|
 | Gain | Gain and mute |
+| Volume | Mode, Position, Min Volume, Rise and Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
 | Tuner | Mute, Reference and Tone |

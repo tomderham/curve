@@ -93,6 +93,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | 플러그인 | 컨트롤 |
 |---|---|
 | Gain | 게인 및 뮤트 |
+| Volume | Mode, Position, Min Volume, Rise, Sensitivity |
 | Pan | 팬 |
 | Clipper | Ceiling |
 | Tuner | 뮤트, 기준음, Tone |
