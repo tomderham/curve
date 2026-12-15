@@ -322,7 +322,10 @@ class InternalChoiceButtonsBinding final : private juce::AudioProcessorParameter
 {
 public:
     InternalChoiceButtonsBinding (InternalParameter& p, std::initializer_list<juce::Button*> b, int radioGroupId)
-        : parameter (p), buttons (b)
+        : InternalChoiceButtonsBinding (p, std::vector<juce::Button*> (b), radioGroupId) {}
+
+    InternalChoiceButtonsBinding (InternalParameter& p, std::vector<juce::Button*> b, int radioGroupId)
+        : parameter (p), buttons (std::move (b))
     {
         for (size_t i = 0; i < buttons.size(); ++i)
         {

@@ -1,7 +1,8 @@
 /*  The Pitch node: the latency it reports for each model, quality and engine, and that the report follows a
     switch (with the graph's latency after a rebuild); that a switch dips rather than clicks; that bypassed it
-    passes the input delayed by the latency, bit-exact; Match, end to end, from the Key pins and from the main
-    input; that its settings are saved and restored, all but a held footswitch.
+    passes the input delayed by the latency, bit-exact; Blend on Shift; Match, end to end, from the Key pins and
+    from the main input; that its settings are saved and restored, all but a held footswitch, and that a preset
+    from before Blend and the 20 ms Latency opens as it was.
 
     Built against Curve's own PitchNode.cpp (see run.sh). The engines themselves are tested in
     tests/pitch-dsp.
@@ -104,7 +105,7 @@ static void testLatency()
     std::printf ("\nLatency for each model, quality and engine\n");
     Rig rig;
     auto& n = rig.node;
-    checkRange ("Shift, Live (Delay 10 ms, the default), ms", ms (n.getLatencySamples()), 10.5, 11.0);
+    checkRange ("Shift, Live (Latency 10 ms, the default), ms", ms (n.getLatencySamples()), 10.5, 11.0);
 
     const auto switchTo = [&] (const char* id, float value)
     {
@@ -113,16 +114,26 @@ static void testLatency()
         pump();                  // the report, on the message thread
     };
 
+    switchTo ("delay", 2.0f);
+    checkRange ("Shift, Live, Latency 20 ms, ms", ms (n.getLatencySamples()), 21.0, 21.5);
     switchTo ("delay", 0.0f);
-    checkRange ("Shift, Live, Delay 5 ms, ms", ms (n.getLatencySamples()), 5.0, 5.5);
+    checkRange ("Shift, Live, Latency 5 ms, ms", ms (n.getLatencySamples()), 5.0, 5.5);
     switchTo ("quality", 1.0f);
-    checkRange ("Shift, High (Delay doesn't apply), ms", ms (n.getLatencySamples()), 150.0, 250.0);
+    checkRange ("Shift, High (Latency doesn't apply), ms", ms (n.getLatencySamples()), 150.0, 250.0);
     switchTo ("model", 1.0f);
-    checkRange ("Bend, Classic (Delay doesn't apply), ms", ms (n.getLatencySamples()), 9.5, 10.5);
+    checkRange ("Bend, Classic, Latency 5 ms (runs at 10 ms), ms", ms (n.getLatencySamples()), 9.5, 10.5);
     switchTo ("engine", 1.0f);
-    checkRange ("Bend, Chords, Delay 5 ms, ms", ms (n.getLatencySamples()), 5.0, 5.5);
+    checkRange ("Bend, Chords, Latency 5 ms, ms", ms (n.getLatencySamples()), 5.0, 5.5);
+    switchTo ("delay", 2.0f);
+    checkRange ("Bend, Chords, Latency 20 ms, ms", ms (n.getLatencySamples()), 21.0, 21.5);
+    switchTo ("engine", 0.0f);
+    checkRange ("Bend, Classic, Latency 20 ms, ms", ms (n.getLatencySamples()), 19.5, 20.5);
     switchTo ("delay", 1.0f);
-    checkRange ("Bend, Chords, Delay 10 ms, ms", ms (n.getLatencySamples()), 10.5, 11.0);
+    checkRange ("Bend, Classic, Latency 10 ms, ms", ms (n.getLatencySamples()), 9.5, 10.5);
+    switchTo ("engine", 1.0f);
+    checkRange ("Bend, Chords, Latency 10 ms, ms", ms (n.getLatencySamples()), 10.5, 11.0);
+    switchTo ("model", 2.0f);
+    check ("Octave: no latency", n.getLatencySamples() == 0);
     switchTo ("model", 0.0f);
     checkRange ("Back to Shift (still High), ms", ms (n.getLatencySamples()), 150.0, 250.0);
 
@@ -160,14 +171,20 @@ static void testSwitchDips()
 static void testBypass()
 {
     std::printf ("\nBypassed: the input straight through, no latency, bit-exact\n");
-    for (int config = 0; config < 6; ++config)
+    struct Config { const char* name; float model, quality, engine, latency; };
+    const Config configs[] = { { "Shift Live 10 ms", 0, 0, 0, 1 }, { "Shift High", 0, 1, 0, 1 }, { "Bend Classic", 1, 0, 0, 1 },
+                               { "Bend Chords 10 ms", 1, 0, 1, 1 }, { "Shift Live 5 ms", 0, 0, 0, 0 }, { "Bend Chords 5 ms", 1, 0, 1, 0 },
+                               { "Shift Live 20 ms", 0, 0, 0, 2 }, { "Bend Classic 20 ms", 1, 0, 0, 2 }, { "Bend Chords 20 ms", 1, 0, 1, 2 },
+                               { "Octave", 2, 0, 0, 1 } };
+    for (int config = 0; config < (int) std::size (configs); ++config)
     {
         Rig rig;
         auto& n = rig.node;
-        n.parameter ("model").set (config == 2 || config == 3 || config == 5 ? 1.0f : 0.0f);
-        n.parameter ("quality").set (config == 1 ? 1.0f : 0.0f);
-        n.parameter ("engine").set (config == 3 || config == 5 ? 1.0f : 0.0f);
-        n.parameter ("delay").set (config >= 4 ? 0.0f : 1.0f);
+        const auto& c = configs[config];
+        n.parameter ("model").set (c.model);
+        n.parameter ("quality").set (c.quality);
+        n.parameter ("engine").set (c.engine);
+        n.parameter ("delay").set (c.latency);
         n.parameter ("semitones").set (5.0f);
         n.parameter ("treadle").set (60.0f);
         rig.run (0.05, noise);
@@ -183,9 +200,8 @@ static void testBypass()
         for (size_t i = 0; i < out.size(); ++i)
             if (out[i] != noise (start + (int64_t) i)) { if (exact) firstWrong = (int) i; exact = false; }
         if (firstWrong >= 0) std::printf ("       first difference at %d: %g, expected %g\n", firstWrong, out[(size_t) firstWrong], noise (start + firstWrong));
-        const char* names[] = { "Shift Live 10 ms", "Shift High", "Bend Classic", "Bend Chords 10 ms", "Shift Live 5 ms", "Bend Chords 5 ms" };
         char what[96];
-        std::snprintf (what, sizeof what, "%s: bypassed, latency %d and the output is the input", names[config], latency);
+        std::snprintf (what, sizeof what, "%s: bypassed, latency %d and the output is the input", c.name, latency);
         check (what, exact);
 
         // Switched back on: the latency comes back, and the input stands in while the engine warms up, so the
@@ -200,9 +216,9 @@ static void testBypass()
             quiet = std::abs (back[i]) < 0.01f ? quiet + 1 : 0;
             longestQuiet = std::max (longestQuiet, quiet);
         }
-        std::snprintf (what, sizeof what, "%s: switched on, the latency comes back (samples)", names[config]);
-        check (what, n.getLatencySamples() > 0);
-        std::snprintf (what, sizeof what, "%s: switched on, longest near-silence, ms", names[config]);
+        std::snprintf (what, sizeof what, "%s: switched on, the latency comes back (samples)", c.name);
+        check (what, n.getLatencySamples() > 0 || c.model == 2.0f);
+        std::snprintf (what, sizeof what, "%s: switched on, longest near-silence, ms", c.name);
         checkRange (what, ms (longestQuiet), 0.0, 12.0);
     }
 }
@@ -219,6 +235,98 @@ static void testNoShift()
     for (size_t i = 0; i < out.size(); ++i)
         exact = exact && out[i] == noise (start + (int64_t) i - latency);
     check ("Shift at 0 semitones and 0 cents", exact);
+}
+
+static void testBlend()
+{
+    std::printf ("\nBlend on Shift: the dry, delayed by the latency, under the shifted\n");
+    {
+        // Blend at 0%: the dry alone, bit-exact once the move has finished
+        Rig rig;
+        rig.node.parameter ("semitones").set (12.0f);
+        rig.node.parameter ("blend").set (0.0f);
+        rig.run (0.2, noise);
+        const auto start = rig.position;
+        const auto out = rig.run (0.5, noise);
+        const int latency = rig.node.getLatencySamples();
+        bool exact = true;
+        for (size_t i = 0; i < out.size(); ++i)
+            exact = exact && out[i] == noise (start + (int64_t) i - latency);
+        check ("+12 semitones at Blend 0%: the input, delayed by the latency, bit-exact", exact);
+    }
+    {
+        // At no shift the two are the same signal: half and half (equal power) adds to 1.414 of it
+        Rig rig;
+        rig.node.parameter ("blend").set (50.0f);
+        rig.run (0.2, noise);
+        const auto start = rig.position;
+        const auto out = rig.run (0.5, noise);
+        const int latency = rig.node.getLatencySamples();
+        double worst = 0.0;
+        for (size_t i = 0; i < out.size(); ++i)
+            worst = std::max (worst, (double) std::abs (out[i] - 1.41421356f * noise (start + (int64_t) i - latency)));
+        checkRange ("No shift at Blend 50%: 1.414 of the delayed input, worst error x 1e6", worst * 1.0e6, 0.0, 1.0);
+    }
+    {
+        // A move of Blend glides: no step bigger than the signal's own
+        Rig rig;
+        rig.node.parameter ("semitones").set (12.0f);
+        const auto tone = [] (int64_t t) { return (float) (0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * 110.0 * (double) t / rate)); };
+        rig.run (0.3, tone);
+        rig.node.parameter ("blend").set (0.0f);
+        const auto out = rig.run (0.1, tone);
+        double step = 0.0;
+        for (size_t i = 1; i < out.size(); ++i)
+            step = std::max (step, (double) std::abs (out[i] - out[i - 1]));
+        checkRange ("Blend 100% to 0% at once: largest step between samples", step, 0.0, 0.05);
+    }
+}
+
+static void testOctave()
+{
+    std::printf ("\nOctave\n");
+    {
+        // Direct alone: the input, bit-exact, no latency
+        Rig rig;
+        rig.node.parameter ("model").set (2.0f);
+        rig.node.parameter ("oct1").set (0.0f);
+        rig.run (0.2, noise);
+        pump();
+        const auto start = rig.position;
+        const auto out = rig.run (0.3, noise);
+        bool exact = rig.node.getLatencySamples() == 0;
+        for (size_t i = 0; i < out.size(); ++i)
+            exact = exact && out[i] == noise (start + (int64_t) i);
+        check ("Direct alone: the input, no latency, bit-exact", exact);
+    }
+    {
+        // Oct 1 alone on a low E: the sub an octave below, at about the note's level
+        Rig rig;
+        rig.node.parameter ("model").set (2.0f);
+        rig.node.parameter ("range").set (1.0f);
+        rig.node.parameter ("direct").set (0.0f);
+        rig.node.parameter ("oct1").set (100.0f);
+        const auto note = [] (int64_t t)
+        {
+            double v = 0.0;
+            for (int k = 1; k <= 6; ++k) v += 0.3 / k * std::sin (2.0 * juce::MathConstants<double>::pi * k * 41.2 * (double) t / rate);
+            return (float) v;
+        };
+        const auto out = rig.run (2.0, note);
+        // Its strongest component below 60 Hz, by correlation with 20.6 and 41.2 Hz
+        const auto power = [&] (double hz)
+        {
+            double c = 0.0, s = 0.0;
+            for (size_t i = (size_t) rate; i < out.size(); ++i)
+            {
+                const double w = 2.0 * juce::MathConstants<double>::pi * hz * (double) i / rate;
+                c += out[i] * std::cos (w);
+                s += out[i] * std::sin (w);
+            }
+            return c * c + s * s;
+        };
+        checkRange ("Oct 1 on a 41.2 Hz note: 20.6 Hz over 41.2 Hz, dB", 10.0 * std::log10 (power (20.6) / power (41.2)), 10.0, 200.0);
+    }
 }
 
 static void testMatch()
@@ -288,6 +396,29 @@ static void testState()
                && std::abs (b.node.parameter ("treadle").get() - 42.0f) < 0.01f && b.node.parameter ("momentary").isOn()
                && std::abs (b.node.parameter ("cents").get() + 12.3f) < 0.01f);
     check ("A held footswitch isn't saved as held", ! b.node.parameter ("engage").isOn());
+    // Blend and Latency 20 ms are saved too
+    a.node.parameter ("blend").set (35.0f);
+    a.node.parameter ("delay").set (2.0f);
+    a.node.getStateInformation (state);
+    Rig c;
+    c.node.setStateInformation (state.getData(), (int) state.getSize());
+    check ("Blend and Latency 20 ms restored", std::abs (c.node.parameter ("blend").get() - 35.0f) < 0.01f
+                                                && c.node.parameter ("delay").getIndex() == 2);
+
+    // A preset saved before Blend: the shift alone, as it was; its Latency (then Delay) 5 ms as saved
+    juce::XmlElement old ("PITCH_SETTINGS");
+    old.setAttribute ("model", 0.0);
+    old.setAttribute ("delay", 0.0);
+    old.setAttribute ("semitones", -12.0);
+    juce::MemoryBlock oldState;
+    juce::AudioProcessor::copyXmlToBinary (old, oldState);
+    Rig d;
+    d.node.parameter ("blend").set (20.0f);
+    d.node.setStateInformation (oldState.getData(), (int) oldState.getSize());
+    check ("A preset from before Blend opens at Blend 100% and Latency 5 ms",
+           std::abs (d.node.parameter ("blend").get() - 100.0f) < 0.01f && d.node.parameter ("delay").getIndex() == 0);
+    check ("... and Shift, with the octave's defaults", d.node.getModel() == PitchNode::Model::shift
+                                                         && std::abs (d.node.parameter ("oct1").get() - 70.0f) < 0.01f);
 }
 
 static void testGraphFollowsLatency()
@@ -332,6 +463,8 @@ int main()
     testSwitchDips();
     testBypass();
     testNoShift();
+    testBlend();
+    testOctave();
     testMatch();
     testState();
     testGraphFollowsLatency();

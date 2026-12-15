@@ -16,17 +16,39 @@
 
 namespace
 {
-    // The configurations a switch moves between: the model with its quality or engine, and the delay of the
-    // low-delay shifter (Live and Chords); and bypassed, the input straight through with no latency
+    // The configurations a switch moves between: the model with its quality or engine, and the latency (Live,
+    // Classic and Chords; Classic has no 5 ms); and bypassed, the input straight through with no latency
     enum Config { shiftLive = 0, shiftHigh = 1, bendClassic = 2, bendChords = 3, shiftLiveShort = 4, bendChordsShort = 5,
-                  numConfigs = 6, passThrough = numConfigs };
+                  shiftLiveBass = 6, bendClassicBass = 7, bendChordsBass = 8, octaveDivider = 9,
+                  numConfigs = 10, passThrough = numConfigs };
 
-    bool isBend (int config) noexcept { return config == bendClassic || config == bendChords || config == bendChordsShort; }
+    bool isBend (int config) noexcept
+    {
+        return config == bendClassic || config == bendChords || config == bendChordsShort || config == bendClassicBass || config == bendChordsBass;
+    }
+
+    bool isShift (int config) noexcept
+    {
+        return config == shiftLive || config == shiftHigh || config == shiftLiveShort || config == shiftLiveBass;
+    }
+
+    bool isClassic (int config) noexcept { return config == bendClassic || config == bendClassicBass; }
 
     PitchDsp::LowDelayShifter::Delay delayOf (int config) noexcept
     {
-        return config == shiftLiveShort || config == bendChordsShort ? PitchDsp::LowDelayShifter::Delay::short5
-                                                                     : PitchDsp::LowDelayShifter::Delay::long10;
+        using Delay = PitchDsp::LowDelayShifter::Delay;
+        if (config == shiftLiveShort || config == bendChordsShort) return Delay::short5;
+        if (config == shiftLiveBass || config == bendClassicBass || config == bendChordsBass) return Delay::long20;
+        return Delay::long10;
+    }
+
+    std::unique_ptr<InternalParameter> makePercent (const juce::String& id, const juce::String& name, float defaultPercent)
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        options.textToValue = [] (const juce::String& text) { return juce::jlimit (0.0f, 100.0f, text.trim().getFloatValue()); };
+        return std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options);
     }
 
     std::unique_ptr<InternalParameter> makeSeconds (const juce::String& id, const juce::String& name, float maxSeconds, float centre, float defaultSeconds)
@@ -63,7 +85,7 @@ PitchNode::PitchNode()
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                                            .withInput ("Key", juce::AudioChannelSet::stereo(), true))
 {
-    modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Shift", "Bend" }, 0));
+    modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Shift", "Bend", "Octave" }, 0));
 
     {
         InternalParameter::Options options;
@@ -80,7 +102,7 @@ PitchNode::PitchNode()
         centsParam = add (std::make_unique<InternalParameter> ("cents", "Cents", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, options));
     }
     qualityParam = add (InternalParameter::makeChoice ("quality", "Quality", { "Live", "High" }, 0));
-    delayParam = add (InternalParameter::makeChoice ("delay", "Delay", { "5 ms", "10 ms" }, 1));
+    delayParam = add (InternalParameter::makeChoice ("delay", "Latency", { "5 ms", "10 ms", "20 ms" }, 1));   // "delay": saved presets
 
     settingParam = add (InternalParameter::makeChoice ("setting", "Setting", settingNames(), 1));
     {
@@ -97,6 +119,13 @@ PitchNode::PitchNode()
     fallParam = add (makeSeconds ("fall", "Fall", 2.0f, 0.3f, 0.3f));
 
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    // After Bypass, so the parameters before it keep their places
+    blendParam = add (makePercent ("blend", "Blend", 100.0f));
+    directParam = add (makePercent ("direct", "Direct", 100.0f));
+    oct1Param = add (makePercent ("oct1", "Oct 1", 70.0f));
+    oct2Param = add (makePercent ("oct2", "Oct 2", 0.0f));
+    rangeParam = add (InternalParameter::makeChoice ("range", "Range", { "Guitar", "Bass" }, 0));
 
     runningConfig = configuration();
     setLatencySamples (latencyFor (runningConfig));
@@ -130,10 +159,14 @@ int PitchNode::configuration() const noexcept
 {
     if (bypassParam->isOn())
         return passThrough;
-    const bool shortDelay = delayParam->getIndex() == 0;
+    const int latency = delayParam->getIndex();   // 5, 10 or 20 ms
+    if (getModel() == Model::octave)
+        return octaveDivider;
     if (getModel() == Model::shift)
-        return qualityParam->getIndex() == 1 ? shiftHigh : shortDelay ? shiftLiveShort : shiftLive;
-    return engineParam->getIndex() == 0 ? bendClassic : shortDelay ? bendChordsShort : bendChords;
+        return qualityParam->getIndex() == 1 ? shiftHigh : latency == 0 ? shiftLiveShort : latency == 1 ? shiftLive : shiftLiveBass;
+    if (engineParam->getIndex() == 0)
+        return latency == 2 ? bendClassicBass : bendClassic;
+    return latency == 0 ? bendChordsShort : latency == 1 ? bendChords : bendChordsBass;
 }
 
 int PitchNode::latencyFor (int config) const noexcept
@@ -144,11 +177,14 @@ int PitchNode::latencyFor (int config) const noexcept
         switch (config)
         {
             case shiftLive:
-            case shiftLiveShort:  return shift.latencySamples (PitchDsp::Shift::Quality::live, delayOf (config));
+            case shiftLiveShort:
+            case shiftLiveBass:   return shift.latencySamples (PitchDsp::Shift::Quality::live, delayOf (config));
             case shiftHigh:       return shift.latencySamples (PitchDsp::Shift::Quality::high, delayOf (config));
-            case bendClassic:     return bend.latencySamples (PitchDsp::Bend::Engine::classic, delayOf (config));
+            case bendClassic:
+            case bendClassicBass: return bend.latencySamples (PitchDsp::Bend::Engine::classic, delayOf (config));
             case bendChords:
-            case bendChordsShort: return bend.latencySamples (PitchDsp::Bend::Engine::chords, delayOf (config));
+            case bendChordsShort:
+            case bendChordsBass:  return bend.latencySamples (PitchDsp::Bend::Engine::chords, delayOf (config));
             default: break;
         }
     }
@@ -161,7 +197,10 @@ int PitchNode::latencyFor (int config) const noexcept
         case bendClassic:     return 480;
         case bendChords:      return 512;
         case bendChordsShort: return 256;
-        default: break;
+        case shiftLiveBass:   return 1024;
+        case bendClassicBass: return 960;
+        case bendChordsBass:  return 1024;
+        default: break;   // the octave divider: none
     }
     return 0;
 }
@@ -176,12 +215,15 @@ void PitchNode::updateControls()
     {
         shift.setQuality (runningConfig == shiftHigh ? PitchDsp::Shift::Quality::high : PitchDsp::Shift::Quality::live);
         shift.setDelay (delayOf (runningConfig));
-        bend.setEngine (runningConfig == bendClassic ? PitchDsp::Bend::Engine::classic : PitchDsp::Bend::Engine::chords);
+        bend.setEngine (isClassic (runningConfig) ? PitchDsp::Bend::Engine::classic : PitchDsp::Bend::Engine::chords);
         bend.setDelay (delayOf (runningConfig));
     }
     bend.setMomentary (momentaryParam->isOn());
     bend.setMomentaryOn (engageParam->isOn());
     bend.setRiseFall (riseParam->get(), fallParam->get());
+    bend.setBlend (blendParam->get() / 100.0);
+    octave.setLevels (directParam->get() / 100.0, oct1Param->get() / 100.0, oct2Param->get() / 100.0);
+    octave.setRange (rangeParam->getIndex() == 1 ? PitchDsp::OctaveDivider::Range::bass : PitchDsp::OctaveDivider::Range::guitar);
 }
 
 void PitchNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -192,6 +234,7 @@ void PitchNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     shift.prepare (currentSampleRate, channelsInUse, maxBlock);
     bend.prepare (currentSampleRate, channelsInUse, maxBlock);
+    octave.prepare (currentSampleRate, channelsInUse);
     matchMain.prepare (currentSampleRate);
     matchKey.prepare (currentSampleRate);
     matchMono.assign ((size_t) maxBlock, 0.0f);
@@ -204,6 +247,8 @@ void PitchNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     switchGain = 1.0f;
     bypassMix = runningConfig == passThrough ? 1.0f : 0.0f;
     silentWarmup = false;
+    shiftDry = blendDry();
+    shiftWet = blendWet();
 
     int longest = 0;
     for (int c = 0; c < numConfigs; ++c)
@@ -238,7 +283,9 @@ void PitchNode::resetEngine (int config)
     if (config == passThrough)
         return;
 
-    if (isBend (config))
+    if (config == octaveDivider)
+        octave.reset();
+    else if (isBend (config))
         bend.reset();
     else
         shift.reset();
@@ -246,9 +293,26 @@ void PitchNode::resetEngine (int config)
     warmup = latencyFor (config) + 64;
 }
 
+// Equal power between the dry and the shifted voice (two pitches, so their powers add); exact at the ends
+float PitchNode::blendDry() const noexcept
+{
+    const float b = blendParam->get() / 100.0f;
+    return b >= 1.0f ? 0.0f : b <= 0.0f ? 1.0f : std::cos (0.5f * juce::MathConstants<float>::pi * b);
+}
+
+float PitchNode::blendWet() const noexcept
+{
+    const float b = blendParam->get() / 100.0f;
+    return b >= 1.0f ? 1.0f : b <= 0.0f ? 0.0f : std::sin (0.5f * juce::MathConstants<float>::pi * b);
+}
+
 void PitchNode::processEngine (int config, float* const* data, int numChannels, int numSamples)
 {
-    if (isBend (config))
+    if (config == octaveDivider)
+    {
+        octave.process (data, data, numChannels, numSamples);
+    }
+    else if (isBend (config))
     {
         bend.process (data, data, numChannels, numSamples);
         shownSemitones.store (bend.currentSemitones(), std::memory_order_relaxed);
@@ -307,6 +371,11 @@ void PitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
             processEngine (runningConfig, partPointers.data(), numChannels, length);
         }
 
+        // Blend on Shift: the dry, delayed by the latency, under the shifted (Bend's own is in the engine)
+        const bool blending = ! passing && isShift (runningConfig);
+        const float dryTarget = blendDry(), wetTarget = blendWet();
+        const float blendStep = dipStep;
+
         float mix = bypassMix, gain = switchGain;
         for (int n = 0; n < length; ++n)
         {
@@ -324,10 +393,16 @@ void PitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
             gain = silent ? juce::jmax (0.0f, gain - dipStep) : juce::jmin (1.0f, gain + dipStep);
             const int64_t read = dryWrite + n - latency;
 
+            shiftDry = dryTarget > shiftDry ? juce::jmin (dryTarget, shiftDry + blendStep) : juce::jmax (dryTarget, shiftDry - blendStep);
+            shiftWet = wetTarget > shiftWet ? juce::jmin (wetTarget, shiftWet + blendStep) : juce::jmax (wetTarget, shiftWet - blendStep);
+            const bool blended = blending && (shiftDry > 0.0f || shiftWet < 1.0f);
+
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const float dry = dryRing[(size_t) ch][(size_t) (read & dryMask)];
                 auto& out = data[ch][start + n];
+                if (blended)
+                    out = shiftWet * out + shiftDry * dry;
                 if (passing || mix >= 1.0f)
                     out = gain >= 1.0f ? dry : gain * dry;
                 else

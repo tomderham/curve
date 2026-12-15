@@ -1421,6 +1421,8 @@ private:
         BbdLine::Channel bbd;
     };
 
+public:
+    /** The BBD and its filters, which the bass chorus shares. */
     static BbdLine::Settings bbdSettings()
     {
         BbdLine::Settings s;
@@ -1439,6 +1441,7 @@ private:
         return s;
     }
 
+private:
     double sampleRate = 48000.0, period = 1.0 / 48000.0;
     std::vector<ChannelState> channels;
     BbdLine bbd { bbdSettings() };
@@ -1449,6 +1452,304 @@ private:
     ChorusControls target, current;
     double smoothing = 1.0, sweepSmoothing = 1.0;
     double lfoPhase = 0.5, wiperVolts = ChorusCircuit::referenceVolts, clockHz = 112e3;
+};
+
+//==============================================================================
+/**
+    Component values for the bass chorus, from the circuit diagram of a classic late-1980s mono
+    BBD bass chorus pedal (CE type, bass edition: MN3007 and MN3101) and its documentation, and
+    for its Low Filter, from the circuit diagram of a later digital bass chorus pedal.
+*/
+namespace BassChorusCircuit
+{
+    constexpr double C1 = 47e-9, R2 = 470e3;        // into the Q1 emitter follower: 7.2 Hz
+    constexpr double C2 = 0.47e-6, R4 = 47e3;       // into the pre-emphasis (IC1): 7.2 Hz
+    constexpr double C5 = 33e-9, R8 = 100e3;        // into the anti-aliasing filter: 48 Hz
+    constexpr double C10 = 33e-9, R15 = 330e3;      // after the BBD: 15 Hz
+
+    // E.LEVEL: C14 from Q3's emitter, R20 to the bias, and VR4 (250kC, as a rheostat) with R22 into
+    // the de-emphasized mixer, whose dry input (R21) and feedback are 47k: the wet is 47k / (47k + VR4)
+    constexpr double C14 = 12e-9, R20 = 1e6, R22 = 47e3, levelPot = 250e3, mixerInput = 47e3;
+
+    // LFO (IC2): a Schmitt trigger (R29 33k in, R30 47k feedback) and an integrator (R32 1M, C19 0.1u).
+    // RATE (100kB) and R31 (10k) divide the square wave into the integrator, both about the 4.5 V
+    // reference (R33, R34). The triangle swings by the square's R29/R30 about the reference.
+    constexpr double R29 = 33e3, R30 = 47e3, R31 = 10e3, ratePot = 100e3, R32 = 1e6, C19 = 0.1e-6;
+    constexpr double referenceVolts = 4.5;
+    constexpr double lfoVolts = Circuit::comparatorSwing * R29 / R30;    // about 2.1 V each way
+
+    // DEPTH (100kB) between the integrator and the reference, then R35 (220k) and C21 (0.01u) to Q4,
+    // which drives the same pre-charged clock oscillator as the chorus (R36, R37, D1, C22, R38)
+    constexpr double depthPot = 100e3, R35 = 220e3, C21 = 0.01e-6;
+    constexpr double sweepLowPassHz = 1.0 / (2.0 * pi * R35 * C21);
+
+    // The MN3007 has the MN3207's 1024 stages. Its saturation and noise are the MN3207's for now:
+    // the MN3007's datasheet would replace them.
+    constexpr double noisePerTick = ChorusCircuit::noisePerTick;
+
+    // The Low Filter (the later pedal's IC4a): an inverting multiple-feedback high-pass. R71 (1k) and
+    // C58 (22n) feed the node, which has C59 (22n) to the output, C60 (22n) to the inverting input,
+    // and R72 (2.2k) with VR2b (100kA) to ground; R73 (22k) with VR2a (1MA) is the feedback. The gang's
+    // two halves keep their ratio at 10, so Q stays at about 1.05 as it tunes, 1040 Hz with the knob
+    // at minimum to 22 Hz at maximum. (R74, R75 and C61 set only the DC level.)
+    constexpr double R71 = 1e3, C58 = 22e-9, C59 = 22e-9, C60 = 22e-9;
+    constexpr double R72 = 2.2e3, R73 = 22e3, filterPotLow = 100e3, filterPotHigh = 1e6;
+}
+
+/** The bass chorus's control positions. Level is E.LEVEL; Low Filter is the later pedal's knob. */
+struct BassChorusControls
+{
+    double rate = 0.3, depth = 0.5, level = 1.0, lowFilter = 1.0, driveDb = 0.0;
+    double noise = 0.0;     // as the flanger's
+};
+
+//==============================================================================
+/**
+    A mono bass chorus built from the circuit of a classic BBD bass chorus pedal: the chorus's
+    pre-emphasis, 1024-stage BBD and filters and de-emphasized mixer, with its own LFO, and
+    E.LEVEL setting the wet's level. Its wet's coupling (C14) also cuts the lows from the wet:
+    below 58 Hz at E.LEVEL's minimum, below 295 Hz at its maximum. Every channel has its own
+    circuit, swept by one LFO.
+
+    Curve adds the Low Filter of a later bass chorus pedal on the wet, before E.LEVEL: a
+    2nd-order high-pass from 1040 Hz down to 22 Hz, so the chorus can leave the bass's
+    fundamental alone. At its maximum (22 Hz) it is effectively the pedal, but for R71, which
+    with the capacitors takes the wet down by 1.7 dB at 5 kHz. Its circuit inverts; the inversion isn't taken, so the wet keeps the
+    pedal's polarity.
+*/
+class BassChorus
+{
+public:
+    void prepare (double newSampleRate, int numChannels)
+    {
+        using namespace BassChorusCircuit;
+
+        sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+        period = 1.0 / sampleRate;
+        channels.assign ((size_t) std::max (0, numChannels), {});
+
+        c1.set (1.0 / (2.0 * pi * R2 * C1), sampleRate);
+        c2.set (1.0 / (2.0 * pi * R4 * C2), sampleRate);
+        Emphasis::setPre (preEmphasis, sampleRate);
+        Emphasis::setDe (deEmphasis, sampleRate);
+        c5.set (1.0 / (2.0 * pi * C5 * R8), sampleRate);
+        c10.set (1.0 / (2.0 * pi * C10 * R15), sampleRate);
+
+        bbd.prepare (sampleRate);
+        smoothing = 1.0 - std::exp (-1.0 / (0.02 * sampleRate));
+        sweepSmoothing = 1.0 - std::exp (-2.0 * pi * sweepLowPassHz / sampleRate);
+        reset();
+    }
+
+    void reset()
+    {
+        for (size_t i = 0; i < channels.size(); ++i)
+        {
+            channels[i] = {};
+            BbdLine::resetChannel (channels[i].bbd, 0x27D4EB2Fu * (uint32_t) (i + 1));
+        }
+
+        bbd.reset();
+        current = target;
+        setLevel (current.level);
+        setLowFilter (current.lowFilter);
+
+        // As the chorus: at the top of the sweep, moving down
+        lfoPhase = 0.5;
+        wiperVolts = wiperForLfo (1.0, current.depth);
+        clockHz = Chorus::clockForWiper (wiperVolts, current.depth);
+    }
+
+    void setControls (const BassChorusControls& c) noexcept { target = c; }
+
+    void process (float* const* data, int numChannels, int numSamples) noexcept
+    {
+        const int used = std::min (numChannels, (int) channels.size());
+
+        if (used <= 0)
+            return;
+
+        for (int n = 0; n < numSamples; ++n)
+        {
+            current.depth   += smoothing * (target.depth - current.depth);
+            current.driveDb += smoothing * (target.driveDb - current.driveDb);
+            current.rate = target.rate;
+            current.noise += smoothing * (target.noise - current.noise);
+            current.level += smoothing * (std::clamp (target.level, 0.0, 1.0) - current.level);
+            current.lowFilter += smoothing * (std::clamp (target.lowFilter, 0.0, 1.0) - current.lowFilter);
+
+            if (std::abs (current.level - levelSet) > 1e-5)
+                setLevel (current.level);
+            if (std::abs (current.lowFilter - lowFilterSet) > 1e-5)
+                setLowFilter (current.lowFilter);
+
+            // Triangle LFO, DEPTH's wiper between it and the reference, R35/C21's low-pass, then
+            // the clock oscillator
+            lfoPhase += lfoHz (current.rate) * period;
+            lfoPhase -= std::floor (lfoPhase);
+            const double triangle = 1.0 - 4.0 * std::abs (lfoPhase - 0.5);
+            wiperVolts += sweepSmoothing * (wiperForLfo (triangle, current.depth) - wiperVolts);
+            clockHz = Chorus::clockForWiper (wiperVolts, current.depth);
+            bbd.advance (clockHz);
+
+            const double inputVolts = voltsAtFullScale * std::pow (10.0, current.driveDb / 20.0);
+            const double noiseScale = std::max (0.0, current.noise) * inputVolts / voltsAtFullScale;
+
+            for (int ch = 0; ch < used; ++ch)
+            {
+                auto& s = channels[(size_t) ch];
+
+                const double fromBbd = s.c10.process (bbd.output (s.bbd, noiseScale), c10);
+                const double filtered = s.highPass.process (s.lowPass.process (fromBbd, lowFilterPole), lowFilterPair);
+                const double wet = wetGain * s.c14.process (filtered, c14);
+
+                const double in = (double) data[ch][n] * inputVolts;
+                const double emphasized = s.pre.process (s.c2.process (s.c1.process (in, c1), c2), preEmphasis);
+                s.bbd.held = s.c5.process (emphasized, c5);
+                bbd.inputInterpolated (s.bbd);
+
+                data[ch][n] = (float) (s.de.process (emphasized + wet, deEmphasis) / inputVolts);
+            }
+        }
+    }
+
+    /** The LFO's frequency at a Rate position: 0.32 to 3.6 Hz, nearly linear in the knob. */
+    static double lfoHz (double rate)
+    {
+        using namespace BassChorusCircuit;
+        const double r = std::clamp (rate, 0.0, 1.0);
+        const double lower = R31 + r * ratePot, upper = (1.0 - r) * ratePot;
+        const double fraction = lower / (lower + upper);
+        const double source = lower * upper / (lower + upper);
+        return fraction * R32 / (R32 + source) / (4.0 * (R29 / R30) * R32 * C19);
+    }
+
+    /** DEPTH's wiper voltage for an LFO position from -1 (lowest) to 1 (highest). */
+    static double wiperForLfo (double triangle, double depth)
+    {
+        using namespace BassChorusCircuit;
+        return referenceVolts + std::clamp (depth, 0.0, 1.0) * lfoVolts * triangle;
+    }
+
+    /** E.LEVEL's resistance in the wet's path: a reverse-log pot, all of it at the knob's minimum. */
+    static double levelResistance (double level)
+    {
+        return BassChorusCircuit::levelPot * (1.0 - reverseLogTaper (level));
+    }
+
+    /** The wet's level against the dry at an E.LEVEL position: -16 dB to 0 dB. */
+    static double wetGainFor (double level)
+    {
+        using namespace BassChorusCircuit;
+        return mixerInput / (R22 + levelResistance (level));
+    }
+
+    /** C14's corner at an E.LEVEL position: R20 in parallel with the path into the mixer. */
+    static double couplingHz (double level)
+    {
+        using namespace BassChorusCircuit;
+        const double path = R22 + levelResistance (level);
+        return 1.0 / (2.0 * pi * C14 * (R20 * path / (R20 + path)));
+    }
+
+    /** The Low Filter's two legs (R72 + VR2b, R73 + VR2a) at a knob position; the A-taper pots'
+        resistance rises with the knob. */
+    static std::pair<double, double> lowFilterResistances (double knob)
+    {
+        using namespace BassChorusCircuit;
+        const double t = audioTaper (knob);
+        return { R72 + filterPotLow * t, R73 + filterPotHigh * t };
+    }
+
+    /** The Low Filter's corner at a knob position, leaving out R71: 1040 Hz to 22 Hz. */
+    static double lowFilterHz (double knob)
+    {
+        using namespace BassChorusCircuit;
+        const auto [toGround, feedback] = lowFilterResistances (knob);
+        return 1.0 / (2.0 * pi * std::sqrt (C59 * C60 * toGround * feedback));
+    }
+
+    /** The Low Filter's analog response at hz, R71 included, as its sections give it. */
+    static Complex lowFilterResponse (double knob, double hz)
+    {
+        const auto f = lowFilterAnalog (knob);
+        const Complex s (0.0, 2.0 * pi * hz);
+        return f.gain * s * s / ((s - f.realPole) * (s * s + f.q1 * s + f.q0));
+    }
+
+    double getClockHz() const noexcept        { return clockHz; }
+    double getDelaySeconds() const noexcept   { return bbd.getFifoLength() / clockHz; }
+
+private:
+    /** The Low Filter's transfer function, factored: gain s^2 / ((s - realPole)(s^2 + q1 s + q0)). */
+    struct LowFilterAnalog
+    {
+        double gain = 1.0, realPole = -1.0, q1 = 1.0, q0 = 1.0;
+    };
+
+    static LowFilterAnalog lowFilterAnalog (double knob)
+    {
+        using namespace BassChorusCircuit;
+        const auto [toGround, feedback] = lowFilterResistances (knob);
+
+        // Nodal analysis with C58 (and R71) in, C60 to the inverting input, C59 back from the output,
+        // and Rg, Rf the two legs: H = -s^2 C58 C60 Rg Rf / (1 + d1 s + d2 s^2 + d3 s^3)
+        const double a = (C59 + C60) * toGround, b = C59 * C60 * toGround * feedback, c = C58 * R71;
+        const double d1 = C58 * toGround + a + c, d2 = b + c * a, d3 = c * b;
+
+        // The cubic's real root, which lies between -d2/d3 (every root's real part is above the sum)
+        // and 0, by bisection
+        const auto cubic = [&] (double s) { return 1.0 + s * (d1 + s * (d2 + s * d3)); };
+        double low = -d2 / d3, high = 0.0;
+        for (int i = 0; i < 200; ++i)
+        {
+            const double mid = 0.5 * (low + high);
+            (cubic (mid) < 0.0 ? low : high) = mid;
+        }
+
+        LowFilterAnalog f;
+        f.realPole = 0.5 * (low + high);
+        f.q1 = d2 / d3 + f.realPole;
+        f.q0 = d1 / d3 + f.realPole * f.q1;
+        f.gain = C58 * C60 * toGround * feedback / d3;
+        return f;
+    }
+
+    void setLevel (double level)
+    {
+        levelSet = level;
+        wetGain = wetGainFor (level);
+        c14.set (couplingHz (level), sampleRate);
+    }
+
+    void setLowFilter (double knob)
+    {
+        lowFilterSet = knob;
+        const auto f = lowFilterAnalog (knob);
+
+        // A 1st-order low-pass (unity at DC) for the real pole, and the high-pass pair with the gain
+        lowFilterPole.setAnalog (-f.realPole, 0.0, 0.0, -f.realPole, 1.0, 0.0, sampleRate);
+        lowFilterPair.setAnalog (0.0, 0.0, f.gain / -f.realPole, f.q0, f.q1, 1.0, sampleRate);
+    }
+
+    struct ChannelState
+    {
+        HighPassState c1, c2, c5, c10, c14;
+        BiquadState pre, de, lowPass, highPass;
+        BbdLine::Channel bbd;
+    };
+
+    double sampleRate = 48000.0, period = 1.0 / 48000.0;
+    std::vector<ChannelState> channels;
+    BbdLine bbd { Chorus::bbdSettings() };
+
+    HighPassCoefficients c1, c2, c5, c10, c14;
+    BiquadCoefficients preEmphasis, deEmphasis, lowFilterPole, lowFilterPair;
+
+    BassChorusControls target, current;
+    double smoothing = 1.0, sweepSmoothing = 1.0;
+    double levelSet = -1.0, lowFilterSet = -1.0, wetGain = 1.0;
+    double lfoPhase = 0.5, wiperVolts = BassChorusCircuit::referenceVolts, clockHz = 112e3;
 };
 
 //==============================================================================

@@ -51,7 +51,7 @@ namespace PitchDsp
     - Three spectra follow the sound, with long frames for the low notes and shorter ones for the high
       (crossing over around 520 Hz and 2.6 kHz). Every frame ends at the newest sample, with a window that rises
       slowly and falls quickly, and only a short piece at its end is heard: the frame gives the frequency
-      detail, and only the piece adds delay (5 or 10 ms).
+      detail, and only the piece adds delay (5, 10 or 20 ms; at 20 ms the frames are twice as long too, for bass).
     - Each peak of the spectrum moves to its new frequency, with its phase carried on from the last frame.
 
     Curve's additions:
@@ -65,13 +65,14 @@ namespace PitchDsp
     - At exactly no shift the output is the input, delayed by the same latency, bit-exact; changes to and from
       it crossfade over 20 ms, and no frames are computed while it's exact.
 
-    Nothing is allocated while processing. Weaker than High on bass: the harmonics of a low E are only 3.5 bins
-    apart in the longest frame, and their frequencies, read from the phase, pull on each other.
+    Nothing is allocated while processing. Weaker than High on bass: at 5 and 10 ms the harmonics of a low E
+    are only 3.5 bins apart in the longest frame, and their frequencies, read from the phase, pull on each
+    other; at 20 ms they're 7 bins apart.
 */
 class LowDelayShifter
 {
 public:
-    enum class Delay { short5, long10 };
+    enum class Delay { short5, long10, long20 };
 
     using Complex = std::complex<float>;
 
@@ -97,8 +98,8 @@ public:
         }
 
         mul = rate > 132000.0 ? 4 : rate > 66000.0 ? 2 : 1;
-        longest = 4096 * mul;
-        heard = (delay == Delay::short5 ? 256 : 512) * mul;
+        longest = (delay == Delay::long20 ? 8192 : 4096) * mul;
+        heard = (delay == Delay::short5 ? 256 : delay == Delay::long10 ? 512 : 1024) * mul;
         hop = heard / 4;
 
         history.assign (2, std::vector<float> ((size_t) longest, 0.0f));

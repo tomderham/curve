@@ -12,10 +12,11 @@
 ==============================================================================
 */
 
-// The Pitch window. Shift: Semitones and Cents, Quality, what the shift does to A4, and Match. Bend: the
-// setting, the engine, the treadle (or, with Momentary, a pad to hold and the rise and fall times).
-// Too small for all that, what's played live: Semitones and Cents, or the treadle or pad, beside the
-// footswitch; smaller still, the footswitch alone.
+// The Pitch window. Shift: Semitones, Cents and Blend, Quality and Latency, what the shift does to A4, and
+// Match. Bend: the setting, the engine and Latency, Blend, the treadle (or, with Momentary, a pad to hold and
+// the rise and fall times). Octave: Direct, Oct 1, Oct 2 and Range.
+// Too small for all that, what's played live: Semitones and Cents, the treadle or pad, or the octave's
+// levels, beside the footswitch; smaller still, the footswitch alone.
 
 #include "PitchNode.h"
 #include "ScalingEditor.h"
@@ -27,6 +28,7 @@ namespace Palette = Curve::Colours;
 
 const juce::Colour shiftColour { 0xff4fb3bf };   // a cool teal
 const juce::Colour bendColour  { 0xffd8443c };   // a pedal red
+const juce::Colour octaveColour { 0xff9a7fd1 };  // a violet
 
 juce::String signedText (double v, int decimals)
 {
@@ -88,19 +90,22 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        makeGroup (modelGroup, "model", "", { "Shift", "Bend" }, 1,
+        makeGroup (modelGroup, "model", "", { "Shift", "Bend", "Octave" }, 1,
                    { "Moves the whole signal by semitones and cents: to transpose, or to tune to a backing track",
-                     "Bends the pitch with a treadle, adds a harmony that moves with it, or detunes: an expression-pedal pitch effect" });
+                     "Bends the pitch with a treadle, adds a harmony that moves with it, or detunes: an expression-pedal pitch effect",
+                     "One and two octaves below your note, with no latency: an analog octave divider, for single notes" });
 
         // Shift
         addKnob ("semitones", "Semitones", "How far to shift, in semitones: up to two octaves either way");
         addKnob ("cents", "Cents", "Fine tuning, in hundredths of a semitone. Match sets it for you");
+        addKnob ("blend", "Blend", "");
         makeGroup (qualityGroup, "quality", "Quality", { "Live", "High" }, 2,
-                   { "Low delay (5 or 10 ms, as Delay sets), for an instrument you play through it. Copes with chords too; High is cleaner still, most of all on bass",
-                     "Best quality, on anything, chords and mixes too, but with about 200 ms of delay: for a backing track, where the delay isn't heard" });
-        makeGroup (delayGroup, "delay", "Delay", { "5 ms", "10 ms" }, 4,
-                   { "Less delay, for playing through it: a little rougher, on bass most of all",
-                     "Cleaner, on bass most of all" });
+                   { "Low latency (5, 10 or 20 ms, as Latency sets), for an instrument you play through it. Copes with chords too; High is cleaner still",
+                     "Best quality, on anything, chords and mixes too, but with about 200 ms of latency: for a backing track, where it isn't heard" });
+        makeGroup (delayGroup, "delay", "Latency", { "5 ms", "10 ms", "20 ms" }, 4,
+                   { "The least latency, for playing through it: a little rougher. Not for Classic, which needs at least 10 ms",
+                     "Cleaner: right for guitar",
+                     "For bass: the low strings shift cleanly, and Classic follows notes down to a five-string's low B" });
 
         shiftReadout.setFont (juce::FontOptions (12.0f));
         shiftReadout.setColour (juce::Label::textColourId, Palette::text);
@@ -145,9 +150,17 @@ public:
         content.addChildComponent (settingBox);
         settingBinding = std::make_unique<InternalComboBoxBinding> (node.parameter ("setting"), settingBox);
 
+        // Octave
+        addKnob ("direct", "Direct", "Your own note");
+        addKnob ("oct1", "Oct 1", "One octave below your note");
+        addKnob ("oct2", "Oct 2", "Two octaves below your note");
+        makeGroup (rangeGroup, "range", "Range", { "Guitar", "Bass" }, 5,
+                   { "Tracks guitar notes",
+                     "Tracks bass notes, down to a five-string's low B: steadier on the low strings" });
+
         makeGroup (engineGroup, "engine", "Engine", { "Classic", "Chords" }, 3,
-                   { "Tracks single notes, with very little delay (10 ms): the classic sound, glitchy on chords",
-                     "Copes with chords, with 5 or 10 ms of delay, as Delay sets" });
+                   { "Tracks single notes, with little latency (10 ms, or 20 ms for bass): the classic sound, glitchy on chords",
+                     "Copes with chords, with 5, 10 or 20 ms of latency, as Latency sets" });
 
         addToggle ("momentary", "Momentary", "No treadle: Hold (or a footswitch mapped to Engage) bends to the toe and back, at the Rise and Fall times");
         addKnob ("rise", "Rise", "How long the bend takes to reach the toe");
@@ -170,6 +183,7 @@ public:
         for (auto* binding : { modelGroup.binding.get(), qualityGroup.binding.get(), engineGroup.binding.get(), delayGroup.binding.get() })
             binding->onParameterChanged = [this] { showModel(); };
         toggles["momentary"]->binding->onParameterChanged = [this] { showModel(); };
+        settingBinding->onParameterChanged = [this] { showModel(); };
 
         showModel();
         openAtBaseSize();
@@ -185,24 +199,22 @@ public:
     void layoutContent() override
     {
         const int width = content.getWidth();
-        const bool isShift = node.getModel() == PitchNode::Model::shift;
+        const auto model = node.getModel();
 
         if (isReduced())
         {
-            if (isShift)
-                layoutReducedShift();
-            else
-                layoutReducedBend();
+            if (model == PitchNode::Model::shift)       layoutReducedShift();
+            else if (model == PitchNode::Model::octave) layoutReducedOctave();
+            else                                        layoutReducedBend();
         }
         else
         {
             titleLabel.setBounds (10, 8, width - 20, 18);
-            placeGroup (modelGroup, width / 2 - 100, 30, 200, 22);
+            placeGroup (modelGroup, width / 2 - 150, 30, 300, 22);
 
-            if (isShift)
-                layoutShift (width);
-            else
-                layoutBend (width);
+            if (model == PitchNode::Model::shift)       layoutShift (width);
+            else if (model == PitchNode::Model::octave) layoutOctave (width);
+            else                                        layoutBend (width);
         }
 
         showControls();
@@ -213,14 +225,26 @@ private:
 
     static juce::Point<int> baseSizeFor (PitchNode::Model model)
     {
-        return model == PitchNode::Model::shift ? juce::Point<int> { 460, 300 } : juce::Point<int> { 440, 360 };
+        switch (model)
+        {
+            case PitchNode::Model::shift:  return { 590, 300 };
+            case PitchNode::Model::octave: return { 460, 240 };
+            case PitchNode::Model::bend:
+            default:                       return { 440, 360 };
+        }
     }
 
     // Reduced: Shift's knobs and the footswitch in a row, or the knobs over the footswitch; Bend's
     // treadle (or pad) beside the footswitch
     static juce::Point<int> reducedSizeFor (PitchNode::Model model)
     {
-        return model == PitchNode::Model::shift ? juce::Point<int> { 330, 144 } : juce::Point<int> { 250, 234 };
+        switch (model)
+        {
+            case PitchNode::Model::shift:  return { 330, 144 };
+            case PitchNode::Model::octave: return { 430, 144 };
+            case PitchNode::Model::bend:
+            default:                       return { 250, 234 };
+        }
     }
 
     static juce::Point<int> reducedNarrowSizeFor (PitchNode::Model model)
@@ -232,10 +256,11 @@ private:
     {
         placeKnob ("semitones", 10, 66, slotWidth, 84);
         placeKnob ("cents", 10 + slotWidth, 66, slotWidth, 84);
-        qualityGroup.caption.setBounds (226, 84, 110, 16);
-        placeGroup (qualityGroup, 226, 100, 110, 22);
-        delayGroup.caption.setBounds (226, 128, 110, 16);
-        placeGroup (delayGroup, 226, 144, 110, 22);
+        placeKnob ("blend", 10 + 2 * slotWidth, 66, slotWidth, 84);
+        qualityGroup.caption.setBounds (326, 84, 140, 16);
+        placeGroup (qualityGroup, 326, 100, 140, 22);
+        delayGroup.caption.setBounds (326, 128, 150, 16);
+        placeGroup (delayGroup, 326, 144, 150, 22);
         shiftReadout.setBounds (10, 172, width - 130, 20);
         matchButton.setBounds (10, 202, 70, 24);
         matchStatus.setBounds (88, 200, width - 98, 48);
@@ -248,6 +273,24 @@ private:
         placeKnob ("cents", 10 + slotWidth, 10, slotWidth, 84);
         bypassArea = isNarrow() ? juce::Rectangle<int> { 60, 116, slotWidth, 124 }
                                 : juce::Rectangle<int> { 20 + 2 * slotWidth, 10, slotWidth, 124 };
+    }
+
+    void layoutOctave (int width)
+    {
+        placeKnob ("direct", 10, 66, slotWidth, 84);
+        placeKnob ("oct1", 10 + slotWidth, 66, slotWidth, 84);
+        placeKnob ("oct2", 10 + 2 * slotWidth, 66, slotWidth, 84);
+        rangeGroup.caption.setBounds (60, 176, 200, 16);
+        placeGroup (rangeGroup, 60, 192, 200, 22);
+        bypassArea = { width - 10 - slotWidth, 66, slotWidth, 124 };
+    }
+
+    void layoutReducedOctave()
+    {
+        placeKnob ("direct", 10, 10, slotWidth, 84);
+        placeKnob ("oct1", 10 + slotWidth, 10, slotWidth, 84);
+        placeKnob ("oct2", 10 + 2 * slotWidth, 10, slotWidth, 84);
+        bypassArea = { 20 + 3 * slotWidth, 10, slotWidth, 124 };
     }
 
     void layoutReducedBend()
@@ -277,6 +320,7 @@ private:
 
         placePedal ({ 214, 66, 90, 200 });
         bypassArea = { width - 10 - slotWidth, 66, slotWidth, 124 };
+        placeKnob ("blend", width - 10 - slotWidth, 200, slotWidth, 84);
     }
 
     juce::Rectangle<int> bypassArea;
@@ -353,8 +397,10 @@ private:
             content.addChildComponent (b);
         }
 
-        g.binding = std::make_unique<InternalChoiceButtonsBinding> (node.parameter (id),
-                                                                    std::initializer_list<juce::Button*> { g.buttons[0], g.buttons[1] }, radioGroup);
+        std::vector<juce::Button*> buttons;
+        for (auto* b : g.buttons)
+            buttons.push_back (b);
+        g.binding = std::make_unique<InternalChoiceButtonsBinding> (node.parameter (id), std::move (buttons), radioGroup);
     }
 
     static void placeGroup (Group& g, int x, int y, int width, int height)
@@ -386,10 +432,11 @@ private:
 
     void showModel()
     {
-        const bool isShift = node.getModel() == PitchNode::Model::shift;
-        const auto colour = isShift ? shiftColour : bendColour;
+        const auto model = node.getModel();
+        const bool isShift = model == PitchNode::Model::shift, isOctave = model == PitchNode::Model::octave;
+        const auto colour = isShift ? shiftColour : isOctave ? octaveColour : bendColour;
         setAccent (colour);
-        setCompactName (isShift ? "Pitch Shift" : "Pitch Bend");
+        setCompactName (isShift ? "Pitch Shift" : isOctave ? "Octave" : "Pitch Bend");
         setBaseSizes (baseSizeFor (node.getModel()), {}, reducedSizeFor (node.getModel()), reducedNarrowSizeFor (node.getModel()));
 
         for (auto& [id, k] : knobs)
@@ -399,18 +446,28 @@ private:
         }
         for (auto& [id, t] : toggles)
             t->button.setColour (juce::ToggleButton::tickColourId, colour);
-        for (auto* g : { &modelGroup, &qualityGroup, &engineGroup, &delayGroup })
+        for (auto* g : { &modelGroup, &qualityGroup, &engineGroup, &delayGroup, &rangeGroup })
             for (auto* b : g->buttons)
                 b->setColour (juce::TextButton::buttonOnColourId, colour);
         treadle.setColour (juce::Slider::trackColourId, colour);
         treadle.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         holdPad.colour = colour;
 
-        // Delay is the low-delay shifter's: Live and Chords. Shown but off for High and Classic
-        const bool hasDelay = isShift ? node.parameter ("quality").getIndex() == 0 : node.parameter ("engine").getIndex() == 1;
-        delayGroup.caption.setEnabled (hasDelay);
-        for (auto* b : delayGroup.buttons)
-            b->setEnabled (hasDelay);
+        // Latency: Live, Classic and Chords; shown but off for High, and Classic has no 5 ms
+        const bool hasLatency = ! isShift || node.parameter ("quality").getIndex() == 0;
+        const bool classic = ! isShift && node.parameter ("engine").getIndex() == 0;
+        delayGroup.caption.setEnabled (hasLatency);
+        for (int i = 0; i < delayGroup.buttons.size(); ++i)
+            delayGroup.buttons[i]->setEnabled (hasLatency && ! (classic && i == 0));
+
+        // Blend: Shift, and Bend's bend settings; the harmonies and detune are always half and half
+        const bool hasBlend = isShift || isOctave || ! PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()].dry;
+        knobs["blend"]->slider.setEnabled (hasBlend);
+        knobs["blend"]->label.setEnabled (hasBlend);
+        knobs["blend"]->slider.setTooltip (isShift ? "How much of the shifted sound against your own: 100% is the shift alone; less brings your note back under it, "
+                                                     "for an octave with the original"
+                                                   : hasBlend ? "How much of the bent voice against your own: 100% is the bend alone; less brings your note back under it"
+                                                              : "Harmony and Detune settings always mix your note and the voice half and half");
 
         showControls();
         timerCallback();
@@ -419,7 +476,9 @@ private:
     /** Shows the model's controls: all of them, or in the reduced layout only those played live. */
     void showControls()
     {
-        const bool isShift = node.getModel() == PitchNode::Model::shift;
+        const auto model = node.getModel();
+        const bool isShift = model == PitchNode::Model::shift, isOctave = model == PitchNode::Model::octave;
+        const bool isBend = model == PitchNode::Model::bend;
         const bool momentary = node.parameter ("momentary").isOn();
         const bool full = ! isReduced();
 
@@ -427,21 +486,26 @@ private:
         showGroup (modelGroup, full);
         showKnob ("semitones", isShift);
         showKnob ("cents", isShift);
+        showKnob ("blend", full && ! isOctave);
+        showKnob ("direct", isOctave);
+        showKnob ("oct1", isOctave);
+        showKnob ("oct2", isOctave);
+        showGroup (rangeGroup, full && isOctave);
         showGroup (qualityGroup, full && isShift);
         shiftReadout.setVisible (full && isShift);
         matchButton.setVisible (full && isShift);
         matchStatus.setVisible (full && isShift);
 
-        settingCaption.setVisible (full && ! isShift);
-        settingBox.setVisible (full && ! isShift);
-        showGroup (engineGroup, full && ! isShift);
-        showGroup (delayGroup, full);
-        toggles["momentary"]->button.setVisible (full && ! isShift);
-        showKnob ("rise", full && ! isShift && momentary);
-        showKnob ("fall", full && ! isShift && momentary);
-        treadle.setVisible (! isShift && ! momentary);
-        holdPad.setVisible (! isShift && momentary);
-        bendReadout.setVisible (! isShift);
+        settingCaption.setVisible (full && isBend);
+        settingBox.setVisible (full && isBend);
+        showGroup (engineGroup, full && isBend);
+        showGroup (delayGroup, full && ! isOctave);
+        toggles["momentary"]->button.setVisible (full && isBend);
+        showKnob ("rise", full && isBend && momentary);
+        showKnob ("fall", full && isBend && momentary);
+        treadle.setVisible (isBend && ! momentary);
+        holdPad.setVisible (isBend && momentary);
+        bendReadout.setVisible (isBend);
     }
 
     static void setText (juce::Label& label, const juce::String& text)
@@ -460,7 +524,7 @@ private:
                                                 : "A4 (440 Hz) comes out at " + juce::String (440.0 * std::exp2 (total / 12.0), 1) + " Hz");
             updateMatch();
         }
-        else
+        else if (node.getModel() == PitchNode::Model::bend)
         {
             const double semitones = node.getBendSemitones();
             setText (bendReadout, std::abs (semitones) < 0.05 ? juce::String ("No shift")
@@ -517,7 +581,7 @@ private:
     juce::Label titleLabel, shiftReadout, matchStatus, settingCaption, bendReadout;
     std::map<juce::String, std::unique_ptr<Knob>> knobs;
     std::map<juce::String, std::unique_ptr<Toggle>> toggles;
-    Group modelGroup, qualityGroup, engineGroup, delayGroup;
+    Group modelGroup, qualityGroup, engineGroup, delayGroup, rangeGroup;
     juce::TextButton matchButton { "Match" };
     juce::ComboBox settingBox;
     std::unique_ptr<InternalComboBoxBinding> settingBinding;

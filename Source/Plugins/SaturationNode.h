@@ -109,6 +109,7 @@ public:
     InternalParameter& getTurboParameter() noexcept      { return *turboParam; }
     InternalParameter& getDriveParameter() noexcept      { return *driveParam; }
     InternalParameter& getLevelParameter() noexcept      { return *levelParam; }
+    InternalParameter& getBlendParameter() noexcept      { return *blendParam; }
     InternalParameter& getOversamplingParameter() noexcept { return *oversamplingParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
@@ -149,6 +150,7 @@ private:
     InternalParameter* turboParam = nullptr;
     InternalParameter* driveParam = nullptr;
     InternalParameter* levelParam = nullptr;
+    InternalParameter* blendParam = nullptr;
     InternalParameter* oversamplingParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
@@ -215,6 +217,7 @@ private:
     bool runningTurbo = false, runningLow = false;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the (delayed) input through
+    float blendMix = 1.0f;                   // Blend as it moves: 1 the model alone, 0 the (delayed) input
     juce::AudioBuffer<float> dryBuffer;
     std::vector<std::array<float, SaturationDsp::latencySamples>> dryDelay;   // per channel, a ring
     int dryDelayPosition = 0;

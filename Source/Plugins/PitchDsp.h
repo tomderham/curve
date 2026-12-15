@@ -56,10 +56,11 @@
     latency: delay = N |r - 1| / 2 for a grain of N samples at ratio r. Small shifts get long grains and are
     nearly transparent. At a ratio of exactly 1 the output is the input delayed by the latency, bit-exact.
 
-    PeriodTracker: the pitch the Classic engine splices by, from the Tuner's YIN on a short window.
+    PeriodTracker: the pitch the Classic engine splices by, from the Tuner's YIN on a short window: down to
+    60 Hz, or for bass down to 28 Hz (a five-string's low B), on a window twice as long.
 
     Bend: the expression-pedal effect: settings (bends, two-voice harmonies, detune), the treadle and its
-    smoothing, the momentary switch with rise and fall times, and the dry path.
+    smoothing, the momentary switch with rise and fall times, Blend, and the dry path.
 
     TuningEstimator: how far a recording is from A4 = 440 Hz, from the frequencies of its spectral peaks.
 */
@@ -468,13 +469,17 @@ private:
 };
 
 //==============================================================================
-/** The pitch period of a single note, for the Classic engine: YIN on the last 1/60 s or so, every 4 ms. */
+/** The pitch period of a single note, for the Classic engine: YIN on the last two periods of the lowest note
+    (33 ms for guitar, 71 ms for bass), every 4 ms. */
 class PeriodTracker
 {
 public:
-    void prepare (double newRate)
+    static constexpr double guitarHz = 60.0, bassHz = 28.0, maxHz = 1600.0;
+
+    void prepare (double newRate, double lowestHz = guitarHz)
     {
         rate = newRate;
+        minHz = lowestHz;
         decimation = std::max (1, (int) std::lround (rate / 24000.0));
         const double low = rate / decimation;
         antiAlias.setLowPass (0.4 * low, 0.7071, rate);
@@ -521,10 +526,8 @@ public:
     /** The period in input samples, or 0 when there's no single pitch. */
     double getPeriod() const noexcept { return periodSamples; }
 
-    static constexpr double minHz = 60.0, maxHz = 1600.0;
-
 private:
-    double rate = 48000.0;
+    double rate = 48000.0, minHz = guitarHz;
     int decimation = 1, minLag = 2, maxLag = 400, hop = 96;
     Biquad antiAlias;
     TunerDsp::Yin yin;
@@ -586,8 +589,9 @@ public:
 
     static constexpr int detuneShallow = 14, detuneDeep = 15;
 
-    /** Bends (wet only), two-voice harmonies (dry plus a voice that moves from one interval to another), and
-        detune (dry plus a slightly flat copy; the treadle has no effect). */
+    /** Bends (wet, or with the dry as Blend sets), two-voice harmonies (dry plus a voice that moves from one
+        interval to another), and detune (dry plus a slightly flat copy; the treadle has no effect). The
+        harmonies and detune are always half and half. */
     static const std::array<Setting, 16>& settings()
     {
         static const std::array<Setting, 16> s { {
@@ -625,12 +629,21 @@ public:
         classicConfig.compareMs = 8.0;
         classic.prepare (rate, channels, classicConfig);
 
+        // For bass: twice the latency, so an octave up still gets grains of one and a half periods of a low E,
+        // and grains long enough for two periods of a low B
+        classicConfig.latencyMs = 20.0;
+        classicConfig.maxGrainMs = 80.0;
+        classicBass.prepare (rate, channels, classicConfig);
+
         chordsShort.prepare (rate, channels, LowDelayShifter::Delay::short5);
         chordsLong.prepare (rate, channels, LowDelayShifter::Delay::long10);
+        chordsBass.prepare (rate, channels, LowDelayShifter::Delay::long20);
 
-        tracker.prepare (rate);
+        tracker.prepare (rate, PeriodTracker::guitarHz);
+        bassTracker.prepare (rate, PeriodTracker::bassHz);
 
-        const int maxLatency = std::max ({ classic.latencySamples(), chordsShort.latencySamples(), chordsLong.latencySamples() });
+        const int maxLatency = std::max ({ classic.latencySamples(), classicBass.latencySamples(), chordsShort.latencySamples(),
+                                           chordsLong.latencySamples(), chordsBass.latencySamples() });
         drySize = nextPowerOfTwo (maxLatency + maxBlock + 4);
         dry.assign ((size_t) channels, std::vector<float> ((size_t) drySize, 0.0f));
         ratios.assign ((size_t) maxBlock, 1.0f);
@@ -642,17 +655,20 @@ public:
     void reset()
     {
         classic.reset();
+        classicBass.reset();
         chordsShort.reset();
         chordsLong.reset();
+        chordsBass.reset();
         tracker.reset();
+        bassTracker.reset();
         for (auto& d : dry) std::fill (d.begin(), d.end(), 0.0f);
         dryWrite = 0;
         smoothedTreadle = treadle;
         momentaryPhase = momentary && momentaryEngaged ? 1.0 : 0.0;
         activeSetting = setting;
         switchOffset = 0.0;
-        dryLevel = dryLevelFor (settings()[(size_t) setting]);
-        wetLevel = wetLevelFor (settings()[(size_t) setting]);
+        dryLevel = dryLevelFor (settings()[(size_t) setting], blend);
+        wetLevel = wetLevelFor (settings()[(size_t) setting], blend);
     }
 
     void setSetting (int index) noexcept       { setting = std::clamp (index, 0, (int) settings().size() - 1); }
@@ -663,13 +679,16 @@ public:
     void setMomentaryOn (bool on) noexcept     { momentaryEngaged = on; }
     void setRiseFall (double riseSeconds, double fallSeconds) noexcept { rise = riseSeconds; fall = fallSeconds; }
 
+    /** For the bend settings: 0 is the dry alone, 1 the bent voice alone (equal power between). */
+    void setBlend (double amount) noexcept     { blend = std::clamp (amount, 0.0, 1.0); }
+
     int latencySamples() const noexcept { return latencySamples (engine, delay); }
 
     int latencySamples (Engine e, LowDelayShifter::Delay d) const noexcept
     {
         if (e == Engine::classic)
-            return classic.latencySamples();
-        return d == LowDelayShifter::Delay::short5 ? chordsShort.latencySamples() : chordsLong.latencySamples();
+            return classicFor (d).latencySamples();
+        return chordsFor (d).latencySamples();
     }
 
     /** The interval the wet voice is at now, in semitones. */
@@ -678,7 +697,7 @@ public:
     /** The pedal position now, after smoothing or the momentary ramp. */
     double currentPosition() const noexcept { return lastPosition; }
 
-    double detectedPeriod() const noexcept { return tracker.getPeriod(); }
+    double detectedPeriod() const noexcept { return trackerFor (delay).getPeriod(); }
 
     void process (const float* const* in, float* const* out, int numChannels, int numSamples)
     {
@@ -697,8 +716,30 @@ public:
     }
 
 private:
-    static float dryLevelFor (const Setting& s) noexcept { return s.dry ? 0.7071f : 0.0f; }
-    static float wetLevelFor (const Setting& s) noexcept { return s.dry ? 0.7071f : 1.0f; }
+    // Exactly 0 and 1 at the ends, so the bend alone has no trace of the dry
+    static float dryLevelFor (const Setting& s, double blend) noexcept
+    {
+        return s.dry ? 0.7071f : blend >= 1.0 ? 0.0f : blend <= 0.0 ? 1.0f : (float) std::cos (0.5 * pi * blend);
+    }
+    static float wetLevelFor (const Setting& s, double blend) noexcept
+    {
+        return s.dry ? 0.7071f : blend >= 1.0 ? 1.0f : blend <= 0.0 ? 0.0f : (float) std::sin (0.5 * pi * blend);
+    }
+
+    // Classic at 5 ms is Classic at 10 ms: its grains need the room
+    GrainShifter& classicFor (LowDelayShifter::Delay d) noexcept { return d == LowDelayShifter::Delay::long20 ? classicBass : classic; }
+    const GrainShifter& classicFor (LowDelayShifter::Delay d) const noexcept { return d == LowDelayShifter::Delay::long20 ? classicBass : classic; }
+    PeriodTracker& trackerFor (LowDelayShifter::Delay d) noexcept { return d == LowDelayShifter::Delay::long20 ? bassTracker : tracker; }
+    const PeriodTracker& trackerFor (LowDelayShifter::Delay d) const noexcept { return d == LowDelayShifter::Delay::long20 ? bassTracker : tracker; }
+
+    LowDelayShifter& chordsFor (LowDelayShifter::Delay d) noexcept
+    {
+        return d == LowDelayShifter::Delay::short5 ? chordsShort : d == LowDelayShifter::Delay::long10 ? chordsLong : chordsBass;
+    }
+    const LowDelayShifter& chordsFor (LowDelayShifter::Delay d) const noexcept
+    {
+        return d == LowDelayShifter::Delay::short5 ? chordsShort : d == LowDelayShifter::Delay::long10 ? chordsLong : chordsBass;
+    }
 
     void processBlock (const float* const* in, float* const* out, int numChannels, int numSamples)
     {
@@ -740,7 +781,8 @@ private:
             lastPosition = position;
         }
 
-        auto& chords = delay == LowDelayShifter::Delay::short5 ? chordsShort : chordsLong;
+        auto& chords = chordsFor (delay);
+        auto& grains = classicFor (delay);
         if (engine == Engine::classic)
         {
             for (int n = 0; n < numSamples; ++n)
@@ -749,8 +791,9 @@ private:
                 for (int c = 0; c < numChannels; ++c) sum += in[c][n];
                 monoScratch[(size_t) n] = sum;
             }
-            tracker.push (monoScratch.data(), numSamples);
-            classic.setPeriod (tracker.getPeriod());
+            auto& t = trackerFor (delay);
+            t.push (monoScratch.data(), numSamples);
+            grains.setPeriod (t.getPeriod());
         }
 
         std::array<float*, 8> wetPointers {};
@@ -768,11 +811,11 @@ private:
         }
 
         if (engine == Engine::classic)
-            classic.process (in, wetPointers.data(), numChannels, numSamples, ratios.data());
+            grains.process (in, wetPointers.data(), numChannels, numSamples, ratios.data());
         else
             chords.process (in, wetPointers.data(), numChannels, numSamples, ratios.data());
 
-        const float dryTarget = dryLevelFor (s), wetTarget = wetLevelFor (s);
+        const float dryTarget = dryLevelFor (s, blend), wetTarget = wetLevelFor (s, blend);
         const float levelStep = (float) (1.0 / (0.005 * rate));
         for (int n = 0; n < numSamples; ++n)
         {
@@ -791,9 +834,9 @@ private:
 
     double rate = 48000.0;
     int channels = 1, maxBlock = 512;
-    GrainShifter classic;
-    LowDelayShifter chordsShort, chordsLong;
-    PeriodTracker tracker;
+    GrainShifter classic, classicBass;
+    LowDelayShifter chordsShort, chordsLong, chordsBass;
+    PeriodTracker tracker, bassTracker;
     std::vector<std::vector<float>> dry, wet;
     std::vector<float> ratios, monoScratch;
     int drySize = 0;
@@ -802,6 +845,7 @@ private:
     int setting = 1, activeSetting = 1;
     double switchOffset = 0.0;            // semitones still gliding from the last setting's interval
     float dryLevel = 0.0f, wetLevel = 1.0f;
+    double blend = 1.0;
     double treadle = 0.0, smoothedTreadle = 0.0;
     Engine engine = Engine::classic;
     LowDelayShifter::Delay delay = LowDelayShifter::Delay::long10;

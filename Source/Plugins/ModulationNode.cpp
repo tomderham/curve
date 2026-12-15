@@ -29,9 +29,10 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpSegments ({ &flangerButton, &chorusButton, &delayButton, &vibratoButton });
+        setUpSegments ({ &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton });
         for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton })
             b->setTooltip ("Modeled on the circuit of a classic 1980s BBD pedal");
+        bassChorusButton.setTooltip ("Modeled on the circuit of a classic 1980s BBD bass chorus pedal, with the Low Filter of a later one");
 
         setUpKnob (manualSlider, manualLabel, "Manual", 50.0, "The delay when Depth is low");
         setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
@@ -46,6 +47,10 @@ public:
         setUpKnob (vibratoRateSlider, vibratoRateLabel, "Rate", 30.0, "LFO speed, 2 to 14 Hz");
         setUpKnob (vibratoDepthSlider, vibratoDepthLabel, "Depth", 50.0, "How far the pitch swings");
         setUpKnob (riseTimeSlider, riseTimeLabel, "Rise Time", 0.0, "How long the vibrato takes to come up when switched on, up to about 3 s");
+        setUpKnob (bassRateSlider, bassRateLabel, "Rate", 30.0, "LFO speed, 0.3 to 3.6 Hz");
+        setUpKnob (bassDepthSlider, bassDepthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
+        setUpKnob (bassLevelSlider, bassLevelLabel, "E.Level", 100.0, "The chorus's level against the dry, -16 dB to equal; the circuit takes more lows out of the chorus as it rises");
+        setUpKnob (lowFilterSlider, lowFilterLabel, "Low Filter", 100.0, "Keeps the lows out of the chorus: below 1 kHz at the knob's minimum, down to below 22 Hz, the pedal, at its maximum. Not on the pedal");
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the circuit; the level is compensated");
         setUpKnob (noiseSlider, noiseLabel, "Noise", -40.0, "The delay chip's hiss; 0 dB is the pedal's own level");
 
@@ -87,9 +92,9 @@ private:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 90;
-        int x = width / 2 - 4 * segmentWidth / 2;
-        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton })
+        const int segmentWidth = 76;
+        int x = width / 2 - 5 * segmentWidth / 2;
+        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton })
         {
             b->setBounds (x, 34, segmentWidth, 22);
             x += segmentWidth;
@@ -116,6 +121,11 @@ private:
         place (vibratoRateSlider, vibratoRateLabel, 0);
         place (vibratoDepthSlider, vibratoDepthLabel, 1);
         place (riseTimeSlider, riseTimeLabel, 2);
+
+        place (bassRateSlider, bassRateLabel, 0);
+        place (bassDepthSlider, bassDepthLabel, 1);
+        place (bassLevelSlider, bassLevelLabel, 2);
+        place (lowFilterSlider, lowFilterLabel, 3);
 
         place (chorusRateSlider, chorusRateLabel, 0);
         place (chorusDepthSlider, chorusDepthLabel, 1);
@@ -177,6 +187,7 @@ private:
             case ModulationNode::Model::chorus:  return juce::Colour (0xff3fa3a8);   // metallic blue-green
             case ModulationNode::Model::delay:   return juce::Colour (0xffc4516f);   // reddish pink
             case ModulationNode::Model::vibrato: return juce::Colour (0xff3d6fd6);   // blue
+            case ModulationNode::Model::bassChorus: return juce::Colour (0xff5bb8d4);   // light blue
         }
         return Curve::Colours::accent;
     }
@@ -189,6 +200,7 @@ private:
             case ModulationNode::Model::chorus:  return "Chorus";
             case ModulationNode::Model::delay:   return "Analog Delay";
             case ModulationNode::Model::vibrato: return "Vibrato";
+            case ModulationNode::Model::bassChorus: return "Bass Chorus";
         }
         return {};
     }
@@ -202,13 +214,13 @@ private:
 
         for (auto* slider : { &manualSlider, &depthSlider, &rateSlider, &resonanceSlider, &chorusRateSlider, &chorusDepthSlider, &chorusWidthSlider,
                               &repeatRateSlider, &echoSlider, &intensitySlider, &vibratoRateSlider, &vibratoDepthSlider,
-                              &riseTimeSlider, &driveSlider, &noiseSlider })
+                              &riseTimeSlider, &bassRateSlider, &bassDepthSlider, &bassLevelSlider, &lowFilterSlider, &driveSlider, &noiseSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &modeOneButton, &modeTwoButton, &smoothButton })
+        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton, &modeOneButton, &modeTwoButton, &smoothButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
 
         const bool isChorus = model == ModulationNode::Model::chorus;
@@ -231,6 +243,10 @@ private:
                                                                  &vibratoDepthLabel, &riseTimeSlider, &riseTimeLabel })
             c->setVisible (isVibrato);
 
+        for (auto* c : std::initializer_list<juce::Component*> { &bassRateSlider, &bassRateLabel, &bassDepthSlider, &bassDepthLabel,
+                                                                 &bassLevelSlider, &bassLevelLabel, &lowFilterSlider, &lowFilterLabel })
+            c->setVisible (model == ModulationNode::Model::bassChorus);
+
         for (auto* c : std::initializer_list<juce::Component*> { &driveSlider, &driveLabel, &noiseSlider, &noiseLabel })
             c->setVisible (true);
     }
@@ -244,16 +260,19 @@ private:
 
     ModulationNode& node;
     juce::Label titleLabel;
-    juce::TextButton flangerButton { "Flanger" }, chorusButton { "Chorus" }, delayButton { "Analog Delay" }, vibratoButton { "Vibrato" };
+    juce::TextButton flangerButton { "Flanger" }, chorusButton { "Chorus" }, delayButton { "Analog Delay" }, vibratoButton { "Vibrato" },
+                     bassChorusButton { "Bass Chorus" };
     juce::TextButton modeOneButton { "I" }, modeTwoButton { "II" };
     juce::TextButton smoothButton { "Smooth" };
     juce::Slider manualSlider, depthSlider, rateSlider, resonanceSlider, chorusRateSlider, chorusDepthSlider, chorusWidthSlider,
-                 repeatRateSlider, echoSlider, intensitySlider, vibratoRateSlider, vibratoDepthSlider, riseTimeSlider, driveSlider, noiseSlider;
+                 repeatRateSlider, echoSlider, intensitySlider, vibratoRateSlider, vibratoDepthSlider, riseTimeSlider, driveSlider, noiseSlider,
+                 bassRateSlider, bassDepthSlider, bassLevelSlider, lowFilterSlider;
     juce::Label manualLabel, depthLabel, rateLabel, resonanceLabel, chorusRateLabel, chorusDepthLabel, chorusWidthLabel,
-                repeatRateLabel, echoLabel, intensityLabel, vibratoRateLabel, vibratoDepthLabel, riseTimeLabel, driveLabel, noiseLabel, modeLabel;
+                repeatRateLabel, echoLabel, intensityLabel, vibratoRateLabel, vibratoDepthLabel, riseTimeLabel, driveLabel, noiseLabel, modeLabel,
+                bassRateLabel, bassDepthLabel, bassLevelLabel, lowFilterLabel;
     juce::Label delayLabel;
 
-    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &flangerButton, &chorusButton, &delayButton, &vibratoButton }, 1 };
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton }, 1 };
     InternalSliderBinding manualBinding      { node.getManualParameter(), manualSlider };
     InternalSliderBinding depthBinding       { node.getDepthParameter(), depthSlider };
     InternalSliderBinding rateBinding        { node.getRateParameter(), rateSlider };
@@ -272,6 +291,10 @@ private:
     InternalSliderBinding riseTimeBinding    { node.getRiseTimeParameter(), riseTimeSlider };
     InternalSliderBinding driveBinding       { node.getDriveParameter(), driveSlider };
     InternalSliderBinding noiseBinding       { node.getNoiseParameter(), noiseSlider };
+    InternalSliderBinding bassRateBinding    { node.getBassRateParameter(), bassRateSlider };
+    InternalSliderBinding bassDepthBinding   { node.getBassDepthParameter(), bassDepthSlider };
+    InternalSliderBinding bassLevelBinding   { node.getBassLevelParameter(), bassLevelSlider };
+    InternalSliderBinding lowFilterBinding   { node.getLowFilterParameter(), lowFilterSlider };
 };
 
 //==============================================================================
@@ -305,7 +328,7 @@ ModulationNode::ModulationNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    auto model = InternalParameter::makeChoice ("model", "Model", { "Flanger", "Chorus", "Analog Delay", "Vibrato" }, 0);
+    auto model = InternalParameter::makeChoice ("model", "Model", { "Flanger", "Chorus", "Analog Delay", "Vibrato", "Bass Chorus" }, 0);
     modelParam = model.get();
     addHostedParameter (std::move (model));
 
@@ -372,6 +395,23 @@ ModulationNode::ModulationNode()
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
+
+    bassRateParam = addRate ("bassRate", "Bass Chorus Rate", 30.0f, &ModulationDsp::BassChorus::lfoHz);
+    bassDepthParam = addPercent ("bassDepth", "Bass Chorus Depth", 50.0f);
+    bassLevelParam = addPercent ("bassLevel", "Bass Chorus E.Level", 100.0f);
+
+    {
+        // Curve's addition to the bass chorus, from a later pedal: the wet's high-pass, whose corner
+        // falls as the knob rises (at the top, 22 Hz, the pedal)
+        const auto hz = [] (double x) { return ModulationDsp::BassChorus::lowFilterHz (x); };
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [hz] (float v) { return juce::String (juce::roundToInt (hz (v / 100.0))) + " Hz"; };
+        options.textToValue = [hz] (const juce::String& t) { return parseInUnit (t, hz); };
+        auto lowFilter = std::make_unique<InternalParameter> ("lowFilter", "Bass Chorus Low Filter", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, options);
+        lowFilterParam = lowFilter.get();
+        addHostedParameter (std::move (lowFilter));
+    }
 }
 
 ModulationNode::~ModulationNode() = default;
@@ -443,6 +483,15 @@ void ModulationNode::updateControls()
     v.driveDb = driveParam->get();
     v.noise = noiseGain();
     vibrato.setControls (v);
+
+    ModulationDsp::BassChorusControls b;
+    b.rate = bassRateParam->get() / 100.0;
+    b.depth = bassDepthParam->get() / 100.0;
+    b.level = bassLevelParam->get() / 100.0;
+    b.lowFilter = lowFilterParam->get() / 100.0;
+    b.driveDb = driveParam->get();
+    b.noise = noiseGain();
+    bassChorus.setControls (b);
 }
 
 void ModulationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -458,6 +507,7 @@ void ModulationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     chorus.prepare (sampleRate, channels);
     delay.prepare (sampleRate, channels);
     vibrato.prepare (sampleRate, channels);
+    bassChorus.prepare (sampleRate, channels);
 }
 
 void ModulationNode::releaseResources()
@@ -471,6 +521,7 @@ void ModulationNode::reset()
     chorus.reset();
     delay.reset();
     vibrato.reset();
+    bassChorus.reset();
 }
 
 void ModulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -555,6 +606,7 @@ double ModulationNode::delaySeconds (Model model) const noexcept
         case Model::vibrato: return vibrato.getDelaySeconds();
         case Model::delay:   return delay.getDelaySeconds();
         case Model::chorus:  return chorus.getDelaySeconds();
+        case Model::bassChorus: return bassChorus.getDelaySeconds();
         case Model::flanger: break;
     }
     return flanger.getDelaySeconds();
@@ -564,6 +616,8 @@ void ModulationNode::resetModel (Model model)
 {
     if (model == Model::vibrato)
         vibrato.reset();
+    else if (model == Model::bassChorus)
+        bassChorus.reset();
     else if (model == Model::chorus)
         chorus.reset();
     else if (model == Model::delay)
@@ -576,6 +630,8 @@ void ModulationNode::processModel (Model model, float* const* data, int numChann
 {
     if (model == Model::vibrato)
         vibrato.process (data, numChannels, numSamples);
+    else if (model == Model::bassChorus)
+        bassChorus.process (data, numChannels, numSamples);
     else if (model == Model::delay)
         delay.process (data, numChannels, numSamples);
     else if (model == Model::chorus)
@@ -619,7 +675,8 @@ void ModulationNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("MODULATION_SETTINGS");
     const auto model = getModel();
-    xml.setAttribute ("model", model == Model::vibrato ? "vibrato" : model == Model::delay ? "delay" : model == Model::chorus ? "chorus" : "flanger");
+    xml.setAttribute ("model", model == Model::bassChorus ? "bassChorus" : model == Model::vibrato ? "vibrato" : model == Model::delay ? "delay"
+                                 : model == Model::chorus ? "chorus" : "flanger");
     xml.setAttribute ("manual", (double) manualParam->get());
     xml.setAttribute ("depth", (double) depthParam->get());
     xml.setAttribute ("rate", (double) rateParam->get());
@@ -637,6 +694,10 @@ void ModulationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("riseTime", (double) riseTimeParam->get());
     xml.setAttribute ("drive", (double) driveParam->get());
     xml.setAttribute ("noise", (double) noiseParam->get());
+    xml.setAttribute ("bassRate", (double) bassRateParam->get());
+    xml.setAttribute ("bassDepth", (double) bassDepthParam->get());
+    xml.setAttribute ("bassLevel", (double) bassLevelParam->get());
+    xml.setAttribute ("lowFilter", (double) lowFilterParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -648,7 +709,7 @@ void ModulationNode::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName ("MODULATION_SETTINGS"))
         {
             const auto model = xml->getStringAttribute ("model", "flanger");
-            modelParam->set (model == "vibrato" ? 3.0f : model == "delay" ? 2.0f : model == "chorus" ? 1.0f : 0.0f);
+            modelParam->set (model == "bassChorus" ? 4.0f : model == "vibrato" ? 3.0f : model == "delay" ? 2.0f : model == "chorus" ? 1.0f : 0.0f);
             manualParam->set ((float) xml->getDoubleAttribute ("manual", 50.0));
             depthParam->set ((float) xml->getDoubleAttribute ("depth", 50.0));
             rateParam->set ((float) xml->getDoubleAttribute ("rate", 30.0));
@@ -666,6 +727,10 @@ void ModulationNode::setStateInformation (const void* data, int sizeInBytes)
             riseTimeParam->set ((float) xml->getDoubleAttribute ("riseTime", 0.0));
             driveParam->set ((float) xml->getDoubleAttribute ("drive", 0.0));
             noiseParam->set ((float) xml->getDoubleAttribute ("noise", -40.0));
+            bassRateParam->set ((float) xml->getDoubleAttribute ("bassRate", 30.0));
+            bassDepthParam->set ((float) xml->getDoubleAttribute ("bassDepth", 50.0));
+            bassLevelParam->set ((float) xml->getDoubleAttribute ("bassLevel", 100.0));
+            lowFilterParam->set ((float) xml->getDoubleAttribute ("lowFilter", 100.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }

@@ -242,7 +242,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Delay: Delays each channel by whole samples, up to 2 seconds";
 
     if (name == "BBD Modulation")
-        return "BBD Modulation: A flanger, a stereo chorus, an analog delay and a vibrato, each modeled on a classic 1980s BBD pedal";
+        return "BBD Modulation: A flanger, a stereo chorus, an analog delay, a vibrato and a bass chorus, each modeled on a classic 1980s BBD pedal";
 
     if (name == "Phaser")
         return "Phaser: Three phasers, each modeled on a classic 1970s pedal: JFET, optical and OTA";
@@ -280,7 +280,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Envelope Filter: Auto-wahs, optical, synth-style and triggered, and an inductor wah for an expression pedal";
 
     if (name == "Pitch")
-        return "Pitch: Shifts pitch to transpose or to tune to a backing track, or bends it with a treadle, with harmonies and detune";
+        return "Pitch: Shifts pitch to transpose or to tune to a backing track, bends it with a treadle, with harmonies and detune, or adds octaves below, as an analog octave pedal does";
 
     if (name == "Tape Echo")
         return "Tape Echo: A classic 1970s tape echo, with three playback heads, its wow and flutter and its runaway repeats";

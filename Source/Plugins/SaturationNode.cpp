@@ -26,7 +26,7 @@ class SaturationEditor final : public Curve::ScalingEditor
 {
 public:
     explicit SaturationEditor (SaturationNode& owner)
-        : ScalingEditor (owner, 540, 300, Bypass::withSwitch),
+        : ScalingEditor (owner, 670, 300, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Saturation", juce::dontSendNotification);
@@ -80,6 +80,7 @@ public:
         setUpKnob (contourSlider, contourLabel, "Contour", 50.0, "Higher scoops the mids deeper");
         setUpKnob (levelSlider, levelLabel, "Level", 0.0, "The pedal's output level; 0 dB keeps it matched");
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the model, with the level matched");
+        setUpKnob (blendSlider, blendLabel, "Blend", 100.0, "The saturated sound against your own: 100% is the saturated sound alone; less brings the clean sound back under it");
 
         setUpCaption (speedLabel, "Speed (ips)");
         setUpSegments ({ &speedButtons[0], &speedButtons[1], &speedButtons[2] }, false);
@@ -147,13 +148,15 @@ public:
             slider.setBounds (left + 4, knobTop + 16, slot - 8, 80);
         };
 
-        place (saturationSlider, saturationLabel, 10, slotWidth);
-        place (biasSlider, biasLabel, 10 + slotWidth, slotWidth);
-        place (coreSizeSlider, coreSizeLabel, 10, slotWidth);
-        place (characterSlider, characterLabel, 10, slotWidth);
+        // Tape's, Transformer's and Tube's controls in four slots, centered
+        const int inset = (width - 4 * slotWidth) / 2;
+        place (saturationSlider, saturationLabel, inset, slotWidth);
+        place (biasSlider, biasLabel, inset + slotWidth, slotWidth);
+        place (coreSizeSlider, coreSizeLabel, inset, slotWidth);
+        place (characterSlider, characterLabel, inset, slotWidth);
 
-        speedLabel.setBounds (10 + 2 * slotWidth, knobTop, 2 * slotWidth, 16);
-        const int speedX = 10 + 3 * slotWidth - 66;
+        speedLabel.setBounds (inset + 2 * slotWidth, knobTop, 2 * slotWidth, 16);
+        const int speedX = inset + 3 * slotWidth - 66;
         for (int i = 0; i < 3; ++i)
             speedButtons[i].setBounds (speedX + 44 * i, knobTop + 40, 44, 24);
 
@@ -171,18 +174,19 @@ public:
             }
         }
 
+        // Drive and Blend, then the circuit's switches, then Bypass
         const int bottom = knobTop + 104;
-        clipLabel.setBounds (10 + slotWidth, bottom, 2 * slotWidth, 16);
-        // Wide enough for the longest label at 22 px tall, between Drive and Bypass
+        clipLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
+        // Wide enough for the longest label at 22 px tall, between Blend and Bypass
         constexpr int switchWidth = 86;
-        const int clipX = 10 + 2 * slotWidth - 3 * switchWidth / 2;
+        const int clipX = 10 + 3 * slotWidth - 3 * switchWidth / 2;
         for (int i = 0; i < 3; ++i)
             clipButtons[i].setBounds (clipX + switchWidth * i, bottom + 28, switchWidth, 22);
-        modeLabel.setBounds (10 + slotWidth, bottom, 2 * slotWidth, 16);
-        const int modeX = 10 + 2 * slotWidth - switchWidth;
+        modeLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
+        const int modeX = 10 + 3 * slotWidth - switchWidth;
         for (int i = 0; i < 2; ++i)
             modeButtons[i].setBounds (modeX + switchWidth * i, bottom + 28, switchWidth, 22);
-        rangeLabel.setBounds (10 + slotWidth, bottom, 2 * slotWidth, 16);
+        rangeLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
         for (int i = 0; i < 3; ++i)
             rangeButtons[i].setBounds (clipX + switchWidth * i, bottom + 28, switchWidth, 22);
         // Two separate switches, a gap between
@@ -191,6 +195,8 @@ public:
 
         driveLabel.setBounds (10, bottom, slotWidth, 16);
         driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 60);
+        blendLabel.setBounds (10 + slotWidth, bottom, slotWidth, 16);
+        blendSlider.setBounds (14 + slotWidth, bottom + 16, slotWidth - 8, 60);
         const int oversamplingY = content.getHeight() - 22;
         for (int i = 0; i < 2; ++i)
             oversamplingButtons[i].setBounds (width - 8 - 44 * (2 - i), oversamplingY, 44, 18);
@@ -198,7 +204,7 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 130;   // four slots across the base width
+    static constexpr int slotWidth = 130;   // five slots across the base width
     static constexpr int knobTop = 90;
 
     using Model = SaturationNode::Model;
@@ -209,7 +215,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, knobTop + 100, slotWidth, 86 };
+        return { 10 + 4 * slotWidth, knobTop + 100, slotWidth, 86 };
     }
 
     template <size_t size>
@@ -394,7 +400,7 @@ private:
         setCompactName (modelName (model));
 
         for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider,
-                              &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider, &driveSlider })
+                              &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider, &driveSlider, &blendSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
@@ -475,6 +481,8 @@ private:
                                         : "How hard the signal drives the model, with the level matched");
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
+        blendSlider.setVisible (true);
+        blendLabel.setVisible (true);
 
         // The circuit's knobs differ in number and order: lay them out again (resized() only does
         // when the window's layout changes)
@@ -492,9 +500,9 @@ private:
     juce::TextButton modeButtons[2] { juce::TextButton ("Normal"), juce::TextButton ("Turbo") };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
     juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, bassSlider, midSlider,
-                 trebleSlider, contourSlider, levelSlider, driveSlider;
+                 trebleSlider, contourSlider, levelSlider, driveSlider, blendSlider;
     juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, bassLabel, midLabel, trebleLabel,
-                contourLabel, levelLabel, driveLabel, speedLabel, clipLabel, modeLabel, rangeLabel;
+                contourLabel, levelLabel, driveLabel, blendLabel, speedLabel, clipLabel, modeLabel, rangeLabel;
     juce::TextButton oversamplingButtons[2] { juce::TextButton ("High"), juce::TextButton ("Low") };
     juce::Label oversamplingLabel;
 
@@ -525,6 +533,7 @@ private:
     InternalButtonBinding brightBinding       { node.getBrightParameter(), brightButton };
     InternalButtonBinding extraBoostBinding   { node.getExtraBoostParameter(), extraBoostButton };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
+    InternalSliderBinding blendBinding        { node.getBlendParameter(), blendSlider };
     InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
 
@@ -594,6 +603,8 @@ SaturationNode::SaturationNode()
         *raw = parameter.get();
         addHostedParameter (std::move (parameter));
     }
+    // Added with the Pitch bass work: after the others
+    blendParam = addPercent ("blend", "Blend", 100.0f);
 
     setLatencySamples (SaturationDsp::latencySamples);
 }
@@ -831,6 +842,7 @@ void SaturationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     runningLow = lowOversampling();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    blendMix = blendParam->get() / 100.0f;
 
     const int channels = juce::jmax (1, getTotalNumInputChannels());
     dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
@@ -939,6 +951,25 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         juce::AudioBuffer<float> piece (data, numChannels, start, length);
         processModel (model, circuit, turbo, useLow, piece.getArrayOfWritePointers(), numChannels, length);
 
+        // Blend: the model against the input, delayed alike, so they line up. Linear, as the two are
+        // the same signal; at 100% the model's output is left as it is
+        const float blendTarget = blendParam->get() / 100.0f;
+        if (blendTarget < 1.0f || blendMix < 1.0f)
+        {
+            float b = blendMix;
+            for (int n = 0; n < length; ++n)
+            {
+                b = blendTarget > b ? juce::jmin (blendTarget, b + step) : juce::jmax (blendTarget, b - step);
+                for (int ch = 0; ch < channels; ++ch)
+                {
+                    auto* out = data[ch] + start;
+                    const float dry = dryBuffer.getSample (ch, n);
+                    out[n] = dry + b * (out[n] - dry);
+                }
+            }
+            blendMix = b;
+        }
+
         if (! bypassed && bypassMix <= 0.0f)
             continue;
 
@@ -1030,6 +1061,7 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("turbo", turboParam->getIndex() == 1);
     xml.setAttribute ("drive", (double) driveParam->get());
     xml.setAttribute ("level", (double) levelParam->get());
+    xml.setAttribute ("blend", (double) blendParam->get());
     xml.setAttribute ("oversampling", lowOversampling() ? "low" : "high");
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
@@ -1067,6 +1099,7 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
             turboParam->set (xml->getBoolAttribute ("turbo", false) ? 1.0f : 0.0f);
             driveParam->set ((float) xml->getDoubleAttribute ("drive", 0.0));
             levelParam->set ((float) xml->getDoubleAttribute ("level", 0.0));
+            blendParam->set ((float) xml->getDoubleAttribute ("blend", 100.0));   // before Blend: the model alone
             oversamplingParam->set (xml->getStringAttribute ("oversampling", "high") == "low" ? 1.0f : 0.0f);
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }

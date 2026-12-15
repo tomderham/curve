@@ -29,6 +29,8 @@
       right from output B (100%, the pedal) to output A (0%, as the pedal into one amp).
     - Analog Delay: Repeat Rate, Echo and Intensity, with the pedal's compander.
     - Vibrato: Rate, Depth and Rise Time (how long the depth takes to come up when switched on).
+    - Bass Chorus: Rate, Depth and E.Level, with Low Filter, Curve's addition from a later pedal,
+      which keeps the lows out of the chorus.
 
     All have Drive, which sets how hard the circuit is driven (the output is compensated, so
     it doesn't change the level), and Noise, the BBD's hiss from off to the pedal's level. Each channel has
@@ -41,7 +43,7 @@
 class ModulationNode : public juce::AudioPluginInstance
 {
 public:
-    enum class Model { flanger = 0, chorus = 1, delay = 2, vibrato = 3 };
+    enum class Model { flanger = 0, chorus = 1, delay = 2, vibrato = 3, bassChorus = 4 };
 
     ModulationNode();
     ~ModulationNode() override;
@@ -90,9 +92,13 @@ public:
     InternalParameter& getVibratoRateParameter() noexcept { return *vibratoRateParam; }
     InternalParameter& getVibratoDepthParameter() noexcept { return *vibratoDepthParam; }
     InternalParameter& getRiseTimeParameter() noexcept    { return *riseTimeParam; }
+    InternalParameter& getBassRateParameter() noexcept    { return *bassRateParam; }
+    InternalParameter& getBassDepthParameter() noexcept   { return *bassDepthParam; }
+    InternalParameter& getBassLevelParameter() noexcept   { return *bassLevelParam; }
+    InternalParameter& getLowFilterParameter() noexcept   { return *lowFilterParam; }
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 4, modelParam->getIndex()); }
 
     /** The BBD delay right now, in milliseconds, for the editor. */
     float getDelayMs() const noexcept { return delayMs.load (std::memory_order_relaxed); }
@@ -125,11 +131,16 @@ private:
     InternalParameter* vibratoDepthParam = nullptr;
     InternalParameter* riseTimeParam = nullptr;
     InternalParameter* bypassParam = nullptr;
+    InternalParameter* bassRateParam = nullptr;
+    InternalParameter* bassDepthParam = nullptr;
+    InternalParameter* bassLevelParam = nullptr;
+    InternalParameter* lowFilterParam = nullptr;
 
     ModulationDsp::Flanger flanger;
     ModulationDsp::Chorus chorus;
     ModulationDsp::AnalogDelay delay;
     ModulationDsp::Vibrato vibrato;
+    ModulationDsp::BassChorus bassChorus;
     Model runningModel = Model::flanger;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

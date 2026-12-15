@@ -189,7 +189,7 @@ private:
 };
 
 //==============================================================================
-/** The Shift model: Semitones + Cents through Live (the low-delay spectral shifter, 5 or 10 ms) or High
+/** The Shift model: Semitones + Cents through Live (the low-delay spectral shifter, 5, 10 or 20 ms) or High
     (Signalsmith Stretch, about 200 ms). */
 class Shift
 {
@@ -201,6 +201,7 @@ public:
     {
         liveShort.prepare (rate, channels, Delay::short5);
         liveLong.prepare (rate, channels, Delay::long10);
+        liveBass.prepare (rate, channels, Delay::long20);
         high.prepare (rate, channels, maxBlock);
     }
 
@@ -208,6 +209,7 @@ public:
     {
         liveShort.reset();
         liveLong.reset();
+        liveBass.reset();
         high.reset();
     }
 
@@ -235,6 +237,7 @@ public:
         const double ratio = total == 0.0 ? 1.0 : semitonesToRatio (total);
         liveShort.setRatio (ratio);
         liveLong.setRatio (ratio);
+        liveBass.setRatio (ratio);
         high.setSemitones (total);
     }
 
@@ -244,24 +247,25 @@ public:
     {
         if (q == Quality::high)
             return high.latencySamples();
-        return d == Delay::short5 ? liveShort.latencySamples() : liveLong.latencySamples();
+        return live (d).latencySamples();
     }
 
     void process (const float* const* in, float* const* out, int numChannels, int numSamples)
     {
         if (quality == Quality::high)
             high.process (in, out, numChannels, numSamples);
-        else if (delay == Delay::short5)
-            liveShort.process (in, out, numChannels, numSamples);
         else
-            liveLong.process (in, out, numChannels, numSamples);
+            live (delay).process (in, out, numChannels, numSamples);
     }
 
 private:
     Quality quality = Quality::live;
     Delay delay = Delay::long10;
-    LowDelayShifter liveShort, liveLong;
+    LowDelayShifter liveShort, liveLong, liveBass;
     HighShifter high;
+
+    LowDelayShifter& live (Delay d) noexcept { return d == Delay::short5 ? liveShort : d == Delay::long10 ? liveLong : liveBass; }
+    const LowDelayShifter& live (Delay d) const noexcept { return d == Delay::short5 ? liveShort : d == Delay::long10 ? liveLong : liveBass; }
 };
 
 } // namespace PitchDsp

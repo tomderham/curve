@@ -17,10 +17,11 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "PitchHighEngine.h"
+#include "PitchOctave.h"
 
 //==============================================================================
 /**
-    An internal AudioProcessor that shifts pitch, with two models:
+    An internal AudioProcessor that shifts pitch, with three models:
 
     - Shift: the whole signal moved by Semitones and Cents, to transpose or to tune to a backing track.
       Live quality (time-domain, 18 ms) for an instrument played through it; High quality (spectral, about
@@ -29,6 +30,10 @@
     - Bend: an expression-pedal pitch effect: bends of up to two octaves and a dive bomb, two-voice harmonies
       whose interval moves with the treadle, and detune. Classic engine (single notes, 10 ms) or Chords (18 ms).
       Momentary bends to the toe and back on a switch, with rise and fall times.
+    - Octave: the analog octave divider, one and two octaves down with the direct sound, no latency.
+
+    Shift and Bend's bend settings have Blend, the dry against the shifted; Latency (5, 10 or 20 ms) sets
+    Live, Classic and Chords.
 
     The node reports the latency of the engine in use; changing quality, engine or model changes it, and
     the graph rebuilds to follow (see PluginGraph's LatencyWatcher). A change dips the output over a few
@@ -42,7 +47,7 @@ public:
     PitchNode();
     ~PitchNode() override;
 
-    enum class Model { shift = 0, bend = 1 };
+    enum class Model { shift = 0, bend = 1, octave = 2 };
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -70,7 +75,7 @@ public:
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 1, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, 2, modelParam->getIndex()); }
 
     /** A parameter by its ID, for the editor; every one exists. */
     InternalParameter& parameter (const juce::String& id) const;
@@ -114,6 +119,8 @@ private:
     int latencyFor (int config) const noexcept;
     void resetEngine (int config);
     void processEngine (int config, float* const* data, int numChannels, int numSamples);
+    float blendDry() const noexcept;
+    float blendWet() const noexcept;
     void feedMatch (const juce::AudioBuffer<float>& buffer, int numChannels, int numSamples);
     void finishMatch();
 
@@ -122,9 +129,12 @@ private:
     InternalParameter *semitonesParam = nullptr, *centsParam = nullptr, *qualityParam = nullptr, *delayParam = nullptr;
     InternalParameter *settingParam = nullptr, *treadleParam = nullptr, *engineParam = nullptr,
                       *momentaryParam = nullptr, *engageParam = nullptr, *riseParam = nullptr, *fallParam = nullptr;
+    InternalParameter* blendParam = nullptr;
+    InternalParameter *directParam = nullptr, *oct1Param = nullptr, *oct2Param = nullptr, *rangeParam = nullptr;
 
     PitchDsp::Shift shift;
     PitchDsp::Bend bend;
+    PitchDsp::OctaveDivider octave;
     double currentSampleRate = 48000.0;
     int maxBlock = 512, channelsInUse = 2;
     bool prepared = false;
@@ -134,6 +144,7 @@ private:
     int runningConfig = 0;
     float switchGain = 1.0f;
     bool switching = false;
+    float shiftDry = 0.0f, shiftWet = 1.0f;   // Blend on Shift, as it moves
     float bypassMix = 0.0f;   // 0 the engine's output, 1 the input (delayed by the latency) instead
     int warmup = 0;           // samples until a reset engine's output is used
     bool silentWarmup = false;

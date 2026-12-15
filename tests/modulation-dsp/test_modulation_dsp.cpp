@@ -1,4 +1,4 @@
-// Checks the Modulation node's flanger model against the circuit's analysis.
+// Checks the Modulation node's models against their circuits' analysis.
 // Build and run: tests/modulation-dsp/run.sh
 
 #include "../../Source/Plugins/ModulationDsp.h"
@@ -186,6 +186,40 @@ size_t strongestAfter (const std::vector<float>& h, size_t from, size_t to)
             at = i;
 
     return at;
+}
+
+// Runs a mono signal through a bass chorus
+std::vector<float> runBass (const BassChorusControls& c, std::vector<float> signal, double sampleRate)
+{
+    BassChorus b;
+    b.setControls (c);
+    b.prepare (sampleRate, 1);
+
+    for (size_t position = 0; position < signal.size(); position += 300)
+    {
+        float* pointers[] = { signal.data() + position };
+        b.process (pointers, 1, (int) std::min<size_t> (signal.size() - position, 300));
+    }
+
+    return signal;
+}
+
+BassChorusControls bassControls (double rate, double depth, double level, double lowFilter, double driveDb = 0.0, double noise = 0.0)
+{
+    BassChorusControls c;
+    c.rate = rate; c.depth = depth; c.level = level; c.lowFilter = lowFilter; c.driveDb = driveDb; c.noise = noise;
+    return c;
+}
+
+// The Low Filter's response straight from the nodal equations: C58 through R71 into the node, which
+// has Rg to ground, C59 to the output and C60 to the inverting input; Rf is the feedback
+Complex lowFilterNodal (double knob, double hz)
+{
+    const double t = audioTaper (knob);
+    const double Rg = 2.2e3 + 100e3 * t, Rf = 22e3 + 1e6 * t, Cin = 22e-9, Cfb = 22e-9, Cinv = 22e-9, Rs = 1e3;
+    const Complex s (0.0, 2.0 * pi * hz);
+    const Complex in = s * Cin / (1.0 + s * Cin * Rs);
+    return in * s * Cinv * Rf / (in + 1.0 / Rg + s * (Cinv + Cfb) + s * s * Cinv * Cfb * Rf);   // inversion left out
 }
 }
 
@@ -871,6 +905,120 @@ int main()
             char name[64];
             std::snprintf (name, sizeof name, "vibrato finite and bounded at %.0f Hz (peak FS)", sr);
             checkRange (name, finite ? peak : 1e9, 0.0, 4.0);
+        }
+    }
+
+    //==============================================================================
+    // Bass chorus
+    // LFO: RATE and R31 divide the Schmitt trigger's square into R32 and C19; the pot's own resistance
+    // adds to R32
+    check ("bass LFO at Rate 0 (Hz)", BassChorus::lfoHz (0.0), (10.0 / 110.0) * (1e6 / (1e6 + 10e3 * 100e3 / 110e3)) / (4.0 * (33.0 / 47.0) * 0.1), 1e-6);
+    check ("bass LFO at Rate 1 (Hz)", BassChorus::lfoHz (1.0), 1.0 / (4.0 * (33.0 / 47.0) * 0.1), 1e-6);
+    checkRange ("bass LFO at Rate 50% (Hz)", BassChorus::lfoHz (0.5), 1.85, 1.95);
+
+    // The same clock oscillator as the chorus, from a triangle 2.1 V each way about 4.5 V
+    check ("bass triangle's swing (V)", BassChorus::wiperForLfo (1.0, 1.0) - 4.5, 3.0 * 33.0 / 47.0, 1e-9);
+    check ("bass clock at the centre (kHz)", Chorus::clockForWiper (BassChorus::wiperForLfo (0.0, 1.0), 1.0) / 1000.0, 111.8, 0.5);
+    check ("bass clock at full depth, LFO low (kHz)", Chorus::clockForWiper (BassChorus::wiperForLfo (-1.0, 1.0), 1.0) / 1000.0, 94.0, 0.7);
+    check ("bass clock at full depth, LFO high (kHz)", Chorus::clockForWiper (BassChorus::wiperForLfo (1.0, 1.0), 1.0) / 1000.0, 144.3, 0.7);
+
+    // E.LEVEL: 47k / (47k + VR4) against the dry, and C14's corner into R20 || (R22 + VR4)
+    check ("bass E.Level 0: wet (dB)", db (BassChorus::wetGainFor (0.0)), db (47.0 / 297.0), 1e-9);
+    check ("bass E.Level 1: wet (dB)", db (BassChorus::wetGainFor (1.0)), 0.0, 1e-9);
+    check ("bass E.Level 50%: wet (dB)", db (BassChorus::wetGainFor (0.5)), db (47.0 / (47.0 + 250.0 * 0.15)), 1e-9);
+    check ("bass E.Level 0: wet coupling (Hz)", BassChorus::couplingHz (0.0), 1.0 / (2.0 * pi * 12e-9 * (1e6 * 297e3 / 1297e3)), 1e-6);
+    check ("bass E.Level 1: wet coupling (Hz)", BassChorus::couplingHz (1.0), 1.0 / (2.0 * pi * 12e-9 * (1e6 * 47e3 / 1047e3)), 1e-6);
+
+    // Low Filter: the factored sections against the nodal equations, its corners, and its Q
+    {
+        double worst = 0.0;
+        for (double knob : { 0.0, 0.2, 0.5, 0.8, 1.0 })
+            for (double hz = 5.0; hz < 20000.0; hz *= 1.3)
+                worst = std::max (worst, std::abs (db (std::abs (BassChorus::lowFilterResponse (knob, hz)))
+                                                   - db (std::abs (lowFilterNodal (knob, hz)))));
+        check ("bass Low Filter: sections vs nodal (dB)", worst, 0.0, 1e-6);
+
+        check ("bass Low Filter at 0 (Hz)", BassChorus::lowFilterHz (0.0), 1.0 / (2.0 * pi * 22e-9 * std::sqrt (2.2e3 * 22e3)), 1e-6);
+        check ("bass Low Filter at 1 (Hz)", BassChorus::lowFilterHz (1.0), 1.0 / (2.0 * pi * 22e-9 * std::sqrt (102.2e3 * 1022e3)), 1e-6);
+        checkRange ("bass Low Filter at 50% (Hz)", BassChorus::lowFilterHz (0.5), 125.0, 140.0);
+
+        // Q = sqrt(Rf/Rg)/3 at every setting: an octave below the corner, about -11 dB
+        for (double knob : { 0.0, 0.5, 1.0 })
+        {
+            const double fc = BassChorus::lowFilterHz (knob);
+            char name[64];
+            std::snprintf (name, sizeof name, "bass Low Filter %.1f: an octave below (dB)", knob);
+            check (name, db (std::abs (lowFilterNodal (knob, fc / 2.0))), -11.0, 0.2);
+        }
+
+        // R71 (with C58 into C59 and C60) takes about 1.7 dB off the wet at 5 kHz
+        check ("bass Low Filter 1 at 5 kHz (dB)", db (std::abs (BassChorus::lowFilterResponse (1.0, 5000.0))), -1.69, 0.05);
+    }
+
+    {
+        BassChorus b;
+        b.setControls (bassControls (0.3, 0.0, 1.0, 1.0));
+        b.prepare (48000.0, 1);
+        check ("bass delay at Depth 0 (ms)", 1000.0 * b.getDelaySeconds(), 4.58, 0.03);
+    }
+
+    // The whole circuit at Depth 0: the comb shows the wet. With the Low Filter at its top the wet
+    // reaches down to C14's corner; at its bottom the lows have no comb. E.Level 0 leaves a shallow comb.
+    {
+        const auto amp = amplitude;
+        const auto open = runBass (bassControls (0.3, 0.0, 1.0, 1.0), impulse (rate, 0.5, amp), rate);
+        const auto cut = runBass (bassControls (0.3, 0.0, 1.0, 0.0), impulse (rate, 0.5, amp), rate);
+        const auto quietWet = runBass (bassControls (0.3, 0.0, 0.0, 1.0), impulse (rate, 0.5, amp), rate);
+
+        const auto at = strongestAfter (open, (size_t) (0.0035 * rate), (size_t) (0.007 * rate));
+        checkRange ("bass: wet arrival (ms)", 1000.0 * (double) at / rate, 4.55, 5.1);
+        checkRange ("bass: wet is positive", open[at] / amp, 0.02, 2.0);
+
+        const auto lowsOpen = combExtremes (open, rate, amp, 60.0, 400.0, nullptr, 2.0);
+        const auto lowsCut = combExtremes (cut, rate, amp, 60.0, 400.0, nullptr, 2.0);
+        checkRange ("bass: comb below 400 Hz, Low Filter 1 (dB)", lowsOpen.first - lowsOpen.second, 6.0, 60.0);
+        checkRange ("bass: comb below 400 Hz, Low Filter 0 (dB)", lowsCut.first - lowsCut.second, 0.0, 2.5);
+
+        const auto highsCut = combExtremes (cut, rate, amp, 1500.0, 3000.0, nullptr, 2.0);
+        checkRange ("bass: comb at 1.5-3 kHz, Low Filter 0 (dB)", highsCut.first - highsCut.second, 15.0, 80.0);
+
+        // -16 dB of wet: a ripple of (1 + g) / (1 - g), g = 0.158, less the wet's own losses
+        const auto highsQuiet = combExtremes (quietWet, rate, amp, 1500.0, 3000.0, nullptr, 2.0);
+        checkRange ("bass: comb at 1.5-3 kHz, E.Level 0 (dB)", highsQuiet.first - highsQuiet.second, 1.8, 2.8);
+    }
+
+    // It starts at the top of the sweep; silence in, silence out; finite when driven hard
+    {
+        BassChorus b;
+        b.setControls (bassControls (0.5, 1.0, 1.0, 1.0));
+        b.prepare (48000.0, 1);
+        check ("bass: starting clock (kHz)", b.getClockHz() / 1000.0, 144.3, 0.7);
+
+        const auto quiet = runBass (bassControls (0.7, 0.8, 1.0, 0.5), std::vector<float> (48000, 0.0f), rate);
+        double peak = 0.0;
+        for (auto v : quiet)
+            peak = std::max (peak, (double) std::abs (v));
+        check ("bass: silence in, silence out", peak, 0.0, 0.0);
+
+        for (double sr : { 44100.0, 96000.0 })
+        {
+            std::vector<float> noise ((size_t) sr);
+            uint32_t state = 12345;
+            for (auto& v : noise)
+                v = (float) (0.5 * gaussian (state));
+
+            const auto y = runBass (bassControls (1.0, 1.0, 1.0, 0.0, 12.0, 1.0), noise, sr);
+            bool finite = true;
+            double top = 0.0;
+            for (auto v : y)
+            {
+                finite = finite && std::isfinite (v);
+                top = std::max (top, (double) std::abs (v));
+            }
+
+            char name[64];
+            std::snprintf (name, sizeof name, "bass finite and bounded at %.0f Hz (peak FS)", sr);
+            checkRange (name, finite ? top : 1e9, 0.0, 4.0);
         }
     }
 

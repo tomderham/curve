@@ -2,10 +2,12 @@
 // is the input delayed by exactly the reported latency; that the latency is what's reported; that a held
 // chord isn't modulated (the warble a low-delay shifter is prone to); no clicks on treadle sweeps; the Classic
 // engine's period tracking; the tuning estimate on detuned chords; stereo; robustness; the cost. Live is
-// checked at both of its delays.
+// checked at all three of its latencies. Bass: Live at 20 ms, the bass tracker and Classic at 20 ms on low
+// notes; Blend; the octave divider.
 // Build and run: tests/pitch-dsp/run.sh
 
 #include "../../Source/Plugins/PitchHighEngine.h"
+#include "../../Source/Plugins/PitchOctave.h"
 
 #include <chrono>
 #include <cstdio>
@@ -22,9 +24,9 @@ namespace
 int failures = 0;
 
 using Delay = LowDelayShifter::Delay;
-constexpr Delay delays[] = { Delay::short5, Delay::long10 };
+constexpr Delay delays[] = { Delay::short5, Delay::long10, Delay::long20 };
 
-const char* nameOf (Delay d) { return d == Delay::short5 ? "Live 5 ms" : "Live 10 ms"; }
+const char* nameOf (Delay d) { return d == Delay::short5 ? "Live 5 ms" : d == Delay::long10 ? "Live 10 ms" : "Live 20 ms"; }
 
 /** Prepares a Live shifter at a ratio, already there (no glide). */
 void prepareLive (LowDelayShifter& g, double rate, int channels, double ratio, Delay d = Delay::long10)
@@ -333,6 +335,12 @@ void testLatency()
     checkRange ("Bend Chords latency (10 ms), ms", b.latencySamples() / rate * 1000.0, 10.5, 11.0);
     b.setDelay (Delay::short5);
     checkRange ("Bend Chords latency (5 ms), ms", b.latencySamples() / rate * 1000.0, 5.0, 5.5);
+    b.setDelay (Delay::long20);
+    checkRange ("Bend Chords latency (20 ms), ms", b.latencySamples() / rate * 1000.0, 21.0, 21.5);
+    b.setEngine (Bend::Engine::classic);
+    checkRange ("Bend Classic latency (20 ms), ms", b.latencySamples() / rate * 1000.0, 19.5, 20.5);
+    b.setDelay (Delay::short5);
+    checkRange ("Bend Classic latency (5 ms is 10 ms), ms", b.latencySamples() / rate * 1000.0, 9.5, 10.5);
 }
 
 void testHighPitch()
@@ -373,7 +381,7 @@ void testMicroTransparency()
             prepareLive (g, rate, 1, semitonesToRatio (cents / 100.0), d);
             const auto out = run (g, chord);
             std::snprintf (name, sizeof name, "%s %+.0f cents: envelope modulation minus the dry chord's", nameOf (d), cents);
-            checkRange (name, envelopeModulation (out, rate, 0.5, 2.9) - dry, -0.05, 0.03);
+            checkRange (name, envelopeModulation (out, rate, 0.5, 2.9) - dry, -0.08, 0.03);   // below zero: steadier than the dry
         }
 
         HighShifter h;
@@ -502,6 +510,259 @@ void testClassicPitch()
             continue;
         }
         checkRange (name, centsBetween (frequencyOf (f, rate, 0.5, 1.9), target), -0.5, 0.5);
+    }
+}
+
+/** The fundamental of a shifted low note, through a steep low-pass, by its zero crossings. */
+double lowPitchOf (const Signal& out, double target, double rate, double from, double to)
+{
+    Biquad a, b, c;
+    a.setLowPass (target * 1.4, 0.5412, rate);
+    b.setLowPass (target * 1.4, 1.3066, rate);
+    c.setLowPass (target * 1.4, 0.7071, rate);
+    Signal f (out.size());
+    for (size_t i = 0; i < out.size(); ++i) f[i] = (float) c.process (b.process (a.process (out[i])));
+    return frequencyOf (f, rate, from, to);
+}
+
+/** How much of a shifted note is off its harmonics, in dB against the whole: an FFT-free measure, the residual
+    after the best fit of the target's first harmonics (least squares, sine and cosine per harmonic). */
+double offHarmonicDb (const Signal& s, double hz, double rate, double from, double to, int harmonics)
+{
+    const auto a = (size_t) (from * rate), b = std::min (s.size(), (size_t) (to * rate));
+    Signal residual (s.begin() + (long) a, s.begin() + (long) b);
+    double total = 0.0;
+    for (auto x : residual) total += (double) x * x;
+    for (int k = 1; k <= harmonics; ++k)
+    {
+        if (k * hz > 0.45 * rate) break;
+        // Over a whole number of the harmonic's periods, sine and cosine are orthogonal
+        const double w = 2.0 * pi * k * hz / rate;
+        const auto n = (size_t) (std::floor ((double) residual.size() * k * hz / rate) * rate / (k * hz));
+        double cs = 0.0, sn = 0.0;
+        for (size_t i = 0; i < n; ++i) { cs += residual[i] * std::cos (w * (double) i); sn += residual[i] * std::sin (w * (double) i); }
+        cs *= 2.0 / (double) n;
+        sn *= 2.0 / (double) n;
+        for (size_t i = 0; i < residual.size(); ++i)
+            residual[i] -= (float) (cs * std::cos (w * (double) i) + sn * std::sin (w * (double) i));
+    }
+    double left = 0.0;
+    for (auto x : residual) left += (double) x * x;
+    return 10.0 * std::log10 (std::max (1.0e-30, left / std::max (1.0e-30, total)));
+}
+
+void testBass()
+{
+    std::printf ("\nBass: Live at each latency, the bass tracker, Classic at 20 ms\n");
+    const double rate = 48000.0;
+    // Live at 20 ms: pitch right to a cent at 10 and 20 ms, and at 20 ms far less off the harmonics (10 ms
+    // measures about -3 to -13 dB here). A low B an octave either way is still rough: Classic is for that
+    for (double hz : { 30.87, 41.2, 55.0 })
+        for (double shift : { -12.0, 12.0, 2.0 })
+        {
+            double off[2] {};
+            for (auto d : { Delay::long10, Delay::long20 })
+            {
+                LowDelayShifter g;
+                prepareLive (g, rate, 1, semitonesToRatio (shift), d);
+                const auto out = run (g, harmonicTone (hz, 3.0, rate, 0.4, 12));
+                const double target = hz * semitonesToRatio (shift);
+                char name[128];
+                std::snprintf (name, sizeof name, "%s %+.0f st on %.2f Hz: pitch error, cents", nameOf (d), shift, hz);
+                checkRange (name, centsBetween (lowPitchOf (out, target, rate, 1.0, 2.9), target), d == Delay::long20 ? -1.0 : -10.0, d == Delay::long20 ? 1.0 : 10.0);
+                off[d == Delay::long20 ? 1 : 0] = offHarmonicDb (out, target, rate, 1.0, 2.9, 24);
+            }
+            char name[128];
+            std::snprintf (name, sizeof name, "Live 20 ms %+.0f st on %.2f Hz: off the harmonics, dB", shift, hz);
+            checkRange (name, off[1], -200.0, hz < 35.0 ? -6.0 : -10.0);
+            std::snprintf (name, sizeof name, "... cleaner than 10 ms by, dB");
+            checkRange (name, off[0] - off[1], 3.0, 100.0);
+        }
+
+    for (double hz : { 30.87, 41.2, 55.0, 98.0, 659.3 })
+    {
+        PeriodTracker t;
+        t.prepare (rate, PeriodTracker::bassHz);
+        const auto tone = harmonicTone (hz, 0.5, rate, 0.4, 6);
+        t.push (tone.data(), (int) tone.size());
+        char name[128];
+        std::snprintf (name, sizeof name, "Bass tracker, %.2f Hz: period error in cents", hz);
+        const double p = t.getPeriod();
+        checkRange (name, p > 0.0 ? centsBetween (rate / p, hz) : 9999.0, -10.0, 10.0);
+    }
+
+    for (double hz : { 30.87, 41.2, 55.0 })
+        for (double shift : { 12.0, -12.0 })
+        {
+            Bend b;
+            b.prepare (rate, 1, 256);
+            b.setEngine (Bend::Engine::classic);
+            b.setDelay (Delay::long20);
+            b.setSetting (shift > 0.0 ? 1 : 2);
+            b.setTreadle (1.0);
+            b.reset();
+            const auto out = run (b, harmonicTone (hz, 3.0, rate, 0.5, 6));
+            const double target = hz * semitonesToRatio (shift);
+            char name[128];
+            std::snprintf (name, sizeof name, "Classic 20 ms %+.0f st on %.2f Hz: pitch error, cents", shift, hz);
+            checkRange (name, centsBetween (lowPitchOf (out, target, rate, 1.0, 2.9), target), -1.0, 1.0);
+            std::snprintf (name, sizeof name, "Classic 20 ms %+.0f st on %.2f Hz: off the harmonics, dB", shift, hz);
+            checkRange (name, offHarmonicDb (out, target, rate, 1.0, 2.9, 24), -200.0, -10.0);
+        }
+}
+
+void testBlend()
+{
+    std::printf ("\nBlend: a bend setting with the dry under it\n");
+    const double rate = 48000.0;
+    Signal in ((size_t) rate);
+    std::normal_distribution<float> d (0.0f, 0.2f);
+    for (auto& x : in) x = d (rng);
+
+    // At the heel the bend is no shift: the wet is the dry, so the blend's two gains add
+    for (double blend : { 0.0, 0.5, 1.0 })
+    {
+        Bend b;
+        b.prepare (rate, 1, 256);
+        b.setSetting (1);
+        b.setTreadle (0.0);
+        b.setBlend (blend);
+        b.reset();
+        const auto out = run (b, in, 256);
+        const int latency = b.latencySamples();
+        const double gain = std::cos (0.5 * pi * blend) + std::sin (0.5 * pi * blend);
+        double worst = 0.0;
+        for (size_t i = (size_t) latency; i < out.size(); ++i)
+            worst = std::max (worst, std::abs (out[i] - gain * in[i - (size_t) latency]));
+        char name[96];
+        std::snprintf (name, sizeof name, "Blend %.0f%% at the heel: the delayed input times %.3f, worst error", blend * 100.0, gain);
+        checkRange (name, worst, 0.0, 1.0e-6);
+    }
+
+    // Harmony settings keep half and half, whatever Blend says
+    Bend a, b;
+    for (auto* x : { &a, &b })
+    {
+        x->prepare (rate, 1, 256);
+        x->setSetting (6);
+        x->setTreadle (0.5);
+        x->reset();
+    }
+    b.setBlend (0.2);
+    const auto outA = run (a, in, 256), outB = run (b, in, 256);
+    check ("A harmony setting ignores Blend", outA == outB);
+}
+
+void testOctave()
+{
+    std::printf ("\nOctave: the analog divider\n");
+    const double rate = 48000.0;
+    using Range = OctaveDivider::Range;
+
+    // One and two octaves down, on guitar and bass notes, each voice alone
+    struct Case { double hz; Range range; };
+    for (auto c : { Case { 82.41, Range::guitar }, Case { 196.0, Range::guitar }, Case { 41.2, Range::bass }, Case { 30.87, Range::bass },
+                    Case { 98.0, Range::bass } })
+        for (int voice = 1; voice <= 2; ++voice)
+        {
+            OctaveDivider o;
+            o.prepare (rate, 1);
+            o.setRange (c.range);
+            o.setLevels (0.0, voice == 1 ? 1.0 : 0.0, voice == 2 ? 1.0 : 0.0);
+            o.reset();
+            const auto in = harmonicTone (c.hz, 3.0, rate, 0.4, 10);
+            const auto out = run (o, in);
+            const double target = c.hz / (voice == 1 ? 2.0 : 4.0);
+            char name[128];
+            std::snprintf (name, sizeof name, "%s range, %.2f Hz, Oct %d: pitch error, cents", c.range == Range::bass ? "Bass" : "Guitar", c.hz, voice);
+            checkRange (name, centsBetween (lowPitchOf (out, target, rate, 1.0, 2.9), target), -1.0, 1.0);
+
+            // About the input's level
+            double inPower = 0.0, outPower = 0.0;
+            for (size_t i = (size_t) rate; i < in.size(); ++i) { inPower += in[i] * in[i]; outPower += out[i] * out[i]; }
+            std::snprintf (name, sizeof name, "... its level against the input's, dB");
+            checkRange (name, 10.0 * std::log10 (outPower / inPower), -9.0, 3.0);
+        }
+
+    // Low bass notes whatever their harmonics' phases (a fixed filter alone counted twice on some)
+    for (double hz : { 30.87, 41.2 })
+    {
+        int right = 0;
+        for (int trial = 0; trial < 8; ++trial)
+        {
+            OctaveDivider o;
+            o.prepare (rate, 1);
+            o.setRange (Range::bass);
+            o.setLevels (0.0, 1.0, 0.0);
+            o.reset();
+            const auto out = run (o, harmonicTone (hz, 2.0, rate, 0.4, 10));
+            right += std::abs (centsBetween (lowPitchOf (out, hz / 2.0, rate, 1.0, 1.9), hz / 2.0)) < 1.0 ? 1 : 0;
+        }
+        char name[128];
+        std::snprintf (name, sizeof name, "%.2f Hz, 8 random phases of its harmonics: Oct 1 right in", hz);
+        checkRange (name, right, 8.0, 8.0);
+    }
+
+    // From a high note straight to a low one: the tracking filter comes down with it
+    {
+        OctaveDivider o;
+        o.prepare (rate, 1);
+        o.setRange (Range::bass);
+        o.setLevels (0.0, 1.0, 0.0);
+        o.reset();
+        auto in = harmonicTone (196.0, 1.0, rate, 0.4, 10);
+        const auto low = harmonicTone (41.2, 2.0, rate, 0.4, 10);
+        in.insert (in.end(), low.begin(), low.end());
+        const auto out = run (o, in);
+        checkRange ("196 Hz, then 41.20 Hz: Oct 1 of the low note, pitch error, cents",
+                    centsBetween (lowPitchOf (out, 20.6, rate, 1.5, 2.9), 20.6), -1.0, 1.0);
+    }
+
+    // Direct alone: the input, bit-exact, with no latency
+    {
+        OctaveDivider o;
+        o.prepare (rate, 2);
+        o.setLevels (1.0, 0.0, 0.0);
+        o.reset();
+        const auto in = harmonicTone (110.0, 1.0, rate, 0.4);
+        check ("Direct alone is the input, bit-exact", run (o, in) == in);
+    }
+
+    // Silence stays silent (no comparator chatter), and a note that stops lets the voices die away
+    {
+        OctaveDivider o;
+        o.prepare (rate, 1);
+        o.setLevels (0.0, 1.0, 1.0);
+        o.reset();
+        Signal in = harmonicTone (82.41, 1.0, rate, 0.4);
+        in.resize ((size_t) (2.0 * rate), 0.0f);
+        std::normal_distribution<float> d (0.0f, 1.0e-5f);   // a quiet noise floor, -100 dBFS
+        for (auto& x : in) x += d (rng);
+        const auto out = run (o, in);
+        double peak = 0.0;
+        for (size_t i = (size_t) (1.5 * rate); i < out.size(); ++i) peak = std::max (peak, (double) std::abs (out[i]));
+        checkRange ("Half a second after the note: the voices' peak, dBFS", 20.0 * std::log10 (std::max (peak, 1.0e-12)), -240.0, -80.0);
+    }
+
+    // No clicks when the levels move at once
+    {
+        OctaveDivider o;
+        o.prepare (rate, 1);
+        o.setLevels (1.0, 0.0, 0.0);
+        o.reset();
+        const auto in = sine (110.0, 1.0, rate, 0.4);
+        Signal out (in.size());
+        for (size_t i = 0; i < in.size(); i += 256)
+        {
+            if (i == 24000) o.setLevels (0.0, 1.0, 1.0);
+            const float* ip[] = { in.data() + i };
+            float* op[] = { out.data() + i };
+            o.process (ip, op, 1, (int) std::min ((size_t) 256, in.size() - i));
+        }
+        double step = 0.0;
+        for (size_t i = 24000; i < 26000; ++i) step = std::max (step, (double) std::abs (out[i] - out[i - 1]));
+        checkRange ("Levels switched at once: largest step between samples", step, 0.0, 0.05);
+        check ("Finite", finite (out));
     }
 }
 
@@ -787,6 +1048,9 @@ int main()
     testMicroTransparency();
     testPeriodTracker();
     testClassicPitch();
+    testBass();
+    testBlend();
+    testOctave();
     testBendSweeps();
     testHarmonyAndDetune();
     testTuningEstimator();

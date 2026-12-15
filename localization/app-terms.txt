@@ -194,6 +194,7 @@ Quit Curve
 Retry Scan
 Sync Index
 Continuous
+Bass Chorus
 Analog Delay
 Modulation
 High Decay
@@ -264,9 +265,11 @@ Clipping
 Ceiling
 Sustain
 Limiter
+E.Level
 Vibrato
 Flanger
 Clipper
+Low Filter
 Low Cut
 Optical
 Release
@@ -277,6 +280,7 @@ Quality
 Treadle
 Setting
 Harmony
+Latency
 Classic
 Vintage
 Key HPF
@@ -304,6 +308,8 @@ Normal
 Treble
 Rodent
 Detune
+Octave
+Direct
 Engine
 Chords
 Engage
@@ -332,6 +338,8 @@ Tools
 Speed
 Decay
 Blend
+Oct 1
+Oct 2
 Synth
 Pedal
 Sweep

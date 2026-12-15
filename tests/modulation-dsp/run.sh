@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds and runs the Modulation node's model tests (flanger, chorus, analog delay, vibrato), sanitized and at -O2.
+# Builds and runs the Modulation node's model tests (flanger, chorus, analog delay, vibrato, bass chorus), sanitized and at -O2.
 set -e
 
 here="$(cd "$(dirname "$0")" && pwd)"
