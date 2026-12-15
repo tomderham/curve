@@ -13,7 +13,8 @@
 */
 
 // The Digital Delay's window: Model and Mode, Time (or its note value, with Sync), Right or Taps,
-// Feedback and Hold, Low Cut, High Cut, Drive, the modulation's Rate and Depth, and Mix.
+// Feedback, Hold, Reverse and Filter Sweep, Low Cut, High Cut, Drive, the modulation's Rate and
+// Depth, and Mix.
 
 #include "DigitalDelayNode.h"
 #include "ScalingEditor.h"
@@ -60,12 +61,14 @@ public:
         setUpKnob (depthSlider, depthLabel, "Depth", 0.0, "How far the modulation sweeps the delay: a little for a chorus-like shimmer, more for vibrato");
         setUpKnob (mixSlider, mixLabel, "Mix", 35.0, "The dry sound against the repeats, from dry to all repeats");
 
-        for (auto* b : { &syncButton, &holdButton })
+        for (auto* b : { &syncButton, &holdButton, &reverseButton, &filterSweepButton })
         {
             b->setColour (juce::ToggleButton::tickColourId, accent);
             content.addAndMakeVisible (*b);
         }
         syncButton.setTooltip ("Follows the tempo: Time becomes a note value");
+        filterSweepButton.setTooltip ("Rate and Depth sweep a filter over the repeats, around 1 kHz, instead of the delay: a talking, wah-like movement. "
+                                      "At Depth 0 it holds still, for thin, telephone-like repeats");
         holdButton.setTooltip ("Loops what's in the delay for as long as it's on, without it fading or darkening, and shuts the input out. Time stays as it was until you let go");
 
         syncedLabel.setFont (juce::FontOptions (11.0f));
@@ -75,6 +78,7 @@ public:
 
         syncBinding.onParameterChanged = [this] { showControls(); };
         modeBinding.onParameterChanged = [this] { showControls(); };
+        filterSweepBinding.onParameterChanged = [this] { showControls(); };
 
         setAccent (accent);
         setCompactName ("Digital Delay");
@@ -133,6 +137,9 @@ public:
         syncButton.setBounds (14, 176, slotWidth - 4, 22);
         syncedLabel.setBounds (10 + slotWidth, 176, slotWidth, 22);
         holdButton.setBounds (14 + 2 * slotWidth, 176, slotWidth - 4, 22);
+        // Reverse takes a little of Filter Sweep's room, so both names fit
+        reverseButton.setBounds (14 + 3 * slotWidth, 176, slotWidth + 20, 22);
+        filterSweepButton.setBounds (14 + 4 * slotWidth + 24, 176, 2 * slotWidth - 28, 22);
 
         place (rateSlider, rateLabel, 0, 206);
         place (depthSlider, depthLabel, 1, 206);
@@ -204,6 +211,15 @@ private:
         rightLabel.setEnabled (stereo);
         rightSlider.setTooltip (stereo ? "The right side's delay, as a share of Time"
                                        : "Stereo only: the right side's delay, as a share of Time");
+
+        reverseButton.setEnabled (! multiTap);
+        reverseButton.setTooltip (multiTap ? "Not in Multi-Tap"
+                                           : "Plays each stretch of Time backwards. What's fed back is reversed again, so alternate repeats play forwards");
+
+        const bool sweep = node.getFilterSweepParameter().isOn();
+        depthSlider.setTooltip (sweep ? "How far the filter sweeps, up to two octaves each way"
+                                      : "How far the modulation sweeps the delay: a little for a chorus-like shimmer, more for vibrato");
+        depthSlider.updateText();
         showSynced();
     }
 
@@ -225,7 +241,7 @@ private:
                  driveSlider, rateSlider, depthSlider, mixSlider;
     juce::Label timeLabel, divisionLabel, rightLabel, tapsLabel, feedbackLabel, lowCutLabel, highCutLabel,
                 driveLabel, rateLabel, depthLabel, mixLabel;
-    juce::ToggleButton syncButton { "Sync" }, holdButton { "Hold" };
+    juce::ToggleButton syncButton { "Sync" }, holdButton { "Hold" }, reverseButton { "Reverse" }, filterSweepButton { "Filter Sweep" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &modelButtons[0], &modelButtons[1], &modelButtons[2] }, 1 };
     InternalChoiceButtonsBinding modeBinding  { node.getModeParameter(), { &modeButtons[0], &modeButtons[1], &modeButtons[2], &modeButtons[3] }, 2 };
@@ -242,6 +258,8 @@ private:
     InternalSliderBinding mixBinding          { node.getMixParameter(), mixSlider };
     InternalButtonBinding syncBinding         { node.getSyncParameter(), syncButton };
     InternalButtonBinding holdBinding         { node.getHoldParameter(), holdButton };
+    InternalButtonBinding reverseBinding      { node.getReverseParameter(), reverseButton };
+    InternalButtonBinding filterSweepBinding  { node.getFilterSweepParameter(), filterSweepButton };
     InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
 };
 

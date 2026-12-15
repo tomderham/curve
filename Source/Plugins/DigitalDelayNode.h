@@ -26,7 +26,8 @@
     Model: 12-bit (early 1980s), 16-bit (late 1980s) or Clean. Mode: Mono, Stereo, Ping-Pong or
     Multi-Tap. Time, up to 4 s, or with Sync a note value at the host's tempo; Right (Stereo) and
     Taps (Multi-Tap); Feedback and Hold; Low Cut and High Cut on the repeats; Drive, the analog
-    input stage; Rate and Depth of the modulation; Mix.
+    input stage; Rate and Depth of the modulation, which sweeps the delay or, with Filter Sweep, a
+    band-pass on the repeats; Reverse; Mix.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its window can
     have a Bypass button; Curve's bypass drives the same parameter. Switching it fades over 15 ms,
@@ -83,6 +84,8 @@ public:
     InternalParameter& getDepthParameter() noexcept     { return *depthParam; }
     InternalParameter& getMixParameter() noexcept       { return *mixParam; }
     InternalParameter& getBypassParam() noexcept        { return *bypassParam; }
+    InternalParameter& getReverseParameter() noexcept   { return *reverseParam; }
+    InternalParameter& getFilterSweepParameter() noexcept { return *filterSweepParam; }
 
     /** The delay Sync gives at the tempo last heard, in seconds (limited to 4 s), and whether
         the note was longer than that. */
@@ -113,6 +116,8 @@ private:
     InternalParameter* depthParam = nullptr;
     InternalParameter* mixParam = nullptr;
     InternalParameter* bypassParam = nullptr;
+    InternalParameter* reverseParam = nullptr;
+    InternalParameter* filterSweepParam = nullptr;
 
     DigitalDelayDsp::Delay delay;
     double currentSampleRate = 48000.0;

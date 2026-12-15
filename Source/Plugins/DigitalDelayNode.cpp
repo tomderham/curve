@@ -121,13 +121,28 @@ DigitalDelayNode::DigitalDelayNode()
     {
         InternalParameter::Options options;
         options.label = "ms";
-        options.valueToText = [] (float v) { return juce::String (v, 2) + " ms"; };
+        // With Filter Sweep, how far the filter sweeps, as a share of the most
+        options.valueToText = [this] (float v)
+        {
+            if (filterSweepParam != nullptr && filterSweepParam->isOn())
+                return juce::String (juce::roundToInt (v / (float) maxDepthMs * 100.0f)) + "%";
+            return juce::String (v, 2) + " ms";
+        };
+        options.textToValue = [] (const juce::String& text)
+        {
+            const auto t = text.trim();
+            return t.endsWith ("%") ? t.getFloatValue() / 100.0f * (float) maxDepthMs : t.getFloatValue();
+        };
         depthParam = add (std::make_unique<InternalParameter> ("depth", "Depth",
             juce::NormalisableRange<float> (0.0f, (float) maxDepthMs, 0.01f), 0.0f, options));
     }
 
     mixParam = addPercent ("mix", "Mix", (float) (defaults.mix * 100.0));
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    // After the others, so their indices stay as they were
+    reverseParam = add (InternalParameter::makeBool ("reverse", "Reverse", false));
+    filterSweepParam = add (InternalParameter::makeBool ("filterSweep", "Filter Sweep", false));
 }
 
 DigitalDelayNode::~DigitalDelayNode() = default;
@@ -175,6 +190,8 @@ void DigitalDelayNode::updateControls (double bpm)
     c.modRateHz = rateParam->get();
     c.modDepthMs = depthParam->get();
     c.mix = mixParam->get() / 100.0;
+    c.reverse = reverseParam->isOn();
+    c.filterSweep = filterSweepParam->isOn();
     delay.setControls (c);
 }
 
@@ -182,7 +199,9 @@ double DigitalDelayNode::getTailLengthSeconds() const
 {
     // Long enough for the repeats to fall 100 dB, or the longest delay at Feedback 0
     const double time = syncParam->isOn() ? syncedSeconds.load() : timeParam->get() / 1000.0;
-    const double longest = time * (modeParam->getIndex() == DigitalDelayDsp::stereo ? juce::jmax (1.0f, rightParam->get() / 100.0f) : 1.0);
+    const int mode = modeParam->getIndex();
+    const double reversed = reverseParam->isOn() && mode != DigitalDelayDsp::multiTap ? 2.0 : 1.0;    // up to two stretches later
+    const double longest = reversed * time * (mode == DigitalDelayDsp::stereo ? juce::jmax (1.0f, rightParam->get() / 100.0f) : 1.0);
     const double feedback = juce::jlimit (0.0, 0.99, feedbackParam->get() / 100.0);
     const double repeats = feedback > 0.001 ? std::ceil (-5.0 / std::log10 (feedback)) : 1.0;
     return juce::jmin (60.0, longest * (repeats + 1.0));
@@ -312,7 +331,7 @@ void DigitalDelayNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
     for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
-    for (auto* p : { syncParam, holdParam, bypassParam })
+    for (auto* p : { syncParam, holdParam, bypassParam, reverseParam, filterSweepParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -337,6 +356,6 @@ void DigitalDelayNode::setStateInformation (const void* data, int sizeInBytes)
 
     for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
-    for (auto* p : { syncParam, holdParam, bypassParam })
+    for (auto* p : { syncParam, holdParam, bypassParam, reverseParam, filterSweepParam })
         p->set (xml->getBoolAttribute (p->getParameterID(), false) ? 1.0f : 0.0f);
 }

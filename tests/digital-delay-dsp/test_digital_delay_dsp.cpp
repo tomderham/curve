@@ -1,7 +1,7 @@
 // Tests for DigitalDelayDsp: echo times for each model and rate; levels, with Drive; each model's
 // band and noise; feedback, and the repeats darkening; Stereo, Ping-Pong and Multi-Tap; Hold;
 // changing Time (a glide for 12-bit, a crossfade otherwise) without clicks; Mix; stability;
-// sleeping; switching Model; cost.
+// sleeping; switching Model; Reverse; Filter Sweep; cost.
 
 #include "../../Source/Plugins/DigitalDelayDsp.h"
 
@@ -486,6 +486,123 @@ int main()
         checkRange ("Switching Model: the largest sample step after, re before", largestStep (out.left, rate, 1.0, 1.5) / largestStep (out.left, rate, 0.5, 1.0), 0.0, 1.6);
         checkRange ("Switching Model clears the repeats: the wet just after (dB re before)",
                     db (rms (out.left, rate, 1.02, 1.03) / rms (out.left, rate, 0.8, 0.9)), -300.0, -40.0);
+    }
+
+    std::printf ("\nReverse\n");
+    for (int model : { twelveBit, sixteenBit, clean })
+    {
+        // An impulse 10 ms into the first stretch of 0.5 s is heard 10 ms before the end of the next
+        const double rate = 48000.0;
+        auto c = wetOnly (model, 0.5);
+        c.reverse = true;
+        const auto out = run (c, impulse (rate, 1.5), rate);
+        char name[96];
+        std::snprintf (name, sizeof name, "%s: an impulse at 10 ms, reversed in 0.5 s stretches: heard at (s)", modelName (model));
+        checkRange (name, centroid (out.left, rate, 0.5, 1.1), 0.985, 0.995);
+    }
+    {
+        // A tone swelling over the first stretch fades over the next
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 0.5);
+        c.reverse = true;
+        auto in = silenceOf (rate, 1.2);
+        for (size_t n = 0; n < (size_t) (0.5 * rate); ++n)
+            in.left[n] = (float) ((double) n / (0.5 * rate) * 0.5 * std::sin (2.0 * pi * 330.0 * (double) n / rate));
+        const auto out = run (c, in, rate);
+        checkRange ("A swell reversed: early in the next stretch re late in it (dB)",
+                    db (rms (out.left, rate, 0.55, 0.65) / rms (out.left, rate, 0.85, 0.95)), 9.0, 40.0);
+    }
+    for (int model : { sixteenBit, clean })
+    {
+        // A held tone: as loud as it went in, and no clicks where the stretches join
+        const double rate = 48000.0;
+        auto c = wetOnly (model, 0.3);
+        c.reverse = true;
+        const auto out = run (c, tone (rate, 3.0, 220.0, 0.3f), rate);
+        char name[96];
+        std::snprintf (name, sizeof name, "%s: a held tone reversed: its level re the input (dB)", modelName (model));
+        checkRange (name, db (rms (out.left, rate, 1.0, 2.8) / (0.3 / std::sqrt (2.0))), -1.5, 0.3);
+        std::snprintf (name, sizeof name, "%s: and no clicks at the joins: the largest step", modelName (model));
+        checkRange (name, largestStep (out.left, rate, 1.0, 2.8), 0.0, 0.012);
+    }
+    {
+        // At the longest Time the memory holds the two stretches the read spans. The stretches
+        // start when sound wakes it: here, in the block 50 samples before the impulse
+        const double rate = 96000.0;
+        auto c = wetOnly (clean, maxSeconds);
+        c.reverse = true;
+        const auto out = run (c, impulse (rate, 8.3), rate);
+        checkRange ("4 s at 96 kHz: an impulse at 10 ms heard at (s)", centroid (out.left, rate, 4.0, 8.3), 7.997, 8.0);
+    }
+    {
+        const double rate = 48000.0;
+        auto c = wetOnly (sixteenBit, 0.4);
+        c.mode = multiTap;
+        auto r = c;
+        r.reverse = true;
+        const auto in = tone (rate, 1.5, 440.0, 0.3f, 0.5);
+        const auto plain = run (c, in, rate), reversed = run (r, in, rate);
+        checkTrue ("Multi-Tap: Reverse does nothing", plain.left == reversed.left && plain.right == reversed.right);
+    }
+    {
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 0.2);
+        c.feedback = 0.6;
+        const auto out = run (c, tone (rate, 2.0, 440.0, 0.3f), rate, true, [] (Delay& d, Controls& k, double t)
+        {
+            k.reverse = t >= 1.0;
+            d.setControls (k);
+        });
+        checkRange ("Switching Reverse: the largest sample step after, re before", largestStep (out.left, rate, 1.0, 1.5) / largestStep (out.left, rate, 0.5, 1.0), 0.0, 1.6);
+    }
+
+    std::printf ("\nFilter Sweep\n");
+    {
+        // Still (Depth 0): a band around 1 kHz on the repeats
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 0.1);
+        c.filterSweep = true;
+        const auto at = [&] (double hz)
+        {
+            const auto out = run (c, tone (rate, 1.0, hz, 0.3f), rate);
+            return db (levelAt (out.left, rate, 0.4, 0.5, hz) / 0.3);
+        };
+        checkRange ("Depth 0: 1 kHz through the band (dB)", at (1000.0), -0.5, 0.2);
+        checkRange ("Depth 0: 4 kHz (dB)", at (4000.0), -18.0, -12.0);
+        checkRange ("Depth 0: 250 Hz (dB)", at (250.0), -18.0, -12.0);
+    }
+    {
+        // Full Depth: 4 kHz comes and goes as the band sweeps, and the delay stays still
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 0.1);
+        c.filterSweep = true;
+        c.modDepthMs = maxDepthMs;
+        c.modRateHz = 0.5;
+        const auto out = run (c, tone (rate, 4.5, 4000.0, 0.3f), rate);
+        double loudest = -300.0, quietest = 300.0;
+        for (double t = 0.2; t < 4.2; t += 0.1)
+        {
+            const double level = db (levelAt (out.left, rate, t, 0.05, 4000.0) / 0.3);
+            loudest = std::max (loudest, level);
+            quietest = std::min (quietest, level);
+        }
+        checkRange ("Full Depth: 4 kHz at its loudest (dB)", loudest, -1.5, 0.2);
+        checkRange ("Full Depth: and its quietest (dB)", quietest, -60.0, -20.0);
+        const auto echo = run (c, impulse (rate, 0.5), rate);
+        checkRange ("Full Depth: the repeat still lands on Time (s)", centroid (echo.left, rate, 0.05, 0.5), 0.105, 0.125);
+    }
+    {
+        const double rate = 48000.0;
+        auto c = wetOnly (sixteenBit, 0.2);
+        c.feedback = 0.5;
+        c.modDepthMs = 3.0;
+        const auto out = run (c, tone (rate, 2.0, 440.0, 0.3f), rate, true, [] (Delay& d, Controls& k, double t)
+        {
+            k.filterSweep = t >= 1.0;
+            d.setControls (k);
+        });
+        checkRange ("Switching Filter Sweep: the largest sample step after, re before",
+                    largestStep (out.left, rate, 1.0, 1.5) / largestStep (out.left, rate, 0.5, 1.0), 0.0, 1.6);
     }
 
     std::printf ("\nCost\n");

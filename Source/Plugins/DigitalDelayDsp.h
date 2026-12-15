@@ -71,7 +71,14 @@
 
     Hold loops what's in the delay for as long as it's on, inside the memory, so it doesn't
     darken or gather noise; the input is shut off and Time stays as it was. Modulation sweeps
-    the delay with a sine (the right side's a quarter cycle on).
+    the delay with a sine (the right side's a quarter cycle on). With Filter Sweep, it sweeps a
+    band-pass filter on the repeats instead, around 1 kHz, by up to two octaves each way at full
+    Depth; the delay stays still.
+
+    Reverse plays each stretch of Time backwards: the read runs back through the memory at the
+    rate the write runs forward, so a stretch is heard reversed as the next is recorded, faded in
+    and out over 10 ms (a quarter of a short Time) at the joins. What's fed back is reversed
+    again, so alternate repeats play forwards. Not in Multi-Tap; switching it clears the repeats.
 
     The converters take their samples and give them back through a windowed-sinc interpolator,
     so they're flat up to their filters' band, as real ones are; its latency, and the filters',
@@ -104,7 +111,14 @@ struct Controls
     double modRateHz = 0.5, modDepthMs = 0.0;
     double driveDb = 0.0;
     double mix = 0.35;              // 0 dry .. 1 wet, equal power
+    bool reverse = false;           // not in Multi-Tap
+    bool filterSweep = false;       // the modulation sweeps a band-pass on the repeats, not the time
 };
+
+constexpr double sweepCenterHz = 1000.0, sweepOctaves = 2.0, sweepQ = 1.5;
+constexpr double reverseFadeSeconds = 0.01;
+
+inline bool reversing (const Controls& c) noexcept    { return c.reverse && c.mode != multiTap; }
 
 /** What each model's converters are. */
 struct Spec
@@ -164,6 +178,17 @@ struct Svf
     }
 
     void clear() noexcept    { s1 = s2 = 0.0f; }
+
+    /** The band around the cutoff, at unity gain there. */
+    float band (float x) noexcept
+    {
+        const float v3 = x - s2;
+        const float v1 = a1 * s1 + a2 * v3;
+        const float v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.0f * v1 - s1;
+        s2 = 2.0f * v2 - s2;
+        return k * v1;
+    }
 
     void process (float x, float& low, float& high) noexcept
     {
@@ -281,9 +306,10 @@ public:
     void prepare (double newSampleRate)
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
-        // Room for the longest delay at the fastest clock any model uses here
+        // Room for the longest delay at the fastest clock any model uses here: twice it, as
+        // Reverse reads back up to two stretches of Time
         const double fastest = std::max (sampleRate, 40000.0);
-        const int longest = (int) std::ceil (fastest * (maxSeconds + 2.0 * maxDepthMs * 0.001) + 256.0);
+        const int longest = (int) std::ceil (fastest * (2.0 * maxSeconds + 2.0 * maxDepthMs * 0.001) + 256.0);
         int size = 1024;
         while (size < longest)
             size *= 2;
@@ -318,6 +344,10 @@ public:
         compressorEnvelope = {};
         for (auto& e : expanderEnvelope) e.fill (0.0f);
         couplingIn = couplingOut = {};
+        reverseAt = {};
+        for (auto& f : sweep) f.clear();
+        sweepAmount = active.filterSweep ? 1.0f : 0.0f;
+        updateSweep();
         holding = active.hold;
         holdAmount = holding ? 1.0f : 0.0f;
         snapTime();
@@ -388,6 +418,23 @@ public:
 
             float wetL = 0.0f, wetR = 0.0f;
             tick (inL, inR, wetL, wetR);
+
+            // Filter Sweep, faded in and out as it's switched
+            const float sweepTarget = controls.filterSweep ? 1.0f : 0.0f;
+            if (std::abs (sweepTarget - sweepAmount) > 0.0f)
+            {
+                if (sweepAmount <= 0.0f)
+                    for (auto& f : sweep) f.clear();
+                sweepAmount += smoothing * (sweepTarget - sweepAmount);
+                if (std::abs (sweepTarget - sweepAmount) < 1.0e-4f)
+                    sweepAmount = sweepTarget;
+            }
+            if (sweepAmount > 0.0f)
+            {
+                wetL += sweepAmount * (sweep[0].band (wetL) - wetL);
+                wetR += sweepAmount * (sweep[1].band (wetR) - wetR);
+            }
+
             wetL *= switchGain;
             wetR *= switchGain;
             wetPeak = std::max (wetPeak, std::max (std::abs (wetL), std::abs (wetR)));
@@ -396,7 +443,9 @@ public:
             right[n] = gains.dry * inR + gains.wet * wetR;
         }
 
-        const double longest = std::max (timeNow, timeNow * (active.mode == stereo ? rightNow : 1.0));
+        // Reversed, a repeat can come up to two stretches of Time after what made it
+        const double longest = std::max (timeNow, timeNow * (active.mode == stereo ? rightNow : 1.0))
+                             * (reversing (active) ? 2.0 : 1.0);
         quietSamples = (wetPeak < silence && inputPeak < silence && ! holding) ? quietSamples + numSamples : 0;
         if (quietSamples > (int) ((longest + 0.2) * sampleRate))
             reset();     // asleep, the memory empty
@@ -508,11 +557,25 @@ private:
         for (auto& f : lowCut) f.setCutoff (std::clamp (active.lowCutHz, 20.0, 1000.0), sampleRate, 1.41421356);
     }
 
+    /** Filter Sweep's band-pass, where the modulation has it now: the right a quarter cycle on,
+        but for Mono. */
+    void updateSweep() noexcept
+    {
+        const double depth = std::clamp (controls.modDepthMs, 0.0, maxDepthMs) / maxDepthMs;
+        for (size_t c = 0; c < 2; ++c)
+        {
+            const double offset = active.mode == mono ? 0.0 : 0.25 * (double) c;
+            const double lfo = std::sin (2.0 * pi * (lfoPhase + offset));
+            sweep[c].setCutoff (sweepCenterHz * std::pow (2.0, sweepOctaves * depth * lfo), sampleRate, 1.0 / sweepQ);
+        }
+    }
+
     /** Every 32 samples: Model and Mode switches, Hold, Time's crossfade, the filters. */
     void control() noexcept
     {
         if (controls.model != active.model || controls.mode != active.mode
-            || (controls.mode == multiTap && controls.taps != active.taps))
+            || (controls.mode == multiTap && controls.taps != active.taps)
+            || reversing (controls) != reversing (active))
             switching = true;
 
         // Hold: Time stays as it was while it's on, and the delay heard is the loop
@@ -547,6 +610,8 @@ private:
             }
         }
         updateFilters();
+        if (sweepAmount > 0.0f || controls.filterSweep)
+            updateSweep();
     }
 
     /** One host sample through the analog side, the converters and the memory. */
@@ -672,8 +737,10 @@ private:
             crossfade = std::min (1.0, crossfade + 1.0 / (crossfadeSeconds * clock));
         lfoPhase += std::clamp (controls.modRateHz, 0.0, 20.0) / clock;
         lfoPhase -= std::floor (lfoPhase);
-        const double depth = std::clamp (controls.modDepthMs, 0.0, maxDepthMs) * 0.001 * clock;
+        // With Filter Sweep, the modulation sweeps the filter and the delay stays still
+        const double depth = controls.filterSweep ? 0.0 : std::clamp (controls.modDepthMs, 0.0, maxDepthMs) * 0.001 * clock;
         const double late = lateness();
+        const bool reversed = reversing (active);
 
         // Steady, the memory is read at whole samples, as on the units (between them, it would
         // lose some of the top of the band); swept or gliding, between them
@@ -688,6 +755,19 @@ private:
                 const double p = base + swing - late;
                 return between ? p : std::round (p);
             };
+
+            // Reversed: back through the last stretch of Time as the next is written, faded at the joins
+            if (reversed)
+            {
+                const double window = std::max (8.0, b);
+                const double at = reverseAt[c];
+                const double p = late + 2.0 * at + std::min (depth, 0.2 * window) * lfo;
+                const float v = decode (readAt (c, between ? p : std::round (p)), expanderEnvelope[c][envelope]);
+                const double fade = std::min (reverseFadeSeconds * clock, 0.25 * window);
+                const double edge = std::min (at, window - at);
+                return edge >= fade ? v : v * (float) (0.5 - 0.5 * std::cos (pi * edge / fade));
+            }
+
             float v = readAt (c, position (a));
             if (crossfade < 1.0)
                 v += (float) crossfade * (readAt (c, position (b)) - v);
@@ -721,6 +801,15 @@ private:
             out[0] = read (0, 1.0, 0);
             out[1] = lineCount > 1 ? read (1, 1.0, 0) : out[0];
         }
+
+        if (reversed)
+            for (size_t c = 0; c < 2; ++c)
+            {
+                const double window = std::max (8.0, baseB[c]);
+                reverseAt[c] += 1.0;
+                if (reverseAt[c] >= window)
+                    reverseAt[c] = reverseAt[c] - window < window ? reverseAt[c] - window : 0.0;
+            }
 
         previous = latest;
         latest = out;
@@ -800,7 +889,9 @@ private:
     int mask = 0, write = 0;
     std::array<ConverterFilter, 2> antiAlias;
     std::array<ConverterFilter, 3> reconstruction;
-    std::array<Svf, 2> highCut, lowCut;
+    std::array<Svf, 2> highCut, lowCut, sweep;
+    std::array<double, 2> reverseAt {};
+    float sweepAmount = 0.0f;
     bool highCutOn = false, lowCutOn = false;
     std::array<std::array<float, 64>, 2> sentRing {};
     std::array<std::array<float, 64>, 3> outRing {};
