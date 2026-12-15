@@ -987,6 +987,29 @@ int main()
         checkRange ("bass: comb at 1.5-3 kHz, E.Level 0 (dB)", highsQuiet.first - highsQuiet.second, 1.8, 2.8);
     }
 
+    // MN3007 at 9 V: the datasheet's maximum input, +1.5 dBm (0.92 V rms), gives 2.5% THD
+    {
+        const double g = BassChorusCircuit::saturationGain, peakVolts = 0.775 * std::pow (10.0, 1.5 / 20.0) * std::sqrt (2.0);
+        const int n = 4096;
+        Complex h1 = 0.0, h3 = 0.0, h5 = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double phase = 2.0 * pi * i / n, y = std::tanh (g * peakVolts * std::sin (phase)) / g;
+            h1 += y * std::polar (1.0, -phase);
+            h3 += y * std::polar (1.0, -3.0 * phase);
+            h5 += y * std::polar (1.0, -5.0 * phase);
+        }
+        check ("bass BBD THD at +1.5 dBm (%)", 100.0 * std::sqrt (std::norm (h3) + std::norm (h5)) / std::abs (h1), 2.5, 0.1);
+    }
+
+    // Noise at 0 dB: the pedal's residual noise, -100 dBm IHF-A (-96 dBFS A-weighted; about -95 dBFS unweighted)
+    {
+        const auto at0 = runBass (bassControls (0.3, 0.0, 1.0, 1.0, 0.0, 1.0), std::vector<float> ((size_t) (rate * 2.0), 0.0f), rate);
+        const auto atMinus20 = runBass (bassControls (0.3, 0.0, 1.0, 1.0, 0.0, 0.1), std::vector<float> ((size_t) (rate * 2.0), 0.0f), rate);
+        checkRange ("bass noise (dBFS rms)", db (rms (at0, 1.0, 2.0, rate)), -97.0, -93.5);
+        check ("bass noise, Noise -20 dB rel. 0 dB (dB)", db (rms (atMinus20, 1.0, 2.0, rate) / rms (at0, 1.0, 2.0, rate)), -20.0, 0.5);
+    }
+
     // It starts at the top of the sweep; silence in, silence out; finite when driven hard
     {
         BassChorus b;

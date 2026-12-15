@@ -187,7 +187,7 @@ private:
             case ModulationNode::Model::chorus:  return juce::Colour (0xff3fa3a8);   // metallic blue-green
             case ModulationNode::Model::delay:   return juce::Colour (0xffc4516f);   // reddish pink
             case ModulationNode::Model::vibrato: return juce::Colour (0xff3d6fd6);   // blue
-            case ModulationNode::Model::bassChorus: return juce::Colour (0xff5bb8d4);   // light blue
+            case ModulationNode::Model::bassChorus: return juce::Colour (0xff285f98);   // dark blue
         }
         return Curve::Colours::accent;
     }

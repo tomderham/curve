@@ -1483,9 +1483,11 @@ namespace BassChorusCircuit
     constexpr double depthPot = 100e3, R35 = 220e3, C21 = 0.01e-6;
     constexpr double sweepLowPassHz = 1.0 / (2.0 * pi * R35 * C21);
 
-    // The MN3007 has the MN3207's 1024 stages. Its saturation and noise are the MN3207's for now:
-    // the MN3007's datasheet would replace them.
-    constexpr double noisePerTick = ChorusCircuit::noisePerTick;
+    // MN3007, 1024 stages, here on 9 V. Its datasheet's typical curves against the supply give a
+    // maximum input (2.5% THD) of +1.5 dBm at 9 V: tanh(g v)/g has 2.5% THD at 0.92 V rms
+    // (harmonics 3 and 5, solved numerically)
+    constexpr double saturationGain = 0.4370;
+    constexpr double noisePerTick = 98e-6;    // at Noise 0 dB: the pedal's specified residual noise, -100 dBm (IHF-A)
 
     // The Low Filter (the later pedal's IC4a): an inverting multiple-feedback high-pass. R71 (1k) and
     // C58 (22n) feed the node, which has C59 (22n) to the output, C60 (22n) to the inverting input,
@@ -1741,7 +1743,16 @@ private:
 
     double sampleRate = 48000.0, period = 1.0 / 48000.0;
     std::vector<ChannelState> channels;
-    BbdLine bbd { Chorus::bbdSettings() };
+    static BbdLine::Settings bbdSettings()
+    {
+        // The chorus's filters, around the MN3007
+        auto s = Chorus::bbdSettings();
+        s.saturationGain = BassChorusCircuit::saturationGain;
+        s.noisePerTick = BassChorusCircuit::noisePerTick;
+        return s;
+    }
+
+    BbdLine bbd { bbdSettings() };
 
     HighPassCoefficients c1, c2, c5, c10, c14;
     BiquadCoefficients preEmphasis, deEmphasis, lowFilterPole, lowFilterPair;
