@@ -18,6 +18,7 @@
 
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
+juce::String getCurrentPresetName();
 
 namespace
 {
@@ -94,6 +95,41 @@ private:
 };
 
 //==============================================================================
+// The loaded preset's name, as the macOS menu bar has it, so it shows in a stage layout with the
+// editor closed. Only shown: presets are switched from the menu bar icon or the editor
+class PresetName final : public juce::Component,
+                         private juce::Timer
+{
+public:
+    PresetName()
+    {
+        setInterceptsMouseClicks (false, false);
+        timerCallback();
+        startTimerHz (4);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (Curve::Colours::text);
+        g.setFont (juce::FontOptions (juce::jlimit (13.0f, 26.0f, r.getHeight() * 0.65f)).withStyle ("Bold"));
+        g.drawText (name, r, juce::Justification::centredLeft, true);
+    }
+
+private:
+    void timerCallback() override
+    {
+        if (auto now = getCurrentPresetName(); now != name)
+        {
+            name = std::move (now);
+            repaint();
+        }
+    }
+
+    juce::String name;
+};
+
+//==============================================================================
 /*  The tempo and transport, then the output switches, the volume and the level: on one row, or
     on two in a narrower window, so it fits a stage layout either way.
 */
@@ -108,12 +144,13 @@ public:
             addAndMakeVisible (*transport);
         }
 
+        addAndMakeVisible (presetName);
         addAndMakeVisible (output);
         addAndMakeVisible (level);
 
         setResizable (true, false);
         setResizeLimits (160, 52, 1400, 600);
-        setSize (oneRowWidth, 56);
+        setSize (oneRowWidth, 88);
     }
 
     // So the node makes a new editor next time, rather than reporting this one as still open, which
@@ -131,6 +168,17 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (padding, 10);
+
+        // The preset's name across the top, if there's room for it above a row of controls, e.g.
+        // not in a window sized before it was there
+        const auto nameHeight = juce::jlimit (20, 40, r.getHeight() / 4);
+        presetName.setVisible (r.getHeight() >= nameHeight + nameGap + 30);
+
+        if (presetName.isVisible())
+        {
+            presetName.setBounds (r.removeFromTop (nameHeight));
+            r.removeFromTop (nameGap);
+        }
 
         // The level down the right, the height of the rows
         level.setBounds (r.removeFromRight (levelWidth));
@@ -182,13 +230,14 @@ public:
     }
 
 private:
-    static constexpr int maxRowHeight = 60;
+    static constexpr int maxRowHeight = 60, nameGap = 6;
     static constexpr int padding = 12, transportWidth = 220 + CurveControls::TransportStrip::signatureWidth + 6, levelWidth = 12;
     static constexpr int oneRowWidth = 2 * padding + transportWidth + 16
                                      + 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth + 70
                                      + 12 + levelWidth;
 
     std::unique_ptr<CurveControls::TransportStrip> transport;
+    PresetName presetName;
     CurveControls::OutputStrip output;
     OutputLevel level;
 

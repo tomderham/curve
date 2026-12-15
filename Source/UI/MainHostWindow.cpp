@@ -1146,6 +1146,9 @@ void MainHostWindow::updateTitle()
     }
 
     setName (title);
+
+    if (onTitleChanged)
+        onTitleChanged();
 }
 
 void MainHostWindow::createPlugin (const PluginDescriptionAndPreference& desc, Point<int> pos)

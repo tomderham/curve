@@ -165,6 +165,9 @@ public:
     void showAppMenu (juce::Component* target = nullptr);
     std::function<void (juce::Component*)> onShowAppMenu;
 
+    /** After the title is set again, e.g. for another preset, so what shows its name follows */
+    std::function<void()> onTitleChanged;
+
     static constexpr int onlineCalibrationCreateMenuID = 0x50000;
     static constexpr int importCalibrationCreateMenuID = 0x50001;
 

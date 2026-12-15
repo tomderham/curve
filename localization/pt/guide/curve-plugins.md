@@ -14,7 +14,7 @@ As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o
 
 ### Transport
 
-O tempo, a fórmula de compasso, Tap e Play/Stop do preset, além de Mono, Dim, Mute, o volume e o nível de saída, em uma janela própria. É a barra superior do editor e as seções Tempo e Output do [painel da barra de menus](menu-bar-panel.md), para um layout de palco em que você não quer o editor aberto. Ele não tem áudio. Em uma janela estreita, ele coloca os controles de saída em uma segunda fileira, e em uma janela estreita e alta usa quatro fileiras. Os controles crescem para preencher uma janela mais alta.
+O tempo, a fórmula de compasso, Tap e Play/Stop do preset, além de Mono, Dim, Mute, o volume e o nível de saída, em uma janela própria. É a barra superior do editor e as seções Tempo e Output do [painel da barra de menus](menu-bar-panel.md), para um layout de palco em que você não quer o editor aberto. Ele não tem áudio. No topo fica o nome do preset carregado. Uma janela de Transport de antes desta mudança mostra o nome assim que você a deixa mais alta. Em uma janela estreita, ele coloca os controles de saída em uma segunda fileira, e em uma janela estreita e alta usa quatro fileiras. Os controles crescem para preencher uma janela mais alta.
 
 O tempo e a fórmula de compasso são os do preset, e os controles de saída são os do Curve, então são os mesmos onde quer que você os altere. A janela dele abre com o preset e fica onde você a colocar, como as janelas dos outros plug-ins.
 

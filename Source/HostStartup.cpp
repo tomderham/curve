@@ -632,6 +632,59 @@ private:
 };
 
 //==============================================================================
+// The loaded preset's name, as the editor's title has it, or Untitled for one not saved yet
+static juce::String getPresetName(MainHostWindow &mainWindow) {
+  if (mainWindow.graphHolder != nullptr && mainWindow.graphHolder->graph != nullptr)
+    if (const auto f = mainWindow.graphHolder->graph->getFile(); f.existsAsFile())
+      return f.getFileNameWithoutExtension();
+
+  return "Untitled";
+}
+
+/*  A menu after Curve's own in the macOS menu bar, titled with the loaded preset's name, so it's
+    clear which is loaded with the editor and the panel closed, e.g. with a plug-in window in front.
+    It doesn't list the presets, which the menu bar icon and the editor's menu already do: it opens
+    them, or the editor.
+*/
+class PresetMenuBar final : public juce::MenuBarModel {
+public:
+  PresetMenuBar(MainHostWindow &w, std::function<void()> showPresetsToUse)
+      : mainWindow(w), showPresets(std::move(showPresetsToUse)), title(getPresetName(w)) {
+    juce::MenuBarModel::setMacMainMenu(this);
+  }
+
+  ~PresetMenuBar() override { juce::MenuBarModel::setMacMainMenu(nullptr); }
+
+  // Each change rebuilds the whole menu bar, so only when the name has changed
+  void refresh() {
+    if (auto name = getPresetName(mainWindow); name != title) {
+      title = std::move(name);
+      menuItemsChanged();
+    }
+  }
+
+  juce::StringArray getMenuBarNames() override { return {title}; }
+
+  juce::PopupMenu getMenuForIndex(int, const juce::String &) override {
+    juce::PopupMenu menu;
+    // What the menu bar icon opens, the panel or its menu, as its shortcut does
+    menu.addItem("Show Presets", showPresets);
+    menu.addItem("Show Editor", [safeWindow = juce::Component::SafePointer<MainHostWindow>(&mainWindow)] {
+      if (auto *w = safeWindow.getComponent())
+        w->showWindow();
+    });
+    return menu;
+  }
+
+  void menuItemSelected(int, int) override {}
+
+private:
+  MainHostWindow &mainWindow;
+  std::function<void()> showPresets;
+  juce::String title;
+};
+
+//==============================================================================
 class PluginHostApp final : public JUCEApplication, private AsyncUpdater {
 public:
   PluginHostApp() = default;
@@ -738,6 +791,16 @@ public:
 
     // initialize menu bar controller
     trayIcon.reset(new TrayIconController(*mainWindow, *githubUpdater));
+
+    // The loaded preset's name in the macOS menu bar, after Curve's
+    presetMenuBar = std::make_unique<PresetMenuBar>(*mainWindow, [this] {
+      if (trayIcon != nullptr)
+        trayIcon->toggleMenuFromShortcut();
+    });
+    mainWindow->onTitleChanged = [this] {
+      if (presetMenuBar != nullptr)
+        presetMenuBar->refresh();
+    };
 
     // optional Dock icon; clicking it brings the plug-in windows to the front, showing them if
     // they're hidden or minimised, and the editor if it's open, or opens the editor if no window is
@@ -1215,6 +1278,9 @@ public:
   }
 
   void shutdown() override {
+    if (mainWindow != nullptr)
+      mainWindow->onTitleChanged = nullptr;
+    presetMenuBar = nullptr;
     trayIcon = nullptr;
     VolumeKeyManager::stop();
     idleReleaseController = nullptr;
@@ -1348,6 +1414,8 @@ public:
     return idleReleaseController.get();
   }
 
+  MainHostWindow *getMainWindow() const { return mainWindow.get(); }
+
   GraphDocumentComponent *getGraphHolder() const {
     return mainWindow != nullptr ? mainWindow->graphHolder.get() : nullptr;
   }
@@ -1360,6 +1428,7 @@ private:
   std::unique_ptr<AudioResilienceManager> resilienceManager;
   std::unique_ptr<IdleReleaseController> idleReleaseController;
   std::unique_ptr<TrayIconController> trayIcon;
+  std::unique_ptr<PresetMenuBar> presetMenuBar;
   std::unique_ptr<SharedResourcePointer<RecordingNormalizer>> recordingNormalizer;
   bool lastShutdownClean = true;
   bool askingAfterCrash = false; // the restore prompt is open because Curve didn't shut down cleanly
@@ -1414,6 +1483,17 @@ MidiControlEngine *getCurrentMidiEngine() {
     if (auto *holder = app->getGraphHolder())
       return holder->midiEngine.get();
   return nullptr;
+}
+
+// The loaded preset's name, for Curve's own plug-ins that show which is loaded, e.g. the
+// Transport tool. Message thread only
+juce::String getCurrentPresetName();
+
+juce::String getCurrentPresetName() {
+  if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
+    if (auto *w = app->getMainWindow())
+      return getPresetName(*w);
+  return {};
 }
 
 // Application entry point

@@ -14,7 +14,7 @@ Les outils n’ont pas d’audio, seulement une fenêtre : Transport, Score View
 
 ### Transport
 
-Le tempo du preset, sa signature rythmique, Tap et Play/Stop, ainsi que Mono, Dim, Mute, le volume et le niveau de sortie, dans une fenêtre à part. C’est la barre supérieure de l’éditeur et les sections Tempo et Sortie du [panneau de la barre des menus](menu-bar-panel.md), pour une disposition de scène où vous ne voulez pas garder l’éditeur ouvert. Il n’a pas d’audio. Dans une fenêtre étroite, il place les commandes de sortie sur une deuxième rangée, et dans une fenêtre étroite et haute il utilise quatre rangées. Ses commandes s’agrandissent pour remplir une fenêtre plus haute.
+Le tempo du preset, sa signature rythmique, Tap et Play/Stop, ainsi que Mono, Dim, Mute, le volume et le niveau de sortie, dans une fenêtre à part. C’est la barre supérieure de l’éditeur et les sections Tempo et Sortie du [panneau de la barre des menus](menu-bar-panel.md), pour une disposition de scène où vous ne voulez pas garder l’éditeur ouvert. Il n’a pas d’audio. En haut figure le nom du preset chargé. Une fenêtre Transport antérieure à cet ajout affiche le nom dès que vous l’agrandissez en hauteur. Dans une fenêtre étroite, il place les commandes de sortie sur une deuxième rangée, et dans une fenêtre étroite et haute il utilise quatre rangées. Ses commandes s’agrandissent pour remplir une fenêtre plus haute.
 
 Le tempo et la signature rythmique sont ceux du preset, et les commandes de sortie sont celles de Curve : ils sont donc identiques où que vous les changiez. Sa fenêtre s’ouvre avec le preset et reste là où vous la placez, comme les fenêtres des autres plug-ins.
 

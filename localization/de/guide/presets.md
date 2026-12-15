@@ -21,6 +21,8 @@ Wenn du Curve mit ungespeicherten Änderungen beendest, behält Curve sie standa
 
 Deine Presets sind im [Menüleisten-Panel](menu-bar-panel.md) alphabetisch aufgeführt, jede Gruppe von Szenen beisammen, und das aktuelle trägt ein Häkchen. Klicke auf eines, um sofort dazu zu wechseln. Curve fragt vorher nicht nach, speichere also alle Änderungen, die du behalten möchtest, bevor du wechselst. Die Presets stehen auch in Curves Menü.
 
+Während Curve die aktive App ist, etwa mit einem Plug-in-Fenster im Vordergrund, steht der Name des geladenen Presets in der macOS-Menüleiste direkt nach Curve. Klicke darauf und wähle Show Presets, um zu öffnen, was das Menüleistensymbol öffnet, das Panel oder sein Menü, wo du wechseln kannst, oder Show Editor. Ein noch nicht gesichertes Preset erscheint als Untitled. Auch das Fenster [Transport](curve-plugins.md#transport) zeigt den Namen, was in einem Bühnenlayout hilfreich ist.
+
 Du kannst Presets auch [über die Tastatur](keyboard-shortcuts.md) oder [über einen MIDI-Controller](midi-control.md) wechseln. Um eine Preset-Datei direkt zu laden, ziehe sie auf das Editorfenster.
 
 ## Ein neues Preset beginnen

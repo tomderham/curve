@@ -14,7 +14,7 @@ Tools verarbeiten kein Audio, sie haben nur ein Fenster: Transport, Score Viewer
 
 ### Transport
 
-Tempo, Taktart, Tap und Play/Stop des Presets sowie Mono, Dim, Mute, die Lautstärke und der Ausgangspegel in einem eigenen Fenster. Es entspricht der oberen Leiste des Editors und den Bereichen Tempo und Output im [Menüleisten-Panel](menu-bar-panel.md), für ein Bühnenlayout, bei dem der Editor nicht geöffnet sein soll. Es verarbeitet kein Audio. In einem schmalen Fenster legt es die Ausgabe-Regler in eine zweite Reihe, in einem schmalen, hohen Fenster verwendet es vier Reihen. Seine Bedienelemente wachsen mit, um ein höheres Fenster zu füllen.
+Tempo, Taktart, Tap und Play/Stop des Presets sowie Mono, Dim, Mute, die Lautstärke und der Ausgangspegel in einem eigenen Fenster. Es entspricht der oberen Leiste des Editors und den Bereichen Tempo und Output im [Menüleisten-Panel](menu-bar-panel.md), für ein Bühnenlayout, bei dem der Editor nicht geöffnet sein soll. Es verarbeitet kein Audio. Oben steht der Name des geladenen Presets. Ein Transport-Fenster, das von vor dieser Änderung stammt, zeigt den Namen, sobald du es höher ziehst. In einem schmalen Fenster legt es die Ausgabe-Regler in eine zweite Reihe, in einem schmalen, hohen Fenster verwendet es vier Reihen. Seine Bedienelemente wachsen mit, um ein höheres Fenster zu füllen.
 
 Tempo und Taktart gehören zum Preset und die Ausgabe-Regler zu Curve, sie sind also gleich, egal wo du sie änderst. Sein Fenster öffnet sich mit dem Preset und bleibt dort, wo du es hinlegst, wie die Fenster anderer Plug-ins.
 
