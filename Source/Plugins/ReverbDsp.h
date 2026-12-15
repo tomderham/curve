@@ -67,6 +67,16 @@
     of the tank: one driver from the input's sum, two pickups. Switching to or from it, the
     other engine takes no more input and rings out its tail.
 
+    Shimmer and Bloom work with every Character. They sit between the pre-delay and the engine that's
+    chosen, so the pre-delay stays outside their loops:
+    - Shimmer (ShimmerShifter): a pitch shifter on the way in (Input: the input crossfaded with its
+      shifted copy by Amount), in the reverb's feedback (Regen: the wet output, filtered, shifted and fed
+      back, so each pass climbs another interval; Amount sets the loop gain), or both. A soft limiter in
+      the loop keeps it bounded at any Decay. Off, it doesn't run.
+    - Bloom (BloomNetwork): long allpasses in series with their own high-passed feedback, so the reverb
+      fills in over a set time and peaks late; Bloom Feedback lengthens the tail. Off, it doesn't run.
+    Freeze stops the engine's input, so neither changes a held sound: it holds without climbing.
+
     Sample-rate independent (everything is in ms and Hz), no latency, no
     allocation after prepare(). Sleeps while the input and the tail are silent.
 
@@ -93,15 +103,42 @@ struct Controls
     double width = 1.0;             // 0 mono .. 1 full
     bool freeze = false;
     int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate
+    int shimmerMode = 0;            // ShimmerMode
+    double shimmerAmount = 0.5;     // 0 .. 1
+    int shimmerInterval = 12;       // semitones, one of shimmerIntervals
+    int shimmerInterval2 = 0;       // 0: off, else one of shimmerIntervals
+    double bloomSeconds = 0.0;      // 0: off, else minBloomSeconds .. maxBloomSeconds, the time to the tail's peak
+    double bloomFeedback = 0.0;     // 0 .. 1
 };
 
 enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3 };
+enum ShimmerMode { shimmerOff = 0, shimmerInput = 1, shimmerRegen = 2, shimmerBoth = 3 };
+
+/** The intervals Shimmer offers, in semitones. */
+constexpr std::array<int, 7> shimmerIntervals { -12, -5, 5, 7, 12, 19, 24 };
+constexpr double minBloomSeconds = 0.2, maxBloomSeconds = 0.8;
 
 constexpr double maxPreDelayMs = 250.0;
 constexpr double lowCrossoverHz = 200.0;
 constexpr double highCrossoverHz = 4000.0;
 constexpr double maxModulationMs = 0.4;      // peak excursion of the modulated allpasses
 constexpr double inputFadeSeconds = 0.02;    // the input's fade in after a reset
+
+/** Shimmer: the loop gain at full Amount and its curve (shimmerLoopGain), the return's filters (a
+    low-pass that makes the top octaves fall away faster, a high-pass that ends octaves going down),
+    and the soft limit's ceiling. Tuned against the reference's measured octave steps. */
+constexpr double shimmerLoopGainScale = 0.74, shimmerLoopGainCurve = 1.0;
+constexpr double shimmerReturnLowPassHz = 3000.0, shimmerReturnHighPassHz = 500.0;
+constexpr float shimmerCeiling = 1.0f;
+constexpr double shimmerInputMakeup = 1.41;
+constexpr double shimmerTunedSeconds = 8.0;     // the loop gain comes down past this Decay (see updateStageTargets)
+
+/** Bloom: the allpasses' gain, the network's total length for a Bloom time (the reverb's peak comes
+    about that long after the input), the feedback's filters, and how long full Bloom Feedback rings (RT60). */
+constexpr float bloomAllpassGain = 0.45f;
+constexpr double bloomLengthPerSecond = 1.05, bloomLengthOffsetSeconds = 0.04;
+constexpr double bloomFeedbackHighPassHz = 300.0, bloomFeedbackLowPassHz = 8000.0;
+constexpr double maxBloomTailSeconds = 45.0;
 
 /** Character: the converters' bandwidths and filters, Lo-Fi's sample rate and word length, the
     tank's word length, and how much less the allpasses diffuse. */
@@ -355,6 +392,191 @@ inline double decayGain (double seconds, double rt60) noexcept
 }
 
 //==============================================================================
+/** Shimmer's pitch shifter: for each interval, two read heads sweep a delay line at the rate the ratio
+    sets, half a window apart, each faded by sin² (the two fades sum to 1, so the level holds). Where a
+    head jumps back its gain is zero. The splices aren't lined up with the waveform: in a reverb's dense
+    tail they're masked, and this is the classic shimmer's sound. Two intervals share the line. */
+class ShimmerShifter
+{
+public:
+    static constexpr double windowMs[2] { 47.3, 41.9 };   // unrelated to each other and to common pitches, so splices don't line up
+
+    void prepare (double sampleRate)
+    {
+        rate = sampleRate;
+        line.allocate ((int) std::ceil (windowMs[0] * 0.001 * rate) + 8);
+        for (size_t v = 0; v < 2; ++v)
+            voices[v].window = (float) (windowMs[v] * 0.001 * rate);
+        clear();
+    }
+
+    void clear() noexcept
+    {
+        line.clear();
+        for (auto& v : voices)
+            v.phase = 0.0;
+    }
+
+    /** Semitones for each voice (the second's 0 for off, which leaves it silent). */
+    void setIntervals (int first, int second) noexcept
+    {
+        setVoice (voices[0], first);
+        setVoice (voices[1], second);
+    }
+
+    /** The shifted input: the first voice's, crossfaded with the second's by `secondShare` (0 .. 0.5). */
+    float process (float x, float secondShare) noexcept
+    {
+        line.write (x);
+        float out = (1.0f - secondShare) * voice (voices[0]);
+        if (secondShare > 0.0f)
+            out += secondShare * voice (voices[1]);
+        else
+            advance (voices[1]);
+        return out;
+    }
+
+private:
+    struct Voice
+    {
+        double phase = 0.0, step = 0.0;
+        float window = 0.0f;
+        bool up = true;
+    };
+
+    void setVoice (Voice& v, int semitones) noexcept
+    {
+        const double ratio = std::pow (2.0, semitones / 12.0);
+        const bool up = ratio >= 1.0;
+        // Turning round: the heads keep their delays, so nothing jumps
+        if (up != v.up)
+            v.phase = 1.0 - v.phase;
+        v.up = up;
+        v.step = std::abs (ratio - 1.0) / (double) v.window;
+    }
+
+    void advance (Voice& v) noexcept
+    {
+        v.phase += v.step;
+        v.phase -= std::floor (v.phase);
+    }
+
+    float voice (Voice& v) noexcept
+    {
+        // Head A at phase, head B half a window on. Rising, the delay shrinks as the phase grows
+        const float p = (float) v.phase;
+        const float pb = p < 0.5f ? p + 0.5f : p - 0.5f;
+        const auto delayAt = [&v] (float q) { return 2.0f + (v.up ? 1.0f - q : q) * v.window; };
+        const float s = std::sin ((float) pi * p);
+        const float gainA = s * s, gainB = 1.0f - gainA;
+        const float y = gainA * line.read (delayAt (p)) + gainB * line.read (delayAt (pb));
+        advance (v);
+        return y;
+    }
+
+    DelayLine line;
+    Voice voices[2];
+    double rate = 48000.0;
+};
+
+/** Bloom's network length for a Bloom time: the reverb's own build and the allpasses' spread add to the
+    network's length, more so at short times. */
+inline double bloomLengthSeconds (double bloomSeconds) noexcept
+{
+    return std::clamp (bloomSeconds, minBloomSeconds, maxBloomSeconds) * bloomLengthPerSecond - bloomLengthOffsetSeconds;
+}
+
+/** Shimmer Input's crossfade: how loud the shifted input is against the unshifted, in dB, for Amount.
+    Measured on the reference: -21, -8, +4 and +23 dB at 25, 50, 75 and 100%. Below 25% the shifted part
+    fades out. Returns the two gains, equal power. */
+inline void shimmerInputGains (double amount, float& unshifted, float& shifted) noexcept
+{
+    const double a = std::clamp (amount, 0.0, 1.0);
+    constexpr double points[] { -21.0, -8.0, 4.0, 23.0 };   // at 0.25, 0.5, 0.75, 1
+    double db;
+    double fade = 1.0;
+    if (a <= 0.25)
+    {
+        db = points[0];
+        fade = a / 0.25;
+    }
+    else
+    {
+        const double x = (a - 0.25) / 0.25;
+        const int i = std::min (2, (int) x);
+        db = points[i] + (x - i) * (points[i + 1] - points[i]);
+    }
+    const double ratio = std::pow (10.0, db / 20.0) * fade;    // shifted over unshifted, as heard
+    const double norm = 1.0 / std::sqrt (1.0 + ratio * ratio);
+    unshifted = (float) norm;
+    // The shifter's splices spread some of its output away from the shifted note, which then sounds
+    // about 6 dB quieter than it went in (measured over several notes): made up here
+    shifted = (float) (ratio * norm * shimmerInputMakeup);
+}
+
+/** Shimmer Regen's loop gain for Amount: what the wet output is fed back at, through the shifter. Set so
+    that a steady note's octaves step down about as they do on the reference at a Decay near 3 s
+    (-20, -14, -10 and -8 dB from the note to its octave at 25, 50, 75 and 100%). */
+inline float shimmerLoopGain (double amount) noexcept
+{
+    return (float) (shimmerLoopGainScale * std::pow (std::clamp (amount, 0.0, 1.0), shimmerLoopGainCurve));
+}
+
+/** A soft limit for the shimmer loop, transparent well below `ceiling`: x / sqrt(1 + (x/ceiling)^2). */
+inline float softLimit (float x, float ceiling) noexcept
+{
+    const float r = x / ceiling;
+    return x / std::sqrt (1.0f + r * r);
+}
+
+/** Bloom: four long allpasses in series, whose lengths scale with the time set, with a feedback path
+    from the last back to the first through a high-pass and a gentle low-pass. Allpasses in series
+    spread an impulse over about the sum of their lengths, so what goes into the reverb arrives
+    gradually and the tail peaks late. The network is linear and its loop gain is under 1. */
+class BloomNetwork
+{
+public:
+    static constexpr std::array<double, 4> shares { 0.157, 0.211, 0.274, 0.358 };   // of the total length
+
+    void prepare (double sampleRate, double maxTotalSeconds, double spread)
+    {
+        rate = sampleRate;
+        stretch = spread;
+        for (size_t i = 0; i < 4; ++i)
+            allpasses[i].allocate ((int) std::ceil (maxTotalSeconds * shares[i] * spread * rate) + 8);
+        highPass = onePole (bloomFeedbackHighPassHz, rate);
+        lowPass = onePole (bloomFeedbackLowPassHz, rate);
+        clear();
+    }
+
+    void clear() noexcept
+    {
+        for (auto& a : allpasses)
+            a.clear();
+        feedback = highState = lowState = 0.0f;
+    }
+
+    /** totalSamples: the four lengths' sum (gliding); gain: the feedback's. */
+    float process (float x, float totalSamples, float gain) noexcept
+    {
+        float y = x + feedback;
+        for (size_t i = 0; i < 4; ++i)
+            y = allpasses[i].process (y, std::max (2.0f, totalSamples * (float) (shares[i] * stretch)), bloomAllpassGain);
+
+        // Feedback: high-passed (the lows die sooner), gently low-passed
+        highState = y + highPass * (highState - y);
+        lowState = (y - highState) + lowPass * (lowState - (y - highState));
+        feedback = gain * lowState;
+        return y;
+    }
+
+private:
+    std::array<Allpass, 4> allpasses;
+    double rate = 48000.0, stretch = 1.0;
+    float highPass = 0.0f, lowPass = 0.0f, highState = 0.0f, lowState = 0.0f, feedback = 0.0f;
+};
+
+//==============================================================================
 class Reverb
 {
 public:
@@ -405,6 +627,15 @@ public:
 
         plateEngine.prepare (sampleRate);
         plateDelay = (float) plateEngine.delaySamples();
+
+        for (size_t s = 0; s < 2; ++s)
+        {
+            shifters[s].prepare (sampleRate);
+            // The right side's network a little longer, so the two sides bloom apart
+            blooms[s].prepare (sampleRate, bloomLengthSeconds (maxBloomSeconds), s == 0 ? 1.0 : 1.037);
+            returnLowPass[s].setCutoff (shimmerReturnLowPassHz, sampleRate, std::sqrt (2.0));
+        }
+        returnHighPass = onePole (shimmerReturnHighPassHz, sampleRate);
 
         maxModulation = (float) (maxModulationMs * 0.001 * sampleRate);
         for (size_t i = 0; i < lanes; ++i)
@@ -464,6 +695,8 @@ public:
         plateRunning = plateSelected();
         tankRunning = ! plateRunning;
         plateQuiet = tankQuiet = 0;
+        clearStages();
+        settleStages();
         inputFade = 0.0f;     // fades in, unless the next block is silent
         quietSamples = 0;
         asleep = true;
@@ -518,21 +751,32 @@ public:
             if (inputFade < 1.0f)
                 inputFade = std::min (1.0f, inputFade + inputStep);
 
-            // Input: pre-delay, low and high cut, then diffusion on each side
-            float diffused[2] {}, plateIn[2] {};
+            // Input: pre-delay, then Shimmer and Bloom into the chosen engine, then (the tank's) low and
+            // high cut and diffusion on each side
+            float diffused[2] {}, plateIn[2] {}, delayed[2] {};
             for (size_t s = 0; s < 2; ++s)
             {
                 const float x = inputFade * (s == 0 ? inL : inR);
-                const float delayed = preDelay[s].read (preDelaySamples + 2.0f);     // 2 samples more, for the cubic
+                delayed[s] = preDelay[s].read (preDelaySamples + 2.0f);     // 2 samples more, for the cubic
                 if (plateRunning)     // earlier by the plate's own delay, so the two start together
                     plateIn[s] = preDelay[s].read (std::max (0.0f, preDelaySamples - plateDelay) + 2.0f);
                 preDelay[s].write (x);
+            }
 
+            if (shimmerRunning || bloomRunning)
+            {
+                float* into = plateSelected() ? plateIn : delayed;
+                for (size_t s = 0; s < 2; ++s)
+                    into[s] = stages (s, into[s]);
+            }
+
+            for (size_t s = 0; s < 2; ++s)
+            {
                 if (! tankRunning)
                     continue;
 
                 float low, high, unused;
-                lowCut[s].process (delayed, unused, high);
+                lowCut[s].process (delayed[s], unused, high);
                 highCut[s].process (high, low, unused);
 
                 float y = low;
@@ -610,6 +854,10 @@ public:
                 wetR += plateR;
             }
 
+            // Shimmer Regen: the wet output, filtered and limited, goes back in through the shifter
+            if (shimmerRunning)
+                feedShimmer (wetL, wetR);
+
             // Width and mix
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * width * (wetL - wetR);
             const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
@@ -645,7 +893,8 @@ public:
 
         // Fall asleep once the tail has died away and the input has been silent for a while
         // (the engines' own levels, whatever the Mix)
-        const float wetPeak = std::max (tankPeak, platePeak);
+        const float wetPeak = std::max ({ tankPeak, platePeak, stagePeak });
+        stagePeak = 0.0f;
         const bool quiet = wetPeak < silence && inputPeak < silence && ! controls.freeze;
         quietSamples = quiet ? quietSamples + numSamples : 0;
         if (quietSamples > stopAfter)
@@ -726,6 +975,7 @@ private:
         plateLowCut.setCutoff (controls.lowCutHz, sampleRate);
         plateHighCut.setCutoff (highCutHz, sampleRate);
 
+        updateStageTargets();
 
         setLengths (x);
     }
@@ -793,6 +1043,7 @@ private:
         glide (wetGain, wetTarget);
         glide (width, widthTarget);
         updateCharacter();
+        updateStages();
     }
 
     /** Character's crossfade: the converters and the fixed-point tank fade in and out over 20 ms.
@@ -899,8 +1150,168 @@ private:
         // Asleep, both engines are clear: only the chosen one starts again
         plateRunning = plateSelected();
         tankRunning = ! plateRunning;
+        settleStages();
         inputFade = 1.0f;     // silence in: nothing to fade in
         asleep = true;
+    }
+
+    //==============================================================================
+    // Shimmer and Bloom
+
+    /** What goes into the chosen engine from side s's pre-delayed input. */
+    float stages (size_t s, float x) noexcept
+    {
+        float y = x;
+        if (shimmerRunning)
+        {
+            // Into the shifter: the input's share (Input) and the loop's return (Regen)
+            const float shifted = shifters[s].process (shimmerIn * x + shimmerReturn[s], secondShare);
+            y = shimmerUnshifted * x + shimmerOut * shifted;
+            stagePeak = std::max (stagePeak, std::abs (shifted));
+        }
+        if (bloomRunning)
+        {
+            const float b = blooms[s].process (y, bloomLength, bloomGain);
+            y += bloomMix * (b - y);
+            stagePeak = std::max (stagePeak, std::abs (b));
+        }
+        return y;
+    }
+
+    /** Regen's return for the next sample: the wet output high- and low-passed, limited, at the loop gain. */
+    void feedShimmer (float wetL, float wetR) noexcept
+    {
+        const float wet[2] { wetL, wetR };
+        for (size_t s = 0; s < 2; ++s)
+        {
+            const float x = wet[s];
+            returnHighState[s] = x + returnHighPass * (returnHighState[s] - x);
+            float low, unused;
+            returnLowPass[s].process (x - returnHighState[s], low, unused);
+            shimmerReturn[s] = shimmerLoop * softLimit (low, shimmerCeiling);
+        }
+    }
+
+    void updateStageTargets() noexcept
+    {
+        const int mode = std::clamp (controls.shimmerMode, (int) shimmerOff, (int) shimmerBoth);
+        const bool input = mode == shimmerInput || mode == shimmerBoth;
+        const bool regen = mode == shimmerRegen || mode == shimmerBoth;
+        float unshifted = 1.0f, shifted = 0.0f;
+        if (input)
+            shimmerInputGains (controls.shimmerAmount, unshifted, shifted);
+        shimmerUnshiftedTarget = unshifted;
+        shimmerInTarget = shifted;
+        shimmerOutTarget = mode != shimmerOff ? 1.0f : 0.0f;
+        shimmerLoopTarget = regen ? shimmerLoopGain (controls.shimmerAmount) : 0.0f;
+
+        const auto known = [] (int semitones)
+        {
+            return std::find (shimmerIntervals.begin(), shimmerIntervals.end(), semitones) != shimmerIntervals.end();
+        };
+        const int first = known (controls.shimmerInterval) ? controls.shimmerInterval : 12;
+        const int second = known (controls.shimmerInterval2) ? controls.shimmerInterval2 : 0;
+        for (auto& shifter : shifters)
+            shifter.setIntervals (first, second);
+        secondShareTarget = second != 0 ? 0.5f : 0.0f;
+
+        const bool bloom = controls.bloomSeconds > 0.0;
+        bloomMixTarget = bloom ? 1.0f : 0.0f;
+        if (bloom)     // off, it keeps the length it had, to fade out at
+            bloomLengthTarget = (float) (bloomLengthSeconds (controls.bloomSeconds) * sampleRate);
+        // Full Bloom Feedback rings for about the same time whatever the Bloom time: the gain per pass
+        // comes from the network's length. Squared, so the first half of the control adds little
+        const double feedback = std::clamp (controls.bloomFeedback, 0.0, 1.0);
+        bloomGainTarget = (float) (feedback * feedback * decayGain (bloomLengthTarget / sampleRate, maxBloomTailSeconds));
+
+        // A longer tail holds more of what's fed back, so past the Decays it was tuned at the loop
+        // gain comes down with it (the tail's energy grows with its length), and with Bloom Feedback
+        // (which sustains what goes into the reverb by about 1 / (1 - g^2)): the loop always dies away
+        const double longest = std::clamp (controls.decaySeconds, 0.05, 100.0)
+                             * std::max ({ 1.0, controls.lowDecay, controls.highDecay });
+        const double bloomSustain = bloom ? 1.0 - (double) bloomGainTarget * bloomGainTarget : 1.0;
+        shimmerLoopTarget *= (float) std::sqrt (std::min (1.0, shimmerTunedSeconds / longest) * bloomSustain);
+    }
+
+    /** Per sample: the stages' gains glide; each starts afresh when turned on and stops once faded out. */
+    void updateStages() noexcept
+    {
+        if (! shimmerRunning && shimmerOutTarget > 0.0f)
+        {
+            for (auto& shifter : shifters)
+                shifter.clear();
+            clearShimmerReturn();
+            shimmerRunning = true;
+        }
+        if (shimmerRunning)
+        {
+            glide (shimmerUnshifted, shimmerUnshiftedTarget);
+            glide (shimmerIn, shimmerInTarget);
+            glide (shimmerOut, shimmerOutTarget);
+            glide (shimmerLoop, shimmerLoopTarget);
+            glide (secondShare, secondShareTarget);
+            if (shimmerOut <= 0.0f && shimmerOutTarget <= 0.0f && same (shimmerUnshifted, 1.0f))
+            {
+                shimmerRunning = false;
+                shimmerIn = shimmerLoop = 0.0f;
+            }
+        }
+
+        if (! bloomRunning && bloomMixTarget > 0.0f)
+        {
+            for (auto& b : blooms)
+                b.clear();
+            bloomLength = bloomLengthTarget;
+            bloomRunning = true;
+        }
+        if (bloomRunning)
+        {
+            glide (bloomMix, bloomMixTarget);
+            glide (bloomGain, bloomGainTarget);
+            if (! same (bloomLength, bloomLengthTarget))
+            {
+                bloomLength += smoothing * (bloomLengthTarget - bloomLength);
+                if (std::abs (bloomLength - bloomLengthTarget) < 1.0e-3f)
+                    bloomLength = bloomLengthTarget;
+            }
+            if (bloomMix <= 0.0f && bloomMixTarget <= 0.0f)
+                bloomRunning = false;
+        }
+    }
+
+    /** At the targets, nothing gliding: after a reset, or asleep. */
+    void settleStages() noexcept
+    {
+        shimmerUnshifted = shimmerUnshiftedTarget;
+        shimmerIn = shimmerInTarget;
+        shimmerOut = shimmerOutTarget;
+        shimmerLoop = shimmerLoopTarget;
+        secondShare = secondShareTarget;
+        shimmerRunning = shimmerOutTarget > 0.0f;
+        bloomMix = bloomMixTarget;
+        bloomGain = bloomGainTarget;
+        bloomLength = bloomLengthTarget;
+        bloomRunning = bloomMixTarget > 0.0f;
+    }
+
+    void clearShimmerReturn() noexcept
+    {
+        for (size_t s = 0; s < 2; ++s)
+        {
+            shimmerReturn[s] = returnHighState[s] = 0.0f;
+            returnLowPass[s].clear();
+        }
+    }
+
+    void clearStages() noexcept
+    {
+        for (size_t s = 0; s < 2; ++s)
+        {
+            shifters[s].clear();
+            blooms[s].clear();
+        }
+        clearShimmerReturn();
+        stagePeak = 0.0f;
     }
 
     static float peak (const float* left, const float* right, bool monoInput, int numSamples) noexcept
@@ -969,5 +1380,20 @@ private:
     float plateDelay = 0.0f, plateInjection = 0.0f, plateInjectionTarget = 0.0f;
     int tankCharacter = modern, plateQuiet = 0, tankQuiet = 0;
     bool tankFrozen = false, plateRunning = false, tankRunning = true;
+
+    std::array<ShimmerShifter, 2> shifters;
+    std::array<Svf, 2> returnLowPass;
+    std::array<float, 2> shimmerReturn {}, returnHighState {};
+    float returnHighPass = 0.0f;
+    float shimmerUnshifted = 1.0f, shimmerUnshiftedTarget = 1.0f, shimmerIn = 0.0f, shimmerInTarget = 0.0f;
+    float shimmerOut = 0.0f, shimmerOutTarget = 0.0f, shimmerLoop = 0.0f, shimmerLoopTarget = 0.0f;
+    float secondShare = 0.0f, secondShareTarget = 0.0f;
+    bool shimmerRunning = false;
+
+    std::array<BloomNetwork, 2> blooms;
+    float bloomMix = 0.0f, bloomMixTarget = 0.0f, bloomGain = 0.0f, bloomGainTarget = 0.0f;
+    float bloomLength = 0.0f, bloomLengthTarget = 0.0f;
+    bool bloomRunning = false;
+    float stagePeak = 0.0f;
 };
 } // namespace ReverbDsp

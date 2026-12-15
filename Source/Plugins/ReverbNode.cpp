@@ -20,7 +20,7 @@ class ReverbEditor final : public Curve::ScalingEditor
 {
 public:
     explicit ReverbEditor (ReverbNode& owner)
-        : ScalingEditor (owner, 440, 340, Bypass::withSwitch),
+        : ScalingEditor (owner, 524, 470, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Reverb", juce::dontSendNotification);
@@ -64,6 +64,54 @@ public:
             content.addAndMakeVisible (b);
         }
 
+        // Shimmer and Bloom
+        setUpHeading (shimmerLabel, "Shimmer");
+        setUpHeading (bloomHeading, "Bloom");
+        const std::array<const char*, 4> shimmerTips {
+            "No shimmer",
+            "Shifts what goes into the reverb: the reverb holds your note and the shifted note together. Amount sets how much is shifted",
+            "Regeneration: shifts the reverb's own sound and feeds it back in, so the tail climbs another interval on each pass and shimmers. Amount sets how much is fed back, so how high and how long it climbs",
+            "Input and Regen together: the input is shifted, and the reverb's sound is shifted and fed back"
+        };
+        for (size_t i = 0; i < shimmerButtons.size(); ++i)
+        {
+            auto& b = shimmerButtons[i];
+            b.setButtonText (ReverbNode::shimmerNames[i]);
+            int edges = 0;
+            if (i > 0)                         edges |= juce::Button::ConnectedOnLeft;
+            if (i + 1 < shimmerButtons.size()) edges |= juce::Button::ConnectedOnRight;
+            b.setConnectedEdges (edges);
+            b.setColour (juce::TextButton::buttonOnColourId, colour);
+            b.setTooltip (shimmerTips[i]);
+            content.addAndMakeVisible (b);
+        }
+
+        setUpHeading (intervalLabel, "Interval");
+        setUpHeading (interval2Label, "Interval 2");
+        intervalLabel.setJustificationType (juce::Justification::centredLeft);
+        interval2Label.setJustificationType (juce::Justification::centredLeft);
+        interval2Box.addItem ("Off", 1);
+        for (size_t i = 0; i < ReverbNode::intervalNames.size(); ++i)
+        {
+            intervalBox.addItem (ReverbNode::intervalNames[i], (int) i + 1);
+            interval2Box.addItem (ReverbNode::intervalNames[i], (int) i + 2);
+        }
+        intervalBox.setTooltip ("How far Shimmer shifts the pitch");
+        interval2Box.setTooltip ("A second interval, shifted alongside the first, each at half the level");
+        content.addAndMakeVisible (intervalBox);
+        content.addAndMakeVisible (interval2Box);
+        intervalBinding = std::make_unique<InternalComboBoxBinding> (node.getIntervalParameter(), intervalBox);
+        interval2Binding = std::make_unique<InternalComboBoxBinding> (node.getInterval2Parameter(), interval2Box);
+
+        setUpKnob (shimmerAmountSlider, shimmerAmountLabel, "Amount", 50.0, "How strong Shimmer is. Input: how much of what goes into the reverb is shifted. Regen: how much of the shifted reverb is fed back in, so how high and how long the tail climbs");
+        setUpKnob (bloomSlider, bloomLabel, "Time", ReverbNode::bloomOff,
+                   "Makes the reverb swell in rather than arrive at once: the time it takes to reach its peak. Turn it right down for Off");
+        setUpKnob (bloomFeedbackSlider, bloomFeedbackLabel, "Feedback", 0.0, "Feeds Bloom back on itself, for a longer tail with thinner lows. At full it rings for about 45 s");
+
+        shimmerBinding.onParameterChanged = [this] { showStages(); };
+        bloomBinding.onParameterChanged = [this] { showStages(); };
+        showStages();
+
         freezeButton.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
         freezeButton.setColour (juce::TextButton::buttonOnColourId, colour);
         content.addAndMakeVisible (freezeButton);
@@ -81,7 +129,7 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 84;   // five slots across the base width
+    static constexpr int slotWidth = 84;   // six slots across the base width
 
     void layoutContent() override
     {
@@ -95,24 +143,61 @@ private:
             slider.setBounds (x + 4, y + 16, slotWidth - 8, 80);
         };
 
-        place (mixSlider, mixLabel, 0, 36);
-        place (preDelaySlider, preDelayLabel, 1, 36);
-        place (sizeSlider, sizeLabel, 2, 36);
-        place (decaySlider, decayLabel, 3, 36);
-        place (modulationSlider, modulationLabel, 4, 36);
+        // The top two rows spread five knobs across the six slots' width
+        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int y)
+        {
+            const int pitch = (content.getWidth() - 20) / 5;
+            const int x = 10 + column * pitch + (pitch - slotWidth) / 2;
+            label.setBounds (x, y, slotWidth, 16);
+            slider.setBounds (x + 4, y + 16, slotWidth - 8, 80);
+        };
 
-        place (lowCutSlider, lowCutLabel, 0, 140);
-        place (highCutSlider, highCutLabel, 1, 140);
-        place (lowDecaySlider, lowDecayLabel, 2, 140);
-        place (highDecaySlider, highDecayLabel, 3, 140);
-        place (widthSlider, widthLabel, 4, 140);
+        spread (mixSlider, mixLabel, 0, 36);
+        spread (preDelaySlider, preDelayLabel, 1, 36);
+        spread (sizeSlider, sizeLabel, 2, 36);
+        spread (decaySlider, decayLabel, 3, 36);
+        spread (modulationSlider, modulationLabel, 4, 36);
 
-        freezeButton.setBounds (10 + 3 * slotWidth + 4, 286, slotWidth - 8, 24);
+        spread (lowCutSlider, lowCutLabel, 0, 140);
+        spread (highCutSlider, highCutLabel, 1, 140);
+        spread (lowDecaySlider, lowDecayLabel, 2, 140);
+        spread (highDecaySlider, highDecayLabel, 3, 140);
+        spread (widthSlider, widthLabel, 4, 140);
 
-        characterLabel.setBounds (14, 266, 3 * slotWidth - 8, 16);
+        // Shimmer across four slots: its mode and intervals, then Amount. Bloom in the last two
+        shimmerLabel.setBounds (14, 244, 4 * slotWidth - 8, 16);
+        bloomHeading.setBounds (14 + 4 * slotWidth, 244, 2 * slotWidth - 8, 16);
+        const int shimmerSegment = (3 * slotWidth - 8) / (int) shimmerButtons.size();
+        for (size_t i = 0; i < shimmerButtons.size(); ++i)
+            shimmerButtons[i].setBounds (14 + (int) i * shimmerSegment, 266, shimmerSegment, 24);
+        const int intervalLabelWidth = 60;
+        const int intervalBoxWidth = 3 * slotWidth - 8 - intervalLabelWidth;
+        intervalLabel.setBounds (14, 300, intervalLabelWidth, 22);
+        intervalBox.setBounds (14 + intervalLabelWidth, 300, intervalBoxWidth, 22);
+        interval2Label.setBounds (14, 328, intervalLabelWidth, 22);
+        interval2Box.setBounds (14 + intervalLabelWidth, 328, intervalBoxWidth, 22);
+        place (shimmerAmountSlider, shimmerAmountLabel, 3, 264);
+        place (bloomSlider, bloomLabel, 4, 264);
+        place (bloomFeedbackSlider, bloomFeedbackLabel, 5, 264);
+
+        characterLabel.setBounds (14, 376, 3 * slotWidth - 8, 16);
         const int segment = (3 * slotWidth - 8) / (int) characterButtons.size();
         for (size_t i = 0; i < characterButtons.size(); ++i)
-            characterButtons[i].setBounds (14 + (int) i * segment, 286, segment, 24);
+            characterButtons[i].setBounds (14 + (int) i * segment, 396, segment, 24);
+        freezeButton.setBounds (10 + 3 * slotWidth + 4, 396, slotWidth - 8, 24);
+    }
+
+    /** Shimmer's Amount and intervals do nothing while it's Off, as Bloom's Feedback while Bloom is. */
+    void showStages()
+    {
+        const bool shimmer = node.getShimmerParameter().getIndex() != ReverbDsp::shimmerOff;
+        const bool bloom = node.getBloomParameter().get() >= (float) ReverbDsp::minBloomSeconds - 0.001f;
+        for (juce::Component* c : { (juce::Component*) &shimmerAmountSlider, (juce::Component*) &shimmerAmountLabel,
+                                    (juce::Component*) &intervalBox, (juce::Component*) &interval2Box,
+                                    (juce::Component*) &intervalLabel, (juce::Component*) &interval2Label })
+            c->setEnabled (shimmer);
+        bloomFeedbackSlider.setEnabled (bloom);
+        bloomFeedbackLabel.setEnabled (bloom);
     }
 
     /** A plate is one size and doesn't move: Size and Modulation do nothing with it. */
@@ -130,7 +215,16 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth, 240, slotWidth, 96 };
+        return { 10 + 5 * slotWidth, 366, slotWidth, 96 };
+    }
+
+    void setUpHeading (juce::Label& label, const juce::String& text)
+    {
+        label.setText (text, juce::dontSendNotification);
+        label.setFont (juce::FontOptions (11.0f));
+        label.setJustificationType (juce::Justification::centred);
+        label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (label);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -156,6 +250,11 @@ private:
     juce::TextButton freezeButton { "Freeze" };
     juce::Label characterLabel;
     std::array<juce::TextButton, 4> characterButtons;
+    juce::Label shimmerLabel, bloomHeading, intervalLabel, interval2Label;
+    std::array<juce::TextButton, 4> shimmerButtons;
+    juce::ComboBox intervalBox, interval2Box;
+    juce::Slider shimmerAmountSlider, bloomSlider, bloomFeedbackSlider;
+    juce::Label shimmerAmountLabel, bloomLabel, bloomFeedbackLabel;
     juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
     juce::Label mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
@@ -175,6 +274,12 @@ private:
     InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
                                                     { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
+    InternalChoiceButtonsBinding shimmerBinding { node.getShimmerParameter(),
+                                                  { &shimmerButtons[0], &shimmerButtons[1], &shimmerButtons[2], &shimmerButtons[3] }, 2 };
+    InternalSliderBinding shimmerAmountBinding { node.getShimmerAmountParameter(), shimmerAmountSlider };
+    InternalSliderBinding bloomBinding         { node.getBloomParameter(), bloomSlider };
+    InternalSliderBinding bloomFeedbackBinding { node.getBloomFeedbackParameter(), bloomFeedbackSlider };
+    std::unique_ptr<InternalComboBoxBinding> intervalBinding, interval2Binding;
 };
 
 //==============================================================================
@@ -236,6 +341,43 @@ ReverbNode::ReverbNode()
     for (const auto* name : characterNames)
         characters.add (name);
     characterParam = add (InternalParameter::makeChoice ("character", "Character", characters, ReverbDsp::modern));
+
+    // Shimmer and Bloom, after the others so their indices stay as they were
+    juce::StringArray modes, intervals, intervals2 { "Off" };
+    for (const auto* name : shimmerNames)
+        modes.add (name);
+    for (const auto* name : intervalNames)
+    {
+        intervals.add (name);
+        intervals2.add (name);
+    }
+    shimmerParam = add (InternalParameter::makeChoice ("shimmer", "Shimmer", modes, ReverbDsp::shimmerOff));
+    shimmerAmountParam = addPercent ("shimmerAmount", "Shimmer Amount", 0.0f, 100.0f, 50.0f);
+    intervalParam = add (InternalParameter::makeChoice ("shimmerInterval", "Interval", intervals, intervalIndex (12, 4)));
+    interval2Param = add (InternalParameter::makeChoice ("shimmerInterval2", "Interval 2", intervals2, 0));
+
+    {
+        InternalParameter::Options options;
+        options.label = "s";
+        options.valueToText = [] (float v) { return v < (float) ReverbDsp::minBloomSeconds - 0.001f ? juce::String ("Off") : juce::String (v, 2) + " s"; };
+        options.textToValue = [] (const juce::String& t) { return t.trim().equalsIgnoreCase ("off") ? bloomOff : t.getFloatValue(); };
+        bloomParam = add (std::make_unique<InternalParameter> ("bloom", "Bloom", juce::NormalisableRange<float> (bloomOff, (float) ReverbDsp::maxBloomSeconds, 0.01f), bloomOff, options));
+    }
+    bloomFeedbackParam = addPercent ("bloomFeedback", "Bloom Feedback", 0.0f, 100.0f, 0.0f);
+}
+
+int ReverbNode::intervalIndex (int semitones, int fallback)
+{
+    for (size_t i = 0; i < ReverbDsp::shimmerIntervals.size(); ++i)
+        if (ReverbDsp::shimmerIntervals[i] == semitones)
+            return (int) i;
+    return fallback;
+}
+
+double ReverbNode::bloomSeconds() const
+{
+    const float v = bloomParam->get();
+    return v < (float) ReverbDsp::minBloomSeconds - 0.001f ? 0.0 : juce::jlimit (ReverbDsp::minBloomSeconds, ReverbDsp::maxBloomSeconds, (double) v);
 }
 
 ReverbNode::~ReverbNode() = default;
@@ -279,6 +421,12 @@ void ReverbNode::updateControls()
     c.width = widthParam->get() / 100.0;
     c.freeze = freezeParam->isOn();
     c.character = juce::jlimit (0, (int) characterNames.size() - 1, characterParam->getIndex());
+    c.shimmerMode = juce::jlimit (0, (int) shimmerNames.size() - 1, shimmerParam->getIndex());
+    c.shimmerAmount = shimmerAmountParam->get() / 100.0;
+    c.shimmerInterval = intervalSemitones (intervalParam->getIndex());
+    c.shimmerInterval2 = interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1);
+    c.bloomSeconds = bloomSeconds();
+    c.bloomFeedback = bloomFeedbackParam->get() / 100.0;
     reverb.setControls (c);
 }
 
@@ -287,8 +435,22 @@ double ReverbNode::getTailLengthSeconds() const
     if (freezeParam->isOn())
         return std::numeric_limits<double>::infinity();
 
-    // Long enough to fall 100 dB, in the band that rings longest
-    const double longest = decayParam->get() * juce::jmax (1.0f, lowDecayParam->get() / 100.0f);
+    // Long enough to fall 100 dB, in the band that rings longest, or Bloom's feedback if that's longer
+    double longest = decayParam->get() * juce::jmax (1.0f, lowDecayParam->get() / 100.0f);
+    const double bloom = bloomSeconds();
+    if (bloom > 0.0)
+    {
+        const double feedback = bloomFeedbackParam->get() / 100.0;
+        const double length = ReverbDsp::bloomLengthSeconds (bloom);
+        const double gain = feedback * feedback * ReverbDsp::decayGain (length, ReverbDsp::maxBloomTailSeconds);
+        if (gain > 1.0e-6)
+            longest = juce::jmax (longest, 3.0 * length / -std::log10 (gain));
+        longest += bloom;
+    }
+    // Regen's climb rings on a little past the reverb's own tail
+    const int shimmer = shimmerParam->getIndex();
+    if (shimmer == ReverbDsp::shimmerRegen || shimmer == ReverbDsp::shimmerBoth)
+        longest *= 1.5;
     return preDelayParam->get() / 1000.0 + longest * 100.0 / 60.0;
 }
 
@@ -419,6 +581,12 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
 
     xml.setAttribute ("freeze", freezeParam->isOn());
     xml.setAttribute ("character", characterNames[(size_t) juce::jlimit (0, (int) characterNames.size() - 1, characterParam->getIndex())]);
+    xml.setAttribute ("shimmer", shimmerNames[(size_t) juce::jlimit (0, (int) shimmerNames.size() - 1, shimmerParam->getIndex())]);
+    xml.setAttribute ("shimmerAmount", (double) shimmerAmountParam->get());
+    xml.setAttribute ("shimmerInterval", intervalSemitones (intervalParam->getIndex()));
+    xml.setAttribute ("shimmerInterval2", interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1));
+    xml.setAttribute ("bloom", bloomSeconds());
+    xml.setAttribute ("bloomFeedback", (double) bloomFeedbackParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
@@ -442,6 +610,21 @@ void ReverbNode::setStateInformation (const void* data, int sizeInBytes)
                 if (characterName == characterNames[i])
                     character = (int) i;
             characterParam->set ((float) character);
+
+            // Shimmer and Bloom: off in a preset saved before they were added
+            const auto shimmerName = xml->getStringAttribute ("shimmer", shimmerNames[ReverbDsp::shimmerOff]);
+            int shimmer = ReverbDsp::shimmerOff;
+            for (size_t i = 0; i < shimmerNames.size(); ++i)
+                if (shimmerName == shimmerNames[i])
+                    shimmer = (int) i;
+            shimmerParam->set ((float) shimmer);
+            shimmerAmountParam->set ((float) xml->getDoubleAttribute ("shimmerAmount", 50.0));
+            intervalParam->set ((float) intervalIndex (xml->getIntAttribute ("shimmerInterval", 12), intervalIndex (12, 4)));
+            const int second = xml->getIntAttribute ("shimmerInterval2", 0);
+            interval2Param->set (second == 0 ? 0.0f : (float) (intervalIndex (second, -1) + 1));
+            const double bloom = xml->getDoubleAttribute ("bloom", 0.0);
+            bloomParam->set (bloom <= 0.0 ? bloomOff : (float) juce::jlimit (ReverbDsp::minBloomSeconds, ReverbDsp::maxBloomSeconds, bloom));
+            bloomFeedbackParam->set ((float) xml->getDoubleAttribute ("bloomFeedback", 0.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }

@@ -238,6 +238,80 @@ bool finiteAndBelow (const Stereo& s, float limit)
 }
 }
 
+/** A sine on both sides, faded in and out over 10 ms. */
+Stereo sine (double sampleRate, double hz, double seconds, double tail, float amplitude = 0.25f)
+{
+    auto s = silence (sampleRate, seconds + tail);
+    const auto n = (size_t) (seconds * sampleRate), ramp = (size_t) (0.01 * sampleRate);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float fade = (float) std::min ({ 1.0, (double) i / (double) ramp, (double) (n - i) / (double) ramp });
+        s.left[i] = s.right[i] = fade * amplitude * (float) std::sin (2.0 * pi * hz * (double) i / sampleRate);
+    }
+    return s;
+}
+
+/** The level (dB) within about a semitone either side of hz, from `from` to `to` seconds, of both sides'
+    mean: a Hann-windowed DFT's bins summed (Goertzel), so a loud note nearby doesn't leak in as it would
+    through a band-pass. */
+double levelAt (const Stereo& x, double hz, double sampleRate, double from, double to)
+{
+    const auto a = (size_t) (from * sampleRate), b = std::min (x.left.size(), (size_t) (to * sampleRate));
+    const size_t n = b - a;
+    std::vector<double> w (n);
+    for (size_t i = 0; i < n; ++i)
+        w[i] = 0.5 * (x.left[a + i] + x.right[a + i]) * (0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) n));
+    const double binHz = sampleRate / (double) n;
+    double sum = 0.0;
+    for (auto k = (long) std::ceil (hz * 0.944 / binHz); (double) k * binHz <= hz * 1.059; ++k)
+    {
+        const double coeff = 2.0 * std::cos (2.0 * pi * (double) k / (double) n);
+        double s1 = 0.0, s2 = 0.0;
+        for (double v : w)
+        {
+            const double s0 = v + coeff * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        sum += s1 * s1 + s2 * s2 - coeff * s1 * s2;
+    }
+    return db (sum);
+}
+
+/** When the energy (10 ms windows, both sides) peaks, and when it first comes within 3 dB of that. */
+std::pair<double, double> energyPeak (const Stereo& x, double sampleRate)
+{
+    const auto w = (size_t) (0.01 * sampleRate);
+    std::vector<double> e;
+    for (size_t a = 0; a + w <= x.left.size(); a += w)
+    {
+        double sum = 0.0;
+        for (size_t n = a; n < a + w; ++n)
+            sum += (double) x.left[n] * x.left[n] + (double) x.right[n] * x.right[n];
+        e.push_back (sum);
+    }
+    const auto peak = (size_t) (std::max_element (e.begin(), e.end()) - e.begin());
+    size_t within = 0;
+    while (e[within] < e[peak] * 0.5)
+        ++within;
+    return { (double) peak * 0.01, (double) within * 0.01 };
+}
+
+/** Wet only, a full band, highs decaying a little faster: the settings the Shimmer and Bloom targets
+    were measured at. */
+Controls shimmerBase (double decaySeconds)
+{
+    Controls c;
+    c.mix = 1.0;
+    c.preDelayMs = 0.0;
+    c.decaySeconds = decaySeconds;
+    c.lowDecay = 1.0;
+    c.highDecay = 0.66;
+    c.lowCutHz = 20.0;
+    c.highCutHz = 20000.0;
+    return c;
+}
+
 int main()
 {
     std::printf ("Decay\n");
@@ -889,6 +963,214 @@ int main()
         }
     }
 
+    std::printf ("\nShimmer and Bloom\n");
+    {
+        // Their other controls do nothing while both are off
+        const double rate = 48000.0;
+        Controls off;
+        off.decaySeconds = 3.0;
+        auto set = off;
+        set.shimmerAmount = 0.9;
+        set.shimmerInterval = 7;
+        set.shimmerInterval2 = 19;
+        set.bloomFeedback = 0.8;
+        const auto a = run (off, noise (rate, 1.0), rate), b = run (set, noise (rate, 1.0), rate);
+        checkTrue ("Off: Amount, intervals and Bloom Feedback change nothing", a.left == b.left && a.right == b.right);
+    }
+    {
+        // Input: the octave against the note. Averaged over eight notes: a reverb's response to one sine
+        // varies by several dB with the note, and a delay-line shifter's gain ripples with frequency.
+        // Targets: the reference unit's figures, measured the same way
+        const double rate = 48000.0;
+        const double notes[] { 392.0, 404.0, 415.3, 440.0, 466.2, 479.0, 493.9, 523.3 };
+        const double targets[] { -18.5, -5.7, 5.4, 25.0 };
+        for (int i = 0; i < 4; ++i)
+        {
+            auto c = shimmerBase (2.9);
+            c.shimmerMode = shimmerInput;
+            c.shimmerAmount = 0.25 * (i + 1);
+            double sum = 0.0;
+            for (double hz : notes)
+            {
+                const auto out = run (c, sine (rate, hz, 2.0, 0.5), rate);
+                sum += levelAt (out, 2.0 * hz, rate, 1.0, 1.5) - levelAt (out, hz, rate, 1.0, 1.5);
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Input, Amount %d%%: octave against the note (dB)", 25 * (i + 1));
+            checkRange (name, sum / 8.0, targets[i] - 3.0, targets[i] + 3.0);
+        }
+
+        // Regen: each pass climbs an octave. The steps from the note to its octave, and from two octaves
+        // up to three
+        const double first[] { -18.2, -13.2, -10.4, -8.7 }, third[] { -17.5, -12.6, -10.0, -8.5 };
+        for (int i = 0; i < 4; ++i)
+        {
+            auto c = shimmerBase (2.9);
+            c.shimmerMode = shimmerRegen;
+            c.shimmerAmount = 0.25 * (i + 1);
+            double up1 = 0.0, up3 = 0.0;
+            for (double hz : notes)
+            {
+                const auto out = run (c, sine (rate, hz, 2.0, 0.5), rate);
+                up1 += (levelAt (out, 2.0 * hz, rate, 1.0, 1.5) - levelAt (out, hz, rate, 1.0, 1.5)) / 8.0;
+                up3 += (levelAt (out, 8.0 * hz, rate, 1.0, 1.5) - levelAt (out, 4.0 * hz, rate, 1.0, 1.5)) / 8.0;
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Regen, Amount %d%%: note to octave (dB)", 25 * (i + 1));
+            checkRange (name, up1, first[i] - 3.0, first[i] + 3.0);
+            std::snprintf (name, sizeof name, "Regen, Amount %d%%: two octaves up to three (dB)", 25 * (i + 1));
+            checkRange (name, up3, third[i] - 4.5, third[i] + 4.5);
+        }
+    }
+    {
+        // A second interval adds its own ladder: +7 puts the fifth (1.5x) and the fifth's octave in
+        const double rate = 48000.0, hz = 440.0;
+        auto c = shimmerBase (2.9);
+        c.shimmerMode = shimmerRegen;
+        c.shimmerAmount = 0.75;
+        const auto one = run (c, sine (rate, hz, 2.0, 0.5), rate);
+        c.shimmerInterval2 = 7;
+        const auto two = run (c, sine (rate, hz, 2.0, 0.5), rate);
+        const double note = levelAt (two, hz, rate, 1.0, 1.5);
+        checkRange ("Interval 2 +7: the fifth against the note (dB)", levelAt (two, 1.5 * hz, rate, 1.0, 1.5) - note, -25.0, -5.0);
+        checkRange ("Interval 2 off: the fifth against the note (dB)", levelAt (one, 1.5 * hz, rate, 1.0, 1.5) - levelAt (one, hz, rate, 1.0, 1.5), -200.0, -40.0);
+        // Down an octave: the note's lower octave appears, and stops at the loop's high-pass
+        c.shimmerInterval = -12;
+        c.shimmerInterval2 = 0;
+        const auto down = run (c, sine (rate, hz, 2.0, 0.5), rate);
+        checkRange ("Interval -12: the octave below against the note (dB)", levelAt (down, 0.5 * hz, rate, 1.0, 1.5) - levelAt (down, hz, rate, 1.0, 1.5), -25.0, -3.0);
+    }
+    {
+        // The loop can't run away: the longest Decay, full Amount, both intervals, full Bloom Feedback,
+        // a loud low E for 10 s, at every Character. Against the same without Shimmer
+        const double rate = 48000.0;
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate })
+        {
+            Controls c;
+            c.mix = 1.0;
+            c.decaySeconds = 30.0;
+            c.lowDecay = 1.5;
+            c.highDecay = 1.0;
+            c.character = character;
+            c.bloomSeconds = 0.8;
+            c.bloomFeedback = 1.0;
+            const auto plainOut = run (c, sine (rate, 82.41, 10.0, 20.0, 0.5f), rate);
+            c.shimmerMode = shimmerRegen;
+            c.shimmerAmount = 1.0;
+            c.shimmerInterval2 = 19;
+            const auto loop = run (c, sine (rate, 82.41, 10.0, 20.0, 0.5f), rate);
+            // Both: Input's octave takes the note's place, and a plate rings louder an octave up, so
+            // only the loop is held to the level without Shimmer
+            c.shimmerMode = shimmerBoth;
+            const auto out = run (c, sine (rate, 82.41, 10.0, 20.0, 0.5f), rate);
+            float plainPeak = 0.0f;
+            for (const auto* side : { &plainOut.left, &plainOut.right })
+                for (float v : *side)
+                    plainPeak = std::max (plainPeak, std::abs (v));
+            const char* label = character == modern ? "Modern" : character == vintage ? "Vintage" : character == loFi ? "Lo-Fi" : "Plate";
+            char name[128];
+            std::snprintf (name, sizeof name, "Runaway, %s: Regen finite, and within 6 dB of the peak without Shimmer", label);
+            checkTrue (name, finiteAndBelow (loop, 2.0f * plainPeak));
+            std::snprintf (name, sizeof name, "Runaway, %s: Both finite, and under +12 dBFS", label);
+            checkTrue (name, finiteAndBelow (out, 4.0f));
+            std::snprintf (name, sizeof name, "Runaway, %s: falling after the note, 11 s to 29 s (dB)", label);
+            checkRange (name, db (power (out.left, rate, 28.0, 29.0)) - db (power (out.left, rate, 10.5, 11.5)), -200.0, -6.0);
+        }
+    }
+    {
+        // Freeze holds what's there without climbing: a note into Regen, frozen as it plays
+        const double rate = 48000.0, hz = 440.0;
+        auto c = shimmerBase (2.9);
+        c.shimmerMode = shimmerRegen;
+        c.shimmerAmount = 1.0;
+        c.bloomSeconds = 0.5;
+        const auto out = run (c, sine (rate, hz, 3.0, 30.0), rate, false, [] (Reverb& r, Controls& ctl, double t)
+        {
+            ctl.freeze = t >= 2.5;
+            r.setControls (ctl);
+        });
+        // Averaged over 10 s: a held note's modes beat against each other over a few seconds
+        const double held = db (power (out.left, rate, 4.0, 14.0)), later = db (power (out.left, rate, 22.0, 32.0));
+        checkRange ("Freeze with Shimmer and Bloom: level, 4-14 s against 22-32 s (dB)", later - held, -0.3, 0.3);
+        checkRange ("Freeze with Shimmer: two octaves up, 4-14 s against 22-32 s (dB)",
+                    levelAt (out, 4.0 * hz, rate, 22.0, 32.0) - levelAt (out, 4.0 * hz, rate, 4.0, 14.0), -0.5, 0.5);
+    }
+    {
+        // Bloom: the tail peaks about the time set, and comes within 3 dB of it a little before
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            for (double seconds : { 0.2, 0.5, 0.8 })
+            {
+                auto c = shimmerBase (2.5);
+                c.bloomSeconds = seconds;
+                const auto [peak, within] = energyPeak (run (c, impulse (rate, 6.0), rate), rate);
+                char name[96];
+                std::snprintf (name, sizeof name, "Bloom %.1f s, %.1f kHz: the peak (s)", seconds, rate / 1000.0);
+                checkRange (name, peak, 0.8 * seconds, 1.35 * seconds);
+                std::snprintf (name, sizeof name, "Bloom %.1f s, %.1f kHz: within 3 dB of it (s)", seconds, rate / 1000.0);
+                checkRange (name, within, 0.5 * seconds, 1.0 * seconds);
+            }
+        }
+        const double rate = 48000.0;
+        const auto plainPeak = energyPeak (run (shimmerBase (2.5), impulse (rate, 6.0), rate), rate).first;
+        checkRange ("No Bloom: the peak (s)", plainPeak, 0.0, 0.1);
+    }
+    {
+        // Bloom Feedback lengthens the tail, the lows less than the mids
+        const double rate = 48000.0;
+        auto c = shimmerBase (2.5);
+        c.bloomSeconds = 0.5;
+        c.bloomFeedback = 0.5;
+        const auto half = run (c, impulse (rate, 12.0), rate);
+        c.bloomFeedback = 1.0;
+        const auto full = run (c, impulse (rate, 60.0), rate);
+        const double mid = rt60 (bandPass (full.left, 1000.0, 1.0, rate), rate);
+        checkRange ("Bloom Feedback 50%: mid decay (s)", rt60 (bandPass (half.left, 1000.0, 1.0, rate), rate), 2.4, 5.0);
+        checkRange ("Bloom Feedback 100%: mid decay (s)", mid, 25.0, 55.0);
+        const auto lows = bandPass (bandPass (full.left, 150.0, 2.0, rate), 150.0, 2.0, rate);
+        checkRange ("Bloom Feedback 100%: low decay / mid decay", rt60 (lows, rate) / mid, 0.05, 0.5);
+    }
+    {
+        // On and off as it plays, at every Character: no jump bigger than the sound's own, and it sleeps after
+        const double rate = 48000.0;
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate })
+        {
+            auto c = shimmerBase (2.0);
+            c.mix = 0.5;
+            c.character = character;
+            const auto out = run (c, sine (rate, 220.0, 3.0, 9.0), rate, false, [] (Reverb& r, Controls& ctl, double t)
+            {
+                ctl.shimmerMode = t >= 0.5 && t < 1.5 ? shimmerBoth : shimmerOff;
+                ctl.bloomSeconds = t >= 1.0 && t < 2.0 ? 0.4 : 0.0;
+                r.setControls (ctl);
+            });
+            float jump = 0.0f, biggest = 0.0f;
+            for (size_t n = 1; n < out.left.size(); ++n)
+            {
+                jump = std::max (jump, std::abs (out.left[n] - out.left[n - 1]));
+                biggest = std::max (biggest, std::abs (out.left[n]));
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Switching on and off, Character %d: biggest step / biggest sample", character);
+            checkRange (name, jump / biggest, 0.0, 0.1);
+
+            Reverb r;
+            r.setControls (c);
+            r.prepare (rate);
+            auto ctl = c;
+            ctl.shimmerMode = shimmerRegen;
+            ctl.bloomSeconds = 0.3;
+            r.setControls (ctl);
+            auto burst = noise (rate, 0.2);
+            auto rest = silence (rate, 12.0);
+            r.process (burst.left.data(), burst.right.data(), false, (int) burst.left.size());
+            for (size_t p = 0; p < rest.left.size(); p += 512)
+                r.process (rest.left.data() + p, rest.right.data() + p, false, 512);
+            std::snprintf (name, sizeof name, "Shimmer and Bloom, Character %d: asleep 12 s after a burst", character);
+            checkTrue (name, r.isAsleep());
+        }
+    }
+
     std::printf ("\nCost\n");
     {
         const double rate = 48000.0, seconds = 20.0;
@@ -927,6 +1209,23 @@ int main()
         // The sanitizer checks every load of the mode loop and stops it vectorizing: an -O2 build
         // without it runs the Plate at about 39x real time
         checkCost ("Real-time factor, Plate (sanitized build)", seconds / elapsed, 0.8, 1e9);
+        (void) out;
+    }
+
+    {
+        const double rate = 48000.0, seconds = 20.0;
+        Controls c;
+        c.modulation = 0.5;
+        c.shimmerMode = shimmerBoth;
+        c.shimmerInterval2 = 7;
+        c.bloomSeconds = 0.5;
+        c.bloomFeedback = 0.5;
+        auto in = noise (rate, seconds);
+        const auto start = std::chrono::steady_clock::now();
+        const auto out = run (c, in, rate);
+        const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        std::printf ("     stereo at 48 kHz, Shimmer (two intervals) and Bloom: %.0fx real time (this build is sanitized)\n", seconds / elapsed);
+        checkCost ("Real-time factor, Shimmer and Bloom (sanitized build)", seconds / elapsed, 15.0, 1e9);
         (void) out;
     }
 

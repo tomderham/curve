@@ -22,8 +22,10 @@
 /**
     An internal AudioProcessor for an everyday algorithmic reverb, tuned for synths:
     Mix, Pre-delay, Size, Decay and Modulation, then Low Cut, High Cut, Low Decay,
-    High Decay and Width, with Freeze, and Character: Modern, or a 1980s digital reverb
-    (Vintage, Lo-Fi). See ReverbDsp.
+    High Decay and Width, with Freeze, and Character: Modern, a 1980s digital reverb
+    (Vintage, Lo-Fi) or a studio plate (Plate). Shimmer (Off, Input, Regen, Both, with Amount,
+    Interval and Interval 2) and Bloom (its time, and Bloom Feedback) work with every Character.
+    See ReverbDsp.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its
     window can have a Bypass button; Curve's bypass drives the same parameter.
@@ -74,9 +76,25 @@ public:
     InternalParameter& getWidthParameter() noexcept       { return *widthParam; }
     InternalParameter& getFreezeParameter() noexcept      { return *freezeParam; }
     InternalParameter& getCharacterParameter() noexcept   { return *characterParam; }
+    InternalParameter& getShimmerParameter() noexcept     { return *shimmerParam; }
+    InternalParameter& getShimmerAmountParameter() noexcept { return *shimmerAmountParam; }
+    InternalParameter& getIntervalParameter() noexcept    { return *intervalParam; }
+    InternalParameter& getInterval2Parameter() noexcept   { return *interval2Param; }
+    InternalParameter& getBloomParameter() noexcept       { return *bloomParam; }
+    InternalParameter& getBloomFeedbackParameter() noexcept { return *bloomFeedbackParam; }
 
     /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
     static constexpr std::array<const char*, 4> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate" };
+
+    /** Shimmer's modes, as shown and saved: ReverbDsp::ShimmerMode's order. */
+    static constexpr std::array<const char*, 4> shimmerNames { "Off", "Input", "Regen", "Both" };
+
+    /** The intervals' names, in ReverbDsp::shimmerIntervals' order. */
+    static constexpr std::array<const char*, 7> intervalNames { "Octave Down", "Fourth Down", "Fourth Up", "Fifth Up",
+                                                                "Octave Up", "Octave and Fifth", "Two Octaves" };
+
+    /** Bloom's lowest setting, shown as Off; above it, the time to the tail's peak. */
+    static constexpr float bloomOff = 0.15f;
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
 
 private:
@@ -84,6 +102,9 @@ private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float low, float high, float defaultPercent);
     InternalParameter* addHertz (const juce::String& id, const juce::String& name, float low, float high, float centre, float defaultHz);
     void updateControls();
+    double bloomSeconds() const;     // 0 when off
+    static int intervalSemitones (int index)    { return ReverbDsp::shimmerIntervals[(size_t) juce::jlimit (0, 6, index)]; }
+    static int intervalIndex (int semitones, int fallback);
     void processReverb (juce::AudioBuffer<float>&, int start, int length);
 
     InternalParameter* mixParam = nullptr;
@@ -98,6 +119,12 @@ private:
     InternalParameter* widthParam = nullptr;
     InternalParameter* freezeParam = nullptr;
     InternalParameter* characterParam = nullptr;
+    InternalParameter* shimmerParam = nullptr;
+    InternalParameter* shimmerAmountParam = nullptr;
+    InternalParameter* intervalParam = nullptr;
+    InternalParameter* interval2Param = nullptr;
+    InternalParameter* bloomParam = nullptr;
+    InternalParameter* bloomFeedbackParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
     ReverbDsp::Reverb reverb;

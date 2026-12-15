@@ -176,6 +176,9 @@ public:
         slider.removeListener (this);
     }
 
+    /** Runs on the message thread after the slider has been updated, however the parameter was changed. */
+    std::function<void()> onParameterChanged;
+
 private:
     void sliderDragStarted (juce::Slider*) override     { dragging = true;  parameter.beginChangeGesture(); }
     void sliderDragEnded (juce::Slider*) override       { dragging = false; parameter.endChangeGesture(); }
@@ -200,8 +203,13 @@ private:
 
     void handleAsyncUpdate() override
     {
-        const juce::ScopedValueSetter<bool> svs (updatingSlider, true);
-        slider.setValue (parameter.get(), juce::dontSendNotification);
+        {
+            const juce::ScopedValueSetter<bool> svs (updatingSlider, true);
+            slider.setValue (parameter.get(), juce::dontSendNotification);
+        }
+
+        if (onParameterChanged != nullptr)
+            onParameterChanged();
     }
 
     InternalParameter& parameter;

@@ -110,6 +110,7 @@ Reset to Default
 Recording failed
 (not normalized)
 Bus from Presets
+Octave and Fifth
 Plug-in Manager
 Record Shortcut
 Save as File...
@@ -183,6 +184,9 @@ Show Master
 From Preset
 Previous IR
 Micro-Pitch
+Octave Down
+Fourth Down
+Two Octaves
 Start Over
 Compressor
 Curve Help
@@ -209,6 +213,7 @@ Hysteresis
 Key Listen
 Auto Level
 Graphic EQ
+Interval 2
 Listen To
 Chromatic
 Audio I/O
@@ -247,6 +252,8 @@ Tightness
 Mono Fold
 Bass Mono
 Harmonics
+Fourth Up
+Octave Up
 Loudness
 MIDI I/O
 Settings
@@ -262,6 +269,8 @@ Envelope
 Clipping
 2 Oct Up
 1 Oct Up
+Interval
+Fifth Up
 Ceiling
 Sustain
 Limiter
@@ -290,6 +299,7 @@ Widener
 Delay L
 Delay R
 Exciter
+Shimmer
 Volume
 Chorus
 Disable
@@ -357,6 +367,8 @@ Ratio
 Chord
 Drive
 Boost
+Regen
+Bloom
 Done
 Rate
 Sync
@@ -386,6 +398,7 @@ Taps
 Full
 Tune
 Solo
+Both
 VCA
 OTA
 Pan
