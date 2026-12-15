@@ -254,18 +254,19 @@ Recordings are saved to your Desktop, or to the folder chosen in Preferences, in
 Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitches with [MIDI Learn](midi-control.md) to play it hands-free.
 
 - **The main button** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. It shows what it does next.
-- **Stop** stops the loop. Mapped to a controller, it also plays a stopped loop again. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
+- **Stop** stops the loop. While recording, it closes the loop and plays it, as the main button does. Mapped to a controller, it also plays a stopped loop again. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
+- **Once** plays the loop once from the start, then stops. Press it again as it plays to start it over, for stutters and repeated phrases. While recording, it closes the loop and plays it once. Overdubbing as it plays sets the loop going round again.
 - **Start:** whether the first recording starts at once (Immediately), after a one-bar count-in at the preset's tempo and time signature (After a 1-Bar Count-in), or when sound comes in (When Sound Starts).
 - **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo and time signature](editor.md).
 - **Loop Volume:** how loud the loop plays.
 - **Older Layers:** how much of what's already there each overdub keeps, from 100% down. Lower values let older layers fade away.
-- **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down.
+- **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down. With Half Speed on as you record the first loop, it records at half speed: the loop can be twice as long, plays back as you played it, and turning Half Speed off plays it twice as fast, an octave up.
 - **Fade Out on Stop:** Stop fades the loop out over 3 seconds. Press Stop again to stop at once.
 - **Save as File...:** saves the loop as a 24-bit WAV file. Loops aren't saved with presets.
 
 In a smaller window, the Looper keeps the controls you play with, and shows as many of its options as fit, starting with Loop Volume and Start.
 
-A loop can be up to 60 seconds long.
+A loop can be up to 60 seconds long, or 120 seconds recorded at half speed.
 
 ### Player
 

@@ -100,7 +100,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |
-| Looper | Loop、Stop/Play、Undo/Redo、Clear、Loop Volume、Older Layers、Reverse、Half Speed |
+| Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse、Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous、Level |
 | Metronome | Volume、Accent、Clicks |
 | Music Remote | Play/Pause、Next Track、Previous Track |

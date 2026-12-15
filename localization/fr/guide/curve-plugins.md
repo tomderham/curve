@@ -254,18 +254,19 @@ Les enregistrements sont enregistrés sur votre Bureau, ou dans le dossier chois
 Met en boucle ce qui arrive en entrée, comme une pédale de looper. Stéréo. Assignez ses boutons à des footswitchs avec [MIDI Learn](midi-control.md) pour en jouer sans les mains.
 
 - **Le bouton principal** enregistre, ferme la boucle et la lit, superpose une nouvelle couche, puis relit la boucle, tour à tour. Il indique ce qu’il fera ensuite.
-- **Stop** arrête la boucle. Assigné à un contrôleur, il relance aussi une boucle arrêtée. **Undo** annule la dernière superposition, et Redo la rétablit. **Clear** efface la boucle.
+- **Stop** arrête la boucle. Pendant l’enregistrement, il ferme la boucle et la lit, comme le bouton principal. Assigné à un contrôleur, il relance aussi une boucle arrêtée. **Undo** annule la dernière superposition, et Redo la rétablit. **Clear** efface la boucle.
+- **Once** lit la boucle une fois depuis le début, puis s’arrête. Appuyez de nouveau pendant la lecture pour la reprendre au début, pour des effets de bégaiement et des phrases répétées. Pendant l’enregistrement, il ferme la boucle et la lit une fois. Une superposition pendant la lecture remet la boucle en boucle.
 - **Start :** si le premier enregistrement démarre tout de suite (Immediately), après un décompte d’une mesure au tempo et à la signature rythmique du preset (After a 1-Bar Count-in), ou quand le son arrive (When Sound Starts).
 - **Sync to Tempo :** arrondit la première boucle à un nombre entier de mesures au [tempo et à la signature rythmique](editor.md) du preset.
 - **Loop Volume :** le volume de lecture de la boucle.
 - **Older Layers :** la part de ce qui existe déjà que garde chaque superposition, à partir de 100 %. Des valeurs plus basses laissent les couches anciennes s’estomper.
-- **Reverse** et **Half Speed :** lisent la boucle à l’envers, ou à mi-vitesse, une octave plus bas.
+- **Reverse** et **Half Speed :** lisent la boucle à l’envers, ou à mi-vitesse, une octave plus bas. Avec Half Speed activé pendant l’enregistrement de la première boucle, il enregistre à demi-vitesse : la boucle peut être deux fois plus longue, sonne comme vous l’avez jouée, et Half Speed désactivé la lit deux fois plus vite, une octave plus haut.
 - **Fade Out on Stop :** Stop fait disparaître la boucle en fondu sur 3 secondes. Appuyez de nouveau sur Stop pour l’arrêter tout de suite.
 - **Save as File... :** enregistre la boucle dans un fichier WAV 24 bits. Les boucles ne sont pas enregistrées avec les presets.
 
 Dans une fenêtre plus petite, le Looper garde les commandes dont vous jouez et affiche autant d’options que la place le permet, en commençant par Loop Volume et Start.
 
-Une boucle peut durer jusqu’à 60 secondes.
+Une boucle peut durer jusqu’à 60 secondes, ou 120 secondes enregistrée à demi-vitesse.
 
 ### Player
 

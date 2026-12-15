@@ -100,7 +100,7 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Widener | Model, its buttons and its knobs |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Record start and stop, and Auto (start on sound) |
-| Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse and Half Speed |
+| Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse and Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous and Level |
 | Metronome | Volume, Accent and Clicks |
 | Music Remote | Play/Pause, Next Track and Previous Track |

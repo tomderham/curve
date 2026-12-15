@@ -30,7 +30,11 @@
       playing, so a singer or player needn't press anything at the right moment
     - With Sync to Tempo, the first loop is a whole number of bars at the preset's tempo: stopped
       early, it records on to the bar; stopped late, it's cut back to it
-    - Reverse and Half Speed play the loop backwards, or at half speed an octave down
+    - Reverse and Half Speed play the loop backwards, or at half speed an octave down. Half Speed
+      on as the first take is recorded records it at half speed, as a tape looper slowed down: it
+      holds twice as long, plays as played at half speed, and an octave up at full speed
+    - Play Once plays the loop from the start, then stops; pressed as it plays, it starts it over
+    - Stop while recording closes the loop and plays it, as the main control does
     - Older Layers fades what's there each time round while overdubbing, so a loop can keep changing
     - Fade Out lets the loop die away over a few seconds when stopped, rather than stopping dead
 
@@ -59,6 +63,10 @@ public:
     bool canUndo() const noexcept                   { return hasUndo.load() && ! undone.load(); }
     bool canRedo() const noexcept                   { return hasUndo.load() && undone.load(); }
     bool isFadingOut() const noexcept               { return fadingOut.load (std::memory_order_relaxed); }
+    bool isPlayingOnce() const noexcept             { return playingOnce.load (std::memory_order_relaxed); }
+
+    /** Whether the first take is being, or was, recorded at half speed: a loop sample is two of time. */
+    bool isRecordedAtHalfSpeed() const noexcept     { return recordHalf.load (std::memory_order_relaxed); }
     double getLooperSampleRate() const noexcept     { return currentSampleRate; }
     int getMaxLength() const noexcept               { return loops[0].getNumSamples(); }
     int getLayers() const noexcept                  { return layers.load(); }
@@ -95,6 +103,7 @@ public:
     InternalParameter& getFeedbackParameter() noexcept  { return *feedbackParam; }
     InternalParameter& getReverseParameter() noexcept   { return *reverseParam; }
     InternalParameter& getHalfSpeedParameter() noexcept { return *halfSpeedParam; }
+    InternalParameter& getPlayOnceParameter() noexcept  { return *playOnceParam; }
 
     /** The loop's loudness along it, for its window: one peak per column. */
     void getOverview (std::vector<float>& peaks, int numColumns) const;
@@ -131,7 +140,7 @@ public:
 
 private:
     // What the message thread asks the audio thread to do
-    enum Request : int { none = 0, record, closeLoop, overdub, endOverdub, stop, play, undo, clear, cancel };
+    enum Request : int { none = 0, record, closeLoop, overdub, endOverdub, stop, play, undo, clear, cancel, playOnce };
 
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
@@ -153,6 +162,8 @@ private:
     int playLoop (juce::AudioBuffer<float>&, int start, int num);
     void addClicks (juce::AudioBuffer<float>&, int start, int num);
     void startFade (double seconds);
+    void startOnce();
+    void jumpToStart();
 
     InternalParameter* loopParam = nullptr;
     InternalParameter* stopParam = nullptr;
@@ -162,6 +173,7 @@ private:
     InternalParameter* feedbackParam = nullptr;
     InternalParameter* reverseParam = nullptr;
     InternalParameter* halfSpeedParam = nullptr;
+    InternalParameter* playOnceParam = nullptr;
 
     // Two copies: the one played, and the one from before the last overdub, for undo
     juce::AudioBuffer<float> loops[2];
@@ -172,10 +184,10 @@ private:
     std::atomic<int> loopLength { 0 }, position { 0 }, recordedLength { 0 }, targetLength { 0 };
     std::atomic<int> layers { 0 }, bars { 0 }, countInBeat { 0 };
     std::atomic<int> pendingRequest { none };
-    std::atomic<int> pressedLoop { 0 }, pressedStop { 0 }, pressedUndo { 0 }, pressedClear { 0 };
+    std::atomic<int> pressedLoop { 0 }, pressedStop { 0 }, pressedUndo { 0 }, pressedClear { 0 }, pressedOnce { 0 };
     std::atomic<double> tempo { 120.0 };
     std::atomic<int> beatsPerBar { 4 }, beatUnit { 4 };
-    std::atomic<bool> fadingOut { false };
+    std::atomic<bool> fadingOut { false }, playingOnce { false }, recordHalf { false };
 
     std::atomic<bool> syncToTempo { false }, fadeOnStop { false };
     std::atomic<int> startMode { (int) Start::now };
@@ -184,6 +196,9 @@ private:
     double readPosition = 0.0;              // Where it plays, between samples at half speed
     float fadeGain = 1.0f, fadeStep = 0.0f; // Stopping: down to nothing, then it stops
     float fadeInStep = 0.0f;                // Starting: up from nothing, so it doesn't click
+    bool restartAfterFade = false;          // Play Once as it plays: down, then from the start
+    float halfSum[2] = {};                  // Recording at half speed: the first of each two samples
+    bool halfPending = false;
     juce::uint32 waitingSince = 0;          // Message thread: presses waiting for the audio thread since
 
     // Overdubbing: what came in while it played this sample of that loop, added once it's moved on.

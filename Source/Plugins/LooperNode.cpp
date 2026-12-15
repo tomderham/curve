@@ -58,6 +58,8 @@ LooperNode::LooperNode()
     auto halfSpeedP = InternalParameter::makeBool ("halfSpeed", "Half Speed", false, false);
     halfSpeedParam = halfSpeedP.get();
     addHostedParameter (std::move (halfSpeedP));
+
+    add ("playOnce", "Play Once", playOnceParam);
 }
 
 LooperNode::~LooperNode()
@@ -65,7 +67,7 @@ LooperNode::~LooperNode()
     stopTimer();
     cancelPendingUpdate();
 
-    for (auto* p : { loopParam, stopParam, undoParam, clearParam })
+    for (auto* p : { loopParam, stopParam, undoParam, clearParam, playOnceParam })
         p->removeListener (this);
 }
 
@@ -91,7 +93,8 @@ void LooperNode::prepareToPlay (double sampleRate, int)
         readPosition = 0.0;
         fadeGain = 1.0f;
         fadeStep = fadeInStep = 0.0f;
-        fadingOut = false;
+        fadingOut = playingOnce = recordHalf = false;
+        restartAfterFade = halfPending = false;
         dubIndex = -1;
         pendingRequest.store (none);
     }
@@ -109,6 +112,7 @@ void LooperNode::parameterValueChanged (int index, float newValue)
     else if (index == stopParam->getParameterIndex())   ++pressedStop;
     else if (index == undoParam->getParameterIndex())   ++pressedUndo;
     else if (index == clearParam->getParameterIndex())  ++pressedClear;
+    else if (index == playOnceParam->getParameterIndex()) ++pressedOnce;
     else return;
 
     triggerAsyncUpdate();
@@ -118,7 +122,7 @@ void LooperNode::parameterValueChanged (int index, float newValue)
 void LooperNode::handleAsyncUpdate()
 {
     // Back off, without telling anyone, so the next press sets them on again
-    for (auto* p : { loopParam, stopParam, undoParam, clearParam })
+    for (auto* p : { loopParam, stopParam, undoParam, clearParam, playOnceParam })
         p->setValue (0.0f);
 
     takePresses();
@@ -182,6 +186,10 @@ void LooperNode::takePresses()
         {
             request (undo);
         }
+        else if (take (pressedOnce))
+        {
+            request (playOnce);
+        }
         else
         {
             stopTimer();
@@ -193,7 +201,8 @@ void LooperNode::takePresses()
     // Waiting for the audio thread to take the last: tried again in a moment, unless there's
     // nothing more to take. Less often after a while, e.g. with the audio stopped, when it could
     // be a long wait
-    if (pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0)
+    if (pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0
+        && pressedOnce.load() <= 0)
     {
         stopTimer();
         waitingSince = 0;
@@ -220,14 +229,19 @@ void LooperNode::beginRecording()
     bars = 0;
     countInBeat = 0;
     hasUndo = false;
+    playingOnce = false;
+    recordHalf = halfSpeedParam->isOn();
+    halfPending = false;
+    halfSum[0] = halfSum[1] = 0.0f;
     state = (int) State::recording;
 }
 
 // Ends the first recording, as a whole number of bars if syncing: recording on to the end of the bar
 // if it's short of it, or cut back to it if it's past it, with the loop then playing on from where
-// that leaves it
-void LooperNode::finishRecording (bool thenStop, double samplesPerBar)
+// that leaves it. Recorded at half speed, a bar is half as many of the loop's samples
+void LooperNode::finishRecording (bool thenStop, double samplesPerRealBar)
 {
+    const auto samplesPerBar = samplesPerRealBar * (recordHalf.load() ? 0.5 : 1.0);
     const auto maxLength = loops[0].getNumSamples();
     const auto recorded = recordedLength.load();
 
@@ -273,6 +287,48 @@ void LooperNode::startFade (double seconds)
     fadeStep = (float) (1.0 / juce::jmax (1.0, seconds * currentSampleRate));
     fadeInStep = 0.0f;
     fadingOut = true;
+}
+
+// Where it starts playing: its end, reversed
+void LooperNode::jumpToStart()
+{
+    const auto length = loopLength.load();
+    readPosition = reverseParam->isOn() && length > 0 ? (double) (length - 1) : 0.0;
+    position = (int) readPosition;
+}
+
+// Play Once: from the start, then it stops. Stopped, it starts there, faded in so it doesn't click;
+// playing, it fades down over a few milliseconds and then starts there
+void LooperNode::startOnce()
+{
+    const auto s = getState();
+
+    if (loopLength.load() <= 0 || ! (s == State::playing || s == State::overdubbing || s == State::stopped))
+        return;
+
+    if (s == State::overdubbing)
+    {
+        ++layers;
+        state = (int) State::playing;
+    }
+
+    playingOnce = true;
+    fadingOut = false;
+
+    if (s == State::stopped)
+    {
+        jumpToStart();
+        fadeGain = 0.0f;
+        fadeInStep = (float) (1.0 / juce::jmax (1.0, 0.005 * currentSampleRate));
+        fadeStep = 0.0f;
+        restartAfterFade = false;
+        state = (int) State::playing;
+        return;
+    }
+
+    restartAfterFade = true;
+    fadeInStep = 0.0f;
+    fadeStep = (float) (1.0 / juce::jmax (1.0, 0.003 * currentSampleRate));
 }
 
 // Where the loop's end meets its start, a few milliseconds faded out and in, so a loop that ends
@@ -346,6 +402,8 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
 
                 fadeStep = 0.0f;
                 fadingOut = false;
+                playingOnce = false;    // Overdubbing loops
+                restartAfterFade = false;
                 hasUndo = true;     // The copy from before it, made as it was asked for
                 undone = false;
                 state = (int) State::overdubbing;
@@ -369,7 +427,9 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
         case stop:
             if (s == State::recording)
             {
-                finishRecording (true, samplesPerBar);
+                // Closes the loop and plays it, as the main control does
+                if (targetLength.load() == 0)
+                    finishRecording (false, samplesPerBar);
             }
             else if (s == State::waiting || s == State::countIn)
             {
@@ -384,6 +444,8 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
                 }
 
                 // A short fade, so it doesn't click; pressed again as it fades out, it stops at once
+                playingOnce = false;
+                restartAfterFade = false;
                 startFade (fadeOnStop.load() && ! fadingOut.load() ? 3.0 : 0.01);
             }
             break;
@@ -391,8 +453,9 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
         case play:
             if (s == State::stopped && loopLength.load() > 0)
             {
-                position = 0;
-                readPosition = reverseParam->isOn() ? loopLength.load() - 1 : 0;
+                jumpToStart();
+                playingOnce = false;
+                restartAfterFade = false;
 
                 // Faded in over 5 ms, so starting it doesn't click
                 fadeGain = 0.0f;
@@ -419,8 +482,27 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
             }
             break;
 
+        case playOnce:
+            if (s == State::recording)
+            {
+                // Closed as Stop used to: as recorded, or cut back to whole bars; or, recording on
+                // to the end of the bar, it plays once from there
+                if (targetLength.load() > 0)
+                {
+                    playingOnce = true;
+                    break;
+                }
+
+                finishRecording (true, samplesPerBar);
+            }
+
+            startOnce();
+            break;
+
         case clear:
             dubIndex = -1;
+            playingOnce = false;
+            restartAfterFade = false;
             state = (int) State::empty;
             loopLength = recordedLength = position = targetLength = layers = bars = countInBeat = 0;
             hasUndo = undone = false;
@@ -442,6 +524,10 @@ int LooperNode::recordInto (juce::AudioBuffer<float>& buffer, int start, int num
     auto& loop = loops[active.load (std::memory_order_relaxed)];
     const auto maxLength = loop.getNumSamples();
     const auto numChannels = juce::jmin (2, buffer.getNumChannels(), loop.getNumChannels());
+
+    if (numChannels <= 0)
+        return num;
+
     auto recorded = recordedLength.load();
     const auto target = targetLength.load();
 
@@ -450,16 +536,48 @@ int LooperNode::recordInto (juce::AudioBuffer<float>& buffer, int start, int num
     if (target > 0)
         limit = juce::jmin (limit, target - recorded);
 
-    const auto n = juce::jlimit (0, num, limit);
+    int n = 0;      // What it took of what came in
 
-    for (int ch = 0; ch < numChannels; ++ch)
-        loop.copyFrom (ch, recorded, buffer, ch, start, n);
+    if (recordHalf.load (std::memory_order_relaxed))
+    {
+        // At half speed: a sample of the loop for each two that come in, their average, as an
+        // overdub at half speed adds them
+        int written = 0;
 
-    // Mono in, both sides of the loop
-    if (numChannels == 1 && loop.getNumChannels() > 1)
-        loop.copyFrom (1, recorded, buffer, 0, start, n);
+        for (; n < num && written < limit; ++n)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const auto x = buffer.getSample (juce::jmin (ch, numChannels - 1), start + n);
 
-    recorded += n;
+                if (! halfPending)
+                    halfSum[ch] = x;
+                else if (ch < loop.getNumChannels())
+                    loop.setSample (ch, recorded + written, 0.5f * (halfSum[ch] + x));
+            }
+
+            if (halfPending)
+                ++written;
+
+            halfPending = ! halfPending;
+        }
+
+        recorded += written;
+    }
+    else
+    {
+        n = juce::jlimit (0, num, limit);
+
+        for (int ch = 0; ch < numChannels; ++ch)
+            loop.copyFrom (ch, recorded, buffer, ch, start, n);
+
+        // Mono in, both sides of the loop
+        if (numChannels == 1 && loop.getNumChannels() > 1)
+            loop.copyFrom (1, recorded, buffer, 0, start, n);
+
+        recorded += n;
+    }
+
     recordedLength = recorded;
 
     if (target > 0 && recorded >= target)
@@ -533,10 +651,19 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
     if (numOut == 0)
         return num;
     const auto numLoop = loop.getNumChannels();
+    const auto onceFade = juce::jmax (1.0, 0.003 * currentSampleRate);
 
     for (int i = 0; i < num; ++i)
     {
-        const auto gain = level.getNextValue() * fadeGain;
+        const bool onceEnding = playingOnce.load (std::memory_order_relaxed) && ! restartAfterFade;
+        auto gain = level.getNextValue() * fadeGain;
+
+        // Playing once, faded out over its last few milliseconds: overdubs can leave sound at the seam
+        if (onceEnding)
+        {
+            const auto left = (rate > 0.0 ? (double) length - readPosition : readPosition + 1.0) / speed;
+            gain *= (float) juce::jlimit (0.0, 1.0, left / onceFade);
+        }
         const auto index = juce::jlimit (0, length - 1, (int) readPosition);
         const auto next = index + 1 < length ? index + 1 : 0;
         const auto frac = (float) (readPosition - (double) index);
@@ -582,9 +709,21 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
         {
             fadeGain -= fadeStep;
 
+            if (fadeGain <= 0.0f && restartAfterFade)
+            {
+                // Play Once as it played: from the start, faded in
+                restartAfterFade = false;
+                fadeGain = 0.0f;
+                fadeStep = 0.0f;
+                fadeInStep = (float) (1.0 / juce::jmax (1.0, 0.005 * currentSampleRate));
+                jumpToStart();
+                continue;
+            }
+
             if (fadeGain <= 0.0f)
             {
                 fadeGain = 1.0f;
+                playingOnce = false;
                 fadeStep = 0.0f;
                 fadingOut = false;
                 position = 0;
@@ -595,11 +734,26 @@ int LooperNode::playLoop (juce::AudioBuffer<float>& buffer, int start, int num)
         }
 
         readPosition += rate;
+        bool wrapped = true;
 
         if (readPosition >= (double) length)
             readPosition -= (double) length;
         else if (readPosition < 0.0)
             readPosition += (double) length;
+        else
+            wrapped = false;
+
+        // Played once round: it stops at the seam, where the loop is faded to nothing
+        if (wrapped && playingOnce.load (std::memory_order_relaxed) && ! restartAfterFade)
+        {
+            playingOnce = false;
+            fadeGain = 1.0f;
+            fadeStep = fadeInStep = 0.0f;
+            position = 0;
+            readPosition = 0.0;
+            state = (int) State::stopped;
+            return i + 1;
+        }
     }
 
     position = (int) readPosition;

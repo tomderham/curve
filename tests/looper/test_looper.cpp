@@ -170,17 +170,33 @@ static void testSyncedToBars()
     }
 
     {
-        // Stopped at 1.6 bars, it doesn't record on: what was recorded is the loop, which isn't
-        // whole bars, so it doesn't say it is
+        // Stop at 1.6 bars closes the loop as the main button does: it records on to the end of the
+        // second bar and plays
         Rig rig (120.0, { 3, 4 });
         rig.looper.setSyncedToTempo (true);
         rig.press (rig.looper.getLoopParameter());
         rig.process (115200, [] (int i) { return 0.25f * std::sin ((float) i * 0.01f); });
         rig.press (rig.looper.getStopParameter());
+        const bool recordsOn = rig.looper.getState() == State::recording;
+        rig.process (28800 + 2 * blockSize, [] (int i) { return 0.25f * std::sin ((float) i * 0.01f); });
+
+        check ("3/4: Stop at 1.6 bars records on to the end of the second bar", recordsOn);
+        check ("and plays the two bars", rig.looper.getLoopLength() == 144000 && rig.looper.getBars() == 2
+                                            && rig.looper.getState() == State::playing);
+    }
+
+    {
+        // Play Once at 1.6 bars closes it as Stop used to: what was recorded, not whole bars
+        Rig rig (120.0, { 3, 4 });
+        rig.looper.setSyncedToTempo (true);
+        rig.press (rig.looper.getLoopParameter());
+        rig.process (115200, [] (int i) { return 0.25f * std::sin ((float) i * 0.01f); });
+        rig.press (rig.looper.getPlayOnceParameter());
         rig.silence (blockSize * 2);
 
-        check ("3/4: stopped at 1.6 bars, the loop is what was recorded",
-               rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - 115200) <= blockSize);
+        check ("3/4: Play Once at 1.6 bars, the loop is what was recorded",
+               rig.looper.getState() == State::playing && rig.looper.isPlayingOnce()
+                   && std::abs (rig.looper.getLoopLength() - 115200) <= blockSize);
         check ("and isn't said to be whole bars", rig.looper.getBars() == 0);
     }
 
@@ -294,6 +310,202 @@ static void testHalfSpeedOverdub()
            lowest > 0.1f && highest < 0.111f);
 }
 
+//==============================================================================
+// A loop of a rising ramp, a second long, so where it plays from can be read off what comes out
+static float ramp (int i)   { return 0.1f + 0.8f * (float) (i % 48000) / 48000.0f; }
+
+static void recordRamp (Rig& rig)
+{
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int i) { return ramp (i); });
+    rig.press (rig.looper.getStopParameter());
+    rig.silence (blockSize);
+}
+
+static int lastSounding (const std::vector<float>& x)
+{
+    for (int i = (int) x.size() - 1; i >= 0; --i)
+        if (std::abs (x[(size_t) i]) > 1.0e-6f)
+            return i;
+
+    return -1;
+}
+
+static void testStopWhileRecording()
+{
+    Rig rig (120.0);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int) { return 0.2f; });
+    rig.press (rig.looper.getStopParameter());
+    rig.out.clear();
+    rig.silence (24000);
+
+    check ("Stop while recording closes the loop and plays it",
+           rig.looper.getState() == State::playing && std::abs (rig.out[12000] - 0.2f) < 0.01f
+               && std::abs (rig.looper.getLoopLength() - 48000) <= blockSize);
+
+    rig.press (rig.looper.getStopParameter());
+    rig.silence (blockSize * 2);
+    check ("and pressed again, it stops", rig.looper.getState() == State::stopped);
+}
+
+static void testPlayOnce()
+{
+    {
+        Rig rig (120.0);
+        recordRamp (rig);
+        rig.press (rig.looper.getStopParameter());
+        rig.silence (blockSize * 2);
+
+        rig.out.clear();
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (48000 + 9600);
+        const auto end = lastSounding (rig.out);
+        const auto length = rig.looper.getLoopLength();
+
+        check ("Play Once from stopped plays from the start", std::abs (rig.out[2400] - ramp (2400)) < 0.01f);
+        check ("once round, then stops", rig.looper.getState() == State::stopped && ! rig.looper.isPlayingOnce()
+                                             && std::abs (end - length) <= blockSize);
+
+        // Its last few milliseconds fade out, so it doesn't stop on a click
+        float tail = 0.0f;
+
+        for (int i = end - 20; i <= end; ++i)
+            tail = std::max (tail, std::abs (rig.out[(size_t) i]));
+
+        check ("and ends without a click", tail < 0.05f);
+    }
+
+    {
+        // Pressed again as it plays: from the start again
+        Rig rig (120.0);
+        recordRamp (rig);
+        rig.press (rig.looper.getStopParameter());
+        rig.silence (blockSize * 2);
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (30000);
+        rig.out.clear();
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (4800);
+
+        check ("Play Once as it plays once starts it over", std::abs (rig.out[2400] - ramp (2400 - (int) (0.003 * rate))) < 0.03f);
+
+        // A jump from three quarters of the ramp to its start, faded down and up: nothing as big
+        float biggestStep = 0.0f;
+
+        for (size_t i = 1; i < 2400; ++i)
+            biggestStep = std::max (biggestStep, std::abs (rig.out[i] - rig.out[i - 1]));
+
+        check ("without a click", biggestStep < 0.01f);
+    }
+
+    {
+        // Looping, it plays once from the start too
+        Rig rig (120.0);
+        rig.press (rig.looper.getLoopParameter());
+        rig.process (48000, [] (int i) { return ramp (i); });
+        rig.press (rig.looper.getLoopParameter());
+        rig.silence (20000);
+        rig.out.clear();
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (48000 + 9600);
+
+        check ("Play Once as it loops: once from the start, then stops",
+               rig.looper.getState() == State::stopped && std::abs (lastSounding (rig.out) - 48000) <= 2 * blockSize);
+    }
+
+    {
+        // Reversed, once from the end back to the start
+        Rig rig (120.0);
+        recordRamp (rig);
+        rig.press (rig.looper.getStopParameter());
+        rig.silence (blockSize * 2);
+        rig.looper.getReverseParameter().set (1.0f);
+        rig.out.clear();
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (48000 + 9600);
+
+        check ("reversed, Play Once plays from the end back", rig.out[2400] > 0.85f && rig.out[40000] < rig.out[2400]
+                                                                 && rig.looper.getState() == State::stopped);
+    }
+
+    {
+        // Overdubbing ends it: an overdub loops
+        Rig rig (120.0);
+        recordRamp (rig);
+        rig.press (rig.looper.getPlayOnceParameter());
+        rig.silence (blockSize * 2);
+        rig.press (rig.looper.getLoopParameter());
+        rig.silence (48000 * 2);
+
+        check ("overdubbing as it plays once, it loops", rig.looper.getState() == State::overdubbing && ! rig.looper.isPlayingOnce());
+    }
+}
+
+// Half Speed on as the first loop is recorded: it records at half speed, as a slowed-down tape
+// looper, so it plays as played at half speed, and an octave up at full
+static void testHalfSpeedRecording()
+{
+    const auto tone = [] (int i) { return 0.3f * std::sin (2.0f * juce::MathConstants<float>::pi * 200.0f * (float) i / (float) rate); };
+
+    // Zero crossings going up, a second's worth
+    const auto pitch = [] (const std::vector<float>& x, size_t from)
+    {
+        int ups = 0;
+
+        for (size_t i = from + 1; i < from + 48000; ++i)
+            ups += x[i - 1] < 0.0f && x[i] >= 0.0f ? 1 : 0;
+
+        return ups;
+    };
+
+    Rig rig (120.0);
+    rig.looper.getHalfSpeedParameter().set (1.0f);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (96000, tone);
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+
+    check ("recorded at half speed, two seconds are a loop of one second's samples",
+           rig.looper.isRecordedAtHalfSpeed() && std::abs (rig.looper.getLoopLength() - 48000) <= blockSize);
+
+    rig.out.clear();
+    rig.silence (96000);
+    const auto halfPlayed = pitch (rig.out, 24000);
+
+    rig.looper.getHalfSpeedParameter().set (0.0f);
+    rig.out.clear();
+    rig.silence (96000);
+    const auto fullPlayed = pitch (rig.out, 24000);
+
+    check ("played at half speed, it's at the pitch it was played", std::abs (halfPlayed - 200) <= 2);
+    check ("at full speed, an octave up", std::abs (fullPlayed - 400) <= 3);
+
+    // Synced, a bar is half as many of the loop's samples: 1.4 bars of 4/4 at 120 make one bar
+    Rig synced (120.0);
+    synced.looper.setSyncedToTempo (true);
+    synced.looper.getHalfSpeedParameter().set (1.0f);
+    synced.press (synced.looper.getLoopParameter());
+    synced.process (134400, tone);
+    synced.press (synced.looper.getLoopParameter());
+    synced.silence (blockSize);
+
+    check ("synced at half speed, it's a bar at the tempo when played at half speed",
+           synced.looper.getLoopLength() == 48000 && synced.looper.getBars() == 1);
+
+    // Off as it records, it records at full speed, whatever it's turned to later
+    Rig full (120.0);
+    full.press (full.looper.getLoopParameter());
+    full.process (48000, tone);
+    full.looper.getHalfSpeedParameter().set (1.0f);
+    full.process (48000, tone);
+    full.press (full.looper.getLoopParameter());
+    full.silence (blockSize);
+
+    check ("turned on during the take, it records at the speed the take began at",
+           ! full.looper.isRecordedAtHalfSpeed() && std::abs (full.looper.getLoopLength() - 96000) <= blockSize);
+}
+
 static void testState()
 {
     LooperNode a;
@@ -321,6 +533,9 @@ int main()
     testSyncedToBars();
     testPlayOverdubUndoClear();
     testHalfSpeedOverdub();
+    testStopWhileRecording();
+    testPlayOnce();
+    testHalfSpeedRecording();
     testState();
 
     juce::MessageManager::deleteInstance();

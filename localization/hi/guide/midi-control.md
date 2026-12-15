@@ -100,7 +100,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Amount |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
-| Looper | Loop, Stop/Play, Undo/Redo, Clear, Loop Volume, Older Layers, Reverse और Half Speed |
+| Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse और Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous और Level |
 | Metronome | Volume, Accent और Clicks |
 | Music Remote | Play/Pause, Next Track और Previous Track |

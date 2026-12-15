@@ -254,18 +254,19 @@ Aufnahmen werden auf deinem Schreibtisch gespeichert oder in dem Ordner, der in 
 Loopt, was hereinkommt, wie ein Looper-Pedal. Stereo. Weise seine Tasten mit [MIDI Learn](midi-control.md) Fußschaltern zu, um ihn freihändig zu spielen.
 
 - **Die Haupttaste** übernimmt der Reihe nach: aufnehmen, den Loop schließen und abspielen, ein Overdub aufnehmen und wieder abspielen. Sie zeigt, was sie als Nächstes tut.
-- **Stop** stoppt den Loop. Einem Controller zugewiesen, spielt es einen gestoppten Loop auch wieder ab. **Undo** macht das letzte Overdub rückgängig, und Redo stellt es wieder her. **Clear** löscht den Loop.
+- **Stop** stoppt den Loop. Während der Aufnahme schließt es den Loop und spielt ihn ab, wie die Haupttaste. Einem Controller zugewiesen, spielt es einen gestoppten Loop auch wieder ab. **Undo** macht das letzte Overdub rückgängig, und Redo stellt es wieder her. **Clear** löscht den Loop.
+- **Once** spielt den Loop einmal von vorn und hält dann an. Drücke es erneut, während er spielt, um ihn neu zu starten, für Stotter-Effekte und wiederholte Phrasen. Während der Aufnahme schließt es den Loop und spielt ihn einmal ab. Ein Overdub, während er spielt, lässt den Loop wieder durchlaufen.
 - **Start:** ob die erste Aufnahme sofort beginnt (Immediately), nach einem eintaktigen Einzähler im Tempo und in der Taktart des Presets (After a 1-Bar Count-in) oder wenn Ton hereinkommt (When Sound Starts).
 - **Sync to Tempo:** rundet den ersten Loop auf eine ganze Anzahl Takte im [Tempo und in der Taktart](editor.md) des Presets.
 - **Loop Volume:** wie laut der Loop spielt.
 - **Older Layers:** wie viel vom Vorhandenen jedes Overdub behält, von 100 % abwärts. Niedrigere Werte lassen ältere Schichten ausklingen.
-- **Reverse** und **Half Speed:** spielen den Loop rückwärts oder mit halber Geschwindigkeit, eine Oktave tiefer.
+- **Reverse** und **Half Speed:** spielen den Loop rückwärts oder mit halber Geschwindigkeit, eine Oktave tiefer. Ist Half Speed an, während du den ersten Loop aufnimmst, nimmt er mit halber Geschwindigkeit auf: Der Loop kann doppelt so lang sein, spielt so, wie du gespielt hast, und mit Half Speed aus doppelt so schnell, eine Oktave höher.
 - **Fade Out on Stop:** Stop blendet den Loop über 3 Sekunden aus. Drücke erneut Stop, um sofort anzuhalten.
 - **Save as File...:** speichert den Loop als 24-Bit-WAV-Datei. Loops werden nicht mit Presets gespeichert.
 
 In einem kleineren Fenster behält der Looper die Bedienelemente, mit denen du spielst, und zeigt so viele seiner Optionen, wie hineinpassen, beginnend mit Loop Volume und Start.
 
-Ein Loop kann bis zu 60 Sekunden lang sein.
+Ein Loop kann bis zu 60 Sekunden lang sein, mit halber Geschwindigkeit aufgenommen 120 Sekunden.
 
 ### Player
 

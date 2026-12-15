@@ -254,18 +254,19 @@ As gravações são salvas na Mesa, ou na pasta escolhida nas Preferences, na ab
 Faz loop do que entra, como um pedal de looper. Estéreo. Mapeie os botões dele para footswitches com o [MIDI Learn](midi-control.md) para tocá-lo sem as mãos.
 
 - **O botão principal** grava, fecha o loop e o reproduz, faz overdub sobre ele e o reproduz de novo, nessa ordem. Ele mostra o que vai fazer em seguida.
-- **Stop** para o loop. Mapeado para um controlador, também reproduz de novo um loop parado. **Undo** desfaz o último overdub, e Redo o refaz. **Clear** apaga o loop.
+- **Stop** para o loop. Durante a gravação, fecha o loop e o reproduz, como o botão principal. Mapeado para um controlador, também reproduz de novo um loop parado. **Undo** desfaz o último overdub, e Redo o refaz. **Clear** apaga o loop.
+- **Once** reproduz o loop uma vez desde o início e depois para. Pressione de novo enquanto ele toca para recomeçá-lo, para gaguejos e frases repetidas. Durante a gravação, fecha o loop e o reproduz uma vez. Um overdub enquanto ele toca faz o loop voltar a se repetir.
 - **Start:** se a primeira gravação começa imediatamente (Immediately), após uma contagem de um compasso no tempo e na fórmula de compasso do preset (After a 1-Bar Count-in), ou quando o som entra (When Sound Starts).
 - **Sync to Tempo:** arredonda o primeiro loop para um número inteiro de compassos no [tempo e fórmula de compasso](editor.md) do preset.
 - **Loop Volume:** o volume com que o loop toca.
 - **Older Layers:** quanto do que já existe cada overdub mantém, de 100% para baixo. Valores menores deixam as camadas mais antigas sumirem aos poucos.
-- **Reverse** e **Half Speed:** tocam o loop ao contrário ou na metade da velocidade, uma oitava abaixo.
+- **Reverse** e **Half Speed:** tocam o loop ao contrário ou na metade da velocidade, uma oitava abaixo. Com Half Speed ligado enquanto você grava o primeiro loop, ele grava à meia velocidade: o loop pode ser duas vezes mais longo, toca como você tocou, e com Half Speed desligado toca duas vezes mais rápido, uma oitava acima.
 - **Fade Out on Stop:** Stop faz um fade out do loop ao longo de 3 segundos. Pressione Stop de novo para parar na hora.
 - **Save as File...:** salva o loop como um arquivo WAV de 24 bits. Os loops não são salvos com os presets.
 
 Em uma janela menor, o Looper mantém os controles que você usa para tocar e mostra quantas opções couberem, começando por Loop Volume e Start.
 
-Um loop pode ter até 60 segundos.
+Um loop pode ter até 60 segundos, ou 120 segundos gravado à meia velocidade.
 
 ### Player
 

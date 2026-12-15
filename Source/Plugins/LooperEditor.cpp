@@ -72,11 +72,13 @@ public:
             addAndMakeVisible (b);
         };
 
-        setUp (stopButton,  looper.getStopParameter(),  "Stop the loop. Press again while it fades out to stop at once");
+        setUp (stopButton,  looper.getStopParameter(),  "Stop the loop. While recording, close the loop and play it. Press again while it fades out to stop at once");
+        setUp (onceButton,  looper.getPlayOnceParameter(), "Play the loop once from the start, then stop. Press again as it plays to start it over");
         setUp (undoButton,  looper.getUndoParameter(),  "Undo or redo the last overdub");
         setUp (clearButton, looper.getClearParameter(), "Clear the loop");
 
         stopButton.setButtonText ("Stop");
+        onceButton.setButtonText ("Once");
         clearButton.setButtonText ("Clear");
 
         // The options
@@ -116,7 +118,8 @@ public:
         reverseButton.setButtonText ("Reverse");
         reverseButton.setTooltip ("Play the loop in reverse (MIDI-learnable)");
         halfSpeedButton.setButtonText ("Half Speed");
-        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower (MIDI-learnable)");
+        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower. On while the first loop is recorded, it records at half speed: "
+                                    "twice as long, and an octave higher at full speed (MIDI-learnable)");
         reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
         halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
 
@@ -174,7 +177,7 @@ public:
         {
             static const char* names[] = { "EMPTY", "WAIT", "COUNT", "REC", "PLAY", "DUB", "STOP" };
             g.setFont (juce::FontOptions (juce::jmin (14.0f, lightSize * 0.24f), juce::Font::bold));
-            g.drawText (names[(int) s], light, juce::Justification::centred);
+            g.drawText (s == State::playing && looper.isPlayingOnce() ? "ONCE" : names[(int) s], light, juce::Justification::centred);
         }
 
         // What it's doing, and the loop's length, beside the light
@@ -263,12 +266,14 @@ public:
 
         r.removeFromTop (14);
         auto buttons = r.removeFromTop (52);
-        const auto small = (buttons.getWidth() - 12 * 3) / 6;
+        const auto small = (buttons.getWidth() - 12 * 4) / 7;
         clearButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (12);
         undoButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (12);
         stopButton.setBounds (buttons.removeFromRight (small));
+        buttons.removeFromRight (12);
+        onceButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (12);
         mainButton.setBounds (buttons);
 
@@ -401,12 +406,14 @@ private:
         waveArea = r;
 
         const auto gap = 8;
-        const auto small = juce::jmax (44, (buttons.getWidth() - gap * 3) / 5);
+        const auto small = juce::jmax (44, (buttons.getWidth() - gap * 4) / 6);
         clearButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (gap);
         undoButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (gap);
         stopButton.setBounds (buttons.removeFromRight (small));
+        buttons.removeFromRight (gap);
+        onceButton.setBounds (buttons.removeFromRight (small));
         buttons.removeFromRight (gap);
         mainButton.setBounds (buttons);
     }
@@ -468,7 +475,8 @@ private:
             case State::waiting:     return "Waiting for sound";
             case State::countIn:     return "Counting in";
             case State::recording:   return "Recording";
-            case State::playing:     return looper.isFadingOut() && looper.isFadingOnStop() ? "Fading out" : "Playing";
+            case State::playing:     return looper.isFadingOut() && looper.isFadingOnStop() ? "Fading out"
+                                          : looper.isPlayingOnce() ? "Playing once" : "Playing";
             case State::overdubbing: return "Overdubbing";
             case State::stopped:     return "Stopped";
         }
@@ -496,10 +504,16 @@ private:
             return detail;
         }
 
+        // As long as it takes: recorded at half speed, a sample of the loop is two of time, and
+        // played at half speed, each is played twice
+        const bool halfRecorded = looper.isRecordedAtHalfSpeed();
+        const bool halfPlayed = looper.getHalfSpeedParameter().isOn();
         const auto length = s == State::recording ? looper.getRecordedLength() : looper.getLoopLength();
-        juce::String detail = juce::String ((double) length / rate, 1) + " s";
+        const auto perSample = s == State::recording ? (halfRecorded ? 2.0 : 1.0) : (halfPlayed ? 2.0 : 1.0);
+        juce::String detail = juce::String ((double) length * perSample / rate, 1) + " s";
 
-        if (looper.getBars() > 0)
+        // Whole bars at the tempo only when it plays at the speed it was recorded
+        if (looper.getBars() > 0 && (s == State::recording || halfRecorded == halfPlayed))
             detail << dot << looper.getBars() << (looper.getBars() == 1 ? " bar at " : " bars at ") << tempo;
 
         if (looper.getLayers() > 0)
@@ -544,6 +558,7 @@ private:
         mainButton.repaint();
 
         stopButton.setEnabled (s == State::playing || s == State::overdubbing || s == State::recording);
+        onceButton.setEnabled (s == State::recording || (hasLoop && (s == State::playing || s == State::overdubbing || s == State::stopped)));
         undoButton.setButtonText (looper.canRedo() ? "Redo" : "Undo");
         undoButton.setEnabled (looper.canUndo() || looper.canRedo() || s == State::overdubbing);
         clearButton.setEnabled (s != State::empty);
@@ -583,7 +598,7 @@ private:
 
     LooperNode& looper;
     MainButton mainButton;
-    juce::TextButton stopButton, undoButton, clearButton, saveButton;
+    juce::TextButton onceButton, stopButton, undoButton, clearButton, saveButton;
     juce::Slider levelSlider, feedbackSlider;
     juce::Label levelLabel, feedbackLabel, startLabel;
     juce::ComboBox startBox;
