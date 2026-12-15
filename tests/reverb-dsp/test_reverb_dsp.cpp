@@ -695,6 +695,132 @@ int main()
         }
     }
 
+    std::printf ("\nCloud\n");
+    {
+        const double rate = 48000.0;
+
+        // Where an impulse's wet energy peaks, in 10 ms windows over the first second
+        const auto peakTime = [rate] (const std::vector<float>& x)
+        {
+            double best = 0.0, at = 0.0;
+            for (double t = 0.0; t < 1.0; t += 0.01)
+                if (const double p = power (x, rate, t, t + 0.01); p > best)
+                {
+                    best = p;
+                    at = t + 0.005;
+                }
+            return at;
+        };
+        const auto response = [rate] (int character, double decay = 4.0, double modulation = 0.0)
+        {
+            auto c = plain (decay);
+            c.character = character;
+            c.modulation = modulation;
+            return run (c, impulse (rate, 3.0 * decay), rate);
+        };
+        const auto cloudOut = response (cloud), modernOut = response (modern);
+        checkRange ("Modern: an impulse's energy peaks at (s)", peakTime (modernOut.left), 0.0, 0.08);
+        checkRange ("Cloud: an impulse's energy peaks late (s)", peakTime (cloudOut.left), 0.1, 0.3);
+        checkRange ("Cloud: echo density at 50 ms (sparse)", echoDensity (cloudOut.left, rate, 0.05), 0.0, 0.5);
+        checkRange ("Cloud: echo density at 350 ms (merged)", echoDensity (cloudOut.left, rate, 0.35), 0.8, 1.3);
+        checkRange ("Cloud: RT60 at Decay 4 s (s)", rt60 (bandPass (cloudOut.left, 1000.0, 1.0, rate), rate), 3.6, 4.4);
+        checkRange ("Cloud: wet energy re Modern (dB)", db (power (cloudOut.left, rate, 0.0, 12.0) / power (modernOut.left, rate, 0.0, 12.0)), -3.0, 3.0);
+
+        // Three times the modulation: a held note's tail spreads wider around it (its spectrum's
+        // width 20 dB down, a second from 0.1 s after the note)
+        const auto spread = [rate] (int character)
+        {
+            auto c = plain (2.6);
+            c.character = character;
+            c.modulation = 1.0;
+            auto in = silence (rate, 3.2);
+            for (size_t n = 0; n < (size_t) (2.0 * rate); ++n)
+                in.left[n] = in.right[n] = (float) (0.1 * std::sin (2.0 * pi * 440.0 * (double) n / rate));
+            const auto out = run (c, in, rate);
+            const auto a = (size_t) (2.1 * rate), m = (size_t) rate;
+            std::vector<double> magnitude;
+            double loudest = 0.0;
+            for (double f = 380.0; f <= 500.0; f += 0.5)
+            {
+                double re = 0.0, im = 0.0;
+                for (size_t i = 0; i < m; ++i)
+                {
+                    const double w = (0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) m)) * out.left[a + i];
+                    re += w * std::cos (2.0 * pi * f * (double) (a + i) / rate);
+                    im -= w * std::sin (2.0 * pi * f * (double) (a + i) / rate);
+                }
+                magnitude.push_back (std::hypot (re, im));
+                loudest = std::max (loudest, magnitude.back());
+            }
+            double low = 1e9, high = -1e9;
+            for (size_t k = 0; k < magnitude.size(); ++k)
+                if (magnitude[k] > 0.1 * loudest)
+                {
+                    low = std::min (low, 380.0 + 0.5 * (double) k);
+                    high = std::max (high, 380.0 + 0.5 * (double) k);
+                }
+            return high - low;
+        };
+        checkRange ("Full Modulation: a held note's tail, its width 20 dB down, Cloud re Modern", spread (cloud) / spread (modern), 1.6, 4.0);
+        checkRange ("Cloud, full Modulation: RT60 at Decay 4 s (s)", rt60 (bandPass (response (cloud, 4.0, 1.0).left, 1000.0, 1.0, rate), rate), 3.5, 4.5);
+
+        // Freeze holds it, and it sleeps once the tail has gone
+        {
+            auto c = plain (2.0);
+            c.character = cloud;
+            auto in = noise (rate, 12.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.freeze = t >= 0.9;
+                r.setControls (k);
+            });
+            checkRange ("Cloud: frozen level, 11-12 s vs 2-3 s (dB)", db (power (out.left, rate, 11.0, 12.0) / power (out.left, rate, 2.0, 3.0)), -0.5, 0.5);
+        }
+        {
+            auto c = plain (2.0);
+            c.character = cloud;
+            c.modulation = 1.0;
+            Reverb r;
+            r.setControls (c);
+            r.prepare (rate);
+            auto in = impulse (rate, 30.0);
+            for (size_t p = 0; p < in.left.size(); p += 512)
+                r.process (in.left.data() + p, in.right.data() + p, false, (int) std::min<size_t> (512, in.left.size() - p));
+            checkTrue ("Cloud: asleep 30 s after an impulse at Decay 2 s", r.isAsleep());
+        }
+
+        // Switching to and from Cloud in a tail: a crossfade, no jump
+        {
+            auto c = plain (3.0);
+            c.modulation = 0.5;
+            auto in = noise (rate, 4.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (c, in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.character = t < 1.5 ? modern : (t < 2.0 ? cloud : (t < 2.5 ? vintage : cloud));
+                r.setControls (k);
+            });
+            double worst = 0.0;
+            for (double t : { 1.5, 2.0, 2.5 })
+            {
+                const double before = db (power (out.left, rate, t - 0.02, t)), after = db (power (out.left, rate, t, t + 0.02));
+                worst = std::max (worst, std::abs (after - before));
+            }
+            checkRange ("Switching to and from Cloud: level change across a switch, 20 ms each side (dB)", worst, 0.0, 3.0);
+            const auto high = fourthOrder (fourthOrder (out.left, 16000.0, true, rate), 16000.0, true, rate);
+            double click = 0.0, around = 0.0;
+            for (double t : { 1.5, 2.0, 2.5 })
+            {
+                click = std::max (click, power (high, rate, t, t + 0.025));
+                around = std::max (around, power (high, rate, t - 0.2, t - 0.1));
+            }
+            checkRange ("Switching to and from Cloud: treble burst at a switch, re 100 ms before (dB)", db (click / around), -200.0, 3.0);
+        }
+    }
+
     std::printf ("\nPlate\n");
     {
         // The bank against the same modes run at the full rate, an impulse at several phases of its
@@ -1044,7 +1170,7 @@ int main()
         // The loop can't run away: the longest Decay, full Amount, both intervals, full Bloom Feedback,
         // a loud low E for 10 s, at every Character. Against the same without Shimmer
         const double rate = 48000.0;
-        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate })
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud })
         {
             Controls c;
             c.mix = 1.0;
@@ -1067,7 +1193,8 @@ int main()
             for (const auto* side : { &plainOut.left, &plainOut.right })
                 for (float v : *side)
                     plainPeak = std::max (plainPeak, std::abs (v));
-            const char* label = character == modern ? "Modern" : character == vintage ? "Vintage" : character == loFi ? "Lo-Fi" : "Plate";
+            const char* label = character == modern ? "Modern" : character == vintage ? "Vintage" : character == loFi ? "Lo-Fi"
+                              : character == plate ? "Plate" : "Cloud";
             char name[128];
             std::snprintf (name, sizeof name, "Runaway, %s: Regen finite, and within 6 dB of the peak without Shimmer", label);
             checkTrue (name, finiteAndBelow (loop, 2.0f * plainPeak));
@@ -1133,7 +1260,7 @@ int main()
     {
         // On and off as it plays, at every Character: no jump bigger than the sound's own, and it sleeps after
         const double rate = 48000.0;
-        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate })
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud })
         {
             auto c = shimmerBase (2.0);
             c.mix = 0.5;

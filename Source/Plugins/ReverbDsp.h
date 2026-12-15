@@ -60,8 +60,10 @@
     cycles), and much less diffusion, so the echoes stay apart longer: a sparser, grainier tail.
     Lo-Fi goes further, to a budget unit of the early 1980s: on top of Vintage's tank, converters
     that sample at 20 kHz with gentle 7 kHz filters (so some aliasing gets through) and 10 bits
-    behind a 2:1 compander (a gritty noise that follows the level). Modern runs none of this,
-    so it is exactly the reverb it was.
+    behind a 2:1 compander (a gritty noise that follows the level). Cloud is a vast ambient wash:
+    long allpasses after the input's diffusion, so the sound arrives sparse and smears in over about
+    a third of a second, peaking late, and three times the modulation, for a moving, chorused tail.
+    Modern runs none of this, so it is exactly the reverb it was.
 
     Plate is a studio steel plate, modeled from its vibration modes (ReverbPlateDsp.h) in place
     of the tank: one driver from the input's sum, two pickups. Switching to or from it, the
@@ -102,7 +104,7 @@ struct Controls
     double modulation = 0.3;        // 0 .. 1
     double width = 1.0;             // 0 mono .. 1 full
     bool freeze = false;
-    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate
+    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate, 4 Cloud
     int shimmerMode = 0;            // ShimmerMode
     double shimmerAmount = 0.5;     // 0 .. 1
     int shimmerInterval = 12;       // semitones, one of shimmerIntervals
@@ -111,7 +113,7 @@ struct Controls
     double bloomFeedback = 0.0;     // 0 .. 1
 };
 
-enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3 };
+enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3, cloud = 4 };
 enum ShimmerMode { shimmerOff = 0, shimmerInput = 1, shimmerRegen = 2, shimmerBoth = 3 };
 
 /** The intervals Shimmer offers, in semitones. */
@@ -152,6 +154,17 @@ constexpr double tankSteps = 32768.0 * 8.0;
 constexpr double loFiSteps = 512.0;            // 10-bit
 constexpr double vintageDiffusion = 0.25;      // the allpass gains' share
 constexpr double companderReleaseSeconds = 0.03;
+
+/** Cloud: its allpasses after the input's diffusion (ms, each side apart), their gain, and how many
+    times the modulation's excursion it has. */
+namespace CloudLengths
+{
+    constexpr std::array<double, 4> left  { 11.7, 19.3, 28.9, 42.7 };
+    constexpr std::array<double, 4> right { 12.9, 17.3, 31.7, 40.9 };
+}
+constexpr float cloudAllpassGain = 0.62f;
+constexpr double cloudDiffusion = 0.3;          // the tank's allpass gains' share, so the start stays sparse
+constexpr double cloudModulation = 3.0;
 
 /** The tank's scale for a Size position: 0.15x to 1.5x of the lengths below, exponentially. */
 inline double sizeScale (double size) noexcept
@@ -591,13 +604,16 @@ public:
         // 8 spare: lengths are whole samples at the target Size, stretched while Size glides, so a
         // jump from the top to the bottom scales a half-sample rounding by 10; the cubic reads 2 more
         const auto samples = [this] (double ms) { return (int) std::ceil (ms * 0.001 * sampleRate) + 8; };
-        const int excursion = samples (maxModulationMs);
+        const int excursion = samples (maxModulationMs * cloudModulation);
 
         for (size_t s = 0; s < 2; ++s)
         {
             preDelay[s].allocate (samples (maxPreDelayMs) + 2);
             for (int i = 0; i < 4; ++i)
+            {
                 diffusers[s][(size_t) i].allocate (samples ((s == 0 ? Lengths::inputLeft : Lengths::inputRight)[(size_t) i]));
+                cloudDiffusers[s][(size_t) i].allocate (samples ((s == 0 ? CloudLengths::left : CloudLengths::right)[(size_t) i]));
+            }
         }
 
         for (size_t i = 0; i < lanes; ++i)
@@ -623,7 +639,10 @@ public:
 
         for (size_t s = 0; s < 2; ++s)
             for (size_t i = 0; i < 4; ++i)
+            {
                 diffusionLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? Lengths::inputLeft : Lengths::inputRight)[i] * 0.001 * sampleRate));
+                cloudLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? CloudLengths::left : CloudLengths::right)[i] * 0.001 * sampleRate));
+            }
 
         plateEngine.prepare (sampleRate);
         plateDelay = (float) plateEngine.delaySamples();
@@ -690,6 +709,11 @@ public:
         loFiAmount = loFiAmountTarget;
         vintageRunning = characterAmountTarget > 0.0f;
         diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
+        cloudAmount = cloudAmountTarget;
+        cloudRunning = cloudAmount > 0.0f;
+        if (cloudRunning)
+            diffusion = (float) cloudDiffusion;
+        clearCloud();
         plateInjection = plateInjectionTarget;
         plateEngine.reset();
         plateRunning = plateSelected();
@@ -784,6 +808,14 @@ public:
                     y = inputConverter (s, y);
                 for (size_t i = 0; i < 4; ++i)
                     y = diffusers[s][i].process (y, diffusionLengths[s][i], diffusion * (float) Lengths::inputGain[i]);
+                if (cloudRunning)
+                {
+                    // Cloud: the long allpasses, crossfaded in
+                    float c = y;
+                    for (size_t i = 0; i < 4; ++i)
+                        c = cloudDiffusers[s][i].process (c, cloudLengths[s][i], cloudAllpassGain);
+                    y += cloudAmount * (c - y);
+                }
                 diffused[s] = y;
             }
 
@@ -816,7 +848,7 @@ public:
                     // Modulation: a slow sine per lane, each at its own rate
                     lfoSin[i] += lfoStep[i] * lfoCos[i];
                     lfoCos[i] -= lfoStep[i] * lfoSin[i];
-                    const float modulated = lengthsAp1[i] + modulationSamples * lfoSin[i];
+                    const float modulated = std::max (2.0f, lengthsAp1[i] + modulationSamples * lfoSin[i]);
 
                     const float a = allpass1[i].process (mixed[i] + injection * inject[i], modulated, diffusion * (float) Lengths::allpass1Gain);
                     const float b = delay1[i].read (lengths1[i]);
@@ -929,7 +961,7 @@ private:
         // With Plate chosen, the tank takes no input and rings out at the controls' rates (not
         // frozen), as the Character it was
         if (! plateSelected())
-            tankCharacter = std::clamp (controls.character, (int) modern, (int) loFi);
+            tankCharacter = controls.character == cloud ? (int) cloud : std::clamp (controls.character, (int) modern, (int) loFi);
         tankFrozen = controls.freeze && ! plateSelected();
 
         const double x = sizeScale (controls.size);
@@ -949,9 +981,10 @@ private:
         dryTarget = (float) std::cos (0.5 * pi * m);
         wetTarget = (float) std::sin (0.5 * pi * m);
         widthTarget = (float) std::clamp (controls.width, 0.0, 1.0);
-        characterAmountTarget = tankCharacter == modern ? 0.0f : 1.0f;
+        characterAmountTarget = tankCharacter == vintage || tankCharacter == loFi ? 1.0f : 0.0f;
+        cloudAmountTarget = tankCharacter == cloud ? 1.0f : 0.0f;
         loFiAmountTarget = tankCharacter == loFi ? 1.0f : 0.0f;
-        if (tankCharacter != modern)
+        if (tankCharacter == vintage || tankCharacter == loFi)
         {
             const bool steep = tankCharacter != loFi;
             const double band = steep ? vintageBandHz : loFiBandHz;
@@ -963,7 +996,8 @@ private:
         }
         // Frozen, the modulation fades out: its fractional reads lose a little treble on each pass
         modulationTarget = tankFrozen ? 0.0f
-                                           : (float) (std::clamp (controls.modulation, 0.0, 1.0) * maxModulationMs * 0.001 * sampleRate);
+                                           : (float) (std::clamp (controls.modulation, 0.0, 1.0) * maxModulationMs * 0.001 * sampleRate
+                                                      * (tankCharacter == cloud ? cloudModulation : 1.0));
 
         // Cut filters change per block; the SVF takes coefficient changes smoothly
         const double highCutHz = std::max (controls.highCutHz, controls.lowCutHz);
@@ -1059,7 +1093,26 @@ private:
         glide (loFiAmount, loFiAmountTarget);
         if (vintageRunning && characterAmount <= 0.0f && characterAmountTarget <= 0.0f)
             vintageRunning = false;
-        diffusion = vintageRunning ? 1.0f - characterAmount * (1.0f - (float) vintageDiffusion) : 1.0f;
+
+        if (! cloudRunning && cloudAmountTarget > 0.0f)
+        {
+            clearCloud();
+            cloudRunning = true;
+        }
+        glide (cloudAmount, cloudAmountTarget);
+        if (cloudRunning && cloudAmount <= 0.0f && cloudAmountTarget <= 0.0f)
+            cloudRunning = false;
+
+        diffusion = vintageRunning || cloudRunning ? 1.0f - characterAmount * (1.0f - (float) vintageDiffusion)
+                                                        - cloudAmount * (1.0f - (float) cloudDiffusion)
+                                                   : 1.0f;
+    }
+
+    void clearCloud() noexcept
+    {
+        for (auto& side : cloudDiffusers)
+            for (auto& a : side)
+                a.clear();
     }
 
     void clearConverters() noexcept
@@ -1083,6 +1136,7 @@ private:
             for (auto& d : diffusers[s])
                 d.clear();
         }
+        clearCloud();
         for (size_t i = 0; i < lanes; ++i)
         {
             allpass1[i].clear();
@@ -1147,6 +1201,10 @@ private:
         loFiAmount = loFiAmountTarget;
         vintageRunning = characterAmountTarget > 0.0f;
         diffusion = vintageRunning ? (float) vintageDiffusion : 1.0f;
+        cloudAmount = cloudAmountTarget;
+        cloudRunning = cloudAmount > 0.0f;
+        if (cloudRunning)
+            diffusion = (float) cloudDiffusion;
         // Asleep, both engines are clear: only the chosen one starts again
         plateRunning = plateSelected();
         tankRunning = ! plateRunning;
@@ -1356,6 +1414,10 @@ private:
     float characterAmount = 0.0f, characterAmountTarget = 0.0f, loFiAmount = 0.0f, loFiAmountTarget = 0.0f, diffusion = 1.0f;
     bool vintageRunning = false;
     std::array<std::array<int, 4>, 2> diffusionLengths {};
+    std::array<std::array<Allpass, 4>, 2> cloudDiffusers;
+    std::array<std::array<int, 4>, 2> cloudLengths {};
+    float cloudAmount = 0.0f, cloudAmountTarget = 0.0f;
+    bool cloudRunning = false;
 
     std::array<Allpass, lanes> allpass1, allpass2;
     std::array<DelayLine, lanes> delay1, delay2;

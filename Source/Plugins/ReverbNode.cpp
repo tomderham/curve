@@ -45,11 +45,13 @@ public:
         characterLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (characterLabel);
 
-        const std::array<const char*, 4> characterTips {
+        const std::array<const char*, 5> characterTips {
             "Today's reverb: smooth and full-range",
             "A late-1980s 16-bit rack reverb: a sparser tail whose echoes stay apart longer, a 15 kHz band, and 16-bit grain at the very end",
             "An early-1980s budget reverb: Vintage's tail through 10-bit converters at 20 kHz, with a 7 kHz band, some aliasing and a gritty noise that follows the level",
-            "A studio steel plate of the late 1950s: dense from the start, with no separate echoes, bright, and darker as it fades"
+            "A studio steel plate of the late 1950s: dense from the start, with no separate echoes, bright, and darker as it fades",
+            "A vast ambient wash: the sound arrives sparse and swells in over about a third of a second, with three times the movement in the tail. "
+            "Made for long Decay times"
         };
         for (size_t i = 0; i < characterButtons.size(); ++i)
         {
@@ -180,11 +182,11 @@ private:
         place (bloomSlider, bloomLabel, 4, 264);
         place (bloomFeedbackSlider, bloomFeedbackLabel, 5, 264);
 
-        characterLabel.setBounds (14, 376, 3 * slotWidth - 8, 16);
-        const int segment = (3 * slotWidth - 8) / (int) characterButtons.size();
+        characterLabel.setBounds (14, 376, 4 * slotWidth - 8, 16);
+        const int segment = (4 * slotWidth - 8) / (int) characterButtons.size();
         for (size_t i = 0; i < characterButtons.size(); ++i)
             characterButtons[i].setBounds (14 + (int) i * segment, 396, segment, 24);
-        freezeButton.setBounds (10 + 3 * slotWidth + 4, 396, slotWidth - 8, 24);
+        freezeButton.setBounds (10 + 4 * slotWidth + 4, 396, slotWidth - 8, 24);
     }
 
     /** Shimmer's Amount and intervals do nothing while it's Off, as Bloom's Feedback while Bloom is. */
@@ -249,7 +251,7 @@ private:
     juce::Label titleLabel;
     juce::TextButton freezeButton { "Freeze" };
     juce::Label characterLabel;
-    std::array<juce::TextButton, 4> characterButtons;
+    std::array<juce::TextButton, 5> characterButtons;
     juce::Label shimmerLabel, bloomHeading, intervalLabel, interval2Label;
     std::array<juce::TextButton, 4> shimmerButtons;
     juce::ComboBox intervalBox, interval2Box;
@@ -272,7 +274,8 @@ private:
     InternalSliderBinding widthBinding      { node.getWidthParameter(), widthSlider };
     InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeButton };
     InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
-                                                    { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3] }, 1 };
+                                                    { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3],
+                                                      &characterButtons[4] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
     InternalChoiceButtonsBinding shimmerBinding { node.getShimmerParameter(),
                                                   { &shimmerButtons[0], &shimmerButtons[1], &shimmerButtons[2], &shimmerButtons[3] }, 2 };

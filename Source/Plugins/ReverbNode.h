@@ -23,7 +23,7 @@
     An internal AudioProcessor for an everyday algorithmic reverb, tuned for synths:
     Mix, Pre-delay, Size, Decay and Modulation, then Low Cut, High Cut, Low Decay,
     High Decay and Width, with Freeze, and Character: Modern, a 1980s digital reverb
-    (Vintage, Lo-Fi) or a studio plate (Plate). Shimmer (Off, Input, Regen, Both, with Amount,
+    (Vintage, Lo-Fi), a studio plate (Plate) or an ambient wash (Cloud). Shimmer (Off, Input, Regen, Both, with Amount,
     Interval and Interval 2) and Bloom (its time, and Bloom Feedback) work with every Character.
     See ReverbDsp.
 
@@ -84,7 +84,7 @@ public:
     InternalParameter& getBloomFeedbackParameter() noexcept { return *bloomFeedbackParam; }
 
     /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
-    static constexpr std::array<const char*, 4> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate" };
+    static constexpr std::array<const char*, 5> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate", "Cloud" };
 
     /** Shimmer's modes, as shown and saved: ReverbDsp::ShimmerMode's order. */
     static constexpr std::array<const char*, 4> shimmerNames { "Off", "Input", "Regen", "Both" };
