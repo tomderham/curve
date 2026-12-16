@@ -329,6 +329,10 @@ public:
     bool differsFromSaved (const XmlElement& current) const;
     bool hasOnlyDefaultNodes() const;
 
+    // Whether the plug-in with this bypass parameter is still open: in the graph, or kept while a
+    // preset loads. Compares the pointer only, so it may be one already deleted
+    bool isBypassParameterOpen (const AudioProcessorParameter*) const;
+
     // No plug-in still loading, or missing: createXml() then has the whole preset
     bool isFullyLoaded() const  { return pendingAsyncRestores == 0 && pluginsMissingFromLoad.isEmpty(); }
 
@@ -541,6 +545,14 @@ private:
     uint32 unsavedChangesGeneration = 0;   // restored by restoreUnsavedChanges(), and not saved since
     std::atomic<bool> pluginStateTouched { false };
     int pendingAsyncRestores = 0;
+
+    // Third-party plug-ins of the last preset that the one loading uses too, one of each, kept
+    // open (out of the graph) until it has loaded. Some share data between their instances, built
+    // when the first opens and freed when the last closes, which can take many seconds
+    std::vector<AudioProcessorGraph::Node::Ptr> keptForLoad;
+    std::vector<AudioProcessorGraph::Node::Ptr> findPluginsTheLoadAlsoUses (const XmlElement&);
+    void releaseKeptPluginsLater();
+
     StringArray pluginsFailedToRestore;
     StringArray pluginsMissingFromLoad;   // as above, but kept until the next load, for scene saves
     std::vector<AudioProcessorGraph::Connection> restoredConnections;

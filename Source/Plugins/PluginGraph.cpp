@@ -159,6 +159,7 @@ PluginGraph::~PluginGraph()
     for (auto* node : graph.getNodes())
         node->getProcessor()->removeListener (&latencyWatcher);
     graph.clear();
+    keptForLoad.clear();
 }
 
 //==============================================================================
@@ -480,6 +481,7 @@ void PluginGraph::clear()
 
     stopWatchingPluginStates();
     graph.clear();
+    keptForLoad.clear();   // from a load that hadn't finished
     changed();
 }
 
@@ -2274,6 +2276,7 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
     if (pendingAsyncRestores == 0)
     {
         showRestoreFailures();
+        releaseKeptPluginsLater();
 
         // Their nodes didn't exist yet when MainHostWindow::loadPreset() opened the others. Unless
         // it's holding them back while presets are switched quickly, and opens them all later
@@ -2468,7 +2471,10 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates, bool wit
 
 void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePluginWindows)
 {
+    // Found before clear(), which closes their windows and stops watching them as for the rest
+    auto kept = findPluginsTheLoadAlsoUses (xmlAsSaved);
     clear();
+    keptForLoad = std::move (kept);
 
     // A preset from before window layouts: the layout it opened with
     XmlElement xml (xmlAsSaved);
@@ -2516,7 +2522,83 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
     changed();
 
     if (pendingAsyncRestores == 0)
+    {
         showRestoreFailures();
+        releaseKeptPluginsLater();
+    }
+}
+
+std::vector<AudioProcessorGraph::Node::Ptr> PluginGraph::findPluginsTheLoadAlsoUses (const XmlElement& xml)
+{
+    const auto keyOf = [] (const PluginDescription& d) { return d.pluginFormatName + ":" + d.fileOrIdentifier; };
+    const auto isInternal = [] (const PluginDescription& d)
+    {
+        return d.pluginFormatName.equalsIgnoreCase (Curve::AudioConstants::internalPluginFormat);
+    };
+
+    StringArray wanted;
+
+    for (auto* e : xml.getChildWithTagNameIterator ("FILTER"))
+    {
+        for (auto* child : e->getChildIterator())
+        {
+            PluginDescription d;
+
+            if (d.loadFromXml (*child))
+            {
+                if (! isInternal (d))
+                    wanted.addIfNotAlreadyThere (keyOf (d));
+
+                break;
+            }
+        }
+    }
+
+    // Not Curve's own, some of which hold a device or a file: they close as before
+    std::vector<AudioProcessorGraph::Node::Ptr> kept;
+
+    for (auto* node : graph.getNodes())
+    {
+        if (auto* instance = dynamic_cast<AudioPluginInstance*> (node->getProcessor()))
+        {
+            const auto d = instance->getPluginDescription();
+
+            if (! isInternal (d) && wanted.contains (keyOf (d)))
+            {
+                wanted.removeString (keyOf (d));
+                instance->removeListener (&latencyWatcher);
+                kept.push_back (node);
+            }
+        }
+    }
+
+    return kept;
+}
+
+bool PluginGraph::isBypassParameterOpen (const AudioProcessorParameter* param) const
+{
+    const auto has = [param] (const AudioProcessorGraph::Node* node)
+    {
+        auto* processor = node->getProcessor();
+        return processor != nullptr && processor->getBypassParameter() == param;
+    };
+
+    return std::any_of (graph.getNodes().begin(), graph.getNodes().end(), has)
+        || std::any_of (keptForLoad.begin(), keptForLoad.end(), [&] (const auto& node) { return has (node.get()); });
+}
+
+void PluginGraph::releaseKeptPluginsLater()
+{
+    if (keptForLoad.empty())
+        return;
+
+    // Closing one can take a second or more: once the new preset's audio is running. Unless
+    // another load came first, and kept its own
+    MessageManager::callAsync ([weakSelf = WeakReference<PluginGraph> (this), generation = restoreGeneration]
+    {
+        if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
+            self->keptForLoad.clear();
+    });
 }
 
 bool PluginGraph::skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode)

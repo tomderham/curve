@@ -477,12 +477,10 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     ~PluginComponent() override
     {
         // Don't dereference observedBypassParam blindly: the node is removed from
-        // the graph before we're notified (async), so it may already be deleted.
-        if (observedBypassParam != nullptr)
-            if (auto f = graph.graph.getNodeForId (pluginID))
-                if (auto* processor = f->getProcessor())
-                    if (processor->getBypassParameter() == observedBypassParam)
-                        observedBypassParam->removeListener (this);
+        // the graph before we're notified (async), so it may already be deleted. Or
+        // still open, out of the graph, while a preset that uses it too loads
+        if (observedBypassParam != nullptr && graph.isBypassParameterOpen (observedBypassParam))
+            observedBypassParam->removeListener (this);
     }
 
     void mouseDown (const MouseEvent& e) override
