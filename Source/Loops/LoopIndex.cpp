@@ -565,8 +565,8 @@ void LoopScanner::cancel()
 
 void LoopScanner::run()
 {
-    if (options.indexFolder != juce::File())
-        index.load (index.getIndexFile (options.indexFolder));
+    if (options.indexFolder != juce::File() && index.load (index.getIndexFile (options.indexFolder)) && onLoaded != nullptr)
+        onLoaded (index);
 
     const auto summary = scanRoot (index, options, [this] { return threadShouldExit(); }, &filesSeen);
 

@@ -300,6 +300,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Player")
         return "Player: Plays audio files from a playlist (MIDI-learnable)";
 
+    if (name == "Loop Player")
+        return "Loop Player: Finds loops in your loop folders by tempo, key and kind, and plays them";
+
     if (name == "Metronome")
         return "Metronome: A tempo-synced click (connect it to Audio Output to hear it)";
 

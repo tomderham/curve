@@ -126,6 +126,10 @@ public:
         what's needed) and what the scan did. */
     std::function<void (const LoopIndex&, const ScanSummary&)> onFinished;
 
+    /** Called on the scanner's thread once the saved index is loaded, before the scan, so what was
+        known can be shown while the folder's read again. Not called if there's no saved index. */
+    std::function<void (const LoopIndex&)> onLoaded;
+
     void start();
     void cancel();
     bool waitUntilDone (int timeoutMs) { return waitForThreadToExit (timeoutMs); }

@@ -83,6 +83,11 @@ target_sources(Curve PRIVATE
     Source/Plugins/LooperNode.cpp
     Source/Plugins/LooperEditor.cpp
     Source/Plugins/PlayerNode.cpp
+    Source/Plugins/LoopPlayerNode.cpp
+    Source/Plugins/LoopPlayerEditor.cpp
+    Source/Loops/LoopLibrary.cpp
+    Source/Loops/LoopIndex.cpp
+    Source/Loops/DawLoopDatabase.cpp
     Source/Plugins/MetronomeNode.cpp
     Source/Plugins/MetronomeEditor.cpp
     Source/Plugins/MusicNode.cpp
@@ -148,6 +153,8 @@ target_link_libraries(Curve PRIVATE
     "-framework AVFoundation"
     "-framework Carbon"
     "-framework ApplicationServices"
+    sqlite3
+    z
     "-framework PDFKit")
 
 juce_add_bundle_resources_directory(Curve  ${CMAKE_CURRENT_SOURCE_DIR}/Source/Assets/)

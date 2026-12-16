@@ -74,6 +74,7 @@
 #include "ResonatorNode.h"
 #include "WidenerNode.h"
 #include "VolumeNode.h"
+#include "LoopPlayerNode.h"
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
 #include "GraphicEqNode.h"
@@ -364,6 +365,9 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         PluginDescription volm;
         VolumeNode().fillInPluginDescription (volm);
         result.push_back (volm);
+        PluginDescription lply;
+        LoopPlayerNode::describe (lply);
+        result.push_back (lply);
 
         return result;
     }();
@@ -456,7 +460,8 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<TransportNode>(); },
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::master); },
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); },
-        [] { return std::make_unique<VolumeNode>(); }
+        [] { return std::make_unique<VolumeNode>(); },
+        [] { return std::make_unique<LoopPlayerNode>(); }
     }
 {
 }

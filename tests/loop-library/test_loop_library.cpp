@@ -8,6 +8,7 @@
 
 #include <JuceHeader.h>
 #include "../../Source/Loops/LoopIndex.h"
+#include "../../Source/Loops/LoopLibrary.h"
 
 #include <sqlite3.h>
 #include <sys/stat.h>
@@ -1270,6 +1271,77 @@ void testIndex()
 
     base.deleteRecursively();
 }
+
+/** Runs the message loop until `done`, or `seconds` pass: the library's scans report through it. */
+bool waitFor (const std::function<bool()>& done, double seconds = 10.0)
+{
+    const auto end = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
+
+    while (! done() && juce::Time::getMillisecondCounterHiRes() < end)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+    return done();
+}
+
+void testLibrary()
+{
+    std::printf ("\n-- Library\n");
+    const juce::ScopedJuceInitialiser_GUI gui;
+    const auto base = tempFolder ("library");
+    const auto root = base.getChildFile ("Loops");
+    const auto other = base.getChildFile ("More Loops");
+    const auto folder = base.getChildFile ("Application Support/Loop Library");
+
+    writeFile (path (root.getChildFile ("Pack/Groove 100 BPM.wav")), makeWav (44100, 2, 16, (uint64_t) std::llround (8 * 60.0 / 100.0 * 44100)));
+    writeFile (path (root.getChildFile ("Pack/Bass 90 BPM C.wav")), makeWav (44100, 2, 16, (uint64_t) std::llround (8 * 60.0 / 90.0 * 44100)));
+    writeFile (path (other.getChildFile ("Kick 120 BPM.wav")), makeWav (44100, 2, 16, (uint64_t) std::llround (4 * 60.0 / 120.0 * 44100)));
+    const auto before = snapshot (root);
+
+    {
+        Loops::LoopLibrary library (folder, false);
+        library.setUseDawAnalysis (false);
+        check ("library: starts empty", library.getRoots().empty());
+        check ("library: adds a folder", library.addRoot (root));
+        check ("library: refuses it twice", ! library.addRoot (root));
+        check ("library: refuses a folder inside one", ! library.addRoot (root.getChildFile ("Pack")));
+        check ("library: refuses a folder holding one", ! library.addRoot (base));
+        check ("library: adds another", library.addRoot (other));
+        check ("library: scans them", waitFor ([&] { return ! library.isScanning(); })
+                                      && library.getRoots().size() == 2 && library.getRoots()[0]->scanned
+                                      && library.getRoots()[0]->index != nullptr && library.getRoots()[0]->index->getEntries().size() == 2
+                                      && library.getRoots()[1]->index != nullptr && library.getRoots()[1]->index->getEntries().size() == 1);
+        check ("library: saves its settings", folder.getChildFile ("Library.xml").existsAsFile());
+    }
+
+    {
+        // Opened again: the folders and the setting kept, the indexes loaded before any scan's done
+        Loops::LoopLibrary library (folder, true);
+        check ("library: keeps its folders", library.getRoots().size() == 2 && library.getRoots()[0]->folder == root);
+        check ("library: keeps the setting", ! library.getUseDawAnalysis());
+        check ("library: loads and rescans", waitFor ([&] { return ! library.isScanning() && library.getRoots()[0]->scanned; })
+                                             && library.getRoots()[0]->index != nullptr && library.getRoots()[0]->index->getEntries().size() == 2
+                                             && library.getRoots()[0]->summary.reused == 2);
+
+        const auto indexFile = library.getRoots()[1]->index->getIndexFile (folder);
+        check ("library: an index file for each folder", indexFile.existsAsFile());
+        library.removeRoot (other);
+        check ("library: removes a folder, and its index", library.getRoots().size() == 1 && ! indexFile.exists() && other.isDirectory());
+    }
+
+    {
+        // A folder gone (a drive not connected) keeps its place and what was known of it
+        root.moveFileTo (base.getChildFile ("Away"));
+        Loops::LoopLibrary library (folder, true);
+        check ("library: an offline folder stays", waitFor ([&] { return ! library.isScanning() && library.getRoots()[0]->scanned; })
+                                                    && library.getRoots().size() == 1 && ! library.getRoots()[0]->isOnline()
+                                                    && library.getRoots()[0]->summary.offline
+                                                    && library.getRoots()[0]->index != nullptr && library.getRoots()[0]->index->getEntries().size() == 2);
+        base.getChildFile ("Away").moveFileTo (root);
+    }
+
+    check ("library: the loop folder is untouched", snapshot (root) == before);
+    base.deleteRecursively();
+}
 } // namespace
 
 int main()
@@ -1283,6 +1355,7 @@ int main()
     testGrouping();
     testDawDatabase();
     testIndex();
+    testLibrary();
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "All passed" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
