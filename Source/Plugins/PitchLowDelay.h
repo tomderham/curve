@@ -37,7 +37,10 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <tuple>
 #include <vector>
 
 namespace PitchDsp
@@ -225,7 +228,7 @@ private:
     struct Band
     {
         int n = 0, log2n = 0, k0 = 0, k1 = 0, e0 = 0, e1 = 0;
-        FFTSetup setup = nullptr;
+        FFTSetup setup = nullptr;                   // shared (see windowTables()): not this band's to destroy
         std::vector<float> wa, ws, gw, pw;
         std::vector<float> re, im;                  // FFT work, split complex
         std::vector<Complex> lobe;                  // the window's spectrum at fractional bins
@@ -257,7 +260,50 @@ private:
     void release()
     {
         for (auto& b : bands)
-            if (b.setup != nullptr) { vDSP_destroy_fftsetup (b.setup); b.setup = nullptr; }
+            b.setup = nullptr;
+    }
+
+    // A band's FFT setup and its window's spectrum at fractional bins, which depend only on the window: the
+    // same for every shifter at the same rate and latency. Made once each and kept, as making them takes a
+    // transform 64 times the frame's length, and a setup twice that (most of what preparing costs, as each
+    // Pitch node has six shifters of three bands). A setup is only read once made, so any thread can use it
+    struct WindowTables
+    {
+        FFTSetup setup = nullptr;
+        std::vector<Complex> lobe;
+    };
+
+    static const WindowTables& windowTables (int n, int log2n, int heard, int fall, const std::vector<float>& wa)
+    {
+        static std::mutex lock;
+        static std::map<std::tuple<int, int, int>, std::unique_ptr<WindowTables>> made;   // by n, heard, fall
+
+        const std::lock_guard<std::mutex> hold (lock);
+        auto& tables = made[{ n, heard, fall }];
+
+        if (tables == nullptr)
+        {
+            tables = std::make_unique<WindowTables>();
+            tables->setup = vDSP_create_fftsetup ((vDSP_Length) (log2n + 7), kFFTRadix2);   // also big enough for the lobe table
+
+            // With time 0 at the middle of the heard piece (as the frames are), from one long transform of the
+            // window, zero-padded
+            const int big = n * lobeOversampling;
+            std::vector<float> re ((size_t) big, 0.0f), im ((size_t) big, 0.0f);
+            const int centre = n - heard / 2;
+            for (int i = 0; i < n; ++i)
+                re[(size_t) ((i - centre + big) % big)] = wa[(size_t) i];
+            DSPSplitComplex z { re.data(), im.data() };
+            vDSP_fft_zip (tables->setup, &z, 1, (vDSP_Length) (log2n + 6), kFFTDirection_Forward);
+            tables->lobe.assign ((size_t) (2 * lobeBins * lobeOversampling + 2), Complex {});
+            for (int m = 0; m < (int) tables->lobe.size(); ++m)
+            {
+                const int k = (m - lobeBins * lobeOversampling + big) % big;
+                tables->lobe[(size_t) m] = Complex (re[(size_t) k], im[(size_t) k]);
+            }
+        }
+
+        return *tables;
     }
 
     void forget (Band& b)
@@ -316,27 +362,11 @@ private:
             b.ws[(size_t) i] = (float) (s * s / b.wa[(size_t) (n - heard + i)] * norm);
         }
 
-        b.setup = vDSP_create_fftsetup ((vDSP_Length) (b.log2n + 7), kFFTRadix2);   // also big enough for the lobe table
+        const auto& tables = windowTables (n, b.log2n, heard, fall, b.wa);
+        b.setup = tables.setup;
+        b.lobe = tables.lobe;
         b.re.assign ((size_t) n, 0.0f);
         b.im.assign ((size_t) n, 0.0f);
-
-        // The window's spectrum at fractional bins, with time 0 at the middle of the heard piece (as the frames
-        // are), from one long transform of the window, zero-padded
-        {
-            const int big = n * lobeOversampling;
-            std::vector<float> re ((size_t) big, 0.0f), im ((size_t) big, 0.0f);
-            const int centre = n - heard / 2;
-            for (int i = 0; i < n; ++i)
-                re[(size_t) ((i - centre + big) % big)] = b.wa[(size_t) i];
-            DSPSplitComplex z { re.data(), im.data() };
-            vDSP_fft_zip (b.setup, &z, 1, (vDSP_Length) (b.log2n + 6), kFFTDirection_Forward);
-            b.lobe.assign ((size_t) (2 * lobeBins * lobeOversampling + 2), Complex {});
-            for (int m = 0; m < (int) b.lobe.size(); ++m)
-            {
-                const int k = (m - lobeBins * lobeOversampling + big) % big;
-                b.lobe[(size_t) m] = Complex (re[(size_t) k], im[(size_t) k]);
-            }
-        }
 
         for (int c = 0; c < 2; ++c)
         {
