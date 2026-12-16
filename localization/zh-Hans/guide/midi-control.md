@@ -100,6 +100,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Stereo Utility | 模式和宽度 |
 | Widener | Model、它的按钮和它的旋钮 |
 | Headphone Crossfeed | 强度 |
+| Headphone Speaker Emulation | Ambience、Size 和 Damping |
 | Audio Recorder | 录音开始和停止，以及 Auto（有声音时开始） |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse 和 Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous 和 Level |
@@ -108,4 +109,4 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Score Viewer | Next Page 和 Previous Page |
 | IR Loader | Next IR 和 Previous IR，以及它的旋钮 |
 
-Headphone Speaker Emulation、Invert Phase 以及 Mid/Side Encoder 和 Decoder 没有设置，因此请改为映射它们的旁通。Delay 无法映射。
+Invert Phase 以及 Mid/Side Encoder 和 Decoder 没有设置，因此请改为映射它们的旁通。Delay 无法映射。

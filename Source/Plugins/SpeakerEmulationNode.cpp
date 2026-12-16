@@ -3,7 +3,7 @@
    Curve
    Copyright (c) Thomas Derham
 
-   The modifications for Curve are licensed to you solely under the terms of the 
+   The modifications for Curve are licensed to you solely under the terms of the
    AGPLv3 license terms.
 
    CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
@@ -13,17 +13,165 @@
 */
 
 #include "SpeakerEmulationNode.h"
-#include "SpeakerEmulationData.h"
 #include "../AudioConstants.h"
+
+//==============================================================================
+/** Makes the responses again when the settings change, off the audio thread, and deletes the ones the
+    player has finished with. Looks every 30 ms. */
+class SpeakerEmulationNode::Builder final : public juce::Thread
+{
+public:
+    explicit Builder (SpeakerEmulationNode& o) : juce::Thread ("Speaker Emulation"), owner (o) {}
+
+    ~Builder() override
+    {
+        signalThreadShouldExit();
+        notify();
+        stopThread (4000);
+    }
+
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            owner.player.takeRetired();   // deleted here
+
+            const double rate = owner.preparedRate.load();
+            if (rate > 0.0)
+            {
+                busy = true;
+                owner.build (rate, owner.currentSettings());
+                busy = false;
+            }
+
+            wait (30);
+        }
+    }
+
+    std::atomic<bool> busy { false };
+
+private:
+    SpeakerEmulationNode& owner;
+};
 
 //==============================================================================
 SpeakerEmulationNode::SpeakerEmulationNode()
     : AudioPluginInstance (BusesProperties().withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
+    {
+        InternalParameter::Options options;
+        options.label = "dB";
+        options.valueToText = [] (float v)
+        {
+            if (v <= (float) SpeakerEmulationDsp::ambienceOffDb)
+                return juce::String ("Off");
+            return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
+        };
+        options.textToValue = [] (const juce::String& t)
+        {
+            return t.trim().equalsIgnoreCase ("off") ? (float) SpeakerEmulationDsp::ambienceOffDb : t.getFloatValue();
+        };
+        auto p = std::make_unique<InternalParameter> ("ambience", "Ambience",
+                                                      juce::NormalisableRange<float> ((float) SpeakerEmulationDsp::ambienceOffDb, 10.0f, 0.1f),
+                                                      0.0f, options);
+        ambienceParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        juce::NormalisableRange<float> range (100.0f * (float) SpeakerEmulationDsp::minSize, 100.0f * (float) SpeakerEmulationDsp::maxSize, 1.0f);
+        range.setSkewForCentre (100.0f);
+        auto p = std::make_unique<InternalParameter> ("size", "Size", range, 100.0f, options);
+        sizeParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        auto p = std::make_unique<InternalParameter> ("damping", "Damping", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 0.0f, options);
+        dampingParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
+
+    builder = std::make_unique<Builder> (*this);
 }
 
-SpeakerEmulationNode::~SpeakerEmulationNode() = default;
+SpeakerEmulationNode::~SpeakerEmulationNode()
+{
+    builder.reset();   // before the player it hands responses to
+}
+
+SpeakerEmulationDsp::Settings SpeakerEmulationNode::currentSettings() const
+{
+    SpeakerEmulationDsp::Settings s;
+    s.ambienceDb = ambienceParam->get();
+    s.size = sizeParam->get() / 100.0;
+    s.damping = dampingParam->get() / 100.0;
+    return s;
+}
+
+double SpeakerEmulationNode::getTailLengthSeconds() const
+{
+    return SpeakerEmulationDsp::responseSeconds (currentSettings());
+}
+
+void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settings& settings)
+{
+    const std::lock_guard<std::mutex> lock (buildLock);
+    if (std::abs (rate - builtRate) < 0.01 && settings == builtSettings)
+        return;
+
+    player.offer (std::make_unique<ConvolutionDsp::Engine> (SpeakerEmulationDsp::makeClassic (rate, settings), 2, false, rate, 1.0));
+    builtRate = rate;
+    builtSettings = settings;
+}
+
+bool SpeakerEmulationNode::waitUntilBuilt (int milliseconds)
+{
+    const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) milliseconds;
+    while (juce::Time::getMillisecondCounter() < end)
+    {
+        {
+            const std::lock_guard<std::mutex> lock (buildLock);
+            if (std::abs (preparedRate.load() - builtRate) < 0.01 && currentSettings() == builtSettings && ! builder->busy)
+                return true;
+        }
+        juce::Thread::sleep (5);
+    }
+    return false;
+}
+
+// Version 1. A preset from before Speaker Emulation had settings has no state: the defaults, which are
+// the room as it was.
+void SpeakerEmulationNode::getStateInformation (juce::MemoryBlock& destData)
+{
+    juce::XmlElement xml ("SPEAKER_EMULATION_SETTINGS");
+    for (auto* p : { ambienceParam, sizeParam, dampingParam })
+        xml.setAttribute (p->getParameterID(), (double) p->get());
+    xml.setAttribute ("bypass", bypassParam->isOn());
+    xml.setAttribute ("version", 1);
+    copyXmlToBinary (xml, destData);
+}
+
+void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        if (xml->hasTagName ("SPEAKER_EMULATION_SETTINGS"))
+        {
+            ambienceParam->set ((float) xml->getDoubleAttribute ("ambience", 0.0));
+            sizeParam->set ((float) xml->getDoubleAttribute ("size", 100.0));
+            dampingParam->set ((float) xml->getDoubleAttribute ("damping", 0.0));
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+        }
+}
 
 //==============================================================================
 bool SpeakerEmulationNode::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -37,88 +185,31 @@ void SpeakerEmulationNode::prepareToPlay (double sampleRate, int samplesPerBlock
     if (sampleRate <= 0.0)
         sampleRate = Curve::AudioConstants::defaultSampleRate;
 
-    const auto maxBlock = juce::jmax (1, samplesPerBlock);
+    const int maxBlock = juce::jmax (1, samplesPerBlock);
+    ConvolutionDsp::Settings s;
+    s.autoLevel = false;   // the responses' own level
+    player.setSettings (s);
+    player.prepare (sampleRate, 2, maxBlock);   // keeps what's playing, if it's for this rate
 
-    juce::dsp::ProcessSpec spec;
-    spec.sampleRate = sampleRate;
-    spec.maximumBlockSize = (juce::uint32) maxBlock;
-    spec.numChannels = 2;
+    // Here, so there's a room from the start; changes are made by the builder (a few tens of ms)
+    build (sampleRate, currentSettings());
+    preparedRate = sampleRate;
+    if (! builder->isThreadRunning())
+        builder->startThread (juce::Thread::Priority::normal);
 
-    if (std::abs (sampleRate - lastSampleRate) > 0.1)
-    {
-        lastSampleRate = sampleRate;
-
-        leftConvolution.reset();
-        rightConvolution.reset();
-
-        const void* lData = nullptr;
-        size_t lSize = 0;
-        const void* rData = nullptr;
-        size_t rSize = 0;
-
-        if (sampleRate >= 88200.0)
-        {
-            lData = SpeakerEmulationData::leftWav_96kData;
-            lSize = SpeakerEmulationData::leftWav_96kSize;
-            rData = SpeakerEmulationData::rightWav_96kData;
-            rSize = SpeakerEmulationData::rightWav_96kSize;
-        }
-        else if (sampleRate >= 46000.0)
-        {
-            lData = SpeakerEmulationData::leftWav_48kData;
-            lSize = SpeakerEmulationData::leftWav_48kSize;
-            rData = SpeakerEmulationData::rightWav_48kData;
-            rSize = SpeakerEmulationData::rightWav_48kSize;
-        }
-        else
-        {
-            lData = SpeakerEmulationData::leftWav_44kData;
-            lSize = SpeakerEmulationData::leftWav_44kSize;
-            rData = SpeakerEmulationData::rightWav_44kData;
-            rSize = SpeakerEmulationData::rightWav_44kSize;
-        }
-
-        leftConvolution.loadImpulseResponse (
-            lData,
-            lSize,
-            juce::dsp::Convolution::Stereo::yes,
-            juce::dsp::Convolution::Trim::no,
-            0,
-            juce::dsp::Convolution::Normalise::no
-        );
-
-        rightConvolution.loadImpulseResponse (
-            rData,
-            rSize,
-            juce::dsp::Convolution::Stereo::yes,
-            juce::dsp::Convolution::Trim::no,
-            0,
-            juce::dsp::Convolution::Normalise::no
-        );
-    }
-
-    leftConvolution.prepare (spec);
-    rightConvolution.prepare (spec);
-
-    leftBuffer.setSize (2, maxBlock, false, true, false);
-    rightBuffer.setSize (2, maxBlock, false, true, false);
+    dryBuffer.setSize (2, maxBlock, false, true, false);
+    currentSampleRate = sampleRate;
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
 }
 
 void SpeakerEmulationNode::reset()
 {
-    leftConvolution.reset();
-    rightConvolution.reset();
-    leftBuffer.clear();
-    rightBuffer.clear();
+    player.reset();
 }
 
 void SpeakerEmulationNode::releaseResources()
 {
-    leftConvolution.reset();
-    rightConvolution.reset();
-    leftBuffer.setSize (0, 0);
-    rightBuffer.setSize (0, 0);
-    lastSampleRate = 0.0;
+    dryBuffer.setSize (0, 0);
 }
 
 void SpeakerEmulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -127,55 +218,52 @@ void SpeakerEmulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce:
     if (isSuspended())
         return;
 
-    const auto numSamples = buffer.getNumSamples();
-    const auto numChannels = buffer.getNumChannels();
-
-    if (numSamples == 0 || numChannels < 2)
+    const int numSamples = buffer.getNumSamples();
+    const int capacity = dryBuffer.getNumSamples();
+    if (numSamples == 0 || buffer.getNumChannels() < 2 || capacity <= 0)
         return;
 
-    const int maxCapacity = leftBuffer.getNumSamples();
-    if (maxCapacity <= 0)
+    // Bypassed and faded out: the input passes through, and nothing runs
+    const bool bypassed = bypassParam->isOn();
+    if (bypassed && bypassMix >= 1.0f)
         return;
 
-    int samplesProcessed = 0;
+    // Switched back on: with nothing of what was playing when it was switched off
+    if (! bypassed && bypassMix >= 1.0f)
+        player.reset();
 
-    while (samplesProcessed < numSamples)
+    auto* left = buffer.getWritePointer (0);
+    auto* right = buffer.getWritePointer (1);
+
+    if (! bypassed && bypassMix <= 0.0f)
     {
-        const int chunkSize = (maxCapacity > 0) ? juce::jmin (numSamples - samplesProcessed, maxCapacity)
-                                                : (numSamples - samplesProcessed);
+        player.process (left, right, false, numSamples);
+        return;
+    }
 
-        // Feed Input Left into both channels of leftBuffer (processes LL -> Ch0, LR -> Ch1)
-        leftBuffer.copyFrom (0, 0, buffer, 0, samplesProcessed, chunkSize);
-        leftBuffer.copyFrom (1, 0, buffer, 0, samplesProcessed, chunkSize);
+    // Fading, in pieces no longer than the dry copy prepared
+    const float step = (float) (1.0 / (0.015 * currentSampleRate));
+    const float target = bypassed ? 1.0f : 0.0f;
 
-        // Feed Input Right into both channels of rightBuffer (processes RL -> Ch0, RR -> Ch1)
-        rightBuffer.copyFrom (0, 0, buffer, 1, samplesProcessed, chunkSize);
-        rightBuffer.copyFrom (1, 0, buffer, 1, samplesProcessed, chunkSize);
+    for (int start = 0; start < numSamples; start += capacity)
+    {
+        const int length = juce::jmin (capacity, numSamples - start);
+        for (int ch = 0; ch < 2; ++ch)
+            dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
 
-        // Process Left convolution: Ch0 = LL, Ch1 = LR
-        juce::dsp::AudioBlock<float> leftBlock (leftBuffer);
-        auto leftSub = leftBlock.getSubBlock (0, (size_t) chunkSize);
-        leftConvolution.process (juce::dsp::ProcessContextReplacing<float> (leftSub));
+        player.process (left + start, right + start, false, length);
 
-        // Process Right convolution: Ch0 = RL, Ch1 = RR
-        juce::dsp::AudioBlock<float> rightBlock (rightBuffer);
-        auto rightSub = rightBlock.getSubBlock (0, (size_t) chunkSize);
-        rightConvolution.process (juce::dsp::ProcessContextReplacing<float> (rightSub));
-
-        // Sum true-stereo outputs: OutL = LL + RL, OutR = LR + RR
-        auto* outL = buffer.getWritePointer (0, samplesProcessed);
-        auto* outR = buffer.getWritePointer (1, samplesProcessed);
-        const auto* lOutL = leftBuffer.getReadPointer (0);
-        const auto* lOutR = leftBuffer.getReadPointer (1);
-        const auto* rOutL = rightBuffer.getReadPointer (0);
-        const auto* rOutR = rightBuffer.getReadPointer (1);
-
-        juce::FloatVectorOperations::copy (outL, lOutL, chunkSize);
-        juce::FloatVectorOperations::add (outL, rOutL, chunkSize);
-        juce::FloatVectorOperations::copy (outR, lOutR, chunkSize);
-        juce::FloatVectorOperations::add (outR, rOutR, chunkSize);
-
-        samplesProcessed += chunkSize;
+        float mix = bypassMix;
+        for (int n = 0; n < length; ++n)
+        {
+            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                auto* out = buffer.getWritePointer (ch, start);
+                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+            }
+        }
+        bypassMix = mix;
     }
 }
 

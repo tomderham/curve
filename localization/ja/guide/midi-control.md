@@ -100,6 +100,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Stereo Utility | モードと幅 |
 | Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Amount |
+| Headphone Speaker Emulation | Ambience、Size、Damping |
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse、Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous、Level |
@@ -108,4 +109,4 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Score Viewer | Next Page、Previous Page |
 | IR Loader | Next IR、Previous IR、各ノブ |
 
-Headphone Speaker Emulation、Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Delayはマッピングできません。
+Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Delayはマッピングできません。

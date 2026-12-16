@@ -7,7 +7,7 @@ Curve에는 다음 플러그인이 포함되어 있습니다. 프리셋에 플�
 Meter, Tuner, Audio Recorder, Looper, Player, Metronome, Music Remote의 창을 무대용 레이아웃에 맞추는 등의 이유로 작게 줄이면, 연주에 쓰는 컨트롤은 남기고 작아질수록 옵션을 생략합니다. 창을 키우면 다시 나타납니다.
 
 
-Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader와 이펙트(BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo, Tremolo)의 창은 원하는 크기로 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다.
+Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader와 이펙트(BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo, Tremolo)의 창은 원하는 크기로 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다.
 ## 도구 (Tools)
 
 도구는 오디오 없이 창만 있는 플러그인으로, Transport, Score Viewer, Music Remote가 있습니다. Curve Plugins 메뉴의 맨 앞에 있으며, 편집기에서는 연결할 노드가 아니라 신호 흐름 밖, 맨 위 띠에 칩으로 표시됩니다. 칩을 더블 클릭하거나 창 버튼을 클릭하면 창이 열리고, 버튼을 다시 클릭하면 닫힙니다. 칩을 오른쪽 클릭하면 노드와 같은 옵션이 나타납니다. 프리셋에는 각 도구가 하나씩만 들어갈 수 있으며, 이미 있는 도구(메뉴에 체크 표시됨)를 선택하면 그 창이 앞으로 옵니다. [메뉴 막대 패널](menu-bar-panel.md)의 Tools 섹션에 도구마다 버튼을 둘 수 있으며, Preferences > Menu Bar에서 켜기 전까지는 꺼져 있습니다.
@@ -66,7 +66,7 @@ Music 앱이나 Spotify를 제어하므로, Curve를 떠나지 않고 곡에 맞
 ## 헤드폰 (Headphones)
 
 - **Headphone Crossfeed:** 헤드폰에서 더 자연스러운 스테레오 이미지를 위한 크로스피드로, 양을 조절할 수 있습니다. 창의 풋스위치로 비교를 위해 켜고 끌 수 있으며, 노드 자체의 바이패스 버튼과 같은 역할을 합니다. 스테레오.
-- **Headphone Speaker Emulation:** 크로스피드를 포함하여 헤드폰에서 미드필드 스튜디오 스피커를 에뮬레이션합니다. 스테레오.
+- **Headphone Speaker Emulation:** 헤드폰으로 듣는, 컨트롤 룸의 스피커 두 개입니다. Headphone Crossfeed에 몇 개의 초기 반사음과 방의 울림이 더해집니다. **Ambience**는 스피커에 비해 방의 울림이 얼마나 큰지 정합니다(맨 아래인 Off에서는 크로스피드만 남습니다). **Size**는 방의 반사음을 늦추고 울림을 길게 하며, 반대로 하면 짧게 합니다. **Damping**은 고역이 울리는 시간을 줄여, 더 건조하고 어두운 방으로 만듭니다. 창의 풋스위치로 비교를 위해 켜고 끌 수 있으며, 노드 자체의 바이패스 버튼과 같은 역할을 합니다. 스테레오.
 
 ## 레벨 (Level)
 

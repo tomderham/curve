@@ -87,6 +87,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/MetronomeEditor.cpp
     Source/Plugins/MusicNode.cpp
     Source/Plugins/PdfView.mm
+    Source/Plugins/SpeakerEmulationEditor.cpp
     Source/Plugins/SpeakerEmulationNode.cpp
     Source/Plugins/StereoUtilityNode.cpp
     Source/Plugins/OutputInterfaceLoopbackNode.mm

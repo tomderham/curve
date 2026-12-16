@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。
@@ -66,7 +66,7 @@ Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utili
 ## 耳机 (Headphones)
 
 - **Headphone Crossfeed：** 交叉馈送，让耳机上的立体声声像更自然，强度可调。窗口中的脚踏开关可开关它以便对比，与节点自身的旁通按钮作用相同。立体声。
-- **Headphone Speaker Emulation：** 在耳机上模拟中场录音室音箱，包含交叉馈送。立体声。
+- **Headphone Speaker Emulation：** 在耳机上听控制室里的两只音箱：Headphone Crossfeed，再加上几个早期反射和房间的声音。**Ambience** 设置房间声音相对音箱的音量（调到最低即 Off 时，只剩交叉馈送）。**Size** 让房间的反射来得更晚、声音持续更久，反之则更短。**Damping** 缩短高频的鸣响时间，让房间更干、更暗。窗口中的脚踏开关可开关它以便对比，与节点自身的旁通按钮作用相同。立体声。
 
 ## 电平 (Level)
 

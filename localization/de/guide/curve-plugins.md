@@ -7,7 +7,7 @@ Zeige in einem ihrer Fenster auf ein Bedienelement, um zu sehen, was es tut, ega
 Verkleinerst du das Fenster von Meter, Tuner, Audio Recorder, Looper, Player, Metronome oder Music Remote, etwa damit es in ein Bühnenlayout passt, behält es die Bedienelemente, mit denen du spielst, und lässt Optionen weg, je kleiner es wird. Vergrößere es, um sie zurückzubekommen.
 
 
-Die Fenster von Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader und der Effekte (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo und Tremolo) lassen sich beliebig groß ziehen, und ihre Bedienelemente wachsen oder schrumpfen mit. Die mit einem Fußschalter zeigen, klein genug, nur noch den Fußschalter unter dem Namen des Plug-ins, etwa um es aus einem Bühnenlayout heraus zu schalten.
+Die Fenster von Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader und der Effekte (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo und Tremolo) lassen sich beliebig groß ziehen, und ihre Bedienelemente wachsen oder schrumpfen mit. Die mit einem Fußschalter zeigen, klein genug, nur noch den Fußschalter unter dem Namen des Plug-ins, etwa um es aus einem Bühnenlayout heraus zu schalten.
 ## Werkzeuge (Tools)
 
 Tools verarbeiten kein Audio, sie haben nur ein Fenster: Transport, Score Viewer und Music Remote. Sie stehen unter Curve Plugins an erster Stelle und erscheinen im Editor als Chips in einer Leiste oben, außerhalb des Signalflusses, statt als Nodes, die du verbindest. Doppelklicke auf einen Chip oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für dieselben Optionen wie bei einem Node. Ein Preset hat von jedem höchstens eines: Wählst du eines, das es schon hat und das im Menü abgehakt ist, kommt sein Fenster nach vorn. Das [Menüleisten-Panel](menu-bar-panel.md) kann im Bereich Tools für jedes eine Taste haben. Dieser Bereich ist aus, bis du ihn unter Preferences > Menu Bar einschaltest.
@@ -66,7 +66,7 @@ Beim ersten Mal fragt macOS, ob Curve die App „Musik“ oder Spotify steuern d
 ## Kopfhörer (Headphones)
 
 - **Headphone Crossfeed:** Crossfeed für eine natürlichere Stereoabbildung auf Kopfhörern, mit einstellbarer Stärke. Der Fußschalter im Fenster schaltet es zum Vergleichen ein und aus und wirkt wie die Bypass-Taste des Nodes. Stereo.
-- **Headphone Speaker Emulation:** emuliert Mid-Field-Studiolautsprecher auf Kopfhörern, einschließlich Crossfeed. Stereo.
+- **Headphone Speaker Emulation:** zwei Lautsprecher in einem Regieraum, auf Kopfhörern: das Headphone Crossfeed, dazu ein paar frühe Reflexionen und der Klang des Raums. **Ambience** bestimmt, wie laut der Raum gegenüber den Lautsprechern ist (ganz unten, Off, bleibt nur das Crossfeed). **Size** lässt die Reflexionen des Raums später kommen und seinen Klang länger nachklingen, oder umgekehrt. **Damping** verkürzt, wie lange die Höhen nachklingen, für einen trockeneren, dunkleren Raum. Der Fußschalter im Fenster schaltet es zum Vergleichen ein und aus und wirkt wie die Bypass-Taste des Nodes. Stereo.
 
 ## Pegel (Level)
 

@@ -7,7 +7,7 @@ Aponte para um controle em uma das janelas deles para ver o que ele faz, com o e
 Diminua a janela do Meter, Tuner, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
 
 
-As janelas de Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader e dos efeitos (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo e Tremolo) podem ter qualquer tamanho, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco.
+As janelas de Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader e dos efeitos (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo e Tremolo) podem ter qualquer tamanho, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco.
 ## Ferramentas (Tools)
 
 As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o Music Remote. Elas aparecem primeiro em Curve Plugins e, no editor, aparecem como chips em uma faixa no topo, fora do fluxo do sinal, em vez de nós a conectar. Clique duas vezes em um chip, ou clique no botão de janela dele, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nele com o botão direito para ter as mesmas opções de um nó. Um preset tem no máximo uma de cada: escolher uma que ele já tem, que fica marcada no menu, traz a janela dela para a frente. O [painel da barra de menus](menu-bar-panel.md) pode ter um botão para cada uma, na seção Tools, que fica desativada até você ativá-la em Preferences > Menu Bar.
@@ -66,7 +66,7 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 ## Fones de ouvido (Headphones)
 
 - **Headphone Crossfeed:** crossfeed para uma imagem estéreo mais natural nos fones de ouvido, com quantidade ajustável. O footswitch na janela o liga e desliga, para comparar, e faz o mesmo que o botão de bypass do próprio nó. Estéreo.
-- **Headphone Speaker Emulation:** emula monitores de estúdio de campo médio nos fones de ouvido, incluindo crossfeed. Estéreo.
+- **Headphone Speaker Emulation:** duas caixas numa sala de controle, nos fones de ouvido: o Headphone Crossfeed, com algumas reflexões iniciais e o som da sala. **Ambience** define o volume da sala em relação às caixas (no mínimo, Off, fica só o crossfeed). **Size** faz as reflexões da sala chegarem mais tarde e o som dela durar mais, ou o contrário. **Damping** encurta o tempo que os agudos ressoam, para uma sala mais seca e escura. O footswitch na janela o liga e desliga, para comparar, e faz o mesmo que o botão de bypass do próprio nó. Estéreo.
 
 ## Nível (Level)
 

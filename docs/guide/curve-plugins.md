@@ -6,7 +6,7 @@ Point at a control in one of their windows to see what it does, whether or not t
 
 Make the window of the Meter, Tuner, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
-The windows of Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, IR Loader and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
+The windows of Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader and the effects (BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo and Tremolo) can be made any size, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout.
 
 ## Tools
 
@@ -66,7 +66,7 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 ## Headphones
 
 - **Headphone Crossfeed:** crossfeed for more natural stereo imaging on headphones, with an adjustable amount. The footswitch in the window turns it on and off, to compare, and does the same as the node's own bypass button. Stereo.
-- **Headphone Speaker Emulation:** emulates mid-field studio speakers on headphones, including crossfeed. Stereo.
+- **Headphone Speaker Emulation:** two speakers in a control room, on headphones: the Headphone Crossfeed, with a few early reflections and the sound of the room. **Ambience** sets how loud the room is against the speakers (all the way down, Off, leaves just the crossfeed). **Size** makes the room's reflections come later and its sound last longer, or the other way. **Damping** shortens how long the treble rings, for a deader, darker room. The footswitch in the window turns it on and off, to compare, and does the same as the node's own bypass button. Stereo.
 
 ## Level
 

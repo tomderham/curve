@@ -100,6 +100,7 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Stereo Utility | Mode e width |
 | Widener | Modelo, seus botões e seus controles |
 | Headphone Crossfeed | Amount |
+| Headphone Speaker Emulation | Ambience, Size e Damping |
 | Audio Recorder | Início e parada da gravação, e Auto (iniciar com som) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse e Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous e Level |
@@ -108,4 +109,4 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Score Viewer | Next Page e Previous Page |
 | IR Loader | Next IR e Previous IR, e seus controles |
 
-Headphone Speaker Emulation, Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Delay não pode ser mapeado.
+Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Delay não pode ser mapeado.

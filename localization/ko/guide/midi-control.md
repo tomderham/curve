@@ -100,6 +100,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Stereo Utility | 모드 및 폭 |
 | Widener | Model, 버튼, 노브 |
 | Headphone Crossfeed | 양 |
+| Headphone Speaker Emulation | Ambience, Size, Damping |
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse, Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous, Level |
@@ -108,4 +109,4 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Score Viewer | Next Page, Previous Page |
 | IR Loader | Next IR, Previous IR, 노브 |
 
-Headphone Speaker Emulation, Invert Phase, Mid/Side Encoder 및 Decoder에는 설정이 없으므로 대신 바이패스를 매핑하십시오. Delay는 매핑할 수 없습니다.
+Invert Phase, Mid/Side Encoder 및 Decoder에는 설정이 없으므로 대신 바이패스를 매핑하십시오. Delay는 매핑할 수 없습니다.

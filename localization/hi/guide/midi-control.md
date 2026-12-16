@@ -100,6 +100,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Amount |
+| Headphone Speaker Emulation | Ambience, Size और Damping |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse और Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous और Level |
@@ -108,4 +109,4 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Score Viewer | Next Page और Previous Page |
 | IR Loader | Next IR और Previous IR, और इसके नॉब |
 
-Headphone Speaker Emulation, Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Delay मैप नहीं किया जा सकता।
+Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Delay मैप नहीं किया जा सकता।

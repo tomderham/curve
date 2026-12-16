@@ -7,7 +7,7 @@ Curveには次のプラグインが含まれています。プリセットにプ
 Meter、Tuner、Audio Recorder、Looper、Player、Metronome、Music Remoteのウインドウは、たとえばステージ用のレイアウトに合わせて小さくすると、演奏に使うコントロールを残し、小さくなるにつれてオプションを省きます。大きくすると元に戻ります。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、IR Loader、およびエフェクト（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo、Tremolo）のウインドウは好きな大きさにでき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、およびエフェクト（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo、Tremolo）のウインドウは好きな大きさにでき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。
 ## ツール (Tools)
 
 ツールにはオーディオがなく、ウインドウだけがあります。Transport、Score Viewer、Music Remoteです。Curve Pluginsの最初に並び、エディタでは接続するノードとしてではなく、信号の流れの外側にある上部の帯にチップとして表示されます。チップをダブルクリックするか、ウインドウボタンをクリックするとウインドウが開き、もう一度ボタンをクリックすると閉じます。右クリックすると、ノードと同じオプションが表示されます。1つのプリセットに置けるのは各ツール1つまでです。すでにあるツール(メニューでチェックが付いています)を選ぶと、そのウインドウが最前面に表示されます。[メニューバーパネル](menu-bar-panel.md)のToolsセクションには、ツールごとにボタンを表示できます。このセクションは、Preferences > Menu Barでオンにするまではオフです。
@@ -66,7 +66,7 @@ Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utili
 ## ヘッドフォン (Headphones)
 
 - **Headphone Crossfeed:** ヘッドフォンでより自然なステレオ定位を得るためのクロスフィードで、量を調整できます。ウインドウのフットスイッチで比較のためにオン・オフでき、ノード自体のバイパスボタンと同じ働きをします。ステレオ。
-- **Headphone Speaker Emulation:** ヘッドフォンで、クロスフィードを含めてミッドフィールドのスタジオスピーカーをエミュレートします。ステレオ。
+- **Headphone Speaker Emulation:** ヘッドフォンで聴く、コントロールルームの2本のスピーカーです。Headphone Crossfeedに、いくつかの初期反射と部屋の響きが加わります。**Ambience**はスピーカーに対する部屋の響きの大きさを決めます（いちばん下のOffでは、クロスフィードだけが残ります）。**Size**は部屋の反射を遅らせ、響きを長くします（逆方向では短くします）。**Damping**は高域の響く時間を短くし、よりデッドで暗い部屋にします。ウインドウのフットスイッチで比較のためにオン・オフでき、ノード自体のバイパスボタンと同じ働きをします。ステレオ。
 
 ## レベル (Level)
 
