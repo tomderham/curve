@@ -42,6 +42,7 @@ Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
 Save Master Preset As...
+Ask When Plug-ins Change
 Arrange Plug-in Windows
 Interface Loopback (In)
 Previous Preset Control
@@ -123,6 +124,7 @@ Envelope Filter
 Stereo Inverted
 Previous Master
 Factory Presets
+Plug-in Formats
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -190,6 +192,7 @@ Micro-Pitch
 Octave Down
 Fourth Down
 Two Octaves
+Update List
 Start Over
 Compressor
 Curve Help

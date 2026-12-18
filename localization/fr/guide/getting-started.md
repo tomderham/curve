@@ -17,10 +17,12 @@ Cliquez sur l’icône de Curve dans la barre des menus pour ouvrir le [panneau 
 Ignorez cette étape si vous souhaitez uniquement utiliser les plug-ins intégrés de macOS, comme AUNBandEQ, ou [les plug-ins de Curve](curve-plugins.md).
 
 1. Sélectionnez Settings > Plug-in Manager.
-2. Cliquez sur Scan for New Plug-ins. Curve recherche à la fois les plug-ins AudioUnit et VST3, en ignorant un format dont aucun plug-in n’est installé. Cela peut prendre un certain temps, et macOS peut vous demander d’autoriser Curve à accéder aux dossiers utilisés par les plug-ins.
+2. Cliquez sur Scan for New Plug-ins. Curve recherche les plug-ins AU, VST3 et LV2, en ignorant un format dont aucun plug-in n’est installé. Cela peut prendre un certain temps, et macOS peut vous demander d’autoriser Curve à accéder aux dossiers utilisés par les plug-ins.
 3. Fermez la fenêtre.
 
-More..., juste à côté, propose les autres options, comme rechercher un seul format ou vider la liste.
+More..., juste à côté, propose les autres options, comme vider la liste. Sous Plug-in Formats, décochez un format que vous n’utilisez pas, par exemple VST3 si vous n’utilisez que des plug-ins AU : ses plug-ins sont retirés de la liste et les recherches l’ignorent. Les presets qui en utilisent un le chargent toujours, et les AU intégrés de macOS sont toujours conservés. Cochez-le de nouveau pour le rechercher.
+
+Lorsque des plug-ins sont installés, mis à jour ou supprimés, même pendant que Curve est ouvert, Curve demande s’il faut mettre à jour la liste, pour qu’elle ne devienne pas obsolète. Cliquez sur Update List pour ne rechercher que ceux qui ont changé. Pour ne plus être sollicité, décochez Ask When Plug-ins Change dans More....
 
 ## Choisir vos appareils audio
 

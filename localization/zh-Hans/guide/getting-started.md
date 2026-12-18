@@ -17,10 +17,12 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 如果你只想使用 macOS 的内置插件（例如 AUNBandEQ）或 [Curve 自带的插件](curve-plugins.md)，可以跳过此步骤。
 
 1. 选择 Settings > Plug-in Manager。
-2. 点按 Scan for New Plug-ins。它会同时扫描 AudioUnit 和 VST3 插件，并跳过未安装任何插件的格式。这可能需要一些时间，macOS 可能会要求你允许 Curve 访问插件使用的文件夹。
+2. 点按 Scan for New Plug-ins。它会扫描 AU、VST3 和 LV2 插件，并跳过未安装任何插件的格式。这可能需要一些时间，macOS 可能会要求你允许 Curve 访问插件使用的文件夹。
 3. 关闭窗口。
 
-旁边的 More... 包含其他选项，例如只扫描一种格式或清除列表。
+旁边的 More... 包含其他选项，例如清除列表。在 Plug-in Formats 下，取消勾选你不使用的格式，例如只使用 AU 插件时取消勾选 VST3：该格式的插件会从列表中移除，扫描时也会跳过它。使用其中某个插件的预设仍会加载它，而 macOS 的内置 AU 始终保留。再次勾选即可扫描该格式。
+
+当插件被安装、更新或移除时（包括 Curve 正在运行时），Curve 会询问是否更新列表，以免列表过时。点按 Update List 只扫描有变化的插件。如果不想再被询问，请在 More... 中取消勾选 Ask When Plug-ins Change。
 
 ## 选择音频设备
 
