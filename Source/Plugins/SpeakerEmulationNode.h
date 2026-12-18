@@ -28,7 +28,7 @@
     Two speakers in a room, on headphones: each speaker reaches each ear, with the room's
     reflections and ambience (see SpeakerEmulationDsp.h). Two models: Classic, a control room's
     response through the crossfeed's paths, with Size and Damping; Natural, a room made from its
-    dimensions, treatment, reflections and the speakers' kind and place, heard through a measured
+    dimensions, finish, treatment, reflections and the speakers' kind and place, heard through a measured
     head that Head and Pinna scale to the listener's. The four impulse responses are made for the
     session's rate when it's prepared, and again, on a thread of their own, when a setting changes;
     the new ones crossfade in over 50 ms. Played by a zero-latency convolution.
@@ -88,6 +88,8 @@ public:
     InternalParameter& getAngleParameter() noexcept     { return *angleParam; }
     InternalParameter& getTreatmentParameter() noexcept { return *treatmentParam; }
     InternalParameter& getReflectionsParameter() noexcept { return *reflectionsParam; }
+    /** What the treatment and the floor are made of: Panels or Wood. */
+    InternalParameter& getFinishParameter() noexcept    { return *finishParam; }
     /** The speakers: Mains (flush in the front wall), Midfield, Coaxial or Nearfield. */
     InternalParameter& getMonitorsParameter() noexcept  { return *monitorsParam; }
     /** The listener's head and pinnae, as a share of the measured head's (%). */
@@ -129,6 +131,7 @@ private:
     InternalParameter* angleParam = nullptr;
     InternalParameter* treatmentParam = nullptr;
     InternalParameter* reflectionsParam = nullptr;
+    InternalParameter* finishParam = nullptr;
     InternalParameter* monitorsParam = nullptr;
     InternalParameter* headParam = nullptr;
     InternalParameter* pinnaParam = nullptr;

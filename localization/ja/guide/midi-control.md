@@ -100,7 +100,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Stereo Utility | モードと幅 |
 | Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Model、Amount、Angle |
-| Headphone Speaker Emulation | Model、Monitors、Console、各ノブ |
+| Headphone Speaker Emulation | Model、Finish、Monitors、Console、各ノブ |
 | A/B Switch | Input |
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse、Half Speed |

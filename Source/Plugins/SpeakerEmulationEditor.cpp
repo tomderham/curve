@@ -17,7 +17,7 @@
 
 //==============================================================================
 /*  The Speaker Emulation's window: Classic or Natural, then the model's knobs. Classic: Ambience,
-    Size and Damping. Natural: the room (Width, Length, Height, Treatment, Reflections, Ambience)
+    Size and Damping. Natural: the room (Finish, Width, Length, Height, Treatment, Reflections, Ambience)
     above the speakers (Distance, Angle, Monitors, Console), the listener (Head, Pinna) and Room EQ. The footswitch
     on the right.
 */
@@ -102,6 +102,18 @@ public:
         monitorsBinding->onParameterChanged = [this] { showDistanceDefault(); };
         showDistanceDefault();
 
+        finishBox.addItemList ({ "Panels", "Wood" }, 1);
+        finishBox.setTooltip ("What the room's treatment and floor are made of. Panels: porous panels and carpet, which absorb the treble "
+                              "at least as much as the mids, so the room's sound darkens as it dies away. Wood: slatted wood and a wooden "
+                              "floor, which absorb the mids more than the treble, so the room's sound is brighter and brightens as it dies away");
+        content.addAndMakeVisible (finishBox);
+        finishLabel.setText ("Finish", juce::dontSendNotification);
+        finishLabel.setFont (juce::FontOptions (11.0f));
+        finishLabel.setJustificationType (juce::Justification::centredRight);
+        finishLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (finishLabel);
+        finishBinding = std::make_unique<InternalComboBoxBinding> (node.getFinishParameter(), finishBox);
+
         for (auto* label : { &roomLabel, &speakersLabel, &listenerLabel })
         {
             label->setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
@@ -160,6 +172,8 @@ private:
         if (natural)
         {
             roomLabel.setBounds (14, knobTop - 4, 60, 14);
+            finishLabel.setBounds (10 + 3 * slotWidth, 41, 54, 16);
+            finishBox.setBounds (10 + 3 * slotWidth + 60, 38, slotWidth + 30, 22);
             speakersLabel.setBounds (14, knobTop + rowHeight - 4, 80, 14);
             listenerLabel.setBounds (14 + 3 * slotWidth, knobTop + rowHeight - 4, 80, 14);
             place (widthSlider, widthLabel, 0, knobTop + 8);
@@ -216,7 +230,7 @@ private:
                                                                 &reflectionsLabel, &distanceSlider,
                                                                 &distanceLabel, &angleSlider, &angleLabel, &monitorsBox, &monitorsLabel,
                                                                 &headSlider, &headLabel, &pinnaSlider, &pinnaLabel, &roomEqSlider,
-                                                                &roomEqLabel, &consoleButton,
+                                                                &roomEqLabel, &consoleButton, &finishBox, &finishLabel,
                                                                 &roomLabel, &speakersLabel, &listenerLabel })
             c->setVisible (natural);
 
@@ -245,8 +259,8 @@ private:
     SpeakerEmulationNode& node;
     bool natural = false;
     juce::Label updatingLabel;
-    juce::Label titleLabel, roomLabel, speakersLabel, listenerLabel, monitorsLabel;
-    juce::ComboBox monitorsBox;
+    juce::Label titleLabel, roomLabel, speakersLabel, listenerLabel, monitorsLabel, finishLabel;
+    juce::ComboBox monitorsBox, finishBox;
     std::array<juce::TextButton, 2> modelButtons;
     juce::Label ambienceLabel, sizeLabel, dampingLabel, widthLabel, lengthLabel, heightLabel, treatmentLabel, reflectionsLabel, distanceLabel,
                 angleLabel, headLabel, pinnaLabel, roomEqLabel;
@@ -270,7 +284,7 @@ private:
     InternalSliderBinding roomEqBinding    { node.getRoomEqParameter(), roomEqSlider };
     InternalButtonBinding consoleBinding      { node.getConsoleParameter(), consoleButton };
     InternalButtonBinding bypassBinding    { node.getBypassParam(), bypassSwitch };
-    std::unique_ptr<InternalComboBoxBinding> monitorsBinding;
+    std::unique_ptr<InternalComboBoxBinding> monitorsBinding, finishBinding;
 };
 
 juce::AudioProcessorEditor* SpeakerEmulationNode::createEditor()

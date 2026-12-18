@@ -415,6 +415,12 @@ enum class Model { classic, natural };
 enum class Monitors { mains, midfield, coaxial, nearfield };
 constexpr int numMonitors = 4;
 
+/** Natural's room's finish: Panels, porous panels and carpet, which absorb the treble at least as
+    much as the mids, so the room's sound darkens as it decays; or Wood, slatted wood and a wooden
+    floor, which absorb the mids more than the treble, so it brightens. */
+enum class Finish { panels, wood };
+constexpr int numFinishes = 2;
+
 /** Where each kind is usually listened to from, m: mains from as far as they are apart (the
     listening guides' equilateral triangle, 2-3 m), the smaller ones closer. Distance starts here. */
 constexpr double defaultDistanceMeters[numMonitors] = { 2.5, 2.0, 1.5, 1.2 };
@@ -452,6 +458,9 @@ struct Settings
         scatter into the room's diffuse sound. */
     double reflections = 0.05;
 
+    /** What the treatment and the floor are made of. */
+    Finish finish = Finish::panels;
+
     Monitors monitors = Monitors::mains;
 
     /** The listener's head and pinnae, as a share of the measured head's: 0.85 to 1.15. */
@@ -473,7 +482,7 @@ struct Settings
             return same (size, o.size) && same (damping, o.damping);
         return same (widthMeters, o.widthMeters) && same (lengthMeters, o.lengthMeters) && same (heightMeters, o.heightMeters)
             && same (distanceMeters, o.distanceMeters) && same (angleDegrees, o.angleDegrees) && same (treatment, o.treatment)
-            && same (reflections, o.reflections) && monitors == o.monitors
+            && same (reflections, o.reflections) && finish == o.finish && monitors == o.monitors
             && same (headSize, o.headSize) && same (pinnaSize, o.pinnaSize) && console == o.console && same (roomEq, o.roomEq);
     }
     bool operator!= (const Settings& o) const noexcept { return ! (*this == o); }
@@ -485,8 +494,8 @@ constexpr double minSize = 0.5, maxSize = 2.0;
 //==============================================================================
 /** Natural's room: a rectangular room, the listener on its center line facing the front wall, the
     speakers either side of center, pointing at the listener: mains flush in the front wall above
-    ear height, the others free-standing at ear height. Its walls all absorb
-    alike, by frequency, between a bare room's figures and a treated one's. */
+    ear height, the others free-standing at ear height. Each surface absorbs, by frequency, as its
+    finish's materials do, between a bare room's figures and a treated one's. */
 namespace Natural
 {
 constexpr double speedOfSound = CrossfeedDsp::Natural::speedOfSound;
@@ -529,9 +538,14 @@ constexpr double octaveHz[numOctaves]          = { 63.0, 125.0, 250.0, 500.0, 10
     concrete floor. Treatment: 100 mm mineral fiber over a 100 mm gap (ceiling cloud, front wall);
     a deep rear-wall bass trap with slats; 50 mm mineral fiber at the side walls' first reflections;
     heavy carpet on the floor (Bies and Hansen). Below 125 Hz, from the panels' and the porous
-    layers' theory, since measuring rooms don't go that low. */
+    layers' theory, since measuring rooms don't go that low. Wood's: slats (15 mm thick, 23% open)
+    over the front wall's mineral fiber, from 500 Hz the mean of Riionheimo, Naveri, Lokki and Moller's
+    reverberation-room measurements ("Sound absorption of slat structures for practical
+    applications", Proc. IOA 40(3), 2018), below it the fiber's own, as they found; and parquet
+    set in asphalt on concrete (the handbooks' tables, as in Everest, Master Handbook of Acoustics,
+    appendix A). */
 constexpr int numAbsorptionBands = 10;
-enum Material { plasterboard, concrete, cloud, bassTrap, frontPanels, sidePanels, carpet, numMaterials };
+enum Material { plasterboard, concrete, cloud, bassTrap, frontPanels, sidePanels, carpet, slats, parquet, numMaterials };
 constexpr double materialAbsorption[numMaterials][numAbsorptionBands] = {
     { 0.15, 0.35, 0.29, 0.10, 0.05, 0.04, 0.07, 0.09, 0.09, 0.09 },   // plasterboard on studs
     { 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.03, 0.03 },   // concrete
@@ -540,21 +554,35 @@ constexpr double materialAbsorption[numMaterials][numAbsorptionBands] = {
     { 0.08, 0.30, 0.84, 0.95, 0.98, 0.98, 0.96, 0.95, 0.95, 0.95 },   // front-wall panels
     { 0.02, 0.05, 0.17, 0.86, 0.98, 0.98, 0.98, 0.98, 0.98, 0.98 },   // side-wall panels
     { 0.01, 0.01, 0.02, 0.06, 0.14, 0.37, 0.60, 0.65, 0.65, 0.65 },   // carpet
+    { 0.08, 0.30, 0.84, 0.95, 0.87, 0.66, 0.48, 0.41, 0.39, 0.39 },   // slats over porous absorber
+    { 0.01, 0.02, 0.04, 0.04, 0.07, 0.06, 0.06, 0.07, 0.07, 0.07 },   // parquet on concrete
 };
 
 /** The six surfaces: the walls at x = 0 (the listener's right) and x = width, the front wall
     (y = 0) and the rear, the floor and the ceiling. Each is its bare material, and over a share of
     it (a well-treated control room's, at Treatment 100%) its treatment, which absorbs on top of
-    what the surface behind it still does. */
+    what the surface behind it still does. Wood's side walls are mostly slats, where the mids go;
+    its ceiling cloud is a little smaller, so more treble comes back; its floor is parquet, with a
+    rug under the listening chair. */
 enum Wall { rightWall, leftWall, frontWall, rearWall, floorWall, ceilingWall, numWalls };
 struct Surface { Material bare, treatment; double coverage; };
-constexpr Surface surfaces[numWalls] = {
-    { plasterboard, sidePanels, 0.55 },
-    { plasterboard, sidePanels, 0.55 },
-    { plasterboard, frontPanels, 0.65 },
-    { plasterboard, bassTrap, 0.85 },
-    { concrete, carpet, 0.60 },
-    { plasterboard, cloud, 0.75 },
+constexpr Surface surfaces[numFinishes][numWalls] = {
+    {   // panels
+        { plasterboard, sidePanels, 0.55 },
+        { plasterboard, sidePanels, 0.55 },
+        { plasterboard, frontPanels, 0.65 },
+        { plasterboard, bassTrap, 0.85 },
+        { concrete, carpet, 0.60 },
+        { plasterboard, cloud, 0.75 },
+    },
+    {   // wood
+        { plasterboard, slats, 0.85 },
+        { plasterboard, slats, 0.85 },
+        { plasterboard, frontPanels, 0.65 },
+        { plasterboard, bassTrap, 0.85 },
+        { parquet, carpet, 0.15 },
+        { plasterboard, cloud, 0.70 },
+    },
 };
 
 /** Mains' baffles: the hard front wall the speakers are set in, both together, m^2, and theirs. */
@@ -682,6 +710,7 @@ struct Layout
     Point rightward { -1.0, 0.0, 0.0 };
     double distance, angleDegrees;
     bool mains = false;   // the speakers flush in the front wall
+    Finish finish = Finish::panels;
 
     double volume() const noexcept  { return width * length * height; }
     double surface() const noexcept { return 2.0 * (width * length + width * height + length * height); }
@@ -693,7 +722,7 @@ struct Layout
     /** A wall's absorption: its bare share, its treated share and, with mains, their baffles. */
     double absorption (int wall, double treatment, double hz) const noexcept
     {
-        const auto& w = surfaces[wall];
+        const auto& w = surfaces[(int) finish][wall];
         const double bare = materialAt (w.bare, hz);
         const double treated = 1.0 - (1.0 - bare) * (1.0 - materialAt (w.treatment, hz));
         const double covered = std::clamp (treatment, 0.0, 1.0) * w.coverage;
@@ -724,6 +753,7 @@ inline Layout layout (const Settings& s) noexcept
     const double a = l.angleDegrees * pi / 180.0, sine = std::sin (a), cosine = std::cos (a);
 
     double d = std::clamp (s.distanceMeters, minDistance, maxDistance);
+    l.finish = s.finish;
     l.mains = flush (s.monitors);
     if (l.mains)
     {

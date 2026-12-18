@@ -100,7 +100,7 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Stereo Utility | Mode and width |
 | Widener | Model, its buttons and its knobs |
 | Headphone Crossfeed | Model, Amount and Angle |
-| Headphone Speaker Emulation | Model, Monitors, Console and its knobs |
+| Headphone Speaker Emulation | Model, Finish, Monitors, Console and its knobs |
 | A/B Switch | Input |
 | Audio Recorder | Record start and stop, and Auto (start on sound) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse and Half Speed |

@@ -147,6 +147,7 @@ int main()
         a.getPinnaParameter().set (91.0f);
         a.getConsoleParameter().set (1.0f);
         a.getRoomEqParameter().set (40.0f);
+        a.getFinishParameter().set (1.0f);
         juce::MemoryBlock state;
         a.getStateInformation (state);
         SpeakerEmulationNode b;
@@ -158,7 +159,7 @@ int main()
                && std::abs (b.getTreatmentParameter().get() - 70.0f) < 0.01f && std::abs (b.getReflectionsParameter().get() - 30.0f) < 0.01f
                && b.getMonitorsParameter().getIndex() == 3 && std::abs (b.getHeadParameter().get() - 108.0f) < 0.01f
                && std::abs (b.getPinnaParameter().get() - 91.0f) < 0.01f && b.getConsoleParameter().isOn()
-               && std::abs (b.getRoomEqParameter().get() - 40.0f) < 0.01f);
+               && std::abs (b.getRoomEqParameter().get() - 40.0f) < 0.01f && b.getFinishParameter().getIndex() == 1);
 
         // A preset from before Natural: Classic
         juce::XmlElement old ("SPEAKER_EMULATION_SETTINGS");
@@ -168,6 +169,7 @@ int main()
         juce::AudioProcessor::copyXmlToBinary (old, oldState);
         b.setStateInformation (oldState.getData(), (int) oldState.getSize());
         check ("State: a preset from before Natural is Classic", b.getModelParameter().getIndex() == 0);
+        check ("State: a preset from before Finish is Panels", b.getFinishParameter().getIndex() == 0);
 
         SpeakerEmulationNode node;
         node.getModelParameter().set (1.0f);
@@ -178,6 +180,7 @@ int main()
         node.getPinnaParameter().set (95.0f);
         node.getConsoleParameter().set (1.0f);
         node.getRoomEqParameter().set (50.0f);
+        node.getFinishParameter().set (1.0f);
         node.prepareToPlay (rate, 64);
         SpeakerEmulationDsp::Settings s;
         s.model = SpeakerEmulationDsp::Model::natural;
@@ -189,6 +192,7 @@ int main()
         s.pinnaSize = 0.95;
         s.console = true;
         s.roomEq = 0.5;
+        s.finish = SpeakerEmulationDsp::Finish::wood;
         const auto out = impulseResponse (node, rate, length);
         check ("Natural: plays Natural's responses", errorAgainst (out, SpeakerEmulationDsp::makeNatural (rate, s)) < 1.0e-5);
         check ("Natural: tail is its responses' length", std::abs (node.getTailLengthSeconds() - SpeakerEmulationDsp::responseSeconds (s)) < 1.0e-9);
@@ -196,10 +200,11 @@ int main()
         {
             SpeakerEmulationNode fresh;
             const SpeakerEmulationDsp::Settings defaults;
-            check ("Natural: a new node's Treatment, Reflections, Monitors, Head, Pinna, Console and Room EQ are the defaults",
+            check ("Natural: a new node's Treatment, Reflections, Finish, Monitors, Head, Pinna, Console and Room EQ are the defaults",
                    std::abs (fresh.getTreatmentParameter().get() - (float) (100.0 * defaults.treatment)) < 0.01f
                    && std::abs (fresh.getReflectionsParameter().get() - (float) (100.0 * defaults.reflections)) < 0.01f
                    && fresh.getMonitorsParameter().getIndex() == (int) defaults.monitors
+                   && fresh.getFinishParameter().getIndex() == (int) defaults.finish
                    && std::abs (fresh.getHeadParameter().get() - (float) (100.0 * defaults.headSize)) < 0.01f
                    && std::abs (fresh.getPinnaParameter().get() - (float) (100.0 * defaults.pinnaSize)) < 0.01f
                    && fresh.getConsoleParameter().isOn() == defaults.console

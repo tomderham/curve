@@ -184,6 +184,11 @@ SpeakerEmulationNode::SpeakerEmulationNode()
         consoleParam = p.get();
         addHostedParameter (std::move (p));
     }
+    {
+        auto p = InternalParameter::makeChoice ("finish", "Finish", { "Panels", "Wood" }, (int) SpeakerEmulationDsp::Settings().finish);
+        finishParam = p.get();
+        addHostedParameter (std::move (p));
+    }
 
     lastMonitors = monitorsParam->getIndex();
     monitorsParam->addListener (this);
@@ -211,6 +216,7 @@ SpeakerEmulationDsp::Settings SpeakerEmulationNode::currentSettings() const
     s.angleDegrees = angleParam->get();
     s.treatment = treatmentParam->get() / 100.0;
     s.reflections = reflectionsParam->get() / 100.0;
+    s.finish = (SpeakerEmulationDsp::Finish) juce::jlimit (0, SpeakerEmulationDsp::numFinishes - 1, finishParam->getIndex());
     s.monitors = (SpeakerEmulationDsp::Monitors) juce::jlimit (0, SpeakerEmulationDsp::numMonitors - 1, monitorsParam->getIndex());
     s.headSize = headParam->get() / 100.0;
     s.pinnaSize = pinnaParam->get() / 100.0;
@@ -271,6 +277,7 @@ void SpeakerEmulationNode::getStateInformation (juce::MemoryBlock& destData)
                      headParam, pinnaParam, roomEqParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("monitors", monitorsParam->getIndex());
+    xml.setAttribute ("finish", finishParam->getIndex() == 1 ? "wood" : "panels");
     xml.setAttribute ("console", consoleParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     xml.setAttribute ("version", 2);
@@ -311,6 +318,7 @@ void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInByte
             angleParam->set ((float) xml->getDoubleAttribute ("angle", defaults.angleDegrees));
             treatmentParam->set ((float) xml->getDoubleAttribute ("treatment", 100.0 * defaults.treatment));
             reflectionsParam->set ((float) xml->getDoubleAttribute ("reflections", 100.0 * defaults.reflections));
+            finishParam->set (xml->getStringAttribute ("finish", "panels") == "wood" ? 1.0f : 0.0f);
             monitorsParam->set ((float) xml->getIntAttribute ("monitors", (int) defaults.monitors));
             lastMonitors = monitorsParam->getIndex();
             headParam->set ((float) xml->getDoubleAttribute ("head", 100.0 * defaults.headSize));

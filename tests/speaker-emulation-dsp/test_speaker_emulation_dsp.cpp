@@ -758,6 +758,38 @@ void testNatural()
         checkRange (name, worstDecay, 0.0, 0.12);
     }
 
+    // Finish: Panels' porous treatment and carpet absorb the treble at least as much as the mids, so
+    // the room's decay shortens up the band; Wood's slats and floor absorb the mids more, so its
+    // treble outlasts them, by the formula and in the room made. Both stay control rooms: in a large
+    // room at Treatment 100%, neither rings past 0.45 s from 125 Hz to 4 kHz
+    {
+        Settings big = settings;
+        big.widthMeters = 12.0;
+        big.lengthMeters = 15.0;
+        big.heightMeters = 6.0;
+        big.treatment = 1.0;
+        Settings wood = big;
+        wood.finish = Finish::wood;
+        const auto lp = Natural::layout (big), lw = Natural::layout (wood);
+        const auto rise = [] (const Natural::Layout& x) { return Natural::reverbTime (x, 1.0, 2000.0) / Natural::reverbTime (x, 1.0, 500.0); };
+        checkRange ("Natural, Panels: decay at 2 kHz re 500 Hz", rise (lp), 0.75, 1.0);
+        checkRange ("Natural, Wood: decay at 2 kHz re 500 Hz", rise (lw), 1.15, 1.6);
+        double longest = 0.0;
+        for (const auto* x : { &lp, &lw })
+            for (double hz : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0 })
+                longest = std::max (longest, Natural::reverbTime (*x, 1.0, hz));
+        checkRange ("Natural, large room at Treatment 100%: longest decay 125 Hz-4 kHz, either finish (s)", longest, 0.2, 0.45);
+
+        const auto r = roomOf (wood);
+        double low = 0.0, high = 0.0;
+        for (int p : { 0, 3 })
+        {
+            low += 0.5 * decayTime (octave (r, p, 500.0));
+            high += 0.5 * decayTime (octave (r, p, 2000.0));
+        }
+        checkRange ("Natural, Wood: the room made, decay at 2 kHz re 500 Hz", high / low, 1.1, 1.7);
+    }
+
     {
         const auto direct = makeNatural (rate, settings, false);
         double worst = 0.0;
