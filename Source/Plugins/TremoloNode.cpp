@@ -14,6 +14,7 @@
 
 #include "TremoloNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
 class TremoloEditor final : public Curve::ScalingEditor,
@@ -21,9 +22,11 @@ class TremoloEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit TremoloEditor (TremoloNode& owner)
-        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
           node (owner)
     {
+        content.addAndMakeVisible (graph);
+
         titleLabel.setText ("Tremolo", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -47,11 +50,17 @@ public:
         syncButton.setTooltip ("Follows the tempo: the rate becomes a note value, and while the transport plays, the LFO follows the beat");
         content.addAndMakeVisible (syncButton);
 
-        rateReadout.setFont (juce::FontOptions (10.0f));
-        rateReadout.setJustificationType (juce::Justification::centredLeft);
-        rateReadout.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        rateReadout.setFont (juce::FontOptions (9.0f));
+        rateReadout.setJustificationType (juce::Justification::centredRight);
+        rateReadout.setBorderSize ({});
+        rateReadout.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         rateReadout.setTooltip ("The LFO's rate now");
         content.addAndMakeVisible (rateReadout);
+
+        // The hardware's knobs as on a pedal or an amp; Curve's own (Sync's note value, Drive) keep Curve's
+        for (auto* slider : { &rateSlider, &waveSlider, &depthSlider, &opticalSpeedSlider, &opticalIntensitySlider,
+                              &harmonicSpeedSlider, &harmonicIntensitySlider })
+            slider->setLookAndFeel (&knobLook);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         syncBinding.onParameterChanged = [this] { showModel(); };
@@ -75,31 +84,39 @@ public:
         int x = width / 2 - 3 * segmentWidth / 2;
         for (auto* b : { &vcaButton, &opticalButton, &harmonicButton })
         {
-            b->setBounds (x, 34, segmentWidth, 22);
+            b->setBounds (x, 46, segmentWidth, 22);
             x += segmentWidth;
         }
 
-        // The circuit's controls in a row, then Curve's own below
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        // The hardware's panel: the model, its level over time and its controls; Curve's own below it
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        graph.toBack();
+
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
         {
-            const int left = 10 + slot * slotWidth;
-            label.setBounds (left, 64, slotWidth, 16);
-            slider.setBounds (left + 4, 80, slotWidth - 8, 80);
+            const int left = 10 + juce::roundToInt (slot * slotWidth);
+            label.setBounds (left, 138, slotWidth, 16);
+            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
         };
 
-        place (rateSlider, rateLabel, 0);
-        place (opticalSpeedSlider, opticalSpeedLabel, 0);
-        place (harmonicSpeedSlider, harmonicSpeedLabel, 0);
-        place (divisionSlider, divisionLabel, 0);
-        place (waveSlider, waveLabel, 1);
-        place (depthSlider, depthLabel, 2);
-        place (opticalIntensitySlider, opticalIntensityLabel, 1);
-        place (harmonicIntensitySlider, harmonicIntensityLabel, 1);
+        // The pedal's three knobs, or the amp's two, centred
+        place (rateSlider, rateLabel, 0.5f);
+        place (waveSlider, waveLabel, 1.5f);
+        place (depthSlider, depthLabel, 2.5f);
+        place (opticalSpeedSlider, opticalSpeedLabel, 1.0f);
+        place (opticalIntensitySlider, opticalIntensityLabel, 2.0f);
+        place (harmonicSpeedSlider, harmonicSpeedLabel, 1.0f);
+        place (harmonicIntensitySlider, harmonicIntensityLabel, 2.0f);
+        place (divisionSlider, divisionLabel, node.getModel() == TremoloNode::Model::vca ? 0.5f : 1.0f);
 
-        syncButton.setBounds (14, 176, slotWidth, 22);
-        rateReadout.setBounds (14, 200, 2 * slotWidth - 10, 14);
-        driveLabel.setBounds (10 + 2 * slotWidth, 168, slotWidth, 16);
-        driveSlider.setBounds (14 + 2 * slotWidth, 184, slotWidth - 8, 60);
+        // Curve's own: Sync, and Drive for the harmonic model
+        syncButton.setBounds (14, 266, slotWidth, 22);
+        driveLabel.setBounds (10 + slotWidth, 244, slotWidth, 16);
+        driveSlider.setBounds (14 + slotWidth, 260, slotWidth - 8, 60);
+
+        // The rate now, over the plot
+        rateReadout.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (110));
     }
 
 private:
@@ -107,7 +124,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -198,23 +215,69 @@ private:
         show (isVca,                  { &waveSlider, &waveLabel, &depthSlider, &depthLabel });
         show (isOptical,              { &opticalIntensitySlider, &opticalIntensityLabel });
         show (isHarmonic,             { &harmonicIntensitySlider, &harmonicIntensityLabel, &driveSlider, &driveLabel });
+
+        layoutContent();   // Sync's note value takes the rate knob's place, which differs by model
+        graph.setColour (colour);
+        requestPicture();
+    }
+
+    /** What shapes the picture, to see when it needs working out again. */
+    std::array<float, 12> pictureKey() const
+    {
+        return { (float) node.getModel(), node.getRateParameter().get(), node.getWaveParameter().get(), node.getDepthParameter().get(),
+                 node.getOpticalSpeedParameter().get(), node.getOpticalIntensityParameter().get(), node.getHarmonicSpeedParameter().get(),
+                 node.getHarmonicIntensityParameter().get(), node.getHarmonicDriveParameter().get(),
+                 node.getSyncParameter().isOn() ? 1.0f : 0.0f, (float) node.getDivisionParameter().getIndex(), (float) node.getLastBpm() };
+    }
+
+    /** The level over time, worked out on the worker: the whole model playing a steady tone. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        const auto model = node.getModel();
+        worker.request ([this, model]
+        {
+            auto levels = node.previewLevels (Curve::Faceplate::GraphPanel::seconds, 400);
+            return std::function<void()> ([this, model, levels = std::move (levels)]
+            {
+                std::vector<Curve::Faceplate::GraphPanel::Level> lines;
+                juce::String caption;
+                if (model == TremoloNode::Model::harmonic && levels.size() == 2)
+                {
+                    lines = { { levels[0], "the lows (200 Hz)" }, { levels[1], "the highs (2 kHz)" } };
+                    caption = "Rising and falling in turn:";
+                }
+                else if (! levels.empty())
+                {
+                    lines = { { levels[0], {} } };
+                    caption = model == TremoloNode::Model::vca ? "The VCA's gain: the LFO's triangle, shaped by Wave, scaled by Depth"
+                                                               : "The level, as the neon lamp lights the cell and it pulls the level down";
+                }
+                graph.setLevels (std::move (lines), modelColour (model), caption);
+            });
+        });
     }
 
     void timerCallback() override
     {
+        if (pictureKey() != shownKey)
+            requestPicture();
+
         const double hz = node.getLfoHz();
-        auto text = hz > 0.0 ? juce::String (hz, 2) + " Hz" : juce::String();    // nothing to show before it's prepared
+        auto text = hz > 0.0 ? "Now " + juce::String (hz, 2) + " Hz" : juce::String();    // nothing to show before it's prepared
         if (node.isSyncHeld())
         {
             const auto model = node.getModel();
-            text << (hz > 0.5 * (TremoloNode::minHz (model) + TremoloNode::maxHz (model))
-                         ? ", the circuit's fastest" : ", the circuit's slowest");
+            text << (hz > 0.5 * (TremoloNode::minHz (model) + TremoloNode::maxHz (model)) ? " (its fastest)" : " (its slowest)");
         }
         if (rateReadout.getText() != text)
             rateReadout.setText (text, juce::dontSendNotification);
     }
 
     TremoloNode& node;
+    Curve::Faceplate::KnobLook knobLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
+    Curve::Faceplate::GraphPanel graph;
+    std::array<float, 12> shownKey {};
     juce::Label titleLabel;
     juce::TextButton vcaButton { "VCA" }, opticalButton { "Optical" }, harmonicButton { "Harmonic" };
     juce::ToggleButton syncButton { "Sync" };
@@ -236,6 +299,9 @@ private:
     InternalSliderBinding divisionBinding          { node.getDivisionParameter(), divisionSlider };
     InternalButtonBinding syncBinding              { node.getSyncParameter(), syncButton };
     InternalButtonBinding bypassBinding            { node.getBypassParam(), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================
@@ -385,29 +451,54 @@ double TremoloNode::maxHz (Model model) noexcept
     return TremoloDsp::Vca::maxHz();
 }
 
-void TremoloNode::updateControls (double bpm)
+TremoloDsp::VcaControls TremoloNode::vcaControls (double bpm) const
 {
-    const double synced = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
-
     TremoloDsp::VcaControls v;
     v.rate = rateParam->get() / 100.0;
     v.wave = waveParam->get() / 100.0;
     v.depth = depthParam->get() / 100.0;
-    v.syncHz = synced;
-    vca.setControls (v);
+    v.syncHz = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
+    return v;
+}
 
+TremoloDsp::AmpControls TremoloNode::opticalControls (double bpm) const
+{
     TremoloDsp::AmpControls o;
     o.speed = opticalSpeedParam->get() / 100.0;
     o.intensity = opticalIntensityParam->get() / 100.0;
-    o.syncHz = synced;
-    optical.setControls (o);
+    o.syncHz = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
+    return o;
+}
 
+TremoloDsp::AmpControls TremoloNode::harmonicControls (double bpm) const
+{
     TremoloDsp::AmpControls h;
     h.speed = harmonicSpeedParam->get() / 100.0;
     h.intensity = harmonicIntensityParam->get() / 100.0;
     h.driveDb = harmonicDriveParam->get();
-    h.syncHz = synced;
-    harmonic.setControls (h);
+    h.syncHz = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
+    return h;
+}
+
+std::vector<std::vector<float>> TremoloNode::previewLevels (double seconds, int points) const
+{
+    const double bpm = lastBpm.load();
+    switch (getModel())
+    {
+        case Model::vca:      return TremoloDsp::previewLevels<TremoloDsp::Vca> (vcaControls (bpm), { 1000.0 }, seconds, points);
+        case Model::optical:  return TremoloDsp::previewLevels<TremoloDsp::Optical> (opticalControls (bpm), { 1000.0 }, seconds, points);
+        case Model::harmonic: return TremoloDsp::previewLevels<TremoloDsp::Harmonic> (harmonicControls (bpm), { 200.0, 2000.0 }, seconds, points);
+    }
+    return {};
+}
+
+void TremoloNode::updateControls (double bpm)
+{
+    const double synced = syncParam->isOn() ? TremoloDsp::syncHz (divisionParam->getIndex(), bpm) : 0.0;
+    lastBpm.store (bpm);
+    vca.setControls (vcaControls (bpm));
+    optical.setControls (opticalControls (bpm));
+    harmonic.setControls (harmonicControls (bpm));
 
     switch (getModel())
     {

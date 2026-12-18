@@ -72,6 +72,7 @@ public:
     void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption)
     {
         envelope.clear();
+        levels.clear();
         values = std::move (newValues);
         range = newRange;
         scale = std::move (newScale);
@@ -84,10 +85,36 @@ public:
     void setEnvelope (std::vector<float> newPeaks, double dimUntil, juce::Colour newColour, juce::String newCaption)
     {
         values.clear();
+        levels.clear();
         envelope = std::move (newPeaks);
         dimSeconds = dimUntil;
         colour = newColour;
         caption = std::move (newCaption);
+        repaint();
+    }
+
+    /** A gain (1 = unity) over the window's seconds, on a linear scale; one line, or more, each
+        named at its end (a second line takes a lighter shade). */
+    struct Level
+    {
+        std::vector<float> values;
+        juce::String name;
+    };
+
+    void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption)
+    {
+        values.clear();
+        envelope.clear();
+        levels = std::move (newLevels);
+        colour = newColour;
+        caption = std::move (newCaption);
+        repaint();
+    }
+
+    /** Just the panel, with an empty window, until the picture is worked out. */
+    void setColour (juce::Colour newColour)
+    {
+        colour = newColour;
         repaint();
     }
 
@@ -103,7 +130,9 @@ public:
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
-        if (! envelope.empty())
+        if (! levels.empty())
+            drawLevels (g, area, plot);
+        else if (! envelope.empty())
             drawEnvelope (g, area, plot);
         else
             drawTrace (g, area, plot);
@@ -180,6 +209,64 @@ private:
         g.strokePath (trace, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
+    void drawLevels (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        float top = 1.0f;
+        for (const auto& l : levels)
+            for (auto v : l.values)
+                top = std::max (top, v);
+        top *= 1.05f;
+        const auto yFor = [&] (float v) { return plot.getBottom() - plot.getHeight() * juce::jlimit (0.0f, 1.0f, v / top); };
+
+        // Lines at unity and 6 dB under, then the 0
+        for (float v : { 1.0f, 0.5f })
+            drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
+        drawGridLine (g, area, plot, plot.getBottom(), "off");
+        drawSeconds (g, plot);
+
+        for (size_t k = 0; k < levels.size(); ++k)
+        {
+            const auto& l = levels[k];
+            if (l.values.empty())
+                continue;
+            juce::Path line;
+            for (size_t i = 0; i < l.values.size(); ++i)
+            {
+                const juce::Point<float> p { plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) l.values.size(), yFor (l.values[i]) };
+                if (i == 0)
+                    line.startNewSubPath (p);
+                else
+                    line.lineTo (p);
+            }
+            const auto shade = shadeFor (k);
+            g.setColour (shade.withAlpha (0.25f));
+            g.strokePath (line, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (shade);
+            g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // The lines' names after the caption, each in its line's shade
+        const juce::FontOptions font (9.0f);
+        float x = area.getX() + (float) juce::GlyphArrangement::getStringWidthInt (font, caption) + 10.0f;
+        g.setFont (font);
+        for (size_t k = 0; k < levels.size(); ++k)
+        {
+            if (levels[k].name.isEmpty())
+                continue;
+            const float y = area.getY() - 11.0f;
+            g.setColour (shadeFor (k));
+            g.fillRect (x, y + 5.0f, 8.0f, 1.6f);
+            const float w = (float) juce::GlyphArrangement::getStringWidthInt (font, levels[k].name) + 4.0f;
+            g.drawText (levels[k].name, juce::Rectangle<float> (x + 11.0f, y, w, 11.0f), juce::Justification::centredLeft, false);
+            x += 20.0f + w;
+        }
+    }
+
+    juce::Colour shadeFor (size_t line) const
+    {
+        return line == 0 ? colour.brighter (0.25f) : colour.brighter (1.2f).withMultipliedSaturation (0.5f);
+    }
+
     void drawEnvelope (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
     {
         // Level in dB, 0 dBFS at the top, -60 at the bottom
@@ -216,10 +303,72 @@ private:
     juce::Rectangle<int> panel, well;
     std::vector<double> values;
     std::vector<float> envelope;
+    std::vector<Level> levels;
     double dimSeconds = 0.0;
     juce::Range<double> range;
     Scale scale;
     juce::Colour colour;
     juce::String caption;
+};
+/**
+    Works out an editor's picture on a thread of its own, so the window doesn't wait for it: each
+    request runs there (the newest only, if they come faster than they finish), and what it
+    returns runs on the message thread, unless the worker has gone by then. Give the work copies
+    of what it needs, never the editor or the node's live state.
+*/
+class PreviewWorker final : private juce::Thread
+{
+public:
+    using Work = std::function<std::function<void()>()>;
+
+    PreviewWorker() : juce::Thread ("Curve effect picture")
+    {
+        startThread (juce::Thread::Priority::low);
+    }
+
+    ~PreviewWorker() override
+    {
+        *alive = false;
+        signalThreadShouldExit();
+        wake.signal();
+        stopThread (5000);
+    }
+
+    void request (Work work)
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            pending = std::move (work);
+        }
+        wake.signal();
+    }
+
+private:
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            wake.wait (-1);
+            Work work;
+            {
+                const juce::ScopedLock sl (lock);
+                work = std::move (pending);
+                pending = nullptr;
+            }
+            if (work == nullptr || threadShouldExit())
+                continue;
+            auto apply = work();
+            juce::MessageManager::callAsync ([flag = alive, apply = std::move (apply)]
+            {
+                if (*flag && apply != nullptr)
+                    apply();
+            });
+        }
+    }
+
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    juce::WaitableEvent wake;
+    juce::CriticalSection lock;
+    Work pending;
 };
 } // namespace Curve::Faceplate

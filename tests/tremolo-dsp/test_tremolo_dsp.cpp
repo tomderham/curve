@@ -805,6 +805,42 @@ int main()
         checkCost ("Harmonic, stereo, x real time (sanitized build)", ampSpeed (Harmonic()), 3.0, 1e9);
     }
 
+    // The editor's picture: the level the whole model gives a steady tone, over 4 s
+    {
+        const auto spread = [] (const std::vector<float>& v, size_t from)
+        {
+            const auto [lo, hi] = std::minmax_element (v.begin() + (long) from, v.end());
+            return std::make_pair (*lo, *hi);
+        };
+        VcaControls still;
+        still.depth = 0.0;
+        const auto flat = previewLevels<Vca> (still, { 1000.0 }, 4.0, 400)[0];
+        const auto [flatLow, flatHigh] = spread (flat, 20);
+        checkRange ("picture: VCA at no depth holds its level (max/min)", flatHigh / flatLow, 1.0, 1.02);
+
+        VcaControls chop;
+        chop.depth = 1.0;
+        chop.wave = 1.0;
+        chop.rate = 0.3;
+        const auto chopped = previewLevels<Vca> (chop, { 1000.0 }, 4.0, 400)[0];
+        const auto [chopLow, chopHigh] = spread (chopped, 20);
+        checkRange ("picture: VCA square at full depth mutes between (min/max)", chopLow / chopHigh, 0.0, 0.05);
+
+        AmpControls swing;
+        swing.intensity = 1.0;
+        const auto bands = previewLevels<Harmonic> (swing, { 200.0, 2000.0 }, 4.0, 400);
+        double ml = 0.0, mh = 0.0;
+        for (size_t i = 100; i < 400; ++i) { ml += bands[0][i]; mh += bands[1][i]; }
+        ml /= 300.0; mh /= 300.0;
+        double c = 0.0, vl = 0.0, vh = 0.0;
+        for (size_t i = 100; i < 400; ++i)
+        {
+            const double a = bands[0][i] - ml, h = bands[1][i] - mh;
+            c += a * h; vl += a * a; vh += h * h;
+        }
+        checkRange ("picture: harmonic lows and highs move in turn (correlation)", c / std::sqrt (vl * vh + 1e-30), -1.0, -0.5);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All tremolo tests passed" : "Some tremolo tests FAILED");
     return failures == 0 ? 0 : 1;
 }

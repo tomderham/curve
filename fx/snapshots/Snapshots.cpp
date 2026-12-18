@@ -100,7 +100,7 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
     std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditorAndMakeActive());
 
     // The change messages the bar waits for
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
     if (editor == nullptr)
         return;
 
@@ -134,11 +134,11 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
             for (int i = 0; i < count; ++i)
             {
                 p->setValueNotifyingHost ((float) i / (float) juce::jmax (1, count - 1));
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
                 save ("-model" + juce::String (i + 1));
             }
             p->setValueNotifyingHost (original);
-            juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
         }
 
     // Narrower, as a window dragged tall and thin, for an effect's narrow layout

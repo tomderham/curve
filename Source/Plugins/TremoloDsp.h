@@ -34,6 +34,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <vector>
 #include "ModulationDsp.h"
 
@@ -1837,4 +1838,67 @@ private:
     bool wasPlaying = false;
     RelaxedValue shownTop;
 };
+
+/**
+    For an editor's picture: how the model's level moves over the first `seconds` after it
+    starts at these controls. It plays steady tones through the whole model (its oscillator,
+    lamp and cell or VCA, its filters and tube) on a copy, at 16 kHz, and gives each tone's gain
+    (1 = unity) in `points` equal slices: the peak, for one tone, or each tone's own amplitude,
+    picked out by demodulating, for several (the harmonic model's lows and highs). A few to about
+    50 ms; not for the audio thread (it allocates).
+*/
+template <typename Model, typename ModelControls>
+std::vector<std::vector<float>> previewLevels (const ModelControls& controls, const std::vector<double>& tones, double seconds, int points)
+{
+    constexpr double rate = 16000.0, pi2 = 2.0 * 3.14159265358979323846;
+    const double amplitude = 0.5 / (double) std::max<size_t> (1, tones.size());
+    auto model = std::make_unique<Model>();
+    model->setControls (controls);
+    model->prepare (rate, 1);
+    model->reset();
+
+    const int total = (int) (seconds * rate);
+    std::vector<float> audio ((size_t) total, 0.0f);
+    for (int i = 0; i < total; ++i)
+    {
+        double x = 0.0;
+        for (auto hz : tones)
+            x += amplitude * std::sin (pi2 * hz * i / rate);
+        audio[(size_t) i] = (float) x;
+    }
+    for (int i = 0; i < total; i += 256)
+    {
+        float* block = audio.data() + i;
+        model->process (&block, 1, std::min (256, total - i));
+    }
+
+    std::vector<std::vector<float>> levels (tones.size(), std::vector<float> ((size_t) std::max (points, 1), 0.0f));
+    const auto sliceOf = [&] (int i) { return (size_t) std::min (points - 1, (int) ((long long) i * points / total)); };
+    if (tones.size() == 1)
+    {
+        for (int i = 0; i < total; ++i)
+        {
+            auto& level = levels[0][sliceOf (i)];
+            level = std::max (level, (float) (std::abs (audio[(size_t) i]) / amplitude));
+        }
+        return levels;
+    }
+
+    // Each tone's amplitude: its in-phase and quadrature parts, through two 25 Hz low-passes
+    const double smooth = 1.0 - std::exp (-pi2 * 25.0 / rate);
+    for (size_t t = 0; t < tones.size(); ++t)
+    {
+        double i1 = 0.0, q1 = 0.0, i2 = 0.0, q2 = 0.0;
+        for (int i = 0; i < total; ++i)
+        {
+            const double phase = pi2 * tones[t] * i / rate, y = audio[(size_t) i];
+            i1 += smooth * (2.0 * y * std::cos (phase) - i1);
+            q1 += smooth * (2.0 * y * std::sin (phase) - q1);
+            i2 += smooth * (i1 - i2);
+            q2 += smooth * (q1 - q2);
+            levels[t][sliceOf (i)] = (float) (std::sqrt (i2 * i2 + q2 * q2) / amplitude);
+        }
+    }
+    return levels;
+}
 }

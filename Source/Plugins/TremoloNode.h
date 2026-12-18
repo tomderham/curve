@@ -91,15 +91,25 @@ public:
 
     /** The LFO's rate now, in Hz, and whether Sync's division is out of the circuit's range. */
     double getLfoHz() const noexcept            { return shownHz.load(); }
+    double getLastBpm() const noexcept         { return lastBpm.load(); }
     bool isSyncHeld() const noexcept            { return syncHeld.load(); }
 
     /** The slowest and fastest rates a model's circuit goes. The amp models' come from their
         circuits, worked out once (about a third of a second) by the first prepareToPlay. */
     static double minHz (Model model) noexcept;
+
+    /** For the editor's picture: the model's gain (1 = unity) for a steady tone over the first
+        `seconds` after it starts at the controls as they are, at the last tempo, in `points`
+        slices: one line, or the lows' and the highs' for the harmonic model. Runs the whole
+        model on a copy, up to about 50 ms; call off the audio thread. */
+    std::vector<std::vector<float>> previewLevels (double seconds, int points) const;
     static double maxHz (Model model) noexcept;
 
 private:
     void updateControls (double bpm);
+    TremoloDsp::VcaControls vcaControls (double bpm) const;
+    TremoloDsp::AmpControls opticalControls (double bpm) const;
+    TremoloDsp::AmpControls harmonicControls (double bpm) const;
     void resetModel (Model model);
     void processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song);
 
@@ -126,6 +136,7 @@ private:
     std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
     TremoloDsp::RelaxedValue shownHz;
     std::atomic<bool> syncHeld { false };
+    std::atomic<double> lastBpm { 120.0 };   // the host's tempo, for the editor's picture
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
