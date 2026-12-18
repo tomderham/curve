@@ -67,6 +67,7 @@ PropertiesFile* getUserSettings();
 constexpr const char* processUID = "juceaudiopluginhost";
 
 class SessionRecovery;
+class PluginChangeWatcher;
 
 // Longest one plug-in may take to load during a scan. Large instruments can
 // take 20s on a cold start, and the worker's IPC thread can't answer pings
@@ -195,6 +196,7 @@ private:
 
     class PluginListWindow;
     std::unique_ptr<PluginListWindow> pluginListWindow;
+    std::unique_ptr<PluginChangeWatcher> pluginChangeWatcher;
     std::unique_ptr<juce::DocumentWindow> midiMappingsWindow;   // refers to graphHolder's graph
     ScopedMessageBox messageBox;
     TooltipsOutsideEditor tooltips { *this };

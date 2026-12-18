@@ -56,6 +56,7 @@
 #include "PresetSaveDialog.h"
 #include "SessionRecovery.h"
 #include "OnlineCalibrationDialog.h"
+#include "PluginChangeWatcher.h"
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
@@ -286,7 +287,7 @@ public:
         getOptionsButton().setVisible (false);
 
         scanButton.setButtonText ("Scan for New Plug-ins");
-        scanButton.setTooltip ("Finds new or updated plug-ins");
+        scanButton.setTooltip ("Finds new or updated plug-ins, in the formats ticked in More...");
         scanButton.onClick = [this] { scanAllFormats(); };
 
         removeButton.setButtonText ("Remove");
@@ -339,6 +340,26 @@ public:
         removeButton.setEnabled (getTableListBox().getNumSelectedRows() > 0);
         scanButton.setEnabled (! isBusyScanning());
     }
+
+    // A scan, or a queue of them from Scan for New Plug-ins, is running
+    bool isBusyScanning() const     { return isScanning() || ! pendingScans.isEmpty(); }
+
+    // For PluginChangeWatcher's Update List: plug-ins no longer installed taken out, then a scan,
+    // which skips those that haven't changed
+    void updateFromDisk()
+    {
+        if (isBusyScanning())
+            return;
+
+        removeMissing();
+        scanAllFormats();
+    }
+
+    // When a scan, or a queue of them, has finished, and when formats are included or left out
+    std::function<void()> onScansFinished, onFormatsChanged;
+
+    // Ask When Plug-ins Change ticked or unticked, with what it's to be
+    std::function<void (bool)> onChangeCheckToggled;
 
 private:
     /*  Sits in front of JUCE's table model and takes over the rows for plug-ins that failed to
@@ -676,16 +697,92 @@ private:
         getTableListBox().setBounds (r);
     }
 
-    // Each format that can be scanned in turn, as only one scan can run at a time
+    // Each format that can be scanned and isn't left out, in turn, as only one scan can run at a time
     void scanAllFormats()
     {
         pendingScans.clear();
 
         for (auto* format : formatManager.getFormats())
-            if (format->canScanForPlugins())
+            if (format->canScanForPlugins() && isIncluded (*format))
                 pendingScans.add (format);
 
+        hasScansRunning = true;
         startNextScan();
+    }
+
+    bool isIncluded (const AudioPluginFormat& format) const
+    {
+        return properties == nullptr || PluginFormatChoice::isIncluded (*properties, format.getName());
+    }
+
+    // Ticked in More...: scanned straight away, as that's what's wanted next. Unticked: its
+    // plug-ins taken out of the list, asking first if there are any
+    void setIncluded (AudioPluginFormat& format, bool include)
+    {
+        if (properties == nullptr)
+            return;
+
+        const auto formatName = format.getName();
+        const auto displayName = PluginFormatChoice::getDisplayName (formatName);
+
+        if (include)
+        {
+            PluginFormatChoice::setIncluded (*properties, formatName, true);
+
+            if (onFormatsChanged != nullptr)
+                onFormatsChanged();
+
+            // Queued as Scan for New Plug-ins does, so in the folders last chosen, without asking
+            if (! isBusyScanning())
+            {
+                pendingScans.add (&format);
+                hasScansRunning = true;
+                startNextScan();
+            }
+
+            return;
+        }
+
+        const auto typesInList = list.getTypesForFormat (format);
+        const auto numInList = (int) std::count_if (typesInList.begin(), typesInList.end(),
+                                                    [] (const PluginDescription& d) { return ! PluginFormatChoice::isAlwaysKept (d); });
+        const auto keepsApple = std::any_of (typesInList.begin(), typesInList.end(), PluginFormatChoice::isAlwaysKept);
+
+        const auto leaveOut = [safeThis = SafePointer<CustomPluginListComponent> (this), &format, formatName]
+        {
+            if (safeThis == nullptr || safeThis->properties == nullptr)
+                return;
+
+            PluginFormatChoice::setIncluded (*safeThis->properties, formatName, false);
+
+            for (const auto& type : safeThis->list.getTypesForFormat (format))
+                if (! PluginFormatChoice::isAlwaysKept (type))
+                    safeThis->list.removeType (type);
+
+            safeThis->getTableListBox().updateContent();
+            safeThis->getTableListBox().deselectAllRows();
+
+            if (safeThis->onFormatsChanged != nullptr)
+                safeThis->onFormatsChanged();
+        };
+
+        if (numInList == 0)
+        {
+            leaveOut();
+            return;
+        }
+
+        AlertWindow::showOkCancelBox (MessageBoxIconType::QuestionIcon, "Stop Using " + displayName + " Plug-ins?",
+                                      "The " + String (numInList) + " " + displayName + (numInList == 1 ? " plug-in is" : " plug-ins are")
+                                          + " removed from the list, and Scan for New Plug-ins leaves " + displayName + " out. "
+                                          "Presets that use one still load it."
+                                          + String (keepsApple ? " Apple's built-in AUs stay, as part of macOS." : ""),
+                                      "Remove " + displayName + " Plug-ins", "Cancel", this,
+                                      ModalCallbackFunction::create ([leaveOut] (int result)
+                                      {
+                                          if (result == 1)
+                                              leaveOut();
+                                      }));
     }
 
     void startNextScan()
@@ -724,15 +821,18 @@ private:
         updateControls();
 
         if (! pendingScans.isEmpty() || isScanning())
+        {
             Timer::callAfterDelay (300, [safeThis = SafePointer<CustomPluginListComponent> (this)]
             {
                 if (safeThis != nullptr)
                     safeThis->startNextScan();
             });
+        }
+        else if (std::exchange (hasScansRunning, false) && onScansFinished != nullptr)
+        {
+            onScansFinished();
+        }
     }
-
-    // A scan, or a queue of them from Scan for New Plug-ins, is running
-    bool isBusyScanning() const     { return isScanning() || ! pendingScans.isEmpty(); }
 
     // Starts one scan, unless one's running, which would be cut short. The buttons follow it
     void startScan (AudioPluginFormat& format, const StringArray& files = {})
@@ -745,6 +845,7 @@ private:
         else
             scanFor (format, files);
 
+        hasScansRunning = true;
         startNextScan(); // which has none queued, so just waits for this one, then updates the buttons
     }
 
@@ -765,12 +866,33 @@ private:
 
         menu.addSeparator();
 
+        // The formats Curve uses: one left out isn't scanned, or checked for changes
+        menu.addSectionHeader ("Plug-in Formats");
+
         for (auto* format : formatManager.getFormats())
             if (format->canScanForPlugins())
-                menu.addItem (PopupMenu::Item ("Scan " + format->getName() + " Plug-ins Only"
-                                               + (format->getDefaultLocationsToSearch().getNumPaths() > 0 ? String ("...") : String()))
+                menu.addItem (PopupMenu::Item (PluginFormatChoice::getDisplayName (format->getName()))
+                                .setTicked (isIncluded (*format))
+                                .setEnabled (! isBusyScanning())
+                                .setAction ([this, format] { setIncluded (*format, ! isIncluded (*format)); }));
+
+        menu.addSeparator();
+
+        // Where VST3 and LV2 plug-ins are looked for, if not only the usual folders
+        for (auto* format : formatManager.getFormats())
+            if (format->canScanForPlugins() && isIncluded (*format) && format->getDefaultLocationsToSearch().getNumPaths() > 0)
+                menu.addItem (PopupMenu::Item ("Choose " + PluginFormatChoice::getDisplayName (format->getName()) + " Folders and Scan...")
                                 .setEnabled (! isBusyScanning())
                                 .setAction ([this, format] { startScan (*format); }));
+
+        if (properties != nullptr)
+            menu.addItem (PopupMenu::Item ("Ask When Plug-ins Change")
+                            .setTicked (PluginChangeWatcher::isEnabled (*properties))
+                            .setAction ([this]
+                            {
+                                if (onChangeCheckToggled != nullptr)
+                                    onChangeCheckToggled (! PluginChangeWatcher::isEnabled (*properties));
+                            }));
 
         menu.addSeparator();
 
@@ -826,6 +948,7 @@ private:
     TextButton scanButton, removeButton, moreButton;
     Label countLabel;
     Array<AudioPluginFormat*> pendingScans;
+    bool hasScansRunning = false;   // since a scan started, for onScansFinished
 
     FailedPluginRowsModel rowsModel;
 
@@ -848,11 +971,27 @@ public:
         auto deadMansPedalFile = getAppProperties().getUserSettings()
                                    ->getFile().getSiblingFile ("RecentlyCrashedPluginsList");
 
-        setContentOwned (new CustomPluginListComponent (pluginFormatManager,
-                                                        owner.knownPluginList,
-                                                        deadMansPedalFile,
-                                                        getAppProperties().getUserSettings(),
-                                                        true), true);
+        auto* listComponent = new CustomPluginListComponent (pluginFormatManager,
+                                                             owner.knownPluginList,
+                                                             deadMansPedalFile,
+                                                             getAppProperties().getUserSettings(),
+                                                             true);
+
+        // After a scan, or a format included or left out, what's installed now is what the list
+        // reflects, so it isn't asked about
+        listComponent->onScansFinished = listComponent->onFormatsChanged = [&mw]
+        {
+            if (mw.pluginChangeWatcher != nullptr)
+                mw.pluginChangeWatcher->acknowledgeCurrent();
+        };
+
+        listComponent->onChangeCheckToggled = [&mw] (bool enabled)
+        {
+            if (mw.pluginChangeWatcher != nullptr)
+                mw.pluginChangeWatcher->setEnabled (enabled);
+        };
+
+        setContentOwned (listComponent, true);
 
         setResizable (true, false);
         setResizeLimits (300, 400, 800, 1500);
@@ -871,6 +1010,11 @@ public:
     void closeButtonPressed() override
     {
         owner.pluginListWindow = nullptr;
+    }
+
+    CustomPluginListComponent* getListComponent() const
+    {
+        return dynamic_cast<CustomPluginListComponent*> (getContentComponent());
     }
 
 private:
@@ -990,7 +1134,8 @@ MainHostWindow::MainHostWindow()
         knownPluginList.recreateFromXml (*savedPluginList);
     }
 
-    // Populate Apple built-in AudioUnit plugins if missing from pluginList
+    // Populate Apple built-in AudioUnit plugins if missing from pluginList, even with AU left out
+    // (see PluginFormatChoice::isAlwaysKept)
     AudioUnitPluginFormat auFormat;
     auto auIdentifiers = auFormat.searchPathsForPlugins (FileSearchPath(), false, false);
     
@@ -1054,6 +1199,27 @@ MainHostWindow::MainHostWindow()
         },
         [this] { return isLoadingPreset || isPresetLoadScheduled; });
 
+    // Asks to update the plug-in list when plug-ins are installed, updated or removed
+    pluginChangeWatcher = std::make_unique<PluginChangeWatcher> (formatManager, *getAppProperties().getUserSettings());
+
+    pluginChangeWatcher->canAskNow = [this]
+    {
+        const auto* listComponent = pluginListWindow != nullptr ? pluginListWindow->getListComponent() : nullptr;
+
+        return ! isLoadingPreset && ! isPresetLoadScheduled
+                 && Component::getCurrentlyModalComponent() == nullptr
+                 && (listComponent == nullptr || ! listComponent->isBusyScanning());
+    };
+
+    // In the Plug-in Manager, so the scan's progress shows
+    pluginChangeWatcher->onUpdateList = [this]
+    {
+        showPluginListWindow();
+
+        if (auto* listComponent = pluginListWindow->getListComponent())
+            listComponent->updateFromDisk();
+    };
+
     addKeyListener (getCommandManager().getKeyMappings());
 
     getCommandManager().setFirstCommandTarget (this);
@@ -1063,6 +1229,7 @@ MainHostWindow::~MainHostWindow()
 {
     sessionRecovery = nullptr;
     pluginListWindow = nullptr;
+    pluginChangeWatcher = nullptr;
     midiMappingsWindow = nullptr;
     knownPluginList.removeChangeListener (this);
 

@@ -123,6 +123,7 @@ target_sources(Curve PRIVATE
     Source/UI/MicrophonePermission.mm
     Source/UI/AppReplacement.h
     Source/UI/PresetSaveDialog.cpp
+    Source/UI/PluginChangeWatcher.cpp
     Source/UI/SystemSleepManager.h
     Source/UI/SystemSleepManager.mm
     Source/UI/VolumeKeyManager.h

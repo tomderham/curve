@@ -1,0 +1,339 @@
+/*
+==============================================================================
+   Copyright (c) Thomas Derham
+
+   You may also use this code under the terms of the AGPLv3:
+   https://www.gnu.org/licenses/agpl-3.0.en.html
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+// Before JuceHeader.h, whose "using namespace juce" makes Point and AudioBuffer ambiguous
+#if defined (__APPLE__)
+ #include <AudioToolbox/AudioToolbox.h>
+#endif
+
+#include "PluginChangeWatcher.h"
+
+namespace
+{
+    constexpr const char* enabledKey = "pluginChangeCheck";
+    constexpr const char* acknowledgedKey = "pluginChangeSnapshot";
+
+    constexpr int firstCheckMs   = 15 * 1000;       // after launch, once the preset has loaded
+    constexpr int periodMs       = 5 * 60 * 1000;   // for VST3 and LV2, which macOS says nothing about
+    constexpr int settleMs       = 10 * 1000;       // a change seen again after this is asked about
+    constexpr int putOffMs       = 30 * 1000;       // when it can't be asked about now
+    constexpr int maxNamesListed = 6;
+
+    // A snapshot's value: the stamp that changes with an update, then the name to show
+    std::string makeValue (const juce::String& stamp, const juce::String& name)
+    {
+        return (stamp + "\t" + name.replaceCharacters ("\t\r\n", "   ")).toStdString();
+    }
+
+    juce::String nameFromValue (const std::string& value)
+    {
+        const auto tab = value.find ('\t');
+        return juce::String (tab == std::string::npos ? std::string() : value.substr (tab + 1));
+    }
+
+   #if JUCE_MAC
+    // Every AU of the types JUCE's AU format lists, keyed by its type, subtype and manufacturer,
+    // stamped with its version. Reads what macOS has registered, without loading any of them
+    void addAudioUnits (PluginChangesCore::Snapshot& snapshot, const juce::String& prefix)
+    {
+        AudioComponent component = nullptr;
+
+        for (;;)
+        {
+            AudioComponentDescription desc {};
+            component = AudioComponentFindNext (component, &desc);
+
+            if (component == nullptr)
+                break;
+
+            if (AudioComponentGetDescription (component, &desc) != noErr)
+                continue;
+
+            if (! (desc.componentType == kAudioUnitType_MusicDevice
+                    || desc.componentType == kAudioUnitType_MusicEffect
+                    || desc.componentType == kAudioUnitType_Effect
+                    || desc.componentType == kAudioUnitType_Generator
+                    || desc.componentType == kAudioUnitType_Panner
+                    || desc.componentType == kAudioUnitType_Mixer
+                    || desc.componentType == kAudioUnitType_MIDIProcessor))
+                continue;
+
+            UInt32 version = 0;
+            AudioComponentGetVersion (component, &version);
+
+            juce::String name;
+            CFStringRef cfName = nullptr;
+
+            if (AudioComponentCopyName (component, &cfName) == noErr && cfName != nullptr)
+            {
+                name = juce::String::fromCFString (cfName);
+                CFRelease (cfName);
+            }
+
+            const auto key = prefix + juce::String::toHexString ((int) desc.componentType)
+                                    + "," + juce::String::toHexString ((int) desc.componentSubType)
+                                    + "," + juce::String::toHexString ((int) desc.componentManufacturer);
+
+            snapshot[key.toStdString()] = makeValue (juce::String::toHexString ((int) version), name);
+        }
+    }
+   #endif
+}
+
+//==============================================================================
+PluginChangeWatcher::PluginChangeWatcher (juce::AudioPluginFormatManager& formats, juce::PropertiesFile& props)
+    : formatManager (formats), properties (props)
+{
+    // The first time, what's installed is what the list was scanned from: nothing to ask about
+    if (! properties.containsKey (acknowledgedKey))
+        acknowledgeCurrent();
+
+   #if JUCE_MAC
+    // Posted on whichever thread registered them, so passed to the message thread
+    CFNotificationCenterAddObserver (CFNotificationCenterGetLocalCenter(), this,
+                                     [] (CFNotificationCenterRef, void* observer, CFNotificationName, const void*, CFDictionaryRef)
+                                     {
+                                         static_cast<PluginChangeWatcher*> (observer)->triggerAsyncUpdate();
+                                     },
+                                     kAudioComponentRegistrationsChangedNotification, nullptr,
+                                     CFNotificationSuspensionBehaviorDeliverImmediately);
+   #endif
+
+    if (isEnabled (properties))
+        checkIn (firstCheckMs);
+}
+
+PluginChangeWatcher::~PluginChangeWatcher()
+{
+   #if JUCE_MAC
+    CFNotificationCenterRemoveObserver (CFNotificationCenterGetLocalCenter(), this,
+                                        kAudioComponentRegistrationsChangedNotification, nullptr);
+   #endif
+
+    cancelPendingUpdate();
+    stopTimer();
+}
+
+bool PluginChangeWatcher::isEnabled (juce::PropertiesFile& props)
+{
+    return props.getBoolValue (enabledKey, true);
+}
+
+void PluginChangeWatcher::setEnabled (bool enabled)
+{
+    properties.setValue (enabledKey, enabled);
+    hasPending = false;
+
+    if (enabled)
+    {
+        // Turned back on, it starts from what's installed now, not from changes made while off
+        acknowledgeCurrent();
+        checkIn (periodMs);
+    }
+    else
+    {
+        stopTimer();
+    }
+}
+
+void PluginChangeWatcher::acknowledgeCurrent()
+{
+    setAcknowledged (takeSnapshot().snapshot);
+    hasPending = false;
+}
+
+//==============================================================================
+PluginChangeWatcher::Found PluginChangeWatcher::takeSnapshot() const
+{
+    Found found;
+
+    for (auto* format : formatManager.getFormats())
+    {
+        if (! format->canScanForPlugins() || ! PluginFormatChoice::isIncluded (properties, format->getName()))
+            continue;
+
+        const auto prefix = format->getName() + ":";
+
+       #if JUCE_MAC
+        if (format->getName() == juce::AudioUnitPluginFormat::getFormatName())
+        {
+            addAudioUnits (found.snapshot, prefix);
+            continue;
+        }
+       #endif
+
+        // As Scan for New Plug-ins finds them: in the folders last chosen, or the default ones
+        const auto identifiers = format->getDefaultLocationsToSearch().getNumPaths() > 0
+                                   ? format->searchPathsForPlugins (juce::PluginListComponent::getLastSearchPath (properties, *format), true, true)
+                                   : format->searchPathsForPlugins ({}, false, true);
+
+        for (const auto& identifier : identifiers)
+        {
+            // A bundle's date, as JUCE decides a VST3 needs scanning again. An LV2's URI has none,
+            // so only its arriving or going is noticed
+            juce::String stamp, name;
+
+            if (juce::File::isAbsolutePath (identifier))
+            {
+                const juce::File file (identifier);
+                stamp = juce::String (file.getLastModificationTime().toMilliseconds());
+                name = file.getFileNameWithoutExtension();
+            }
+            else
+            {
+                name = format->getNameOfPluginFromIdentifier (identifier);
+            }
+
+            found.snapshot[(prefix + identifier).toStdString()] = makeValue (stamp, name);
+        }
+    }
+
+    return found;
+}
+
+std::vector<std::string> PluginChangeWatcher::getIncludedPrefixes() const
+{
+    std::vector<std::string> prefixes;
+
+    for (auto* format : formatManager.getFormats())
+        if (format->canScanForPlugins() && PluginFormatChoice::isIncluded (properties, format->getName()))
+            prefixes.push_back ((format->getName() + ":").toStdString());
+
+    return prefixes;
+}
+
+PluginChangesCore::Snapshot PluginChangeWatcher::getAcknowledged() const
+{
+    return PluginChangesCore::decode (properties.getValue (acknowledgedKey).toStdString());
+}
+
+void PluginChangeWatcher::setAcknowledged (const PluginChangesCore::Snapshot& snapshot)
+{
+    properties.setValue (acknowledgedKey, juce::String (PluginChangesCore::encode (snapshot)));
+}
+
+//==============================================================================
+void PluginChangeWatcher::checkIn (int milliseconds)
+{
+    startTimer (milliseconds);
+}
+
+void PluginChangeWatcher::timerCallback()
+{
+    stopTimer();
+    check();
+
+    // Unless check() asked for an earlier look, the next periodic one
+    if (! isTimerRunning() && isEnabled (properties))
+        startTimer (periodMs);
+}
+
+void PluginChangeWatcher::handleAsyncUpdate()
+{
+    // Each notification restarts the wait, so an installer registering several is one question
+    if (isEnabled (properties) && ! isAsking)
+        checkIn (settleMs);
+}
+
+void PluginChangeWatcher::check()
+{
+    if (! isEnabled (properties) || isAsking)
+        return;
+
+    const auto now = takeSnapshot().snapshot;
+    const auto changes = PluginChangesCore::compare (PluginChangesCore::onlyWithPrefixes (getAcknowledged(), getIncludedPrefixes()), now);
+
+    if (changes.isEmpty())
+    {
+        hasPending = false;
+        return;
+    }
+
+    // Seen for the first time, or still changing: looked at again once it has settled
+    if (! hasPending || pending != now)
+    {
+        pending = now;
+        hasPending = true;
+        checkIn (settleMs);
+        return;
+    }
+
+    if (canAskNow != nullptr && ! canAskNow())
+    {
+        checkIn (putOffMs);
+        return;
+    }
+
+    ask (now, changes);
+}
+
+void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const PluginChangesCore::Changes& changes)
+{
+    const auto acknowledged = getAcknowledged();
+
+    const auto describe = [] (size_t count, const char* what)
+    {
+        return juce::String ((int) count) + " " + what;
+    };
+
+    juce::StringArray parts;
+
+    if (! changes.updated.empty())  parts.add (describe (changes.updated.size(), "updated"));
+    if (! changes.added.empty())    parts.add (describe (changes.added.size(), "new"));
+    if (! changes.removed.empty())  parts.add (describe (changes.removed.size(), "removed"));
+
+    juce::StringArray lines;
+
+    const auto list = [&] (const std::vector<std::string>& keys, const PluginChangesCore::Snapshot& from, const char* what)
+    {
+        for (const auto& key : keys)
+            if (lines.size() < maxNamesListed)
+                if (const auto found = from.find (key); found != from.end())
+                    lines.add (nameFromValue (found->second) + " (" + what + ")");
+    };
+
+    list (changes.updated, now, "updated");
+    list (changes.added, now, "new");
+    list (changes.removed, acknowledged, "removed");
+
+    if ((int) changes.size() > lines.size())
+        lines.add ("and " + juce::String ((int) changes.size() - lines.size()) + " more");
+
+    const auto message = "Since Curve last looked, plug-ins have changed: " + parts.joinIntoString (", ") + ".\n\n"
+                         + lines.joinIntoString ("\n") + "\n\n"
+                         + "Update the plug-in list now? Plug-ins are scanned again only where they changed.";
+
+    isAsking = true;
+    juce::Process::makeForegroundProcess(); // as Curve's other questions: not hidden behind other apps
+
+    const auto options = juce::MessageBoxOptions()
+                             .withIconType (juce::MessageBoxIconType::InfoIcon)
+                             .withTitle ("Plug-ins Have Changed")
+                             .withMessage (message)
+                             .withButton ("Update List")
+                             .withButton ("Not Now");
+
+    juce::NativeMessageBox::showAsync (options, [safeThis = juce::WeakReference<PluginChangeWatcher> (this), now] (int button)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        // Answered either way: not asked about again. A scan that follows acknowledges it again
+        safeThis->isAsking = false;
+        safeThis->hasPending = false;
+        safeThis->setAcknowledged (now);
+
+        if (button == 0 && safeThis->onUpdateList != nullptr)
+            safeThis->onUpdateList();
+    });
+}

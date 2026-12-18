@@ -1,0 +1,114 @@
+/*
+==============================================================================
+   Copyright (c) Thomas Derham
+
+   You may also use this code under the terms of the AGPLv3:
+   https://www.gnu.org/licenses/agpl-3.0.en.html
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "PluginChangesCore.h"
+
+/*  Which plug-in formats Curve uses: the ones Scan for New Plug-ins scans, and checks for changes.
+    All of them unless the user leaves one out in the Plug-in Manager.
+*/
+namespace PluginFormatChoice
+{
+    inline constexpr const char* excludedKey = "pluginFormatsExcluded";
+
+    inline bool isIncluded (juce::PropertiesFile& props, const juce::String& formatName)
+    {
+        return ! juce::StringArray::fromTokens (props.getValue (excludedKey), ",", {}).contains (formatName);
+    }
+
+    inline void setIncluded (juce::PropertiesFile& props, const juce::String& formatName, bool include)
+    {
+        auto excluded = juce::StringArray::fromTokens (props.getValue (excludedKey), ",", {});
+        excluded.removeString (formatName);
+
+        if (! include)
+            excluded.add (formatName);
+
+        excluded.removeEmptyStrings();
+        props.setValue (excludedKey, excluded.joinIntoString (","));
+    }
+
+    // Apple's AUs, built into macOS, are part of Curve whichever formats are used: calibration's
+    // AUNBandEQ among them. Leaving AU out takes out only other makers' AUs
+    inline bool isAlwaysKept (const juce::PluginDescription& desc)
+    {
+        return desc.pluginFormatName == "AudioUnit" && desc.fileOrIdentifier.containsIgnoreCase (",appl");
+    }
+
+    // As users know it: AU, not JUCE's "AudioUnit"
+    inline juce::String getDisplayName (const juce::String& formatName)
+    {
+        return formatName == "AudioUnit" ? juce::String ("AU") : formatName;
+    }
+}
+
+/*  Notices plug-ins installed, updated or removed while Curve runs, or while it wasn't running,
+    and asks whether to update the plug-in list, which otherwise goes stale until a scan.
+
+    It looks only at what's installed (an AU's version, a bundle's date), loading nothing, and
+    compares that with what it saw when the user last answered, or a scan last finished. So a
+    plug-in removed from the list isn't asked about as new, and a "Not Now" isn't asked again.
+
+    Checks a little after launch, when macOS says AUs were registered or removed, and every few
+    minutes. A change is asked about once it has stayed the same for a few seconds, so an
+    installer that's still running isn't caught halfway.
+*/
+class PluginChangeWatcher final : private juce::Timer,
+                                  private juce::AsyncUpdater
+{
+public:
+    PluginChangeWatcher (juce::AudioPluginFormatManager&, juce::PropertiesFile&);
+    ~PluginChangeWatcher() override;
+
+    // Asked before asking the user: false puts the question off a little (a preset loading, a
+    // scan running, a dialog open)
+    std::function<bool()> canAskNow;
+
+    // "Update List" was chosen
+    std::function<void()> onUpdateList;
+
+    static bool isEnabled (juce::PropertiesFile&);
+    void setEnabled (bool);
+
+    // What's installed now is taken as known: after a scan, or a format included or left out
+    void acknowledgeCurrent();
+
+private:
+    struct Found
+    {
+        PluginChangesCore::Snapshot snapshot;   // key: format and identifier; value: stamp, tab, name
+    };
+
+    Found takeSnapshot() const;
+    std::vector<std::string> getIncludedPrefixes() const;
+    PluginChangesCore::Snapshot getAcknowledged() const;
+    void setAcknowledged (const PluginChangesCore::Snapshot&);
+
+    void check();
+    void ask (const PluginChangesCore::Snapshot& now, const PluginChangesCore::Changes&);
+    void checkIn (int milliseconds);
+
+    void timerCallback() override;
+    void handleAsyncUpdate() override;
+
+    juce::AudioPluginFormatManager& formatManager;
+    juce::PropertiesFile& properties;
+
+    PluginChangesCore::Snapshot pending;   // seen changed at the last check, to see it's settled
+    bool hasPending = false, isAsking = false;
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (PluginChangeWatcher)
+    JUCE_DECLARE_NON_COPYABLE (PluginChangeWatcher)
+};
