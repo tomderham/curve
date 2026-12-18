@@ -75,6 +75,7 @@ public:
     {
         envelope.clear();
         levels.clear();
+        cycle = false;
         marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
@@ -89,6 +90,7 @@ public:
     {
         values.clear();
         levels.clear();
+        cycle = false;
         envelope = std::move (newPeaks);
         dimSeconds = dimUntil;
         colour = newColour;
@@ -110,11 +112,20 @@ public:
     {
         values.clear();
         envelope.clear();
+        cycle = false;
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
         caption = std::move (newCaption);
         repaint();
+    }
+
+    /** A waveform over one cycle, in place of the seconds: lines as for setLevels, on a linear
+        scale either side of 0 that fits the largest. */
+    void setCycle (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption)
+    {
+        setLevels (std::move (newLevels), newColour, std::move (newCaption));
+        cycle = true;
     }
 
     /** Just the panel, with an empty window, until the picture is worked out. */
@@ -135,8 +146,10 @@ public:
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
-        const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
-        if (! levels.empty())
+        const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 52.0f : 18.0f);
+        if (cycle)
+            drawCycle (g, area, plot);
+        else if (! levels.empty())
             drawLevels (g, area, plot);
         else if (! envelope.empty())
             drawEnvelope (g, area, plot);
@@ -151,7 +164,8 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        g.drawText (juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f), juce::Justification::centredRight, false);
+        g.drawText (cycle ? juce::String ("one cycle") : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
+                    juce::Justification::centredRight, false);
         return area;
     }
 
@@ -256,16 +270,7 @@ private:
         }
         drawSeconds (g, plot);
 
-        // The dim lines first, under the others
-        std::vector<size_t> order;
-        for (size_t k = 0; k < levels.size(); ++k)
-            if (levels[k].dim)
-                order.push_back (k);
-        for (size_t k = 0; k < levels.size(); ++k)
-            if (! levels[k].dim)
-                order.push_back (k);
-
-        for (auto k : order)
+        for (auto k : dimFirst())
         {
             const auto& l = levels[k];
             if (l.values.empty())
@@ -286,7 +291,12 @@ private:
             g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
-        // The lines' names after the caption, each in its line's shade
+        drawKey (g, area);
+    }
+
+    /** The lines' names after the caption, each in its line's shade. */
+    void drawKey (juce::Graphics& g, juce::Rectangle<float> area)
+    {
         const juce::FontOptions font (9.0f);
         float x = area.getX() + (float) juce::GlyphArrangement::getStringWidthInt (font, caption) + 10.0f;
         g.setFont (font);
@@ -301,6 +311,52 @@ private:
             g.drawText (levels[k].name, juce::Rectangle<float> (x + 11.0f, y, w, 11.0f), juce::Justification::centredLeft, false);
             x += 20.0f + w;
         }
+    }
+
+    void drawCycle (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        float top = 1.0e-6f;
+        for (const auto& l : levels)
+            for (auto v : l.values)
+                top = std::max (top, std::abs (v));
+        top *= 1.1f;
+        const auto yFor = [&] (float v) { return plot.getCentreY() - 0.5f * plot.getHeight() * v / top; };
+        drawGridLine (g, area, plot, plot.getCentreY(), "0");
+
+        for (auto k : dimFirst())
+        {
+            const auto& l = levels[k];
+            if (l.values.size() < 2)
+                continue;
+            juce::Path line;
+            for (size_t i = 0; i < l.values.size(); ++i)
+            {
+                const juce::Point<float> p { plot.getX() + plot.getWidth() * (float) i / (float) (l.values.size() - 1), yFor (l.values[i]) };
+                if (i == 0)
+                    line.startNewSubPath (p);
+                else
+                    line.lineTo (p);
+            }
+            const auto shade = shadeFor (k);
+            g.setColour (shade.withAlpha (0.25f));
+            g.strokePath (line, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (shade);
+            g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        drawKey (g, area);
+    }
+
+    /** The lines' order of drawing: the dim ones first, under the others. */
+    std::vector<size_t> dimFirst() const
+    {
+        std::vector<size_t> order;
+        for (size_t k = 0; k < levels.size(); ++k)
+            if (levels[k].dim)
+                order.push_back (k);
+        for (size_t k = 0; k < levels.size(); ++k)
+            if (! levels[k].dim)
+                order.push_back (k);
+        return order;
     }
 
     juce::Colour shadeFor (size_t line) const
@@ -348,7 +404,7 @@ private:
     std::vector<float> envelope;
     std::vector<Level> levels;
     double dimSeconds = 0.0;
-    bool decibels = false;
+    bool decibels = false, cycle = false;
     juce::Range<double> range;
     Scale scale;
     juce::Colour colour;

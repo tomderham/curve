@@ -1083,6 +1083,42 @@ int main()
         checkCost ("Distortion: share of one core per channel at 48 kHz, %", 100.0 * distortionNs * rate * 1e-9, 0.0, 5.0);
     }
 
+    //==========================================================================
+    std::printf ("\nThe editor's picture\n");
+    {
+        const auto maxError = [] (const std::array<std::vector<float>, 2>& c)
+        {
+            double e = 0.0;
+            for (size_t i = 0; i < c[0].size(); ++i)
+                e = std::max (e, (double) std::abs (c[0][i] - c[1][i]));
+            return e;
+        };
+        const auto through = previewCycle ([] (float*, int) {}, 48000.0, 110.0, -12.0, 200);
+        checkRange ("picture: passed through, out matches in (largest difference)", maxError (through), 0.0, 1e-3);
+
+        // A 2 ms delay and an inversion: the shape lines up with the input all the same
+        std::vector<float> ring (96, 0.0f);
+        size_t at = 0;
+        const auto delayed = previewCycle ([&] (float* data, int n)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float x = data[i];
+                data[i] = -ring[at];
+                ring[at] = x;
+                at = (at + 1) % ring.size();
+            }
+        }, 48000.0, 110.0, -12.0, 200);
+        checkRange ("picture: delayed and inverted, lined up with in (largest difference)", maxError (delayed), 0.0, 2e-3);
+
+        const auto clipped = previewCycle ([] (float* data, int n)
+        {
+            for (int i = 0; i < n; ++i)
+                data[i] = std::clamp (4.0f * data[i], -0.5f, 0.5f);
+        }, 48000.0, 110.0, -12.0, 200);
+        checkRange ("picture: a hard clipper's flat top, a quarter cycle in", clipped[1][50], 0.4999, 0.5001);
+    }
+
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

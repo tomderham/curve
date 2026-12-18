@@ -126,6 +126,12 @@ public:
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
 
+    /** For the editor's picture: one cycle of a sine (previewHz, peaking at previewDb) in and
+        out of the model and circuit as set, without Blend (see SaturationDsp::previewCycle).
+        Off the audio thread. */
+    static constexpr double previewRate = 48000.0, previewHz = 110.0, previewDb = -12.0;
+    std::array<std::vector<float>, 2> previewCycle (int points) const;
+
 private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
     void updateControls();
@@ -172,6 +178,7 @@ private:
                           const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&,
                           const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept;
         void prepare (double sampleRate, int channels);
+        void prepare (Model, int circuit, bool turbo, double sampleRate, int channels);   // only the one
         void reset() noexcept;
         void reset (Model, int circuit, bool turbo) noexcept;
         void process (Model, int circuit, bool turbo, float* const* data, int numChannels, int numSamples) noexcept;
@@ -201,6 +208,19 @@ private:
         }
         std::array<Pedal*, 3> boosts() noexcept { return { &trebleBoost, &opAmpBoost, &jfetBoost }; }
     };
+
+    /** Every model's controls, from the parameters. */
+    struct ControlSet
+    {
+        SaturationDsp::TapeControls t;
+        SaturationDsp::TransformerControls x;
+        SaturationDsp::TubeControls u;
+        SaturationDsp::OverdriveControls o;
+        SaturationDsp::DistortionControls d;
+        SaturationDsp::Pedals::Knobs k;
+        std::array<SaturationDsp::Pedals::Knobs, 3> b;
+    };
+    ControlSet makeControls() const;
 
     bool lowOversampling() const noexcept { return oversamplingParam->getIndex() == 1; }
     bool turboOn() const noexcept { return turboParam->getIndex() == 1; }

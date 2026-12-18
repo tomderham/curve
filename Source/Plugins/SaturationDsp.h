@@ -1997,4 +1997,50 @@ private:
 };
 
 using Distortion = DistortionModel<oversampling>;
+
+//==============================================================================
+/** For the editor's picture: one cycle of a sine at hz, peaking at db dBFS, through process
+    (called with a mono block to process in place) once it has settled: {in, out}, points values
+    each, the input starting at its upward zero crossing and the output where its fundamental
+    does, so the shape shows whatever the circuit's filters do to the phase. */
+template <typename Process>
+std::array<std::vector<float>, 2> previewCycle (Process&& process, double rate, double hz, double db, int points)
+{
+    const double amplitude = std::pow (10.0, db / 20.0), period = rate / hz;
+    const int length = (int) std::lround (0.3 * rate);
+    std::vector<float> buffer ((size_t) length);
+    for (int n = 0; n < length; ++n)
+        buffer[(size_t) n] = (float) (amplitude * std::sin (2.0 * pi * hz * n / rate));
+    constexpr int block = 256;
+    for (int start = 0; start < length; start += block)
+        process (buffer.data() + start, std::min (block, length - start));
+
+    // The output's fundamental over its last two cycles: where its phase is 0
+    const int window = (int) std::lround (2.0 * period);
+    const int first = length - window - (int) std::ceil (period) - 2;
+    double re = 0.0, im = 0.0;
+    for (int n = first; n < first + window; ++n)
+    {
+        const double w = 2.0 * pi * hz * n / rate;
+        re += buffer[(size_t) n] * std::cos (w);
+        im += buffer[(size_t) n] * std::sin (w);
+    }
+    // The fundamental goes as sin (w + phase), w counted from sample 0; it crosses upward where
+    // w = -phase (mod 2 pi): the first such sample from the window's start
+    const double phase = std::atan2 (re, im);
+    const double crossing = -phase / (2.0 * pi) * period;
+    const double start = crossing + std::ceil ((first - crossing) / period) * period;
+
+    std::array<std::vector<float>, 2> cycle { std::vector<float> ((size_t) points), std::vector<float> ((size_t) points) };
+    for (int i = 0; i < points; ++i)
+    {
+        const double t = (double) i / (double) (points - 1);
+        cycle[0][(size_t) i] = (float) (amplitude * std::sin (2.0 * pi * t));
+        const double at = start + t * period;
+        const auto n = (size_t) at;
+        const double frac = at - (double) n;
+        cycle[1][(size_t) i] = (float) (buffer[n] + frac * (buffer[std::min (n + 1, buffer.size() - 1)] - buffer[n]));
+    }
+    return cycle;
+}
 }

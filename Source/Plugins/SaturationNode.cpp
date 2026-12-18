@@ -14,6 +14,7 @@
 
 #include "SaturationNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
 static juce::StringArray overdriveCircuitNames()  { return { "TS", "SD", "Transparent", "OD", "Clean Blend" }; }
@@ -22,11 +23,12 @@ static juce::StringArray fuzzCircuitNames()       { return { "Face", "FY" }; }
 static juce::StringArray boostCircuitNames()      { return { "Treble", "Op-Amp", "JFET" }; }
 
 //==============================================================================
-class SaturationEditor final : public Curve::ScalingEditor
+class SaturationEditor final : public Curve::ScalingEditor,
+                               private juce::Timer
 {
 public:
     explicit SaturationEditor (SaturationNode& owner)
-        : ScalingEditor (owner, 670, 300, Bypass::withSwitch),
+        : ScalingEditor (owner, 670, 410, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Saturation", juce::dontSendNotification);
@@ -119,14 +121,30 @@ public:
         oversamplingButtons[0].setTooltip ("8x oversampling: the least aliasing");
         oversamplingButtons[1].setTooltip ("4x oversampling: about half the CPU, with more aliasing at high gain");
 
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+
+        // The studio models' knobs as on studio gear, the pedals' as on pedals; Curve's own
+        // (Drive, Blend) keep Curve's
+        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider })
+            slider->setLookAndFeel (&studioLook);
+        for (auto* slider : { &gainSlider, &toneSlider, &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider })
+            slider->setLookAndFeel (&pedalLook);
+
         for (auto* binding : { &modelBinding, &overdriveBinding, &distortionBinding, &fuzzBinding, &boostBinding })
             binding->onParameterChanged = [this] { showModel(); };
+
         showModel();
         openAtBaseSize();
+        startTimerHz (15);
     }
 
     ~SaturationEditor() override
     {
+        stopTimer();
+        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &bassSlider,
+                              &midSlider, &trebleSlider, &contourSlider, &levelSlider })
+            slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
@@ -134,11 +152,15 @@ public:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        placeRow ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton }, 34, 74);
-        placeRow (asList (overdriveButtons), 60, 96);
-        placeRow (asList (distortionButtons), 60, 96);
-        placeRow (asList (fuzzButtons), 60, 96);
-        placeRow (asList (boostButtons), 60, 96);
+        placeRow ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton }, 46, 74);
+        placeRow (asList (overdriveButtons), 72, 96);
+        placeRow (asList (distortionButtons), 72, 96);
+        placeRow (asList (fuzzButtons), 72, 96);
+        placeRow (asList (boostButtons), 72, 96);
+
+        // The hardware's panel: the model and circuit, a cycle in and out, the controls and switches
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 102, width - 28, 58 });
 
         // The model's own controls in a row, then Drive below, with any switches beside it and
         // Bypass at the end
@@ -174,38 +196,40 @@ public:
             }
         }
 
-        // Drive and Blend, then the circuit's switches, then Bypass
-        const int bottom = knobTop + 104;
-        clipLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
-        // Wide enough for the longest label at 22 px tall, between Blend and Bypass
-        constexpr int switchWidth = 86;
-        const int clipX = 10 + 3 * slotWidth - 3 * switchWidth / 2;
+        // The circuit's switches, centred under its knobs, on the panel
+        const int switches = knobTop + 102;
+        constexpr int switchWidth = 86;    // wide enough for the longest label at 22 px tall
+        const int centre = width / 2;
+        for (auto* caption : { &clipLabel, &modeLabel, &rangeLabel })
+            caption->setBounds (centre - slotWidth, switches, 2 * slotWidth, 16);
         for (int i = 0; i < 3; ++i)
-            clipButtons[i].setBounds (clipX + switchWidth * i, bottom + 28, switchWidth, 22);
-        modeLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
-        const int modeX = 10 + 3 * slotWidth - switchWidth;
+        {
+            clipButtons[i].setBounds (centre - 3 * switchWidth / 2 + switchWidth * i, switches + 18, switchWidth, 22);
+            rangeButtons[i].setBounds (centre - 3 * switchWidth / 2 + switchWidth * i, switches + 18, switchWidth, 22);
+        }
         for (int i = 0; i < 2; ++i)
-            modeButtons[i].setBounds (modeX + switchWidth * i, bottom + 28, switchWidth, 22);
-        rangeLabel.setBounds (10 + 2 * slotWidth, bottom, 2 * slotWidth, 16);
-        for (int i = 0; i < 3; ++i)
-            rangeButtons[i].setBounds (clipX + switchWidth * i, bottom + 28, switchWidth, 22);
-        // Two separate switches, a gap between
-        brightButton.setBounds (modeX - 4, bottom + 28, switchWidth, 22);
-        extraBoostButton.setBounds (modeX + switchWidth + 4, bottom + 28, switchWidth, 22);
+            modeButtons[i].setBounds (centre - switchWidth + switchWidth * i, switches + 18, switchWidth, 22);
 
+        // Two separate switches, a gap between
+        brightButton.setBounds (centre - switchWidth - 4, switches + 18, switchWidth, 22);
+        extraBoostButton.setBounds (centre + 4, switches + 18, switchWidth, 22);
+
+        // Curve's own below the panel: Drive, Blend and Oversampling, then Bypass
+        const int bottom = panelBottom + 8;
         driveLabel.setBounds (10, bottom, slotWidth, 16);
-        driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 60);
+        driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 64);
         blendLabel.setBounds (10 + slotWidth, bottom, slotWidth, 16);
-        blendSlider.setBounds (14 + slotWidth, bottom + 16, slotWidth - 8, 60);
-        const int oversamplingY = content.getHeight() - 22;
+        blendSlider.setBounds (14 + slotWidth, bottom + 16, slotWidth - 8, 64);
+
+        const int oversamplingY = bottom + 40;
+        oversamplingLabel.setBounds (10 + 2 * slotWidth + 6, oversamplingY + 2, 80, 14);
         for (int i = 0; i < 2; ++i)
-            oversamplingButtons[i].setBounds (width - 8 - 44 * (2 - i), oversamplingY, 44, 18);
-        oversamplingLabel.setBounds (width - 8 - 88 - 84, oversamplingY + 2, 80, 14);
+            oversamplingButtons[i].setBounds (10 + 2 * slotWidth + 90 + 44 * i, oversamplingY, 44, 18);
     }
 
 private:
     static constexpr int slotWidth = 130;   // five slots across the base width
-    static constexpr int knobTop = 90;
+    static constexpr int knobTop = 164, panelBottom = 314;
 
     using Model = SaturationNode::Model;
     using OverdriveCircuit = SaturationNode::OverdriveCircuit;
@@ -215,7 +239,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth, knobTop + 100, slotWidth, 86 };
+        return { 10 + 4 * slotWidth, panelBottom + 6, slotWidth, 86 };
     }
 
     template <size_t size>
@@ -487,9 +511,46 @@ private:
         // The circuit's knobs differ in number and order: lay them out again (resized() only does
         // when the window's layout changes)
         layoutContent();
+        graph.setColour (colour);
+        requestPicture();
+    }
+
+    /** What shapes the picture, to see when it needs working out again. */
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** A cycle in and out, worked out on the worker by the model and circuit as set. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        const auto colour = circuitColour (node.getModel(), node.getCircuit (node.getModel()));
+        worker.request ([this, colour]
+        {
+            auto worked = node.previewCycle (200);
+            return std::function<void()> ([this, colour, cycle = std::move (worked)]
+            {
+                graph.setCycle ({ { cycle[1], "out", false }, { cycle[0], "in", true } }, colour,
+                                "A 110 Hz sine at -12 dBFS, without Blend:");
+            });
+        });
+    }
+
+    void timerCallback() override
+    {
+        if (pictureKey() != shownKey)
+            requestPicture();
     }
 
     SaturationNode& node;
+    // Before the sliders, so they outlive them
+    Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal }, studioLook { Curve::Faceplate::KnobLook::Kind::studio };
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel;
     juce::TextButton tapeButton { "Tape" }, transformerButton { "Transformer" }, tubeButton { "Tube" },
                      overdriveButton { "Overdrive" }, distortionButton { "Distortion" }, fuzzButton { "Fuzz" }, boostButton { "Boost" };
@@ -535,6 +596,9 @@ private:
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
     InternalSliderBinding blendBinding        { node.getBlendParameter(), blendSlider };
     InternalButtonBinding bypassBinding       { node.getBypassParam(), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================
@@ -647,7 +711,7 @@ InternalParameter* SaturationNode::addPercent (const juce::String& id, const juc
     return raw;
 }
 
-void SaturationNode::updateControls()
+SaturationNode::ControlSet SaturationNode::makeControls() const
 {
     const double drive = driveParam->get();
 
@@ -698,8 +762,40 @@ void SaturationNode::updateControls()
     }
     b[(size_t) BoostCircuit::treble].clip = juce::jlimit (0, 2, rangeParam->getIndex());
     b[(size_t) BoostCircuit::jfet].clip = (brightParam->isOn() ? 1 : 0) | (extraBoostParam->isOn() ? 2 : 0);
-    high.setControls (t, x, u, o, d, k, b);
-    low.setControls (t, x, u, o, d, k, b);
+    return { t, x, u, o, d, k, b };
+}
+
+void SaturationNode::updateControls()
+{
+    const auto c = makeControls();
+    high.setControls (c.t, c.x, c.u, c.o, c.d, c.k, c.b);
+    low.setControls (c.t, c.x, c.u, c.o, c.d, c.k, c.b);
+}
+
+std::array<std::vector<float>, 2> SaturationNode::previewCycle (int points) const
+{
+    // Its own copy of the models, only the one in use prepared, at the oversampling chosen
+    const auto model = getModel();
+    const int circuit = getCircuit (model);
+    const bool turbo = turboFor (model, circuit);
+    const auto c = makeControls();
+    const auto run = [&] (auto& models)
+    {
+        models.setControls (c.t, c.x, c.u, c.o, c.d, c.k, c.b);
+        models.prepare (model, circuit, turbo, previewRate, 1);
+        return SaturationDsp::previewCycle ([&] (float* data, int numSamples)
+        {
+            float* channels[] = { data };
+            models.process (model, circuit, turbo, channels, 1, numSamples);
+        }, previewRate, previewHz, previewDb, points);
+    };
+    if (lowOversampling())
+    {
+        auto models = std::make_unique<Models<4>>();
+        return run (*models);
+    }
+    auto models = std::make_unique<Models<SaturationDsp::oversampling>>();
+    return run (*models);
 }
 
 int SaturationNode::getCircuit (Model model) const noexcept
@@ -786,6 +882,26 @@ void SaturationNode::Models<factor>::prepare (double sampleRate, int channels)
     distortion.prepare (sampleRate, channels);
     for (auto* p : pedals())
         p->prepare (sampleRate, channels);
+}
+
+template <int factor>
+void SaturationNode::Models<factor>::prepare (Model model, int circuit, bool turbo, double sampleRate, int channels)
+{
+    if (auto* p = pedal (model, circuit, turbo))
+    {
+        p->prepare (sampleRate, channels);
+        return;
+    }
+    switch (model)
+    {
+        case Model::transformer: transformer.prepare (sampleRate, channels); break;
+        case Model::tube:        tube.prepare (sampleRate, channels); break;
+        case Model::overdrive:   overdrive.prepare (sampleRate, channels); break;
+        case Model::distortion:  distortion.prepare (sampleRate, channels); break;
+        case Model::tape:        tape.prepare (sampleRate, channels); break;
+        case Model::fuzz:
+        case Model::boost:       break;
+    }
 }
 
 template <int factor>
