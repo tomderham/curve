@@ -220,6 +220,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Invert Phase")
         return "Invert Phase: Inverts the polarity of each channel";
 
+    if (name == "A/B Switch")
+        return "A/B Switch: Plays input A (pins 1-2) or input B (pins 3-4), to compare two plug-ins or settings fed the same sound";
+
     if (name == "Clipper")
         return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS), with no latency";
 

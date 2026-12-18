@@ -37,6 +37,8 @@ target_sources(Curve PRIVATE
     Source/HostStartup.cpp
     Source/Midi/MidiControlEngine.cpp
     Source/Midi/MidiMapping.cpp
+    Source/Plugins/ABSwitchNode.cpp
+    Source/Plugins/ABSwitchEditor.cpp
     Source/Plugins/AudioRecorderNode.cpp
     Source/Plugins/AudioRecorderEditor.cpp
     Source/Plugins/ClipperNode.cpp

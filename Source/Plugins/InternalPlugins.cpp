@@ -61,6 +61,7 @@
 #include "MusicNode.h"
 #include "InternalPlugins.h"
 #include "InvertPhaseNode.h"
+#include "ABSwitchNode.h"
 #include "MeterNode.h"
 #include "MidSideNode.h"
 #include "ModulationNode.h"
@@ -168,6 +169,18 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         invp.numInputChannels = 2;
         invp.numOutputChannels = 2;
         result.push_back (invp);
+
+        PluginDescription absw;
+        absw.name = "A/B Switch";
+        absw.descriptiveName = "A/B Switch";
+        absw.pluginFormatName = "Internal";
+        absw.category = "Plugins";
+        absw.fileOrIdentifier = "ABSwitch";
+        absw.uniqueId = 0x41425357; // "ABSW"
+        absw.isInstrument = false;
+        absw.numInputChannels = 4;
+        absw.numOutputChannels = 2;
+        result.push_back (absw);
 
         PluginDescription recd;
         recd.name = "Audio Recorder";
@@ -427,6 +440,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<SpeakerEmulationNode>(); },
         [] { return std::make_unique<GainNode>(); },
         [] { return std::make_unique<InvertPhaseNode>(); },
+        [] { return std::make_unique<ABSwitchNode>(); },
         [] { return std::make_unique<AudioRecorderNode>(); },
         [] { return std::make_unique<ClipperNode>(); },
         [] { return std::make_unique<PanNode>(); },
