@@ -97,6 +97,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/LoopPlayerEditor.cpp
     Source/Loops/LoopLibrary.cpp
     Source/Loops/LoopIndex.cpp
+    Source/Loops/LoopDetector.cpp
+    Source/Loops/SystemMusicAnalysis.cpp
     Source/Loops/DawLoopDatabase.cpp
     Source/Plugins/MetronomeNode.cpp
     Source/Plugins/MetronomeEditor.cpp
@@ -169,6 +171,51 @@ target_link_libraries(Curve PRIVATE
     "-framework PDFKit")
 
 juce_add_bundle_resources_directory(Curve  ${CMAKE_CURRENT_SOURCE_DIR}/Source/Assets/)
+
+# The Loop Player's detection checks with the system's music analysis where macOS has it (a Swift
+# framework, so a small Swift bridge, built as a static library for each architecture and weakly
+# linked, so Curve still opens on older macOS). Without swiftc or the framework, Curve's own
+# detection alone.
+if(APPLE)
+    execute_process(COMMAND xcrun --find swiftc OUTPUT_VARIABLE CURVE_SWIFTC OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    execute_process(COMMAND xcrun --sdk macosx --show-sdk-path OUTPUT_VARIABLE CURVE_MACOS_SDK OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+
+    if(CURVE_SWIFTC AND CURVE_MACOS_SDK AND EXISTS "${CURVE_MACOS_SDK}/System/Library/Frameworks/MusicUnderstanding.framework")
+        set(CURVE_SWIFT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Source/Loops/SystemMusicAnalysis.swift")
+        set(CURVE_SWIFT_LIB "${CMAKE_CURRENT_BINARY_DIR}/swift/libCurveSystemMusic.a")
+        set(CURVE_SWIFT_SLICES)
+
+        foreach(arch IN LISTS CMAKE_OSX_ARCHITECTURES)
+            set(slice "${CMAKE_CURRENT_BINARY_DIR}/swift/${arch}/libCurveSystemMusic.a")
+            add_custom_command(OUTPUT "${slice}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/swift/${arch}"
+                COMMAND "${CURVE_SWIFTC}" -parse-as-library -O -whole-module-optimization
+                        -target ${arch}-apple-macos${CMAKE_OSX_DEPLOYMENT_TARGET} -sdk "${CURVE_MACOS_SDK}"
+                        -module-name CurveSystemMusic -emit-library -static
+                        -Xfrontend -disable-autolink-framework -Xfrontend MusicUnderstanding
+                        -o "${slice}" "${CURVE_SWIFT_SOURCE}"
+                DEPENDS "${CURVE_SWIFT_SOURCE}"
+                WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+                COMMENT "Building the system music analysis bridge (${arch})"
+                VERBATIM)
+            list(APPEND CURVE_SWIFT_SLICES "${slice}")
+        endforeach()
+
+        add_custom_command(OUTPUT "${CURVE_SWIFT_LIB}"
+            COMMAND lipo -create ${CURVE_SWIFT_SLICES} -output "${CURVE_SWIFT_LIB}"
+            DEPENDS ${CURVE_SWIFT_SLICES}
+            VERBATIM)
+        add_custom_target(CurveSystemMusic DEPENDS "${CURVE_SWIFT_LIB}")
+        add_dependencies(Curve CurveSystemMusic)
+
+        get_filename_component(CURVE_SWIFT_TOOLCHAIN_LIB "${CURVE_SWIFTC}" DIRECTORY)
+        target_compile_definitions(Curve PRIVATE CURVE_SYSTEM_MUSIC_ANALYSIS=1)
+        target_link_directories(Curve PRIVATE "${CURVE_MACOS_SDK}/usr/lib/swift" "${CURVE_SWIFT_TOOLCHAIN_LIB}/../lib/swift/macosx")
+        target_link_libraries(Curve PRIVATE "${CURVE_SWIFT_LIB}" "-weak_framework MusicUnderstanding" "-Wl,-rpath,/usr/lib/swift")
+    else()
+        message(STATUS "Loop Player: no system music analysis (swiftc or the framework not found); Curve's own detection only")
+    endif()
+endif()
 
 if(APPLE)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)

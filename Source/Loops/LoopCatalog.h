@@ -50,6 +50,10 @@
     1. The file name, then its folders (nearest first).
     2. The file's `acid` or Apple Loop `basc` chunk.
     3. A DAW's analysis: its beat grid chunk in the file, then its database.
+    4. Detection (see LoopDetector): the system's music analysis, its tempo checked against the
+       length, then Curve's own.
+
+    The user's fixes (a tempo halved or doubled) apply on top of whichever gave the value.
 
     Names win because packs name tempos far more reliably than any analysis finds them; a DAW's
     tempo can be half or double, so it's brought into 50 to 200 BPM, as are names' tempos.
@@ -65,7 +69,9 @@ enum class Source : uint8_t
     appleLoopChunk,
     length,         // worked out from the length and a tempo from another source
     dawFile,        // the beat grid a DAW wrote into the file
-    dawDatabase     // a DAW's database of its own analysis
+    dawDatabase,    // a DAW's database of its own analysis
+    systemAnalysis, // the system's music analysis, checked
+    detected        // Curve's own detection, from the audio
 };
 
 inline const char* sourceName (Source s)
@@ -79,6 +85,8 @@ inline const char* sourceName (Source s)
         case Source::length:         return "length";
         case Source::dawFile:        return "DAW beat grid";
         case Source::dawDatabase:    return "DAW analysis";
+        case Source::systemAnalysis: return "system analysis";
+        case Source::detected:       return "detected";
         case Source::none:           break;
     }
 
@@ -119,6 +127,25 @@ struct DawFacts
     std::vector<std::string> tags;  // instrument labels: "Drums", "Kick", "Hi-Hat", "Bass"...
 };
 
+/** What detection found in a file's audio, kept in the library's own analysis file, never in the
+    file. Used only while the file is the size and time it was analyzed at. */
+struct DetectedFacts
+{
+    bool present = false;
+    int64_t size = 0;
+    int64_t modifiedNs = 0;
+    double tempo = 0;                   // 0: none found
+    Source tempoSource = Source::none;
+    Key key;
+    Source keySource = Source::none;
+    double kickNote = 0;                // MIDI note, with cents as a fraction; 0: no kick
+    Kind kind = Kind::unknown;
+    Source kindSource = Source::none;
+    double swing = -1;                  // the off-beat eighths' place in the beat; -1 unknown
+    double hitsPerBeat = 0;
+    bool systemTried = false;           // the system's music analysis has had its say
+};
+
 /** What reading a file gave, as kept in the index. */
 struct FileFacts
 {
@@ -143,6 +170,10 @@ struct LoopInfo
     Sourced<Kind> kind;
     Sourced<Role> role;
     std::vector<std::string> tags;  // a DAW's instrument labels, when current
+    Sourced<double> kickNote;       // the kick's note (MIDI), for drum loops
+    double swing = -1;              // detected feel: see DetectedFacts
+    double hitsPerBeat = 0;
+    double tempoFactor = 1;         // the user's fix to the tempo found: 2 or 0.5
 };
 
 //==============================================================================
@@ -213,8 +244,9 @@ inline Kind kindFromTags (const std::vector<std::string>& tags)
     return Kind::unknown;
 }
 
-/** Puts together what's known about a file. `daw` may be null, and is only used if current. */
-inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw)
+/** Puts together what's known about a file. `daw` and `detected` may be null, and are only used
+    if current. `tempoFactor` is the user's fix to its tempo (1, 2 or 0.5). */
+inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw, const DetectedFacts* detected = nullptr, double tempoFactor = 1.0)
 {
     using namespace CatalogDetail;
 
@@ -225,6 +257,9 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw)
 
     if (daw != nullptr && ! daw->current)
         daw = nullptr;
+
+    if (detected != nullptr && (! detected->present || detected->size != facts.size || detected->modifiedNs != facts.modifiedNs))
+        detected = nullptr;
 
     const auto& h = facts.header;
     const auto& acid = h.acid;
@@ -263,6 +298,9 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw)
     if (! info.kind.known() && daw != nullptr)
         if (const Kind k = kindFromTags (daw->tags); k != Kind::unknown)
             info.kind.set (k, Source::dawDatabase);
+
+    if (! info.kind.known() && detected != nullptr && detected->kind != Kind::unknown)
+        info.kind.set (detected->kind, detected->kindSource);
 
     // Tempo
     auto setTempo = [&info] (double bpm, Source from)
@@ -309,6 +347,16 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw)
 
     if (! info.tempo.known() && daw != nullptr && daw->tempo > 0)
         setTempo (daw->tempo, Source::dawDatabase);
+
+    if (! info.tempo.known() && detected != nullptr && detected->tempo > 0)
+        setTempo (detected->tempo, detected->tempoSource);
+
+    // The user's fix: halved or doubled, whatever gave it
+    if (info.tempo.known() && (std::abs (tempoFactor - 2.0) < 1.0e-9 || std::abs (tempoFactor - 0.5) < 1.0e-9))
+    {
+        info.tempo.value *= tempoFactor;
+        info.tempoFactor = tempoFactor;
+    }
 
     // Beats: a chunk's count when it agrees with the tempo, otherwise the length's at the tempo
     if (info.tempo.known())
@@ -375,6 +423,18 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw)
 
     if (! info.key.known() && daw != nullptr && daw->key.known())
         info.key.set (daw->key, Source::dawDatabase);
+
+    if (! info.key.known() && detected != nullptr && detected->key.known() && ! isDrumKind (info.kind.value))
+        info.key.set (detected->key, detected->keySource);
+
+    if (detected != nullptr)
+    {
+        if (detected->kickNote > 0 && isDrumKind (info.kind.value))
+            info.kickNote.set (detected->kickNote, Source::detected);
+
+        info.swing = detected->swing;
+        info.hitsPerBeat = detected->hitsPerBeat;
+    }
 
     if (daw != nullptr)
         info.tags = daw->tags;

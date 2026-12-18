@@ -17,6 +17,7 @@
 
 #include <JuceHeader.h>
 #include "LoopIndex.h"
+#include "LoopDetector.h"
 
 #include <memory>
 #include <vector>
@@ -30,7 +31,9 @@ namespace Loops
     indexes are Curve's own, in Application Support, not in any preset.
 
     Opening it loads each root's saved index and then rescans the root, both on a thread of the
-    root's own (see LoopScanner), so what was known shows at once and changes come in after.
+    root's own (see LoopScanner), so what was known shows at once and changes come in after. Each
+    scanned root then goes to detection (see LoopDetector), which fills in, in the background, what
+    the names and the DAW's analysis don't give.
     Everything here is on the message thread; it says when anything changes as a ChangeBroadcaster.
 */
 class LoopLibrary final : public juce::ChangeBroadcaster
@@ -39,8 +42,8 @@ public:
     /** Its settings and indexes in Curve's own folder (see LoopIndex::getDefaultFolder()). */
     LoopLibrary();
 
-    /** Its settings and indexes in a folder given, for tests. */
-    explicit LoopLibrary (const juce::File& folder, bool scanOnOpening = true);
+    /** Its settings and indexes in a folder given, for tests; detection only if asked for. */
+    explicit LoopLibrary (const juce::File& folder, bool scanOnOpening = true, bool detect = false);
 
     ~LoopLibrary() override;
 
@@ -52,6 +55,7 @@ public:
         bool scanned = false;                        // since opening
         int filesSeen = 0;                           // by the scan going on
         ScanSummary summary;                         // the last scan's
+        int generation = 0;                          // of its index, from scans
 
         bool isOnline() const { return folder.isDirectory(); }
     };
@@ -72,6 +76,31 @@ public:
     bool getUseDawAnalysis() const                  { return useDawAnalysis; }
     void setUseDawAnalysis (bool shouldUse);
 
+    /** Whether to use the system's music analysis (macOS 27 and later) in detection. On unless
+        turned off. */
+    bool getUseSystemAnalysis() const               { return useSystemAnalysis; }
+    void setUseSystemAnalysis (bool shouldUse);
+    static bool isSystemAnalysisAvailable();
+
+    /** The user's fix to a loop's tempo: 2 (doubled), 0.5 (halved) or 1 (as found). Saved in the
+        root's analysis file, never in the loop's. */
+    void setTempoFactor (const juce::File& root, const std::string& relativePath, double factor);
+
+    /** Detection's progress: loops analyzed of those it has to, and whether it's at work. */
+    int getDetectionDone() const                    { return detector != nullptr ? detector->getDone() : 0; }
+    int getDetectionTotal() const                   { return detector != nullptr ? detector->getTotal() : 0; }
+    bool isDetecting() const                        { return detector != nullptr && detector->isWorking(); }
+    int getSystemDone() const                       { return detector != nullptr ? detector->getSystemDone() : 0; }
+    int getSystemTotal() const                      { return detector != nullptr ? detector->getSystemTotal() : 0; }
+    bool isDetectingBySystem() const                { return detector != nullptr && detector->isWorkingOnSystemPass(); }
+
+    /** These loops of a root analyzed first: those the browser shows, in its order. */
+    void prioritize (const juce::File& root, std::vector<std::string> relativePaths)
+    {
+        if (detector != nullptr)
+            detector->prioritize (root, std::move (relativePaths));
+    }
+
     /** Polls the scans' progress, for a window to call on a timer: true if anything moved. */
     bool updateProgress();
 
@@ -81,7 +110,9 @@ private:
     juce::File folder;
     std::vector<std::unique_ptr<Root>> roots;
     std::vector<std::unique_ptr<LoopScanner>> scanners;     // one a root, in step with roots
-    bool useDawAnalysis = true;
+    bool useDawAnalysis = true, useSystemAnalysis = true;
+    std::unique_ptr<LoopDetector> detector;
+    int shownDetected = -1;
 
     juce::File getSettingsFile() const  { return folder.getChildFile ("Library.xml"); }
     void loadSettings();

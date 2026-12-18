@@ -281,6 +281,188 @@ juce::File LoopIndex::getIndexFile (const juce::File& folder) const
     return folder.getChildFile ((name.isEmpty() ? juce::String ("Root") : name) + " " + hash + ".sqlite");
 }
 
+juce::File LoopIndex::getAnalysisFile (const juce::File& folder) const
+{
+    return analysisFileFor (getIndexFile (folder));
+}
+
+juce::File LoopIndex::analysisFileFor (const juce::File& indexFile)
+{
+    return indexFile.getSiblingFile (indexFile.getFileNameWithoutExtension() + " analysis.sqlite");
+}
+
+namespace
+{
+// The analysis file's schema, as its user_version: another version is read as none, and detection
+// runs again
+constexpr int analysisVersion = 2;
+
+constexpr const char* createAnalysis = R"(
+CREATE TABLE IF NOT EXISTS analysis (
+    path TEXT PRIMARY KEY, size INTEGER, modified INTEGER, present INTEGER,
+    tempo REAL, tempo_source INTEGER, key_root INTEGER, key_mode INTEGER, key_source INTEGER,
+    kick REAL, kind INTEGER, kind_source INTEGER, swing REAL, hits REAL, tempo_factor REAL, system INTEGER
+) WITHOUT ROWID;
+)";
+}
+
+bool LoopIndex::loadAnalysis (const juce::File& analysisFile)
+{
+    if (! analysisFile.existsAsFile())
+        return false;
+
+    Database d;
+
+    if (sqlite3_open_v2 (readOnlyUri (analysisFile.getFullPathName().toStdString()).c_str(), &d.db,
+                         SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
+        return false;
+
+    {
+        SqlStatement version (d.db, "PRAGMA user_version");
+        if (! version.step() || version.integer (0) != analysisVersion)
+            return false;
+    }
+
+    SqlStatement rows (d.db, "SELECT path, size, modified, present, tempo, tempo_source, key_root, key_mode, key_source, "
+                             "kick, kind, kind_source, swing, hits, tempo_factor, system FROM analysis");
+
+    if (! rows.ok())
+        return false;
+
+    std::unordered_map<std::string, Analysis> loaded;
+
+    while (rows.step())
+    {
+        Analysis a;
+        auto& found = a.detected;
+        found.size = rows.integer (1);
+        found.modifiedNs = rows.integer (2);
+        found.present = rows.integer (3) != 0;
+        found.tempo = rows.real (4);
+        found.tempoSource = (Source) rows.integer (5);
+        found.key.root = (int) rows.integer (6);
+        found.key.mode = (Key::Mode) rows.integer (7);
+        found.keySource = (Source) rows.integer (8);
+        found.kickNote = rows.real (9);
+        found.kind = (Kind) rows.integer (10);
+        found.kindSource = (Source) rows.integer (11);
+        found.swing = rows.real (12);
+        found.hitsPerBeat = rows.real (13);
+        a.tempoFactor = rows.isNull (14) ? 1.0 : rows.real (14);
+        found.systemTried = rows.integer (15) != 0;
+        loaded[rows.text (0)] = a;
+    }
+
+    analysis = std::move (loaded);
+
+    for (auto& e : entries)
+        applyAnalysis (e);
+
+    describeAll();
+    return true;
+}
+
+void LoopIndex::applyAnalysis (Entry& e) const
+{
+    const auto found = analysis.find (e.facts.relativePath);
+    e.detected = found != analysis.end() ? found->second.detected : DetectedFacts {};
+    e.tempoFactor = found != analysis.end() ? found->second.tempoFactor : 1.0;
+}
+
+void LoopIndex::setAnalysis (const std::string& relativePath, const Analysis& a)
+{
+    analysis[relativePath] = a;
+
+    if (const auto found = byPath.find (relativePath); found != byPath.end())
+    {
+        auto& e = entries[found->second];
+        applyAnalysis (e);
+        e.info = describe (e.facts, e.daw.id.empty() ? nullptr : &e.daw, &e.detected, e.tempoFactor);
+    }
+}
+
+//==============================================================================
+AnalysisWriter::AnalysisWriter (const juce::File& file)
+{
+    file.getParentDirectory().createDirectory();
+
+    if (sqlite3_open_v2 (file.getFullPathName().toRawUTF8(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr) != SQLITE_OK)
+    {
+        sqlite3_close (db);
+        db = nullptr;
+        return;
+    }
+
+    sqlite3_busy_timeout (db, 2000);
+    int version = -1;
+
+    {
+        SqlStatement v (db, "PRAGMA user_version");
+        if (v.step())
+            version = (int) v.integer (0);
+    }
+
+    // Another version's: started again
+    if (version != analysisVersion)
+        sqlExec (db, "DROP TABLE IF EXISTS analysis");
+
+    if (! sqlExec (db, "PRAGMA journal_mode = WAL") || ! sqlExec (db, createAnalysis)
+        || ! sqlExec (db, ("PRAGMA user_version = " + std::to_string (analysisVersion)).c_str()))
+    {
+        sqlite3_close (db);
+        db = nullptr;
+    }
+}
+
+AnalysisWriter::~AnalysisWriter()
+{
+    flush();
+    sqlite3_close (db);
+}
+
+bool AnalysisWriter::write (const std::string& relativePath, const LoopIndex::Analysis& a)
+{
+    if (db == nullptr)
+        return false;
+
+    if (pending == 0)
+        sqlExec (db, "BEGIN");
+
+    SqlStatement row (db, "INSERT OR REPLACE INTO analysis VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)");
+    const auto& d = a.detected;
+    row.bind (1, relativePath);
+    row.bind (2, (int64_t) d.size);
+    row.bind (3, (int64_t) d.modifiedNs);
+    row.bind (4, d.present ? 1 : 0);
+    row.bind (5, d.tempo);
+    row.bind (6, (int) d.tempoSource);
+    row.bind (7, d.key.root);
+    row.bind (8, (int) d.key.mode);
+    row.bind (9, (int) d.keySource);
+    row.bind (10, d.kickNote);
+    row.bind (11, (int) d.kind);
+    row.bind (12, (int) d.kindSource);
+    row.bind (13, d.swing);
+    row.bind (14, d.hitsPerBeat);
+    row.bind (15, a.tempoFactor);
+    row.bind (16, d.systemTried ? 1 : 0);
+    const bool ok = row.run();
+
+    if (++pending >= 50)
+        flush();
+
+    return ok;
+}
+
+void AnalysisWriter::flush()
+{
+    if (db != nullptr && pending > 0)
+        sqlExec (db, "COMMIT");
+
+    pending = 0;
+}
+
+//==============================================================================
 const LoopIndex::Entry* LoopIndex::find (const std::string& relativePath) const
 {
     const auto found = byPath.find (relativePath);
@@ -318,6 +500,9 @@ bool LoopIndex::load (const juce::File& indexFile)
     while (rows.step())
         loaded.push_back (entryFromRow (rows));
 
+    // Without describing: setEntries() does, with the analysis
+    analysis.clear();
+    loadAnalysis (analysisFileFor (indexFile));
     setEntries (std::move (loaded));
     return true;
 }
@@ -386,7 +571,10 @@ void LoopIndex::setEntries (std::vector<Entry> newEntries)
     byPath.clear();
 
     for (size_t i = 0; i < entries.size(); ++i)
+    {
         byPath[entries[i].facts.relativePath] = i;
+        applyAnalysis (entries[i]);
+    }
 
     describeAll();
 }
@@ -398,7 +586,7 @@ void LoopIndex::describeAll()
 
     for (auto& e : entries)
     {
-        e.info = describe (e.facts, e.daw.id.empty() ? nullptr : &e.daw);
+        e.info = describe (e.facts, e.daw.id.empty() ? nullptr : &e.daw, &e.detected, e.tempoFactor);
         paths.push_back (e.facts.relativePath);
     }
 
@@ -565,8 +753,19 @@ void LoopScanner::cancel()
 
 void LoopScanner::run()
 {
-    if (options.indexFolder != juce::File() && index.load (index.getIndexFile (options.indexFolder)) && onLoaded != nullptr)
-        onLoaded (index);
+    if (options.indexFolder != juce::File())
+    {
+        if (index.load (index.getIndexFile (options.indexFolder)))
+        {
+            if (onLoaded != nullptr)
+                onLoaded (index);
+        }
+        else
+        {
+            // No index (or an old one), but what detection found is kept
+            index.loadAnalysis (index.getAnalysisFile (options.indexFolder));
+        }
+    }
 
     const auto summary = scanRoot (index, options, [this] { return threadShouldExit(); }, &filesSeen);
 

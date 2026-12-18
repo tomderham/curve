@@ -13,14 +13,22 @@
 */
 
 
-// The Loop Player's window: a browser of the loops in the user's loop folders. Filters (search,
-// kind, tempo, key, pack, loops or one-shots) over a list sorted by how near each loop is to the
-// Transport's tempo; a click plays a loop, round and round, and a second click stops it. The
-// folders, and whether a DAW's analysis is used, are in a panel opened from Folders.
+// The Loop Player's window: a browser of the loops in the user's loop folders, the pitch and tempo
+// of what plays, and eight slots (shown when wanted). Filters (search, kind, tempo, key, pack, loops
+// or one-shots) over a list sorted by how near each loop is to the Transport's tempo; a click plays a
+// loop, round and round until it's stopped or another is chosen. Under the top bar, the pitch and
+// tempo of what plays: synced to the Transport (whose tempo is set there too), or at the loop's own
+// tempo, faster or slower. A loop goes into a slot by dragging it there, or from its menu; a click
+// on a slot plays it, on the launch setting. The folders, and the analysis used, are in a panel
+// opened from Folders.
 
 #include "LoopPlayerNode.h"
 #include "../Loops/LoopLibrary.h"
 #include "../UI/CurveColours.h"
+#include "../UI/TransportControls.h"
+
+PluginGraph* getCurrentPluginGraph();
+MidiControlEngine* getCurrentMidiEngine();
 
 namespace
 {
@@ -33,7 +41,7 @@ namespace
 
     // The browser's state, as kept with the preset (see LoopPlayerNode::getBrowserState())
     const juce::Identifier searchId ("search"), kindId ("kind"), packId ("pack"), keyId ("key"), showId ("show"),
-                           tempoId ("tempo"), tempoLowId ("tempoLow"), tempoHighId ("tempoHigh"),
+                           tempoId ("tempo"), tempoLowId ("tempoLow"), tempoHighId ("tempoHigh"), showSlotsId ("showSlots"),
                            sortId ("sort"), sortForwardsId ("sortForwards"), rootId ("root"), pathId ("path"), foldersId ("folders");
 
     // What's shown
@@ -64,10 +72,33 @@ namespace
             case Source::length:         return "length";
             case Source::dawFile:        return "DAW grid";
             case Source::dawDatabase:    return "DAW";
+            case Source::systemAnalysis: return "system";
+            case Source::detected:       return "detected";
             case Source::none:           break;
         }
 
         return {};
+    }
+
+    juce::String noteName (double midi)
+    {
+        static const char* names[] { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+        const auto n = juce::roundToInt (midi);
+        auto text = juce::String (names[((n % 12) + 12) % 12]) + juce::String (n / 12 - 1);
+        const auto cents = juce::roundToInt ((midi - n) * 100.0);
+
+        if (std::abs (cents) >= 5)
+            text << (cents > 0 ? " +" : " ") << cents << " cents";
+
+        return text;
+    }
+
+    juce::String formatSemitones (double st)
+    {
+        if (std::abs (st) < 0.005)
+            return "0 st";
+
+        return (st > 0 ? "+" : "") + juce::String (st, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " st";
     }
 
     juce::String formatTempo (double bpm)
@@ -116,6 +147,14 @@ public:
         dawToggle.onClick = [this] { library.setUseDawAnalysis (dawToggle.getToggleState()); };
         addAndMakeVisible (dawToggle);
 
+        systemToggle.setButtonText ("Use the system's music analysis for tempos and keys names don't give");
+        systemToggle.setTooltip ("Loops are analyzed in the background for what their names don't give: first by Curve's own "
+                                 "detection, quickly, then, with this on, checked with the system's music analysis, which is "
+                                 "slower (its tempo used only if it gives whole bars)");
+        systemToggle.onClick = [this] { library.setUseSystemAnalysis (systemToggle.getToggleState()); };
+        addChildComponent (systemToggle);
+        systemToggle.setVisible (Loops::LoopLibrary::isSystemAnalysisAvailable());
+
         list.setModel (this);
         list.setRowHeight (34);
         list.setOutlineThickness (0);
@@ -129,6 +168,7 @@ public:
     void update()
     {
         dawToggle.setToggleState (library.getUseDawAnalysis(), juce::dontSendNotification);
+        systemToggle.setToggleState (library.getUseSystemAnalysis(), juce::dontSendNotification);
         rescanButton.setEnabled (! library.getRoots().empty());
         list.updateContent();
         list.repaint();
@@ -155,6 +195,9 @@ public:
         addButton.setBounds (top.removeFromLeft (110));
         top.removeFromLeft (8);
         rescanButton.setBounds (top.removeFromLeft (96));
+
+        if (systemToggle.isVisible())
+            systemToggle.setBounds (r.removeFromBottom (22));
 
         auto bottom = r.removeFromBottom (40);
         dawToggle.setBounds (bottom.removeFromTop (22));
@@ -311,14 +354,672 @@ private:
 
     Loops::LoopLibrary& library;
     juce::TextButton addButton, rescanButton;
-    juce::ToggleButton dawToggle;
+    juce::ToggleButton dawToggle, systemToggle;
     juce::ListBox list;
     juce::Rectangle<int> dawSummaryArea;
     std::unique_ptr<juce::FileChooser> chooser;
 };
 
 //==============================================================================
+/** A slot: its number and loop, whether it's playing, waiting or missing, and its level. A click
+    plays it (or stops it, if it's playing); a loop dragged from the list goes in it; its menu puts
+    the loop chosen in the list in it, or empties it. */
+class LoopSlotView final : public juce::Component,
+                           public juce::DragAndDropTarget,
+                           public juce::SettableTooltipClient
+{
+public:
+    LoopSlotView (LoopPlayerNode& n, int i) : node (n), index (i)
+    {
+        levelSlider.setSliderStyle (juce::Slider::LinearBar);
+        levelSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        levelSlider.setRange (0.0, 1.0);
+        levelSlider.setColour (juce::Slider::trackColourId, Curve::Colours::accent.withAlpha (0.55f));
+        levelSlider.setColour (juce::Slider::backgroundColourId, Curve::Colours::canvas);
+        levelSlider.setPopupDisplayEnabled (true, true, nullptr);
+        levelSlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
+        levelSlider.onValueChange = [this] { node.setSlotLevel (index, (float) levelSlider.getValue()); };
+        levelSlider.setTooltip ("This slot's level");
+        addAndMakeVisible (levelSlider);
+        update();
+    }
+
+    /** The loop chosen in the list, for the menu's Put Chosen Loop Here; none if none. */
+    std::function<LoopPlayerNode::Loop()> getChosenLoop;
+
+    /** A loop dropped on it, from the list: its root and path. */
+    std::function<void (int, const juce::String&, const juce::String&)> onDropped;
+
+    /** Its menu's Pitch... item: opens the pitch settings for this slot. */
+    std::function<void (int)> onEditPitch;
+
+    void update()
+    {
+        if (! levelSlider.isMouseButtonDown())
+            levelSlider.setValue (node.getSlot (index).level, juce::dontSendNotification);
+
+        const auto& slot = node.getSlot (index);
+        const auto status = node.getSlotStatus (index);
+        juce::String tip;
+
+        if (slot.loop.isEmpty())
+            tip = "Empty: drag a loop here from the list";
+        else
+            tip = slot.loop.path + (status.problem.isNotEmpty() ? "\n" + status.problem : juce::String());
+
+        setTooltip (tip);
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& slot = node.getSlot (index);
+        const auto status = node.getSlotStatus (index);
+        const bool playing = node.getPlayingSlot() == index;
+        const bool queued = node.getQueuedSlot() == index;
+        const bool selected = node.getSelectedSlot() == index;
+        auto r = getLocalBounds().toFloat().reduced (1.0f);
+
+        g.setColour (playing ? Curve::Colours::accent.withAlpha (0.28f) : dropping ? Curve::Colours::accent.withAlpha (0.18f) : Curve::Colours::control);
+        g.fillRoundedRectangle (r, 5.0f);
+
+        // Waiting to start: an outline that pulses
+        if (queued)
+        {
+            const auto pulse = 0.5f + 0.5f * std::sin ((float) juce::Time::getMillisecondCounter() * 0.008f);
+            g.setColour (Curve::Colours::link.withAlpha (0.35f + 0.5f * pulse));
+            g.drawRoundedRectangle (r, 5.0f, 2.0f);
+        }
+        else if (playing)
+        {
+            g.setColour (Curve::Colours::link);
+            g.drawRoundedRectangle (r, 5.0f, 2.0f);
+        }
+        else
+        {
+            g.setColour (selected ? Curve::Colours::dimText : Curve::Colours::edge);
+            g.drawRoundedRectangle (r, 5.0f, 1.0f);
+        }
+
+        auto area = getLocalBounds().reduced (7, 4);
+        area.removeFromBottom (12);   // the level
+
+        auto top = area.removeFromTop (17);
+        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.setColour (playing ? Curve::Colours::link : Curve::Colours::dimText);
+        g.drawText (juce::String (index + 1), top.removeFromLeft (12), juce::Justification::centredLeft);
+
+        g.setFont (juce::FontOptions (12.5f));
+        g.setColour (slot.loop.isEmpty() ? Curve::Colours::dimText : Curve::Colours::text);
+        g.drawText (slot.loop.isEmpty() ? juce::String ("Empty") : slot.loop.getName(), top, juce::Justification::centredLeft, true);
+
+        g.setFont (juce::FontOptions (11.0f));
+        g.setColour (status.state == LoopPlayerNode::SlotState::missing || status.state == LoopPlayerNode::SlotState::failed
+                         ? Curve::Colours::danger : Curve::Colours::dimText);
+        g.drawText (stateText (slot, status, playing, queued), area, juce::Justification::centredLeft, true);
+    }
+
+    void resized() override
+    {
+        levelSlider.setBounds (getLocalBounds().reduced (7, 4).removeFromBottom (9));
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            showMenu();
+            return;
+        }
+
+        if (! getLocalBounds().contains (e.getPosition()) || e.mouseWasDraggedSinceMouseDown())
+            return;
+
+        if (node.getPlayingSlot() == index || node.getQueuedSlot() == index)
+            node.stop();
+        else
+            node.launch (index);
+    }
+
+    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("loop\n"); }
+    void itemDragEnter (const SourceDetails&) override              { dropping = true; repaint(); }
+    void itemDragExit (const SourceDetails&) override               { dropping = false; repaint(); }
+
+    void itemDropped (const SourceDetails& d) override
+    {
+        dropping = false;
+        const auto lines = juce::StringArray::fromLines (d.description.toString());
+
+        if (lines.size() >= 3 && onDropped != nullptr)
+            onDropped (index, lines[1], lines[2]);
+
+        repaint();
+    }
+
+private:
+    static juce::String stateText (const LoopPlayerNode::Slot& slot, const LoopPlayerNode::SlotStatus& status, bool playing, bool queued)
+    {
+        using State = LoopPlayerNode::SlotState;
+
+        if (slot.loop.isEmpty())
+            return {};
+
+        switch (status.state)
+        {
+            case State::loading:  return "Loading...";
+            case State::missing:  return "Missing";
+            case State::failed:   return "Can't play";
+            case State::empty:
+            case State::ready:    break;
+        }
+
+        juce::String text = playing ? "Playing" : queued ? "Waiting" : juce::String();
+
+        auto add = [&text] (const juce::String& more) { text = text.isEmpty() ? more : text + ", " + more; };
+
+        if (! status.synced)
+            add (std::abs (status.speed - 1.0) < 1.0e-4 ? juce::String ("own speed") : juce::String (juce::roundToInt (status.speed * 100.0)) + "%");
+        else if (status.beats > 0.0)
+        {
+            const auto bars = status.beats / juce::jmax (1, slot.loop.beatsPerBar);
+            add (std::abs (bars - std::round (bars)) < 0.01 ? juce::String (juce::roundToInt (bars)) + (juce::roundToInt (bars) == 1 ? " bar" : " bars")
+                                                            : juce::String (juce::roundToInt (status.beats)) + " beats");
+        }
+
+        if (std::abs (status.semitones) >= 0.005)
+            add ((status.semitones > 0 ? "+" : "") + juce::String (status.semitones, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " st");
+
+        return text;
+    }
+
+    void showMenu()
+    {
+        const auto& slot = node.getSlot (index);
+        const auto chosen = getChosenLoop != nullptr ? getChosenLoop() : LoopPlayerNode::Loop();
+        const auto file = slot.loop.getFile();
+
+        juce::PopupMenu menu;
+        menu.addItem ("Put Chosen Loop Here", ! chosen.isEmpty(), false, [this, chosen] { node.setSlot (index, chosen); });
+        menu.addItem (node.getPlayingSlot() == index ? "Stop" : "Play", ! slot.loop.isEmpty(), false, [this]
+        {
+            if (node.getPlayingSlot() == index)
+                node.stop();
+            else
+                node.launch (index);
+        });
+        menu.addItem ("Pitch...", ! slot.loop.isEmpty(), false, [this] { if (onEditPitch != nullptr) onEditPitch (index); });
+        menu.addItem ("Show in Finder", file.existsAsFile(), false, [file] { file.revealToUser(); });
+        menu.addSeparator();
+        menu.addItem ("Empty Slot", ! slot.loop.isEmpty(), false, [this] { node.setSlot (index, {}); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+    }
+
+    LoopPlayerNode& node;
+    const int index;
+    juce::Slider levelSlider;
+    bool dropping = false;
+};
+
+//==============================================================================
+/** A slot's pitch, in a callout: semitones and cents of its own, and whether it follows a target:
+    the song's key for pitched loops, a note for the kick on drum loops (both the node's, shared by
+    every slot). Shows what's known of the loop's key or kick, and the shift it plays at. */
+class LoopPitchPanel final : public juce::Component,
+                             private juce::Timer
+{
+public:
+    LoopPitchPanel (LoopPlayerNode& n, int s) : node (n), slot (s)
+    {
+        const auto& loop = node.getSlot (slot).loop;
+        drums = Loops::isDrumKind ((Kind) loop.kind);
+
+        title.setText (slot == LoopPlayerNode::auditionSlot ? "Pitch: " + loop.getName()
+                                                            : "Slot " + juce::String (slot + 1) + " Pitch: " + loop.getName(),
+                       juce::dontSendNotification);
+        title.setFont (juce::FontOptions (13.5f, juce::Font::bold));
+        addAndMakeVisible (title);
+
+        auto setUp = [this] (juce::Slider& slider, juce::Label& label, const juce::String& name, double low, double high)
+        {
+            slider.setSliderStyle (juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 20);
+            slider.setRange (low, high, 1.0);
+            slider.setDoubleClickReturnValue (true, 0.0);
+            slider.onValueChange = [this] { node.setSlotPitch (slot, (int) semitones.getValue(), (float) cents.getValue()); showShift(); };
+            addAndMakeVisible (slider);
+            label.setText (name, juce::dontSendNotification);
+            label.setFont (juce::FontOptions (12.5f));
+            addAndMakeVisible (label);
+        };
+
+        setUp (semitones, semitonesLabel, "Semitones", -12.0, 12.0);
+        setUp (cents, centsLabel, "Cents", -50.0, 50.0);
+        semitones.textFromValueFunction = [] (double v) { const auto whole = juce::roundToInt (v); return (whole > 0 ? "+" : "") + juce::String (whole); };
+        cents.textFromValueFunction = semitones.textFromValueFunction;
+        semitones.setValue (node.getSlot (slot).semitones, juce::dontSendNotification);
+        cents.setValue (node.getSlot (slot).cents, juce::dontSendNotification);
+
+        follow.setButtonText (drums ? "Tune the kick to" : "Move to the song's key");
+        follow.setToggleState (node.getSlot (slot).follow, juce::dontSendNotification);
+        follow.setTooltip (drums ? "Shift the loop so its kick sounds this note, the nearest way (up to six semitones), then by the semitones and cents above"
+                                 : "Shift the loop to the song's key, the nearest way (up to six semitones; a minor loop in a major song goes to its "
+                                   "relative minor), then by the semitones and cents above");
+        follow.onClick = [this] { node.setSlotFollow (slot, follow.getToggleState()); showShift(); };
+        addAndMakeVisible (follow);
+
+        static const char* names[] { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+        target.addItem ("None", 1);
+
+        if (drums)
+        {
+            for (int i = 0; i < 12; ++i)
+                target.addItem (names[i], 10 + i);
+
+            target.setSelectedId (node.getKickTarget() < 0 ? 1 : 10 + node.getKickTarget(), juce::dontSendNotification);
+            target.setTooltip ("The note every drum loop that follows tunes its kick to");
+        }
+        else
+        {
+            for (int i = 0; i < 12; ++i)
+                target.addItem (juce::String (names[i]) + " major", 10 + i * 2);
+            for (int i = 0; i < 12; ++i)
+                target.addItem (juce::String (names[i]) + " minor", 11 + i * 2);
+
+            target.setSelectedId (node.getSongKeyRoot() < 0 ? 1 : 10 + node.getSongKeyRoot() * 2 + (node.isSongKeyMinor() ? 1 : 0),
+                                  juce::dontSendNotification);
+            target.setTooltip ("The song's key: every pitched loop that follows is moved to it");
+        }
+
+        target.onChange = [this]
+        {
+            const auto id = target.getSelectedId();
+
+            if (drums)
+                node.setKickTarget (id < 10 ? -1 : id - 10);
+            else
+                node.setSongKey (id < 10 ? -1 : (id - 10) / 2, id >= 10 && (id - 10) % 2 == 1);
+
+            showShift();
+        };
+        addAndMakeVisible (target);
+
+        for (auto* l : { &known, &shift })
+        {
+            l->setFont (juce::FontOptions (12.0f));
+            l->setColour (juce::Label::textColourId, Curve::Colours::dimText);
+            addAndMakeVisible (*l);
+        }
+
+        if (drums)
+            known.setText (loop.kickNote > 0 ? "Its kick: " + noteName (loop.kickNote)
+                                             : "Its kick's note isn't known (yet: loops are analyzed in the background)",
+                           juce::dontSendNotification);
+        else
+            known.setText (loop.keyRoot >= 0 ? "Its key: " + juce::String (Loops::Key { loop.keyRoot, loop.keyMinor ? Loops::Key::Mode::minor : Loops::Key::Mode::major }.name())
+                                             : "Its key isn't known: it can't follow the song's key",
+                           juce::dontSendNotification);
+
+        showShift();
+        setSize (380, 176);
+        startTimerHz (4);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (12, 10);
+        title.setBounds (r.removeFromTop (20));
+        r.removeFromTop (6);
+
+        for (auto [slider, label] : { std::pair { &semitones, &semitonesLabel }, std::pair { &cents, &centsLabel } })
+        {
+            auto row = r.removeFromTop (24);
+            label->setBounds (row.removeFromLeft (80));
+            slider->setBounds (row);
+        }
+
+        r.removeFromTop (6);
+        auto row = r.removeFromTop (24);
+        follow.setBounds (row.removeFromLeft (190));
+        target.setBounds (row.removeFromLeft (110).reduced (0, 1));
+        r.removeFromTop (4);
+        known.setBounds (r.removeFromTop (18));
+        shift.setBounds (r.removeFromTop (18));
+    }
+
+private:
+    void timerCallback() override { showShift(); }
+
+    void showShift()
+    {
+        const auto status = node.getSlotStatus (slot);
+        auto text = "Plays at " + formatSemitones (node.getEffectiveSemitones (slot));
+
+        if (status.state == LoopPlayerNode::SlotState::loading || std::abs (status.semitones - node.getEffectiveSemitones (slot)) > 1.0e-6)
+            text << " (rendering...)";
+
+        shift.setText (text, juce::dontSendNotification);
+        target.setEnabled (follow.getToggleState());
+    }
+
+    LoopPlayerNode& node;
+    const int slot;
+    bool drums = false;
+    juce::Label title, semitonesLabel, centsLabel, known, shift;
+    juce::Slider semitones, cents;
+    juce::ToggleButton follow;
+    juce::ComboBox target;
+};
+
+//==============================================================================
+/** The pitch and tempo of what plays (or what played last: see LoopPlayerNode::getControlSlot()),
+    on a row of their own under the top bar. Pitch: semitones, cents, whether it follows the song's
+    key (pitched loops) or tunes its kick (drums), and a reset. Tempo: synced to the Transport, whose
+    tempo, start and stop are here too; or not, at the loop's own tempo, faster or slower. */
+class LoopControlRow final : public juce::Component
+{
+public:
+    LoopControlRow (LoopPlayerNode& n, Loops::LoopLibrary& l) : node (n), library (l)
+    {
+        auto label = [this] (juce::Label& lab, const char* text)
+        {
+            lab.setText (text, juce::dontSendNotification);
+            lab.setFont (juce::FontOptions (12.0f));
+            lab.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+            lab.setJustificationType (juce::Justification::centredRight);
+            addAndMakeVisible (lab);
+        };
+
+        label (pitchLabel, "Pitch");
+        label (tempoLabel, "Tempo");
+
+        semitones.setSliderStyle (juce::Slider::IncDecButtons);
+        semitones.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 22);
+        semitones.setRange (-12.0, 12.0, 1.0);
+        semitones.setIncDecButtonsMode (juce::Slider::incDecButtonsDraggable_Vertical);
+        semitones.textFromValueFunction = [] (double v) { const auto st = juce::roundToInt (v); return (st > 0 ? "+" : "") + juce::String (st) + " st"; };
+        semitones.valueFromTextFunction = [] (const juce::String& t) { return (double) t.retainCharacters ("-0123456789").getIntValue(); };
+        semitones.setTooltip ("Semitones up or down (MIDI-mappable: the Loop Player's Pitch)");
+        semitones.onValueChange = [this] { setPitch(); };
+        addAndMakeVisible (semitones);
+
+        cents.setSliderStyle (juce::Slider::LinearBar);
+        cents.setRange (-50.0, 50.0, 1.0);
+        cents.setDoubleClickReturnValue (true, 0.0);
+        cents.textFromValueFunction = [] (double v) { const auto c = juce::roundToInt (v); return (c > 0 ? "+" : "") + juce::String (c) + " cents"; };
+        cents.valueFromTextFunction = [] (const juce::String& t) { return (double) t.retainCharacters ("-0123456789").getIntValue(); };
+        cents.setColour (juce::Slider::trackColourId, Curve::Colours::accent.withAlpha (0.35f));
+        cents.setTooltip ("Fine tuning, in cents (double-click for none)");
+        cents.onValueChange = [this] { setPitch(); };
+        addAndMakeVisible (cents);
+
+        follow.setButtonText ("Follow");
+        follow.onClick = [this] { node.setSlotFollow (node.getControlSlot(), follow.getToggleState()); update(); };
+        addAndMakeVisible (follow);
+
+        target.onChange = [this] { setTarget(); };
+        addAndMakeVisible (target);
+
+        resetPitch.setButtonText ("Reset");
+        resetPitch.setTooltip ("No shift of its own: 0 semitones, 0 cents");
+        resetPitch.onClick = [this] { node.setSlotPitch (node.getControlSlot(), 0, 0.0f); update(); };
+        addAndMakeVisible (resetPitch);
+
+        sync.setButtonText ("Sync");
+        sync.onClick = [this] { node.setSlotSync (node.getControlSlot(), sync.getToggleState()); update(); };
+        addAndMakeVisible (sync);
+
+        if (auto* graph = getCurrentPluginGraph())
+        {
+            transport = std::make_unique<CurveControls::TransportStrip> (*graph, [] { return getCurrentMidiEngine(); });
+            addChildComponent (*transport);
+        }
+
+        speed.setSliderStyle (juce::Slider::LinearBar);
+        speed.setRange (LoopPlayerNode::slowest, LoopPlayerNode::fastest, 0.01);
+        speed.setSkewFactorFromMidPoint (1.0);
+        speed.setDoubleClickReturnValue (true, 1.0);
+        speed.textFromValueFunction = [this] (double v)
+        {
+            auto text = juce::String (juce::roundToInt (v * 100.0)) + "%";
+            const auto& loop = node.getSlot (node.getControlSlot()).loop;
+
+            if (loop.tempo > 0.0)
+                text << "  \xc2\xb7  " << formatTempo (loop.tempo * v) << " BPM";
+
+            return text;
+        };
+        speed.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789.").getDoubleValue() / 100.0; };
+        speed.setColour (juce::Slider::trackColourId, Curve::Colours::accent.withAlpha (0.35f));
+        speed.setTooltip ("Faster or slower than the loop's own tempo, its pitch kept (MIDI-mappable: the Loop Player's Speed). "
+                          "Double-click for its own tempo");
+        speed.onValueChange = [this] { node.setSlotSpeed (node.getControlSlot(), (float) speed.getValue()); };
+        addChildComponent (speed);
+
+        resetSpeed.setButtonText ("Own");
+        resetSpeed.setTooltip ("Its own tempo: 100%");
+        resetSpeed.onClick = [this] { node.setSlotSpeed (node.getControlSlot(), 1.0f); update(); };
+        addChildComponent (resetSpeed);
+
+        halve.setButtonText (juce::String::fromUTF8 ("\xc2\xbd\xc3\x97"));
+        halve.setTooltip ("The loop's tempo was read as double what it is: halve it (kept in the library, not the file)");
+        halve.onClick = [this] { fixTempo (0.5); };
+        addAndMakeVisible (halve);
+
+        twice.setButtonText (juce::String::fromUTF8 ("2\xc3\x97"));
+        twice.setTooltip ("The loop's tempo was read as half what it is: double it (kept in the library, not the file)");
+        twice.onClick = [this] { fixTempo (2.0); };
+        addAndMakeVisible (twice);
+
+        update();
+    }
+
+    /** Which loop's root and path in the library, for the tempo fixes: the editor's to say. */
+    std::function<const Loops::LoopIndex::Entry* (const LoopPlayerNode::Loop&)> findEntry;
+
+    /** Follows the node: the slot it acts on, and its settings. */
+    void update()
+    {
+        const auto index = node.getControlSlot();
+        const auto& slot = node.getSlot (index);
+        const auto drums = Loops::isDrumKind ((Kind) slot.loop.kind);
+        const bool hasTempo = slot.loop.isEmpty() || slot.loop.tempo > 0.0;
+        const bool synced = slot.sync && hasTempo;
+
+        if (! semitones.isMouseButtonDown())
+            semitones.setValue (slot.semitones, juce::dontSendNotification);
+
+        if (! cents.isMouseButtonDown())
+            cents.setValue (slot.cents, juce::dontSendNotification);
+
+        if (! speed.isMouseButtonDown())
+            speed.setValue (slot.speed, juce::dontSendNotification);
+
+        speed.updateText();
+        follow.setToggleState (slot.follow, juce::dontSendNotification);
+        sync.setToggleState (synced, juce::dontSendNotification);
+        sync.setEnabled (hasTempo);
+        sync.setTooltip (hasTempo ? "Play in time with the Transport, at its tempo; off, at the loop's own tempo, faster or slower as set"
+                                  : "Its tempo isn't known, so it can't follow the Transport: it plays at its own speed");
+
+        if (drums != showingDrums || target.getNumItems() == 0)
+            fillTargets (drums);
+
+        const auto chosen = drums ? (node.getKickTarget() < 0 ? 1 : 10 + node.getKickTarget())
+                                  : (node.getSongKeyRoot() < 0 ? 1 : 10 + node.getSongKeyRoot() * 2 + (node.isSongKeyMinor() ? 1 : 0));
+        target.setSelectedId (chosen, juce::dontSendNotification);
+        target.setEnabled (slot.follow);
+
+        juce::String knownText;
+        if (drums)
+            knownText = slot.loop.kickNote > 0 ? "Its kick: " + noteName (slot.loop.kickNote) : "Its kick's note isn't known (yet)";
+        else
+            knownText = slot.loop.keyRoot >= 0 ? "Its key: " + juce::String (Loops::Key { slot.loop.keyRoot, slot.loop.keyMinor ? Loops::Key::Mode::minor
+                                                                                                                               : Loops::Key::Mode::major }.name())
+                                               : "Its key isn't known";
+
+        follow.setTooltip ((drums ? "Tune the kick to the note chosen, the nearest way (up to six semitones), then by the semitones and cents set. "
+                                  : "Move it to the song's key chosen, the nearest way (up to six semitones; a minor loop in a major song goes to its "
+                                    "relative minor), then by the semitones and cents set. ")
+                           + knownText + ". It plays at " + formatSemitones (node.getEffectiveSemitones (index)));
+
+        const bool canFix = findEntry != nullptr && ! slot.loop.isEmpty() && slot.loop.tempo > 0.0 && findEntry (slot.loop) != nullptr;
+        halve.setVisible (canFix);
+        twice.setVisible (canFix);
+
+        if (transport != nullptr)
+            transport->setVisible (synced);
+
+        speed.setVisible (! synced);
+        resetSpeed.setVisible (! synced);
+        resetSpeed.setEnabled (std::abs (slot.speed - 1.0f) > 1.0e-4f);
+        resetPitch.setEnabled (slot.semitones != 0 || std::abs (slot.cents) > 0.001f);
+
+        resized();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (Curve::Colours::surface);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+
+        // What it acts on, if there's room
+        if (! whatArea.isEmpty())
+        {
+            const auto index = node.getControlSlot();
+            const auto& loop = node.getSlot (index).loop;
+            g.setColour (Curve::Colours::dimText);
+            g.setFont (juce::FontOptions (12.0f));
+            g.drawText (loop.isEmpty() ? juce::String ("For the next loop played")
+                                       : (index == LoopPlayerNode::auditionSlot ? juce::String() : "Slot " + juce::String (index + 1) + ": ") + loop.getName(),
+                        whatArea, juce::Justification::centredLeft, true);
+        }
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (8, 3);
+
+        pitchLabel.setBounds (r.removeFromLeft (38));
+        r.removeFromLeft (6);
+        semitones.setBounds (r.removeFromLeft (98));
+        r.removeFromLeft (6);
+        cents.setBounds (r.removeFromLeft (78).reduced (0, 2));
+        r.removeFromLeft (8);
+        follow.setBounds (r.removeFromLeft (64));
+        target.setBounds (r.removeFromLeft (84).reduced (0, 1));
+        r.removeFromLeft (6);
+        resetPitch.setBounds (r.removeFromLeft (50).reduced (0, 1));
+
+        r.removeFromLeft (14);
+        tempoLabel.setBounds (r.removeFromLeft (44));
+        r.removeFromLeft (6);
+        sync.setBounds (r.removeFromLeft (56));
+
+        if (halve.isVisible())
+        {
+            twice.setBounds (r.removeFromRight (32).reduced (0, 1));
+            r.removeFromRight (4);
+            halve.setBounds (r.removeFromRight (32).reduced (0, 1));
+            r.removeFromRight (8);
+        }
+
+        // The rest: the Transport (synced) or the speed, and what it all acts on after, if there's room
+        const auto tempoWidth = juce::jmin (r.getWidth(), 250);
+        auto tempoArea = r.removeFromLeft (tempoWidth);
+
+        if (transport != nullptr)
+            transport->setBounds (tempoArea);
+
+        resetSpeed.setBounds (tempoArea.removeFromRight (44).reduced (0, 1));
+        tempoArea.removeFromRight (6);
+        speed.setBounds (tempoArea.reduced (0, 2));
+
+        r.removeFromLeft (10);
+        whatArea = r.getWidth() > 60 ? r : juce::Rectangle<int>();
+    }
+
+    juce::Component& getPitchComponent()        { return semitones; }
+
+private:
+    void setPitch()
+    {
+        node.setSlotPitch (node.getControlSlot(), (int) semitones.getValue(), (float) cents.getValue());
+        resetPitch.setEnabled (semitones.getValue() != 0.0 || cents.getValue() != 0.0);
+    }
+
+    void fillTargets (bool drums)
+    {
+        static const char* names[] { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+        showingDrums = drums;
+        target.clear (juce::dontSendNotification);
+
+        if (drums)
+        {
+            target.addItem ("Kick: -", 1);
+
+            for (int i = 0; i < 12; ++i)
+                target.addItem ("Kick: " + juce::String (names[i]), 10 + i);
+
+            target.setTooltip ("The note drum loops that follow tune their kick to (every slot's)");
+        }
+        else
+        {
+            target.addItem ("Key: -", 1);
+
+            for (int i = 0; i < 12; ++i)
+                target.addItem ("Key: " + juce::String (names[i]), 10 + i * 2);
+
+            for (int i = 0; i < 12; ++i)
+                target.addItem ("Key: " + juce::String (names[i]) + "m", 11 + i * 2);
+
+            target.setTooltip ("The song's key: pitched loops that follow move to it (every slot's)");
+        }
+    }
+
+    void setTarget()
+    {
+        const auto id = target.getSelectedId();
+
+        if (showingDrums)
+            node.setKickTarget (id < 10 ? -1 : id - 10);
+        else
+            node.setSongKey (id < 10 ? -1 : (id - 10) / 2, id >= 10 && (id - 10) % 2 == 1);
+
+        update();
+    }
+
+    // The loop's tempo was read wrong: halved or doubled, in the library
+    void fixTempo (double by)
+    {
+        const auto& loop = node.getSlot (node.getControlSlot()).loop;
+        const auto* entry = findEntry != nullptr ? findEntry (loop) : nullptr;
+
+        if (entry == nullptr)
+            return;
+
+        const auto factor = entry->tempoFactor * by;
+
+        if (factor < 0.49 || factor > 2.01)
+            return;
+
+        library.setTempoFactor (juce::File (loop.root), entry->facts.relativePath, factor);
+    }
+
+    LoopPlayerNode& node;
+    Loops::LoopLibrary& library;
+    juce::Label pitchLabel, tempoLabel;
+    juce::Slider semitones, cents, speed;
+    juce::ToggleButton follow, sync;
+    juce::ComboBox target;
+    juce::TextButton resetPitch, resetSpeed, halve, twice;
+    std::unique_ptr<CurveControls::TransportStrip> transport;
+    juce::Rectangle<int> whatArea;
+    bool showingDrums = false;
+};
+
+//==============================================================================
 class LoopPlayerEditor final : public juce::AudioProcessorEditor,
+                               public juce::DragAndDropContainer,
                                private juce::Timer,
                                private juce::ChangeListener,
                                private juce::TableListBoxModel
@@ -331,10 +1032,71 @@ public:
         titleLabel.setFont (juce::FontOptions (17.0f, juce::Font::bold));
         addAndMakeVisible (titleLabel);
 
-        stopButton.setButtonText ("Stop");
-        stopButton.setTooltip ("Stop the loop playing");
-        stopButton.onClick = [this] { node.stopAudition(); };
-        addAndMakeVisible (stopButton);
+        playButton.onClick = [this]
+        {
+            if (node.isActive())
+                node.stop();
+            else
+                playChosen();
+        };
+        addAndMakeVisible (playButton);
+
+        // The slots: shown if asked for, or, the first time, if any is filled
+        if (! state.hasProperty (showSlotsId))
+        {
+            bool any = false;
+
+            for (int i = 0; i < LoopPlayerNode::numSlots; ++i)
+                any = any || ! node.getSlot (i).loop.isEmpty();
+
+            state.setProperty (showSlotsId, any, nullptr);
+        }
+
+        slotsButton.setButtonText ("Slots");
+        slotsButton.setClickingTogglesState (true);
+        slotsButton.setToggleState (state[showSlotsId], juce::dontSendNotification);
+        slotsButton.setTooltip ("Eight slots to keep loops in and switch between, on the bar or beat (MIDI-mappable)");
+        slotsButton.onClick = [this]
+        {
+            state.setProperty (showSlotsId, slotsButton.getToggleState(), nullptr);
+
+            for (auto& view : slotViews)
+                view->setVisible (slotsButton.getToggleState());
+
+            resized();
+        };
+        addAndMakeVisible (slotsButton);
+
+        controls.findEntry = [this] (const LoopPlayerNode::Loop& loop) { return entryOf (loop); };
+        addAndMakeVisible (controls);
+
+        launchBox.addItem ("Bar", 1 + (int) LoopPlayerNode::Launch::bar);
+        launchBox.addItem ("Beat", 1 + (int) LoopPlayerNode::Launch::beat);
+        launchBox.addItem ("Immediately", 1 + (int) LoopPlayerNode::Launch::now);
+        launchBox.setSelectedId (1 + (int) node.getLaunch(), juce::dontSendNotification);
+        launchBox.onChange = [this] { node.setLaunch ((LoopPlayerNode::Launch) (launchBox.getSelectedId() - 1)); };
+        launchBox.setTooltip ("When a loop chosen while another plays (or the Transport runs) starts: on the next bar, "
+                              "the next beat, or at once");
+        addAndMakeVisible (launchBox);
+        launchLabel.setText ("Launch", juce::dontSendNotification);
+        launchLabel.setFont (juce::FontOptions (12.0f));
+        launchLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        launchLabel.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (launchLabel);
+
+        for (int i = 0; i < LoopPlayerNode::numSlots; ++i)
+        {
+            auto view = std::make_unique<LoopSlotView> (node, i);
+            view->getChosenLoop = [this] { return chosenLoop(); };
+            view->onDropped = [this] (int slot, const juce::String& root, const juce::String& path)
+            {
+                node.setSlot (slot, loopAt (juce::File (root), path));
+            };
+            view->onEditPitch = [this] (int slot) { editPitch (slot); };
+            addChildComponent (*view);
+            view->setVisible (state[showSlotsId]);
+            slotViews.push_back (std::move (view));
+        }
 
         levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
         levelSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -467,9 +1229,10 @@ public:
         shownTempo = node.getTransportTempo();
         rebuild();
 
+        updatePlayButton();
         setResizable (true, false);
-        setResizeLimits (620, 360, 2400, 1600);
-        setSize (980, 620);
+        setResizeLimits (900, 440, 2400, 1600);
+        setSize (1060, 700);
         startTimerHz (10);
     }
 
@@ -488,10 +1251,8 @@ public:
 
         // What's playing
         g.setFont (juce::FontOptions (13.0f));
-        g.setColour (node.isAuditioning() ? Curve::Colours::link : Curve::Colours::dimText);
-        g.drawText (node.isAuditioning() ? "Playing: " + node.getAuditionFile().getFileNameWithoutExtension()
-                                         : juce::String ("Click a loop to play it; click it again to stop"),
-                    nowPlayingArea, juce::Justification::centredLeft, true);
+        g.setColour (node.isActive() ? Curve::Colours::link : Curve::Colours::dimText);
+        g.drawText (nowPlayingText(), nowPlayingArea, juce::Justification::centredLeft, true);
 
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (12.0f).withFeatureEnabled ("tnum"));
@@ -505,17 +1266,38 @@ public:
         auto top = r.removeFromTop (30);
         titleLabel.setBounds (top.removeFromLeft (130));
         foldersButton.setBounds (top.removeFromRight (80).reduced (0, 2));
+        top.removeFromRight (6);
+        slotsButton.setBounds (top.removeFromRight (64).reduced (0, 2));
         top.removeFromRight (16);
-        levelSlider.setBounds (top.removeFromRight (120));
+        levelSlider.setBounds (top.removeFromRight (110));
         top.removeFromRight (8);
-        stopButton.setBounds (top.removeFromRight (60).reduced (0, 2));
+        launchBox.setBounds (top.removeFromRight (112).reduced (0, 2));
+        launchLabel.setBounds (top.removeFromRight (52));
+        top.removeFromRight (10);
+        playButton.setBounds (top.removeFromRight (60).reduced (0, 2));
         top.removeFromRight (12);
         nowPlayingArea = top;
+
+        // The pitch and tempo of what plays
+        r.removeFromTop (6);
+        controls.setBounds (r.removeFromTop (32));
+
+        // The slots
+        auto strip = slotsButton.getToggleState() ? r.removeFromTop (62).withTrimmedTop (8) : juce::Rectangle<int>();
+        const int gapBetween = 6;
+        const int slotWidth = (strip.getWidth() - gapBetween * (LoopPlayerNode::numSlots - 1)) / LoopPlayerNode::numSlots;
+
+        for (auto& view : slotViews)
+        {
+            view->setBounds (strip.removeFromLeft (slotWidth));
+            strip.removeFromLeft (gapBetween);
+        }
 
         if (folders.isVisible())
         {
             r.removeFromTop (8);
-            folders.setBounds (r.removeFromTop (juce::jlimit (120, 220, 96 + 34 * (int) library->getRoots().size())));
+            const int extra = Loops::LoopLibrary::isSystemAnalysisAvailable() ? 22 : 0;
+            folders.setBounds (r.removeFromTop (juce::jlimit (120 + extra, 220 + extra, 96 + extra + 34 * (int) library->getRoots().size())));
         }
 
         r.removeFromTop (10);
@@ -554,6 +1336,7 @@ private:
     struct Row
     {
         const Entry* entry = nullptr;
+        size_t root = 0;               // in held and heldRoots
         juce::File file;
         bool online = true;
         double stretch = 0.0;          // the Transport's tempo over the loop's, less one; 0 with no tempo
@@ -565,9 +1348,12 @@ private:
     juce::ValueTree state;
     juce::SharedResourcePointer<Loops::LoopLibrary> library;
     LoopFoldersPanel folders;
+    LoopControlRow controls { node, *library };
 
-    juce::Label titleLabel, tempoRangeLabel;
-    juce::TextButton stopButton, foldersButton;
+    juce::Label titleLabel, tempoRangeLabel, launchLabel;
+    juce::TextButton playButton, slotsButton, foldersButton;
+    juce::ComboBox launchBox;
+    std::vector<std::unique_ptr<LoopSlotView>> slotViews;
     juce::Slider levelSlider, tempoRange;
     juce::TextEditor search;
     juce::ComboBox kindBox, tempoBox, keyBox, packBox, showBox;
@@ -581,6 +1367,7 @@ private:
     int totalLoops = 0;
     double shownTempo = 120.0;
     bool keepSelectionVisible = true;
+    int controlledSlot = -1;
 
     //==============================================================================
     static int kindFilterToId (int filter)  { return filter == anyKind ? 1 : filter == anyDrums ? 2 : 10 + filter; }
@@ -600,6 +1387,11 @@ private:
         for (const auto& r : library->getRoots())
             if (r->scanning)
                 text << "  \xc2\xb7  Scanning " << r->folder.getFileName() << ": " << r->filesSeen << " files";
+
+        if (library->isDetectingBySystem())
+            text << "  \xc2\xb7  Checking with the system's music analysis: " << library->getSystemDone() << " of " << library->getSystemTotal();
+        else if (library->isDetecting())
+            text << "  \xc2\xb7  Analyzing loops: " << library->getDetectionDone() << " of " << library->getDetectionTotal();
 
         return text;
     }
@@ -646,6 +1438,17 @@ private:
 
         packBox.setSelectedId (chosenPack.isEmpty() || ! packs.contains (chosenPack) ? 1 : 2 + packs.indexOf (chosenPack),
                                juce::dontSendNotification);
+
+        // The slots take what's known of their loops now: a tempo detected makes one syncable
+        for (int i = 0; i <= LoopPlayerNode::numSlots; ++i)
+        {
+            const auto& loop = node.getSlot (i).loop;
+
+            if (! loop.isEmpty() && juce::File::isAbsolutePath (loop.root))
+                if (const auto known = loopAt (juce::File (loop.root), loop.path); ! known.isEmpty())
+                    node.refreshSlot (i, known);
+        }
+
         refilter();
     }
 
@@ -749,6 +1552,7 @@ private:
 
                 Row row;
                 row.entry = &e;
+                row.root = r;
                 row.file = heldRoots[r].getChildFile (juce::String::fromUTF8 (e.facts.relativePath.c_str()));
                 row.online = online;
                 row.stretch = info.tempo.known() ? tempo / info.tempo.value - 1.0 : 0.0;
@@ -759,6 +1563,16 @@ private:
         }
 
         sortRows();
+
+        // Detection looks at what's shown first, in the order it's shown
+        std::vector<std::vector<std::string>> first (held.size());
+
+        for (size_t i = 0; i < rows.size() && i < 400; ++i)
+            first[rows[i].root].push_back (rows[i].entry->facts.relativePath);
+
+        for (size_t r = 0; r < held.size(); ++r)
+            library->prioritize (heldRoots[r], std::move (first[r]));
+
         tempoRangeLabel.setText (juce::String::fromUTF8 ("Tempo ") + formatTempo (tempoRange.getMinValue()) + " to "
                                  + formatTempo (tempoRange.getMaxValue()), juce::dontSendNotification);
         table.updateContent();
@@ -875,9 +1689,10 @@ private:
         if (toggle && node.isAuditioning() && node.getAuditionFile() == r.file)
             node.stopAudition();
         else
-            node.audition (r.file);
+            node.audition (loopOf (r));
 
         table.repaint();
+        updatePlayButton();
     }
 
     //==============================================================================
@@ -898,7 +1713,7 @@ private:
 
         const auto& r = rows[(size_t) row];
         const auto& info = r.entry->info;
-        const bool playing = node.isAuditioning() && node.getAuditionFile() == r.file;
+        const bool playing = node.getPlayingSlot() == LoopPlayerNode::auditionSlot && node.getAuditionFile() == r.file;
         const auto textColour = ! r.online ? Curve::Colours::dimText.withAlpha (0.6f) : playing ? Curve::Colours::link : Curve::Colours::text;
         auto area = juce::Rectangle<int> (0, 0, width, height).reduced (6, 0);
 
@@ -966,7 +1781,10 @@ private:
                 break;
 
             case keyColumn:
-                valueAndSource (info.key.known() ? juce::String (info.key.value.name()).replace ("?", "") : juce::String ("-"), info.key.source);
+                if (! info.key.known() && info.kickNote.known())
+                    valueAndSource ("kick " + noteName (info.kickNote.value).upToFirstOccurrenceOf (" ", false, false), info.kickNote.source);
+                else
+                    valueAndSource (info.key.known() ? juce::String (info.key.value.name()).replace ("?", "") : juce::String ("-"), info.key.source);
                 break;
 
             case barsColumn:
@@ -1005,8 +1823,29 @@ private:
                 return tip;
             }
             case tempoColumn:
+            {
+                juce::StringArray tip;
                 if (info.tempoFolded)
-                    return "Halved or doubled into 50 to 200 BPM";
+                    tip.add ("Halved or doubled into 50 to 200 BPM");
+                if (info.tempo.source == Source::systemAnalysis)
+                    tip.add ("From the system's music analysis, checked against the loop's length");
+                else if (info.tempo.source == Source::detected)
+                    tip.add ("Detected by Curve from the audio");
+                if (std::abs (info.tempoFactor - 1.0) > 1.0e-9)
+                    tip.add (info.tempoFactor > 1.0 ? "Doubled by you" : "Halved by you");
+                if (info.swing >= 0.0)
+                    tip.add ("Swing: " + juce::String (juce::roundToInt (info.swing * 100.0)) + "%");
+                if (info.tempo.known())
+                    tip.add ("Right-click to double or halve it if it's wrong");
+                return tip.joinIntoString ("\n");
+            }
+            case keyColumn:
+                if (info.kickNote.known())
+                    return "The kick's note: " + noteName (info.kickNote.value) + " (detected)";
+                if (info.key.source == Source::systemAnalysis)
+                    return "From the system's music analysis";
+                if (info.key.source == Source::detected)
+                    return "Detected by Curve from the audio";
                 break;
             case fitColumn:
                 return "How much it would be stretched to the Transport's tempo";
@@ -1068,9 +1907,33 @@ private:
             return;
 
         const auto file = rows[(size_t) row].file;
-        juce::PopupMenu menu;
+        const auto loop = loopOf (rows[(size_t) row]);
+        juce::PopupMenu menu, slotsMenu;
+
+        for (int i = 0; i < LoopPlayerNode::numSlots; ++i)
+        {
+            const auto& inSlot = node.getSlot (i).loop;
+            slotsMenu.addItem (juce::String (i + 1) + (inSlot.isEmpty() ? juce::String() : ": " + inSlot.getName()),
+                               [this, i, loop] { node.setSlot (i, loop); });
+        }
+
         menu.addItem ("Play", [this, row] { play (row, false); });
+        menu.addSubMenu ("Put in Slot", slotsMenu);
         menu.addItem ("Show in Finder", file.exists(), false, [file] { file.revealToUser(); });
+
+        // Tempo fixes, kept in the library's index (never in the file)
+        const auto& r = rows[(size_t) row];
+        const auto& info = r.entry->info;
+        const auto root = heldRoots[r.root];
+        const auto path = r.entry->facts.relativePath;
+        const auto factor = info.tempoFactor;
+        const auto shown = info.tempo.known() ? info.tempo.value : 0.0;
+
+        menu.addSeparator();
+        menu.addItem ("Double the Tempo" + (shown > 0 ? ": " + formatTempo (shown * 2.0) + " BPM" : juce::String()),
+                      shown > 0 && factor < 1.5, false, [this, root, path, factor] { library->setTempoFactor (root, path, factor * 2.0); });
+        menu.addItem ("Halve the Tempo" + (shown > 0 ? ": " + formatTempo (shown / 2.0) + " BPM" : juce::String()),
+                      shown > 0 && factor > 0.75, false, [this, root, path, factor] { library->setTempoFactor (root, path, factor / 2.0); });
         menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
     }
 
@@ -1081,12 +1944,17 @@ private:
         {
             folders.update();
             rebuild();
+            controls.update();
             resized();
             return;
         }
 
-        // The node: what's playing, or a preset's state
+        // The node: what's playing, the slots, or a preset's state
         levelSlider.setValue (node.getLevelParameter().get(), juce::dontSendNotification);
+        launchBox.setSelectedId (1 + (int) node.getLaunch(), juce::dontSendNotification);
+        updateSlots();
+        updatePlayButton();
+        controls.update();
         table.repaint();
         repaint (nowPlayingArea);
     }
@@ -1108,10 +1976,187 @@ private:
 
         if (! levelSlider.isMouseButtonDown())
             levelSlider.setValue (node.getLevelParameter().get(), juce::dontSendNotification);
+
+        // A slot waiting pulses; the rest follow the node's state
+        if (node.getQueuedSlot() >= 0)
+            for (auto& view : slotViews)
+                view->repaint();
+
+        updatePlayButton();
+
+        // What the controls act on may have changed with what plays
+        if (const auto slot = node.getControlSlot(); slot != controlledSlot)
+        {
+            controlledSlot = slot;
+            controls.update();
+            controls.repaint();
+        }
+
+        repaint (nowPlayingArea);
+    }
+
+    //==============================================================================
+    // A list's row dragged to a slot: its root and path
+    juce::var getDragSourceDescription (const juce::SparseSet<int>& selected) override
+    {
+        if (selected.size() != 1 || ! juce::isPositiveAndBelow (selected[0], (int) rows.size()))
+            return {};
+
+        const auto& r = rows[(size_t) selected[0]];
+        return "loop\n" + heldRoots[r.root].getFullPathName() + "\n" + juce::String::fromUTF8 (r.entry->facts.relativePath.c_str());
+    }
+
+    /** A row as a loop for the node: where it is, and what the index knows of it. */
+    LoopPlayerNode::Loop loopOf (const Row& r) const
+    {
+        LoopPlayerNode::Loop loop;
+        const auto& info = r.entry->info;
+        loop.root = heldRoots[r.root].getFullPathName();
+        loop.path = juce::String::fromUTF8 (r.entry->facts.relativePath.c_str());
+        loop.size = (juce::int64) r.entry->facts.size;
+        loop.tempo = info.tempo.known() ? info.tempo.value : 0.0;
+        loop.beatsPerBar = info.beatsPerBar > 0 ? info.beatsPerBar : 4;
+        loop.kind = (int) info.kind.value;
+
+        if (info.key.known())
+        {
+            loop.keyRoot = info.key.value.root;
+            loop.keyMinor = info.key.value.mode == Loops::Key::Mode::minor;
+        }
+
+        loop.kickNote = info.kickNote.known() ? info.kickNote.value : 0.0;
+        return loop;
+    }
+
+    /** A loop's entry in the library, if it's there. */
+    const Entry* entryOf (const LoopPlayerNode::Loop& loop) const
+    {
+        if (loop.isEmpty() || ! juce::File::isAbsolutePath (loop.root))
+            return nullptr;
+
+        const juce::File root (loop.root);
+
+        for (size_t i = 0; i < held.size(); ++i)
+            if (heldRoots[i] == root)
+                return held[i]->find (loop.path.toStdString());
+
+        return nullptr;
+    }
+
+    /** A loop by its root and path, from the root's index; none if the index doesn't have it. */
+    LoopPlayerNode::Loop loopAt (const juce::File& root, const juce::String& path) const
+    {
+        for (size_t i = 0; i < held.size(); ++i)
+        {
+            if (heldRoots[i] != root)
+                continue;
+
+            if (const auto* e = held[i]->find (path.toStdString()))
+            {
+                Row r;
+                r.entry = e;
+                r.root = i;
+                return loopOf (r);
+            }
+        }
+
+        return {};
+    }
+
+    /** The loop chosen in the list (kept with the preset), whether or not it's shown. */
+    LoopPlayerNode::Loop chosenLoop() const
+    {
+        const auto root = state[rootId].toString();
+        const auto path = state[pathId].toString();
+        return juce::File::isAbsolutePath (root) && path.isNotEmpty() ? loopAt (juce::File (root), path) : LoopPlayerNode::Loop();
+    }
+
+    void playChosen()
+    {
+        const auto loop = chosenLoop();
+
+        if (! loop.isEmpty())
+            node.audition (loop);
+
+        updatePlayButton();
+    }
+
+    /** Stop while anything plays or waits to; Play otherwise, for the loop chosen in the list. */
+    void updatePlayButton()
+    {
+        const bool active = node.isActive();
+        const auto chosen = active ? LoopPlayerNode::Loop() : chosenLoop();
+        const bool canPlay = ! chosen.isEmpty() && chosen.getFile().existsAsFile();
+
+        playButton.setButtonText (active ? "Stop" : "Play");
+        playButton.setTooltip (active ? "Stop the loop playing" : canPlay ? "Play the loop chosen in the list" : "Choose a loop in the list to play it");
+        playButton.setEnabled (active || canPlay);
+
+    }
+
+    void updateSlots()
+    {
+        for (auto& view : slotViews)
+            view->update();
+    }
+
+    void editPitch (int slot);
+
+    juce::String nowPlayingText() const
+    {
+        const auto playing = node.getPlayingSlot();
+        const auto queued = node.getQueuedSlot();
+
+        auto describe = [this] (int slot)
+        {
+            const auto& loop = node.getSlot (slot).loop;
+            auto text = loop.getName();
+
+            if (slot != LoopPlayerNode::auditionSlot)
+                text << "  \xc2\xb7  Slot " << (slot + 1);
+
+            const auto status = node.getSlotStatus (slot);
+
+            if (status.state == LoopPlayerNode::SlotState::ready && ! status.synced)
+            {
+                const auto percent = juce::roundToInt (status.speed * 100.0);
+                text << "  \xc2\xb7  " << (loop.tempo > 0.0 ? "not synced" : "no tempo known")
+                     << (percent == 100 ? juce::String (", its own speed") : ", " + juce::String (percent) + "% speed");
+            }
+
+            return text;
+        };
+
+        if (queued >= 0)
+        {
+            const auto status = node.getSlotStatus (queued);
+            const auto what = status.state == LoopPlayerNode::SlotState::loading ? "Loading: "
+                            : (! node.isTransportPlaying() && playing < 0) ? "Waiting for the Transport: "
+                            : "Next: ";
+            return juce::String::fromUTF8 (what) + describe (queued);
+        }
+
+        if (playing >= 0)
+            return "Playing: " + describe (playing);
+
+        return "Click a loop to play it; drag it to a slot to keep it there";
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoopPlayerEditor)
 };
+
+void LoopPlayerEditor::editPitch (int slot)
+{
+    if (node.getSlot (slot).loop.isEmpty())
+        return;
+
+    // By the slot's view, or the pitch controls
+    juce::Component* by = &controls.getPitchComponent();
+
+    if (juce::isPositiveAndBelow (slot, (int) slotViews.size()) && slotViews[(size_t) slot]->isVisible())
+        by = slotViews[(size_t) slot].get();
+    juce::CallOutBox::launchAsynchronously (std::make_unique<LoopPitchPanel> (node, slot), getLocalArea (by, by->getLocalBounds()), this);
+}
 
 //==============================================================================
 juce::AudioProcessorEditor* LoopPlayerNode::createEditor()

@@ -14,14 +14,31 @@
 
 
 #include "LoopLibrary.h"
+#include "SystemMusicAnalysis.h"
 
 namespace Loops
 {
-LoopLibrary::LoopLibrary() : LoopLibrary (LoopIndex::getDefaultFolder()) {}
+LoopLibrary::LoopLibrary() : LoopLibrary (LoopIndex::getDefaultFolder(), true, true) {}
 
-LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening) : folder (f)
+LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening, bool detect) : folder (f)
 {
     loadSettings();
+
+    if (detect)
+    {
+        detector = std::make_unique<LoopDetector> (folder);
+        detector->setUseSystemAnalysis (useSystemAnalysis);
+
+        // What detection found: taken if it's from the root's latest index
+        detector->onUpdated = [this] (const juce::File& rootFolder, std::shared_ptr<const LoopIndex> index, int generation)
+        {
+            if (auto* r = findRoot (rootFolder); r != nullptr && r->generation == generation)
+            {
+                r->index = std::move (index);
+                sendChangeMessage();
+            }
+        };
+    }
 
     if (scanOnOpening)
         rescanAll();
@@ -29,6 +46,8 @@ LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening) : folder (f)
 
 LoopLibrary::~LoopLibrary()
 {
+    detector = nullptr;
+
     // Each stops between files; what they'd post back is dropped, this being gone
     for (auto& s : scanners)
         if (s != nullptr)
@@ -43,6 +62,7 @@ void LoopLibrary::loadSettings()
         return;
 
     useDawAnalysis = xml->getBoolAttribute ("useDawAnalysis", true);
+    useSystemAnalysis = xml->getBoolAttribute ("useSystemAnalysis", true);
 
     for (auto* e : xml->getChildWithTagNameIterator ("ROOT"))
     {
@@ -62,6 +82,7 @@ void LoopLibrary::saveSettings() const
 {
     juce::XmlElement xml ("LOOPLIBRARY");
     xml.setAttribute ("useDawAnalysis", useDawAnalysis);
+    xml.setAttribute ("useSystemAnalysis", useSystemAnalysis);
 
     for (const auto& r : roots)
         xml.createNewChildElement ("ROOT")->setAttribute ("path", r->folder.getFullPathName());
@@ -109,7 +130,15 @@ void LoopLibrary::removeRoot (const juce::File& f)
         if (scanners[i] != nullptr)
             scanners[i]->cancel();
 
+        if (detector != nullptr)
+            detector->removeRoot (f);
+
+        // Curve's own files for it: the index, and detection's (whose writer may still be closing:
+        // a leftover is read as another version's next time, or used if the folder comes back)
         LoopIndex (f).getIndexFile (folder).deleteFile();
+
+        for (const auto& name : { juce::String(), juce::String ("-wal"), juce::String ("-shm") })
+            juce::File (LoopIndex (f).getAnalysisFile (folder).getFullPathName() + name).deleteFile();
         roots.erase (roots.begin() + (long) i);
         scanners.erase (scanners.begin() + (long) i);
         saveSettings();
@@ -144,6 +173,53 @@ void LoopLibrary::setUseDawAnalysis (bool shouldUse)
     useDawAnalysis = shouldUse;
     saveSettings();
     rescanAll();
+    sendChangeMessage();
+}
+
+void LoopLibrary::setUseSystemAnalysis (bool shouldUse)
+{
+    if (shouldUse == useSystemAnalysis)
+        return;
+
+    useSystemAnalysis = shouldUse;
+
+    if (detector != nullptr)
+        detector->setUseSystemAnalysis (shouldUse);
+
+    saveSettings();
+    sendChangeMessage();
+}
+
+bool LoopLibrary::isSystemAnalysisAvailable()
+{
+    return SystemMusicAnalysis::isAvailable();
+}
+
+void LoopLibrary::setTempoFactor (const juce::File& rootFolder, const std::string& relativePath, double factor)
+{
+    auto* r = findRoot (rootFolder);
+
+    if (r == nullptr || r->index == nullptr)
+        return;
+
+    // At once in what's shown; saved by detection's thread, or here without one
+    auto copy = std::make_shared<LoopIndex> (*r->index);
+    const auto& known = copy->getAnalysis();
+    auto analysis = known.count (relativePath) > 0 ? known.at (relativePath) : LoopIndex::Analysis {};
+    analysis.tempoFactor = factor;
+    copy->setAnalysis (relativePath, analysis);
+    r->index = copy;
+
+    if (detector != nullptr)
+    {
+        detector->setTempoFactor (rootFolder, relativePath, factor);
+    }
+    else
+    {
+        AnalysisWriter writer (copy->getAnalysisFile (folder));
+        writer.write (relativePath, analysis);
+    }
+
     sendChangeMessage();
 }
 
@@ -190,6 +266,10 @@ void LoopLibrary::startScan (size_t i)
                 r->summary = *result;
                 r->scanning = false;
                 r->scanned = true;
+
+                // Scanned: detection takes it from here
+                if (! result->offline && r->index != nullptr && library->detector != nullptr)
+                    library->detector->setIndex (rootFolder, r->index, ++r->generation);
             }
 
             library->sendChangeMessage();
@@ -208,6 +288,12 @@ void LoopLibrary::startScan (size_t i)
 bool LoopLibrary::updateProgress()
 {
     bool changed = false;
+
+    if (const auto detected = (getDetectionDone() + getSystemDone()) * (isDetecting() ? 1 : -1); detected != shownDetected)
+    {
+        shownDetected = detected;
+        changed = true;
+    }
 
     for (size_t i = 0; i < roots.size(); ++i)
     {

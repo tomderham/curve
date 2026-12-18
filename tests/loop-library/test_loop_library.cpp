@@ -3,7 +3,8 @@
 // loop-or-one-shot from names; the length check; how sources are ordered and kept; grouping of
 // format copies and multitrack stems; reading a DAW's analysis databases read-only, and refusing
 // ones that aren't as expected; and the index: scanning, saving, loading, rescanning only what
-// changed, and never writing into the loop folder.
+// changed, and never writing into the loop folder; detection after the scan (tempo, key, the kick's
+// note), kept in the analysis file, and the user's tempo fix.
 // Build and run: tests/loop-library/run.sh
 
 #include <JuceHeader.h>
@@ -1342,6 +1343,154 @@ void testLibrary()
     check ("library: the loop folder is untouched", snapshot (root) == before);
     base.deleteRecursively();
 }
+
+//==============================================================================
+/** A drum groove: a kick at `kickHz` on beats 1 and 3, a snare on 2 and 4, hats on eighths. */
+juce::AudioBuffer<float> grooveAudio (double bpm, int bars, double rate, double kickHz)
+{
+    const double beat = 60.0 / bpm * rate;
+    const auto length = (int) std::llround (beat * 4 * bars);
+    juce::AudioBuffer<float> x (2, length);
+    x.clear();
+    juce::Random random (3);
+
+    for (int b = 0; b < 4 * bars; ++b)
+    {
+        const auto at = (int) (b * beat);
+        double phase = 0;
+
+        for (int i = 0; at + i < length && i < (int) (0.3 * rate); ++i)
+        {
+            const double t = i / rate;
+            float v = 0;
+
+            if (b % 2 == 0)
+            {
+                phase += 2.0 * M_PI * kickHz * (1.0 + 2.0 * std::exp (-t / 0.012)) / rate;
+                v += (float) (0.8 * std::exp (-t / 0.12) * std::sin (phase));
+            }
+            else
+            {
+                v += 0.4f * (float) std::exp (-t / 0.05) * (random.nextFloat() * 2.0f - 1.0f);
+            }
+
+            v += 0.15f * (float) std::exp (-t / 0.01) * (random.nextFloat() * 2.0f - 1.0f);
+            x.addSample (0, at + i, v);
+            x.addSample (1, at + i, v);
+        }
+
+        const auto off = at + (int) (beat / 2);
+        for (int i = 0; off + i < length && i < (int) (0.05 * rate); ++i)
+        {
+            const auto v = 0.12f * (float) std::exp (-(i / rate) / 0.01) * (random.nextFloat() * 2.0f - 1.0f);
+            x.addSample (0, off + i, v);
+            x.addSample (1, off + i, v);
+        }
+    }
+
+    return x;
+}
+
+juce::AudioBuffer<float> chordAudio (double seconds, double rate)
+{
+    // A minor: Am, Dm, Em, Am
+    const int chords[4][3] { { 57, 60, 64 }, { 62, 65, 69 }, { 64, 67, 71 }, { 57, 60, 64 } };
+    const auto each = (int) (seconds / 4 * rate);
+    juce::AudioBuffer<float> x (2, each * 4);
+    x.clear();
+
+    for (int c = 0; c < 4; ++c)
+        for (auto note : chords[c])
+            for (int h = 1; h <= 3; ++h)
+                for (int i = 0; i < each; ++i)
+                {
+                    const auto v = (float) (0.08 / h * std::sin (2.0 * M_PI * 440.0 * std::pow (2.0, (note - 69) / 12.0) * h * i / rate));
+                    x.addSample (0, c * each + i, v);
+                    x.addSample (1, c * each + i, v);
+                }
+
+    return x;
+}
+
+void writeAudio (const juce::File& f, const juce::AudioBuffer<float>& audio, double rate)
+{
+    f.getParentDirectory().createDirectory();
+    std::unique_ptr<juce::OutputStream> stream (f.createOutputStream().release());
+    const auto options = juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (24);
+    if (auto writer = juce::WavAudioFormat().createWriterFor (stream, options))
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+}
+
+void testDetection()
+{
+    std::printf ("\n-- Detection\n");
+    const juce::ScopedJuceInitialiser_GUI gui;
+    const auto base = tempFolder ("detection");
+    const auto root = base.getChildFile ("Loops");
+    const auto folder = base.getChildFile ("Application Support/Loop Library");
+
+    writeAudio (root.getChildFile ("Pack/groove.wav"), grooveAudio (95.0, 2, 44100.0, 55.0), 44100.0);
+    writeAudio (root.getChildFile ("Pack/keys loop 100 BPM.wav"), chordAudio (2.4 * 4, 44100.0), 44100.0);
+    const auto before = snapshot (root);
+
+    auto infoOf = [] (const Loops::LoopLibrary& library, const std::string& path) -> const LoopInfo*
+    {
+        if (library.getRoots().empty() || library.getRoots()[0]->index == nullptr)
+            return nullptr;
+
+        const auto* e = library.getRoots()[0]->index->find (path);
+        return e != nullptr ? &e->info : nullptr;
+    };
+
+    {
+        Loops::LoopLibrary library (folder, false, true);
+        library.setUseDawAnalysis (false);
+        library.setUseSystemAnalysis (false);
+        library.addRoot (root);
+
+        const bool finished = waitFor ([&]
+        {
+            const auto* g = infoOf (library, "Pack/groove.wav");
+            return ! library.isScanning() && g != nullptr && g->tempo.known() && ! library.isDetecting();
+        }, 30.0);
+
+        check ("detection: runs after the scan", finished);
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        const auto* keys = infoOf (library, "Pack/keys loop 100 BPM.wav");
+
+        if (groove != nullptr && keys != nullptr)
+        {
+            checkNear ("detection: a tempo where the name gives none", groove->tempo.value, 95.0, 0.01);
+            check ("detection: its source is detection", groove->tempo.source == Source::detected);
+            checkNear ("detection: the kick's note (A1)", groove->kickNote.value, 33.0, 0.4);
+            check ("detection: a pitched loop's key (A minor)", keys->key.source == Source::detected && keys->key.value.root == 9
+                                                                && keys->key.value.mode == Key::Mode::minor);
+            check ("detection: a named tempo stands", keys->tempo.source == Source::fileName);
+        }
+
+        library.setTempoFactor (root, "Pack/groove.wav", 2.0);
+        const auto* fixed = infoOf (library, "Pack/groove.wav");
+        check ("fix: doubled at once", fixed != nullptr && std::abs (fixed->tempo.value - 190.0) < 0.01 && fixed->tempoFactor == 2.0);
+        waitFor ([] { return false; }, 0.5);   // for detection's thread to save it
+    }
+
+    {
+        // Opened again: what was found, and the fix, read back; nothing analyzed again
+        Loops::LoopLibrary library (folder, true, true);
+        library.setUseSystemAnalysis (false);
+        const bool loaded = waitFor ([&] { return ! library.isScanning() && ! library.getRoots().empty() && library.getRoots()[0]->scanned; }, 30.0);
+        waitFor ([] { return false; }, 0.5);
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        check ("detection: kept in the analysis file", loaded && groove != nullptr && groove->tempo.source == Source::detected);
+        check ("fix: kept", groove != nullptr && std::abs (groove->tempo.value - 190.0) < 0.01);
+        check ("detection: not run again", library.getDetectionTotal() == 0);
+        check ("detection: the analysis file is Curve's own",
+               library.getRoots()[0]->index->getAnalysisFile (folder).existsAsFile());
+    }
+
+    check ("detection: the loop folder is untouched", snapshot (root) == before);
+    base.deleteRecursively();
+}
 } // namespace
 
 int main()
@@ -1356,6 +1505,7 @@ int main()
     testDawDatabase();
     testIndex();
     testLibrary();
+    testDetection();
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "All passed" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

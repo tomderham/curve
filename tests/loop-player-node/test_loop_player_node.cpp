@@ -1,12 +1,20 @@
-/*  The Loop Player node: outputs only; auditioning a WAV file plays it, round and round, through
-    the output; stopping; a file that can't be read; its level; and its saved state (the level and
-    the browser's state, without starting to play).
+/*  The Loop Player node: outputs only; auditioning a loop with no tempo plays it at its own speed,
+    round and round; stopping; files missing or not audio; its level. With the Transport: a slot
+    starts on the next bar, plays in time, follows a tempo change (rendered again, by slices), stops
+    with the Transport and starts again with it from bar 1; free-running when the Transport is
+    stopped; launching on the beat or at once; next and previous; a loop moved within its folder is
+    found again, one whose folder is gone is missing; pitch, a slot's own and to a target (the
+    kick's note for drums, the song's key for pitched loops), and the pitch parameter; not synced,
+    at its own tempo times a speed, starting at once and playing on through the Transport, with no
+    tempo known too, and the speed and sync parameters; and its saved state (slots, levels, launch,
+    selected slot, browser), without starting to play.
 
     Built against Curve's own LoopPlayerNode.cpp (see run.sh). The library it browses is tested in
-    tests/loop-library.
+    tests/loop-library, its renderers in tests/loop-render.
 */
 
 #include "../../Source/Plugins/LoopPlayerNode.h"
+#include "../../Source/Loops/LoopNames.h"
 #include <cmath>
 #include <cstdio>
 
@@ -21,14 +29,33 @@ static void check (const char* what, bool ok)
     failures += ok ? 0 : 1;
 }
 
-/** Writes a stereo WAV file of a steady value, `length` samples long. */
-static void writeWav (const juce::File& f, int length, float value, double rate)
+static void checkNear (const char* what, double actual, double expected, double tolerance)
 {
+    const bool ok = std::abs (actual - expected) <= tolerance;
+    std::printf ("%s %s: %.2f (expected %.2f)\n", ok ? "  ok  " : "FAILED", what, actual, expected);
+    failures += ok ? 0 : 1;
+}
+
+constexpr double rate = 48000.0;
+constexpr int blockSize = 256;
+
+/** Writes a stereo WAV file of `length` samples: a steady value, or clicks (a short decaying burst)
+    at the given places. */
+static void writeWav (const juce::File& f, int length, float value, std::vector<int> clicks = {})
+{
+    f.getParentDirectory().createDirectory();
     f.deleteFile();
     juce::AudioBuffer<float> buffer (2, length);
+    buffer.clear();
+
     for (int c = 0; c < 2; ++c)
         for (int i = 0; i < length; ++i)
-            buffer.setSample (c, i, value);
+            buffer.setSample (c, i, clicks.empty() ? value : 0.0f);
+
+    for (auto at : clicks)
+        for (int i = 0; i < 480 && at + i < length; ++i)
+            for (int c = 0; c < 2; ++c)
+                buffer.setSample (c, at + i, value * std::exp (-i / 60.0f) * (i % 2 == 0 ? 1.0f : -1.0f));
 
     std::unique_ptr<juce::OutputStream> stream (f.createOutputStream().release());
     const auto options = juce::AudioFormatWriterOptions().withSampleRate (rate)
@@ -39,23 +66,72 @@ static void writeWav (const juce::File& f, int length, float value, double rate)
         writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
 }
 
-/** Runs `blocks` blocks, giving the read-ahead thread time, and returns the peak of the last half. */
-static float run (LoopPlayerNode& node, int blocks)
+/** A Transport, as the graph gives one: its position advances while it plays, from bar 1. */
+struct TestTransport final : public juce::AudioPlayHead
+{
+    double bpm = 120.0, ppq = 0.0;
+    bool playing = false;
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setIsPlaying (playing);
+        info.setPpqPosition (ppq);
+        return info;
+    }
+
+    void start()        { playing = true; ppq = 0.0; }
+    void advance (int n) { if (playing) ppq += n / rate * bpm / 60.0; }
+};
+
+/** Runs `blocks` blocks, and returns everything played (the left channel). */
+static std::vector<float> play (LoopPlayerNode& node, TestTransport* transport, int blocks)
 {
     juce::MidiBuffer midi;
-    juce::AudioBuffer<float> buffer (2, 256);
-    float peak = 0.0f;
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    std::vector<float> out;
 
     for (int i = 0; i < blocks; ++i)
     {
-        buffer.clear();
         node.processBlock (buffer, midi);
-        if (i >= blocks / 2)
-            peak = juce::jmax (peak, buffer.getMagnitude (0, 0, 256), buffer.getMagnitude (1, 0, 256));
-        juce::Thread::sleep (1);
+        out.insert (out.end(), buffer.getReadPointer (0), buffer.getReadPointer (0) + blockSize);
+
+        if (transport != nullptr)
+            transport->advance (blockSize);
     }
 
+    node.update();
+    return out;
+}
+
+static float peakOf (const std::vector<float>& x, size_t from = 0)
+{
+    float peak = 0;
+    for (size_t i = from; i < x.size(); ++i)
+        peak = std::max (peak, std::abs (x[i]));
     return peak;
+}
+
+/** Where each click is: the first sample over the threshold, at least 2000 after the last. */
+static std::vector<size_t> clicksIn (const std::vector<float>& x, float threshold)
+{
+    std::vector<size_t> found;
+    size_t last = 0;
+
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        if (std::abs (x[i]) < threshold)
+            continue;
+
+        if (found.empty() || i - last > 2000)
+            found.push_back (i);
+
+        last = i;
+    }
+
+    return found;
 }
 
 int main()
@@ -65,48 +141,356 @@ int main()
     folder.createDirectory();
 
     LoopPlayerNode node;
-    node.setPlayConfigDetails (0, 2, 48000.0, 256);
-    node.prepareToPlay (48000.0, 256);
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
 
     juce::PluginDescription d;
     node.fillInPluginDescription (d);
     check ("outputs only, stereo", d.numInputChannels == 0 && d.numOutputChannels == 2 && d.name == "Loop Player");
-    check ("silent before anything plays", run (node, 20) == 0.0f);
+    check ("silent before anything plays", peakOf (play (node, nullptr, 20)) == 0.0f);
 
-    // A loop a tenth of a second long, played for longer: it goes round
-    const auto loop = folder.getChildFile ("loop.wav");
-    writeWav (loop, 4800, 0.5f, 48000.0);
-    check ("auditions a readable file", node.audition (loop));
-    check ("says what's playing", node.isAuditioning() && node.getAuditionFile() == loop);
-    const auto peak = run (node, 200);   // a second: ten times round
-    check ("plays it through the output, still playing after going round", std::abs (peak - 0.5f) < 0.02f && node.isAuditioning());
+    // Audition, no tempo: at its own speed, round and round, at once (no Transport)
+    LoopPlayerNode::Loop steady;
+    steady.root = folder.getFullPathName();
+    steady.path = "Pack/steady.wav";
+    writeWav (steady.getFile(), 4800, 0.5f);
+
+    check ("auditions a loop that's there", node.audition (steady));
+    check ("renders it", node.waitUntilRendered (5000));
+    check ("at its own speed: no tempo", node.getSlotStatus (LoopPlayerNode::auditionSlot).rendering == LoopPlayerNode::Rendering::ownSpeed);
+    const auto heard = play (node, nullptr, 200);   // a second: ten times round
+    checkNear ("plays it through the output, still after going round", peakOf (heard, heard.size() / 2), 0.5, 0.02);
+    check ("says it's auditioning", node.isAuditioning() && node.getAuditionFile() == steady.getFile());
 
     node.getLevelParameter().setValueNotifyingHost (0.0f);
-    check ("level down: silent", run (node, 40) < 1.0e-4f);
+    check ("level down: silent", peakOf (play (node, nullptr, 40), 20 * blockSize) < 1.0e-4f);
     node.getLevelParameter().setValueNotifyingHost (node.getLevelParameter().getDefaultValue());
 
     node.stopAudition();
-    check ("stops", ! node.isAuditioning() && run (node, 40) < 1.0e-4f);
+    check ("stops", peakOf (play (node, nullptr, 40), 10 * blockSize) < 1.0e-4f && ! node.isAuditioning() && ! node.isActive());
 
-    const auto notAudio = folder.getChildFile ("notes.wav");
-    notAudio.replaceWithText ("not audio");
-    check ("a file that isn't audio isn't played", ! node.audition (notAudio) && ! node.isAuditioning());
-    check ("a missing file isn't played", ! node.audition (folder.getChildFile ("missing.wav")) && ! node.isAuditioning());
+    LoopPlayerNode::Loop missing = steady;
+    missing.path = "Pack/missing.wav";
+    check ("a missing file isn't auditioned", ! node.audition (missing));
 
-    // Saved state: the level and the browser's state; opening it doesn't start playing
-    node.audition (loop);
+    LoopPlayerNode::Loop notAudio = steady;
+    notAudio.path = "notes.wav";
+    notAudio.getFile().replaceWithText ("not audio");
+    node.audition (notAudio);
+    node.waitUntilRendered (5000);
+    check ("a file that isn't audio fails, and nothing plays",
+           node.getSlotStatus (LoopPlayerNode::auditionSlot).state == LoopPlayerNode::SlotState::failed
+               && peakOf (play (node, nullptr, 20)) == 0.0f);
+    node.stop();
+    play (node, nullptr, 4);
+
+    // A one-bar drum loop at 120 BPM: a click on each beat (24000 samples apart)
+    LoopPlayerNode::Loop drums;
+    drums.root = folder.getFullPathName();
+    drums.path = "Pack/Grooves/beat 120.wav";
+    drums.tempo = 120.0;
+    drums.kind = 1;   // a full kit
+    writeWav (drums.getFile(), 96000, 0.8f, { 0, 24000, 48000, 72000 });
+    drums.size = drums.getFile().getSize();
+
+    TestTransport transport;
+    node.setPlayHead (&transport);
+    node.setSlot (0, drums);
+    node.waitUntilRendered (5000);
+    check ("a slot: ready", node.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready);
+    check ("a slot: drums by slices", node.getSlotStatus (0).rendering == LoopPlayerNode::Rendering::slices);
+    checkNear ("a slot: one bar", node.getSlotStatus (0).beats, 4.0, 0.0);
+
+    // At once by default; on the bar, as set
+    check ("launch: at once by default", node.getLaunch() == LoopPlayerNode::Launch::now);
+    node.setLaunch (LoopPlayerNode::Launch::bar);
+
+    // The Transport plays; launched part way through bar 1, it starts on bar 2 (96000 samples in)
+    transport.start();
+    auto out = play (node, &transport, 100);           // to 25600
+    node.launch (0);
+    auto rest = play (node, &transport, 1);
+    check ("launched: queued for the bar", node.getQueuedSlot() == 0);
+    out.insert (out.end(), rest.begin(), rest.end());
+    rest = play (node, &transport, 400);               // to 128512
+    out.insert (out.end(), rest.begin(), rest.end());
+    auto clicks = clicksIn (out, 0.3f);
+    check ("starts on the next bar", ! clicks.empty() && clicks.front() == 96000);
+    check ("plays in time: a click a beat", clicks.size() >= 2 && clicks[1] == 120000);
+    check ("says it's playing", node.getPlayingSlot() == 0 && node.getSelectedSlot() == 0);
+
+    // A new tempo: rendered again, and the clicks come further apart
+    transport.bpm = 100.0;
+    play (node, &transport, 1);
+    node.update();
+    node.waitUntilRendered (5000);
+    play (node, &transport, 4);
+    out = play (node, &transport, 600);
+    clicks = clicksIn (out, 0.3f);
+    check ("a new tempo: rendered again", clicks.size() >= 3);
+    if (clicks.size() >= 3)
+        checkNear ("a new tempo: a beat at 100 BPM", (double) (clicks[2] - clicks[1]), 28800.0, 2.0);
+
+    // The Transport stops: so does the loop, waiting for it
+    transport.playing = false;
+    out = play (node, &transport, 40);
+    check ("Transport stops: silent", peakOf (out, 10 * blockSize) < 1.0e-4f);
+    check ("Transport stops: it waits to start again", node.getPlayingSlot() < 0 && node.getQueuedSlot() == 0);
+
+    // And starts again with it, from bar 1
+    transport.bpm = 120.0;
+    play (node, &transport, 1);
+    node.waitUntilRendered (5000);
+    transport.start();
+    out = play (node, &transport, 200);
+    clicks = clicksIn (out, 0.3f);
+    check ("Transport starts: from bar 1, at once", ! clicks.empty() && clicks.front() == 0);
+    check ("Transport starts: a beat at 120", clicks.size() >= 2 && clicks[1] == 24000);
+
+    // Stop
+    node.stop();
+    out = play (node, &transport, 40);
+    check ("stop: silent, nothing waiting", peakOf (out, 10 * blockSize) < 1.0e-4f && ! node.isActive());
+
+    // Launching on the beat
+    node.setLaunch (LoopPlayerNode::Launch::beat);
+    transport.start();
+    play (node, &transport, 10);                       // to 2560: past the first beat's start
+    node.launch (0);
+    out = play (node, &transport, 200);
+    clicks = clicksIn (out, 0.3f);
+    check ("on the beat: starts on beat 2, within its short fade in", ! clicks.empty() && clicks.front() + 2560 >= 24000 && clicks.front() + 2560 < 24030);
+    node.stop();
+    play (node, &transport, 10);
+
+    // At once
+    node.setLaunch (LoopPlayerNode::Launch::now);
+    node.launch (0);
+    out = play (node, &transport, 4);
+    check ("at once: sounding in the next block", node.getPlayingSlot() == 0);
+    node.stop();
+    play (node, &transport, 10);
+    node.setLaunch (LoopPlayerNode::Launch::bar);
+
+    // Free-running: with the Transport stopped, a launch plays at once at the Transport's tempo
+    transport.playing = false;
+    play (node, &transport, 4);
+    node.launch (0);
+    out = play (node, &transport, 200);
+    clicks = clicksIn (out, 0.3f);
+    check ("free-running: at once, from its start", ! clicks.empty() && clicks.front() == 0);
+    check ("free-running: in time", clicks.size() >= 2 && clicks[1] == 24000);
+
+    // Next and previous, skipping empty slots, round the end
+    LoopPlayerNode::Loop other = drums;
+    other.path = "Pack/Grooves/other 120.wav";
+    writeWav (other.getFile(), 96000, 0.4f, { 0, 48000 });
+    node.setSlot (3, other);
+    node.waitUntilRendered (5000);
+    node.next();
+    play (node, &transport, 400);                      // past the next bar
+    check ("next: the next slot with a loop", node.getPlayingSlot() == 3 && node.getSelectedSlot() == 3);
+    node.next();
+    play (node, &transport, 400);
+    check ("next: round the end", node.getPlayingSlot() == 0);
+    node.previous();
+    play (node, &transport, 400);
+    check ("previous: round the start", node.getPlayingSlot() == 3);
+    node.stop();
+    play (node, &transport, 10);
+
+    // A level each
+    node.setSlotLevel (0, 0.5f);
+    node.launch (0);
+    out = play (node, &transport, 200);
+    checkNear ("a slot's level", peakOf (out, 2000), 0.4, 0.02);
+    node.stop();
+    play (node, &transport, 10);
+
+    // Moved within its folder: found again by name and size
+    LoopPlayerNode::Loop moved = drums;
+    moved.path = "Old Folder/beat 120.wav";
+    node.setSlot (5, moved);
+    node.waitUntilRendered (10000);
+    check ("moved: found again", node.getSlotStatus (5).state == LoopPlayerNode::SlotState::ready
+                                  && node.getSlot (5).loop.path == "Pack/Grooves/beat 120.wav");
+
+    // Its folder gone: missing
+    LoopPlayerNode::Loop offline = drums;
+    offline.root = folder.getChildFile ("not connected").getFullPathName();
+    node.setSlot (6, offline);
+    node.waitUntilRendered (5000);
+    check ("folder gone: missing", node.getSlotStatus (6).state == LoopPlayerNode::SlotState::missing);
+    node.setSlot (6, {});
+    check ("emptied", node.getSlotStatus (6).state == LoopPlayerNode::SlotState::empty);
+
+    // Pitch: a slot's own, rendered again at it
+    node.setSlotPitch (0, 3, 25.0f);
+    node.waitUntilRendered (5000);
+    checkNear ("pitch: rendered at its shift", node.getSlotStatus (0).semitones, 3.25, 1.0e-6);
+    check ("pitch: still by slices", node.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready
+                                     && node.getSlotStatus (0).rendering == LoopPlayerNode::Rendering::slices);
+    node.launch (0);
+    out = play (node, &transport, 200);
+    check ("pitch: plays", peakOf (out, 2000) > 0.1f);
+    node.stop();
+    play (node, &transport, 10);
+    node.setSlotPitch (0, 0, 0.0f);
+
+    // To a target: a drum loop's kick (A) to C, the nearest way: up 3
+    LoopPlayerNode::Loop tuned = drums;
+    tuned.kickNote = 33.0;
+    node.setSlot (4, tuned);
+    node.setKickTarget (0);
+    node.waitUntilRendered (5000);
+    checkNear ("kick to C: up 3", node.getEffectiveSemitones (4), 3.0, 1.0e-9);
+    checkNear ("kick to C: rendered so", node.getSlotStatus (4).semitones, 3.0, 1.0e-9);
+    node.setSlotFollow (4, false);
+    checkNear ("not following: its own", node.getEffectiveSemitones (4), 0.0, 1.0e-9);
+    node.setSlotFollow (4, true);
+
+    // A pitched loop in A minor: C major is its relative key; D major is 2 up; E minor 5 down
+    LoopPlayerNode::Loop chords = steady;
+    chords.keyRoot = 9;
+    chords.keyMinor = true;
+    chords.kind = (int) Loops::Kind::pitched;
+    node.setSlot (7, chords);
+    node.setSongKey (0, false);
+    checkNear ("song in C: A minor stays", node.getEffectiveSemitones (7), 0.0, 1.0e-9);
+    node.setSongKey (2, false);
+    checkNear ("song in D: up 2", node.getEffectiveSemitones (7), 2.0, 1.0e-9);
+    node.setSongKey (4, true);
+    checkNear ("song in E minor: down 5", node.getEffectiveSemitones (7), -5.0, 1.0e-9);
+    checkNear ("drums don't follow the key", node.getEffectiveSemitones (4), 3.0, 1.0e-9);
+    node.waitUntilRendered (5000);
+
+    // The pitch parameter: the selected slot's semitones
+    node.launch (4);
+    play (node, &transport, 2);
+    node.getPitchParameter().setValueNotifyingHost (node.getPitchParameter().getRange().convertTo0to1 (-2.0f));
+    play (node, &transport, 2);
+    check ("pitch parameter: the playing slot's semitones", node.getSlot (4).semitones == -2);
+    node.waitUntilRendered (5000);
+    checkNear ("pitch parameter: rendered so (with the kick)", node.getSlotStatus (4).semitones, 1.0, 1.0e-9);
+    node.stop();
+    play (node, &transport, 10);
+
+    // Not synced: its own tempo times the speed, at once even with Launch on the bar, and it plays
+    // on when the Transport stops
+    node.setLaunch (LoopPlayerNode::Launch::bar);
+    node.setSlotFollow (4, false);
+    node.setSlotSync (4, false);
+    node.setSlotSpeed (4, 0.5f);
+    node.waitUntilRendered (5000);
+    check ("not synced: so", ! node.getSlotStatus (4).synced);
+    checkNear ("not synced: at half speed", node.getSlotStatus (4).speed, 0.5, 1.0e-9);
+    transport.start();
+    play (node, &transport, 30);
+    node.launch (4);
+    out = play (node, &transport, 900);
+    auto at = clicksIn (out, 0.3f);
+    check ("not synced: starts at once", ! at.empty() && at[0] < 2 * blockSize);
+    check ("not synced: half speed, a click every 48000", at.size() >= 4 && std::abs ((long) (at[2] - at[1]) - 48000) < 300
+                                                          && std::abs ((long) (at[3] - at[2]) - 48000) < 300);
+    transport.playing = false;
+    out = play (node, &transport, 400);
+    check ("not synced: plays on when the Transport stops", node.getPlayingSlot() == 4 && peakOf (out, 50000) > 0.3f);
+
+    // The speed and sync parameters act on what plays
+    node.getSpeedParameter().setValueNotifyingHost (node.getSpeedParameter().getRange().convertTo0to1 (2.0f));
+    node.getSyncParameter().setValueNotifyingHost (0.0f);
+    play (node, &transport, 2);
+    checkNear ("speed parameter: the playing slot's", node.getSlot (4).speed, 2.0, 1.0e-6);
+    node.waitUntilRendered (5000);
+    out = play (node, &transport, 600);
+    at = clicksIn (out, 0.3f);
+    check ("double speed: a click every 12000", at.size() >= 4 && std::abs ((long) (at[3] - at[2]) - 12000) < 300);
+    node.getSyncParameter().setValueNotifyingHost (1.0f);
+    play (node, &transport, 2);
+    check ("sync parameter: synced again", node.getSlot (4).sync);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 2);
+    check ("synced again: rendered so", node.getSlotStatus (4).synced);
+    node.setSlotSync (4, false);
+    node.stop();
+    play (node, &transport, 10);
+    transport.start();
+    transport.playing = true;
+
+    // No tempo known: its speed still changes it
+    LoopPlayerNode::Loop untimed = steady;
+    untimed.path = "Pack/untimed.wav";
+    writeWav (untimed.getFile(), 48000, 0.8f, { 0, 24000 });
+    node.setSlot (2, untimed);
+    node.setSlotSpeed (2, 2.0f);
+    node.waitUntilRendered (5000);
+    check ("no tempo: own speed", node.getSlotStatus (2).rendering == LoopPlayerNode::Rendering::ownSpeed && ! node.getSlotStatus (2).synced);
+    node.launch (2);
+    out = play (node, &transport, 400);
+    at = clicksIn (out, 0.3f);
+    check ("no tempo, double speed: a click every 12000", at.size() >= 4 && std::abs ((long) (at[3] - at[2]) - 12000) < 400);
+    node.stop();
+    play (node, &transport, 10);
+
+    // The browser's settings are kept for the next loop played from it
+    node.setSlotSpeed (LoopPlayerNode::auditionSlot, 0.75f);
+    node.setSlotSync (LoopPlayerNode::auditionSlot, false);
+
+    // Saved state
     node.getLevelParameter().setValueNotifyingHost (0.25f);
+    node.setLaunch (LoopPlayerNode::Launch::beat);
+    node.launch (3);
+    play (node, &transport, 2);
+    node.stop();
+    play (node, &transport, 10);
     node.getBrowserState().setProperty ("search", "kick", nullptr);
-    node.getBrowserState().setProperty ("path", "Pack/loop.wav", nullptr);
     juce::MemoryBlock saved;
     node.getStateInformation (saved);
 
-    LoopPlayerNode other;
-    other.setStateInformation (saved.getData(), (int) saved.getSize());
-    check ("state: the level", std::abs (other.getLevelParameter().getValue() - 0.25f) < 1.0e-4f);
-    check ("state: the browser's state", other.getBrowserState()["search"] == "kick" && other.getBrowserState()["path"] == "Pack/loop.wav");
-    check ("state: doesn't start playing", ! other.isAuditioning());
+    LoopPlayerNode restored;
+    restored.setPlayConfigDetails (0, 2, rate, blockSize);
+    restored.prepareToPlay (rate, blockSize);
+    restored.setStateInformation (saved.getData(), (int) saved.getSize());
+    check ("state: the level", std::abs (restored.getLevelParameter().getValue() - 0.25f) < 1.0e-4f);
+    check ("state: the launch setting", restored.getLaunch() == LoopPlayerNode::Launch::beat);
+    check ("state: the selected slot", restored.getSelectedSlot() == 3);
+    check ("state: the slots", restored.getSlot (0).loop == drums && restored.getSlot (3).loop == other
+                               && restored.getSlot (0).loop.tempo == 120.0 && restored.getSlot (0).loop.kind == 1
+                               && restored.getSlot (0).loop.size == drums.size && restored.getSlot (1).loop.isEmpty());
+    check ("state: a slot's level", std::abs (restored.getSlot (0).level - 0.5f) < 1.0e-4f);
+    check ("state: sync and speed", ! restored.getSlot (4).sync && std::abs (restored.getSlot (2).speed - 2.0f) < 1.0e-4f
+                                    && restored.getSlot (0).sync);
+    check ("state: the browser's sync and speed", ! restored.getSlot (LoopPlayerNode::auditionSlot).sync
+                                                  && std::abs (restored.getSlot (LoopPlayerNode::auditionSlot).speed - 0.75f) < 1.0e-4f);
+    check ("state: pitch and targets", restored.getSlot (4).semitones == -2 && restored.getSlot (4).loop.kickNote == 33.0
+                                       && restored.getSlot (7).loop.keyRoot == 9 && restored.getSlot (7).loop.keyMinor
+                                       && restored.getSongKeyRoot() == 4 && restored.isSongKeyMinor() && restored.getKickTarget() == 0);
+    check ("state: the browser's state", restored.getBrowserState()["search"] == "kick");
+    check ("state: not the audition", restored.getSlot (LoopPlayerNode::auditionSlot).loop.isEmpty());
+    restored.waitUntilRendered (5000);
+    check ("state: its slots rendered", restored.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready
+                                        && restored.getSlotStatus (3).state == LoopPlayerNode::SlotState::ready);
+    check ("state: doesn't start playing", peakOf (play (restored, nullptr, 20)) == 0.0f && ! restored.isActive());
 
+    // Saved while playing: it plays again with the Transport
+    node.launch (0);
+    play (node, &transport, 400);
+    node.getStateInformation (saved);
+    LoopPlayerNode again;
+    again.setPlayConfigDetails (0, 2, rate, blockSize);
+    again.prepareToPlay (rate, blockSize);
+    TestTransport second;
+    again.setPlayHead (&second);
+    again.setStateInformation (saved.getData(), (int) saved.getSize());
+    again.waitUntilRendered (5000);
+    play (again, &second, 4);
+    check ("saved playing: waits for the Transport", again.getQueuedSlot() == 0 && again.getPlayingSlot() < 0);
+    second.start();
+    out = play (again, &second, 50);
+    check ("saved playing: starts with it", again.getPlayingSlot() == 0 && peakOf (out) > 0.05f);
+    again.setPlayHead (nullptr);
+
+    node.setPlayHead (nullptr);
     node.releaseResources();
     folder.deleteRecursively();
 

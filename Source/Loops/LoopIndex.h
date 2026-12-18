@@ -24,6 +24,8 @@
 #include <unordered_map>
 #include <vector>
 
+struct sqlite3;
+
 namespace Loops
 {
 //==============================================================================
@@ -49,6 +51,17 @@ public:
         LoopInfo info;
         int leader = -1;                // the entry that leads its group (its own index if alone)
         Membership membership = Membership::alone;
+        DetectedFacts detected;         // from the analysis file, if it has it
+        double tempoFactor = 1.0;       // the user's fix to its tempo
+    };
+
+    /** What detection found in a file, and the user's fixes to it, as kept in the analysis file:
+        a file of its own beside the index (see getAnalysisFile()), written a file at a time by
+        detection, so a rescan, which writes the index whole, never loses it. */
+    struct Analysis
+    {
+        DetectedFacts detected;
+        double tempoFactor = 1.0;
     };
 
     explicit LoopIndex (const juce::File& root);
@@ -61,9 +74,21 @@ public:
     /** The root's index file in a folder, named by the root's name and its path's hash. */
     juce::File getIndexFile (const juce::File& folder) const;
 
-    /** Reads an index file. False, leaving this as it was, if it isn't there, isn't one this
-        reads, or is another root's. */
+    /** Reads an index file, and the analysis file beside it. False, leaving this as it was, if it
+        isn't there, isn't one this reads, or is another root's. */
     bool load (const juce::File& indexFile);
+
+    /** The root's analysis file in a folder (see Analysis). */
+    juce::File getAnalysisFile (const juce::File& folder) const;
+    static juce::File analysisFileFor (const juce::File& indexFile);
+
+    /** Reads an analysis file, and works out again what the entries it has mean. */
+    bool loadAnalysis (const juce::File& analysisFile);
+
+    /** Sets one file's analysis, and works out again what it means. */
+    void setAnalysis (const std::string& relativePath, const Analysis&);
+
+    const std::unordered_map<std::string, Analysis>& getAnalysis() const    { return analysis; }
 
     /** Writes the index file. Refuses a file inside the root. */
     bool save (const juce::File& indexFile) const;
@@ -81,6 +106,31 @@ private:
     juce::File root;
     std::vector<Entry> entries;
     std::unordered_map<std::string, size_t> byPath;
+    std::unordered_map<std::string, Analysis> analysis;
+
+    void applyAnalysis (Entry&) const;
+};
+
+//==============================================================================
+/** Writes a root's analysis file (see LoopIndex::Analysis), a file at a time, in transactions of
+    many; for detection's thread. */
+class AnalysisWriter
+{
+public:
+    explicit AnalysisWriter (const juce::File& analysisFile);
+    ~AnalysisWriter();
+
+    bool isOpen() const     { return db != nullptr; }
+    bool write (const std::string& relativePath, const LoopIndex::Analysis&);
+
+    /** Commits what's been written. */
+    void flush();
+
+private:
+    ::sqlite3* db = nullptr;
+    int pending = 0;
+
+    JUCE_DECLARE_NON_COPYABLE (AnalysisWriter)
 };
 
 //==============================================================================
