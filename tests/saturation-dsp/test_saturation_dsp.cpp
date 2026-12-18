@@ -1117,6 +1117,9 @@ int main()
                 data[i] = std::clamp (4.0f * data[i], -0.5f, 0.5f);
         }, 48000.0, 110.0, -12.0, 200);
         checkRange ("picture: a hard clipper's flat top, a quarter cycle in", clipped[1][50], 0.4999, 0.5001);
+
+        const auto five = previewCycle ([] (float*, int) {}, 48000.0, 110.0, -12.0, 600, 5);
+        checkRange ("picture: five cycles passed through, out matches in (largest difference)", maxError (five), 0.0, 1e-3);
     }
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");

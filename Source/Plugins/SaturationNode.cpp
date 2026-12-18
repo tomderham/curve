@@ -531,11 +531,12 @@ private:
         const auto colour = circuitColour (node.getModel(), node.getCircuit (node.getModel()));
         worker.request ([this, colour]
         {
-            auto worked = node.previewCycle (200);
+            auto worked = node.previewCycle (600);
             return std::function<void()> ([this, colour, cycle = std::move (worked)]
             {
                 graph.setCycle ({ { cycle[1], "out", false }, { cycle[0], "in", true } }, colour,
-                                "A 110 Hz sine at -12 dBFS, without Blend:");
+                                "A 110 Hz sine at -12 dBFS, without Blend:",
+                                juce::String (juce::roundToInt (1000.0 * SaturationNode::previewCycles / SaturationNode::previewHz)) + " ms");
             });
         });
     }
@@ -787,7 +788,7 @@ std::array<std::vector<float>, 2> SaturationNode::previewCycle (int points) cons
         {
             float* channels[] = { data };
             models.process (model, circuit, turbo, channels, 1, numSamples);
-        }, previewRate, previewHz, previewDb, points);
+        }, previewRate, previewHz, previewDb, points, previewCycles);
     };
     if (lowOversampling())
     {

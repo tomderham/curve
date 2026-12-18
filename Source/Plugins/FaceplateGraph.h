@@ -120,12 +120,13 @@ public:
         repaint();
     }
 
-    /** A waveform over one cycle, in place of the seconds: lines as for setLevels, on a linear
-        scale either side of 0 that fits the largest. */
-    void setCycle (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption)
+    /** A waveform over a few cycles, in place of the seconds, its length (such as "45 ms") at the
+        right: lines as for setLevels, on a linear scale either side of 0 that fits the largest. */
+    void setCycle (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, juce::String newLength)
     {
         setLevels (std::move (newLevels), newColour, std::move (newCaption));
         cycle = true;
+        cycleLength = std::move (newLength);
     }
 
     /** Just the panel, with an empty window, until the picture is worked out. */
@@ -146,7 +147,7 @@ public:
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
-        const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 52.0f : 18.0f);
+        const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
         if (cycle)
             drawCycle (g, area, plot);
         else if (! levels.empty())
@@ -164,7 +165,7 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        g.drawText (cycle ? juce::String ("one cycle") : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
+        g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
                     juce::Justification::centredRight, false);
         return area;
     }
@@ -408,7 +409,7 @@ private:
     juce::Range<double> range;
     Scale scale;
     juce::Colour colour;
-    juce::String caption;
+    juce::String caption, cycleLength;
 };
 /**
     Works out an editor's picture on a thread of its own, so the window doesn't wait for it: each

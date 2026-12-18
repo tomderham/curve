@@ -1999,12 +1999,12 @@ private:
 using Distortion = DistortionModel<oversampling>;
 
 //==============================================================================
-/** For the editor's picture: one cycle of a sine at hz, peaking at db dBFS, through process
+/** For the editor's picture: cycles cycles of a sine at hz, peaking at db dBFS, through process
     (called with a mono block to process in place) once it has settled: {in, out}, points values
     each, the input starting at its upward zero crossing and the output where its fundamental
     does, so the shape shows whatever the circuit's filters do to the phase. */
 template <typename Process>
-std::array<std::vector<float>, 2> previewCycle (Process&& process, double rate, double hz, double db, int points)
+std::array<std::vector<float>, 2> previewCycle (Process&& process, double rate, double hz, double db, int points, int cycles = 1)
 {
     const double amplitude = std::pow (10.0, db / 20.0), period = rate / hz;
     const int length = (int) std::lround (0.3 * rate);
@@ -2026,17 +2026,18 @@ std::array<std::vector<float>, 2> previewCycle (Process&& process, double rate, 
         im += buffer[(size_t) n] * std::sin (w);
     }
     // The fundamental goes as sin (w + phase), w counted from sample 0; it crosses upward where
-    // w = -phase (mod 2 pi): the first such sample from the window's start
+    // w = -phase (mod 2 pi): the last such sample that leaves room for the cycles shown
     const double phase = std::atan2 (re, im);
     const double crossing = -phase / (2.0 * pi) * period;
-    const double start = crossing + std::ceil ((first - crossing) / period) * period;
+    const double span = cycles * period;
+    const double start = crossing + std::floor ((length - 2 - span - crossing) / period) * period;
 
     std::array<std::vector<float>, 2> cycle { std::vector<float> ((size_t) points), std::vector<float> ((size_t) points) };
     for (int i = 0; i < points; ++i)
     {
         const double t = (double) i / (double) (points - 1);
-        cycle[0][(size_t) i] = (float) (amplitude * std::sin (2.0 * pi * t));
-        const double at = start + t * period;
+        cycle[0][(size_t) i] = (float) (amplitude * std::sin (2.0 * pi * cycles * t));
+        const double at = start + t * span;
         const auto n = (size_t) at;
         const double frac = at - (double) n;
         cycle[1][(size_t) i] = (float) (buffer[n] + frac * (buffer[std::min (n + 1, buffer.size() - 1)] - buffer[n]));

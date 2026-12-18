@@ -126,10 +126,11 @@ public:
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
 
-    /** For the editor's picture: one cycle of a sine (previewHz, peaking at previewDb) in and
+    /** For the editor's picture: previewCycles cycles of a sine (previewHz, peaking at previewDb) in and
         out of the model and circuit as set, without Blend (see SaturationDsp::previewCycle).
         Off the audio thread. */
     static constexpr double previewRate = 48000.0, previewHz = 110.0, previewDb = -12.0;
+    static constexpr int previewCycles = 5;
     std::array<std::vector<float>, 2> previewCycle (int points) const;
 
 private:
