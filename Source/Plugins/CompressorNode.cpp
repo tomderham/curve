@@ -15,6 +15,7 @@
 #include "CompressorNode.h"
 #include "ScalingEditor.h"
 #include "LevelBars.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
 /** The window's meter: the gain reduction, as a bar filling from the right over 0 to 30 dB, or
@@ -179,11 +180,12 @@ private:
 };
 
 //==============================================================================
-class CompressorEditor final : public Curve::ScalingEditor
+class CompressorEditor final : public Curve::ScalingEditor,
+                               private juce::Timer
 {
 public:
     explicit CompressorEditor (CompressorNode& owner)
-        : ScalingEditor (owner, 440, 280, Bypass::withSwitch),
+        : ScalingEditor (owner, 440, 388, Bypass::withSwitch),
           node (owner),
           meter (owner)
     {
@@ -241,13 +243,28 @@ public:
         resetButton.onClick = [this] { node.resetModelControls(); };
         content.addAndMakeVisible (resetButton);
 
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+
+        // The pedals' knobs as on the pedals, the levelling amplifier's as on its panel; the
+        // limiter's and Curve's own (Drive) keep Curve's
+        for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider })
+            slider->setLookAndFeel (&pedalLook);
+        for (auto* slider : { &peakReductionSlider, &gainSlider })
+            slider->setLookAndFeel (&studioLook);
+
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
         openAtBaseSize();
+        startTimerHz (15);
     }
 
     ~CompressorEditor() override
     {
+        stopTimer();
+        for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
+                              &peakReductionSlider, &gainSlider })
+            slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
@@ -262,45 +279,50 @@ private:
         int x = width / 2 - 4 * segmentWidth / 2;
         for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton })
         {
-            b->setBounds (x, 34, segmentWidth, 22);
+            b->setBounds (x, 46, segmentWidth, 22);
             x += segmentWidth;
         }
 
-        // The model's own controls in a row of five slots
+        // The hardware's panel: the model, its playing in and out, and its controls
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+
+        // The model's own controls, centred in a row of five slots
         const int slotWidth = (width - 20) / 5;
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
         {
-            const int left = 10 + slot * slotWidth;
-            label.setBounds (left, 66, slotWidth, 16);
-            slider.setBounds (left + 4, 82, slotWidth - 8, 80);
+            const int left = 10 + juce::roundToInt (slot * (float) slotWidth);
+            label.setBounds (left, 138, slotWidth, 16);
+            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
         };
 
-        place (sensitivitySlider, sensitivityLabel, 0);
-        place (outputSlider, outputLabel, 1);
-        place (sustainSlider, sustainLabel, 0);
-        place (attackSlider, attackLabel, 1);
-        place (toneSlider, toneLabel, 2);
-        place (levelSlider, levelLabel, 3);
-        place (peakReductionSlider, peakReductionLabel, 0);
-        place (gainSlider, gainLabel, 1);
-        place (inputSlider, inputLabel, 0);
-        place (ceilingSlider, ceilingLabel, 1);
-        place (releaseSlider, releaseLabel, 2);
-        place (driveSlider, driveLabel, 4);
-        limitButton.setBounds (10 + 2 * slotWidth + 8, 110, slotWidth + 20, 24);
+        place (sensitivitySlider, sensitivityLabel, 1.5f);
+        place (outputSlider, outputLabel, 2.5f);
+        place (sustainSlider, sustainLabel, 0.5f);
+        place (attackSlider, attackLabel, 1.5f);
+        place (toneSlider, toneLabel, 2.5f);
+        place (levelSlider, levelLabel, 3.5f);
+        place (peakReductionSlider, peakReductionLabel, 1.0f);
+        place (gainSlider, gainLabel, 3.0f);
+        place (inputSlider, inputLabel, 1.0f);
+        place (ceilingSlider, ceilingLabel, 2.0f);
+        place (releaseSlider, releaseLabel, 3.0f);
+        limitButton.setBounds (10 + 2 * slotWidth + 14, 180, slotWidth - 10, 24);
 
-        // Link and Reset over the meter, with the bypass switch beside them
+        // Curve's own below the panel: Link, Reset and Drive, then the meter, the footswitch beside them
         const int switchLeft = width - 10 - switchWidth;
-        linkButton.setBounds (10, 178, 90, 24);
-        resetButton.setBounds (switchLeft - 8 - 90, 178, 90, 24);
-        reductionButton.setBounds (10, 212, 76, 22);
-        outputButton.setBounds (10, 234, 76, 22);
-        meter.setBounds (96, 210, switchLeft - 8 - 96, 50);
+        linkButton.setBounds (10, 254, 84, 24);
+        resetButton.setBounds (10, 286, 84, 24);
+        driveLabel.setBounds (104, 246, slotWidth, 16);
+        driveSlider.setBounds (108, 262, slotWidth - 8, 66);
+        reductionButton.setBounds (10, 334, 76, 22);
+        outputButton.setBounds (10, 356, 76, 22);
+        meter.setBounds (96, 332, switchLeft - 8 - 96, 50);
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, 172, switchWidth, 100 };
+        return { content.getWidth() - 10 - switchWidth, 246, switchWidth, 134 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, InternalParameter& parameter, const juce::String& tooltip)
@@ -390,9 +412,47 @@ private:
         show ({ &peakReductionSlider, &peakReductionLabel, &gainSlider, &gainLabel, &limitButton }, model == M::optical);
         show ({ &inputSlider, &inputLabel, &ceilingSlider, &ceilingLabel, &releaseSlider, &releaseLabel }, model == M::limiter);
         show ({ &driveSlider, &driveLabel }, model == M::ota || model == M::vca);
+
+        graph.setColour (colour);
+        requestPicture();
+    }
+
+    /** What shapes the picture, to see when it needs working out again. */
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** The playing in and out, worked out on the worker: the whole model playing two picked notes. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        const auto model = node.getModel();
+        worker.request ([this, model]
+        {
+            auto worked = node.previewLevels (Curve::Faceplate::GraphPanel::seconds, 400);
+            return std::function<void()> ([this, model, levels = std::move (worked)]
+            {
+                graph.setLevels ({ { levels[1], "out", false }, { levels[0], "in", true } }, modelColour (model),
+                                 "Two notes picked, the second 12 dB softer:", true);
+            });
+        });
+    }
+
+    void timerCallback() override
+    {
+        if (pictureKey() != shownKey)
+            requestPicture();
     }
 
     CompressorNode& node;
+    // Before the sliders, so they outlive them
+    Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal }, studioLook { Curve::Faceplate::KnobLook::Kind::studio };
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel;
     juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, opticalButton { "Optical" }, limiterButton { "Limiter" };
     juce::TextButton resetButton { "Reset" };
@@ -420,6 +480,9 @@ private:
     InternalSliderBinding driveBinding         { node.getDriveParameter(), driveSlider };
     InternalButtonBinding linkBinding          { node.getLinkParameter(), linkButton };
     InternalButtonBinding bypassBinding        { node.getBypassParam(), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================
@@ -520,40 +583,67 @@ InternalParameter* CompressorNode::addDecibels (const juce::String& id, const ju
     return raw;
 }
 
-void CompressorNode::updateControls()
+CompressorDsp::OtaControls CompressorNode::otaControls() const
 {
-    const bool link = linkParam->isOn();
-    const double drive = driveParam->get();
-
     CompressorDsp::OtaControls o;
     o.sensitivity = sensitivityParam->get() / 100.0;
     o.output = outputParam->get() / 100.0;
-    o.driveDb = drive;
-    o.link = link;
-    ota.setControls (o);
+    o.driveDb = driveParam->get();
+    o.link = linkParam->isOn();
+    return o;
+}
 
+CompressorDsp::VcaControls CompressorNode::vcaControls() const
+{
     CompressorDsp::VcaControls v;
     v.sustain = sustainParam->get() / 100.0;
     v.attack = attackParam->get() / 100.0;
     v.tone = toneParam->get() / 100.0;
     v.level = levelParam->get() / 100.0;
-    v.driveDb = drive;
-    v.link = link;
-    vca.setControls (v);
+    v.driveDb = driveParam->get();
+    v.link = linkParam->isOn();
+    return v;
+}
 
+CompressorDsp::OpticalControls CompressorNode::opticalControls() const
+{
     CompressorDsp::OpticalControls p;
     p.peakReduction = peakReductionParam->get() / 100.0;
     p.gain = gainParam->get() / 100.0;
     p.limit = limitParam->isOn();
-    p.link = link;
-    optical.setControls (p);
+    p.link = linkParam->isOn();
+    return p;
+}
 
+CompressorDsp::LimiterControls CompressorNode::limiterControls() const
+{
     CompressorDsp::LimiterControls l;
     l.inputDb = inputParam->get();
     l.ceilingDb = ceilingParam->get();
     l.releaseMs = releaseParam->get();
-    l.link = link;
-    limiter.setControls (l);
+    l.link = linkParam->isOn();
+    return l;
+}
+
+void CompressorNode::updateControls()
+{
+    ota.setControls (otaControls());
+    vca.setControls (vcaControls());
+    optical.setControls (opticalControls());
+    limiter.setControls (limiterControls());
+}
+
+std::array<std::vector<float>, 2> CompressorNode::previewLevels (double seconds, int points) const
+{
+    using namespace CompressorDsp;
+    switch (getModel())
+    {
+        case Model::vca:     return CompressorDsp::previewLevels<Vca> (vcaControls(), seconds, points);
+        case Model::optical: return CompressorDsp::previewLevels<Optical> (opticalControls(), seconds, points);
+        case Model::limiter: return CompressorDsp::previewLevels<Limiter> (limiterControls(), seconds, points);
+        case Model::ota:     break;
+    }
+    return CompressorDsp::previewLevels<Ota> (otaControls(), seconds, points);
 }
 
 void CompressorNode::prepareToPlay (double sampleRate, int samplesPerBlock)

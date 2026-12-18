@@ -96,18 +96,21 @@ public:
         repaint();
     }
 
-    /** A gain (1 = unity) over the window's seconds, on a linear scale; one line, or more, each
-        named at its end (a second line takes a lighter shade). */
+    /** A gain (1 = unity) over the window's seconds, in equal slices, on a linear scale or in dB
+        (-48 to 0); one line, or more, each named in a key after the caption (a second line takes
+        a lighter shade, a dim one gray, drawn under the others). */
     struct Level
     {
         std::vector<float> values;
         juce::String name;
+        bool dim = false;
     };
 
-    void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption)
+    void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, bool inDecibels = false)
     {
         values.clear();
         envelope.clear();
+        decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
         caption = std::move (newCaption);
@@ -231,15 +234,38 @@ private:
             for (auto v : l.values)
                 top = std::max (top, v);
         top *= 1.05f;
-        const auto yFor = [&] (float v) { return plot.getBottom() - plot.getHeight() * juce::jlimit (0.0f, 1.0f, v / top); };
+        constexpr float floorDb = -48.0f;
+        const auto yFor = [&] (float v)
+        {
+            if (decibels)
+                return plot.getBottom() - plot.getHeight() * (juce::jlimit (floorDb, 0.0f, 20.0f * std::log10 (v + 1.0e-9f)) - floorDb) / -floorDb;
+            return plot.getBottom() - plot.getHeight() * juce::jlimit (0.0f, 1.0f, v / top);
+        };
 
-        // Lines at unity and 6 dB under, then the 0
-        for (float v : { 1.0f, 0.5f })
-            drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
-        drawGridLine (g, area, plot, plot.getBottom(), "off");
+        // In dB, lines at 0, -24 and -48; linear, at unity and 6 dB under, then the 0
+        if (decibels)
+        {
+            for (float db : { 0.0f, -24.0f, floorDb })
+                drawGridLine (g, area, plot, plot.getBottom() - plot.getHeight() * (db - floorDb) / -floorDb, juce::String ((int) db) + " dB");
+        }
+        else
+        {
+            for (float v : { 1.0f, 0.5f })
+                drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
+            drawGridLine (g, area, plot, plot.getBottom(), "off");
+        }
         drawSeconds (g, plot);
 
+        // The dim lines first, under the others
+        std::vector<size_t> order;
         for (size_t k = 0; k < levels.size(); ++k)
+            if (levels[k].dim)
+                order.push_back (k);
+        for (size_t k = 0; k < levels.size(); ++k)
+            if (! levels[k].dim)
+                order.push_back (k);
+
+        for (auto k : order)
         {
             const auto& l = levels[k];
             if (l.values.empty())
@@ -279,6 +305,8 @@ private:
 
     juce::Colour shadeFor (size_t line) const
     {
+        if (line < levels.size() && levels[line].dim)
+            return Colours::dimText.withAlpha (0.75f);
         return line == 0 ? colour.brighter (0.25f) : colour.brighter (1.2f).withMultipliedSaturation (0.5f);
     }
 
@@ -320,6 +348,7 @@ private:
     std::vector<float> envelope;
     std::vector<Level> levels;
     double dimSeconds = 0.0;
+    bool decibels = false;
     juce::Range<double> range;
     Scale scale;
     juce::Colour colour;

@@ -807,6 +807,33 @@ int main()
         checkCost ("Costliest model: share of one core per channel at 48 kHz, %", 100.0 * std::max ({ otaNs, vcaNs, opticalNs, limiterNs }) * rate * 1e-9, 0.0, 5.0);
     }
 
+    //==========================================================================
+    std::printf ("\nThe editor's picture\n");
+    {
+        // The peak in dB over a stretch of each note (in 10 ms slices)
+        const auto db = [] (const std::vector<float>& v, double from, double to)
+        {
+            float p = 0.0f;
+            for (auto i = (size_t) (from * 100.0); i < (size_t) (to * 100.0); ++i)
+                p = std::max (p, v[i]);
+            return 20.0 * std::log10 (p + 1e-12);
+        };
+
+        const auto vca = previewLevels<Vca> (VcaControls {}, 4.0, 400);
+        checkRange ("picture: the notes in, 12 dB apart (dB)", db (vca[0], 0.2, 2.0) - db (vca[0], 2.2, 4.0), 11.9, 12.1);
+        checkRange ("picture: VCA brings the softer note up: 12 dB apart in, out (dB)", db (vca[1], 0.3, 1.7) - db (vca[1], 2.3, 3.7), -3.0, 3.0);
+        checkRange ("picture: VCA holds the first note: its fall in 1 s, out (dB)", db (vca[1], 0.4, 0.5) - db (vca[1], 1.4, 1.5), 0.0, 2.0);
+        checkRange ("picture: silent between the notes, out (dB)", db (vca[1], 1.9, 2.2), -300.0, -90.0);
+
+        LimiterControls hot;
+        hot.inputDb = 12.0;
+        const auto limited = previewLevels<Limiter> (hot, 4.0, 400);
+        checkRange ("picture: Limiter at +12 dB holds the first note at the ceiling (dBFS)", db (limited[1], 0.2, 2.0), -1.6, -1.0);
+
+        const auto clean = previewLevels<Limiter> (LimiterControls {}, 4.0, 400);
+        checkRange ("picture: Limiter under its ceiling leaves the notes as they are (dB)", db (clean[1], 0.2, 2.0) - db (clean[0], 0.2, 2.0), -0.01, 0.01);
+    }
+
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "passed" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
 }

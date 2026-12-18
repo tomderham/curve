@@ -895,7 +895,7 @@ void testPicture()
             p = std::max (p, std::abs (v[n]));
         return 20.0 * std::log10 (p + 1e-12);
     };
-    const auto notes = previewNotes (24000.0, 96000);
+    const auto notes = PreviewNotes::make (24000.0, 96000);
     checkRange ("notes: the first peaks at -12 dBFS", peakDb (notes, 0.0, 2.0, 24000.0), -12.05, -11.95);
     checkRange ("notes: the second peaks at -24 dBFS", peakDb (notes, 2.0, 4.0, 24000.0), -24.05, -23.95);
     checkRange ("notes: silent before the first", peakDb (notes, 0.0, 0.24, 24000.0), -300.0, -200.0);

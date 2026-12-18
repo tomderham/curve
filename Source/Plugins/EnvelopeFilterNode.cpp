@@ -613,7 +613,7 @@ private:
         else
         {
             caption = "The filter as two notes are picked, the second 12 dB softer";
-            marks.assign (EnvelopeFilterDsp::previewNoteSeconds.begin(), EnvelopeFilterDsp::previewNoteSeconds.end());
+            marks.assign (PreviewNotes::onsets.begin(), PreviewNotes::onsets.end());
         }
         if (model == Model::synth && source != Source::lfo && node.parameter ("synthLfoDepth").get() > 0.0f && node.parameter ("lfoTarget").getIndex() != 0)
             caption << ", and the LFO";

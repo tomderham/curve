@@ -115,10 +115,19 @@ public:
     bool getMeterShowsOutput() const noexcept { return meterShowsOutput.load (std::memory_order_relaxed); }
     void setMeterShowsOutput (bool shouldShow) noexcept { meterShowsOutput.store (shouldShow, std::memory_order_relaxed); }
 
+    /** For the editor's picture: the peak in and out of each of points slices of the first
+        seconds, the model as set playing two picked notes (see CompressorDsp::previewLevels).
+        Off the audio thread. */
+    std::array<std::vector<float>, 2> previewLevels (double seconds, int points) const;
+
 private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
     InternalParameter* addDecibels (const juce::String& id, const juce::String& name, float low, float high, float defaultDb, const juce::String& unit);
     void updateControls();
+    CompressorDsp::OtaControls otaControls() const;
+    CompressorDsp::VcaControls vcaControls() const;
+    CompressorDsp::OpticalControls opticalControls() const;
+    CompressorDsp::LimiterControls limiterControls() const;
     void startModel (Model);
     float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
     void noteGainReduction (float db) noexcept;

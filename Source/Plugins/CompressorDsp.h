@@ -32,6 +32,7 @@
 
 #include "ModulationDsp.h"
 #include "SaturationDsp.h"
+#include "PreviewNotes.h"
 
 #include <algorithm>
 #include <array>
@@ -1296,4 +1297,27 @@ private:
     double sampleRate = 48000.0, smoothing = 0.0, historyUpK = 0.0, historyDownK = 0.0, reduction = 0.0;
     int lookahead = 72, delay = 96;
 };
+
+//==============================================================================
+/** For the editor's picture: the peak in and out of each of points equal slices of the first
+    seconds, the whole model (one channel) playing PreviewNotes. */
+template <typename Model, typename Controls>
+std::array<std::vector<float>, 2> previewLevels (const Controls& controls, double seconds, int points)
+{
+    constexpr double rate = 24000.0;
+    const int length = (int) std::lround (seconds * rate);
+    const auto input = PreviewNotes::make (rate, length);
+    auto output = input;
+
+    Model model;
+    model.setControls (controls);
+    model.prepare (rate, 1);
+    constexpr int block = 240;
+    for (int start = 0; start < length; start += block)
+    {
+        float* data[] = { output.data() + start };
+        model.process (data, 1, std::min (block, length - start));
+    }
+    return { PreviewNotes::slicePeaks (input, points), PreviewNotes::slicePeaks (output, points) };
+}
 }
