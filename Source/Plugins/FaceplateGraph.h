@@ -68,11 +68,14 @@ public:
     /** Where the plot is, for a readout over it. */
     juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
 
-    /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale. */
-    void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption)
+    /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale;
+        marks, if any, at the times (in seconds) of what moves it, such as notes played. */
+    void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption,
+                   std::vector<double> newMarks = {})
     {
         envelope.clear();
         levels.clear();
+        marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
         scale = std::move (newScale);
@@ -194,6 +197,18 @@ private:
         }
         drawSeconds (g, plot);
 
+        // The marks: a short dashed line down from the top, and a small notch
+        for (auto at : marks)
+        {
+            const float x = (float) juce::roundToInt (plot.getX() + plot.getWidth() * (float) (at / seconds)) + 0.5f;
+            const float dashes[] = { 2.0f, 2.0f };
+            g.setColour (Colours::dimText.withAlpha (0.45f));
+            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
+            juce::Path notch;
+            notch.addTriangle (x - 3.0f, plot.getY() - 3.0f, x + 3.0f, plot.getY() - 3.0f, x, plot.getY() + 1.0f);
+            g.fillPath (notch);
+        }
+
         juce::Path trace;
         for (size_t i = 0; i < values.size(); ++i)
         {
@@ -301,7 +316,7 @@ private:
     }
 
     juce::Rectangle<int> panel, well;
-    std::vector<double> values;
+    std::vector<double> values, marks;
     std::vector<float> envelope;
     std::vector<Level> levels;
     double dimSeconds = 0.0;
@@ -357,8 +372,8 @@ private:
             }
             if (work == nullptr || threadShouldExit())
                 continue;
-            auto apply = work();
-            juce::MessageManager::callAsync ([flag = alive, apply = std::move (apply)]
+            auto result = work();
+            juce::MessageManager::callAsync ([flag = alive, apply = std::move (result)]
             {
                 if (*flag && apply != nullptr)
                     apply();

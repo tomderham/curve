@@ -85,8 +85,17 @@ public:
     double getFilterHz() const noexcept { return shownHz.load(); }
     bool isTriggered() const noexcept   { return shownTrigger.load(); }
 
+    /** For the editor's picture: the filter's frequency over the first seconds, the model as set
+        playing two picked notes (see EnvelopeFilterDsp::previewFilterHz). Off the audio thread. */
+    std::vector<double> previewFilterHz (double seconds, int points) const;
+
 private:
     void updateControls();
+    EnvelopeFilterDsp::SourceControls sourceControls() const;
+    EnvelopeFilterDsp::OpticalControls opticalControls() const;
+    EnvelopeFilterDsp::SynthControls synthControls() const;
+    EnvelopeFilterDsp::TriggerControls triggerControls() const;
+    EnvelopeFilterDsp::WahControls wahControls() const;
     void resetModel (Model model);
     void processModel (Model model, float* const* data, int numChannels, int numSamples, const float* const* key, int keyChannels);
     InternalParameter* add (std::unique_ptr<InternalParameter> p);

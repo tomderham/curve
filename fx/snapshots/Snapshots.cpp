@@ -136,6 +136,13 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                 p->setValueNotifyingHost ((float) i / (float) juce::jmax (1, count - 1));
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
                 save ("-model" + juce::String (i + 1));
+
+                // And narrowed, for a model with a narrow layout of its own
+                const auto modelSize = editor->getBounds();
+                editor->setSize (juce::jmax (180, modelSize.getWidth() * 6 / 10), modelSize.getHeight() * 14 / 10);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+                save ("-model" + juce::String (i + 1) + "-narrow");
+                editor->setSize (modelSize.getWidth(), modelSize.getHeight());
             }
             p->setValueNotifyingHost (original);
             juce::MessageManager::getInstance()->runDispatchLoopUntil (400);

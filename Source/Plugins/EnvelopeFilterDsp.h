@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <type_traits>
 #include <vector>
 #include "PhaserDsp.h"
 #include "TremoloDsp.h"
@@ -1381,4 +1382,91 @@ private:
     std::vector<Channel> channels;
     RelaxedValue filterHz;
 };
+
+//==============================================================================
+/** The pictures' playing: two notes picked on a guitar's G string (196 Hz and its first
+    harmonics, a 5 ms attack, falling about 9 dB a second, muted after 1.5 s), the first peaking
+    at previewNoteDb, the second 12 dB softer. */
+constexpr std::array<double, 2> previewNoteSeconds { 0.25, 2.25 };
+constexpr double previewNoteDb = -12.0, previewSoftNoteDb = -24.0, previewNoteLength = 1.5;
+
+inline std::vector<float> previewNotes (double sampleRate, int length)
+{
+    const int noteLength = std::max (1, (int) std::lround (previewNoteLength * sampleRate));
+    std::vector<double> note ((size_t) noteLength);
+    double peak = 1e-12;
+    for (int n = 0; n < noteLength; ++n)
+    {
+        const double t = n / sampleRate;
+        double x = 0.0;
+        for (int h = 1; h <= 6; ++h)
+            x += std::sin (2.0 * pi * 196.0 * h * t) / h;
+        x *= std::min ({ 1.0, t / 0.005, (previewNoteLength - t) / 0.03 }) * std::exp (-t / 1.0);
+        note[(size_t) n] = x;
+        peak = std::max (peak, std::abs (x));
+    }
+
+    std::vector<float> out ((size_t) std::max (0, length), 0.0f);
+    for (size_t i = 0; i < previewNoteSeconds.size(); ++i)
+    {
+        const double gain = std::pow (10.0, (i == 0 ? previewNoteDb : previewSoftNoteDb) / 20.0) / peak;
+        const int start = (int) std::lround (previewNoteSeconds[i] * sampleRate);
+        for (int n = 0; n < noteLength && start + n < length; ++n)
+            out[(size_t) (start + n)] += (float) (gain * note[(size_t) n]);
+    }
+    return out;
+}
+
+/** The filter's frequency over the first seconds, the whole model (one channel) playing
+    previewNotes() after a moment's silence: points + 1 values, evenly spaced from the start to
+    the end. The Synth's
+    follower hears the notes through the Key input too, so it hears them either way. */
+template <typename Model, typename Controls>
+std::vector<double> previewFilterHz (const Controls& controls, double seconds, int points)
+{
+    constexpr double rate = 24000.0;
+    const int length = (int) std::lround (seconds * rate);
+    auto input = previewNotes (rate, length);
+    const auto key = input;
+
+    Model model;
+    model.setControls (controls);
+    model.prepare (rate, 1);
+
+    // A moment's silence first, for the filter to come to rest where the controls set it
+    {
+        std::vector<float> silence ((size_t) (0.1 * rate), 0.0f), keySilence = silence;
+        float* data[] = { silence.data() };
+        if constexpr (std::is_same_v<Model, Synth>)
+        {
+            const float* keyData[] = { keySilence.data() };
+            model.process (data, 1, (int) silence.size(), keyData, 1);
+        }
+        else
+        {
+            model.process (data, 1, (int) silence.size());
+        }
+    }
+
+    std::vector<double> hz;
+    hz.reserve ((size_t) points + 1);
+    hz.push_back (model.getFilterHz());
+    for (int i = 0; i < points; ++i)
+    {
+        const int start = (int) ((long long) length * i / points);
+        const int end = (int) ((long long) length * (i + 1) / points);
+        float* data[] = { input.data() + start };
+        if constexpr (std::is_same_v<Model, Synth>)
+        {
+            const float* keyData[] = { key.data() + start };
+            model.process (data, 1, end - start, keyData, 1);
+        }
+        else
+        {
+            model.process (data, 1, end - start);
+        }
+        hz.push_back (model.getFilterHz());
+    }
+    return hz;
+}
 }

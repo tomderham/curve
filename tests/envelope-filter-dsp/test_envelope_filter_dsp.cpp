@@ -884,8 +884,65 @@ void testCost()
 }
 }
 
+//==============================================================================
+void testPicture()
+{
+    std::printf ("\nThe editor's picture\n");
+    const auto peakDb = [] (const std::vector<float>& v, double from, double to, double sampleRate)
+    {
+        float p = 0.0f;
+        for (size_t n = (size_t) (from * sampleRate); n < (size_t) (to * sampleRate) && n < v.size(); ++n)
+            p = std::max (p, std::abs (v[n]));
+        return 20.0 * std::log10 (p + 1e-12);
+    };
+    const auto notes = previewNotes (24000.0, 96000);
+    checkRange ("notes: the first peaks at -12 dBFS", peakDb (notes, 0.0, 2.0, 24000.0), -12.05, -11.95);
+    checkRange ("notes: the second peaks at -24 dBFS", peakDb (notes, 2.0, 4.0, 24000.0), -24.05, -23.95);
+    checkRange ("notes: silent before the first", peakDb (notes, 0.0, 0.24, 24000.0), -300.0, -200.0);
+
+    // Values at seconds (401 values over 4 s)
+    const auto at = [] (const std::vector<double>& v, double seconds) { return v[(size_t) std::lround (seconds * 100.0)]; };
+    const auto most = [] (const std::vector<double>& v, double from, double to)
+    {
+        double m = 0.0;
+        for (auto i = (size_t) std::lround (from * 100.0); i <= (size_t) std::lround (to * 100.0); ++i)
+            m = std::max (m, v[i]);
+        return m;
+    };
+
+    SynthControls s;
+    s.follower.sensitivityDb = 30.0;
+    s.follower.release = 0.3;
+    s.source.lfo.depth = 0.0;
+    const auto synth = previewFilterHz<Synth> (s, 4.0, 400);
+    check ("picture: 401 values", synth.size() == 401);
+    checkRange ("picture: Synth at rest at Cut Off (Hz)", at (synth, 0.2), 195.0, 205.0);
+    checkRange ("picture: Synth's first note sweeps up 4 octaves (Hz)", most (synth, 0.3, 1.5), 3000.0, 3300.0);
+    checkRange ("picture: Synth back at Cut Off before the second note (Hz)", at (synth, 2.2), 195.0, 210.0);
+
+    TriggerControls t;
+    const auto trigger = previewFilterHz<Trigger> (t, 4.0, 400);
+    const double rest = at (trigger, 0.2), first = most (trigger, 0.3, 1.5);
+    check ("picture: Trigger fires on the note", first > 5.0 * rest);
+    check ("picture: Trigger falls back after the note is muted", at (trigger, 2.2) < 0.3 * first);
+    check ("picture: Trigger fires again on the second note", most (trigger, 2.3, 3.5) > 0.9 * first);
+
+    OpticalControls o;
+    const auto optical = previewFilterHz<Optical> (o, 4.0, 400);
+    check ("picture: Optical opens less for the softer note", most (optical, 2.3, 3.7) < 0.95 * most (optical, 0.3, 1.7)
+                                                              && most (optical, 2.3, 3.7) > 2.0 * at (optical, 0.2));
+
+    WahControls w;
+    w.source.position = 0.7;
+    const auto wah = previewFilterHz<Wah> (w, 4.0, 400);
+    double low = 1e9, high = 0.0;
+    for (auto v : wah) { low = std::min (low, v); high = std::max (high, v); }
+    checkRange ("picture: Wah on Position holds its peak (max/min)", high / low, 1.0, 1.001);
+}
+
 int main()
 {
+    testPicture();
     testHalfBand();
     testOptical();
     testSynth();

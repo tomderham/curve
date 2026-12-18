@@ -237,8 +237,8 @@ private:
         const auto model = node.getModel();
         worker.request ([this, model]
         {
-            auto levels = node.previewLevels (Curve::Faceplate::GraphPanel::seconds, 400);
-            return std::function<void()> ([this, model, levels = std::move (levels)]
+            auto worked = node.previewLevels (Curve::Faceplate::GraphPanel::seconds, 400);
+            return std::function<void()> ([this, model, levels = std::move (worked)]
             {
                 std::vector<Curve::Faceplate::GraphPanel::Level> lines;
                 juce::String caption;

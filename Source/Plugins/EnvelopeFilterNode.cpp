@@ -14,6 +14,7 @@
 
 #include "EnvelopeFilterNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 
 using EnvelopeFilterDsp::Source;
 
@@ -191,11 +192,22 @@ public:
         makeGroup (triggerSupplyGroup, "triggerSupply", "Supply", { "9 V", "12 V" }, 8,
                                         { "9 volts: clips sooner, especially at high Color", "12 volts: more headroom, less distortion" });
 
-        readout.setFont (juce::FontOptions (11.0f));
+        readout.setFont (juce::FontOptions (10.0f));
         readout.setJustificationType (juce::Justification::centredRight);
         readout.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        readout.setBorderSize ({});
         readout.setTooltip ("The filter's frequency now");
         content.addAndMakeVisible (readout);
+
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+
+        // The hardware's knobs as on its pedal or studio unit; Curve's own keep Curve's
+        for (const auto* id : { "opticalLevel", "opticalRange", "triggerSensitivity", "triggerAttack", "triggerDecay",
+                                "triggerIntensity", "triggerColor", "triggerBlend" })
+            knobs[id]->slider.setLookAndFeel (&pedalLook);
+        for (const auto* id : { "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance", "synthLfoDepth" })
+            knobs[id]->slider.setLookAndFeel (&studioLook);
 
         content.addChildComponent (triggerLed);
         triggerLed.setTooltip ("Lights while the trigger (or gate) is open");
@@ -212,85 +224,121 @@ public:
     ~EnvelopeFilterEditor() override
     {
         stopTimer();
+        for (auto& [id, k] : knobs)
+            k->slider.setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
-    /** Each model has its own layout, as compact as its controls allow, so the window shows it as
-        large as it can. Synth, the widest, also has a narrow layout for tall windows. */
+    /** Each model has its own layout. The hardware's panel holds the models' tabs, the picture
+        and the hardware's controls; Curve's own (Source and what goes with it, Optical's Input)
+        are below it. Synth, the widest, also has a narrow layout for tall windows. */
     void layoutContent() override
     {
         using Model = EnvelopeFilterNode::Model;
         const int width = content.getWidth();
-        const bool roomy = width >= 600;
-        titleLabel.setBounds (10, 8, width - 20, 18);
-        placeGroup (modelGroup, width / 2 - 200, 30, 400, 22);
-        sourceLabel().setBounds (10, 62, 50, 20);
-        placeGroup (sourceGroup, 60, 62, roomy ? 240 : 210, 20);
-        readout.setBounds (roomy ? width - 210 : width - 150, 62, roomy ? 180 : 120, 20);
-        triggerLed.setBounds (width - 26, 66, 12, 12);
+        titleLabel.setBounds (10, 10, width - 20, 20);
+        placeGroup (modelGroup, width / 2 - 160, 46, 320, 22);
 
+        int panelBottom = 0;
         switch (node.getModel())
         {
-            case Model::synth:   layoutSynth (width); break;
-            case Model::trigger: layoutTrigger(); break;
-            case Model::optical:
-            case Model::wah:     layoutSimple(); break;
+            case Model::synth:   panelBottom = layoutSynth (width); break;
+            case Model::trigger: panelBottom = layoutTrigger (width); break;
+            case Model::optical: panelBottom = layoutOptical (width); break;
+            case Model::wah:     panelBottom = layoutWah (width); break;
         }
+
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 76, width - 28, 58 });
+
+        // The filter now, and the trigger's light, over the plot
+        auto readoutArea = graph.getPlotArea().removeFromTop (12).removeFromRight (120);
+        readout.setBounds (readoutArea);
+        const int textWidth = juce::GlyphArrangement::getStringWidthInt (readout.getFont(), readout.getText());
+        triggerLed.setBounds (readoutArea.getRight() - textWidth - 14, readoutArea.getY() + 1, 10, 10);
     }
 
 private:
-    static constexpr int slotWidth = 100, sourceSlotWidth = 80, row1 = 90;
+    static constexpr int slotWidth = 100, sourceSlotWidth = 80, knobsTop = 138;
 
     /** Each model's base size, and Synth's narrow one. */
     static juce::Point<int> baseSizeFor (EnvelopeFilterNode::Model model)
     {
         switch (model)
         {
-            case EnvelopeFilterNode::Model::synth:   return { 620, 330 };
-            case EnvelopeFilterNode::Model::trigger: return { 520, 340 };
-            case EnvelopeFilterNode::Model::optical:
+            case EnvelopeFilterNode::Model::synth:   return { 620, 484 };
+            case EnvelopeFilterNode::Model::trigger: return { 520, 410 };
+            case EnvelopeFilterNode::Model::optical: return { 480, 366 };
             case EnvelopeFilterNode::Model::wah:     break;
         }
-        return { 420, 300 };
+        return { 420, 272 };
     }
     static juce::Point<int> narrowSizeFor (EnvelopeFilterNode::Model model)
     {
-        return model == EnvelopeFilterNode::Model::synth ? juce::Point<int> { 420, 524 } : juce::Point<int>();
+        return model == EnvelopeFilterNode::Model::synth ? juce::Point<int> { 420, 640 } : juce::Point<int>();
     }
 
-    void placeRow (std::initializer_list<const char*> ids, int top, int perRow)
+    void placeRow (std::initializer_list<const char*> ids, int left, int top, int perRow, int slot = slotWidth)
     {
         int i = 0;
         for (const auto* id : ids)
         {
-            placeKnob (id, 10 + (i % perRow) * slotWidth, top + (i / perRow) * 106, slotWidth, 84);
+            placeKnob (id, left + (i % perRow) * slot, top + (i / perRow) * 106, slot, 80);
             ++i;
         }
     }
 
     void sourceKnob (const char* id, int slot, int top) { placeKnob (id, 10 + slot * sourceSlotWidth, top, sourceSlotWidth, 72); }
 
-    /** Optical and Wah: their three knobs, the footswitch beside them, the source's knobs below. */
-    void layoutSimple()
+    /** Below the panel: Source, then a row of Curve's knobs (Optical's Input first, if given)
+        with the source's: Position, or the LFO's Rate, Depth and shape; the footswitch at the
+        right. Returns the panel's bottom. */
+    int layoutSource (int width, int panelBottom, const char* firstKnob = nullptr)
     {
-        placeRow ({ "opticalInput", "opticalLevel", "opticalRange" }, row1, 3);
-        placeRow ({ "wahSensitivity", "wahAttack", "wahRelease" }, row1, 3);
-        bypassArea = { 10 + 3 * slotWidth, row1 + 6, slotWidth, 124 };
+        const int top = panelBottom + 8;
+        sourceLabel().setBounds (10, top, 50, 20);
+        placeGroup (sourceGroup, 60, top, 210, 20);
 
-        const int top = row1 + 106;
-        sourceKnob ("position", 0, top);
-        sourceKnob ("lfoRate", 0, top);
-        sourceKnob ("lfoDepth", 1, top);
-        lfoWaveBox.setBounds (10 + 2 * sourceSlotWidth + 6, top + 34, 120, 22);
+        const int knobTop = top + 26;
+        int slot = 0;
+        if (firstKnob != nullptr)
+            sourceKnob (firstKnob, slot++, knobTop);
+        sourceKnob ("position", slot, knobTop);
+        if (node.getModel() == EnvelopeFilterNode::Model::wah)
+        {
+            sourceKnob ("wahSensitivity", slot, knobTop);
+            sourceKnob ("wahAttack", slot + 1, knobTop);
+            sourceKnob ("wahRelease", slot + 2, knobTop);
+        }
+        if (node.getModel() != EnvelopeFilterNode::Model::synth)
+        {
+            sourceKnob ("lfoRate", slot, knobTop);
+            sourceKnob ("lfoDepth", slot + 1, knobTop);
+            lfoWaveBox.setBounds (10 + (slot + 2) * sourceSlotWidth + 6, knobTop + 34, 110, 22);
+        }
+        bypassArea = { width - 10 - slotWidth, top, slotWidth, 112 };
+        return panelBottom;
     }
 
-    /** Trigger: five knobs, then its five switches in a row, then Blend and the source's knobs beside
-        the footswitch. */
-    void layoutTrigger()
+    /** Optical: Level and Range on the panel; Input, Curve's, below. */
+    int layoutOptical (int width)
     {
-        placeRow ({ "triggerSensitivity", "triggerAttack", "triggerDecay", "triggerIntensity", "triggerColor" }, row1, 5);
+        placeRow ({ "opticalLevel", "opticalRange" }, width / 2 - slotWidth, knobsTop, 2);
+        return layoutSource (width, 238, "opticalInput");
+    }
 
-        const int groupsTop = row1 + 106;
+    /** Wah: the panel has no knobs, its treadle being Position (or the envelope, or the LFO). */
+    int layoutWah (int width)
+    {
+        return layoutSource (width, 142);
+    }
+
+    /** Trigger: six knobs, then its five switches. */
+    int layoutTrigger (int width)
+    {
+        placeRow ({ "triggerSensitivity", "triggerAttack", "triggerDecay", "triggerIntensity", "triggerColor", "triggerBlend" }, 10, knobsTop, 6, 83);
+
+        const int groupsTop = 240;
         int x = 10;
         for (auto* g : { &triggerRangeGroup, &triggerFilterGroup, &triggerModeGroup, &triggerDirectionGroup, &triggerSupplyGroup })
         {
@@ -298,60 +346,51 @@ private:
             placeGroup (*g, x, groupsTop + 16, slotWidth - 4, 20);
             x += slotWidth;
         }
-
-        const int top = groupsTop + 48;
-        sourceKnob ("triggerBlend", 0, top);
-        sourceKnob ("position", 1, top);
-        sourceKnob ("lfoRate", 1, top);
-        sourceKnob ("lfoDepth", 2, top);
-        lfoWaveBox.setBounds (10 + 3 * sourceSlotWidth + 6, top + 34, 120, 22);
-        bypassArea = { 10 + 4 * slotWidth, top, slotWidth, 88 };
+        return layoutSource (width, 284);
     }
 
-    /** Synth. Wide, its six knobs in a row and the source's knobs and switches in a second, beside
-        the footswitch. Narrow, its knobs take two rows of four, then the source's knobs beside the
-        footswitch, then the switches. */
-    void layoutSynth (int width)
+    /** Synth. Wide, its six knobs in a row, then the LFO's knobs and column and the switches.
+        Narrow, its knobs take two rows of four, then the LFO, then the switches two by two. */
+    int layoutSynth (int width)
     {
         const bool narrow = isNarrow();
-        placeRow ({ "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" }, row1, narrow ? 4 : 6);
+        placeRow ({ "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" }, 10, knobsTop, narrow ? 4 : 6);
 
-        const int sourceTop = row1 + (narrow ? 2 : 1) * 106;
-        int columnsTop, columnA, columnAWidth = 140, columnB, columnBWidth;
+        const int lfoTop = knobsTop + (narrow ? 2 : 1) * 106 - 2;
+        sourceKnob ("lfoRate", 0, lfoTop);
+        sourceKnob ("synthLfoDepth", 1, lfoTop);
+
+        // The LFO's column: its shape, where it goes and the stereo switch
+        const int columnA = 10 + 2 * sourceSlotWidth + 6, columnAWidth = 140;
+        lfoWaveBox.setBounds (columnA, lfoTop + 16, columnAWidth, 22);
+        lfoTargetGroup.caption.setBounds (columnA, lfoTop + 42, columnAWidth, 16);
+        placeGroup (lfoTargetGroup, columnA, lfoTop + 58, columnAWidth, 20);
+        toggles["lfoInverted"]->button.setBounds (columnA, lfoTop + 88, columnAWidth, 20);
+
+        int panelBottom;
         if (narrow)
         {
-            columnsTop = sourceTop + 94;
-            columnA = 10;
-            columnAWidth = 150;
-            columnB = columnA + columnAWidth + 8;
-            columnBWidth = 140;
-            bypassArea = { width - 10 - slotWidth, sourceTop, slotWidth, 124 };
+            const int top = lfoTop + 114;
+            int i = 0;
+            for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
+            {
+                toggles[id]->button.setBounds (14 + (i % 2) * 200, top + (i / 2) * 26, 190, 20);
+                ++i;
+            }
+            panelBottom = top + 54;
         }
         else
         {
-            columnsTop = sourceTop;
-            columnA = 10 + 3 * sourceSlotWidth + 6;
-            columnB = columnA + columnAWidth + 8;
-            columnBWidth = width - 10 - slotWidth - columnB - 2;
-            bypassArea = { width - 10 - slotWidth, sourceTop + 6, slotWidth, 124 };
+            const int columnB = columnA + columnAWidth + 12;
+            int y = lfoTop + 6;
+            for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
+            {
+                toggles[id]->button.setBounds (columnB, y, 140, 20);
+                y += 26;
+            }
+            panelBottom = lfoTop + 116;
         }
-
-        sourceKnob ("position", 0, sourceTop);
-        sourceKnob ("lfoRate", 1, sourceTop);
-        sourceKnob ("synthLfoDepth", 2, sourceTop);
-
-        // The LFO's column: its shape, where it goes and the stereo switch
-        lfoWaveBox.setBounds (columnA, columnsTop + 16, columnAWidth, 22);
-        lfoTargetGroup.caption.setBounds (columnA, columnsTop + 42, columnAWidth, 16);
-        placeGroup (lfoTargetGroup, columnA, columnsTop + 58, columnAWidth, 20);
-        toggles["lfoInverted"]->button.setBounds (columnA, columnsTop + 88, columnAWidth, 20);
-
-        int y = columnsTop + 6;
-        for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
-        {
-            toggles[id]->button.setBounds (columnB, y, columnBWidth, 20);
-            y += 26;
-        }
+        return layoutSource (width, panelBottom);
     }
 
     juce::Rectangle<int> bypassArea;
@@ -538,13 +577,85 @@ private:
         showGroup (sourceGroup, true);
         triggerLed.setVisible (triggerModel || (synth && node.parameter ("synthGate").isOn()));
         triggerLed.colour = colour;
+
+        // The LFO's Rate is the Synth's own; for the others it's Curve's
+        knobs["lfoRate"]->slider.setLookAndFeel (synth ? &studioLook : nullptr);
+
+        layoutContent();   // Position and the LFO's knobs move with the model
+        graph.setColour (colour);
+        requestPicture();
+    }
+
+    /** What shapes the picture, to see when it needs working out again. */
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** The filter over time, worked out on the worker: the whole model playing two picked notes. */
+    void requestPicture()
+    {
+        using Model = EnvelopeFilterNode::Model;
+        shownKey = pictureKey();
+        const auto model = node.getModel();
+        const auto source = node.getSource();
+        juce::String caption;
+        std::vector<double> marks;
+        if (source == Source::pedal)
+            caption = model == Model::wah ? "The wah's peak, set by Position (the treadle)" : "The filter, set by Position";
+        else if (source == Source::lfo)
+            caption = "The filter, moved by the LFO";
+        else if (model == Model::trigger && node.parameter ("triggerMode").getIndex() == 0)
+            caption = "The filter, set by Intensity (the trigger is off)";
+        else
+        {
+            caption = "The filter as two notes are picked, the second 12 dB softer";
+            marks.assign (EnvelopeFilterDsp::previewNoteSeconds.begin(), EnvelopeFilterDsp::previewNoteSeconds.end());
+        }
+        if (model == Model::synth && source != Source::lfo && node.parameter ("synthLfoDepth").get() > 0.0f && node.parameter ("lfoTarget").getIndex() != 0)
+            caption << ", and the LFO";
+
+        worker.request ([this, model, caption, marks]
+        {
+            auto worked = node.previewFilterHz (Curve::Faceplate::GraphPanel::seconds, 400);
+            return std::function<void()> ([this, model, caption, marks, hz = std::move (worked)]
+            {
+                // The range shown: what it covers, at least an octave and a half
+                double low = 1.0e9, high = 0.0;
+                for (auto v : hz)
+                {
+                    low = std::min (low, v);
+                    high = std::max (high, v);
+                }
+                if (hz.empty() || low <= 0.0)
+                    return;
+                const double centre = std::sqrt (low * high), minimum = std::pow (2.0, 1.5);
+                if (high / low < minimum)
+                {
+                    low = centre / std::sqrt (minimum);
+                    high = centre * std::sqrt (minimum);
+                }
+                graph.setTrace (std::move (hz), { low, high }, Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), caption, marks);
+            });
+        });
     }
 
     void timerCallback() override
     {
-        const auto text = "Filter " + hzText (node.getFilterHz());
+        if (pictureKey() != shownKey)
+            requestPicture();
+
+        const double hz = node.getFilterHz();
+        const auto text = hz > 0.0 ? "Now " + hzText (hz) : juce::String();   // nothing to show before it's prepared
         if (readout.getText() != text)
+        {
             readout.setText (text, juce::dontSendNotification);
+            const int textWidth = juce::GlyphArrangement::getStringWidthInt (readout.getFont(), text);
+            triggerLed.setTopLeftPosition (readout.getRight() - textWidth - 14, triggerLed.getY());
+        }
 
         if (triggerLed.lit != node.isTriggered())
         {
@@ -570,6 +681,10 @@ private:
     };
 
     EnvelopeFilterNode& node;
+    // Before the sliders, so they outlive them
+    Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal }, studioLook { Curve::Faceplate::KnobLook::Kind::studio };
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel, readout;
     Led triggerLed;
     std::map<juce::String, std::unique_ptr<Knob>> knobs;
@@ -579,6 +694,9 @@ private:
     juce::ComboBox lfoWaveBox;
     std::unique_ptr<InternalComboBoxBinding> lfoWaveBinding;
     InternalButtonBinding bypassBinding { node.parameter ("bypass"), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================
@@ -682,27 +800,37 @@ InternalParameter& EnvelopeFilterNode::parameter (const juce::String& id) const
     return *parameters.front();
 }
 
-void EnvelopeFilterNode::updateControls()
+namespace
 {
-    // Straight from the parameters held: no lookups by ID, nothing allocated on the audio thread
-    const auto value = [] (const InternalParameter* q) { return (double) q->get(); };
-    const auto index = [] (const InternalParameter* q) { return q->getIndex(); };
-    const auto on = [] (const InternalParameter* q) { return q->isOn(); };
+    double value (const InternalParameter* q) { return (double) q->get(); }
+    int index (const InternalParameter* q)    { return q->getIndex(); }
+    bool on (const InternalParameter* q)      { return q->isOn(); }
+}
 
+// Straight from the parameters held: no lookups by ID, nothing allocated on the audio thread
+EnvelopeFilterDsp::SourceControls EnvelopeFilterNode::sourceControls() const
+{
     EnvelopeFilterDsp::SourceControls source;
     source.source = getSource();
     source.position = value (params.position) / 100.0;
     source.lfo.hz = value (params.lfoRate);
     source.lfo.wave = index (params.lfoWave);
     source.lfo.depth = value (params.lfoDepth) / 100.0;
+    return source;
+}
 
+EnvelopeFilterDsp::OpticalControls EnvelopeFilterNode::opticalControls() const
+{
     EnvelopeFilterDsp::OpticalControls o;
     o.inputDb = value (params.opticalInput);
     o.level = value (params.opticalLevel) / 100.0;
     o.range = value (params.opticalRange) / 100.0;
-    o.source = source;
-    optical.setControls (o);
+    o.source = sourceControls();
+    return o;
+}
 
+EnvelopeFilterDsp::SynthControls EnvelopeFilterNode::synthControls() const
+{
     EnvelopeFilterDsp::SynthControls s;
     s.follower.sensitivityDb = value (params.synthSensitivity);
     s.follower.attack = value (params.synthAttack);
@@ -716,10 +844,13 @@ void EnvelopeFilterNode::updateControls()
     s.keyInput = on (params.synthKey);
     s.linked = on (params.synthLinked);
     s.invertedStereo = on (params.lfoInverted);
-    s.source = source;
+    s.source = sourceControls();
     s.source.lfo.depth = value (params.synthLfoDepth) / 100.0;   // the Synth's LFO has a Depth of its own, off at first
-    synth.setControls (s);
+    return s;
+}
 
+EnvelopeFilterDsp::TriggerControls EnvelopeFilterNode::triggerControls() const
+{
     EnvelopeFilterDsp::TriggerControls t;
     t.sensitivity = value (params.triggerSensitivity) / 100.0;
     t.attack = value (params.triggerAttack) / 100.0;
@@ -732,15 +863,39 @@ void EnvelopeFilterNode::updateControls()
     t.trigger = index (params.triggerMode);
     t.down = index (params.triggerDirection) == 1;
     t.twelveVolts = index (params.triggerSupply) == 1;
-    t.source = source;
-    trigger.setControls (t);
+    t.source = sourceControls();
+    return t;
+}
 
+EnvelopeFilterDsp::WahControls EnvelopeFilterNode::wahControls() const
+{
     EnvelopeFilterDsp::WahControls w;
     w.follower.sensitivityDb = value (params.wahSensitivity);
     w.follower.attack = value (params.wahAttack);
     w.follower.release = value (params.wahRelease);
-    w.source = source;
-    wah.setControls (w);
+    w.source = sourceControls();
+    return w;
+}
+
+void EnvelopeFilterNode::updateControls()
+{
+    optical.setControls (opticalControls());
+    synth.setControls (synthControls());
+    trigger.setControls (triggerControls());
+    wah.setControls (wahControls());
+}
+
+std::vector<double> EnvelopeFilterNode::previewFilterHz (double seconds, int points) const
+{
+    using namespace EnvelopeFilterDsp;
+    switch (getModel())
+    {
+        case Model::synth:   return EnvelopeFilterDsp::previewFilterHz<Synth> (synthControls(), seconds, points);
+        case Model::trigger: return EnvelopeFilterDsp::previewFilterHz<Trigger> (triggerControls(), seconds, points);
+        case Model::wah:     return EnvelopeFilterDsp::previewFilterHz<Wah> (wahControls(), seconds, points);
+        case Model::optical: break;
+    }
+    return EnvelopeFilterDsp::previewFilterHz<Optical> (opticalControls(), seconds, points);
 }
 
 void EnvelopeFilterNode::prepareToPlay (double sampleRate, int samplesPerBlock)
