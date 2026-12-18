@@ -8,6 +8,11 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 
 
 Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 以及效果器（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+
+这些窗口大多在顶部有一个栏。点按其右端的 ? 即可打开本指南中介绍该插件的部分。带有预设的效果器（BBD Modulation、Compressor、Digital Delay、Envelope Filter、Exciter、Graphic EQ、Noise Gate、Phaser、Pitch、Resonator、Reverb、Saturation、Tape Echo、Tremolo、Volume 和 Widener）还会在那里显示当前预设的名称。点按名称可载入 Factory Presets 中的某个预设或你的 User Presets 中的某个预设，点按 ‹ 或 › 可逐个切换。名称后面的 * 表示载入预设后有设置被更改过。
+
+在同一菜单中，Save As... 会把当前设置存储为你自己的预设，Save、Rename... 和 Delete 则用于更改当前载入的预设。你的预设保存在 ~/Library/Audio/Presets/Curve 中，每个效果器一个文件夹；Show User Presets in Finder 会打开它。载入预设不会改变 Bypass，也不会改变那些用来演奏而非设置的控件，例如 Reverb 中的 Freeze。Curve 预设会保存每个插件的设置，以及这些设置所来自的预设名称。把窗口缩得足够小时，这个栏会消失。
+
 ## 工具 (Tools)
 
 工具没有音频，只有一个窗口：Transport、Score Viewer 和 Music Remote。它们列在 Curve Plugins 的最前面，在编辑器中以标签的形式显示在顶部的一条区域中，位于信号流之外，而不是作为需要连接的节点。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可获得与节点相同的选项。每个预设中每种工具最多只有一个：选择预设中已有的工具（它在菜单中带有勾号）会将其窗口移到最前面。[菜单栏面板](menu-bar-panel.md)的 Tools 部分可以为每个工具显示一个按钮，此部分默认关闭，需在 Preferences > Menu Bar 中打开。

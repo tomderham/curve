@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "TapeEchoDsp.h"
 
 //==============================================================================
@@ -33,7 +34,8 @@
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms; switching back on starts with blank tape.
 */
-class TapeEchoNode : public juce::AudioPluginInstance
+class TapeEchoNode : public juce::AudioPluginInstance,
+                     public Curve::HasEffectPresets
 {
 public:
     /** Sync's note value to begin with: a quarter (head 1 on the eighth). */
@@ -55,10 +57,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 5.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -118,6 +122,10 @@ private:
     juce::AudioBuffer<float> dryBuffer;
     std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
     std::atomic<bool> syncHeld { false };
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Tape Echo", makeFactoryPresets(), { "bypass" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TapeEchoNode)
 };

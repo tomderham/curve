@@ -25,6 +25,8 @@ struct InternalParameterOptions
     bool isBoolean = false;
     bool isDiscrete = false;    // a choice between steps, e.g. modes
     bool isAutomatable = true;
+    int versionHint = 1;        // for the Curve FX plug-ins: an Audio Unit host orders parameters by
+                                // this, so raise it for a parameter added after they've shipped
 };
 
 //==============================================================================
@@ -43,7 +45,8 @@ public:
 
     InternalParameter (const juce::String& parameterID, const juce::String& parameterName,
                        juce::NormalisableRange<float> valueRange, float defaultValueToUse, Options optionsToUse = {})
-        : paramID (parameterID), name (parameterName), range (valueRange),
+        : HostedAudioProcessorParameter (optionsToUse.versionHint),
+          paramID (parameterID), name (parameterName), range (valueRange),
           defaultValue (range.convertTo0to1 (defaultValueToUse)), options (std::move (optionsToUse)),
           value (defaultValue)
     {

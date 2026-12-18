@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "ReverbDsp.h"
+#include "EffectPresets.h"
 
 //==============================================================================
 /**
@@ -32,7 +33,8 @@
     Switching it fades over 15 ms, and switching back on starts with an empty tail, the
     input fading into it (see ReverbDsp).
 */
-class ReverbNode : public juce::AudioPluginInstance
+class ReverbNode : public juce::AudioPluginInstance,
+                   public Curve::HasEffectPresets
 {
 public:
     ReverbNode();
@@ -51,10 +53,11 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -97,6 +100,8 @@ public:
     static constexpr float bloomOff = 0.15f;
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
 
+    Curve::EffectPresets& getEffectPresets() override     { return presets; }
+
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float low, float high, float defaultPercent);
@@ -126,6 +131,9 @@ private:
     InternalParameter* bloomParam = nullptr;
     InternalParameter* bloomFeedbackParam = nullptr;
     InternalParameter* bypassParam = nullptr;
+
+    // Loading one leaves Bypass and Freeze as they are
+    Curve::EffectPresets presets;
 
     ReverbDsp::Reverb reverb;
     double currentSampleRate = 48000.0;

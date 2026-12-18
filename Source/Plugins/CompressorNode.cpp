@@ -423,6 +423,23 @@ private:
 };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> CompressorNode::makeFactoryPresets()
+{
+    return {
+        { "Gentle Leveling", { { "model", "Optical" }, { "peakReduction", 40.0 }, { "gain", 55.0 } } },
+        { "Vocal Leveler",   { { "model", "Optical" }, { "peakReduction", 60.0 }, { "gain", 60.0 } } },
+        { "Bass Leveler",    { { "model", "Optical" }, { "peakReduction", 55.0 }, { "gain", 58.0 }, { "limit", true } } },
+        { "Country Squash",  { { "model", "OTA" }, { "sensitivity", 75.0 }, { "output", 50.0 } } },
+        { "Funk Clean",      { { "model", "OTA" }, { "sensitivity", 55.0 }, { "output", 50.0 }, { "drive", -6.0 } } },
+        { "Smooth Sustain",  { { "model", "VCA" }, { "sustain", 70.0 }, { "attack", 40.0 }, { "tone", 55.0 } } },
+        { "Lead Sustain",    { { "model", "VCA" }, { "sustain", 85.0 }, { "attack", 60.0 }, { "tone", 60.0 }, { "drive", 3.0 } } },
+        { "Safety Limiter",  { { "model", "Limiter" }, { "input", 0.0 }, { "ceiling", -1.0 }, { "release", 100.0 } } },
+        { "Loud Limiter",    { { "model", "Limiter" }, { "input", 8.0 }, { "ceiling", -1.0 }, { "release", 60.0 } } },
+    };
+}
+
 CompressorNode::CompressorNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -472,6 +489,8 @@ CompressorNode::CompressorNode()
     addHostedParameter (std::move (bypass));
 
     setLatencySamples (CompressorDsp::latencySamples (currentSampleRate));
+
+    presets.attach (*this);
 }
 
 CompressorNode::~CompressorNode() = default;
@@ -881,6 +900,11 @@ void CompressorNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("link", linkParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     xml.setAttribute ("meterView", getMeterShowsOutput() ? "output" : "reduction");
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
@@ -892,6 +916,14 @@ static float defaultOf (const InternalParameter& parameter)
 
 void CompressorNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("COMPRESSOR_SETTINGS"))

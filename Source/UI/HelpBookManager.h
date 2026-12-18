@@ -13,10 +13,16 @@
 
 #pragma once
 
+#include <JuceHeader.h>
+
 namespace HelpBookManager
 {
     /** Opens Curve Help in macOS's help viewer. Curve needs to be in /Applications,
         as the viewer can't read a book from elsewhere.
     */
     void showHelp();
+
+    /** Opens Curve Help at an anchor, e.g. an effect's entry (see Curve::EffectHelp), or at
+        its first page if there's no such anchor. */
+    void showHelp (const juce::String& anchor);
 }

@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "VolumeDsp.h"
 
 //==============================================================================
@@ -29,7 +30,8 @@
     its window can have a footswitch; Curve's bypass drives the same parameter. Switching it glides
     the gain to unity over 15 ms.
 */
-class VolumeNode : public juce::AudioPluginInstance
+class VolumeNode : public juce::AudioPluginInstance,
+                   public Curve::HasEffectPresets
 {
 public:
     VolumeNode();
@@ -50,10 +52,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -88,6 +92,10 @@ private:
     VolumeDsp::Volume volume;
     std::atomic<float> currentGain { 1.0f };
     bool prepared = false;
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, position as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Volume", makeFactoryPresets(), { "bypass", "position" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VolumeNode)
 };

@@ -1,0 +1,167 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+// Draws the window of each of Curve's effects to a PNG, in Curve's look, at its usual size and
+// narrower, to check their layouts without opening each one.
+//
+//   build-fx/CurveFX_Snapshots_artefacts/Release/CurveFX_Snapshots <output folder>
+
+#include <JuceHeader.h>
+#include "UI/CurveLookAndFeel.h"
+#include "EffectPresetBar.h"
+
+#define CURVE_SNAPSHOT_EFFECTS(X) \
+    X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
+    X (Exciter) X (Gain) X (GraphicEq) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
+    X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
+    X (Tremolo) X (Volume) X (Widener)
+
+#include "ABSwitchNode.h"
+#include "ClipperNode.h"
+#include "CompressorNode.h"
+#include "CrossfeedNode.h"
+#include "DelayNode.h"
+#include "DigitalDelayNode.h"
+#include "EnvelopeFilterNode.h"
+#include "ExciterNode.h"
+#include "GainNode.h"
+#include "GraphicEqNode.h"
+#include "IRLoaderNode.h"
+#include "ModulationNode.h"
+#include "NoiseGateNode.h"
+#include "PanNode.h"
+#include "PhaserNode.h"
+#include "PitchNode.h"
+#include "ResonatorNode.h"
+#include "ReverbNode.h"
+#include "SaturationNode.h"
+#include "SpeakerEmulationNode.h"
+#include "StereoUtilityNode.h"
+#include "TapeEchoNode.h"
+#include "TremoloNode.h"
+#include "VolumeNode.h"
+#include "WidenerNode.h"
+
+juce::PropertiesFile* getUserSettings();
+juce::PropertiesFile* getUserSettings() { return nullptr; }
+
+// The top of every window, stacked, to compare their title rows at a glance
+static juce::Array<juce::Image> strips;
+
+static int presetProblems = 0;
+
+/** Checks the effect's factory presets, and that each loads and is reported back as loaded. */
+static void checkPresets (juce::AudioProcessor& processor, const juce::String& name)
+{
+    auto* withPresets = dynamic_cast<Curve::HasEffectPresets*> (&processor);
+    if (withPresets == nullptr)
+        return;
+
+    auto& presets = withPresets->getEffectPresets();
+    auto problems = presets.findProblems();
+    for (int i = 0; i < processor.getNumPrograms(); ++i)
+    {
+        processor.setCurrentProgram (i);
+        if (processor.getCurrentProgram() != i || presets.getCurrentName() != processor.getProgramName (i) || presets.isModified())
+            problems.add (processor.getProgramName (i) + " doesn't load cleanly");
+    }
+    processor.setCurrentProgram (0);
+
+    std::printf ("%s: %d presets, %s\n", name.toRawUTF8(), processor.getNumPrograms() - 1,
+                 problems.isEmpty() ? "ok" : "PROBLEMS");
+    for (const auto& p : problems)
+        std::printf ("    %s\n", p.toRawUTF8());
+    presetProblems += problems.size();
+}
+
+static void snapshot (juce::AudioProcessor& processor, const juce::String& name, const juce::File& folder)
+{
+    checkPresets (processor, name);
+
+    // With a preset loaded and a control changed since, to show both in the title row
+    if (auto* withPresets = dynamic_cast<Curve::HasEffectPresets*> (&processor))
+    {
+        withPresets->getEffectPresets().loadFactory (juce::jmin (2, withPresets->getEffectPresets().getNumFactory() - 1));
+        if (auto* first = processor.getParameters()[0])
+            first->setValueNotifyingHost (first->getValue() * 0.9f);
+    }
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditorAndMakeActive());
+
+    // The change messages the bar waits for
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    if (editor == nullptr)
+        return;
+
+    const auto save = [&] (const juce::String& suffix)
+    {
+        const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
+        const auto file = folder.getChildFile (name + suffix + ".png");
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        juce::PNGImageFormat().writeImageToStream (image, out);
+        std::printf ("%s  %d x %d\n", file.getFileName().toRawUTF8(), editor->getWidth(), editor->getHeight());
+
+        juce::Image strip (juce::Image::ARGB, 1400, 96, true);
+        juce::Graphics g (strip);
+        g.fillAll (juce::Colours::black);
+        g.drawImageAt (image.getClippedImage ({ 0, 0, juce::jmin (image.getWidth(), 1150), juce::jmin (image.getHeight(), 96) }), 240, 0);
+        g.setColour (juce::Colours::white);
+        g.setFont (22.0f);
+        g.drawText (name + suffix, 8, 0, 228, 96, juce::Justification::centredLeft);
+        strips.add (strip);
+    };
+
+    save ({});
+
+    // Narrower, as a window dragged tall and thin, for an effect's narrow layout
+    const auto size = editor->getBounds();
+    editor->setSize (juce::jmax (180, size.getWidth() * 6 / 10), size.getHeight() * 14 / 10);
+    save ("-narrow");
+
+    processor.editorBeingDeleted (editor.get());
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    juce::Font::setDefaultMinimumHorizontalScaleFactor (1.0f);
+    CurveLookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    Curve::EffectHelp::handler() = [] (const juce::String&) {};
+
+    const juce::File folder (argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File::getCurrentWorkingDirectory());
+    folder.createDirectory();
+
+   #define CURVE_SNAPSHOT(name) { name##Node node; snapshot (node, #name, folder); }
+    CURVE_SNAPSHOT_EFFECTS (CURVE_SNAPSHOT)
+
+    // In sheets of a dozen
+    for (int sheet = 0; sheet * 12 < strips.size(); ++sheet)
+    {
+        const int count = juce::jmin (12, strips.size() - sheet * 12);
+        juce::Image all (juce::Image::ARGB, 1400, count * 100, true);
+        juce::Graphics g (all);
+        for (int i = 0; i < count; ++i)
+            g.drawImageAt (strips[sheet * 12 + i], 0, i * 100);
+        const auto file = folder.getChildFile ("strips-" + juce::String (sheet + 1) + ".png");
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        juce::PNGImageFormat().writeImageToStream (all, out);
+    }
+
+    strips.clear();
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    return presetProblems == 0 ? 0 : 1;
+}

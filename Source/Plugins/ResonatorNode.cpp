@@ -44,6 +44,26 @@ int ResonatorNode::noteFromText (const juce::String& text, int fallback)
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> ResonatorNode::makeFactoryPresets()
+{
+    return {
+        { "Minor Pad",        { { "note1", "A2" }, { "note2", "E3" }, { "note3", "A3" }, { "note4", "C4" }, { "note5", "E4" },
+                                { "decay", 5.0 }, { "tone", 40.0 }, { "spread", 70.0 } } },
+        { "Fifths Drone",     { { "note1", "D2" }, { "note2", "A2" }, { "note3", "D3" }, { "note4", "A3" }, { "note5", "D4" },
+                                { "decay", 10.0 }, { "tone", 30.0 }, { "mix", 40.0 } } },
+        { "Octaves",          { { "note1", "C2" }, { "note2", "C3" }, { "note3", "C4" }, { "note4", "C5" }, { "note5", "C6" },
+                                { "decay", 6.0 }, { "tone", 70.0 } } },
+        { "Major 7th",        { { "note1", "F2" }, { "note2", "C3" }, { "note3", "E3" }, { "note4", "A3" }, { "note5", "E4" },
+                                { "decay", 4.0 } } },
+        { "Percussive Chord", { { "note1", "G2" }, { "note2", "D3" }, { "note3", "G3" }, { "note4", "B3" }, { "note5", "D4" },
+                                { "decay", 0.8 }, { "tone", 65.0 }, { "mix", 45.0 } } },
+        { "Sus4 Wash",        { { "note1", "E2" }, { "note2", "B2" }, { "note3", "E3" }, { "note4", "A3" }, { "note5", "B3" },
+                                { "decay", 12.0 }, { "tone", 35.0 }, { "spread", 90.0 } } },
+    };
+}
+
 ResonatorNode::ResonatorNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -87,6 +107,8 @@ ResonatorNode::ResonatorNode()
     spreadParam = addPercent ("spread", "Spread", 60.0f);
     mixParam = addPercent ("mix", "Mix", 50.0f);
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    presets.attach (*this);
 }
 
 ResonatorNode::~ResonatorNode() = default;
@@ -259,11 +281,24 @@ void ResonatorNode::getStateInformation (juce::MemoryBlock& destData)
     for (auto* p : { transposeParam, decayParam, toneParam, spreadParam, mixParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void ResonatorNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("RESONATOR_SETTINGS"))

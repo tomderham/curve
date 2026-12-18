@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "ModulationDsp.h"
 
 //==============================================================================
@@ -40,7 +41,8 @@
     parameter. Switching it fades over 15 ms, and switching back on starts the model afresh, so the
     vibrato's Rise Time runs again.
 */
-class ModulationNode : public juce::AudioPluginInstance
+class ModulationNode : public juce::AudioPluginInstance,
+                       public Curve::HasEffectPresets
 {
 public:
     enum class Model { flanger = 0, chorus = 1, delay = 2, vibrato = 3, bassChorus = 4 };
@@ -61,10 +63,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return getModel() == Model::delay ? 30.0 : 2.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -146,6 +150,10 @@ private:
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
     std::atomic<float> delayMs { 0.0f };
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "BBD Modulation", makeFactoryPresets(), { "bypass" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModulationNode)
 };

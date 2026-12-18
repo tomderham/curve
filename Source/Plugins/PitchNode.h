@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "PitchHighEngine.h"
 #include "PitchOctave.h"
 
@@ -41,6 +42,7 @@
     parallel paths stay lined up.
 */
 class PitchNode : public juce::AudioPluginInstance,
+                  public Curve::HasEffectPresets,
                   private juce::AsyncUpdater
 {
 public:
@@ -62,10 +64,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -169,6 +173,10 @@ private:
     PitchDsp::TuningEstimator::Result mainResult, keyResult;   // written before matchFinished is set
     bool resultFromKey = false;
     MatchStatus lastMatch;                         // message thread
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, engage, treadle, quality, delay as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Pitch", makeFactoryPresets(), { "bypass", "engage", "treadle", "quality", "delay" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PitchNode)
 };

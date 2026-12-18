@@ -20,6 +20,23 @@ const juce::StringArray WidenerNode::layoutNames { "Side", "Center" };
 const juce::StringArray WidenerNode::qualityNames { "Live", "Studio" };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> WidenerNode::makeFactoryPresets()
+{
+    return {
+        { "Guitar Double",    { { "model", "Double" }, { "source", "Guitar" }, { "layout", "Side" } } },
+        { "Vocal Double",     { { "model", "Double" }, { "source", "Vocal" }, { "layout", "Center" }, { "level", -8.0 } } },
+        { "Tight Double",     { { "model", "Double" }, { "tightness", 85.0 }, { "level", -4.0 } } },
+        { "Classic Doubler",  { { "model", "Micro-Pitch" }, { "detune", 9.0 }, { "delayLeft", 12.0 }, { "delayRight", 18.0 } } },
+        { "Wide Micro-Pitch", { { "model", "Micro-Pitch" }, { "detune", 15.0 }, { "delayLeft", 18.0 }, { "delayRight", 28.0 } } },
+        { "Synth Spread",     { { "model", "Spread" }, { "amount", 70.0 }, { "spreadBassMono", 150.0 } } },
+        { "Extra Wide",       { { "model", "Width" }, { "width", 160.0 }, { "guard", true }, { "widthBassMono", 120.0 } } },
+        { "Narrow",           { { "model", "Width" }, { "width", 60.0 } } },
+        { "Mono",             { { "model", "Width" }, { "width", 0.0 } } },
+    };
+}
+
 WidenerNode::WidenerNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -66,6 +83,8 @@ WidenerNode::WidenerNode()
     // Each instance strays its own way, so two Wideners (on two guitars) don't move together
     static std::atomic<uint32_t> instances { 0 };
     doubler.setSeed (1 + instances.fetch_add (1));
+
+    presets.attach (*this);
 }
 
 WidenerNode::~WidenerNode() = default;
@@ -414,11 +433,24 @@ void WidenerNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { guardParam, bypassParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void WidenerNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("WIDENER_SETTINGS"))
         return;

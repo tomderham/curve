@@ -281,6 +281,22 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> TremoloNode::makeFactoryPresets()
+{
+    return {
+        { "Smooth Throb",     { { "model", "VCA" }, { "vcaRate", 35.0 }, { "vcaWave", 0.0 }, { "vcaDepth", 50.0 } } },
+        { "Hard Chop",        { { "model", "VCA" }, { "vcaRate", 55.0 }, { "vcaWave", 100.0 }, { "vcaDepth", 90.0 } } },
+        { "Helicopter",       { { "model", "VCA" }, { "vcaRate", 85.0 }, { "vcaWave", 80.0 }, { "vcaDepth", 100.0 } } },
+        { "Amp Tremolo",      { { "model", "Optical" }, { "opticalSpeed", 40.0 }, { "opticalIntensity", 60.0 } } },
+        { "Deep Pulse",       { { "model", "Optical" }, { "opticalSpeed", 25.0 }, { "opticalIntensity", 90.0 } } },
+        { "Harmonic Swirl",   { { "model", "Harmonic" }, { "harmonicSpeed", 40.0 }, { "harmonicIntensity", 75.0 } } },
+        { "Warm Harmonic",    { { "model", "Harmonic" }, { "harmonicSpeed", 30.0 }, { "harmonicIntensity", 85.0 }, { "harmonicDrive", 3.0 } } },
+        { "Eighth Note Sync", { { "model", "VCA" }, { "sync", true }, { "division", "1/8" }, { "vcaWave", 60.0 }, { "vcaDepth", 70.0 } } },
+    };
+}
+
 TremoloNode::TremoloNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -341,6 +357,8 @@ TremoloNode::TremoloNode()
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
+
+    presets.attach (*this);
 }
 
 TremoloNode::~TremoloNode() = default;
@@ -600,11 +618,24 @@ void TremoloNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("sync", syncParam->isOn());
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void TremoloNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("TREMOLO_SETTINGS"))

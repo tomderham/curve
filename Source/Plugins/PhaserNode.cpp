@@ -260,6 +260,20 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> PhaserNode::makeFactoryPresets()
+{
+    return {
+        { "Classic Swirl",  { { "model", "JFET" }, { "jfetSpeed", 35.0 } } },
+        { "Vocal Phase",    { { "model", "JFET" }, { "jfetSpeed", 25.0 }, { "feedback", true } } },
+        { "Slow Optical",   { { "model", "Optical" }, { "opticalSpeed", 20.0 }, { "intensity", "2" } } },
+        { "Liquid Optical", { { "model", "Optical" }, { "opticalSpeed", 40.0 }, { "intensity", "4" } } },
+        { "Deep OTA",       { { "model", "OTA" }, { "otaRate", 30.0 }, { "color", true } } },
+        { "Fast Warble",    { { "model", "OTA" }, { "otaRate", 75.0 } } },
+    };
+}
+
 PhaserNode::PhaserNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -302,6 +316,8 @@ PhaserNode::PhaserNode()
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
+
+    presets.attach (*this);
 }
 
 PhaserNode::~PhaserNode() = default;
@@ -517,11 +533,24 @@ void PhaserNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("color", colorParam->isOn());
     xml.setAttribute ("drive", (double) driveParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void PhaserNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("PHASER_SETTINGS"))

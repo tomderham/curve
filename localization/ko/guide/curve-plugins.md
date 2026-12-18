@@ -8,6 +8,11 @@ Meter, Tuner, Audio Recorder, Looper, Player, Metronome, Music Remote의 창을 
 
 
 Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader와 이펙트(BBD Modulation, Envelope Filter, Phaser, Pitch, Reverb, Saturation, Tape Echo, Tremolo)의 창은 원하는 크기로 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다.
+
+이 창들 대부분은 위쪽에 막대가 있습니다. 오른쪽 끝의 ? 를 클릭하면 이 가이드에서 해당 플러그인을 다루는 부분이 열립니다. 프리셋이 있는 이펙트(BBD Modulation, Compressor, Digital Delay, Envelope Filter, Exciter, Graphic EQ, Noise Gate, Phaser, Pitch, Resonator, Reverb, Saturation, Tape Echo, Tremolo, Volume, Widener)는 그곳에 현재 프리셋 이름도 표시합니다. 이름을 클릭해 Factory Presets 중 하나나 User Presets 중 하나를 불러오거나, ‹ 또는 › 를 클릭해 차례로 넘길 수 있습니다. 이름 뒤의 * 는 프리셋을 불러온 뒤 설정이 바뀌었다는 뜻입니다.
+
+같은 메뉴에서 Save As... 는 현재 설정을 나만의 프리셋으로 저장하고, Save, Rename..., Delete 는 불러온 프리셋을 바꿉니다. 내 프리셋은 ~/Library/Audio/Presets/Curve 안의 이펙트별 폴더에 보관되며, Show User Presets in Finder 로 그 폴더를 열 수 있습니다. 프리셋을 불러와도 Bypass 는 그대로이고, 설정하기보다 연주 중에 조작하는 컨트롤(예: Reverb 의 Freeze)도 그대로입니다. Curve 프리셋은 각 플러그인의 설정을, 그 설정을 가져온 프리셋의 이름과 함께 저장합니다. 창을 충분히 작게 줄이면 막대가 사라집니다.
+
 ## 도구 (Tools)
 
 도구는 오디오 없이 창만 있는 플러그인으로, Transport, Score Viewer, Music Remote가 있습니다. Curve Plugins 메뉴의 맨 앞에 있으며, 편집기에서는 연결할 노드가 아니라 신호 흐름 밖, 맨 위 띠에 칩으로 표시됩니다. 칩을 더블 클릭하거나 창 버튼을 클릭하면 창이 열리고, 버튼을 다시 클릭하면 닫힙니다. 칩을 오른쪽 클릭하면 노드와 같은 옵션이 나타납니다. 프리셋에는 각 도구가 하나씩만 들어갈 수 있으며, 이미 있는 도구(메뉴에 체크 표시됨)를 선택하면 그 창이 앞으로 옵니다. [메뉴 막대 패널](menu-bar-panel.md)의 Tools 섹션에 도구마다 버튼을 둘 수 있으며, Preferences > Menu Bar에서 켜기 전까지는 꺼져 있습니다.

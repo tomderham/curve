@@ -309,9 +309,41 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+static std::vector<Curve::EffectPresets::Preset> makeReverbPresets()
+{
+    return {
+        { "Small Room",    { { "mix", 20.0 }, { "preDelay", 4.0 }, { "size", 20.0 }, { "decay", 0.6 }, { "modulation", 15.0 },
+                             { "lowCut", 150.0 }, { "highCut", 9000.0 }, { "lowDecay", 70.0 }, { "highDecay", 45.0 }, { "width", 80.0 } } },
+        { "Large Hall",    { { "mix", 28.0 }, { "preDelay", 30.0 }, { "size", 85.0 }, { "decay", 3.5 }, { "modulation", 30.0 },
+                             { "lowCut", 100.0 }, { "highCut", 8000.0 }, { "lowDecay", 90.0 }, { "highDecay", 45.0 } } },
+        { "Cathedral",     { { "mix", 35.0 }, { "preDelay", 45.0 }, { "size", 100.0 }, { "decay", 7.0 }, { "modulation", 35.0 },
+                             { "lowCut", 80.0 }, { "highCut", 6500.0 }, { "lowDecay", 110.0 }, { "highDecay", 35.0 } } },
+        { "Vocal Plate",   { { "character", "Plate" }, { "mix", 22.0 }, { "preDelay", 25.0 }, { "size", 45.0 }, { "decay", 1.8 },
+                             { "modulation", 20.0 }, { "lowCut", 200.0 }, { "highCut", 10000.0 }, { "lowDecay", 60.0 }, { "highDecay", 70.0 } } },
+        { "Drum Plate",    { { "character", "Plate" }, { "mix", 18.0 }, { "preDelay", 8.0 }, { "size", 35.0 }, { "decay", 1.2 },
+                             { "modulation", 10.0 }, { "lowCut", 250.0 }, { "highCut", 12000.0 }, { "lowDecay", 50.0 }, { "highDecay", 80.0 } } },
+        { "80s Digital",   { { "character", "Vintage" }, { "mix", 30.0 }, { "preDelay", 20.0 }, { "size", 70.0 }, { "decay", 2.8 },
+                             { "modulation", 40.0 }, { "lowCut", 120.0 }, { "highCut", 9000.0 }, { "lowDecay", 80.0 }, { "highDecay", 60.0 } } },
+        { "Lo-Fi Room",    { { "character", "Lo-Fi" }, { "mix", 30.0 }, { "preDelay", 10.0 }, { "size", 40.0 }, { "decay", 1.5 },
+                             { "modulation", 25.0 }, { "lowCut", 200.0 }, { "highCut", 5000.0 }, { "highDecay", 40.0 } } },
+        { "Ambient Cloud", { { "character", "Cloud" }, { "mix", 45.0 }, { "preDelay", 40.0 }, { "size", 90.0 }, { "decay", 8.0 },
+                             { "modulation", 60.0 }, { "lowCut", 150.0 }, { "highCut", 7000.0 }, { "lowDecay", 80.0 } } },
+        { "Shimmer Pad",   { { "mix", 40.0 }, { "preDelay", 30.0 }, { "size", 85.0 }, { "decay", 6.0 }, { "modulation", 40.0 },
+                             { "lowCut", 250.0 }, { "highCut", 10000.0 }, { "lowDecay", 70.0 },
+                             { "shimmer", "Regen" }, { "shimmerAmount", 40.0 }, { "shimmerInterval", "Octave Up" } } },
+        { "Bloom Swell",   { { "mix", 40.0 }, { "preDelay", 15.0 }, { "size", 75.0 }, { "decay", 4.0 }, { "modulation", 35.0 },
+                             { "lowCut", 150.0 }, { "highCut", 9000.0 }, { "bloom", 0.6 }, { "bloomFeedback", 30.0 } } },
+        { "Dark Ambience", { { "mix", 40.0 }, { "preDelay", 20.0 }, { "size", 95.0 }, { "decay", 12.0 }, { "modulation", 50.0 },
+                             { "lowCut", 60.0 }, { "highCut", 3000.0 }, { "lowDecay", 120.0 }, { "highDecay", 20.0 } } },
+    };
+}
+
 ReverbNode::ReverbNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      presets ("Reverb", makeReverbPresets(), { "bypass", "freeze" })
 {
     mixParam = addPercent ("mix", "Mix", 0.0f, 100.0f, 30.0f);
 
@@ -367,6 +399,8 @@ ReverbNode::ReverbNode()
         bloomParam = add (std::make_unique<InternalParameter> ("bloom", "Bloom", juce::NormalisableRange<float> (bloomOff, (float) ReverbDsp::maxBloomSeconds, 0.01f), bloomOff, options));
     }
     bloomFeedbackParam = addPercent ("bloomFeedback", "Bloom Feedback", 0.0f, 100.0f, 0.0f);
+
+    presets.attach (*this);
 }
 
 int ReverbNode::intervalIndex (int semitones, int fallback)
@@ -591,6 +625,11 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("bloom", bloomSeconds());
     xml.setAttribute ("bloomFeedback", (double) bloomFeedbackParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
@@ -629,6 +668,7 @@ void ReverbNode::setStateInformation (const void* data, int sizeInBytes)
             bloomParam->set (bloom <= 0.0 ? bloomOff : (float) juce::jlimit (ReverbDsp::minBloomSeconds, ReverbDsp::maxBloomSeconds, bloom));
             bloomFeedbackParam->set ((float) xml->getDoubleAttribute ("bloomFeedback", 0.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+            presets.restoreFromState (xml->getStringAttribute ("preset"), xml->getBoolAttribute ("presetModified", false));
         }
     }
 }

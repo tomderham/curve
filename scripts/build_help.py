@@ -226,12 +226,51 @@ def page_title(markdown, fallback):
     return match.group(1) if match else fallback
 
 
-def build_book_pages(guide_dir, book, language):
+# The page whose entries each get an anchor, for an effect window's help button to open
+PLUGIN_PAGE = "curve-plugins.md"
+PLUGIN_ENTRY = re.compile(r"^- \*\*([^*]+?)[:\uff1a]\*\*", re.MULTILINE)
+
+
+def plugin_anchors(english_markdown):
+    """The anchor for each top-level entry of the English plug-ins page, in order, as
+    Curve::EffectHelp::anchorFor() makes it from a plug-in's name: "plugin-" and its slug, e.g.
+    plugin-bbd-modulation. None for a name already used higher up, e.g. the Metronome's Volume."""
+    anchors, seen = [], set()
+    for match in PLUGIN_ENTRY.finditer(english_markdown):
+        anchor = "plugin-" + re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
+        anchors.append(None if anchor in seen else anchor)
+        seen.add(anchor)
+    return anchors
+
+
+def add_plugin_anchors(markdown, anchors):
+    """Marks each entry with its anchor, by position, so a translated page, whose names may be
+    translated, has the same anchors as the English one. convert_page() turns the marks into
+    <a name> tags, which hiutil indexes for Help Viewer to open."""
+    entries = iter(anchors)
+
+    def mark(match):
+        anchor = next(entries, None)
+        return match.group(0) if anchor is None else f"- \x01{anchor}\x01" + match.group(0)[2:]
+
+    return PLUGIN_ENTRY.sub(mark, markdown)
+
+
+def convert_page(markdown, anchors=None):
+    if anchors is None:
+        return convert(markdown)
+    body = convert(add_plugin_anchors(markdown, anchors))
+    return re.sub("\x01([a-z0-9-]+)\x01", r'<a name="\1" id="\1"></a>', body)
+
+
+def build_book_pages(guide_dir, book, language, english_guide_dir):
     pages_dir = book / "Contents" / "Resources" / f"{language}.lproj"
     pages_dir.mkdir(parents=True)
 
     (pages_dir / "style.css").write_text(STYLESHEET, encoding="utf-8")
     (pages_dir / "toc.js").write_text(TOC_SCRIPT.format(toc=json.dumps(toc_html(guide_dir, language))), encoding="utf-8")
+
+    anchors = plugin_anchors((english_guide_dir / PLUGIN_PAGE).read_text(encoding="utf-8"))
 
     for source in sorted(guide_dir.glob("*.md")):
         markdown = source.read_text(encoding="utf-8")
@@ -244,7 +283,7 @@ def build_book_pages(guide_dir, book, language):
             # Help Viewer uses this tag to find the book's title page
             apple_title=f'<meta name="AppleTitle" content="{BOOK_TITLE}">\n' if is_index else "",
             title=html.escape(title),
-            body=convert(markdown)), encoding="utf-8")
+            body=convert_page(markdown, anchors if source.name == PLUGIN_PAGE else None)), encoding="utf-8")
 
     images = guide_dir / "images"
 
@@ -279,10 +318,10 @@ def build_book(guide_dir, translations, resources_dir, version):
             "HPDBookType": "3",
         }, info)
 
-    build_book_pages(guide_dir, book, "en")
+    build_book_pages(guide_dir, book, "en", guide_dir)
 
     for language, folder in translations.items():
-        build_book_pages(folder / "guide", book, language)
+        build_book_pages(folder / "guide", book, language, guide_dir)
 
 
 def copy_app_strings(localization_dir, translations, resources_dir):

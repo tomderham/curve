@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "CompressorDsp.h"
 #include "MeterDsp.h"
 
@@ -41,7 +42,8 @@
     running one, unheard for 40 ms while its detector settles on the signal, then crossfades over
     30 ms.
 */
-class CompressorNode : public juce::AudioPluginInstance
+class CompressorNode : public juce::AudioPluginInstance,
+                       public Curve::HasEffectPresets
 {
 public:
     enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3 };
@@ -62,10 +64,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -162,6 +166,10 @@ private:
     std::atomic<float> gainReduction { noReduction };
     MeterDsp outputMeter;
     std::atomic<bool> meterShowsOutput { false };
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Compressor", makeFactoryPresets(), { "bypass" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CompressorNode)
 };

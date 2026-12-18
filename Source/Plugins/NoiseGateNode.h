@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "NoiseGateDsp.h"
 
 //==============================================================================
@@ -45,6 +46,7 @@
     parameter. Switching it fades over 15 ms, with the dry signal delayed by the latency.
 */
 class NoiseGateNode : public juce::AudioPluginInstance,
+                      public Curve::HasEffectPresets,
                       private juce::AudioProcessorParameter::Listener,
                       private juce::AsyncUpdater
 {
@@ -67,10 +69,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -182,6 +186,10 @@ private:
     std::atomic<float> meterLevel { -120.0f }, meterPeak { -120.0f }, meterGain { 0.0f };
     std::atomic<int> meterState { 0 };
     std::atomic<bool> meterHasAudio { false }, keyFallback { false };
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, keyListen, keyInput, lookahead, lookaheadAmount as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Noise Gate", makeFactoryPresets(), { "bypass", "keyListen", "keyInput", "lookahead", "lookaheadAmount" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoiseGateNode)
 };

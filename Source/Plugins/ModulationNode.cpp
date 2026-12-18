@@ -324,6 +324,23 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> ModulationNode::makeFactoryPresets()
+{
+    return {
+        { "Jet Flanger",     { { "model", "Flanger" }, { "manual", 40.0 }, { "depth", 70.0 }, { "rate", 25.0 }, { "resonance", 70.0 } } },
+        { "Subtle Flanger",  { { "model", "Flanger" }, { "manual", 60.0 }, { "depth", 40.0 }, { "rate", 15.0 }, { "resonance", 20.0 } } },
+        { "Classic Chorus",  { { "model", "Chorus" }, { "chorusRate", 30.0 }, { "chorusDepth", 50.0 } } },
+        { "Lush Chorus",     { { "model", "Chorus" }, { "chorusRate", 20.0 }, { "chorusDepth", 80.0 } } },
+        { "Chorus Vibrato",  { { "model", "Chorus" }, { "chorusMode", "II" }, { "chorusRate", 50.0 }, { "chorusDepth", 60.0 } } },
+        { "Analog Echo",     { { "model", "Analog Delay" }, { "repeatRate", 30.0 }, { "echo", 50.0 }, { "intensity", 45.0 } } },
+        { "Analog Slapback", { { "model", "Analog Delay" }, { "repeatRate", 75.0 }, { "echo", 45.0 }, { "intensity", 10.0 } } },
+        { "Warble",          { { "model", "Vibrato" }, { "vibratoRate", 35.0 }, { "vibratoDepth", 55.0 } } },
+        { "Bass Chorus",     { { "model", "Bass Chorus" }, { "bassRate", 25.0 }, { "bassDepth", 50.0 }, { "bassLevel", 70.0 } } },
+    };
+}
+
 ModulationNode::ModulationNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -412,6 +429,8 @@ ModulationNode::ModulationNode()
         lowFilterParam = lowFilter.get();
         addHostedParameter (std::move (lowFilter));
     }
+
+    presets.attach (*this);
 }
 
 ModulationNode::~ModulationNode() = default;
@@ -699,11 +718,24 @@ void ModulationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("bassLevel", (double) bassLevelParam->get());
     xml.setAttribute ("lowFilter", (double) lowFilterParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void ModulationNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("MODULATION_SETTINGS"))

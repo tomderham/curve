@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "WidenerDsp.h"
 
 //==============================================================================
@@ -38,6 +39,7 @@
     in Studio: bypassed, there's no latency.
 */
 class WidenerNode : public juce::AudioPluginInstance,
+                    public Curve::HasEffectPresets,
                     private juce::AsyncUpdater
 {
 public:
@@ -64,10 +66,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.06; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -148,6 +152,10 @@ private:
     float dipGain = 1.0f;
     std::atomic<int> wantedLatency { 0 };
     juce::AudioBuffer<float> dryBuffer, modelBuffer;
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, quality as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Widener", makeFactoryPresets(), { "bypass", "quality" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WidenerNode)
 };

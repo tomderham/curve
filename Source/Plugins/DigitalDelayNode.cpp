@@ -26,6 +26,29 @@ juce::String DigitalDelayNode::timeText (double seconds)
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> DigitalDelayNode::makeFactoryPresets()
+{
+    return {
+        { "Slapback",          { { "model", "16-bit" }, { "time", 110.0 }, { "feedback", 10.0 }, { "mix", 30.0 }, { "highCut", 8000.0 } } },
+        { "Quarter Note Echo", { { "model", "16-bit" }, { "sync", true }, { "division", "1/4" }, { "feedback", 35.0 }, { "mix", 30.0 } } },
+        { "Dotted Eighth",     { { "model", "16-bit" }, { "sync", true }, { "division", "1/8." }, { "feedback", 40.0 }, { "mix", 30.0 } } },
+        { "Ping-Pong",         { { "model", "Clean" }, { "mode", "Ping-Pong" }, { "sync", true }, { "division", "1/8" }, { "feedback", 45.0 },
+                                 { "mix", 30.0 }, { "lowCut", 150.0 }, { "highCut", 7000.0 } } },
+        { "Wide Stereo",       { { "model", "16-bit" }, { "mode", "Stereo" }, { "time", 380.0 }, { "right", 75.0 }, { "feedback", 35.0 }, { "mix", 30.0 } } },
+        { "Vintage 12-bit",    { { "model", "12-bit" }, { "time", 450.0 }, { "feedback", 45.0 }, { "mix", 35.0 }, { "rate", 0.6 }, { "depth", 0.8 } } },
+        { "Chorused Repeats",  { { "model", "16-bit" }, { "time", 420.0 }, { "feedback", 40.0 }, { "mix", 30.0 }, { "rate", 1.2 }, { "depth", 1.5 } } },
+        { "Filter Sweep Echo", { { "model", "16-bit" }, { "time", 375.0 }, { "feedback", 50.0 }, { "mix", 35.0 }, { "filterSweep", true },
+                                 { "rate", 0.3 }, { "depth", 3.5 } } },
+        { "Backwards",         { { "model", "Clean" }, { "time", 600.0 }, { "feedback", 30.0 }, { "mix", 60.0 }, { "reverse", true } } },
+        { "Multi-Tap Rhythm",  { { "model", "16-bit" }, { "mode", "Multi-Tap" }, { "sync", true }, { "division", "1/2" }, { "taps", 4.0 },
+                                 { "feedback", 25.0 }, { "mix", 30.0 } } },
+        { "Ambient Wash",      { { "model", "16-bit" }, { "mode", "Stereo" }, { "time", 700.0 }, { "right", 140.0 }, { "feedback", 65.0 }, { "mix", 40.0 },
+                                 { "lowCut", 200.0 }, { "highCut", 5000.0 }, { "rate", 0.4 }, { "depth", 1.0 } } },
+    };
+}
+
 DigitalDelayNode::DigitalDelayNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -143,6 +166,8 @@ DigitalDelayNode::DigitalDelayNode()
     // After the others, so their indices stay as they were
     reverseParam = add (InternalParameter::makeBool ("reverse", "Reverse", false));
     filterSweepParam = add (InternalParameter::makeBool ("filterSweep", "Filter Sweep", false));
+
+    presets.attach (*this);
 }
 
 DigitalDelayNode::~DigitalDelayNode() = default;
@@ -333,11 +358,24 @@ void DigitalDelayNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { syncParam, holdParam, bypassParam, reverseParam, filterSweepParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void DigitalDelayNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("DIGITAL_DELAY_SETTINGS"))
         return;

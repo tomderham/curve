@@ -298,6 +298,26 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> TapeEchoNode::makeFactoryPresets()
+{
+    return {
+        { "Slapback",          { { "mode", "1" }, { "repeatRate", 80.0 }, { "intensity", 15.0 }, { "echo", 55.0 } } },
+        { "Classic Echo",      { { "mode", "2" }, { "repeatRate", 50.0 }, { "intensity", 40.0 }, { "echo", 60.0 } } },
+        { "Long Repeats",      { { "mode", "3" }, { "repeatRate", 35.0 }, { "intensity", 55.0 }, { "echo", 60.0 } } },
+        { "Rhythmic Heads",    { { "mode", "1+2+3" }, { "repeatRate", 45.0 }, { "intensity", 35.0 }, { "echo", 55.0 } } },
+        { "Dub Echo",          { { "mode", "2+3" }, { "repeatRate", 40.0 }, { "intensity", 75.0 }, { "echo", 70.0 }, { "bass", 60.0 },
+                                 { "treble", 40.0 }, { "darkening", 60.0 } } },
+        { "Worn Tape",         { { "mode", "2" }, { "repeatRate", 45.0 }, { "intensity", 45.0 }, { "tapeWear", 75.0 }, { "darkening", 50.0 },
+                                 { "noise", true } } },
+        { "Runaway",           { { "mode", "1+3" }, { "repeatRate", 50.0 }, { "intensity", 92.0 }, { "echo", 65.0 } } },
+        { "Long Tape Ambience", { { "mode", "1+2+3" }, { "long", true }, { "repeatRate", 40.0 }, { "intensity", 60.0 }, { "echo", 55.0 },
+                                  { "darkening", 40.0 } } },
+        { "Quarter Note Sync", { { "mode", "2" }, { "sync", true }, { "division", "1/4" }, { "intensity", 40.0 } } },
+    };
+}
+
 TapeEchoNode::TapeEchoNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -392,6 +412,8 @@ TapeEchoNode::TapeEchoNode()
     auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
+
+    presets.attach (*this);
 }
 
 TapeEchoNode::~TapeEchoNode() = default;
@@ -563,11 +585,24 @@ void TapeEchoNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("long", longParam->isOn());
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void TapeEchoNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("TAPE_ECHO_SETTINGS"))

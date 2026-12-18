@@ -582,6 +582,27 @@ private:
 };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> EnvelopeFilterNode::makeFactoryPresets()
+{
+    return {
+        { "Funky Quack",       { { "model", "Optical" }, { "opticalLevel", 60.0 }, { "opticalRange", 40.0 } } },
+        { "Deep Sweep",        { { "model", "Optical" }, { "opticalLevel", 70.0 }, { "opticalRange", 15.0 } } },
+        { "Synth Bass Filter", { { "model", "Synth" }, { "synthSensitivity", 36.0 }, { "synthCutoff", 120.0 }, { "synthSweep", 5.0 },
+                                 { "synthResonance", 50.0 }, { "synthRelease", 0.3 } } },
+        { "Downward Sweep",    { { "model", "Synth" }, { "synthSweep", -5.0 }, { "synthCutoff", 4000.0 }, { "synthResonance", 45.0 } } },
+        { "Gated Synth",       { { "model", "Synth" }, { "synthGate", true }, { "synthVca", true }, { "synthCutoff", 300.0 }, { "synthSweep", 4.0 },
+                                 { "synthResonance", 40.0 }, { "synthAttack", 0.01 }, { "synthRelease", 0.2 } } },
+        { "Slow Filter Sweep", { { "model", "Synth" }, { "synthSweep", 0.0 }, { "synthCutoff", 400.0 }, { "synthResonance", 50.0 },
+                                 { "synthLfoDepth", 70.0 }, { "lfoRate", 0.25 }, { "lfoTarget", "VCF" } } },
+        { "Trigger Growl",     { { "model", "Trigger" }, { "triggerIntensity", 80.0 }, { "triggerDecay", 30.0 }, { "triggerColor", 60.0 } } },
+        { "Trigger Band-Pass", { { "model", "Trigger" }, { "triggerFilter", "Band-Pass" }, { "triggerIntensity", 75.0 }, { "triggerColor", 70.0 } } },
+        { "Auto-Wah",          { { "model", "Wah" }, { "wahSensitivity", 30.0 }, { "wahRelease", 0.2 } } },
+        { "LFO Wah",           { { "model", "Wah" }, { "source", "LFO" }, { "lfoRate", 2.0 }, { "lfoDepth", 70.0 } } },
+    };
+}
+
 EnvelopeFilterNode::EnvelopeFilterNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
@@ -637,6 +658,8 @@ EnvelopeFilterNode::EnvelopeFilterNode()
     params.wahRelease = add (makeSeconds ("wahRelease", "Wah Release", 5.0f, 0.5f, 0.25f));
 
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    presets.attach (*this);
 }
 
 EnvelopeFilterNode::~EnvelopeFilterNode() = default;
@@ -917,11 +940,24 @@ void EnvelopeFilterNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("ENVELOPE_FILTER_SETTINGS");
     for (auto* p : parameters)
         xml.setAttribute (p->getParameterID(), (double) p->get());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void EnvelopeFilterNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("ENVELOPE_FILTER_SETTINGS"))

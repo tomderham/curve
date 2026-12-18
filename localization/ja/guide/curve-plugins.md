@@ -8,6 +8,11 @@ Meter、Tuner、Audio Recorder、Looper、Player、Metronome、Music Remoteの�
 
 
 Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、およびエフェクト（BBD Modulation、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo、Tremolo）のウインドウは好きな大きさにでき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。
+
+これらのウインドウの多くには、上部にバーがあります。右端の ? をクリックすると、このガイドのそのプラグインの部分が開きます。プリセットのあるエフェクト（BBD Modulation、Compressor、Digital Delay、Envelope Filter、Exciter、Graphic EQ、Noise Gate、Phaser、Pitch、Resonator、Reverb、Saturation、Tape Echo、Tremolo、Volume、Widener）では、そこに現在のプリセット名も表示されます。名前をクリックすると Factory Presets や User Presets からプリセットを読み込めます。‹ や › をクリックすると順に切り替わります。名前の後ろの * は、プリセットを読み込んでから設定が変わったことを示します。
+
+同じメニューの Save As... は現在の設定を自分のプリセットとして保存し、Save、Rename...、Delete は読み込んでいるプリセットを変更します。自分のプリセットは ~/Library/Audio/Presets/Curve の、エフェクトごとのフォルダに保存されます。Show User Presets in Finder でそのフォルダが開きます。プリセットを読み込んでも、Bypass や、設定するのではなく演奏中に操作するコントロール（Reverb の Freeze など）はそのままです。Curve のプリセットには、各プラグインの設定が、元になったプリセットの名前と一緒に保存されます。ウインドウを十分に小さくすると、バーは表示されなくなります。
+
 ## ツール (Tools)
 
 ツールにはオーディオがなく、ウインドウだけがあります。Transport、Score Viewer、Music Remoteです。Curve Pluginsの最初に並び、エディタでは接続するノードとしてではなく、信号の流れの外側にある上部の帯にチップとして表示されます。チップをダブルクリックするか、ウインドウボタンをクリックするとウインドウが開き、もう一度ボタンをクリックすると閉じます。右クリックすると、ノードと同じオプションが表示されます。1つのプリセットに置けるのは各ツール1つまでです。すでにあるツール(メニューでチェックが付いています)を選ぶと、そのウインドウが最前面に表示されます。[メニューバーパネル](menu-bar-panel.md)のToolsセクションには、ツールごとにボタンを表示できます。このセクションは、Preferences > Menu Barでオンにするまではオフです。

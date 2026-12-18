@@ -183,6 +183,18 @@ private:
 };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> VolumeNode::makeFactoryPresets()
+{
+    return {
+        { "Rhythm to Solo", { { "mode", "Pedal" }, { "minVolume", -6.0 } } },
+        { "Fast Swell",     { { "mode", "Swell" }, { "rise", 0.3 } } },
+        { "Violin Swell",   { { "mode", "Swell" }, { "rise", 0.8 }, { "sensitivity", -50.0 } } },
+        { "Slow Swell",     { { "mode", "Swell" }, { "rise", 1.5 } } },
+    };
+}
+
 VolumeNode::VolumeNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -230,6 +242,8 @@ VolumeNode::VolumeNode()
             juce::NormalisableRange<float> ((float) minSensitivityDb, (float) maxSensitivityDb, 1.0f), -45.0f, options));
     }
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+
+    presets.attach (*this);
 }
 
 VolumeNode::~VolumeNode() = default;
@@ -319,11 +333,24 @@ void VolumeNode::getStateInformation (juce::MemoryBlock& destData)
     for (auto* p : { positionParam, minVolumeParam, riseParam, sensitivityParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void VolumeNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("VOLUME_SETTINGS"))
         return;

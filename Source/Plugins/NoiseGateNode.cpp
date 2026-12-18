@@ -79,6 +79,23 @@ constexpr float ratioGate = (float) NoiseGateDsp::gateRatio;
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> NoiseGateNode::makeFactoryPresets()
+{
+    return {
+        { "Guitar Hiss",      { { "model", "Guitar" }, { "threshold", -60.0 }, { "decay", 200.0 } } },
+        { "High-Gain Guitar", { { "model", "Guitar" }, { "threshold", -50.0 }, { "decay", 120.0 } } },
+        { "Soft Gate",        { { "model", "Guitar" }, { "threshold", -66.0 }, { "decay", 600.0 } } },
+        { "Snare Gate",       { { "model", "Studio" }, { "threshold", -35.0 }, { "range", -20.0 }, { "attack", 0.1 }, { "hold", 50.0 },
+                                { "release", 150.0 }, { "keyHighPass", 200.0 } } },
+        { "Tom Gate",         { { "model", "Studio" }, { "threshold", -40.0 }, { "range", -30.0 }, { "attack", 0.5 }, { "hold", 120.0 },
+                                { "release", 400.0 }, { "keyLowPass", 2000.0 } } },
+        { "Vocal Expander",   { { "model", "Studio" }, { "threshold", -45.0 }, { "ratio", 2.0 }, { "range", -15.0 }, { "knee", 6.0 },
+                                { "attack", 2.0 }, { "hold", 20.0 }, { "release", 250.0 } } },
+    };
+}
+
 NoiseGateNode::NoiseGateNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
@@ -115,6 +132,8 @@ NoiseGateNode::NoiseGateNode()
     // Lookahead changes the latency, which is set on the message thread
     lookaheadParam->addListener (this);
     setLatencySamples (0);
+
+    presets.attach (*this);
 }
 
 NoiseGateNode::~NoiseGateNode()
@@ -452,11 +471,24 @@ void NoiseGateNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute ("calibratedFloor", getCalibratedFloorDb());
     if (! std::isnan (getCalibratedSoftestDb()))
         xml.setAttribute ("calibratedSoftest", getCalibratedSoftestDb());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void NoiseGateNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("NOISE_GATE_SETTINGS"))
         return;

@@ -538,6 +538,28 @@ private:
 };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets()
+{
+    return {
+        { "Warm Tape",          { { "model", "Tape" }, { "saturation", 40.0 }, { "bias", 55.0 }, { "speed", "15 ips" }, { "drive", 3.0 } } },
+        { "Hot Tape",           { { "model", "Tape" }, { "saturation", 70.0 }, { "bias", 45.0 }, { "speed", "7.5 ips" }, { "drive", 8.0 } } },
+        { "Clean 30 ips",       { { "model", "Tape" }, { "saturation", 30.0 }, { "bias", 65.0 }, { "speed", "30 ips" } } },
+        { "Transformer Weight", { { "model", "Transformer" }, { "coreSize", 40.0 }, { "drive", 6.0 } } },
+        { "Tube Warmth",        { { "model", "Tube" }, { "character", 40.0 }, { "drive", 4.0 } } },
+        { "Tube Crunch",        { { "model", "Tube" }, { "character", 75.0 }, { "drive", 12.0 } } },
+        { "Mild Overdrive",     { { "model", "Overdrive" }, { "overdriveCircuit", "TS" }, { "gain", 35.0 }, { "tone", 55.0 } } },
+        { "Transparent Drive",  { { "model", "Overdrive" }, { "overdriveCircuit", "Transparent" }, { "gain", 40.0 } } },
+        { "Classic Distortion", { { "model", "Distortion" }, { "distortionCircuit", "Rodent" }, { "gain", 60.0 }, { "tone", 45.0 } } },
+        { "Heavy Distortion",   { { "model", "Distortion" }, { "distortionCircuit", "Shred" }, { "gain", 80.0 }, { "bass", 60.0 }, { "mid", 40.0 },
+                                  { "treble", 60.0 } } },
+        { "Vintage Fuzz",       { { "model", "Fuzz" }, { "fuzzCircuit", "Face" }, { "gain", 80.0 } } },
+        { "Bass Fuzz Blend",    { { "model", "Fuzz" }, { "fuzzCircuit", "FY" }, { "gain", 80.0 }, { "blend", 60.0 } } },
+        { "Treble Boost",       { { "model", "Boost" }, { "boostCircuit", "Treble" }, { "gain", 40.0 } } },
+    };
+}
+
 SaturationNode::SaturationNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -607,6 +629,8 @@ SaturationNode::SaturationNode()
     blendParam = addPercent ("blend", "Blend", 100.0f);
 
     setLatencySamples (SaturationDsp::latencySamples);
+
+    presets.attach (*this);
 }
 
 SaturationNode::~SaturationNode() = default;
@@ -1064,11 +1088,24 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("blend", (double) blendParam->get());
     xml.setAttribute ("oversampling", lowOversampling() ? "low" : "high");
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("SATURATION_SETTINGS"))

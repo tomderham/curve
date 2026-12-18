@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "EnvelopeFilterDsp.h"
 
 //==============================================================================
@@ -37,7 +38,8 @@
     parameter. Switching it fades over 15 ms, and switching back on, or to another model, starts
     the model afresh.
 */
-class EnvelopeFilterNode : public juce::AudioPluginInstance
+class EnvelopeFilterNode : public juce::AudioPluginInstance,
+                           public Curve::HasEffectPresets
 {
 public:
     EnvelopeFilterNode();
@@ -58,10 +60,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -119,6 +123,10 @@ private:
     std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
     EnvelopeFilterDsp::RelaxedValue shownHz;
     std::atomic<bool> shownTrigger { false };
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, position, synthKey as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Envelope Filter", makeFactoryPresets(), { "bypass", "position", "synthKey" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnvelopeFilterNode)
 };

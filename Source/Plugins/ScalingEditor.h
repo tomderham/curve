@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "../UI/CurveColours.h"
 #include "../UI/ZoomableEditor.h"
+#include "EffectPresetBar.h"
 
 namespace Curve
 {
@@ -204,6 +205,11 @@ public:
             addAndMakeVisible (bypassSwitch);
 
         compactName = owner.getName();
+
+        // Presets and help, either side of the title
+        auto* withPresets = dynamic_cast<HasEffectPresets*> (&owner);
+        topBar = std::make_unique<EffectPresetBar> (withPresets != nullptr ? &withPresets->getEffectPresets() : nullptr, owner.getName());
+        content.addAndMakeVisible (*topBar);
     }
 
     void paint (juce::Graphics& g) override
@@ -254,6 +260,7 @@ public:
             content.setTransform ({});
             content.setSize (baseSize.x, baseSize.y);
             layoutContent();
+            placeTopBar();
         }
 
         const float scale = scaleFor (baseSize);
@@ -322,6 +329,10 @@ protected:
     /** Whether layoutContent() is laying out the reduced layout. */
     bool isReduced() const noexcept { return reduced; }
 
+    /** Whether the window has a title row along the top, for the presets and help either side of
+        it. One whose controls fill the top says not, and has neither. */
+    virtual bool hasTitleRow() const { return true; }
+
     /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
     virtual juce::Rectangle<int> getBypassArea() const { return {}; }
 
@@ -329,6 +340,7 @@ protected:
     void openAtBaseSize()
     {
         layoutContent();
+        placeTopBar();
         isOpen = true;
         setResizable (true, false);
 
@@ -355,6 +367,17 @@ protected:
     BypassSwitch bypassSwitch;
 
 private:
+    /** The presets and help in the title row, over the controls; not in a reduced layout, which
+        has only the controls played live. Narrow where there's no room beside the title for the
+        preset's name. */
+    void placeTopBar()
+    {
+        topBar->setVisible (! reduced && hasTitleRow());
+        topBar->setNarrow (baseSize.x < 340);
+        topBar->setBounds (8, 9, baseSize.x - 16, 22);
+        topBar->toFront (false);
+    }
+
     /** With a switch to fall back on, as small as the switch can be; without, as small as the
         controls can be. Up to three times the largest base size yet, so that a change of base size
         never shrinks the window. */
@@ -393,6 +416,7 @@ private:
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
     juce::Rectangle<int> nameArea;
+    std::unique_ptr<EffectPresetBar> topBar;
     bool isOpen = false, compact = false, narrow = false, reduced = false, layoutPending = false;
 };
 

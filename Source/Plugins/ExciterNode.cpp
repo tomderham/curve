@@ -117,6 +117,20 @@ private:
 };
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> ExciterNode::makeFactoryPresets()
+{
+    return {
+        { "Vocal Presence",     { { "tune", 3000.0 }, { "drive", 45.0 }, { "harmonics", 60.0 }, { "mix", 35.0 } } },
+        { "Air",                { { "tune", 8000.0 }, { "drive", 40.0 }, { "harmonics", 70.0 }, { "mix", 30.0 } } },
+        { "Guitar Bite",        { { "tune", 2500.0 }, { "drive", 60.0 }, { "harmonics", 25.0 }, { "mix", 35.0 } } },
+        { "Drum Snap",          { { "tune", 4000.0 }, { "drive", 55.0 }, { "harmonics", 35.0 }, { "mix", 30.0 } } },
+        { "Mix Polish",         { { "tune", 6000.0 }, { "drive", 35.0 }, { "harmonics", 65.0 }, { "mix", 20.0 } } },
+        { "Dull Recording Fix", { { "tune", 4500.0 }, { "drive", 60.0 }, { "harmonics", 50.0 }, { "mix", 50.0 } } },
+    };
+}
+
 ExciterNode::ExciterNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -144,6 +158,8 @@ ExciterNode::ExciterNode()
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
 
     setLatencySamples (ExciterDsp::latencySamples);
+
+    presets.attach (*this);
 }
 
 ExciterNode::~ExciterNode() = default;
@@ -238,11 +254,24 @@ void ExciterNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("solo", soloParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void ExciterNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("EXCITER_SETTINGS"))
         return;

@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "SaturationPedals.h"
 
 //==============================================================================
@@ -48,7 +49,8 @@
     parameter. Switching it fades over 15 ms, and the dry signal is delayed by the latency, so
     bypassing doesn't shift the timing. Switching back on starts the model afresh.
 */
-class SaturationNode : public juce::AudioPluginInstance
+class SaturationNode : public juce::AudioPluginInstance,
+                       public Curve::HasEffectPresets
 {
 public:
     enum class Model { tape = 0, transformer = 1, tube = 2, overdrive = 3, distortion = 4, fuzz = 5, boost = 6 };
@@ -73,10 +75,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -221,6 +225,10 @@ private:
     juce::AudioBuffer<float> dryBuffer;
     std::vector<std::array<float, SaturationDsp::latencySamples>> dryDelay;   // per channel, a ring
     int dryDelayPosition = 0;
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, oversampling as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Saturation", makeFactoryPresets(), { "bypass", "oversampling" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SaturationNode)
 };

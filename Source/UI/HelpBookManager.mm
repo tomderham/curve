@@ -24,4 +24,19 @@ namespace HelpBookManager
         juce::Process::makeForegroundProcess();
         [NSApp showHelp: nil];
     }
+
+    void showHelp (const juce::String& anchor)
+    {
+        NSString* book = [[NSBundle mainBundle] objectForInfoDictionaryKey: @"CFBundleHelpBookName"];
+        NSString* name = [NSString stringWithUTF8String: anchor.toRawUTF8()];
+
+        if (book == nil || name == nil || anchor.isEmpty())
+        {
+            showHelp();
+            return;
+        }
+
+        juce::Process::makeForegroundProcess();
+        [[NSHelpManager sharedHelpManager] openHelpAnchor: name inBook: book];
+    }
 }

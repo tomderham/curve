@@ -80,6 +80,25 @@ namespace
 }
 
 //==============================================================================
+//==============================================================================
+// The factory presets, after Default. Controls not named are at their default.
+std::vector<Curve::EffectPresets::Preset> PitchNode::makeFactoryPresets()
+{
+    return {
+        { "Octave Down",     { { "model", "Shift" }, { "semitones", -12.0 }, { "blend", 50.0 } } },
+        { "Octave Up",       { { "model", "Shift" }, { "semitones", 12.0 }, { "blend", 50.0 } } },
+        { "Fifth Up",        { { "model", "Shift" }, { "semitones", 7.0 }, { "blend", 50.0 } } },
+        { "Half Step Down",  { { "model", "Shift" }, { "semitones", -1.0 } } },
+        { "Whole Step Down", { { "model", "Shift" }, { "semitones", -2.0 } } },
+        { "Dive Bomb",       { { "model", "Bend" }, { "setting", "Dive Bomb" } } },
+        { "Octave Up Bend",  { { "model", "Bend" }, { "setting", "1 Oct Up" } } },
+        { "Harmony Bend",    { { "model", "Bend" }, { "setting", "2nd to 3rd Up" } } },
+        { "Sub Octave",      { { "model", "Octave" }, { "direct", 100.0 }, { "oct1", 70.0 } } },
+        { "Deep Octaves",    { { "model", "Octave" }, { "direct", 80.0 }, { "oct1", 70.0 }, { "oct2", 50.0 } } },
+        { "Bass Octave",     { { "model", "Octave" }, { "range", "Bass" }, { "direct", 100.0 }, { "oct1", 60.0 } } },
+    };
+}
+
 PitchNode::PitchNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
@@ -129,6 +148,8 @@ PitchNode::PitchNode()
 
     runningConfig = configuration();
     setLatencySamples (latencyFor (runningConfig));
+
+    presets.attach (*this);
 }
 
 PitchNode::~PitchNode()
@@ -608,11 +629,24 @@ void PitchNode::getStateInformation (juce::MemoryBlock& destData)
     for (auto* p : parameters)
         if (p != engageParam)     // a footswitch held when the preset was saved isn't held when it opens
             xml.setAttribute (p->getParameterID(), (double) p->get());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void PitchNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (xml->hasTagName ("PITCH_SETTINGS"))

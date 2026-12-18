@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "ResonatorDsp.h"
 
 //==============================================================================
@@ -30,7 +31,8 @@
     have a Bypass button; Curve's bypass drives the same parameter. Switching it fades over 15 ms,
     and switching back on starts with nothing ringing.
 */
-class ResonatorNode : public juce::AudioPluginInstance
+class ResonatorNode : public juce::AudioPluginInstance,
+                      public Curve::HasEffectPresets
 {
 public:
     ResonatorNode();
@@ -49,10 +51,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -96,6 +100,10 @@ private:
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Resonator", makeFactoryPresets(), { "bypass" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ResonatorNode)
 };

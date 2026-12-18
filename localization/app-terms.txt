@@ -30,6 +30,7 @@ Convert to Standalone Preset
 Done Cropping Plug-in Window
 Headphone Speaker Emulation
 Show a backdrop behind them
+Show User Presets in Finder
 Always enforce sample rate
 Auto-Check for App Updates
 Keep Plug-in Window on Top
@@ -121,6 +122,7 @@ Curve Recording
 Envelope Filter
 Stereo Inverted
 Previous Master
+Factory Presets
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -157,6 +159,7 @@ Repeat Track
 Score Viewer
 Undo Tidy Up
 Oversampling
+User Presets
 Temperament
 Sensitivity
 About Curve
@@ -214,6 +217,7 @@ Key Listen
 Auto Level
 Graphic EQ
 Interval 2
+Save As...
 Listen To
 Chromatic
 Audio I/O
@@ -254,6 +258,7 @@ Bass Mono
 Harmonics
 Fourth Up
 Octave Up
+Rename...
 Loudness
 MIDI I/O
 Settings
