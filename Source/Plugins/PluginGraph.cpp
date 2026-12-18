@@ -602,6 +602,34 @@ void PluginGraph::applyMasterBusWidth()
     changed();
 }
 
+bool PluginGraph::changeNodeBuses (AudioProcessor& processor, const std::function<void()>& change)
+{
+    const auto nodes = graph.getNodes();
+
+    if (std::none_of (nodes.begin(), nodes.end(), [&processor] (auto* node) { return node->getProcessor() == &processor; }))
+        return false;
+
+    // As applyMasterBusWidth()
+    const auto sampleRate = graph.getSampleRate();
+    const auto blockSize = graph.getBlockSize();
+    const bool wasPrepared = sampleRate > 0.0 && blockSize > 0;
+
+    graph.suspendProcessing (true);
+
+    if (wasPrepared)
+        graph.releaseResources();
+
+    change();
+
+    if (wasPrepared)
+        graph.prepareToPlay (sampleRate, blockSize);
+
+    graph.removeIllegalConnections();
+    graph.suspendProcessing (false);
+    changed();
+    return true;
+}
+
 File PluginGraph::getMasterPresetsDirectory()
 {
     return getPresetsDirectory().getChildFile ("Master");

@@ -56,6 +56,7 @@
 #include "MultiCoreProcessing.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/MeterNode.h"
+#include "../Plugins/NodeBuses.h"
 #include "MainHostWindow.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 #include "../Calibration/AUNBandEQConverter.h"
@@ -221,7 +222,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Invert Phase: Inverts the polarity of each channel";
 
     if (name == "A/B Switch")
-        return "A/B Switch: Plays input A (pins 1-2) or input B (pins 3-4), to compare two plug-ins or settings fed the same sound";
+        return "A/B Switch: Plays one of its inputs, A (pins 1-2) or B (pins 3-4), and C and D if added, to compare plug-ins or settings fed the same sound";
 
     if (name == "Clipper")
         return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS), with no latency";
@@ -3313,6 +3314,24 @@ void GraphDocumentComponent::init()
     masterGraph->graph.addChangeListener (this);
     masterGraph->addChangeListener (this);
 
+    // A node changing its own inputs (the A/B Switch): in whichever graph has it
+    Curve::NodeBuses::handler() = [this] (AudioProcessor& processor, const Curve::NodeBuses::Change& change)
+    {
+        for (auto* g : { graph.get(), masterGraph.get() })
+        {
+            if (g != nullptr && g->changeNodeBuses (processor, change))
+            {
+                for (auto* panel : { graphPanel.get(), masterPanel.get() })
+                    if (panel != nullptr)
+                        panel->updateComponents();
+
+                return true;
+            }
+        }
+
+        return false;
+    };
+
     graphPanel->updateComponents();
     masterPanel->updateComponents();
 }
@@ -3513,6 +3532,7 @@ void GraphDocumentComponent::releaseGraph()
     midiEngine->onTogglePluginWindows = nullptr;
     midiEngine->onRestoreWindowLayout = nullptr;
     midiEngine->onLearnStateChanged = nullptr;
+    Curve::NodeBuses::handler() = nullptr;
 
     if (graphPanel != nullptr)
     {

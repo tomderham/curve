@@ -113,7 +113,7 @@ La première fois, macOS demande si Curve peut contrôler Musique ou Spotify. Au
 
 ## Comparer (Compare)
 
-- **A/B Switch :** joue l’une de deux entrées, **A** (broches 1-2) ou **B** (broches 3-4), pour comparer deux plug-ins ou deux réglages recevant le même son : reliez la même source aux deux, chacune à travers ce que vous comparez, puis cliquez sur **A** ou **B**, ou appuyez sur A, B ou Espace quand sa fenêtre est au premier plan. Chaque bascule fait un fondu de 5 ms, sans clic, et la latence d’un plug-in d’un côté est compensée de l’autre, pour que les deux restent synchrones. Mono ou stéréo.
+- **A/B Switch :** joue l’une de ses entrées, **A** (broches 1-2) ou **B** (broches 3-4), et **C** (5-6) et **D** (7-8) si vous les ajoutez avec **Inputs** dans sa fenêtre, pour comparer des plug-ins ou des réglages recevant le même son : reliez la même source à chacune, chacune à travers ce que vous comparez, puis cliquez sur le bouton d’une entrée, ou appuyez sur sa lettre (ou 1 à 4) quand sa fenêtre est au premier plan ; Espace revient à la précédente, pour basculer entre deux. Chaque bascule fait un fondu de 5 ms, sans clic, et la latence d’un plug-in sur une entrée est compensée sur les autres, pour qu’elles restent synchrones. Retirer une entrée ne retire que ses propres connexions. Mono ou stéréo.
 
 ## Accordage (Tuning)
 

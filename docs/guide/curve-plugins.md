@@ -113,7 +113,7 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 
 ## Compare
 
-- **A/B Switch:** plays one of two inputs, **A** (pins 1-2) or **B** (pins 3-4), to compare two plug-ins or two settings fed the same sound: connect the same source to both, each through what you're comparing, and click **A** or **B**, or press A, B or Space with its window in front. A switch crossfades over 5 ms, so it doesn't click, and a plug-in's latency on one side is made up on the other, so the two stay in time. Mono or stereo.
+- **A/B Switch:** plays one of its inputs, **A** (pins 1-2) or **B** (pins 3-4), and **C** (5-6) and **D** (7-8) if you add them with **Inputs** in its window, to compare plug-ins or settings fed the same sound: connect the same source to each, each through what you're comparing, and click an input's button, or press its letter (or 1 to 4) with its window in front; Space goes back to the one before, to flip between two. A switch crossfades over 5 ms, so it doesn't click, and a plug-in's latency on one input is made up on the others, so they stay in time. Removing an input removes only its own connections. Mono or stereo.
 
 ## Tuning
 

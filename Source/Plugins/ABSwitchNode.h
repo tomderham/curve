@@ -19,16 +19,17 @@
 
 //==============================================================================
 /**
-    Chooses between two inputs, A (the main input) and B (a second input of the same width), to
-    compare two plug-ins or two settings fed the same sound. A switch crossfades over 5 ms, so it
-    doesn't click. The graph delays the earlier of the two to line them up, as for any node's
-    inputs, so a plug-in's latency doesn't shift one against the other. 0 added latency.
+    Chooses one of two to four inputs, A (the main input), B, C and D (more inputs of the same
+    width), to compare plug-ins or settings fed the same sound. A switch crossfades over 5 ms, so
+    it doesn't click. The graph delays the earlier inputs to line them all up, as for any node's,
+    so a plug-in's latency doesn't shift one against another. 0 added latency.
 */
-class ABSwitchNode : public juce::AudioPluginInstance
+class ABSwitchNode : public juce::AudioPluginInstance,
+                     private juce::AudioProcessorParameter::Listener
 {
 public:
     ABSwitchNode();
-    ~ABSwitchNode() override = default;
+    ~ABSwitchNode() override;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -50,21 +51,47 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    bool canAddBus (bool isInput) const override    { return isInput && getBusCount (true) < maxInputs; }
+    bool canRemoveBus (bool isInput) const override { return isInput && getBusCount (true) > minInputs; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
-    /** 0 = A, 1 = B. */
-    InternalParameter& getSelectParameter() noexcept { return *selectParam; }
-    bool isB() const noexcept { return selectParam->get() >= 0.5f; }
-    void select (bool b);
-
+    static constexpr int minInputs = 2, maxInputs = 4;
     static constexpr double crossfadeSeconds = 0.005;
 
+    /** The inputs, 2 to 4: A and B, and C and D if added. */
+    int getNumInputs() const noexcept { return getBusCount (true); }
+
+    /** Adds or removes inputs from the end, on the message thread; the host keeps the connections
+        of the inputs that stay. A selection past the last input moves to it. */
+    void setNumInputs (int count);
+
+    /** 0 = A, 1 = B, 2 = C, 3 = D. */
+    InternalParameter& getSelectParameter() noexcept { return *selectParam; }
+
+    /** The input chosen, 0 for A; past the last input, the last. */
+    int getSelected() const noexcept { return std::min (selectParam->getIndex(), getNumInputs() - 1); }
+    void select (int input);
+
+    /** The input chosen before the current one, for Space: back and forth between two. */
+    int getPrevious() const noexcept { return previous.load(); }
+
+    static juce::String inputName (int input) { return juce::String::charToString ((juce::juce_wchar) ('A' + input)); }
+
+protected:
+    bool canApplyBusCountChange (bool isInput, bool isAddingBuses, BusProperties& outNewBusProperties) override;
+
 private:
+    void parameterValueChanged (int, float) override;
+    void parameterGestureChanged (int, bool) override {}
+
     InternalParameter* selectParam = nullptr;
-    double position = 0.0;   // 0 = A, 1 = B; moves toward the selection
-    double step = 1.0;       // per sample
+    std::atomic<int> current { 0 }, previous { 1 };
+    // The crossfade: from a mix of the inputs (one of them, or where a fade had got to) to one
+    std::array<double, maxInputs> from {};
+    int target = 0;
+    double position = 1.0, step = 1.0;   // 0 to 1, per sample
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ABSwitchNode)
 };

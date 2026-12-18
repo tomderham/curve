@@ -113,7 +113,7 @@ Beim ersten Mal fragt macOS, ob Curve die App „Musik“ oder Spotify steuern d
 
 ## Vergleichen (Compare)
 
-- **A/B Switch:** spielt einen von zwei Eingängen, **A** (Pins 1-2) oder **B** (Pins 3-4), um zwei Plug-ins oder zwei Einstellungen mit demselben Klang zu vergleichen: Verbinde dieselbe Quelle mit beiden, jeweils über das, was du vergleichst, und klicke **A** oder **B**, oder drücke A, B oder die Leertaste, während sein Fenster vorne ist. Ein Umschalten blendet über 5 ms über, sodass es nicht knackt, und die Latenz eines Plug-ins auf einer Seite wird auf der anderen ausgeglichen, sodass beide zeitgleich bleiben. Mono oder Stereo.
+- **A/B Switch:** spielt einen seiner Eingänge, **A** (Pins 1-2) oder **B** (Pins 3-4) sowie **C** (5-6) und **D** (7-8), wenn du sie mit **Inputs** in seinem Fenster hinzufügst, um Plug-ins oder Einstellungen mit demselben Klang zu vergleichen: Verbinde dieselbe Quelle mit jedem Eingang, jeweils über das, was du vergleichst, und klicke auf die Taste eines Eingangs oder drücke seinen Buchstaben (oder 1 bis 4), während sein Fenster vorne ist; die Leertaste springt zum vorherigen zurück, um zwischen zwei zu wechseln. Ein Umschalten blendet über 5 ms über, sodass es nicht knackt, und die Latenz eines Plug-ins an einem Eingang wird an den anderen ausgeglichen, sodass alle zeitgleich bleiben. Entfernst du einen Eingang, gehen nur seine eigenen Verbindungen. Mono oder Stereo.
 
 ## Stimmen (Tuning)
 

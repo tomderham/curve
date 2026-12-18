@@ -114,6 +114,11 @@ public:
         and drops connections to channels it no longer has. */
     void applyMasterBusWidth();
 
+    /** A node in this graph changing its own buses (Curve::NodeBuses): the graph released and
+        prepared again around the change, and connections left without pins dropped. False, and
+        nothing done, if the node isn't in this graph. */
+    bool changeNodeBuses (AudioProcessor&, const std::function<void()>& change);
+
     static File getMasterPresetsDirectory();
     static Array<File> getMasterPresetFiles();
 

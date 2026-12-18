@@ -113,7 +113,7 @@ La primera vez, macOS pregunta si Curve puede controlar Música o Spotify. Perm�
 
 ## Comparar (Compare)
 
-- **A/B Switch:** reproduce una de dos entradas, **A** (pines 1-2) o **B** (pines 3-4), para comparar dos plug-ins o dos ajustes con el mismo sonido: conecta la misma fuente a ambas, cada una a través de lo que comparas, y haz clic en **A** o **B**, o pulsa A, B o Espacio con su ventana al frente. Cada cambio hace un fundido de 5 ms, así que no hace clic, y la latencia de un plug-in en un lado se compensa en el otro, así que ambos siguen sincronizados. Mono o estéreo.
+- **A/B Switch:** reproduce una de sus entradas, **A** (pines 1-2) o **B** (pines 3-4), y **C** (5-6) y **D** (7-8) si las añades con **Inputs** en su ventana, para comparar plug-ins o ajustes con el mismo sonido: conecta la misma fuente a cada una, cada una a través de lo que comparas, y haz clic en el botón de una entrada, o pulsa su letra (o 1 a 4) con su ventana al frente; Espacio vuelve a la anterior, para alternar entre dos. Cada cambio hace un fundido de 5 ms, así que no hace clic, y la latencia de un plug-in en una entrada se compensa en las demás, así que todas siguen sincronizadas. Quitar una entrada quita solo sus propias conexiones. Mono o estéreo.
 
 ## Afinación (Tuning)
 
