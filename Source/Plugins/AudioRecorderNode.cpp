@@ -13,6 +13,7 @@
 */
 
 #include "AudioRecorderNode.h"
+#include "AudioWake.h"
 #include "../UI/CurveFolders.h"
 
 // The node's recording and state. Its window is in AudioRecorderEditor.cpp, so tests can build
@@ -243,6 +244,8 @@ void AudioRecorderNode::startRecording()
 {
     if (isRecordingFlag.load (std::memory_order_acquire))
         return;
+
+    Curve::AudioWake::request();
 
     writeError.clear();
     writeErrorTitle.clear();

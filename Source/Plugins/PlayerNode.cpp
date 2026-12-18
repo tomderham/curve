@@ -13,6 +13,7 @@
 */
 
 #include "PlayerNode.h"
+#include "AudioWake.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 
@@ -675,6 +676,8 @@ void PlayerNode::selectTrack (int index, bool andPlay)
 
 void PlayerNode::play()
 {
+    Curve::AudioWake::request();
+
     if (readerSource == nullptr && ! playlist.isEmpty())
         load (currentIndex);
 

@@ -13,6 +13,7 @@
 */
 
 #include "LooperNode.h"
+#include "AudioWake.h"
 #include "ClickSound.h"
 
 // The node's processing and state. Its window is in LooperEditor.cpp, so tests can build this
@@ -115,6 +116,8 @@ void LooperNode::parameterValueChanged (int index, float newValue)
     else if (index == playOnceParam->getParameterIndex()) ++pressedOnce;
     else return;
 
+    // The audio thread takes the press, so it needs the interface back if it was released
+    Curve::AudioWake::request();
     triggerAsyncUpdate();
 }
 

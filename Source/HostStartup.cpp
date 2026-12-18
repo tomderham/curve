@@ -58,6 +58,7 @@
 #include "UI/AppReplacement.h"
 #include "UI/ApplicationsFolder.h"
 #include "UI/IdleReleaseController.h"
+#include "Plugins/AudioWake.h"
 #include "Plugins/AudioRecorderNode.h"
 #include "UI/GitHubUpdater.h"
 #include "UI/LoginItemManager.h"
@@ -950,6 +951,12 @@ public:
         }
     }));
 
+    // A node starting sound by itself (a Player's Play, say) takes back an interface released while idle
+    Curve::AudioWake::handler() = [] {
+      if (auto *idle = ::getIdleReleaseController())
+        idle->resumeIfReleased();
+    };
+
     commandManager.registerAllCommandsForTarget(mainWindow.get());
 
     // Defer plugin loading to an async update so instantiation happens once the
@@ -1283,6 +1290,7 @@ public:
     presetMenuBar = nullptr;
     trayIcon = nullptr;
     VolumeKeyManager::stop();
+    Curve::AudioWake::handler() = nullptr;
     idleReleaseController = nullptr;
     resilienceManager = nullptr;
     githubUpdater = nullptr;

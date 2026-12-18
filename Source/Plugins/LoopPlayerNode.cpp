@@ -14,6 +14,7 @@
 
 
 #include "LoopPlayerNode.h"
+#include "AudioWake.h"
 
 LoopPlayerNode::LoopPlayerNode()
     : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -40,6 +41,7 @@ LoopPlayerNode::~LoopPlayerNode()
 
 bool LoopPlayerNode::audition (const juce::File& file)
 {
+    Curve::AudioWake::request();
     transport.stop();
     transport.setSource (nullptr);
     readerSource = nullptr;
