@@ -34,6 +34,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <vector>
 #include "ModulationDsp.h"
 
@@ -225,15 +226,13 @@ public:
         for (int n = 0; n < numSamples; ++n)
         {
             inputVolts += smoothing * (targetVolts - inputVolts);
-            if (! held)
-                stepLfo();
+            stepSweep();
 
             // The JFETs' gate overdrive, and the stages' conductance for the capacitor's prewarp
             Sample k;
             k.overdrive = gate - vref - pinchOff;
             k.gR = 1.0 / stageR;
             k.gc = prewarpedConductance (k.gR + 2.0 * beta * std::max (0.0, k.overdrive), stageC, sampleRate);
-            stageHz.store (corner (k.overdrive));
 
             for (int ch = 0; ch < used; ++ch)
             {
@@ -327,6 +326,15 @@ public:
     double getGateVolts() const noexcept     { return gate; }
     double getTriangleVolts() const noexcept { return triangle; }
     double getStageHz() const noexcept       { return stageHz.load(); }
+
+    /** One sample of the sweep: the LFO moves the JFETs' gates, so the stages' corner. */
+    void stepSweep() noexcept
+    {
+        using namespace JfetCircuit;
+        if (! held)
+            stepLfo();
+        stageHz.store (corner (gate - vref - pinchOff));
+    }
 
 private:
     struct Sample
@@ -509,12 +517,9 @@ public:
         for (int n = 0; n < numSamples; ++n)
         {
             inputVolts += smoothing * (targetVolts - inputVolts);
-            if (! held)
-                stepLfo();
-            stepLdr (ledMilliamps (triangle, narrow()));
+            stepSweep();
 
             const double hz = sweptHz();
-            stageHz.store (hz);
             const double sweptG = tptCoefficient (hz, sampleRate);
             std::array<double, numStages> g;
             for (int i = 0; i < numStages; ++i)
@@ -635,6 +640,15 @@ public:
     double getLdrOhms() const noexcept      { return 1.0 / (fastG + slowG); }
     double getTriangleVolts() const noexcept { return triangle; }
     double getStageHz() const noexcept       { return stageHz.load(); }
+
+    /** One sample of the sweep: the LFO drives the LEDs, the LDRs follow, giving the stages' corner. */
+    void stepSweep() noexcept
+    {
+        if (! held)
+            stepLfo();
+        stepLdr (ledMilliamps (triangle, narrow()));
+        stageHz.store (sweptHz());
+    }
 
 private:
     bool narrow() const noexcept { return target.intensity == 0 || target.intensity == 2; }
@@ -892,16 +906,13 @@ public:
         for (int n = 0; n < numSamples; ++n)
         {
             inputVolts += smoothing * (targetVolts - inputVolts);
-            if (! held)
-                stepLfo();
+            stepSweep();
 
             Sample k;
-            total = totalCurrentFor (ramp, total);
             k.bias = total / 4.0;
             const double gm = k.bias / (2.0 * thermalVoltage);
             k.gcFirst = prewarpedConductance (gm * firstB, stageC, sampleRate);
             k.gcOther = prewarpedConductance (gm * otherB, stageC, sampleRate);
-            stageHz.store (gm * otherB / (2.0 * pi * stageC));
 
             for (int ch = 0; ch < used; ++ch)
             {
@@ -994,6 +1005,15 @@ public:
 
     double getRamp() const noexcept    { return ramp; }
     double getStageHz() const noexcept { return stageHz.load(); }
+
+    /** One sample of the sweep: the LFO's ramp sets the stages' control current, so their corner. */
+    void stepSweep() noexcept
+    {
+        if (! held)
+            stepLfo();
+        total = totalCurrentFor (ramp, total);
+        stageHz.store (corner (total / 4.0));
+    }
 
 private:
     struct Sample
@@ -1121,5 +1141,30 @@ private:
     double ramp = 0.0, total = 1e-4;
     RelaxedValue stageHz;
 };
+
+/**
+    For an editor's picture of the sweep: the swept stages' corner (Hz) over the first `seconds`
+    after the model starts at these controls, at `points` evenly spaced times. It runs the
+    model's own sweep (stepSweep(), as process() does) on a copy with no audio channels, at a
+    low rate, so it's cheap; not for the audio thread (it allocates).
+*/
+template <typename Model, typename ModelControls>
+std::vector<double> previewStageHz (const ModelControls& controls, double seconds, int points)
+{
+    constexpr double rate = 4000.0;
+    std::vector<double> hz ((size_t) std::max (points, 2));
+    auto model = std::make_unique<Model>();
+    model->setControls (controls);
+    model->prepare (rate, 0);
+    const double samplesPerPoint = seconds * rate / (double) (hz.size() - 1);
+    double done = 0.0;
+    for (size_t i = 0; i < hz.size(); ++i)
+    {
+        for (const double until = (double) i * samplesPerPoint; done < until; done += 1.0)
+            model->stepSweep();
+        hz[i] = model->getStageHz();
+    }
+    return hz;
+}
 
 } // namespace PhaserDsp

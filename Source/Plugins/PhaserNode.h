@@ -86,9 +86,20 @@ public:
     /** The swept stages' corner right now, in Hz, for the editor. */
     double getStageHz() const noexcept;
 
+    /** For the editor's picture: the swept stages' corner (Hz) over the first `seconds` after the
+        model starts at the controls as they are, at `points` times. The model's own sweep, run
+        apart from the audio; call from the message thread. */
+    std::vector<double> previewStageHz (double seconds, int points) const;
+
+    /** The lowest and highest corners (Hz) a model's sweep reaches, for the picture's scale. */
+    static juce::Range<double> stageRange (Model);
+
 private:
     InternalParameter* addRate (const juce::String& id, const juce::String& name, float defaultPercent, std::function<double (double)> hz);
     void updateControls();
+    PhaserDsp::JfetControls jfetControls() const;
+    PhaserDsp::OpticalControls opticalControls() const;
+    PhaserDsp::OtaControls otaControls() const;
     void resetModel (Model);
     void processModel (Model, float* const* data, int numChannels, int numSamples);
 

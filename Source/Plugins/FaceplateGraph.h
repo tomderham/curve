@@ -1,0 +1,225 @@
+/*
+==============================================================================
+   Curve
+   Copyright (c) Thomas Derham
+
+   The modifications for Curve are licensed to you solely under the terms of the
+   AGPLv3 license terms.
+
+   CURVE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY, AND ALL
+   WARRANTIES, WHETHER EXPRESSED OR IMPLIED, INCLUDING WARRANTY OF
+   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE, ARE DISCLAIMED.
+==============================================================================
+*/
+
+#pragma once
+
+#include "Faceplate.h"
+
+namespace Curve::Faceplate
+{
+/**
+    The modeled hardware's part of an effect window: a panel behind its controls, with a window
+    onto the circuit that shows, over the first seconds after it starts, something that sets the
+    sound, worked out by the effect's own code at the controls as set:
+    - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
+    - an envelope in dB (echoes, a gain), dimmed up to a time (the input that starts it).
+    Drawn when the controls change; it doesn't move. The editor puts any live readout over
+    getPlotArea().
+*/
+class GraphPanel final : public juce::Component
+{
+public:
+    static constexpr double seconds = 4.0;
+
+    /** Round values for a log scale's grid lines, with the text for each. */
+    struct Scale
+    {
+        std::vector<double> ticks;
+        std::function<juce::String (double)> format;
+
+        static Scale milliseconds()
+        {
+            return { { 0.0002, 0.0003, 0.0005, 0.001, 0.0015, 0.002, 0.003, 0.004, 0.005, 0.006, 0.008, 0.010, 0.015, 0.020,
+                       0.030, 0.050, 0.075, 0.100, 0.150, 0.200, 0.300, 0.500 },
+                     [] (double s) { const double ms = 1000.0 * s; return juce::String (ms, ms < 1.0 ? 1 : 0) + " ms"; } };
+        }
+
+        static Scale hertz()
+        {
+            return { { 20.0, 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 10000.0, 20000.0 },
+                     [] (double hz) { return hz >= 1000.0 ? juce::String (hz / 1000.0, 0) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz"; } };
+        }
+    };
+
+    GraphPanel()
+    {
+        setInterceptsMouseClicks (false, false);
+        setBufferedToImage (true);
+    }
+
+    void setAreas (juce::Rectangle<int> newPanel, juce::Rectangle<int> newWell)
+    {
+        panel = newPanel;
+        well = newWell;
+        repaint();
+    }
+
+    /** Where the plot is, for a readout over it. */
+    juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
+
+    /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale. */
+    void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption)
+    {
+        envelope.clear();
+        values = std::move (newValues);
+        range = newRange;
+        scale = std::move (newScale);
+        colour = newColour;
+        caption = std::move (newCaption);
+        repaint();
+    }
+
+    /** Peaks (1 = 0 dBFS) over the window's seconds, in equal slices; dimmed before dimUntil seconds. */
+    void setEnvelope (std::vector<float> newPeaks, double dimUntil, juce::Colour newColour, juce::String newCaption)
+    {
+        values.clear();
+        envelope = std::move (newPeaks);
+        dimSeconds = dimUntil;
+        colour = newColour;
+        caption = std::move (newCaption);
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (panel.isEmpty())
+            return;
+
+        drawPanel (g, panel.toFloat(), panelColour (colour));
+        drawWell (g, well.toFloat());
+
+        juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (well.reduced (1));
+        auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
+        const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
+        if (! envelope.empty())
+            drawEnvelope (g, area, plot);
+        else
+            drawTrace (g, area, plot);
+    }
+
+private:
+    /** The caption, the window's length, and what's left for the plot. */
+    juce::Rectangle<float> drawFrame (juce::Graphics& g, juce::Rectangle<float> area)
+    {
+        g.setFont (juce::FontOptions (9.0f));
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
+        g.drawText (juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f), juce::Justification::centredRight, false);
+        return area;
+    }
+
+    void drawSeconds (juce::Graphics& g, juce::Rectangle<float> plot)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        for (int second = 1; second < (int) seconds; ++second)
+        {
+            const float x = plot.getX() + plot.getWidth() * (float) (second / seconds);
+            g.drawVerticalLine (juce::roundToInt (x), plot.getBottom() - 3.0f, plot.getBottom());
+        }
+    }
+
+    void drawGridLine (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot, float y, const juce::String& text)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        g.drawText (text, juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+
+    void drawTrace (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        if (values.size() < 2 || range.getStart() <= 0.0)
+            return;
+
+        // Larger values up, on a log scale, with a little room above and below
+        const double low = range.getStart() / 1.15, high = range.getEnd() * 1.15;
+        const auto yFor = [&] (double v)
+        {
+            const double t = std::log (std::max (v, 1e-12) / low) / std::log (high / low);
+            return plot.getBottom() - (float) t * plot.getHeight();
+        };
+
+        // Grid lines at round values, as many as fit
+        float lastY = 1.0e9f;
+        for (auto v : scale.ticks)
+        {
+            if (v < low || v > high)
+                continue;
+            const float y = yFor (v);
+            if (lastY - y < 13.0f)
+                continue;
+            lastY = y;
+            drawGridLine (g, area, plot, y, scale.format (v));
+        }
+        drawSeconds (g, plot);
+
+        juce::Path trace;
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            const juce::Point<float> p { plot.getX() + plot.getWidth() * (float) i / (float) (values.size() - 1), yFor (values[i]) };
+            if (i == 0)
+                trace.startNewSubPath (p);
+            else
+                trace.lineTo (p);
+        }
+        g.setColour (colour.withAlpha (0.25f));
+        g.strokePath (trace, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (colour.brighter (0.25f));
+        g.strokePath (trace, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    void drawEnvelope (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        // Level in dB, 0 dBFS at the top, -60 at the bottom
+        constexpr float floorDb = -60.0f;
+        const auto yForDb = [&] (float db) { return plot.getBottom() - plot.getHeight() * (juce::jlimit (floorDb, 0.0f, db) - floorDb) / -floorDb; };
+        for (float db : { 0.0f, -30.0f })
+            drawGridLine (g, area, plot, yForDb (db), juce::String ((int) db) + " dB");
+        drawSeconds (g, plot);
+
+        juce::Path shape;
+        shape.startNewSubPath (plot.getBottomLeft());
+        for (size_t i = 0; i < envelope.size(); ++i)
+        {
+            const float x = plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) envelope.size();
+            shape.lineTo (x, yForDb (20.0f * std::log10 (envelope[i] + 1.0e-9f)));
+        }
+        shape.lineTo (plot.getBottomRight());
+        shape.closeSubPath();
+
+        const float dimEnd = plot.getX() + plot.getWidth() * (float) (dimSeconds / seconds);
+        {
+            juce::Graphics::ScopedSaveState dim (g);
+            g.reduceClipRegion (juce::Rectangle<float> (plot.getX(), plot.getY(), dimEnd - plot.getX(), plot.getHeight()).toNearestInt());
+            g.setColour (Colours::dimText.withAlpha (0.6f));
+            g.fillPath (shape);
+        }
+        g.reduceClipRegion (juce::Rectangle<float> (dimEnd, plot.getY(), plot.getRight() - dimEnd, plot.getHeight() + 1.0f).toNearestInt());
+        g.setColour (colour.withAlpha (0.35f));
+        g.fillPath (shape);
+        g.setColour (colour.brighter (0.25f));
+        g.strokePath (shape, juce::PathStrokeType (1.2f));
+    }
+
+    juce::Rectangle<int> panel, well;
+    std::vector<double> values;
+    std::vector<float> envelope;
+    double dimSeconds = 0.0;
+    juce::Range<double> range;
+    Scale scale;
+    juce::Colour colour;
+    juce::String caption;
+};
+} // namespace Curve::Faceplate

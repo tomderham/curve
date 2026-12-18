@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <random>
 #include <vector>
+#include <memory>
+#include <type_traits>
 
 using namespace PhaserDsp;
 using cd = std::complex<double>;
@@ -553,6 +555,48 @@ int main()
         checkCost ("4-stage JFET, stereo, x real time (sanitized build)", time (j), 10.0, 1e9);
         checkCost ("10-stage optical, stereo, x real time (sanitized build)", time (o), 10.0, 1e9);
         checkCost ("OTA, stereo, x real time (sanitized build)", time (t), 10.0, 1e9);
+    }
+
+    // The editor's picture of the sweep runs the model's own sweep: it must match a model
+    // processing audio at the same rate, sample for sample
+    {
+        const auto compare = [] (const char* label, auto model, const auto& controls)
+        {
+            constexpr double rate = 4000.0, seconds = 3.0;
+            constexpr int points = 61;
+            const auto preview = previewStageHz<std::remove_reference_t<decltype (*model)>> (controls, seconds, points);
+            model->setControls (controls);
+            model->prepare (rate, 1);
+            float sample = 0.0f;
+            float* channel = &sample;
+            double worst = 0.0;
+            const double perPoint = seconds * rate / (points - 1);
+            double done = 0.0;
+            for (int i = 0; i < points; ++i)
+            {
+                for (; done < i * perPoint; done += 1.0)
+                {
+                    sample = 0.0f;
+                    model->process (&channel, 1, 1);
+                }
+                worst = std::max (worst, std::abs (model->getStageHz() - preview[(size_t) i]) / preview[(size_t) i]);
+            }
+            char name[120];
+            std::snprintf (name, sizeof name, "%s preview matches the running model (relative)", label);
+            checkRange (name, worst, 0.0, 1e-12);
+        };
+        JfetControls jc;
+        jc.speed = 0.8;
+        jc.feedback = true;
+        compare ("JFET", std::make_unique<Jfet>(), jc);
+        OpticalControls oc;
+        oc.speed = 0.7;
+        oc.intensity = 3;
+        compare ("optical", std::make_unique<Optical>(), oc);
+        OtaControls tc;
+        tc.rate = 0.6;
+        tc.color = true;
+        compare ("OTA", std::make_unique<Ota>(), tc);
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All phaser tests passed" : "Some phaser tests FAILED");

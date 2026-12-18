@@ -14,6 +14,7 @@
 
 #include "PhaserNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
 class PhaserEditor final : public Curve::ScalingEditor,
@@ -21,9 +22,11 @@ class PhaserEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit PhaserEditor (PhaserNode& owner)
-        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
           node (owner)
     {
+        content.addAndMakeVisible (graph);
+
         titleLabel.setText ("Phaser", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -56,11 +59,16 @@ public:
         intensityButtons[2].setTooltip ("Narrow sweep, with feedback");
         intensityButtons[3].setTooltip ("Wide sweep, with feedback");
 
-        sweepLabel.setFont (juce::FontOptions (10.0f));
+        sweepLabel.setFont (juce::FontOptions (9.0f));
         sweepLabel.setJustificationType (juce::Justification::centredRight);
-        sweepLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        sweepLabel.setBorderSize ({});
+        sweepLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         sweepLabel.setTooltip ("The swept stages' corner frequency right now");
         content.addAndMakeVisible (sweepLabel);
+
+        // The pedals' knobs as on a pedal; Drive, Curve's own, keeps Curve's
+        for (auto* slider : { &jfetSpeedSlider, &opticalSpeedSlider, &otaRateSlider })
+            slider->setLookAndFeel (&knobLook);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         colorBinding.onParameterChanged = [this] { otaRateSlider.updateText(); };   // the rate shown depends on Color
@@ -83,34 +91,35 @@ public:
         int x = width / 2 - 3 * segmentWidth / 2;
         for (auto* b : { &jfetButton, &opticalButton, &otaButton })
         {
-            b->setBounds (x, 34, segmentWidth, 22);
+            b->setBounds (x, 46, segmentWidth, 22);
             x += segmentWidth;
         }
 
-        // The pedal's controls in a row, then Curve's own below
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
-        {
-            const int left = 10 + slot * slotWidth;
-            label.setBounds (left, 64, slotWidth, 16);
-            slider.setBounds (left + 4, 80, slotWidth - 8, 80);
-        };
+        // The pedal's panel: the model, the stages' sweep and its controls; Curve's own below it
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        graph.toBack();
 
-        place (jfetSpeedSlider, jfetSpeedLabel, 0);
-        place (opticalSpeedSlider, opticalSpeedLabel, 0);
-        place (otaRateSlider, otaRateLabel, 0);
+        // The pedal's knob, and its switches beside it
+        const int knobLeft = 10 + juce::roundToInt (0.75f * slotWidth);
+        for (auto* l : { &jfetSpeedLabel, &opticalSpeedLabel, &otaRateLabel })
+            l->setBounds (knobLeft, 138, slotWidth, 16);
+        for (auto* k : { &jfetSpeedSlider, &opticalSpeedSlider, &otaRateSlider })
+            k->setBounds (knobLeft + 4, 154, slotWidth - 8, 80);
 
-        // Switches, as on the pedals
-        feedbackButton.setBounds (10 + slotWidth + 10, 106, slotWidth + 20, 20);
-        colorButton.setBounds (10 + slotWidth + 10, 106, slotWidth + 20, 20);
-
-        intensityLabel.setBounds (10 + slotWidth, 64, 2 * slotWidth, 16);
-        const int intensityX = 10 + 2 * slotWidth - 80;
+        const int switchesCentre = 10 + juce::roundToInt (2.5f * slotWidth);
+        feedbackButton.setBounds (switchesCentre - 50, 180, 110, 20);
+        colorButton.setBounds (switchesCentre - 50, 180, 110, 20);
+        intensityLabel.setBounds (switchesCentre - slotWidth, 138, 2 * slotWidth, 16);
         for (int i = 0; i < 4; ++i)
-            intensityButtons[i].setBounds (intensityX + 40 * i, 104, 40, 24);
+            intensityButtons[i].setBounds (switchesCentre - 80 + 40 * i, 178, 40, 24);
 
-        driveLabel.setBounds (10, 168, slotWidth, 16);
-        driveSlider.setBounds (14, 184, slotWidth - 8, 60);
-        sweepLabel.setBounds (width - 130, content.getHeight() - 18, 122, 14);
+        // Curve's own
+        driveLabel.setBounds (10, 244, slotWidth, 16);
+        driveSlider.setBounds (14, 260, slotWidth - 8, 60);
+
+        // The corner now, over the sweep's plot
+        sweepLabel.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (150));
     }
 
 private:
@@ -118,7 +127,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -211,17 +220,52 @@ private:
 
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
+
+        showSweep();
+    }
+
+    static juce::String hzText (double hz)
+    {
+        return hz >= 1000.0 ? juce::String (hz / 1000.0, 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz";
+    }
+
+    /** The controls that shape the sweep, with the model, to see when it needs drawing again. */
+    std::array<float, 7> sweepKey() const
+    {
+        return { (float) node.getModel(), node.getJfetSpeedParameter().get(), node.getFeedbackParameter().isOn() ? 1.0f : 0.0f,
+                 node.getOpticalSpeedParameter().get(), (float) node.getIntensityParameter().getIndex(),
+                 node.getOtaRateParameter().get(), node.getColorParameter().isOn() ? 1.0f : 0.0f };
+    }
+
+    void showSweep()
+    {
+        shownKey = sweepKey();
+        const auto model = node.getModel();
+        auto hz = node.previewStageHz (Curve::Faceplate::GraphPanel::seconds, 400);
+        const auto [lowest, highest] = std::minmax_element (hz.begin(), hz.end());
+        const juce::String stages = model == PhaserNode::Model::jfet    ? "4 stages swept by JFETs"
+                                  : model == PhaserNode::Model::optical ? "10 stages, 6 swept by LDRs"
+                                                                        : "4 OTA stages";
+        const auto caption = stages + ": corner " + hzText (*lowest) + " to " + hzText (*highest);
+        graph.setTrace (std::move (hz), PhaserNode::stageRange (model), Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), caption);
     }
 
     void timerCallback() override
     {
+        if (sweepKey() != shownKey)
+            showSweep();
+
         const double hz = node.getStageHz();
-        const auto text = "Stages " + (hz >= 1000.0 ? juce::String (hz / 1000.0, 2) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz");
+        const auto text = hz > 0.0 ? "Now " + (hz >= 1000.0 ? juce::String (hz / 1000.0, 2) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz")
+                                   : juce::String();
         if (sweepLabel.getText() != text)
             sweepLabel.setText (text, juce::dontSendNotification);
     }
 
     PhaserNode& node;
+    Curve::Faceplate::KnobLook knobLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
+    Curve::Faceplate::GraphPanel graph;
+    std::array<float, 7> shownKey {};
     juce::Label titleLabel;
     juce::TextButton jfetButton { "JFET" }, opticalButton { "Optical" }, otaButton { "OTA" };
     juce::ToggleButton feedbackButton { "Feedback" }, colorButton { "Color" };
@@ -341,27 +385,86 @@ InternalParameter* PhaserNode::addRate (const juce::String& id, const juce::Stri
     return raw;
 }
 
-void PhaserNode::updateControls()
+PhaserDsp::JfetControls PhaserNode::jfetControls() const
 {
-    const double drive = driveParam->get();
-
     PhaserDsp::JfetControls j;
     j.speed = jfetSpeedParam->get() / 100.0;
     j.feedback = feedbackParam->isOn();
-    j.driveDb = drive;
-    jfet.setControls (j);
+    j.driveDb = driveParam->get();
+    return j;
+}
 
+PhaserDsp::OpticalControls PhaserNode::opticalControls() const
+{
     PhaserDsp::OpticalControls o;
     o.speed = opticalSpeedParam->get() / 100.0;
     o.intensity = juce::jlimit (0, 3, intensityParam->getIndex());
-    o.driveDb = drive;
-    optical.setControls (o);
+    o.driveDb = driveParam->get();
+    return o;
+}
 
+PhaserDsp::OtaControls PhaserNode::otaControls() const
+{
     PhaserDsp::OtaControls t;
     t.rate = otaRateParam->get() / 100.0;
     t.color = colorParam->isOn();
-    t.driveDb = drive;
-    ota.setControls (t);
+    t.driveDb = driveParam->get();
+    return t;
+}
+
+void PhaserNode::updateControls()
+{
+    jfet.setControls (jfetControls());
+    optical.setControls (opticalControls());
+    ota.setControls (otaControls());
+}
+
+std::vector<double> PhaserNode::previewStageHz (double seconds, int points) const
+{
+    switch (getModel())
+    {
+        case Model::jfet:    return PhaserDsp::previewStageHz<PhaserDsp::Jfet> (jfetControls(), seconds, points);
+        case Model::optical: return PhaserDsp::previewStageHz<PhaserDsp::Optical> (opticalControls(), seconds, points);
+        case Model::ota:     return PhaserDsp::previewStageHz<PhaserDsp::Ota> (otaControls(), seconds, points);
+    }
+    return {};
+}
+
+juce::Range<double> PhaserNode::stageRange (Model model)
+{
+    // The sweeps at their widest and fastest, over a few cycles; worked out once
+    static const std::array<juce::Range<double>, 3> ranges = []
+    {
+        std::array<juce::Range<double>, 3> r;
+        const auto add = [] (juce::Range<double>& range, const std::vector<double>& hz)
+        {
+            for (auto v : hz)
+                range = range.getStart() <= 0.0 ? juce::Range<double> (v, v) : range.getUnionWith (v);
+        };
+        for (bool feedback : { false, true })
+        {
+            PhaserDsp::JfetControls j;
+            j.speed = 1.0;
+            j.feedback = feedback;
+            add (r[(size_t) Model::jfet], PhaserDsp::previewStageHz<PhaserDsp::Jfet> (j, 2.0, 800));
+        }
+        for (int intensity = 0; intensity < 4; ++intensity)
+        {
+            PhaserDsp::OpticalControls o;
+            o.speed = 1.0;
+            o.intensity = intensity;
+            add (r[(size_t) Model::optical], PhaserDsp::previewStageHz<PhaserDsp::Optical> (o, 2.0, 800));
+        }
+        for (bool color : { false, true })
+        {
+            PhaserDsp::OtaControls t;
+            t.rate = 1.0;
+            t.color = color;
+            add (r[(size_t) Model::ota], PhaserDsp::previewStageHz<PhaserDsp::Ota> (t, 2.0, 800));
+        }
+        return r;
+    }();
+    return ranges[(size_t) juce::jlimit (0, 2, (int) model)];
 }
 
 void PhaserNode::prepareToPlay (double sampleRate, int samplesPerBlock)

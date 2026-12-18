@@ -14,204 +14,7 @@
 
 #include "ModulationNode.h"
 #include "ScalingEditor.h"
-#include "Faceplate.h"
-
-namespace
-{
-    /**
-        The pedal's part of the window: a panel behind its controls, with a window onto the delay
-        chip: its delay over the first seconds after switching on, as the model's own sweep gives
-        it at the controls as set. Manual, Depth and Rate (or the model's own) shape it. Drawn
-        when the controls change; it doesn't move.
-    */
-    class SweepPanel final : public juce::Component
-    {
-    public:
-        static constexpr double seconds = 4.0;
-
-        SweepPanel()
-        {
-            setInterceptsMouseClicks (false, false);
-            setBufferedToImage (true);
-        }
-
-        void setAreas (juce::Rectangle<int> newPanel, juce::Rectangle<int> newWell)
-        {
-            panel = newPanel;
-            well = newWell;
-            repaint();
-        }
-
-        void setSweep (std::vector<double> newDelays, juce::Range<double> newRange, juce::Colour newColour, juce::String newCaption)
-        {
-            echoes.clear();
-            delays = std::move (newDelays);
-            range = newRange;
-            colour = newColour;
-            caption = std::move (newCaption);
-            repaint();
-        }
-
-        /** The echoes instead of a sweep: the output's peaks over the window, after a burst at the start. */
-        void setEchoes (std::vector<float> newPeaks, double newDelay, juce::Colour newColour, juce::String newCaption)
-        {
-            delays.clear();
-            echoes = std::move (newPeaks);
-            echoDelay = newDelay;
-            colour = newColour;
-            caption = std::move (newCaption);
-            repaint();
-        }
-
-        /** Where the plot is, for a readout over it. */
-        juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
-
-        void paint (juce::Graphics& g) override
-        {
-            if (panel.isEmpty())
-                return;
-
-            Curve::Faceplate::drawPanel (g, panel.toFloat(), Curve::Faceplate::panelColour (colour));
-            Curve::Faceplate::drawWell (g, well.toFloat());
-
-            juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (well.reduced (1));
-            if (! echoes.empty())
-                drawEchoes (g, well.toFloat().reduced (6.0f, 5.0f));
-            else
-                drawSweep (g, well.toFloat().reduced (6.0f, 5.0f));
-        }
-
-    private:
-        /** The caption, the window's length, and what's left for the plot. */
-        juce::Rectangle<float> drawFrame (juce::Graphics& g, juce::Rectangle<float> area)
-        {
-            g.setFont (juce::FontOptions (9.0f));
-            g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
-            g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-            g.drawText (juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f), juce::Justification::centredRight, false);
-            return area;
-        }
-
-        void drawSeconds (juce::Graphics& g, juce::Rectangle<float> plot)
-        {
-            g.setColour (juce::Colours::white.withAlpha (0.12f));
-            for (int second = 1; second < (int) seconds; ++second)
-            {
-                const float x = plot.getX() + plot.getWidth() * (float) (second / seconds);
-                g.drawVerticalLine (juce::roundToInt (x), plot.getBottom() - 3.0f, plot.getBottom());
-            }
-        }
-
-        void drawEchoes (juce::Graphics& g, juce::Rectangle<float> area)
-        {
-            area = drawFrame (g, area);
-            auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
-
-            // Level in dB, 0 dBFS at the top, -60 at the bottom
-            constexpr float floorDb = -60.0f;
-            const auto yFor = [&] (float peak)
-            {
-                const float db = juce::jlimit (floorDb, 0.0f, 20.0f * std::log10 (peak + 1.0e-9f));
-                return plot.getBottom() - plot.getHeight() * (db - floorDb) / -floorDb;
-            };
-            for (float db : { 0.0f, -30.0f })
-            {
-                const float y = plot.getBottom() - plot.getHeight() * (db - floorDb) / -floorDb;
-                g.setColour (juce::Colours::white.withAlpha (0.06f));
-                g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
-                g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
-                g.drawText (juce::String ((int) db) + " dB", juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f),
-                            juce::Justification::centredRight, false);
-            }
-            drawSeconds (g, plot);
-
-            // The output's envelope: the burst (the dry, dimmed) and the echoes after it
-            juce::Path envelope;
-            envelope.startNewSubPath (plot.getBottomLeft());
-            for (size_t i = 0; i < echoes.size(); ++i)
-            {
-                const float x = plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) echoes.size();
-                envelope.lineTo (x, yFor (echoes[i]));
-            }
-            envelope.lineTo (plot.getBottomRight());
-            envelope.closeSubPath();
-
-            const float dryEnd = plot.getX() + plot.getWidth() * (float) (0.5 * echoDelay / seconds);
-            {
-                juce::Graphics::ScopedSaveState dry (g);
-                g.reduceClipRegion (juce::Rectangle<float> (plot.getX(), plot.getY(), dryEnd - plot.getX(), plot.getHeight()).toNearestInt());
-                g.setColour (Curve::Colours::dimText.withAlpha (0.6f));
-                g.fillPath (envelope);
-            }
-            g.reduceClipRegion (juce::Rectangle<float> (dryEnd, plot.getY(), plot.getRight() - dryEnd, plot.getHeight() + 1.0f).toNearestInt());
-            g.setColour (colour.withAlpha (0.35f));
-            g.fillPath (envelope);
-            g.setColour (colour.brighter (0.25f));
-            g.strokePath (envelope, juce::PathStrokeType (1.2f));
-        }
-
-        void drawSweep (juce::Graphics& g, juce::Rectangle<float> area)
-        {
-            area = drawFrame (g, area);
-
-            auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
-            if (delays.size() < 2 || range.getStart() <= 0.0)
-                return;
-
-            // Longer delays up, on a log scale, with a little room above and below
-            const double low = range.getStart() / 1.15, high = range.getEnd() * 1.15;
-            const auto yFor = [&] (double d)
-            {
-                const double t = std::log (std::max (d, 1e-9) / low) / std::log (high / low);
-                return plot.getBottom() - (float) t * plot.getHeight();
-            };
-
-            // Grid lines at round delays, as many as fit
-            static constexpr double ticksMs[] = { 0.2, 0.3, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500 };
-            float lastY = 1.0e9f;
-            for (auto ms : ticksMs)
-            {
-                const double d = ms / 1000.0;
-                if (d < low || d > high)
-                    continue;
-                const float y = yFor (d);
-                if (lastY - y < 13.0f)
-                    continue;
-                lastY = y;
-                g.setColour (juce::Colours::white.withAlpha (0.06f));
-                g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
-                g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
-                g.drawText (juce::String (ms, ms < 1.0 ? 1 : 0) + " ms", juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f),
-                            juce::Justification::centredRight, false);
-            }
-
-            drawSeconds (g, plot);
-
-            juce::Path trace;
-            for (size_t i = 0; i < delays.size(); ++i)
-            {
-                const juce::Point<float> p { plot.getX() + plot.getWidth() * (float) i / (float) (delays.size() - 1), yFor (delays[i]) };
-                if (i == 0)
-                    trace.startNewSubPath (p);
-                else
-                    trace.lineTo (p);
-            }
-            g.setColour (colour.withAlpha (0.25f));
-            g.strokePath (trace, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (colour.brighter (0.25f));
-            g.strokePath (trace, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-
-        juce::Rectangle<int> panel, well;
-        std::vector<double> delays;
-        std::vector<float> echoes;
-        double echoDelay = 0.0;
-        juce::Range<double> range;
-        juce::Colour colour;
-        juce::String caption;
-    };
-}
+#include "FaceplateGraph.h"
 
 //==============================================================================
 class ModulationEditor final : public Curve::ScalingEditor,
@@ -510,18 +313,18 @@ private:
         if (model == ModulationNode::Model::delay)
         {
             const double delay = ModulationDsp::AnalogDelay::delaySecondsForRate (node.getRepeatRateParameter().get() / 100.0);
-            sweepPanel.setEchoes (node.previewEchoes (SweepPanel::seconds, 800), delay, modelColour (model),
+            sweepPanel.setEnvelope (node.previewEchoes (Curve::Faceplate::GraphPanel::seconds, 800), 0.5 * delay, modelColour (model),
                                   "Echoes every " + juce::String (juce::roundToInt (1000.0 * delay)) + " ms: " + juce::String (stages)
                                       + " stages at " + clockText (kHz (delay)) + " kHz");
             return;
         }
 
-        auto delays = node.previewDelays (SweepPanel::seconds, 400);
+        auto delays = node.previewDelays (Curve::Faceplate::GraphPanel::seconds, 400);
         const auto [shortest, longest] = std::minmax_element (delays.begin(), delays.end());
         const auto lowClock = kHz (*longest), highClock = kHz (*shortest);
         const auto clock = std::abs (highClock - lowClock) < 0.05 * lowClock ? clockText (lowClock) + " kHz"
                                                                              : clockText (lowClock) + "-" + clockText (highClock) + " kHz";
-        sweepPanel.setSweep (std::move (delays), ModulationNode::delayRange (model), modelColour (model),
+        sweepPanel.setTrace (std::move (delays), ModulationNode::delayRange (model), Curve::Faceplate::GraphPanel::Scale::milliseconds(), modelColour (model),
                              "Delay: " + juce::String (stages) + " stages, clock " + clock);
     }
 
@@ -539,7 +342,7 @@ private:
 
     ModulationNode& node;
     Curve::Faceplate::KnobLook knobLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
-    SweepPanel sweepPanel;
+    Curve::Faceplate::GraphPanel sweepPanel;
     std::array<float, 16> shownKey {};
     juce::Label titleLabel;
     juce::TextButton flangerButton { "Flanger" }, chorusButton { "Chorus" }, delayButton { "Analog Delay" }, vibratoButton { "Vibrato" },
