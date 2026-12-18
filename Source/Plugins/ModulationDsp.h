@@ -760,6 +760,31 @@ private:
     The flanger's control positions, all 0 to 1 except Drive, in dB, and Noise, a gain on the
     pedal's own hiss (0 for none, 1 for the pedal's level).
 */
+/**
+    For an editor's picture of the sweep: the BBD's delay (seconds) over the first `seconds`
+    after the model starts at these controls, at `points` evenly spaced times. It runs the
+    model's own sweep (stepSweep(), as process() does) on a copy with no audio channels, at a
+    low rate, so it's cheap; not for the audio thread (it allocates).
+*/
+template <typename Model, typename ModelControls>
+std::vector<double> previewDelays (const ModelControls& controls, double seconds, int points)
+{
+    constexpr double rate = 4000.0;
+    std::vector<double> delays ((size_t) std::max (points, 2));
+    auto model = std::make_unique<Model>();
+    model->setControls (controls);
+    model->prepare (rate, 0);
+    const double samplesPerPoint = seconds * rate / (double) (delays.size() - 1);
+    double done = 0.0;
+    for (size_t i = 0; i < delays.size(); ++i)
+    {
+        for (const double until = (double) i * samplesPerPoint; done < until; done += 1.0)
+            model->stepSweep();
+        delays[i] = model->getDelaySeconds();
+    }
+    return delays;
+}
+
 struct Controls
 {
     double manual = 0.5, depth = 0.5, rate = 0.3, resonance = 0.3;
@@ -854,11 +879,7 @@ public:
             current.rate = target.rate;
             current.noise += smoothing * (target.noise - current.noise);
 
-            // LFO, Depth crossfade and C32's low-pass give the clock
-            lfoPhase += lfoHz (current.rate) * period;
-            lfoPhase -= std::floor (lfoPhase);
-            sweepVolts += sweepSmoothing * (wiperVolts (current.manual, current.depth, lfoVolts()) - sweepVolts);
-            clockHz = clockForVolts (sweepVolts);
+            stepSweep();
             bbd.advance (clockHz);
 
             // Resonance: VR4's wiper fraction and source resistance, in series with R10 + VR5 and C7
@@ -921,6 +942,15 @@ public:
         using namespace Circuit;
         const double resistance = R39 + ratePot * (1.0 - reverseLogTaper (rate));
         return 1.0 / (4.0 * (R36 / R37) * resistance * lfoCapacitor);
+    }
+
+    /** One sample of the sweep: the LFO, Depth's crossfade and C32's low-pass give the clock. */
+    void stepSweep() noexcept
+    {
+        lfoPhase += lfoHz (current.rate) * period;
+        lfoPhase -= std::floor (lfoPhase);
+        sweepVolts += sweepSmoothing * (wiperVolts (current.manual, current.depth, lfoVolts()) - sweepVolts);
+        clockHz = clockForVolts (sweepVolts);
     }
 
     /** The BBD clock for a sweep voltage: log-linear, calibrated at Manual's ends. */
@@ -1325,13 +1355,7 @@ public:
             current.noise += smoothing * (target.noise - current.noise);
             current.width += smoothing * (std::clamp (target.width, 0.0, 1.0) - current.width);
 
-            // Triangle LFO, DEPTH's wiper between it and the reference, R45/C26's low-pass, then
-            // the clock oscillator
-            lfoPhase += lfoHz (current.rate) * period;
-            lfoPhase -= std::floor (lfoPhase);
-            const double triangle = 1.0 - 4.0 * std::abs (lfoPhase - 0.5);
-            wiperVolts += sweepSmoothing * (wiperForLfo (triangle, current.depth) - wiperVolts);
-            clockHz = clockForWiper (wiperVolts, current.depth);
+            stepSweep();
             bbd.advance (clockHz);
 
             const double inputVolts = voltsAtFullScale * std::pow (10.0, current.driveDb / 20.0);
@@ -1362,6 +1386,17 @@ public:
                 data[ch][n] = (float) (s.de.process (mix, deEmphasis) / inputVolts);
             }
         }
+    }
+
+    /** One sample of the sweep: the triangle LFO, DEPTH's wiper between it and the reference,
+        R45/C26's low-pass, then the clock oscillator. */
+    void stepSweep() noexcept
+    {
+        lfoPhase += lfoHz (current.rate) * period;
+        lfoPhase -= std::floor (lfoPhase);
+        const double triangle = 1.0 - 4.0 * std::abs (lfoPhase - 0.5);
+        wiperVolts += sweepSmoothing * (wiperForLfo (triangle, current.depth) - wiperVolts);
+        clockHz = clockForWiper (wiperVolts, current.depth);
     }
 
     /** The LFO's frequency at a Rate position: linear, 3 s to 270 ms. */
@@ -1585,13 +1620,7 @@ public:
             if (std::abs (current.lowFilter - lowFilterSet) > 1e-5)
                 setLowFilter (current.lowFilter);
 
-            // Triangle LFO, DEPTH's wiper between it and the reference, R35/C21's low-pass, then
-            // the clock oscillator
-            lfoPhase += lfoHz (current.rate) * period;
-            lfoPhase -= std::floor (lfoPhase);
-            const double triangle = 1.0 - 4.0 * std::abs (lfoPhase - 0.5);
-            wiperVolts += sweepSmoothing * (wiperForLfo (triangle, current.depth) - wiperVolts);
-            clockHz = Chorus::clockForWiper (wiperVolts, current.depth);
+            stepSweep();
             bbd.advance (clockHz);
 
             const double inputVolts = voltsAtFullScale * std::pow (10.0, current.driveDb / 20.0);
@@ -1613,6 +1642,17 @@ public:
                 data[ch][n] = (float) (s.de.process (emphasized + wet, deEmphasis) / inputVolts);
             }
         }
+    }
+
+    /** One sample of the sweep: the triangle LFO, DEPTH's wiper between it and the reference,
+        R35/C21's low-pass, then the clock oscillator. */
+    void stepSweep() noexcept
+    {
+        lfoPhase += lfoHz (current.rate) * period;
+        lfoPhase -= std::floor (lfoPhase);
+        const double triangle = 1.0 - 4.0 * std::abs (lfoPhase - 0.5);
+        wiperVolts += sweepSmoothing * (wiperForLfo (triangle, current.depth) - wiperVolts);
+        clockHz = Chorus::clockForWiper (wiperVolts, current.depth);
     }
 
     /** The LFO's frequency at a Rate position: 0.32 to 3.6 Hz, nearly linear in the knob. */
@@ -1884,7 +1924,7 @@ public:
             current.noise      += smoothing * (target.noise - current.noise);
             current.imageFilter += smoothing * (target.imageFilter - current.imageFilter);
 
-            clockHz = clockForRate (current.repeatRate);
+            stepSweep();
             bbd.advance (clockHz);
             updateImageFilter();
 
@@ -1951,6 +1991,9 @@ public:
     }
 
     static double delaySecondsForRate (double rate) { return (DelayCircuit::bbdStages / 2) / clockForRate (rate); }
+
+    /** One sample of the clock: REPEAT RATE alone sets it; nothing sweeps. */
+    void stepSweep() noexcept { clockHz = clockForRate (current.repeatRate); }
 
     double getClockHz() const noexcept        { return clockHz; }
     double getDelaySeconds() const noexcept   { return bbd.getFifoLength() / clockHz; }
@@ -2064,6 +2107,38 @@ private:
     std::vector<double> driveHistory;
     int historyPosition = 0;
 };
+
+/**
+    For an editor's picture of the echoes: the analog delay's output, as it plays a 5 ms burst of
+    1 kHz at -6 dBFS through the whole circuit at these controls (its BBD, filters, compander and
+    feedback): the peak (1 = 0 dBFS) in each of `points` equal slices of the first `seconds`. It
+    runs its own copy at 16 kHz, about 10 ms for 4 s; not for the audio thread (it allocates).
+*/
+inline std::vector<float> previewEchoes (const DelayControls& controls, double seconds, int points)
+{
+    constexpr double rate = 16000.0;
+    auto model = std::make_unique<AnalogDelay>();
+    model->setControls (controls);
+    model->prepare (rate, 1);
+
+    const int total = (int) (seconds * rate);
+    std::vector<float> audio ((size_t) total, 0.0f);
+    for (int i = 0; i < (int) (0.005 * rate); ++i)
+        audio[(size_t) i] = 0.5f * (float) std::sin (2.0 * pi * 1000.0 * i / rate);
+    for (int i = 0; i < total; i += 256)
+    {
+        float* block = audio.data() + i;
+        model->process (&block, 1, std::min (256, total - i));
+    }
+
+    std::vector<float> peaks ((size_t) std::max (points, 1), 0.0f);
+    for (int i = 0; i < total; ++i)
+    {
+        auto& peak = peaks[(size_t) std::min (points - 1, (int) ((long long) i * points / total))];
+        peak = std::max (peak, std::abs (audio[(size_t) i]));
+    }
+    return peaks;
+}
 
 //==============================================================================
 /**
@@ -2206,8 +2281,7 @@ public:
             current.driveDb  += smoothing * (target.driveDb - current.driveDb);
             current.noise    += smoothing * (target.noise - current.noise);
 
-            const double lfoVolts = stepLfo (rateResistance (current.rate));
-            clockHz = stepClock (lfoVolts);
+            stepSweep();
             bbd.advance (clockHz);
 
             const double inputVolts = voltsAtFullScale * std::pow (10.0, current.driveDb / 20.0);
@@ -2251,6 +2325,9 @@ public:
         using namespace VibratoCircuit;
         return R54 + ratePot * audioTaper (1.0 - rate);
     }
+
+    /** One sample of the sweep: the LFO, then DEPTH and the OTA, with RISE TIME's bias, give the clock. */
+    void stepSweep() noexcept { clockHz = stepClock (stepLfo (rateResistance (current.rate))); }
 
     /** The clock with the effect off (no OTA output), from R32 + VR4 as set. */
     static double effectOffClockHz()           { return clockTable().clockForDivider (dividerFor (q6BaseFor (VibratoCircuit::referenceVolts))); }

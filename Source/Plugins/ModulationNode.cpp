@@ -14,6 +14,204 @@
 
 #include "ModulationNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
+
+namespace
+{
+    /**
+        The pedal's part of the window: a panel behind its controls, with a window onto the delay
+        chip: its delay over the first seconds after switching on, as the model's own sweep gives
+        it at the controls as set. Manual, Depth and Rate (or the model's own) shape it. Drawn
+        when the controls change; it doesn't move.
+    */
+    class SweepPanel final : public juce::Component
+    {
+    public:
+        static constexpr double seconds = 4.0;
+
+        SweepPanel()
+        {
+            setInterceptsMouseClicks (false, false);
+            setBufferedToImage (true);
+        }
+
+        void setAreas (juce::Rectangle<int> newPanel, juce::Rectangle<int> newWell)
+        {
+            panel = newPanel;
+            well = newWell;
+            repaint();
+        }
+
+        void setSweep (std::vector<double> newDelays, juce::Range<double> newRange, juce::Colour newColour, juce::String newCaption)
+        {
+            echoes.clear();
+            delays = std::move (newDelays);
+            range = newRange;
+            colour = newColour;
+            caption = std::move (newCaption);
+            repaint();
+        }
+
+        /** The echoes instead of a sweep: the output's peaks over the window, after a burst at the start. */
+        void setEchoes (std::vector<float> newPeaks, double newDelay, juce::Colour newColour, juce::String newCaption)
+        {
+            delays.clear();
+            echoes = std::move (newPeaks);
+            echoDelay = newDelay;
+            colour = newColour;
+            caption = std::move (newCaption);
+            repaint();
+        }
+
+        /** Where the plot is, for a readout over it. */
+        juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
+
+        void paint (juce::Graphics& g) override
+        {
+            if (panel.isEmpty())
+                return;
+
+            Curve::Faceplate::drawPanel (g, panel.toFloat(), Curve::Faceplate::panelColour (colour));
+            Curve::Faceplate::drawWell (g, well.toFloat());
+
+            juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (well.reduced (1));
+            if (! echoes.empty())
+                drawEchoes (g, well.toFloat().reduced (6.0f, 5.0f));
+            else
+                drawSweep (g, well.toFloat().reduced (6.0f, 5.0f));
+        }
+
+    private:
+        /** The caption, the window's length, and what's left for the plot. */
+        juce::Rectangle<float> drawFrame (juce::Graphics& g, juce::Rectangle<float> area)
+        {
+            g.setFont (juce::FontOptions (9.0f));
+            g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+            g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
+            g.drawText (juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f), juce::Justification::centredRight, false);
+            return area;
+        }
+
+        void drawSeconds (juce::Graphics& g, juce::Rectangle<float> plot)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.12f));
+            for (int second = 1; second < (int) seconds; ++second)
+            {
+                const float x = plot.getX() + plot.getWidth() * (float) (second / seconds);
+                g.drawVerticalLine (juce::roundToInt (x), plot.getBottom() - 3.0f, plot.getBottom());
+            }
+        }
+
+        void drawEchoes (juce::Graphics& g, juce::Rectangle<float> area)
+        {
+            area = drawFrame (g, area);
+            auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
+
+            // Level in dB, 0 dBFS at the top, -60 at the bottom
+            constexpr float floorDb = -60.0f;
+            const auto yFor = [&] (float peak)
+            {
+                const float db = juce::jlimit (floorDb, 0.0f, 20.0f * std::log10 (peak + 1.0e-9f));
+                return plot.getBottom() - plot.getHeight() * (db - floorDb) / -floorDb;
+            };
+            for (float db : { 0.0f, -30.0f })
+            {
+                const float y = plot.getBottom() - plot.getHeight() * (db - floorDb) / -floorDb;
+                g.setColour (juce::Colours::white.withAlpha (0.06f));
+                g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
+                g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+                g.drawText (juce::String ((int) db) + " dB", juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f),
+                            juce::Justification::centredRight, false);
+            }
+            drawSeconds (g, plot);
+
+            // The output's envelope: the burst (the dry, dimmed) and the echoes after it
+            juce::Path envelope;
+            envelope.startNewSubPath (plot.getBottomLeft());
+            for (size_t i = 0; i < echoes.size(); ++i)
+            {
+                const float x = plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) echoes.size();
+                envelope.lineTo (x, yFor (echoes[i]));
+            }
+            envelope.lineTo (plot.getBottomRight());
+            envelope.closeSubPath();
+
+            const float dryEnd = plot.getX() + plot.getWidth() * (float) (0.5 * echoDelay / seconds);
+            {
+                juce::Graphics::ScopedSaveState dry (g);
+                g.reduceClipRegion (juce::Rectangle<float> (plot.getX(), plot.getY(), dryEnd - plot.getX(), plot.getHeight()).toNearestInt());
+                g.setColour (Curve::Colours::dimText.withAlpha (0.6f));
+                g.fillPath (envelope);
+            }
+            g.reduceClipRegion (juce::Rectangle<float> (dryEnd, plot.getY(), plot.getRight() - dryEnd, plot.getHeight() + 1.0f).toNearestInt());
+            g.setColour (colour.withAlpha (0.35f));
+            g.fillPath (envelope);
+            g.setColour (colour.brighter (0.25f));
+            g.strokePath (envelope, juce::PathStrokeType (1.2f));
+        }
+
+        void drawSweep (juce::Graphics& g, juce::Rectangle<float> area)
+        {
+            area = drawFrame (g, area);
+
+            auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (18.0f);
+            if (delays.size() < 2 || range.getStart() <= 0.0)
+                return;
+
+            // Longer delays up, on a log scale, with a little room above and below
+            const double low = range.getStart() / 1.15, high = range.getEnd() * 1.15;
+            const auto yFor = [&] (double d)
+            {
+                const double t = std::log (std::max (d, 1e-9) / low) / std::log (high / low);
+                return plot.getBottom() - (float) t * plot.getHeight();
+            };
+
+            // Grid lines at round delays, as many as fit
+            static constexpr double ticksMs[] = { 0.2, 0.3, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500 };
+            float lastY = 1.0e9f;
+            for (auto ms : ticksMs)
+            {
+                const double d = ms / 1000.0;
+                if (d < low || d > high)
+                    continue;
+                const float y = yFor (d);
+                if (lastY - y < 13.0f)
+                    continue;
+                lastY = y;
+                g.setColour (juce::Colours::white.withAlpha (0.06f));
+                g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
+                g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+                g.drawText (juce::String (ms, ms < 1.0 ? 1 : 0) + " ms", juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f),
+                            juce::Justification::centredRight, false);
+            }
+
+            drawSeconds (g, plot);
+
+            juce::Path trace;
+            for (size_t i = 0; i < delays.size(); ++i)
+            {
+                const juce::Point<float> p { plot.getX() + plot.getWidth() * (float) i / (float) (delays.size() - 1), yFor (delays[i]) };
+                if (i == 0)
+                    trace.startNewSubPath (p);
+                else
+                    trace.lineTo (p);
+            }
+            g.setColour (colour.withAlpha (0.25f));
+            g.strokePath (trace, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (colour.brighter (0.25f));
+            g.strokePath (trace, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        juce::Rectangle<int> panel, well;
+        std::vector<double> delays;
+        std::vector<float> echoes;
+        double echoDelay = 0.0;
+        juce::Range<double> range;
+        juce::Colour colour;
+        juce::String caption;
+    };
+}
 
 //==============================================================================
 class ModulationEditor final : public Curve::ScalingEditor,
@@ -21,9 +219,11 @@ class ModulationEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ModulationEditor (ModulationNode& owner)
-        : ScalingEditor (owner, 400, 270, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
           node (owner)
     {
+        content.addAndMakeVisible (sweepPanel);
+
         titleLabel.setText ("BBD Modulation", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -67,11 +267,18 @@ public:
         modeOneButton.setTooltip ("Left: dry + chorus. Right: dry - chorus");
         modeTwoButton.setTooltip ("Left: chorus only. Right: dry");
 
-        delayLabel.setFont (juce::FontOptions (10.0f));
+        delayLabel.setFont (juce::FontOptions (9.0f));
         delayLabel.setJustificationType (juce::Justification::centredRight);
-        delayLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        delayLabel.setBorderSize ({});
+        delayLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         delayLabel.setTooltip ("The delay right now");
         content.addAndMakeVisible (delayLabel);
+
+        // The pedal's knobs as on a pedal; Curve's own (Width, Low Filter, Drive, Noise) keep Curve's
+        for (auto* slider : { &manualSlider, &depthSlider, &rateSlider, &resonanceSlider, &chorusRateSlider, &chorusDepthSlider,
+                              &repeatRateSlider, &echoSlider, &intensitySlider, &vibratoRateSlider, &vibratoDepthSlider, &riseTimeSlider,
+                              &bassRateSlider, &bassDepthSlider, &bassLevelSlider })
+            slider->setLookAndFeel (&knobLook);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
@@ -92,20 +299,38 @@ private:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 76;
-        int x = width / 2 - 5 * segmentWidth / 2;
-        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton })
+        // Each model's tab as wide as its name, the room left shared out, so every name is at the
+        // same size (an equal width would shrink the longer names to fit)
+        const std::array<juce::TextButton*, 5> tabs { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton };
+        const int tabsWidth = 380;
+        std::array<int, 5> textWidths {};
+        int totalText = 0;
+        for (size_t i = 0; i < tabs.size(); ++i)
         {
-            b->setBounds (x, 34, segmentWidth, 22);
-            x += segmentWidth;
+            const auto font = tabs[i]->getLookAndFeel().getTextButtonFont (*tabs[i], 22);
+            textWidths[i] = juce::GlyphArrangement::getStringWidthInt (font, tabs[i]->getButtonText());
+            totalText += textWidths[i];
+        }
+        const int padding = juce::jmax (0, tabsWidth - totalText) / (int) tabs.size();
+        int x = width / 2 - tabsWidth / 2;
+        for (size_t i = 0; i < tabs.size(); ++i)
+        {
+            const int w = i + 1 < tabs.size() ? textWidths[i] + padding : width / 2 + tabsWidth / 2 - x;
+            tabs[i]->setBounds (x, 46, w, 22);
+            x += w;
         }
 
-        // The pedal's controls in a row, then Curve's own below
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        // The pedal's panel: the model, the delay's sweep and its controls; Curve's own below it
+        sweepPanel.setBounds (content.getLocalBounds());
+        sweepPanel.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        sweepPanel.toBack();
+
+        // The pedal's controls in a row on the panel (three centred), then Curve's own below it
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
         {
-            const int left = 10 + slot * slotWidth;
-            label.setBounds (left, 64, slotWidth, 16);
-            slider.setBounds (left + 4, 80, slotWidth - 8, 80);
+            const int left = 10 + juce::roundToInt (slot * slotWidth);
+            label.setBounds (left, 138, slotWidth, 16);
+            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
         };
 
         place (manualSlider, manualLabel, 0);
@@ -113,38 +338,45 @@ private:
         place (rateSlider, rateLabel, 2);
         place (resonanceSlider, resonanceLabel, 3);
 
-        place (repeatRateSlider, repeatRateLabel, 0);
-        place (echoSlider, echoLabel, 1);
-        place (intensitySlider, intensityLabel, 2);
-        smoothButton.setBounds (10 + 3 * slotWidth + 10, 104, slotWidth - 20, 24);
+        place (repeatRateSlider, repeatRateLabel, 0.5f);
+        place (echoSlider, echoLabel, 1.5f);
+        place (intensitySlider, intensityLabel, 2.5f);
 
-        place (vibratoRateSlider, vibratoRateLabel, 0);
-        place (vibratoDepthSlider, vibratoDepthLabel, 1);
-        place (riseTimeSlider, riseTimeLabel, 2);
+        place (vibratoRateSlider, vibratoRateLabel, 0.5f);
+        place (vibratoDepthSlider, vibratoDepthLabel, 1.5f);
+        place (riseTimeSlider, riseTimeLabel, 2.5f);
 
-        place (bassRateSlider, bassRateLabel, 0);
-        place (bassDepthSlider, bassDepthLabel, 1);
-        place (bassLevelSlider, bassLevelLabel, 2);
-        place (lowFilterSlider, lowFilterLabel, 3);
+        place (bassRateSlider, bassRateLabel, 0.5f);
+        place (bassDepthSlider, bassDepthLabel, 1.5f);
+        place (bassLevelSlider, bassLevelLabel, 2.5f);
 
-        place (chorusRateSlider, chorusRateLabel, 0);
-        place (chorusDepthSlider, chorusDepthLabel, 1);
-        place (chorusWidthSlider, chorusWidthLabel, 2);
-        modeLabel.setBounds (10 + 3 * slotWidth, 64, slotWidth, 16);
-        const int modeX = 10 + 3 * slotWidth + slotWidth / 2 - 40;
-        modeOneButton.setBounds (modeX, 104, 40, 24);
-        modeTwoButton.setBounds (modeX + 40, 104, 40, 24);
+        place (chorusRateSlider, chorusRateLabel, 0.5f);
+        place (chorusDepthSlider, chorusDepthLabel, 1.5f);
+        const int modeLeft = 10 + juce::roundToInt (2.5f * slotWidth);
+        modeLabel.setBounds (modeLeft, 138, slotWidth, 16);
+        const int modeX = modeLeft + slotWidth / 2 - 40;
+        modeOneButton.setBounds (modeX, 178, 40, 24);
+        modeTwoButton.setBounds (modeX + 40, 178, 40, 24);
 
-        driveLabel.setBounds (10, 168, slotWidth, 16);
-        driveSlider.setBounds (14, 184, slotWidth - 8, 60);
-        noiseLabel.setBounds (10 + slotWidth, 168, slotWidth, 16);
-        noiseSlider.setBounds (14 + slotWidth, 184, slotWidth - 8, 60);
-        delayLabel.setBounds (width - 130, content.getHeight() - 18, 122, 14);
+        // Curve's own: Drive, Noise and the model's addition (Width, Low Filter or Smooth)
+        const auto placeOwn = [&] (juce::Slider& slider, juce::Label& label, int slot)
+        {
+            label.setBounds (10 + slot * slotWidth, 244, slotWidth, 16);
+            slider.setBounds (14 + slot * slotWidth, 260, slotWidth - 8, 60);
+        };
+        placeOwn (driveSlider, driveLabel, 0);
+        placeOwn (noiseSlider, noiseLabel, 1);
+        placeOwn (chorusWidthSlider, chorusWidthLabel, 2);
+        placeOwn (lowFilterSlider, lowFilterLabel, 2);
+        smoothButton.setBounds (10 + 2 * slotWidth + 10, 270, slotWidth - 20, 24);
+
+        // The delay now, over the sweep's plot
+        delayLabel.setBounds (sweepPanel.getPlotArea().removeFromTop (12).removeFromRight (150));
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 164, slotWidth, 86 };
+        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -249,16 +481,66 @@ private:
 
         for (auto* c : std::initializer_list<juce::Component*> { &driveSlider, &driveLabel, &noiseSlider, &noiseLabel })
             c->setVisible (true);
+
+        showSweep();
+    }
+
+    /** The controls that shape the sweep, with the model, to see when it needs drawing again. */
+    std::array<float, 16> sweepKey() const
+    {
+        return { (float) node.getModel(), node.getManualParameter().get(), node.getDepthParameter().get(), node.getRateParameter().get(),
+                 node.getChorusRateParameter().get(), node.getChorusDepthParameter().get(), node.getRepeatRateParameter().get(),
+                 node.getEchoParameter().get(), node.getIntensityParameter().get(), node.getDriveParameter().get(),
+                 node.getSmoothParameter().isOn() ? 1.0f : 0.0f,
+                 node.getVibratoRateParameter().get(), node.getVibratoDepthParameter().get(), node.getRiseTimeParameter().get(),
+                 node.getBassRateParameter().get(), node.getBassDepthParameter().get() };
+    }
+
+    void showSweep()
+    {
+        shownKey = sweepKey();
+        const auto model = node.getModel();
+        const int stages = model == ModulationNode::Model::flanger ? 512 : model == ModulationNode::Model::delay ? 4096 : 1024;
+
+        // The clock moves the samples along the chip, stage by stage: the delay is the stages
+        // over twice the clock
+        const auto kHz = [stages] (double delay) { return 0.5 * stages / delay / 1000.0; };
+        const auto clockText = [] (double k) { return k < 10.0 ? juce::String (k, 1) : juce::String (juce::roundToInt (k)); };
+
+        if (model == ModulationNode::Model::delay)
+        {
+            const double delay = ModulationDsp::AnalogDelay::delaySecondsForRate (node.getRepeatRateParameter().get() / 100.0);
+            sweepPanel.setEchoes (node.previewEchoes (SweepPanel::seconds, 800), delay, modelColour (model),
+                                  "Echoes every " + juce::String (juce::roundToInt (1000.0 * delay)) + " ms: " + juce::String (stages)
+                                      + " stages at " + clockText (kHz (delay)) + " kHz");
+            return;
+        }
+
+        auto delays = node.previewDelays (SweepPanel::seconds, 400);
+        const auto [shortest, longest] = std::minmax_element (delays.begin(), delays.end());
+        const auto lowClock = kHz (*longest), highClock = kHz (*shortest);
+        const auto clock = std::abs (highClock - lowClock) < 0.05 * lowClock ? clockText (lowClock) + " kHz"
+                                                                             : clockText (lowClock) + "-" + clockText (highClock) + " kHz";
+        sweepPanel.setSweep (std::move (delays), ModulationNode::delayRange (model), modelColour (model),
+                             "Delay: " + juce::String (stages) + " stages, clock " + clock);
     }
 
     void timerCallback() override
     {
-        const auto text = "Delay " + juce::String (node.getDelayMs(), 2) + " ms";
+        if (sweepKey() != shownKey)
+            showSweep();
+
+        // The delay now, while it sweeps (the Analog Delay's caption already has its delay)
+        const double ms = node.getDelayMs();
+        const auto text = ms > 0.0 && node.getModel() != ModulationNode::Model::delay ? "Now " + juce::String (ms, 2) + " ms" : juce::String();
         if (delayLabel.getText() != text)
             delayLabel.setText (text, juce::dontSendNotification);
     }
 
     ModulationNode& node;
+    Curve::Faceplate::KnobLook knobLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
+    SweepPanel sweepPanel;
+    std::array<float, 16> shownKey {};
     juce::Label titleLabel;
     juce::TextButton flangerButton { "Flanger" }, chorusButton { "Chorus" }, delayButton { "Analog Delay" }, vibratoButton { "Vibrato" },
                      bassChorusButton { "Bass Chorus" };
@@ -466,7 +748,7 @@ double ModulationNode::noiseGain() const
     return db <= -40.0f ? 0.0 : std::pow (10.0, db / 20.0);
 }
 
-void ModulationNode::updateControls()
+ModulationDsp::Controls ModulationNode::flangerControls() const
 {
     ModulationDsp::Controls f;
     f.manual = manualParam->get() / 100.0;
@@ -475,8 +757,11 @@ void ModulationNode::updateControls()
     f.resonance = resonanceParam->get() / 100.0;
     f.driveDb = driveParam->get();
     f.noise = noiseGain();
-    flanger.setControls (f);
+    return f;
+}
 
+ModulationDsp::ChorusControls ModulationNode::chorusControls() const
+{
     ModulationDsp::ChorusControls c;
     c.rate = chorusRateParam->get() / 100.0;
     c.depth = chorusDepthParam->get() / 100.0;
@@ -484,8 +769,11 @@ void ModulationNode::updateControls()
     c.width = chorusWidthParam->get() / 100.0;
     c.driveDb = driveParam->get();
     c.noise = noiseGain();
-    chorus.setControls (c);
+    return c;
+}
 
+ModulationDsp::DelayControls ModulationNode::delayControls() const
+{
     ModulationDsp::DelayControls d;
     d.repeatRate = repeatRateParam->get() / 100.0;
     d.echo = echoParam->get() / 100.0;
@@ -493,16 +781,22 @@ void ModulationNode::updateControls()
     d.driveDb = driveParam->get();
     d.noise = noiseGain();
     d.imageFilter = smoothParam->isOn() ? 1.0 : 0.0;
-    delay.setControls (d);
+    return d;
+}
 
+ModulationDsp::VibratoControls ModulationNode::vibratoControls() const
+{
     ModulationDsp::VibratoControls v;
     v.rate = vibratoRateParam->get() / 100.0;
     v.depth = vibratoDepthParam->get() / 100.0;
     v.riseTime = riseTimeParam->get() / 100.0;
     v.driveDb = driveParam->get();
     v.noise = noiseGain();
-    vibrato.setControls (v);
+    return v;
+}
 
+ModulationDsp::BassChorusControls ModulationNode::bassChorusControls() const
+{
     ModulationDsp::BassChorusControls b;
     b.rate = bassRateParam->get() / 100.0;
     b.depth = bassDepthParam->get() / 100.0;
@@ -510,7 +804,79 @@ void ModulationNode::updateControls()
     b.lowFilter = lowFilterParam->get() / 100.0;
     b.driveDb = driveParam->get();
     b.noise = noiseGain();
-    bassChorus.setControls (b);
+    return b;
+}
+
+void ModulationNode::updateControls()
+{
+    flanger.setControls (flangerControls());
+    chorus.setControls (chorusControls());
+    delay.setControls (delayControls());
+    vibrato.setControls (vibratoControls());
+    bassChorus.setControls (bassChorusControls());
+}
+
+std::vector<double> ModulationNode::previewDelays (double seconds, int points) const
+{
+    using namespace ModulationDsp;
+    switch (getModel())
+    {
+        case Model::flanger:    return ModulationDsp::previewDelays<Flanger> (flangerControls(), seconds, points);
+        case Model::chorus:     return ModulationDsp::previewDelays<Chorus> (chorusControls(), seconds, points);
+        case Model::delay:      return ModulationDsp::previewDelays<AnalogDelay> (delayControls(), seconds, points);
+        case Model::vibrato:    return ModulationDsp::previewDelays<Vibrato> (vibratoControls(), seconds, points);
+        case Model::bassChorus: return ModulationDsp::previewDelays<BassChorus> (bassChorusControls(), seconds, points);
+    }
+    return {};
+}
+
+juce::Range<double> ModulationNode::delayRange (Model model)
+{
+    // The sweeps at the controls' ends, fast, so a second covers a whole cycle; worked out once
+    static const std::array<juce::Range<double>, 5> ranges = []
+    {
+        using namespace ModulationDsp;
+        std::array<juce::Range<double>, 5> r;
+        const auto add = [] (juce::Range<double>& range, const std::vector<double>& delays)
+        {
+            for (auto d : delays)
+                range = range.isEmpty() && range.getStart() <= 0.0 ? juce::Range<double> (d, d) : range.getUnionWith (d);
+        };
+
+        for (double manual : { 0.0, 1.0 })
+            for (double depth : { 0.0, 1.0 })
+            {
+                Controls f;
+                f.manual = manual;
+                f.depth = depth;
+                f.rate = 1.0;
+                add (r[(size_t) Model::flanger], ModulationDsp::previewDelays<Flanger> (f, 1.0, 400));
+            }
+
+        ChorusControls c;
+        c.depth = 1.0;
+        c.rate = 1.0;
+        add (r[(size_t) Model::chorus], ModulationDsp::previewDelays<Chorus> (c, 1.0, 400));
+
+        for (double rate : { 0.0, 1.0 })
+        {
+            DelayControls d;
+            d.repeatRate = rate;
+            add (r[(size_t) Model::delay], ModulationDsp::previewDelays<AnalogDelay> (d, 0.1, 4));
+        }
+
+        VibratoControls v;
+        v.depth = 1.0;
+        v.rate = 1.0;
+        add (r[(size_t) Model::vibrato], ModulationDsp::previewDelays<Vibrato> (v, 2.0, 800));
+
+        BassChorusControls b;
+        b.depth = 1.0;
+        b.rate = 1.0;
+        add (r[(size_t) Model::bassChorus], ModulationDsp::previewDelays<BassChorus> (b, 4.0, 800));
+        return r;
+    }();
+    return ranges[(size_t) juce::jlimit (0, 4, (int) model)];
 }
 
 void ModulationNode::prepareToPlay (double sampleRate, int samplesPerBlock)

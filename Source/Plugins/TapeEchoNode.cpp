@@ -14,6 +14,7 @@
 
 #include "TapeEchoNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 
 namespace
 {
@@ -49,6 +50,118 @@ namespace
     private:
         bool lit = false;
     };
+
+    /**
+        The hardware's part of the window: a panel behind its controls, with a window onto the
+        tape's path: the tape running past the erase and record heads and the three playback
+        heads at their spacing. The heads Mode selects are lit.
+        Drawn once, when it changes; it doesn't move.
+    */
+    class Machine final : public juce::Component
+    {
+    public:
+        Machine()
+        {
+            setInterceptsMouseClicks (false, false);
+            setBufferedToImage (true);
+        }
+
+        void setAreas (juce::Rectangle<int> newPanel, juce::Rectangle<int> newWell)
+        {
+            panel = newPanel;
+            well = newWell;
+            repaint();
+        }
+
+        void setHeads (int heads)
+        {
+            if (lit != heads)
+            {
+                lit = heads;
+                repaint();
+            }
+        }
+
+        void setAccent (juce::Colour c) { accent = c; }
+
+        void paint (juce::Graphics& g) override
+        {
+            if (panel.isEmpty())
+                return;
+
+            Curve::Faceplate::drawPanel (g, panel.toFloat(), Curve::Faceplate::panelColour (accent));
+            Curve::Faceplate::drawWell (g, well.toFloat());
+            juce::Graphics::ScopedSaveState state (g);
+            juce::Path inside;
+            inside.addRoundedRectangle (well.toFloat().reduced (1.0f), 5.0f);
+            g.reduceClipRegion (inside);
+            drawTapePath (g, well.toFloat().reduced (8.0f, 4.0f));
+        }
+
+    private:
+        void drawTapePath (juce::Graphics& g, juce::Rectangle<float> area)
+        {
+            // Seen from the front, as in the service notes' head alignment figure: the heads'
+            // faces, the tape across their middle. Along the tape, in head 1's distances from
+            // the record head: the erase head before it, the playback heads at their spacing
+            constexpr float from = -1.75f, to = 3.6f, eraseAt = -1.0f;
+            const auto xAt = [&] (double d) { return area.getX() + (float) ((d - from) / (to - from)) * area.getWidth(); };
+
+            const float headTop = area.getY() + 1.0f, headHeight = 31.0f, headWidth = 22.0f;
+            const float tapeHeight = 11.0f, tapeTop = headTop + (headHeight - tapeHeight) / 2.0f;
+            const float labelTop = headTop + headHeight + 1.0f;
+
+            // The heads: a face with its gap down the middle, in a shield
+            const auto head = [&] (float at, const juce::String& label, bool isLit)
+            {
+                const auto body = juce::Rectangle<float> (headWidth, headHeight).withCentre ({ xAt (at), headTop + headHeight / 2.0f });
+                if (isLit)
+                {
+                    g.setColour (accent.withAlpha (0.25f));
+                    g.fillRoundedRectangle (body.expanded (5.0f, 3.0f), 6.0f);
+                }
+                const auto light = isLit ? accent.interpolatedWith (juce::Colour (0xffd8dbe1), 0.35f) : juce::Colour (0xffb9bcc4);
+                const auto dark = isLit ? accent.darker (0.7f) : juce::Colour (0xff4f535b);
+                g.setGradientFill (juce::ColourGradient::horizontal (dark, body.getX(), light, body.getCentreX()));
+                g.fillRoundedRectangle (body.withWidth (headWidth / 2.0f + 1.0f), 3.0f);
+                g.setGradientFill (juce::ColourGradient::horizontal (light, body.getCentreX(), dark, body.getRight()));
+                g.fillRoundedRectangle (body.withTrimmedLeft (headWidth / 2.0f - 1.0f), 3.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.6f));
+                g.drawRoundedRectangle (body, 3.0f, 0.8f);
+
+                // The face's core and gap, seen above and below the tape
+                const auto core = body.reduced (headWidth * 0.30f, 3.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.35f));
+                g.drawRect (core, 0.8f);
+                g.setColour (juce::Colours::black.withAlpha (0.7f));
+                g.drawLine (core.getCentreX(), core.getY(), core.getCentreX(), core.getBottom(), 1.0f);
+
+                g.setColour (isLit ? accent : Curve::Colours::dimText);
+                g.setFont (juce::FontOptions (10.0f));
+                g.drawText (label, juce::Rectangle<float> (44.0f, 12.0f).withCentre ({ body.getCentreX(), labelTop + 6.0f }),
+                            juce::Justification::centred, false);
+            };
+            head (eraseAt, "Erase", false);
+            head (0.0f, "Record", true);
+            for (int k = 0; k < 3; ++k)
+                head ((float) TapeEchoDsp::headRatios[(size_t) k], juce::String (k + 1), ((lit >> k) & 1) != 0);
+
+            // The tape across them, edge to edge of the window
+            const auto tape = juce::Rectangle<float> (area.getX() - 10.0f, tapeTop, area.getWidth() + 20.0f, tapeHeight);
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillRect (tape.translated (0.0f, 1.0f));
+            g.setGradientFill (juce::ColourGradient::vertical (juce::Colour (0xff6a4b35), tape.getY(), juce::Colour (0xff3b2a1e), tape.getBottom()));
+            g.fillRect (tape);
+            g.setColour (juce::Colour (0xffb08a66).withAlpha (0.45f));
+            g.drawHorizontalLine (juce::roundToInt (tape.getY() + 1.0f), tape.getX(), tape.getRight());
+            g.setColour (juce::Colours::black.withAlpha (0.45f));
+            g.drawHorizontalLine (juce::roundToInt (tape.getBottom() - 1.0f), tape.getX(), tape.getRight());
+        }
+
+        juce::Rectangle<int> panel, well;
+        int lit = 0;
+        juce::Colour accent;
+    };
 }
 
 //==============================================================================
@@ -57,9 +170,12 @@ class TapeEchoEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit TapeEchoEditor (TapeEchoNode& owner)
-        : ScalingEditor (owner, baseWidth, 300, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, 370, Bypass::withSwitch),
           node (owner)
     {
+        machine.setAccent (accent);
+        content.addAndMakeVisible (machine);
+
         titleLabel.setText ("Tape Echo", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -126,7 +242,12 @@ public:
         setCompactName ("Tape Echo");
 
         syncBinding.onParameterChanged = [this] { showSync(); };
-        modeBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
+        modeBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); showHeads(); };
+        showHeads();
+
+        // The hardware's knobs as on its panel; Curve's own keep Curve's
+        for (auto* slider : { &inputSlider, &repeatRateSlider, &divisionSlider, &intensitySlider, &echoSlider, &bassSlider, &trebleSlider })
+            slider->setLookAndFeel (&knobLook);
         longBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
         showSync();
         openAtBaseSize();
@@ -147,12 +268,17 @@ public:
 
         const int segmentWidth = 52;
         int x = width / 2 - (int) modeButtons.size() * segmentWidth / 2;
-        modeLabel.setBounds (x - 50, 34, 44, 22);
+        modeLabel.setBounds (x - 50, 44, 44, 22);
         for (auto& b : modeButtons)
         {
-            b.setBounds (x, 34, segmentWidth, 22);
+            b.setBounds (x, 44, segmentWidth, 22);
             x += segmentWidth;
         }
+
+        // The hardware's panel: Mode, the tape's path and its controls; Curve's own below it
+        machine.setBounds (content.getLocalBounds());
+        machine.setAreas ({ 6, 38, width - 12, 196 }, { 14, 72, width - 28, 54 });
+        machine.toBack();
 
         // The hardware's controls in a row, then Curve's own below
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top, int size)
@@ -162,23 +288,23 @@ public:
             slider.setBounds (left + 4, top + 16, slotWidth - 8, size);
         };
 
-        place (inputSlider, inputLabel, 0, 66, 80);
-        place (repeatRateSlider, repeatRateLabel, 1, 66, 80);
-        place (divisionSlider, divisionLabel, 1, 66, 80);
-        place (intensitySlider, intensityLabel, 2, 66, 80);
-        place (echoSlider, echoLabel, 3, 66, 80);
-        place (bassSlider, bassLabel, 4, 66, 80);
-        place (trebleSlider, trebleLabel, 5, 66, 80);
-        lamp.setBounds (10 + slotWidth - 22, 66, 16, 16);
+        place (inputSlider, inputLabel, 0, 132, 80);
+        place (repeatRateSlider, repeatRateLabel, 1, 132, 80);
+        place (divisionSlider, divisionLabel, 1, 132, 80);
+        place (intensitySlider, intensityLabel, 2, 132, 80);
+        place (echoSlider, echoLabel, 3, 132, 80);
+        place (bassSlider, bassLabel, 4, 132, 80);
+        place (trebleSlider, trebleLabel, 5, 132, 80);
+        lamp.setBounds (10 + slotWidth - 22, 132, 16, 16);
 
         // The switches in two columns, the readout under them
-        noiseButton.setBounds (14, 180, slotWidth - 4, 22);
-        syncButton.setBounds (14 + slotWidth, 180, slotWidth - 4, 22);
-        longButton.setBounds (14, 206, slotWidth - 4, 22);
-        readout.setBounds (10 + slotWidth - 10, 232, slotWidth + 20, 14);
-        place (wearSlider, wearLabel, 2, 172, 66);
-        place (darkeningSlider, darkeningLabel, 3, 172, 66);
-        place (mixSlider, mixLabel, 4, 172, 66);
+        noiseButton.setBounds (14, 250, slotWidth - 4, 22);
+        syncButton.setBounds (14 + slotWidth, 250, slotWidth - 4, 22);
+        longButton.setBounds (14, 276, slotWidth - 4, 22);
+        readout.setBounds (10 + slotWidth - 10, 302, slotWidth + 20, 14);
+        place (wearSlider, wearLabel, 2, 242, 66);
+        place (darkeningSlider, darkeningLabel, 3, 242, 66);
+        place (mixSlider, mixLabel, 4, 242, 66);
     }
 
 private:
@@ -188,7 +314,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 5 * slotWidth, 168, slotWidth, 120 };
+        return { 10 + 5 * slotWidth, 238, slotWidth, 120 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -223,6 +349,11 @@ private:
                                  : "The playback heads that play: their echoes come at about 1, 2 and 3 times head 1's delay");
     }
 
+    void showHeads()
+    {
+        machine.setHeads (TapeEchoDsp::modeHeads[(size_t) juce::jlimit (0, 6, node.getModeParameter().getIndex())]);
+    }
+
     void timerCallback() override
     {
         const double ms = node.getDelayMs();
@@ -235,6 +366,8 @@ private:
     }
 
     TapeEchoNode& node;
+    Curve::Faceplate::KnobLook knobLook;   // before the sliders, so it outlives them
+    Machine machine;
     juce::Label titleLabel, modeLabel;
     std::array<juce::TextButton, 7> modeButtons;
     juce::ToggleButton syncButton { "Sync" }, noiseButton { "Noise" }, longButton { "Long" };

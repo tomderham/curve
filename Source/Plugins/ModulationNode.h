@@ -104,6 +104,19 @@ public:
 
     Model getModel() const noexcept { return (Model) juce::jlimit (0, 4, modelParam->getIndex()); }
 
+    /** For the editor's picture: the delay (s) over the first `seconds` after the model starts
+        at the controls as they are, at `points` times. The model's own sweep, run apart from the
+        audio; call from the message thread. */
+    std::vector<double> previewDelays (double seconds, int points) const;
+
+    /** The shortest and longest delays (s) a model's controls reach, for the picture's scale. */
+    static juce::Range<double> delayRange (Model);
+
+    /** For the editor's picture of the Analog Delay: its output's peak in `points` slices of the
+        first `seconds` after a short burst, through the whole circuit at the controls as they
+        are (ModulationDsp::previewEchoes). About 10 ms; call from the message thread. */
+    std::vector<float> previewEchoes (double seconds, int points) const { return ModulationDsp::previewEchoes (delayControls(), seconds, points); }
+
     /** The BBD delay right now, in milliseconds, for the editor. */
     float getDelayMs() const noexcept { return delayMs.load (std::memory_order_relaxed); }
 
@@ -111,6 +124,11 @@ private:
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
     InternalParameter* addRate (const juce::String& id, const juce::String& name, float defaultPercent, double (*hz) (double));
     void updateControls();
+    ModulationDsp::Controls flangerControls() const;
+    ModulationDsp::ChorusControls chorusControls() const;
+    ModulationDsp::DelayControls delayControls() const;
+    ModulationDsp::VibratoControls vibratoControls() const;
+    ModulationDsp::BassChorusControls bassChorusControls() const;
     void resetModel (Model);
     void processModel (Model, float* const* data, int numChannels, int numSamples);
     double delaySeconds (Model) const noexcept;

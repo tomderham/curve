@@ -125,6 +125,22 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
 
     save ({});
 
+    // Each model, for effects with a Model choice
+    for (auto* p : processor.getParameters())
+        if (auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (p); hosted != nullptr && hosted->getParameterID() == "model")
+        {
+            const auto original = p->getValue();
+            const int count = p->getNumSteps();
+            for (int i = 0; i < count; ++i)
+            {
+                p->setValueNotifyingHost ((float) i / (float) juce::jmax (1, count - 1));
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+                save ("-model" + juce::String (i + 1));
+            }
+            p->setValueNotifyingHost (original);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        }
+
     // Narrower, as a window dragged tall and thin, for an effect's narrow layout
     const auto size = editor->getBounds();
     editor->setSize (juce::jmax (180, size.getWidth() * 6 / 10), size.getHeight() * 14 / 10);

@@ -1045,6 +1045,80 @@ int main()
         }
     }
 
+    // The editor's picture of the sweep runs the model's own sweep: it must match a model
+    // processing audio at the same rate, sample for sample, over a few seconds
+    {
+        const auto compare = [] (const char* label, auto model, const auto& controls)
+        {
+            constexpr double rate = 4000.0, seconds = 3.0;
+            constexpr int points = 61;
+            const auto preview = previewDelays<std::remove_reference_t<decltype (*model)>> (controls, seconds, points);
+            model->setControls (controls);
+            model->prepare (rate, 1);
+            std::vector<float> silence (1, 0.0f);
+            float* channel = silence.data();
+            double worst = 0.0;
+            const double perPoint = seconds * rate / (points - 1);
+            double done = 0.0;
+            for (int i = 0; i < points; ++i)
+            {
+                for (; done < i * perPoint; done += 1.0)
+                {
+                    silence[0] = 0.0f;
+                    model->process (&channel, 1, 1);
+                }
+                worst = std::max (worst, std::abs (model->getDelaySeconds() - preview[(size_t) i]));
+            }
+            char name[120];
+            std::snprintf (name, sizeof name, "%s preview matches the running model (s)", label);
+            check (name, worst, 0.0, 1e-12);
+        };
+
+        Controls f;
+        f.manual = 0.3;
+        f.depth = 0.8;
+        f.rate = 0.7;
+        compare ("flanger", std::make_unique<Flanger>(), f);
+        ChorusControls c;
+        c.depth = 0.9;
+        c.rate = 0.6;
+        compare ("chorus", std::make_unique<Chorus>(), c);
+        DelayControls d;
+        d.repeatRate = 0.42;
+        compare ("analog delay", std::make_unique<AnalogDelay>(), d);
+        check ("analog delay preview is Repeat Rate's delay (s)", previewDelays<AnalogDelay> (d, 0.1, 2)[1], AnalogDelay::delaySecondsForRate (0.42), 1e-12);
+        // The echoes' picture: the burst, then echoes a Repeat Rate's delay apart, each quieter
+        {
+            DelayControls e;
+            e.repeatRate = 0.5;
+            e.intensity = 0.6;
+            const double delay = AnalogDelay::delaySecondsForRate (0.5);
+            const int points = 4000;   // a millisecond each
+            const auto peaks = previewEchoes (e, 4.0, points);
+            const auto peakNear = [&] (double t)
+            {
+                float p = 0.0f;
+                for (int i = (int) ((t - 0.01) * 1000.0); i < (int) ((t + 0.02) * 1000.0); ++i)
+                    p = std::max (p, peaks[(size_t) std::clamp (i, 0, points - 1)]);
+                return 20.0 * std::log10 (p + 1e-9);
+            };
+            check ("echo picture: first echo (dBFS)", peakNear (delay), -15.5, 1.0);
+            check ("echo picture: second echo, under the first (dB)", peakNear (2.0 * delay) - peakNear (delay), -8.6, 1.0);
+            check ("echo picture: quiet between the burst and the first echo (dBFS)",
+                   20.0 * std::log10 (peaks[(size_t) (delay * 500.0)] + 1e-9), -120.0, 60.0);
+        }
+
+        VibratoControls v;
+        v.depth = 0.7;
+        v.rate = 0.4;
+        v.riseTime = 0.5;
+        compare ("vibrato", std::make_unique<Vibrato>(), v);
+        BassChorusControls b;
+        b.depth = 0.8;
+        b.rate = 0.5;
+        compare ("bass chorus", std::make_unique<BassChorus>(), b);
+    }
+
     std::printf (failures == 0 ? "all modulation tests passed\n" : "%d modulation tests FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }
