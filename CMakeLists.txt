@@ -3,7 +3,15 @@ project(Curve VERSION 1.7.1)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.2" CACHE STRING "Minimum macOS version" FORCE)
 set(CMAKE_OSX_SYSROOT "macosx" CACHE STRING "Use the latest installed macOS SDK")
-set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64")
+# For day-to-day work (scripts/build.sh, into build-dev): this Mac's architecture only and no
+# link-time optimization, so a small change builds in seconds. Releases leave it off
+option(CURVE_DEV "Faster development build: this Mac's architecture only, no LTO" OFF)
+
+if(CURVE_DEV)
+    set(CMAKE_OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+else()
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64")
+endif()
 
 add_compile_definitions(MAC_OS_X_VERSION_MIN_REQUIRED=140200)
 add_compile_options(-Wno-deprecated-declarations)
@@ -148,7 +156,7 @@ target_link_libraries(Curve PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_recommended_config_flags
-    juce::juce_recommended_lto_flags
+    $<$<NOT:$<BOOL:${CURVE_DEV}>>:juce::juce_recommended_lto_flags>
     juce::juce_recommended_warning_flags
     "-framework CoreAudio"
     "-framework ServiceManagement"
@@ -171,6 +179,7 @@ if(APPLE)
                 --localization "${CMAKE_CURRENT_SOURCE_DIR}/localization"
                 --resources "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Resources"
                 --version "${PROJECT_VERSION}"
+                --stamp "${CMAKE_CURRENT_BINARY_DIR}/help-book.stamp"
         COMMENT "Building the Curve Help book"
     )
 

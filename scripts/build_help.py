@@ -9,6 +9,7 @@ tables and fenced code blocks.
 """
 
 import argparse
+import hashlib
 import html
 import json
 import plistlib
@@ -346,7 +347,19 @@ def main():
     parser.add_argument("--localization", type=Path, required=True, help="folder containing a subfolder for each language")
     parser.add_argument("--resources", type=Path, required=True, help="the app bundle's Resources folder")
     parser.add_argument("--version", required=True, help="Curve version")
+    parser.add_argument("--stamp", type=Path,
+                        help="file recording what the book was last built from; unchanged, the build is skipped")
     args = parser.parse_args()
+
+    # The build runs after every link, and indexing every language takes minutes, so it's skipped
+    # when the guide, the translations, this script and the version are as last time, and the book
+    # is still in the bundle
+    fingerprint = inputs_fingerprint(args.guide, args.localization, args.version)
+
+    if (args.stamp is not None and args.stamp.is_file() and args.stamp.read_text() == fingerprint
+            and (args.resources / "Curve.help").is_dir()):
+        print("Help book unchanged, not rebuilt")
+        return
 
     translations = {folder.name: folder for folder in sorted(args.localization.iterdir())
                     if (folder / "guide").is_dir()}
@@ -354,6 +367,20 @@ def main():
     build_book(args.guide, translations, args.resources, args.version)
     copy_app_strings(args.localization, translations, args.resources)
     copy_plain_text_guide(args.guide, args.resources)
+
+    if args.stamp is not None:
+        args.stamp.write_text(fingerprint)
+
+
+def inputs_fingerprint(guide_dir, localization_dir, version):
+    digest = hashlib.sha256(version.encode())
+
+    for path in [Path(__file__).resolve(), *sorted(guide_dir.rglob("*")), *sorted(localization_dir.rglob("*"))]:
+        if path.is_file():
+            digest.update(str(path).encode())
+            digest.update(path.read_bytes())
+
+    return digest.hexdigest()
 
 
 if __name__ == "__main__":

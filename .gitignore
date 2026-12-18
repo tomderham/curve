@@ -9,4 +9,5 @@ __pycache__/
 dSYMs/
 dmg_staging/
 build-release/
+build-dev/
 build-fx/
