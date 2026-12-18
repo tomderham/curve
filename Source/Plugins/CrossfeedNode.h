@@ -23,7 +23,8 @@
 //==============================================================================
 /**
     An internal AudioProcessor that implements headphone crossfeed: each ear gets the other channel,
-    low-passed and delayed, the way it hears the other speaker (see CrossfeedDsp.h). No latency.
+    low-passed and delayed, the way it hears the other speaker (see CrossfeedDsp.h). Two models:
+    Classic, and Natural, with the speakers' angle. No latency.
 
     It has its own bypass, so its window can have a bypass switch; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms, and switching back on starts the crossfeed afresh.
@@ -62,10 +63,17 @@ public:
     /** How much crossfeed, 0..100%: 0% passes the input through, 100% is the full crossfeed, as in
         earlier versions. */
     InternalParameter& getAmountParameter() noexcept { return *amountParam; }
+    InternalParameter& getModelParameter() noexcept  { return *modelParam; }    // Classic, Natural
+    InternalParameter& getAngleParameter() noexcept  { return *angleParam; }    // Natural's, in degrees
     InternalParameter& getBypassParam() noexcept     { return *bypassParam; }
+
+    /** The model and angle the parameters ask for. */
+    CrossfeedDsp::Settings currentSettings() const noexcept;
 
 private:
     InternalParameter* amountParam = nullptr;
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* angleParam = nullptr;
     InternalParameter* bypassParam = nullptr;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 crossfeeding, 1 passing the input through

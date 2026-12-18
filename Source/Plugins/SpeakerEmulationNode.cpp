@@ -101,20 +101,121 @@ SpeakerEmulationNode::SpeakerEmulationNode()
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
 
+    // Natural's
+    {
+        auto p = InternalParameter::makeChoice ("model", "Model", { "Classic", "Natural" }, 0);
+        modelParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+    const auto meters = [this] (const char* id, const char* name, double low, double high, float step, float initial)
+    {
+        InternalParameter::Options options;
+        options.label = "m";
+        options.valueToText = [step] (float v) { return juce::String (v, step < 0.1f ? 2 : 1) + " m"; };
+        auto p = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> ((float) low, (float) high, step), initial, options);
+        auto* raw = p.get();
+        addHostedParameter (std::move (p));
+        return raw;
+    };
+    {
+        using namespace SpeakerEmulationDsp::Natural;
+        const SpeakerEmulationDsp::Settings defaults;
+        widthParam = meters ("width", "Width", minWidth, maxWidth, 0.1f, (float) defaults.widthMeters);
+        lengthParam = meters ("length", "Length", minLength, maxLength, 0.1f, (float) defaults.lengthMeters);
+        heightParam = meters ("height", "Height", minHeight, maxHeight, 0.1f, (float) defaults.heightMeters);
+        distanceParam = meters ("distance", "Distance", minDistance, maxDistance, 0.05f, (float) defaults.distanceMeters);
+    }
+    {
+        InternalParameter::Options options;
+        options.label = juce::String::fromUTF8 ("\xc2\xb0");
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + juce::String::fromUTF8 ("\xc2\xb0"); };
+        auto p = std::make_unique<InternalParameter> ("angle", "Angle",
+                                                      juce::NormalisableRange<float> ((float) CrossfeedDsp::minAngleDegrees,
+                                                                                      (float) CrossfeedDsp::maxAngleDegrees, 1.0f),
+                                                      30.0f, options);
+        angleParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        const SpeakerEmulationDsp::Settings defaults;
+        auto p = std::make_unique<InternalParameter> ("treatment", "Treatment", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f),
+                                                      (float) (100.0 * defaults.treatment), options);
+        treatmentParam = p.get();
+        addHostedParameter (std::move (p));
+
+        // Most of the knob's travel for the low end, where the default (a well-diffused room) is
+        juce::NormalisableRange<float> range (0.0f, 100.0f, 1.0f);
+        range.setSkewForCentre (20.0f);
+        auto r = std::make_unique<InternalParameter> ("reflections", "Reflections", range, (float) (100.0 * defaults.reflections), options);
+        reflectionsParam = r.get();
+        addHostedParameter (std::move (r));
+    }
+    {
+        auto p = InternalParameter::makeChoice ("monitors", "Monitors", { "Mains", "Midfield", "Coaxial", "Nearfield" },
+                                                (int) SpeakerEmulationDsp::Settings().monitors);
+        monitorsParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+        const auto percent = [&options, this] (const char* id, const char* name)
+        {
+            using SpeakerEmulationDsp::Natural::Head::minSize, SpeakerEmulationDsp::Natural::Head::maxSize;
+            auto p = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> ((float) (100.0 * minSize), (float) (100.0 * maxSize), 1.0f),
+                                                          100.0f, options);
+            auto* raw = p.get();
+            addHostedParameter (std::move (p));
+            return raw;
+        };
+        headParam = percent ("head", "Head");
+        pinnaParam = percent ("pinna", "Pinna");
+
+        auto r = std::make_unique<InternalParameter> ("roomEq", "Room EQ", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 0.0f, options);
+        roomEqParam = r.get();
+        addHostedParameter (std::move (r));
+    }
+    {
+        auto p = InternalParameter::makeBool ("console", "Console", false);
+        consoleParam = p.get();
+        addHostedParameter (std::move (p));
+    }
+
+    lastMonitors = monitorsParam->getIndex();
+    monitorsParam->addListener (this);
+
     builder = std::make_unique<Builder> (*this);
 }
 
 SpeakerEmulationNode::~SpeakerEmulationNode()
 {
+    monitorsParam->removeListener (this);
     builder.reset();   // before the player it hands responses to
 }
 
 SpeakerEmulationDsp::Settings SpeakerEmulationNode::currentSettings() const
 {
     SpeakerEmulationDsp::Settings s;
+    s.model = modelParam->getIndex() == 1 ? SpeakerEmulationDsp::Model::natural : SpeakerEmulationDsp::Model::classic;
     s.ambienceDb = ambienceParam->get();
     s.size = sizeParam->get() / 100.0;
     s.damping = dampingParam->get() / 100.0;
+    s.widthMeters = widthParam->get();
+    s.lengthMeters = lengthParam->get();
+    s.heightMeters = heightParam->get();
+    s.distanceMeters = distanceParam->get();
+    s.angleDegrees = angleParam->get();
+    s.treatment = treatmentParam->get() / 100.0;
+    s.reflections = reflectionsParam->get() / 100.0;
+    s.monitors = (SpeakerEmulationDsp::Monitors) juce::jlimit (0, SpeakerEmulationDsp::numMonitors - 1, monitorsParam->getIndex());
+    s.headSize = headParam->get() / 100.0;
+    s.pinnaSize = pinnaParam->get() / 100.0;
+    s.console = consoleParam->isOn();
+    s.roomEq = roomEqParam->get() / 100.0;
     return s;
 }
 
@@ -129,9 +230,19 @@ void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settin
     if (std::abs (rate - builtRate) < 0.01 && settings == builtSettings)
         return;
 
-    player.offer (std::make_unique<ConvolutionDsp::Engine> (SpeakerEmulationDsp::makeClassic (rate, settings), 2, false, rate, 1.0));
+    player.offer (std::make_unique<ConvolutionDsp::Engine> (SpeakerEmulationDsp::makeResponses (rate, settings), 2, false, rate, 1.0));
     builtRate = rate;
     builtSettings = settings;
+}
+
+bool SpeakerEmulationNode::isUpdating()
+{
+    if (preparedRate.load() <= 0.0)
+        return false;
+    std::unique_lock<std::mutex> lock (buildLock, std::try_to_lock);
+    if (! lock.owns_lock())
+        return true;   // building
+    return std::abs (preparedRate.load() - builtRate) >= 0.01 || currentSettings() != builtSettings;
 }
 
 bool SpeakerEmulationNode::waitUntilBuilt (int milliseconds)
@@ -149,26 +260,63 @@ bool SpeakerEmulationNode::waitUntilBuilt (int milliseconds)
     return false;
 }
 
-// Version 1. A preset from before Speaker Emulation had settings has no state: the defaults, which are
-// the room as it was.
+// Version 2. A preset from before Speaker Emulation had settings has no state: the defaults, which are
+// the room as it was. One from before Natural has no model: Classic. Before version 2, Distance's
+// default was 1.5 m for every kind of speaker.
 void SpeakerEmulationNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("SPEAKER_EMULATION_SETTINGS");
-    for (auto* p : { ambienceParam, sizeParam, dampingParam })
+    xml.setAttribute ("model", modelParam->getIndex() == 1 ? "natural" : "classic");
+    for (auto* p : { ambienceParam, sizeParam, dampingParam, widthParam, lengthParam, heightParam, distanceParam, angleParam, treatmentParam, reflectionsParam,
+                     headParam, pinnaParam, roomEqParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
+    xml.setAttribute ("monitors", monitorsParam->getIndex());
+    xml.setAttribute ("console", consoleParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
-    xml.setAttribute ("version", 1);
+    xml.setAttribute ("version", 2);
     copyXmlToBinary (xml, destData);
+}
+
+void SpeakerEmulationNode::parameterValueChanged (int, float)
+{
+    const int now = monitorsParam->getIndex(), before = lastMonitors.exchange (now);
+    if (now == before || loadingState)
+        return;
+    using SpeakerEmulationDsp::defaultDistanceMeters, SpeakerEmulationDsp::numMonitors;
+    if (std::abs (distanceParam->get() - (float) defaultDistanceMeters[juce::jlimit (0, numMonitors - 1, before)]) < 0.01f)
+        distanceParam->set ((float) defaultDistanceMeters[juce::jlimit (0, numMonitors - 1, now)]);
 }
 
 void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    const juce::ScopedValueSetter<bool> loading (loadingState, true);
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName ("SPEAKER_EMULATION_SETTINGS"))
         {
             ambienceParam->set ((float) xml->getDoubleAttribute ("ambience", 0.0));
             sizeParam->set ((float) xml->getDoubleAttribute ("size", 100.0));
             dampingParam->set ((float) xml->getDoubleAttribute ("damping", 0.0));
+            modelParam->set (xml->getStringAttribute ("model", "classic") == "natural" ? 1.0f : 0.0f);
+            const SpeakerEmulationDsp::Settings defaults;
+            widthParam->set ((float) xml->getDoubleAttribute ("width", defaults.widthMeters));
+            lengthParam->set ((float) xml->getDoubleAttribute ("length", defaults.lengthMeters));
+            heightParam->set ((float) xml->getDoubleAttribute ("height", defaults.heightMeters));
+            // Before version 2, Distance's default was 1.5 m whatever the speakers: still at it, it's the default
+            const int monitors = juce::jlimit (0, SpeakerEmulationDsp::numMonitors - 1, xml->getIntAttribute ("monitors", (int) defaults.monitors));
+            const double kindDefault = SpeakerEmulationDsp::defaultDistanceMeters[monitors];
+            double distance = xml->getDoubleAttribute ("distance", kindDefault);
+            if (xml->getIntAttribute ("version", 1) < 2 && std::abs (distance - 1.5) < 0.01)
+                distance = kindDefault;
+            distanceParam->set ((float) distance);
+            angleParam->set ((float) xml->getDoubleAttribute ("angle", defaults.angleDegrees));
+            treatmentParam->set ((float) xml->getDoubleAttribute ("treatment", 100.0 * defaults.treatment));
+            reflectionsParam->set ((float) xml->getDoubleAttribute ("reflections", 100.0 * defaults.reflections));
+            monitorsParam->set ((float) xml->getIntAttribute ("monitors", (int) defaults.monitors));
+            lastMonitors = monitorsParam->getIndex();
+            headParam->set ((float) xml->getDoubleAttribute ("head", 100.0 * defaults.headSize));
+            pinnaParam->set ((float) xml->getDoubleAttribute ("pinna", 100.0 * defaults.pinnaSize));
+            consoleParam->set (xml->getBoolAttribute ("console", defaults.console) ? 1.0f : 0.0f);
+            roomEqParam->set ((float) xml->getDoubleAttribute ("roomEq", 100.0 * defaults.roomEq));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
 }

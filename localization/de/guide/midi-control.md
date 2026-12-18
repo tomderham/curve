@@ -99,8 +99,9 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Tuner | Stummschaltung, Kammerton und Tone |
 | Stereo Utility | Modus und Breite |
 | Widener | Modell, seine Tasten und seine Regler |
-| Headphone Crossfeed | Stärke |
-| Headphone Speaker Emulation | Ambience, Size und Damping |
+| Headphone Crossfeed | Modell, Stärke und Angle |
+| Headphone Speaker Emulation | Modell, Monitors, Console und seine Regler |
+| A/B Switch | A/B |
 | Audio Recorder | Aufnahme starten und stoppen sowie Auto (Start bei Ton) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse und Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous und Level |

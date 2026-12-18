@@ -58,6 +58,11 @@ components = [
     ("Serd", "hosting LV2 plug-ins (in JUCE)", "ISC", whole(lv2 / "serd" / "COPYING")),
     ("Sord", "hosting LV2 plug-ins (in JUCE)", "ISC", whole(lv2 / "sord" / "COPYING")),
     ("Sratom", "hosting LV2 plug-ins (in JUCE)", "ISC", whole(lv2 / "sratom" / "COPYING")),
+    ("SADIE II database (University of York, AudioLab)",
+     "the Headphone Speaker Emulation's measured head (data derived from subject D1's responses; "
+     "the changes are listed in Source/Plugins/SpeakerEmulationHeadData.h)", "Apache License 2.0",
+     "Copyright 2018, University of York.\n\n"
+     + whole(juce / "juce_graphics" / "unicode" / "sheenbidi" / "LICENSE")),
 ]
 
 acknowledgements = [

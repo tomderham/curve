@@ -25,16 +25,19 @@
 
 //==============================================================================
 /**
-    Two speakers in a room, on headphones: each speaker reaches each ear through the crossfeed's
-    paths, with a few reflections and the room's ambience (see SpeakerEmulationDsp.h). The four
-    impulse responses are made for the session's rate when it's prepared, and again, on a thread of
-    their own, when Ambience, Size or Damping change; the new ones crossfade in over 50 ms. Played by
-    a zero-latency convolution.
+    Two speakers in a room, on headphones: each speaker reaches each ear, with the room's
+    reflections and ambience (see SpeakerEmulationDsp.h). Two models: Classic, a control room's
+    response through the crossfeed's paths, with Size and Damping; Natural, a room made from its
+    dimensions, treatment, reflections and the speakers' kind and place, heard through a measured
+    head that Head and Pinna scale to the listener's. The four impulse responses are made for the
+    session's rate when it's prepared, and again, on a thread of their own, when a setting changes;
+    the new ones crossfade in over 50 ms. Played by a zero-latency convolution.
 
     It has its own bypass, so its window can have a bypass switch; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms.
 */
-class SpeakerEmulationNode : public juce::AudioPluginInstance
+class SpeakerEmulationNode : public juce::AudioPluginInstance,
+                             private juce::AudioProcessorParameter::Listener
 {
 public:
     SpeakerEmulationNode();
@@ -73,6 +76,31 @@ public:
     InternalParameter& getDampingParameter() noexcept  { return *dampingParam; }
     InternalParameter& getBypassParam() noexcept       { return *bypassParam; }
 
+    /** Classic or Natural. */
+    InternalParameter& getModelParameter() noexcept    { return *modelParam; }
+
+    // Natural's: the room in meters, the speakers' distance (m) and angle (degrees), the walls' treatment and
+    // how much of a bounce stays a clear reflection (%)
+    InternalParameter& getWidthParameter() noexcept     { return *widthParam; }
+    InternalParameter& getLengthParameter() noexcept    { return *lengthParam; }
+    InternalParameter& getHeightParameter() noexcept    { return *heightParam; }
+    InternalParameter& getDistanceParameter() noexcept  { return *distanceParam; }
+    InternalParameter& getAngleParameter() noexcept     { return *angleParam; }
+    InternalParameter& getTreatmentParameter() noexcept { return *treatmentParam; }
+    InternalParameter& getReflectionsParameter() noexcept { return *reflectionsParam; }
+    /** The speakers: Mains (flush in the front wall), Midfield, Coaxial or Nearfield. */
+    InternalParameter& getMonitorsParameter() noexcept  { return *monitorsParam; }
+    /** The listener's head and pinnae, as a share of the measured head's (%). */
+    InternalParameter& getHeadParameter() noexcept      { return *headParam; }
+    InternalParameter& getPinnaParameter() noexcept     { return *pinnaParam; }
+    /** A mixing console in front of the listener (on or off); Room EQ, how far the bass is corrected (%). */
+    InternalParameter& getConsoleParameter() noexcept      { return *consoleParam; }
+    InternalParameter& getRoomEqParameter() noexcept    { return *roomEqParam; }
+
+    /** Whether the responses for the current settings are still being made (what plays is the last
+        settings'). For the window; never waits for the build. */
+    bool isUpdating();
+
     /** For tests: waits until the responses for the current settings are playing, or about to be. */
     bool waitUntilBuilt (int milliseconds);
 
@@ -80,6 +108,10 @@ private:
     class Builder;
 
     SpeakerEmulationDsp::Settings currentSettings() const;
+
+    /** Monitors changed: Distance, if it's still the last kind's default, moves to the new kind's. */
+    void parameterValueChanged (int parameterIndex, float newValue) override;
+    void parameterGestureChanged (int, bool) override {}
 
     /** Makes and hands over the responses for this rate and these settings, unless they're the last
         ones handed over. Any thread but the audio thread. */
@@ -89,6 +121,21 @@ private:
     InternalParameter* sizeParam = nullptr;
     InternalParameter* dampingParam = nullptr;
     InternalParameter* bypassParam = nullptr;
+    InternalParameter* modelParam = nullptr;
+    InternalParameter* widthParam = nullptr;
+    InternalParameter* lengthParam = nullptr;
+    InternalParameter* heightParam = nullptr;
+    InternalParameter* distanceParam = nullptr;
+    InternalParameter* angleParam = nullptr;
+    InternalParameter* treatmentParam = nullptr;
+    InternalParameter* reflectionsParam = nullptr;
+    InternalParameter* monitorsParam = nullptr;
+    InternalParameter* headParam = nullptr;
+    InternalParameter* pinnaParam = nullptr;
+    InternalParameter* consoleParam = nullptr;
+    InternalParameter* roomEqParam = nullptr;
+    std::atomic<int> lastMonitors { 0 };
+    bool loadingState = false;   // a preset's own Distance stays
 
     ConvolutionDsp::Player player;
     std::mutex buildLock;

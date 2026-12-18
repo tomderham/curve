@@ -38,8 +38,7 @@
 //   left out  = D(left)  + C(right)
 //   right out = D(right) + C(left)
 //
-// Classic (the only model so far) is a Bauer-style crossfeed with a stronger bass blend than the usual
-// settings:
+// Classic is a Bauer-style crossfeed with a stronger bass blend than the usual settings:
 //
 //   C: a minimum-phase low-pass, -6.75 dB in the bass, -16 dB at 1 kHz, -31 dB at 4 kHz, getting steeper
 //      toward 8 kHz (standing in for the head's shadow, much stronger than a real head's), then a
@@ -52,6 +51,14 @@
 // below 88.2 kHz, D also has a gentle roll-off at the very top of the band (see Classic::bandEdgeB).
 // tests/crossfeed-dsp checks Classic's response up to Nyquist. The delay is a third-order Lagrange
 // interpolator; it sits on C, which is -45 dB above 8 kHz, where its error would be.
+//
+// Natural starts from the ratio between the ears, R = C / D, for speakers at an angle: the delay
+// between the ears of a head (larger than Classic's in the treble, and set by the angle), with a level
+// difference that's 0 dB in the bass, as a real head's is, and grows faster than a real head's above
+// a few hundred hertz. Then D = 1 / (1 + R) and C = R / (1 + R): a centered sound comes out exactly
+// as it went in, whatever R is. A real head's level difference grows too slowly for that: a sound on
+// one side would get +7 dB around 1.4 kHz, where the two paths would cancel for a centered one; here
+// it's +1.3 dB at most, at every angle. It runs as a loop, y = own + R(other) - R(y).
 //
 // Amount blends the whole crossfeed in: out = in + a (D(in) - in + C(other)), so 0% passes the input
 // through bit for bit, 100% is the full crossfeed, and the mono sum stays flat at every setting. Presets
@@ -126,6 +133,9 @@ struct Section
         return y;
     }
 
+    /** What process (x) would give, without moving on. */
+    double peek (double x) const noexcept { return b0 * x + z1; }
+
     void reset() noexcept { z1 = z2 = 0.0; }
 
     void flushTiny() noexcept
@@ -197,6 +207,23 @@ public:
         return x;
     }
 
+    /** What process (x) would give, without moving on. */
+    double peek (double x) const noexcept
+    {
+        for (int i = 0; i < count; ++i)
+            x = sections[(size_t) i].peek (x);
+        return x;
+    }
+
+    /** How much of this sample's input reaches this sample's output. */
+    double instantGain() const noexcept
+    {
+        double g = 1.0;
+        for (int i = 0; i < count; ++i)
+            g *= sections[(size_t) i].b0;
+        return g;
+    }
+
     void reset() noexcept
     {
         for (auto& s : sections)
@@ -248,6 +275,19 @@ public:
         return y;
     }
 
+    /** The output for this sample, without its own input (see currentTap). */
+    double peekPast() const noexcept
+    {
+        double y = 0.0;
+        for (int k = 0; k < 4; ++k)
+            if (base + k > 0)
+                y += taps[(size_t) k] * buffer[(size_t) ((write - base - k) & (size - 1))];
+        return y;
+    }
+
+    /** How much of this sample's input is in this sample's output: under two samples' delay, some. */
+    double currentTap() const noexcept { return base == 0 ? taps[0] : 0.0; }
+
     void reset() noexcept
     {
         buffer.fill (0.0);
@@ -268,46 +308,133 @@ private:
 };
 
 //==============================================================================
-/** The stereo crossfeed. prepare() before process(); process() works in place. */
-class Crossfeed
+/** The models. */
+enum class Model { classic, natural };
+
+/** What the crossfeed does, apart from Amount. Angle is Natural's: where the speakers are, either
+    side of center, in degrees. */
+struct Settings
+{
+    Model model = Model::classic;
+    double angleDegrees = 30.0;
+
+    bool operator== (const Settings& o) const noexcept
+    {
+        return model == o.model && (model == Model::classic || std::abs (angleDegrees - o.angleDegrees) < 1.0e-9);
+    }
+    bool operator!= (const Settings& o) const noexcept { return ! (*this == o); }
+};
+
+constexpr double minAngleDegrees = 15.0, maxAngleDegrees = 60.0;
+
+/** Natural's figures. The opposite-ear path is the same-ear one through R, the ratio between the
+    ears: a low-pass shelf (two equal first-order sections, falling to -highIld at the top) and then a
+    delay, together arriving as late as a head's low-frequency delay for the angle (3 a/c sin(angle),
+    a spherical head of radius a). The angle scales R's frequencies with that delay, so at every
+    angle the ears are as far apart in level where the two paths would comb. */
+namespace Natural
+{
+    constexpr double headRadius = 0.0875;            // m
+    constexpr double speedOfSound = 343.0;           // m/s
+    constexpr double highIldDb = 22.0;               // R's level at the top
+    constexpr double cornerHz = 800.0;               // R's poles, at 30 degrees
+
+    // For a source anywhere, by the sine of its angle off center (0 ahead, 1 at one side); the
+    // crossfeed's own, below, are for its range of angles.
+
+    /** The low-frequency delay between the ears, in seconds. */
+    inline double lateralDelay (double sine) noexcept { return 3.0 * headRadius / speedOfSound * sine; }
+
+    /** R's shelf, one of the two sections: the pole and the zero, in Hz. sine > 0. */
+    inline FirstOrder lateralShelf (double sine) noexcept
+    {
+        const double pole = cornerHz * 0.5 / sine;
+        return { pole * std::pow (10.0, highIldDb / 40.0), pole };
+    }
+
+    /** R's delay: the head's delay less what the shelf already delays the bass by. sine > 0. */
+    inline double lateralDelaySeconds (double sine) noexcept
+    {
+        const auto s = lateralShelf (sine);
+        const double shelfDelay = 2.0 * (1.0 / (2.0 * pi * s.poleHz) - 1.0 / (2.0 * pi * s.zeroHz));
+        return std::max (0.0, lateralDelay (sine) - shelfDelay);
+    }
+
+    inline double angleSine (double angleDegrees) noexcept
+    {
+        return std::sin (std::clamp (angleDegrees, minAngleDegrees, maxAngleDegrees) * pi / 180.0);
+    }
+
+    /** The low-frequency delay between the ears for a source at this angle, in seconds. */
+    inline double interauralDelay (double angleDegrees) noexcept { return lateralDelay (angleSine (angleDegrees)); }
+
+    /** R's shelf at this angle. */
+    inline FirstOrder shelf (double angleDegrees) noexcept { return lateralShelf (angleSine (angleDegrees)); }
+
+    /** R's delay at this angle. */
+    inline double delaySeconds (double angleDegrees) noexcept { return lateralDelaySeconds (angleSine (angleDegrees)); }
+}
+
+//==============================================================================
+/** One model at one setting, at full amount, for both channels. For each channel it gives the part
+    from its own side and the part from the other (Natural can't tell them apart, so its "own" is the
+    whole and its "other" 0). */
+class Engine
 {
 public:
-    void prepare (double sampleRate) noexcept
+    void configure (const Settings& newSettings, double sampleRate) noexcept
     {
-        rate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        settings = newSettings;
+        rate = sampleRate;
 
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& d = direct[(size_t) ch];
-            d.clear();
-            for (const auto& s : Classic::directSections)
-                d.add (Section::secondOrder (s, rate));
-            if (rate < Classic::bandEdgeBelowRate)
-            {
-                Section edge;
-                edge.b0 = Classic::bandEdgeB[0]; edge.b1 = Classic::bandEdgeB[1]; edge.b2 = Classic::bandEdgeB[2];
-                edge.a1 = Classic::bandEdgeA[1]; edge.a2 = Classic::bandEdgeA[2];
-                d.add (edge);
-            }
-            d.scale (Classic::directGain);
-
             auto& c = cross[(size_t) ch];
+            d.clear();
             c.clear();
-            for (const auto& s : Classic::crossFirstOrder)
-                c.add (Section::firstOrder (s, rate));
-            for (const auto& s : Classic::crossSections)
-                c.add (Section::secondOrder (s, rate));
-            c.scale (Classic::crossGain);
 
-            delay[(size_t) ch].setDelay (Classic::crossDelaySeconds * rate);
+            if (settings.model == Model::classic)
+            {
+                for (const auto& s : Classic::directSections)
+                    d.add (Section::secondOrder (s, rate));
+                if (rate < Classic::bandEdgeBelowRate)
+                {
+                    Section edge;
+                    edge.b0 = Classic::bandEdgeB[0]; edge.b1 = Classic::bandEdgeB[1]; edge.b2 = Classic::bandEdgeB[2];
+                    edge.a1 = Classic::bandEdgeA[1]; edge.a2 = Classic::bandEdgeA[2];
+                    d.add (edge);
+                }
+                d.scale (Classic::directGain);
+
+                for (const auto& s : Classic::crossFirstOrder)
+                    c.add (Section::firstOrder (s, rate));
+                for (const auto& s : Classic::crossSections)
+                    c.add (Section::secondOrder (s, rate));
+                c.scale (Classic::crossGain);
+
+                delay[(size_t) ch].setDelay (Classic::crossDelaySeconds * rate);
+            }
+            else
+            {
+                // Natural: c is R on the other side's input, d is R in the feedback loop
+                const auto shelf = Section::firstOrder (Natural::shelf (settings.angleDegrees), rate);
+                for (auto* p : { &c, &d })
+                {
+                    p->add (shelf);
+                    p->add (shelf);
+                }
+                const double samples = Natural::delaySeconds (settings.angleDegrees) * rate;
+                delay[(size_t) ch].setDelay (samples);
+                loopDelay[(size_t) ch].setDelay (samples);
+            }
         }
 
-        glideSamples = std::max (1, (int) std::lround (amountGlideSeconds * rate));
-        setAmountImmediately (target);
         reset();
     }
 
-    /** Clears what it's still playing. */
+    const Settings& getSettings() const noexcept { return settings; }
+
     void reset() noexcept
     {
         for (int ch = 0; ch < 2; ++ch)
@@ -315,71 +442,183 @@ public:
             direct[(size_t) ch].reset();
             cross[(size_t) ch].reset();
             delay[(size_t) ch].reset();
+            loopDelay[(size_t) ch].reset();
         }
     }
+
+    /** own[ch] and other[ch] for the input pair. */
+    void process (double l, double r, double (&own)[2], double (&other)[2]) noexcept
+    {
+        if (settings.model == Model::classic)
+        {
+            own[0] = direct[0].process (l);
+            own[1] = direct[1].process (r);
+            other[0] = delay[1].process (cross[1].process (r));
+            other[1] = delay[0].process (cross[0].process (l));
+            return;
+        }
+
+        // Natural: y = (own + R other) / (1 + R), as y = s - R(y). R's delay may be under two samples,
+        // so the loop's output can depend on itself in the same sample: solved for y directly.
+        const double in[2] = { l, r };
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const double s = in[ch] + cross[(size_t) ch].process (delay[(size_t) ch].process (in[1 - ch]));
+
+            auto& loop = loopDelay[(size_t) ch];
+            auto& path = direct[(size_t) ch];
+            const double rest = path.peek (loop.peekPast());
+            const double gain = loop.currentTap() * path.instantGain();
+            const double y = (s - rest) / (1.0 + gain);
+
+            path.process (loop.process (y));
+            own[ch] = y;
+            other[ch] = 0.0;
+        }
+    }
+
+    void flushTiny() noexcept
+    {
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            direct[(size_t) ch].flushTiny();
+            cross[(size_t) ch].flushTiny();
+            delay[(size_t) ch].flushTiny();
+            loopDelay[(size_t) ch].flushTiny();
+        }
+    }
+
+private:
+    Settings settings;
+    double rate = 48000.0;
+    std::array<Path, 2> direct, cross;   // Classic: D and C; Natural: R in the loop and R on the input
+    std::array<FractionalDelay, 2> delay, loopDelay;
+};
+
+//==============================================================================
+/** The stereo crossfeed. prepare() before process(); process() works in place. A change of model or
+    angle crossfades from the old setting to the new over changeSeconds. */
+class Crossfeed
+{
+public:
+    static constexpr double changeSeconds = 0.05;
+
+    void prepare (double sampleRate) noexcept
+    {
+        rate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        glideSamples = std::max (1, (int) std::lround (amountGlideSeconds * rate));
+        changeSamples = std::max (1, (int) std::lround (changeSeconds * rate));
+        setSettingsImmediately (target);
+        setAmountImmediately (targetAmount);
+        reset();
+    }
+
+    /** Clears what it's still playing. */
+    void reset() noexcept
+    {
+        engines[0].reset();
+        engines[1].reset();
+    }
+
+    /** The model and angle: crossfades to them (after any crossfade under way). */
+    void setSettings (const Settings& s) noexcept { target = s; }
+
+    void setSettingsImmediately (const Settings& s) noexcept
+    {
+        target = s;
+        current = 0;
+        fade = 0;
+        engines[0].configure (s, rate);
+    }
+
+    const Settings& getSettings() const noexcept { return engines[(size_t) current].getSettings(); }
 
     /** 0..1; glides there over amountGlideSeconds. */
     void setAmount (double newAmount) noexcept
     {
         newAmount = std::clamp (newAmount, 0.0, 1.0);
-        if (newAmount < target || newAmount > target)
+        if (newAmount < targetAmount || newAmount > targetAmount)
         {
-            target = newAmount;
-            step = (target - amount) / glideSamples;
+            targetAmount = newAmount;
+            step = (targetAmount - amount) / glideSamples;
             remaining = glideSamples;
         }
     }
 
     void setAmountImmediately (double newAmount) noexcept
     {
-        target = amount = std::clamp (newAmount, 0.0, 1.0);
+        targetAmount = amount = std::clamp (newAmount, 0.0, 1.0);
         remaining = 0;
     }
 
     double getAmount() const noexcept { return amount; }
 
-    /** The curve before the fix: Amount scales only C, and D's bass shelf stays at every setting. */
+    /** The curve before the fix: Amount scales only C, and D's bass shelf stays at every setting.
+        Classic's only (presets from then are all Classic); Natural always blends the whole. */
     void setLegacyAmount (bool legacy) noexcept { legacyAmount = legacy; }
 
     void process (float* left, float* right, int numSamples) noexcept
     {
         for (int i = 0; i < numSamples; ++i)
         {
+            if (fade == 0 && target != engines[(size_t) current].getSettings())
+            {
+                engines[(size_t) (1 - current)].configure (target, rate);
+                fade = changeSamples;
+            }
+
             if (remaining > 0)
-                amount = --remaining == 0 ? target : amount + step;
+                amount = --remaining == 0 ? targetAmount : amount + step;
 
             const double l = left[i], r = right[i];
-            const double dl = direct[0].process (l), dr = direct[1].process (r);
-            const double cl = delay[0].process (cross[0].process (l));
-            const double cr = delay[1].process (cross[1].process (r));
+            double out[2];
+            mix (engines[(size_t) current], l, r, out);
 
-            if (legacyAmount)
+            if (fade > 0)
             {
-                left[i]  = (float) (dl + amount * cr);
-                right[i] = (float) (dr + amount * cl);
+                double next[2];
+                mix (engines[(size_t) (1 - current)], l, r, next);
+                const double x = 1.0 - (double) --fade / (double) changeSamples;
+                out[0] += x * (next[0] - out[0]);
+                out[1] += x * (next[1] - out[1]);
+                if (fade == 0)
+                    current = 1 - current;
             }
-            else
-            {
-                left[i]  = (float) (l + amount * (dl - l + cr));
-                right[i] = (float) (r + amount * (dr - r + cl));
-            }
+
+            left[i] = (float) out[0];
+            right[i] = (float) out[1];
         }
 
         // An IIR's state decays toward zero forever: stop it at the bottom of double's range
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            direct[(size_t) ch].flushTiny();
-            cross[(size_t) ch].flushTiny();
-            delay[(size_t) ch].flushTiny();
-        }
+        engines[0].flushTiny();
+        engines[1].flushTiny();
     }
 
 private:
-    double rate = 48000.0;
-    std::array<Path, 2> direct, cross;
-    std::array<FractionalDelay, 2> delay;
+    /** One engine's output at the Amount now. */
+    void mix (Engine& engine, double l, double r, double (&out)[2]) noexcept
+    {
+        double own[2], other[2];
+        engine.process (l, r, own, other);
 
-    double amount = 1.0, target = 1.0, step = 0.0;
+        if (legacyAmount && engine.getSettings().model == Model::classic)
+        {
+            out[0] = own[0] + amount * other[0];
+            out[1] = own[1] + amount * other[1];
+        }
+        else
+        {
+            out[0] = l + amount * (own[0] - l + other[0]);
+            out[1] = r + amount * (own[1] - r + other[1]);
+        }
+    }
+
+    double rate = 48000.0;
+    std::array<Engine, 2> engines;
+    int current = 0, fade = 0, changeSamples = 2400;
+    Settings target;
+
+    double amount = 1.0, targetAmount = 1.0, step = 0.0;
     int remaining = 0, glideSamples = 2400;
     bool legacyAmount = false;
 };

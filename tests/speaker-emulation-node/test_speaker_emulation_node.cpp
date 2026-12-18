@@ -131,6 +131,127 @@ int main()
         check ("Ambience off: tail is the crossfeed's", std::abs (node.getTailLengthSeconds() - CrossfeedDsp::tailSeconds) < 1.0e-9);
     }
 
+    // Natural: its settings come back from a preset, and it plays Natural's responses
+    {
+        SpeakerEmulationNode a;
+        a.getModelParameter().set (1.0f);
+        a.getWidthParameter().set (6.2f);
+        a.getLengthParameter().set (7.4f);
+        a.getHeightParameter().set (3.1f);
+        a.getDistanceParameter().set (1.8f);
+        a.getAngleParameter().set (35.0f);
+        a.getTreatmentParameter().set (70.0f);
+        a.getReflectionsParameter().set (30.0f);
+        a.getMonitorsParameter().set (3.0f);
+        a.getHeadParameter().set (108.0f);
+        a.getPinnaParameter().set (91.0f);
+        a.getConsoleParameter().set (1.0f);
+        a.getRoomEqParameter().set (40.0f);
+        juce::MemoryBlock state;
+        a.getStateInformation (state);
+        SpeakerEmulationNode b;
+        b.setStateInformation (state.getData(), (int) state.getSize());
+        check ("State: Natural and its room come back",
+               b.getModelParameter().getIndex() == 1 && std::abs (b.getWidthParameter().get() - 6.2f) < 0.01f
+               && std::abs (b.getLengthParameter().get() - 7.4f) < 0.01f && std::abs (b.getHeightParameter().get() - 3.1f) < 0.01f
+               && std::abs (b.getDistanceParameter().get() - 1.8f) < 0.01f && std::abs (b.getAngleParameter().get() - 35.0f) < 0.01f
+               && std::abs (b.getTreatmentParameter().get() - 70.0f) < 0.01f && std::abs (b.getReflectionsParameter().get() - 30.0f) < 0.01f
+               && b.getMonitorsParameter().getIndex() == 3 && std::abs (b.getHeadParameter().get() - 108.0f) < 0.01f
+               && std::abs (b.getPinnaParameter().get() - 91.0f) < 0.01f && b.getConsoleParameter().isOn()
+               && std::abs (b.getRoomEqParameter().get() - 40.0f) < 0.01f);
+
+        // A preset from before Natural: Classic
+        juce::XmlElement old ("SPEAKER_EMULATION_SETTINGS");
+        old.setAttribute ("ambience", -2.0);
+        old.setAttribute ("version", 1);
+        juce::MemoryBlock oldState;
+        juce::AudioProcessor::copyXmlToBinary (old, oldState);
+        b.setStateInformation (oldState.getData(), (int) oldState.getSize());
+        check ("State: a preset from before Natural is Classic", b.getModelParameter().getIndex() == 0);
+
+        SpeakerEmulationNode node;
+        node.getModelParameter().set (1.0f);
+        node.getTreatmentParameter().set (70.0f);
+        node.getReflectionsParameter().set (20.0f);
+        node.getMonitorsParameter().set (1.0f);
+        node.getHeadParameter().set (110.0f);
+        node.getPinnaParameter().set (95.0f);
+        node.getConsoleParameter().set (1.0f);
+        node.getRoomEqParameter().set (50.0f);
+        node.prepareToPlay (rate, 64);
+        SpeakerEmulationDsp::Settings s;
+        s.model = SpeakerEmulationDsp::Model::natural;
+        s.treatment = 0.7;
+        s.reflections = 0.2;
+        s.monitors = SpeakerEmulationDsp::Monitors::midfield;
+        s.distanceMeters = SpeakerEmulationDsp::defaultDistanceMeters[1];   // Distance followed Monitors
+        s.headSize = 1.1;
+        s.pinnaSize = 0.95;
+        s.console = true;
+        s.roomEq = 0.5;
+        const auto out = impulseResponse (node, rate, length);
+        check ("Natural: plays Natural's responses", errorAgainst (out, SpeakerEmulationDsp::makeNatural (rate, s)) < 1.0e-5);
+        check ("Natural: tail is its responses' length", std::abs (node.getTailLengthSeconds() - SpeakerEmulationDsp::responseSeconds (s)) < 1.0e-9);
+        check ("Natural: Width reads in meters", node.getWidthParameter().getText (node.getWidthParameter().getValue(), 20) == "5.3 m");
+        {
+            SpeakerEmulationNode fresh;
+            const SpeakerEmulationDsp::Settings defaults;
+            check ("Natural: a new node's Treatment, Reflections, Monitors, Head, Pinna, Console and Room EQ are the defaults",
+                   std::abs (fresh.getTreatmentParameter().get() - (float) (100.0 * defaults.treatment)) < 0.01f
+                   && std::abs (fresh.getReflectionsParameter().get() - (float) (100.0 * defaults.reflections)) < 0.01f
+                   && fresh.getMonitorsParameter().getIndex() == (int) defaults.monitors
+                   && std::abs (fresh.getHeadParameter().get() - (float) (100.0 * defaults.headSize)) < 0.01f
+                   && std::abs (fresh.getPinnaParameter().get() - (float) (100.0 * defaults.pinnaSize)) < 0.01f
+                   && fresh.getConsoleParameter().isOn() == defaults.console
+                   && std::abs (fresh.getRoomEqParameter().get() - (float) (100.0 * defaults.roomEq)) < 0.01f);
+        }
+
+        // Distance follows Monitors while it's at the kind's default; not once it's set, nor from a preset
+        {
+            using SpeakerEmulationDsp::defaultDistanceMeters;
+            SpeakerEmulationNode n;
+            n.getMonitorsParameter().set (3.0f);
+            const bool follows = std::abs (n.getDistanceParameter().get() - (float) defaultDistanceMeters[3]) < 0.01f;
+            n.getDistanceParameter().set (1.75f);
+            n.getMonitorsParameter().set (0.0f);
+            const bool stays = std::abs (n.getDistanceParameter().get() - 1.75f) < 0.01f;
+            check ("Monitors: Distance follows the kind's default, until it's set", follows && stays);
+
+            n.getDistanceParameter().set ((float) defaultDistanceMeters[0]);
+            juce::XmlElement preset ("SPEAKER_EMULATION_SETTINGS");
+            preset.setAttribute ("model", "natural");
+            preset.setAttribute ("distance", (double) defaultDistanceMeters[0]);
+            preset.setAttribute ("monitors", 3);
+            preset.setAttribute ("version", 1);
+            juce::MemoryBlock block;
+            juce::AudioProcessor::copyXmlToBinary (preset, block);
+            n.setStateInformation (block.getData(), (int) block.getSize());
+            juce::XmlElement older ("SPEAKER_EMULATION_SETTINGS");
+            older.setAttribute ("model", "natural");
+            older.setAttribute ("distance", 1.5);
+            older.setAttribute ("version", 1);
+            juce::MemoryBlock olderBlock;
+            juce::AudioProcessor::copyXmlToBinary (older, olderBlock);
+            SpeakerEmulationNode m;
+            m.setStateInformation (olderBlock.getData(), (int) olderBlock.getSize());
+            const bool migrated = std::abs (m.getDistanceParameter().get() - (float) defaultDistanceMeters[0]) < 0.01f;
+            m.getMonitorsParameter().set (3.0f);
+            check ("Monitors: a version 1 state at its 1.5 m default has the kind's default, and follows",
+                   migrated && std::abs (m.getDistanceParameter().get() - (float) defaultDistanceMeters[3]) < 0.01f);
+            check ("Monitors: a preset's own Distance stays", std::abs (n.getDistanceParameter().get() - (float) defaultDistanceMeters[0]) < 0.01f
+                   && n.getMonitorsParameter().getIndex() == 3);
+        }
+
+        // Back to Classic, rebuilt; updating until then
+        node.getModelParameter().set (0.0f);
+        check ("Back to Classic: updating at first", node.isUpdating());
+        check ("Back to Classic: rebuilt within 2 s", node.waitUntilBuilt (2000));
+        juce::Thread::sleep (50);
+        check ("Back to Classic: no longer updating", ! node.isUpdating());
+        const auto classic = impulseResponse (node, rate, length);
+        check ("Back to Classic: plays Classic's responses", errorAgainst (classic, SpeakerEmulationDsp::makeClassic (rate)) < 1.0e-5);
+    }
+
     // No click: a steady tone while Size changes; the change crossfades over 50 ms
     {
         SpeakerEmulationNode node;

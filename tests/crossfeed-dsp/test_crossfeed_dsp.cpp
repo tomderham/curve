@@ -46,10 +46,12 @@ double db (double amplitude) { return 20.0 * std::log10 (std::max (amplitude, 1e
 struct Stereo { std::vector<float> left, right; };
 
 /** The two outputs for an impulse on the left input (or on both, for a centered sound). */
-Stereo impulse (double rate, double amount, bool legacy = false, bool centered = false, int length = 16384)
+Stereo impulse (double rate, double amount, bool legacy = false, bool centered = false, int length = 16384,
+                Settings settings = {})
 {
     Crossfeed x;
     x.setLegacyAmount (legacy);
+    x.setSettingsImmediately (settings);
     x.prepare (rate);
     x.setAmountImmediately (amount);
     Stereo s { std::vector<float> ((size_t) length, 0.0f), std::vector<float> ((size_t) length, 0.0f) };
@@ -206,6 +208,134 @@ void testAmount()
 }
 
 //==============================================================================
+// Natural against its definition, R from the sections it's built of and an exact delay: D = 1/(1+R),
+// C = R/(1+R). Then what the definition promises: a centered sound passes untouched, the delay between
+// the ears is the head's for the angle, and a sound on one side gets at most +1.5 dB anywhere.
+void testNatural()
+{
+    for (double rate : { 22050.0, 44100.0, 48000.0, 96000.0, 192000.0 })
+        for (double angle : { 15.0, 30.0, 45.0, 60.0 })
+        {
+            const Settings settings { Model::natural, angle };
+            const auto out = impulse (rate, 1.0, false, false, 16384, settings);
+            const auto centered = impulse (rate, 1.0, false, true, 16384, settings);
+
+            const auto shelf = Section::firstOrder (Natural::shelf (angle), rate);
+            const double delay = Natural::delaySeconds (angle);
+            double defError = 0.0, maxD = -1e9, itdError = 0.0, ild200 = 0.0, ild4k = 0.0;
+            for (double hz = 20.0; hz < std::min (20000.0, 0.45 * rate); hz *= 1.02)
+            {
+                const double w = 2.0 * pi * hz / rate;
+                const auto z1 = std::polar (1.0, -w);
+                const auto g = (shelf.b0 + shelf.b1 * z1) / (1.0 + shelf.a1 * z1);
+                const auto r = g * g * std::polar (1.0, -2.0 * pi * hz * delay);
+                const auto dRef = 1.0 / (1.0 + r), cRef = r / (1.0 + r);
+                const auto d = response (out.left, rate, hz), c = response (out.right, rate, hz);
+                if (hz < std::min (10000.0, 0.2 * rate))
+                    defError = std::max ({ defError, std::abs (d - dRef), std::abs (c - cRef) });
+                maxD = std::max (maxD, db (std::abs (d)));
+                if (std::abs (hz - 100.0) < 1.0)
+                    itdError = std::abs (-std::arg (c / d) / (2.0 * pi * hz) / Natural::interauralDelay (angle) - 1.0);
+                if (std::abs (hz - 200.0) < 2.0)
+                    ild200 = db (std::abs (d / c));
+                if (std::abs (hz - 4000.0) < 40.0)
+                    ild4k = db (std::abs (d / c));
+            }
+
+            double centerError = 0.0;
+            for (size_t i = 0; i < centered.left.size(); ++i)
+                centerError = std::max ({ centerError, std::abs (centered.left[i] - (i == 0 ? 1.0 : 0.0)),
+                                          std::abs (centered.right[i] - (i == 0 ? 1.0 : 0.0)) });
+
+            char name[160];
+            std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: matches its definition below 10 kHz (dB re 1)", angle, rate);
+            checkRange (name, db (defError), -300.0, -40.0);
+            std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: a centered impulse passes untouched (dB)", angle, rate);
+            checkRange (name, db (centerError), -700.0, -120.0);
+            std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: delay between the ears at 100 Hz, error", angle, rate);
+            checkRange (name, itdError, 0.0, 0.03);
+            std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: one side's same-ear peak (dB)", angle, rate);
+            checkRange (name, maxD, -6.1, 1.5);
+            std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: level between the ears at 200 Hz (dB)", angle, rate);
+            checkRange (name, ild200, 0.0, 1.5);
+            if (rate >= 44100.0)
+            {
+                std::snprintf (name, sizeof name, "Natural %.0f deg, %.0f Hz: level between the ears at 4 kHz (dB)", angle, rate);
+                checkRange (name, ild4k, 14.0, 23.0);
+            }
+        }
+
+    // Amount: a centered sound stays untouched at every setting
+    {
+        const Settings settings { Model::natural, 40.0 };
+        const auto out = impulse (48000.0, 0.37, false, true, 4096, settings);
+        double error = 0.0;
+        for (size_t i = 0; i < out.left.size(); ++i)
+            error = std::max (error, (double) std::abs (out.left[i] - (i == 0 ? 1.0f : 0.0f)));
+        checkRange ("Natural at 37%: a centered impulse passes untouched (dB)", db (error), -700.0, -120.0);
+        const auto none = impulse (48000.0, 0.0, true, false, 4096, settings);   // the legacy curve is Classic's only
+        checkTrue ("Natural at 0%: the input passes bit for bit", none.left[0] == 1.0f && none.right[0] == 0.0f
+                   && std::all_of (none.left.begin() + 1, none.left.end(), [] (float v) { return v == 0.0f; })
+                   && std::all_of (none.right.begin(), none.right.end(), [] (float v) { return v == 0.0f; }));
+    }
+}
+
+//==============================================================================
+// A change of model or angle crossfades: no step in a tone on one side bigger than the tone's own,
+// and afterwards it plays as if it had always been at the new setting.
+void testChanges()
+{
+    const double rate = 48000.0;
+    const int n = (int) (1.5 * rate);
+    std::vector<float> tone ((size_t) n);
+    for (int i = 0; i < n; ++i)
+        tone[(size_t) i] = (float) (0.5 * std::sin (2.0 * pi * 440.0 * i / rate));
+
+    Crossfeed x;
+    x.prepare (rate);
+    std::vector<float> l = tone, r ((size_t) n, 0.0f);
+    const int block = 256;
+    double steadyStep = 0.0, changeStep = 0.0;
+    for (int pos = 0; pos < n; pos += block)
+    {
+        if (pos == (int) (0.3 * rate) / block * block)
+            x.setSettings ({ Model::natural, 30.0 });
+        if (pos == (int) (0.6 * rate) / block * block)
+            x.setSettings ({ Model::natural, 55.0 });
+        if (pos == (int) (0.62 * rate) / block * block)
+            x.setSettings ({ Model::natural, 20.0 });   // during the crossfade: follows once it's done
+        if (pos == (int) (0.9 * rate) / block * block)
+            x.setSettings ({ Model::classic, 20.0 });
+        x.process (l.data() + pos, r.data() + pos, std::min (block, n - pos));
+    }
+    for (int i = 1; i < n; ++i)
+    {
+        const double step = std::max (std::abs (l[(size_t) i] - l[(size_t) i - 1]), std::abs (r[(size_t) i] - r[(size_t) i - 1]));
+        (i < (int) (0.25 * rate) ? steadyStep : changeStep) = std::max (i < (int) (0.25 * rate) ? steadyStep : changeStep, step);
+    }
+    checkRange ("Changes of model and angle: largest step re the steady tone's", changeStep / steadyStep, 0.0, 1.05);
+    checkTrue ("Changes: ends on the last setting", x.getSettings() == Settings { Model::classic, 30.0 });
+
+    // After the last change, the same as a crossfeed that was always there (Classic), within 1e-6
+    Crossfeed y;
+    y.prepare (rate);
+    std::vector<float> l2 = tone, r2 ((size_t) n, 0.0f);
+    y.process (l2.data(), r2.data(), n);
+    double after = 0.0;
+    for (int i = (int) (1.1 * rate); i < n; ++i)
+        after = std::max ({ after, (double) std::abs (l[(size_t) i] - l2[(size_t) i]), (double) std::abs (r[(size_t) i] - r2[(size_t) i]) });
+    checkRange ("Changes: settled, the same as always on the last setting", after, 0.0, 1.0e-6);
+
+    // An angle reached through the crossfades: the one set
+    Crossfeed z;
+    z.prepare (rate);
+    z.setSettings ({ Model::natural, 45.0 });
+    std::vector<float> a (4800, 0.0f), b (4800, 0.0f);
+    z.process (a.data(), b.data(), 4800);
+    checkTrue ("Changes: settings applied after the crossfade", z.getSettings() == Settings { Model::natural, 45.0 });
+}
+
+//==============================================================================
 void testRates()
 {
     for (double rate : { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 384000.0 })
@@ -229,6 +359,21 @@ void testRates()
         checkRange (name, crossDc, Classic::crossGain - 2e-4, Classic::crossGain + 2e-4);
         std::snprintf (name, sizeof name, "%.0f Hz: impulse response finite, and below -120 dB after the tail time", rate);
         checkTrue (name, finite && late < 1.0e-6);
+
+        for (double angle : { minAngleDegrees, maxAngleDegrees })
+        {
+            const auto nat = impulse (rate, 1.0, false, false, length, { Model::natural, angle });
+            double natLate = 0.0;
+            bool natFinite = true;
+            for (int i = 0; i < length; ++i)
+            {
+                natFinite = natFinite && std::isfinite (nat.left[(size_t) i]) && std::isfinite (nat.right[(size_t) i]);
+                if (i >= (int) (tailSeconds * rate))
+                    natLate = std::max ({ natLate, (double) std::abs (nat.left[(size_t) i]), (double) std::abs (nat.right[(size_t) i]) });
+            }
+            std::snprintf (name, sizeof name, "%.0f Hz, Natural %.0f deg: finite, and below -120 dB after the tail time", rate, angle);
+            checkTrue (name, natFinite && natLate < 1.0e-6);
+        }
     }
 }
 
@@ -316,6 +461,8 @@ int main()
 {
     testClassicMatchesReference();
     testAmount();
+    testNatural();
+    testChanges();
     testRates();
     testBlocksResetSilence();
     testCost();

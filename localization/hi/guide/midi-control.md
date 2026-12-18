@@ -99,8 +99,9 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Tuner | mute, रेफ़रेंस और Tone |
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
-| Headphone Crossfeed | Amount |
-| Headphone Speaker Emulation | Ambience, Size और Damping |
+| Headphone Crossfeed | Model, Amount और Angle |
+| Headphone Speaker Emulation | Model, Monitors, Console और इसके नॉब |
+| A/B Switch | A/B |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse और Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous और Level |

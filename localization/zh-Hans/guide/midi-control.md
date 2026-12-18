@@ -99,8 +99,9 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Tuner | 静音、基准音和 Tone |
 | Stereo Utility | 模式和宽度 |
 | Widener | Model、它的按钮和它的旋钮 |
-| Headphone Crossfeed | 强度 |
-| Headphone Speaker Emulation | Ambience、Size 和 Damping |
+| Headphone Crossfeed | Model、强度和 Angle |
+| Headphone Speaker Emulation | Model、Monitors、Console 和它的旋钮 |
+| A/B Switch | A/B |
 | Audio Recorder | 录音开始和停止，以及 Auto（有声音时开始） |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse 和 Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous 和 Level |
