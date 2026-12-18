@@ -17,6 +17,7 @@
 
 #include "GraphicEqNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "../UI/CurveColours.h"
 
 namespace
@@ -120,9 +121,8 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto area = getLocalBounds().toFloat();
-        g.setColour (Palette::surface);
-        g.fillRoundedRectangle (area, 4.0f);
-        const auto plot = area.reduced (4.0f, 6.0f);
+        Curve::Faceplate::drawWell (g, area);
+        const auto plot = area.reduced (6.0f, 7.0f);
 
         const auto xFor = [&] (double hz) { return plot.getX() + plot.getWidth() * (float) (std::log (hz / lowHz) / std::log (highHz / lowHz)); };
         const auto yFor = [&] (double dB) { return plot.getCentreY() - plot.getHeight() * 0.5f * (float) (juce::jlimit (-rangeDb, rangeDb, dB) / rangeDb); };
@@ -186,6 +186,28 @@ private:
 }
 
 //==============================================================================
+/** The pedal's panel, behind its controls. */
+class PedalPanel final : public juce::Component
+{
+public:
+    PedalPanel()
+    {
+        setInterceptsMouseClicks (false, false);
+        setBufferedToImage (true);
+    }
+
+    void setColour (juce::Colour c) { colour = c; repaint(); }
+
+    void paint (juce::Graphics& g) override
+    {
+        Curve::Faceplate::drawPanel (g, getLocalBounds().toFloat().reduced (1.0f), Curve::Faceplate::panelColour (colour));
+    }
+
+private:
+    juce::Colour colour { Palette::accent };
+};
+
+//==============================================================================
 class GraphicEqEditor final : public Curve::ScalingEditor,
                               private juce::Timer
 {
@@ -209,6 +231,8 @@ public:
         guitarButton.setTooltip ("Seven bands from 100 Hz to 6.4 kHz, for guitar. Modeled on the circuit of a classic graphic EQ pedal");
         bassButton.setTooltip ("Seven bands from 62 Hz to 4 kHz, for bass. Modeled on the circuit of the same pedal's bass version");
 
+        content.addAndMakeVisible (panel);
+        panel.toBack();
         content.addAndMakeVisible (response);
 
         for (int v = 0; v < 2; ++v)
@@ -254,20 +278,24 @@ public:
         // Reduced, for a small window, e.g. in a stage layout: the sliders, Level and the
         // footswitch alone, in a row
         const bool reduced = isReduced();
-        for (auto* c : std::initializer_list<juce::Component*> { &titleLabel, &guitarButton, &bassButton, &response })
+        for (auto* c : std::initializer_list<juce::Component*> { &titleLabel, &guitarButton, &bassButton, &response, &panel })
             c->setVisible (! reduced);
 
         const int width = content.getWidth();
         const int sliderWidth = reduced ? reducedFaderWidth : faderWidth;
-        const int top = reduced ? 10 : 182;
+        const int top = reduced ? 10 : 184;
 
         if (! reduced)
         {
             titleLabel.setBounds (10, 10, width - 20, 20);
             const int segmentWidth = 90;
-            guitarButton.setBounds (width / 2 - segmentWidth, 34, segmentWidth, 22);
-            bassButton.setBounds (width / 2, 34, segmentWidth, 22);
-            response.setBounds (14, 66, width - 28, 104);
+            // The pedal's panel: the voicing, its response and the sliders; the footswitch beside it
+            const int panelRight = 14 + numBands * sliderWidth + 14 + sliderWidth + 8;
+            panel.setBounds (6, 38, panelRight - 6, baseHeight - 4 - 38);
+            const int centre = (6 + panelRight) / 2;
+            guitarButton.setBounds (centre - segmentWidth, 46, segmentWidth, 22);
+            bassButton.setBounds (centre, 46, segmentWidth, 22);
+            response.setBounds (14, 76, panelRight - 22, 98);
         }
 
         // Seven bands, a gap, Level, then the footswitch
@@ -290,7 +318,7 @@ public:
 
 private:
     static constexpr int faderWidth = 50, reducedFaderWidth = 42;
-    static constexpr int baseWidth = 14 + 8 * faderWidth + 14 + 96 + 14, baseHeight = 330;
+    static constexpr int baseWidth = 14 + 8 * faderWidth + 14 + 8 + 96 + 16, baseHeight = 334;
     static constexpr int reducedWidth = 14 + 8 * reducedFaderWidth + 14 + 84 + 14, reducedHeight = 150;
 
     struct Fader
@@ -334,6 +362,7 @@ private:
         const auto voicing = node.getVoicing();
         const auto colour = voicingColour (voicing);
         setAccent (colour);
+        panel.setColour (colour);
         setCompactName (voicing == Voicing::bass ? "Bass EQ" : "Graphic EQ");
         for (auto* b : { &guitarButton, &bassButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
@@ -364,6 +393,7 @@ private:
     FaderLook faderLook;
     juce::Label titleLabel;
     juce::TextButton guitarButton { "Guitar" }, bassButton { "Bass" };
+    PedalPanel panel;
     ResponseView response;
     juce::Rectangle<int> bypassArea;
     std::array<std::array<Fader, numBands>, 2> faders;
