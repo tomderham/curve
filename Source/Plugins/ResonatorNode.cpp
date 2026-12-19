@@ -141,6 +141,16 @@ void ResonatorNode::setChord (int root, size_t chord)
 
 void ResonatorNode::updateControls()
 {
+    resonator.setControls (makeControls());
+}
+
+std::vector<float> ResonatorNode::previewSpectrum (int points) const
+{
+    return ResonatorDsp::previewSpectrum (makeControls(), points);
+}
+
+ResonatorDsp::Controls ResonatorNode::makeControls() const
+{
     ResonatorDsp::Controls c;
     for (size_t i = 0; i < noteParams.size(); ++i)
         c.notes[i] = noteParams[i]->get();
@@ -149,7 +159,7 @@ void ResonatorNode::updateControls()
     c.tone = toneParam->get() / 100.0;
     c.spread = spreadParam->get() / 100.0;
     c.mix = mixParam->get() / 100.0;
-    resonator.setControls (c);
+    return c;
 }
 
 double ResonatorNode::getTailLengthSeconds() const

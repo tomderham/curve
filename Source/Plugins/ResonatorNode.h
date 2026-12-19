@@ -78,6 +78,11 @@ public:
         gesture of its own, as if turned by hand. */
     void setChord (int root, size_t chord);
 
+    /** The chord's resonances in pink noise, as set, for the window's picture (see
+        ResonatorDsp::previewSpectrum). */
+    std::vector<float> previewSpectrum (int points) const;
+    ResonatorDsp::Controls makeControls() const;
+
     /** A note's name, such as "F#3" (60 is C4), and back: "F#3", "Gb3" and "54" all work. */
     static juce::String noteName (int note);
     static int noteFromText (const juce::String& text, int fallback);

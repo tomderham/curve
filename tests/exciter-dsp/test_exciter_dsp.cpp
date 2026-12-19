@@ -281,10 +281,42 @@ void testCost()
     const double seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
     checkCost ("ns per sample per channel (sanitized build)", seconds / 96000.0 * 1e9, 0.0, 2000.0);
 }
+
+// The window's picture: pink noise reads flat, and what's added sits above Tune, Mix up raising it
+void testPicture()
+{
+    std::printf ("\nThe window's picture (previewSpectrum)\n");
+    constexpr int points = 160;
+    const auto bandAt = [] (double hz)
+    {
+        return (size_t) std::clamp ((int) (std::log2 (hz / PreviewSpectrum::lowHz) / std::log2 (PreviewSpectrum::highHz / PreviewSpectrum::lowHz) * points), 0, points - 1);
+    };
+    ExciterDsp::Controls c;
+    c.tuneHz = 3000.0;
+    c.mix = 0.3;
+    c.solo = false;     // the picture solos it itself
+    const auto s = ExciterDsp::previewSpectrum (c, points);
+    float spread = 0.0f;
+    for (size_t i = bandAt (100.0); i <= bandAt (15000.0); ++i)
+        spread = std::max (spread, std::abs (s.in[i]));
+    checkRange ("pink noise reads flat, 100 Hz to 15 kHz (largest step from 0, dB)", spread, 0.0, 2.0);
+    checkRange ("an octave under Tune, far less added: the band's high-passes (dB)", s.added[bandAt (1500.0)], -200.0, -32.0);
+    checkRange ("added an octave over Tune (dB under the noise)", s.added[bandAt (6000.0)], -30.0, -6.0);
+
+    c.mix = 0.6;
+    const auto louder = ExciterDsp::previewSpectrum (c, points);
+    checkRange ("Mix doubled: 6 dB more added (dB)", louder.added[bandAt (6000.0)] - s.added[bandAt (6000.0)], 5.5, 6.5);
+
+    c.mix = 0.3;
+    c.tuneHz = 6000.0;
+    const auto higher = ExciterDsp::previewSpectrum (c, points);
+    checkRange ("Tune up an octave: less added at 6 kHz (dB)", higher.added[bandAt (6000.0)] - s.added[bandAt (6000.0)], -30.0, -2.0);
+}
 } // namespace
 
 int main()
 {
+    testPicture();
     testNothingAdded();
     testAlignment();
     testSmallSignal();

@@ -96,6 +96,9 @@ public:
     double getSyncedSeconds() const noexcept   { return syncedSeconds.load(); }
     bool isSyncTooLong() const noexcept        { return syncTooLong.load(); }
 
+    /** The repeats of a burst, as set, for the window's picture (see DigitalDelayDsp::previewEchoes). */
+    std::vector<float> previewEchoes (double seconds, int points) const;
+
     /** Time's text: "375 ms", "1.20 s". */
     static juce::String timeText (double seconds);
 
@@ -103,6 +106,7 @@ private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
     void updateControls (double bpm);
+    DigitalDelayDsp::Controls makeControls (double bpm, bool* tooLong = nullptr) const;
 
     InternalParameter* modelParam = nullptr;
     InternalParameter* modeParam = nullptr;
@@ -129,6 +133,7 @@ private:
     juce::AudioBuffer<float> dryBuffer;
     std::atomic<double> syncedSeconds { 0.375 };
     std::atomic<bool> syncTooLong { false };
+    std::atomic<double> lastBpm { 120.0 };
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, hold as they are
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();

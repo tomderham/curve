@@ -37,6 +37,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "PreviewSpectrum.h"
+
 //==============================================================================
 /**
     The Resonator node's processing: five tuned resonators, as in the late-1980s rack effects
@@ -454,4 +456,33 @@ private:
     int quietSamples = 0;
     bool asleep = true;
 };
+//==============================================================================
+/** For a picture of the chord: pink noise at -18 dBFS through the resonators alone (Mix at
+    100%), at 32 kHz, after they've had time to build up (up to 3 s). Returns the level in
+    `points` bands from PreviewSpectrum::lowHz to highHz, each a quarter tone wide, in dB, the
+    noise's own average at 0. */
+inline std::vector<float> previewSpectrum (Controls controls, int points)
+{
+    constexpr double rate = 32000.0;
+    controls.mix = 1.0;
+    const int settle = (int) (std::min (3.0, 0.5 * controls.decaySeconds) * rate);
+    const int length = settle + PreviewSpectrum::frameLength * 3;
+    const auto input = PreviewSpectrum::pinkNoise (length, -18.0);
+    auto left = input, right = input;
+
+    Resonator resonator;
+    resonator.setControls (controls);
+    resonator.prepare (rate);
+    constexpr int block = 256;
+    for (int at = 0; at < length; at += block)
+        resonator.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
+
+    // Both sides, as one: the mono sum's level, whatever Spread
+    for (size_t n = 0; n < left.size(); ++n)
+        left[n] = 0.5f * (left[n] + right[n]);
+    const auto noise = PreviewSpectrum::bandLevels (input, (size_t) settle, rate, points, 1.0 / 24.0);
+    auto out = PreviewSpectrum::bandLevels (left, (size_t) settle, rate, points, 1.0 / 24.0);
+    PreviewSpectrum::relativeTo (noise, { &out });
+    return out;
+}
 } // namespace ResonatorDsp

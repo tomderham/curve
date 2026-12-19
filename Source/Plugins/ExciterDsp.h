@@ -35,6 +35,8 @@
 #include <cmath>
 #include <vector>
 
+#include "PreviewSpectrum.h"
+
 //==============================================================================
 /**
     A harmonic exciter: a copy of the signal is high-passed at Tune, driven into a shaper that makes
@@ -379,4 +381,40 @@ private:
     std::vector<Channel> channels;
     int countdown = 0;
 };
+//==============================================================================
+/** For a picture of what it does: pink noise at -18 dBFS through the exciter as set (not
+    bypassed), at 48 kHz. Returns the noise's levels and what the exciter adds to it (as Solo
+    plays it), in `points` bands from PreviewSpectrum::lowHz to highHz, in dB, the noise's average
+    at 0. */
+struct Spectrum
+{
+    std::vector<float> in, added;
+};
+
+inline Spectrum previewSpectrum (Controls controls, int points)
+{
+    constexpr double rate = 48000.0;
+    controls.active = true;
+    controls.solo = true;
+    const int settle = 4800, length = settle + PreviewSpectrum::frameLength * 4;
+    const auto input = PreviewSpectrum::pinkNoise (length, -18.0);
+    auto output = input;
+
+    Exciter exciter;
+    exciter.prepare (rate, 1);
+    exciter.setControls (controls);
+    exciter.reset();
+    constexpr int block = 256;
+    for (int at = 0; at < length; at += block)
+    {
+        float* channel[] = { output.data() + at };
+        exciter.process (channel, 1, std::min (block, length - at));
+    }
+
+    Spectrum s { PreviewSpectrum::bandLevels (input, settle, rate, points),
+                 PreviewSpectrum::bandLevels (output, settle, rate, points) };
+    const auto reference = s.in;
+    PreviewSpectrum::relativeTo (reference, { &s.in, &s.added });
+    return s;
+}
 } // namespace ExciterDsp

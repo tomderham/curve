@@ -906,4 +906,41 @@ private:
     int quietSamples = 0;
 };
 
+//==============================================================================
+/** For a picture of the repeats: the delay as set, all wet and not held, after a 20 ms burst
+    of noise at -12 dBFS at previewBurstSeconds, at 32 kHz. Returns the peak of either side over
+    each of `points` slices of `seconds`. */
+constexpr double previewBurstSeconds = 0.1, previewBurstLength = 0.02;
+
+inline std::vector<float> previewEchoes (Controls controls, double seconds, int points)
+{
+    constexpr double rate = 32000.0;
+    controls.mix = 1.0;
+    controls.hold = false;
+    const int length = std::max (0, (int) std::lround (seconds * rate));
+    std::vector<float> left ((size_t) length, 0.0f);
+    std::uint32_t noise = 0x12345678u;
+    const int start = (int) std::lround (previewBurstSeconds * rate), burst = (int) std::lround (previewBurstLength * rate);
+    for (int n = 0; n < burst && start + n < length; ++n)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        left[(size_t) (start + n)] = 0.25f * ((float) (noise >> 8) / 8388608.0f - 1.0f);
+    }
+    auto right = left;
+
+    Delay delay;
+    delay.setControls (controls);
+    delay.prepare (rate);
+    delay.reset();
+    constexpr int block = 256;
+    for (int at = 0; at < length; at += block)
+        delay.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
+
+    std::vector<float> peaks ((size_t) std::max (0, points), 0.0f);
+    for (int i = 0; i < points; ++i)
+        for (auto n = (long long) length * i / points; n < (long long) length * (i + 1) / points; ++n)
+            peaks[(size_t) i] = std::max ({ peaks[(size_t) i], std::abs (left[(size_t) n]), std::abs (right[(size_t) n]) });
+    return peaks;
+}
+
 } // namespace DigitalDelayDsp

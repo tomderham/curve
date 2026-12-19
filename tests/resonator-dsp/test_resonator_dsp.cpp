@@ -406,6 +406,40 @@ int main()
         (void) out;
     }
 
+    std::printf ("\nThe window's picture (previewSpectrum)\n");
+    {
+        constexpr int points = 400;
+        const auto bandAt = [] (double hz)
+        {
+            return (size_t) std::clamp ((int) std::lround (std::log2 (hz / PreviewSpectrum::lowHz) / std::log2 (PreviewSpectrum::highHz / PreviewSpectrum::lowHz) * points - 0.5),
+                                        0, points - 1);
+        };
+        // The highest level within a semitone either side
+        const auto peakNear = [&] (const std::vector<float>& s, double hz)
+        {
+            float p = PreviewSpectrum::emptyDb;
+            for (size_t i = bandAt (hz / 1.06); i <= bandAt (hz * 1.06); ++i)
+                p = std::max (p, s[i]);
+            return (double) p;
+        };
+        Controls c;
+        c.notes = { 48.0, 55.0, 62.0, 64.0, 67.0 };
+        c.decaySeconds = 3.0;
+        c.tone = 0.5;
+        const auto s = previewSpectrum (c, points);
+        for (double note : c.notes)
+        {
+            char name[96];
+            std::snprintf (name, sizeof name, "note %.0f: a peak at its pitch, over the band a tritone off (dB)", note);
+            checkRange (name, peakNear (s, noteHz (note)) - s[bandAt (noteHz (note) * std::pow (2.0, 6.0 / 12.0))], 6.0, 80.0);
+        }
+
+        c.transpose = 2.0;
+        const auto up = previewSpectrum (c, points);
+        checkRange ("Transpose +2: the lowest note's peak follows it (dB over the band it left)",
+                    peakNear (up, noteHz (50.0)) - up[bandAt (noteHz (48.0))], 6.0, 80.0);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All resonator tests passed" : "Some resonator tests FAILED");
     return failures == 0 ? 0 : 1;
 }

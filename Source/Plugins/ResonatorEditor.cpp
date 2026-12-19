@@ -12,10 +12,12 @@
 ==============================================================================
 */
 
-// The Resonator's window: the Chord menu, the five Notes, Transpose, Decay, Tone, Spread and Mix.
+// The Resonator's window. The unit's panel: the Chord menu, a picture of the chord's resonances,
+// the five Notes, Transpose, Decay and Tone. Below: Spread and Mix, then the footswitch.
 
 #include "ResonatorNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 #include "../UI/CurveColours.h"
 
 namespace
@@ -30,7 +32,7 @@ class ResonatorEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ResonatorEditor (ResonatorNode& owner)
-        : ScalingEditor (owner, baseWidth, 300, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, panelBottom + 8 + 110 + 4, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Resonator", juce::dontSendNotification);
@@ -69,16 +71,26 @@ public:
         setUpKnob (spreadSlider, spreadLabel, "Spread", 60.0, "Spreads the five notes across the stereo field, from all in the center to out to the sides");
         setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "The dry sound against the resonators, from dry to all resonators");
 
+        for (auto* k : panelKnobs())
+            k->setLookAndFeel (&studioLook);
+
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+        graph.setColour (accent);
+
         setAccent (accent);
         setCompactName ("Resonator");
         openAtBaseSize();
         showChord();
-        startTimerHz (10);
+        requestPicture();
+        startTimerHz (15);
     }
 
     ~ResonatorEditor() override
     {
         stopTimer();
+        for (auto* k : panelKnobs())
+            k->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
@@ -87,37 +99,76 @@ public:
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
 
+        // The unit's panel: the chord, its resonances, the notes, then Decay and Tone
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 78, width - 28, 80 });
+
         const int comboWidth = 90;
         int x = width / 2 - comboWidth + 20;
-        chordLabel.setBounds (x - 56, 36, 50, 22);
-        rootBox.setBounds (x, 36, comboWidth - 20, 22);
-        chordBox.setBounds (x + comboWidth - 14, 36, comboWidth + 10, 22);
+        chordLabel.setBounds (x - 56, 46, 50, 24);
+        rootBox.setBounds (x, 46, comboWidth - 20, 24);
+        chordBox.setBounds (x + comboWidth - 14, 46, comboWidth + 10, 24);
 
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top, int size)
+        const int pitch = (width - 20) / 6;
+        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int left, int top)
         {
-            const int left = 10 + slot * slotWidth;
             label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, size);
+            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
         };
-
+        const auto column = [&] (int c) { return 10 + c * pitch + (pitch - slotWidth) / 2; };
         for (int i = 0; i < ResonatorDsp::voices; ++i)
-            place (noteSliders[(size_t) i], noteLabels[(size_t) i], i, 70, 80);
-        place (transposeSlider, transposeLabel, 5, 70, 80);
+            spread (noteSliders[(size_t) i], noteLabels[(size_t) i], column (i), 164);
+        spread (transposeSlider, transposeLabel, column (5), 164);
+        spread (decaySlider, decayLabel, width / 2 - pitch, 264);
+        spread (toneSlider, toneLabel, width / 2 + pitch - slotWidth, 264);
 
-        place (decaySlider, decayLabel, 0, 176, 80);
-        place (toneSlider, toneLabel, 1, 176, 80);
-        place (spreadSlider, spreadLabel, 2, 176, 80);
-        place (mixSlider, mixLabel, 3, 176, 80);
+        // Curve's own below: how the notes sit in the mix
+        spread (spreadSlider, spreadLabel, 14, panelBottom + 8);
+        spread (mixSlider, mixLabel, 14 + slotWidth + 10, panelBottom + 8);
     }
 
 private:
-    static constexpr int slotWidth = 75;   // six slots across the base width
-    static constexpr int baseWidth = 20 + 6 * slotWidth;
+    static constexpr int slotWidth = 80, switchWidth = 86, panelBottom = 370;
+    static constexpr int baseWidth = 540;
     const juce::Colour accent { 0xff63b3a8 };   // a sea green
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth, 172, 2 * slotWidth, 120 };
+        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+    }
+
+    std::vector<juce::Slider*> panelKnobs()
+    {
+        std::vector<juce::Slider*> knobs { &transposeSlider, &decaySlider, &toneSlider };
+        for (auto& s : noteSliders)
+            knobs.push_back (&s);
+        return knobs;
+    }
+
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** The chord's resonances, worked out on the worker by the resonators as set. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        const auto controls = node.makeControls();
+        std::vector<double> marks;
+        for (auto note : controls.notes)
+            marks.push_back (ResonatorDsp::noteHz (note + controls.transpose));
+        worker.request ([controls, marks, this]
+        {
+            auto worked = ResonatorDsp::previewSpectrum (controls, 400);
+            return std::function<void()> ([this, marks, spectrum = std::move (worked)]
+            {
+                graph.setSpectrum ({ { spectrum, {} } }, accent, "The resonators alone, on pink noise at -18 dBFS", -36.0f, 24.0f, marks);
+            });
+        });
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -174,12 +225,18 @@ private:
 
     void timerCallback() override
     {
+        if (pictureKey() != shownKey)
+            requestPicture();
+
         // Notes may change from a controller or a preset: keep the menu in step
         if (! rootBox.isPopupActive() && ! chordBox.isPopupActive())
             showChord();
     }
 
     ResonatorNode& node;
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     juce::Label titleLabel, chordLabel;
     juce::ComboBox rootBox, chordBox;
     std::array<juce::Slider, ResonatorDsp::voices> noteSliders;
@@ -196,6 +253,9 @@ private:
     InternalSliderBinding spreadBinding    { node.getSpreadParameter(), spreadSlider };
     InternalSliderBinding mixBinding       { node.getMixParameter(), mixSlider };
     InternalButtonBinding bypassBinding    { node.getBypassParam(), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 juce::AudioProcessorEditor* ResonatorNode::createEditor()

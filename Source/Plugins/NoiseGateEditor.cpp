@@ -12,11 +12,13 @@
 ==============================================================================
 */
 
-// The Noise Gate's window: each model's controls, a meter of what the gate hears against its
-// thresholds, the gate light, and Calibrate's steps.
+// The Noise Gate's window. The unit's panel: the model, a meter of what the gate hears against its
+// thresholds with the gate light, and the gate's main knobs. Below: Calibrate (and its steps),
+// Reset, the key and lookahead switches and the finer controls, then the footswitch.
 
 #include "NoiseGateNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "../UI/CurveColours.h"
 
 namespace
@@ -180,6 +182,33 @@ private:
     State state = State::closed;
     bool hasAudio = false;
     int framesWithoutAudio = 0;
+};
+
+//==============================================================================
+/** The unit's panel, with a well for the meter. */
+class GatePanel final : public juce::Component
+{
+public:
+    GatePanel()
+    {
+        setInterceptsMouseClicks (false, false);
+        setBufferedToImage (true);
+    }
+
+    void setColour (juce::Colour c) { colour = c; repaint(); }
+
+    /** The well, in the panel's parent's coordinates. */
+    void setWell (juce::Rectangle<int> r) { well = r; repaint(); }
+
+    void paint (juce::Graphics& g) override
+    {
+        Curve::Faceplate::drawPanel (g, getLocalBounds().toFloat().reduced (1.0f), Curve::Faceplate::panelColour (colour));
+        Curve::Faceplate::drawWell (g, (well - getPosition()).toFloat());
+    }
+
+private:
+    juce::Colour colour { Palette::accent };
+    juce::Rectangle<int> well;
 };
 
 //==============================================================================
@@ -503,7 +532,13 @@ public:
         resetButton.onClick = [this] { node.resetModelControls(); };
         content.addAndMakeVisible (resetButton);
 
+        content.addAndMakeVisible (panel);
+        panel.toBack();
         content.addAndMakeVisible (meter);
+
+        // The unit's own knobs in the panel; Curve's finer ones below keep the plain look
+        for (auto* k : panelKnobs())
+            k->setLookAndFeel (&studioLook);
 
         fallbackLabel.setText ("Nothing is on the Key input: listening to the main input", juce::dontSendNotification);
         fallbackLabel.setFont (fontOf (11.0f));
@@ -522,15 +557,22 @@ public:
     ~NoiseGateEditor() override
     {
         stopTimer();
+        for (auto* k : panelKnobs())
+            k->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
 private:
-    static constexpr int switchWidth = 76;
+    static constexpr int switchWidth = 86, panelBottom = 254;
 
     static juce::Point<int> baseSizeFor (NoiseGateNode::Model model)
     {
-        return model == NoiseGateNode::Model::guitar ? juce::Point<int> (460, 300) : juce::Point<int> (600, 400);
+        return model == NoiseGateNode::Model::guitar ? juce::Point<int> (460, 378) : juce::Point<int> (640, 412);
+    }
+
+    std::array<juce::Slider*, 7> panelKnobs()
+    {
+        return { &thresholdSlider, &decaySlider, &ratioSlider, &rangeSlider, &attackSlider, &holdSlider, &releaseSlider };
     }
 
     bool isGuitar() const { return node.getModel() == NoiseGateNode::Model::guitar; }
@@ -539,7 +581,7 @@ private:
     {
         auto& parameter = node.parameter (id);
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 18);
         slider.setDoubleClickReturnValue (true, (double) parameter.getRange().convertFrom0to1 (parameter.getDefaultValue()));
         slider.setTooltip (tooltip);
         content.addChildComponent (slider);
@@ -562,60 +604,66 @@ private:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        guitarButton.setBounds (width / 2 - 96, 34, 96, 22);
-        studioButton.setBounds (width / 2, 34, 96, 22);
-        const int switchLeft = width - 10 - switchWidth;
+
+        // The unit's panel: the model, the meter in its well, the main knobs
+        panel.setBounds (6, 38, width - 12, panelBottom - 38);
+        const juce::Rectangle<int> well { 14, 78, width - 28, 70 };
+        panel.setWell (well);
+        meter.setBounds (well.reduced (8, 5));
+        guitarButton.setBounds (width / 2 - 96, 46, 96, 24);
+        studioButton.setBounds (width / 2, 46, 96, 24);
 
         const auto place = [] (juce::Slider& slider, juce::Label& label, int left, int top, int slotWidth)
         {
-            label.setBounds (left, top, slotWidth, 16);
+            label.setBounds (left - 6, top, slotWidth + 12, 16);    // a little wider, for "Lookahead Time"
             slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
         };
 
+        const int switchLeft = width - 10 - switchWidth;
+        const int below = panelBottom + 8;
         if (isGuitar())
         {
-            place (thresholdSlider, thresholdLabel, 14, 68, 110);
-            place (decaySlider, decayLabel, 128, 68, 100);
-            const int x = 250;
-            calibrateButton.setBounds (x, 74, 120, 26);
-            keyInputButton.setBounds (x, 108, 160, 24);
-            lookaheadButton.setBounds (x, 134, 160, 24);
-            resetButton.setBounds (switchLeft - 8 - 80, 178, 80, 24);
-            meter.setBounds (10, 208, switchLeft - 18, 58);
-            fallbackLabel.setBounds (10, 270, switchLeft - 18, 18);
-            calibratePanel.setBounds (10, 62, switchLeft - 8, 140);
+            place (thresholdSlider, thresholdLabel, width / 2 - 110, 154, 100);
+            place (decaySlider, decayLabel, width / 2 + 10, 154, 100);
+
+            calibrateButton.setBounds (14, below + 12, 120, 26);
+            resetButton.setBounds (14, below + 46, 120, 24);
+            keyInputButton.setBounds (150, below + 12, 140, 24);
+            lookaheadButton.setBounds (150, below + 42, 140, 24);
+            fallbackLabel.setBounds (14, below + 80, switchLeft - 22, 18);
+            calibratePanel.setBounds (10, 150, switchLeft - 18, 200);
         }
         else
         {
-            const int slotWidth = (width - 20) / 6;
-            int slot = 0;
-            for (auto [s, l] : { std::pair { &thresholdSlider, &thresholdLabel }, { &hysteresisSlider, &hysteresisLabel },
-                                 { &ratioSlider, &ratioLabel }, { &rangeSlider, &rangeLabel }, { &kneeSlider, &kneeLabel } })
-                place (*s, *l, 10 + slotWidth * slot++, 66, slotWidth);
-            slot = 0;
-            for (auto [s, l] : { std::pair { &attackSlider, &attackLabel }, { &holdSlider, &holdLabel },
-                                 { &releaseSlider, &releaseLabel }, { &keyHighPassSlider, &keyHighPassLabel },
-                                 { &keyLowPassSlider, &keyLowPassLabel }, { &lookaheadSlider, &lookaheadLabel } })
-                place (*s, *l, 10 + slotWidth * slot++, 170, slotWidth);
-            calibrateButton.setBounds (10 + slotWidth * 5 + 4, 82, slotWidth - 8, 26);
-            resetButton.setBounds (10 + slotWidth * 5 + 4, 116, slotWidth - 8, 24);
+            const int pitch = (width - 20) / 6;
+            int column = 0;
+            for (auto [sl, l] : { std::pair { &thresholdSlider, &thresholdLabel }, { &ratioSlider, &ratioLabel }, { &rangeSlider, &rangeLabel },
+                                  { &attackSlider, &attackLabel }, { &holdSlider, &holdLabel }, { &releaseSlider, &releaseLabel } })
+                place (*sl, *l, 10 + pitch * column++, 154, pitch);
 
-            int x = 10;
+            const int slotWidth = 86;
+            int slot = 0;
+            for (auto [sl, l] : { std::pair { &hysteresisSlider, &hysteresisLabel }, { &kneeSlider, &kneeLabel },
+                                  { &keyHighPassSlider, &keyHighPassLabel }, { &keyLowPassSlider, &keyLowPassLabel },
+                                  { &lookaheadSlider, &lookaheadLabel } })
+                place (*sl, *l, 10 + slotWidth * slot++, below, slotWidth);
+            calibrateButton.setBounds (14 + 5 * slotWidth, below + 18, switchLeft - 22 - 5 * slotWidth, 26);
+            resetButton.setBounds (14 + 5 * slotWidth, below + 52, switchLeft - 22 - 5 * slotWidth, 24);
+
+            int x = 14;
             for (auto* b : { &keyInputButton, &keyListenButton, &lookaheadButton, &linkButton })
             {
-                b->setBounds (x, 276, b == &keyInputButton ? 100 : 96, 24);
+                b->setBounds (x, below + 104, b == &keyInputButton ? 100 : 96, 24);
                 x += b == &keyInputButton ? 104 : 100;
             }
-            meter.setBounds (10, 308, switchLeft - 18, 58);
-            fallbackLabel.setBounds (10, 370, switchLeft - 18, 18);
-            calibratePanel.setBounds (10, 62, width - 20, 200);
+            fallbackLabel.setBounds (14, below + 128, switchLeft - 22, 18);
+            calibratePanel.setBounds (10, 150, width - 20, 200);
         }
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return isGuitar() ? juce::Rectangle<int> { content.getWidth() - 10 - switchWidth, 172, switchWidth, 110 }
-                          : juce::Rectangle<int> { content.getWidth() - 10 - switchWidth, 272, switchWidth, 110 };
+        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
     }
 
     void showModel()
@@ -636,6 +684,7 @@ private:
         for (auto* b : { &keyInputButton, &keyListenButton, &lookaheadButton, &linkButton })
             b->setColour (juce::ToggleButton::tickColourId, colour);
         meter.setColour (colour);
+        panel.setColour (colour);
 
         const auto show = [] (std::initializer_list<juce::Component*> components, bool visible)
         {
@@ -677,6 +726,7 @@ private:
     }
 
     NoiseGateNode& node;
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     juce::Label titleLabel;
     juce::TextButton guitarButton { "Guitar" }, studioButton { "Studio" };
     juce::TextButton calibrateButton { "Calibrate" }, resetButton { "Reset" };
@@ -686,6 +736,7 @@ private:
     juce::Label thresholdLabel, decayLabel, hysteresisLabel, ratioLabel, rangeLabel, kneeLabel, attackLabel, holdLabel,
                 releaseLabel, keyHighPassLabel, keyLowPassLabel, lookaheadLabel;
     juce::Label fallbackLabel;
+    GatePanel panel;
     GateMeter meter;
     CalibratePanel calibratePanel;
     bool hintShown = false;

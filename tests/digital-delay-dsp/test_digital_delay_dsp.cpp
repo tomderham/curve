@@ -623,6 +623,41 @@ int main()
         checkRange (name, 10.0 / seconds, 4.0, 1e9);
     }
 
+    std::printf ("\nThe window's picture (previewEchoes)\n");
+    {
+        constexpr int points = 400;
+        constexpr double seconds = 4.0;
+        for (int model : { twelveBit, sixteenBit, clean })
+        {
+            Controls c;
+            c.model = model;
+            c.timeSeconds = 0.5;
+            c.feedback = 0.5;
+            c.mix = 0.3;        // the picture is all wet
+            c.hold = true;      // and not held
+            const auto peaks = previewEchoes (c, seconds, points);
+            const auto sliceOf = [&] (double t) { return (int) (t / seconds * points); };
+            const auto peakNear = [&] (double t)
+            {
+                float p = 0.0f;
+                for (int i = sliceOf (t) - 2; i <= sliceOf (t) + 3; ++i)
+                    p = std::max (p, peaks[(size_t) std::clamp (i, 0, points - 1)]);
+                return (double) p;
+            };
+            const double burst = previewBurstSeconds;
+            char name[96];
+            std::snprintf (name, sizeof name, "%s: nothing before the first repeat", modelName (model));
+            float before = 0.0f;
+            for (int i = 0; i < sliceOf (burst + 0.45); ++i)
+                before = std::max (before, peaks[(size_t) i]);
+            checkRange (name, before, 0.0, 0.01);
+            std::snprintf (name, sizeof name, "%s: the first repeat at about the burst's level (dB)", modelName (model));
+            checkRange (name, db (peakNear (burst + 0.51) / 0.25), -4.0, 4.0);    // band-limited noise peaks higher
+            std::snprintf (name, sizeof name, "%s: the second, Feedback 50%% softer (dB)", modelName (model));
+            checkRange (name, db (peakNear (burst + 1.01) / peakNear (burst + 0.51)), -8.0, -4.5);
+        }
+    }
+
     std::printf (failures == 0 ? "\nAll digital delay tests passed\n" : "\nSome digital delay tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }

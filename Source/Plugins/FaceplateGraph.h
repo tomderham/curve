@@ -23,7 +23,8 @@ namespace Curve::Faceplate
     onto the circuit that shows, over the first seconds after it starts, something that sets the
     sound, worked out by the effect's own code at the controls as set:
     - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
-    - an envelope in dB (echoes, a gain), dimmed up to a time (the input that starts it).
+    - an envelope in dB (echoes, a gain), dimmed up to a time (the input that starts it), or
+    - levels, a waveform's cycles, or a spectrum, as lines named in a key.
     Drawn when the controls change; it doesn't move. The editor puts any live readout over
     getPlotArea().
 */
@@ -75,7 +76,7 @@ public:
     {
         envelope.clear();
         levels.clear();
-        cycle = false;
+        cycle = spectrum = false;
         marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
@@ -90,7 +91,7 @@ public:
     {
         values.clear();
         levels.clear();
-        cycle = false;
+        cycle = spectrum = false;
         envelope = std::move (newPeaks);
         dimSeconds = dimUntil;
         colour = newColour;
@@ -112,7 +113,7 @@ public:
     {
         values.clear();
         envelope.clear();
-        cycle = false;
+        cycle = spectrum = false;
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
@@ -127,6 +128,20 @@ public:
         setLevels (std::move (newLevels), newColour, std::move (newCaption));
         cycle = true;
         cycleLength = std::move (newLength);
+    }
+
+    /** Levels in dB over frequency, from spectrumLowHz to spectrumHighHz on a log scale, each line
+        evenly spaced across it: lines as for setLevels, from floorDb to topDb; marks, if any, at
+        frequencies that matter, such as where a filter is tuned. */
+    static constexpr double spectrumLowHz = 50.0, spectrumHighHz = 20000.0;
+
+    void setSpectrum (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption,
+                      float newFloorDb, float newTopDb, std::vector<double> newMarks = {})
+    {
+        setLevels (std::move (newLevels), newColour, std::move (newCaption), true);
+        spectrum = true;
+        spectrumRange = { newFloorDb, newTopDb };
+        marks = std::move (newMarks);
     }
 
     /** Just the panel, with an empty window, until the picture is worked out. */
@@ -148,7 +163,9 @@ public:
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
-        if (cycle)
+        if (spectrum)
+            drawSpectrum (g, area, plot.withTrimmedBottom (9.0f));
+        else if (cycle)
             drawCycle (g, area, plot);
         else if (! levels.empty())
             drawLevels (g, area, plot);
@@ -165,8 +182,9 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
-                    juce::Justification::centredRight, false);
+        if (! spectrum)
+            g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
+                        juce::Justification::centredRight, false);
         return area;
     }
 
@@ -347,6 +365,69 @@ private:
         drawKey (g, area);
     }
 
+    void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        const float floorDb = spectrumRange.getStart(), topDb = spectrumRange.getEnd();
+        const auto yFor = [&] (float db) { return plot.getBottom() - plot.getHeight() * (juce::jlimit (floorDb, topDb, db) - floorDb) / (topDb - floorDb); };
+        const auto xFor = [&] (double hz)
+        {
+            return plot.getX() + plot.getWidth() * (float) (std::log (hz / spectrumLowHz) / std::log (spectrumHighHz / spectrumLowHz));
+        };
+
+        // dB lines through 0, every 12 dB, or 24 over a wide range; the frequencies along the bottom
+        const float step = topDb - floorDb > 36.0f ? 24.0f : 12.0f;
+        for (float db = std::ceil (floorDb / step) * step; db <= topDb; db += step)
+            drawGridLine (g, area, plot, yFor (db), (db > 0.0f ? "+" : "") + juce::String ((int) db) + " dB");
+        g.setFont (juce::FontOptions (9.0f));
+        for (double hz : { 100.0, 1000.0, 10000.0 })
+        {
+            const float x = xFor (hz);
+            g.setColour (juce::Colours::white.withAlpha (0.12f));
+            g.drawVerticalLine (juce::roundToInt (x), plot.getY(), plot.getBottom());
+            g.setColour (Colours::dimText.withAlpha (0.8f));
+            g.drawText (hz >= 1000.0 ? juce::String ((int) (hz / 1000.0)) + " kHz" : juce::String ((int) hz) + " Hz",
+                        juce::Rectangle<float> (x - 20.0f, plot.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centred, false);
+        }
+
+        for (auto hz : marks)
+        {
+            const float x = (float) juce::roundToInt (xFor (hz)) + 0.5f;
+            const float dashes[] = { 2.0f, 2.0f };
+            g.setColour (Colours::dimText.withAlpha (0.45f));
+            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
+        }
+
+        for (auto k : dimFirst())
+        {
+            const auto& l = levels[k];
+            if (l.values.size() < 2)
+                continue;
+            // Bands with nothing in them (past what the picture's rate holds) are left out
+            juce::Path line;
+            bool drawing = false;
+            for (size_t i = 0; i < l.values.size(); ++i)
+            {
+                if (l.values[i] <= -100.0f)   // PreviewSpectrum::emptyDb
+                {
+                    drawing = false;
+                    continue;
+                }
+                const juce::Point<float> p { plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) l.values.size(), yFor (l.values[i]) };
+                if (! drawing)
+                    line.startNewSubPath (p);
+                else
+                    line.lineTo (p);
+                drawing = true;
+            }
+            const auto shade = shadeFor (k);
+            g.setColour (shade.withAlpha (0.25f));
+            g.strokePath (line, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (shade);
+            g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        drawKey (g, area);
+    }
+
     /** The lines' order of drawing: the dim ones first, under the others. */
     std::vector<size_t> dimFirst() const
     {
@@ -405,7 +486,8 @@ private:
     std::vector<float> envelope;
     std::vector<Level> levels;
     double dimSeconds = 0.0;
-    bool decibels = false, cycle = false;
+    bool decibels = false, cycle = false, spectrum = false;
+    juce::Range<float> spectrumRange { -24.0f, 12.0f };
     juce::Range<double> range;
     Scale scale;
     juce::Colour colour;

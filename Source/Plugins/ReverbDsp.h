@@ -1469,6 +1469,7 @@ inline std::vector<float> previewTail (Controls controls, double seconds, int po
 {
     constexpr double rate = 32000.0;
     controls.mix = 1.0;
+    controls.freeze = false;    // the tail as it would be, not held
     const int length = (int) std::lround (seconds * rate);
     std::vector<float> left ((size_t) length, 0.0f), right;
     std::uint32_t noise = 0x12345678u;

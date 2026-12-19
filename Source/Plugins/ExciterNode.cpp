@@ -14,6 +14,7 @@
 
 #include "ExciterNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 #include "../UI/CurveColours.h"
 
 namespace
@@ -30,7 +31,10 @@ namespace
 }
 
 //==============================================================================
-class ExciterEditor final : public Curve::ScalingEditor
+/** The unit's panel: a picture of what it does to pink noise, and its four knobs; Solo and the
+    footswitch below. */
+class ExciterEditor final : public Curve::ScalingEditor,
+                            private juce::Timer
 {
 public:
     explicit ExciterEditor (ExciterNode& owner)
@@ -52,13 +56,22 @@ public:
         soloButton.setColour (juce::TextButton::textColourOnId, Curve::Colours::canvas);
         content.addAndMakeVisible (soloButton);
 
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+        graph.setColour (accentColour);
+
         setAccent (accentColour);
         setCompactName ("Exciter");
         openAtBaseSize();
+        requestPicture();
+        startTimerHz (15);
     }
 
     ~ExciterEditor() override
     {
+        stopTimer();
+        for (auto* s : { &tuneSlider, &driveSlider, &harmonicsSlider, &mixSlider })
+            s->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
@@ -66,24 +79,59 @@ public:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        int left = 10;
+
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 46, width - 28, 96 });
+
+        const int pitch = (width - 20) / 4;
+        int column = 0;
         for (auto [slider, label] : { std::pair { &tuneSlider, &tuneLabel }, std::pair { &driveSlider, &driveLabel },
                                       std::pair { &harmonicsSlider, &harmonicsLabel }, std::pair { &mixSlider, &mixLabel } })
         {
+            const int left = 10 + column++ * pitch + (pitch - slotWidth) / 2;
             label->setBounds (left, knobTop, slotWidth, 16);
             slider->setBounds (left + 4, knobTop + 16, slotWidth - 8, 80);
-            left += slotWidth;
         }
-        soloButton.setBounds (10 + 3 * slotWidth + (slotWidth - 64) / 2, knobTop + 110, 64, 22);
+        soloButton.setBounds (20, panelBottom + 44, 80, 24);
     }
 
 private:
-    static constexpr int slotWidth = 100, knobTop = 40;
-    static constexpr int baseWidth = 10 + 4 * slotWidth + 110, baseHeight = 184;
+    static constexpr int slotWidth = 100, knobTop = 150, panelBottom = 256, switchWidth = 86;
+    static constexpr int baseWidth = 480, baseHeight = panelBottom + 8 + 110 + 4;
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth + 10, knobTop, 90, 120 };
+        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+    }
+
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** What it does to pink noise, worked out on the worker by the exciter as set. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        const auto controls = node.getControls();
+        worker.request ([controls, this]
+        {
+            auto worked = ExciterDsp::previewSpectrum (controls, 160);
+            return std::function<void()> ([this, spectrum = std::move (worked), tune = controls.tuneHz]
+            {
+                graph.setSpectrum ({ { spectrum.added, "added" }, { spectrum.in, "dry", true } }, accentColour,
+                                   "Pink noise at -18 dBFS, and what it adds:", -48.0f, 6.0f, { tune });
+            });
+        });
+    }
+
+    void timerCallback() override
+    {
+        if (pictureKey() != shownKey)
+            requestPicture();
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -94,6 +142,7 @@ private:
         slider.setTooltip (tooltip);
         slider.setColour (juce::Slider::rotarySliderFillColourId, accentColour);
         slider.setColour (juce::Slider::thumbColourId, accentColour.brighter (0.3f));
+        slider.setLookAndFeel (&studioLook);
         content.addAndMakeVisible (slider);
 
         label.setText (name, juce::dontSendNotification);
@@ -104,6 +153,9 @@ private:
     }
 
     ExciterNode& node;
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     juce::Label titleLabel, tuneLabel, driveLabel, harmonicsLabel, mixLabel;
     juce::Slider tuneSlider, driveSlider, harmonicsSlider, mixSlider;
     juce::TextButton soloButton { "Solo" };
@@ -114,6 +166,9 @@ private:
     InternalSliderBinding mixBinding       { node.getMixParameter(), mixSlider };
     InternalButtonBinding soloBinding      { node.getSoloParameter(), soloButton };
     InternalButtonBinding bypassBinding    { node.getBypassParam(), bypassSwitch };
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================

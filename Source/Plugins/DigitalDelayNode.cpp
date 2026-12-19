@@ -187,23 +187,21 @@ InternalParameter* DigitalDelayNode::addPercent (const juce::String& id, const j
     return add (std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options));
 }
 
-void DigitalDelayNode::updateControls (double bpm)
+DigitalDelayDsp::Controls DigitalDelayNode::makeControls (double bpm, bool* tooLong) const
 {
     DigitalDelayDsp::Controls c;
     c.model = modelParam->getIndex();
     c.mode = modeParam->getIndex();
     c.timeSeconds = timeParam->get() / 1000.0;
+    if (tooLong != nullptr)
+        *tooLong = false;
     if (syncParam->isOn())
     {
         const int index = juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex());
         const double seconds = TremoloDsp::syncDivisions()[(size_t) index].quarterNotes * 60.0 / juce::jmax (1.0, bpm);
-        syncTooLong.store (seconds > DigitalDelayDsp::maxSeconds);
+        if (tooLong != nullptr)
+            *tooLong = seconds > DigitalDelayDsp::maxSeconds;
         c.timeSeconds = juce::jlimit (DigitalDelayDsp::minSeconds, DigitalDelayDsp::maxSeconds, seconds);
-        syncedSeconds.store (c.timeSeconds);
-    }
-    else
-    {
-        syncTooLong.store (false);
     }
     c.right = rightParam->get() / 100.0;
     c.taps = tapsParam->getIndex();
@@ -217,7 +215,23 @@ void DigitalDelayNode::updateControls (double bpm)
     c.mix = mixParam->get() / 100.0;
     c.reverse = reverseParam->isOn();
     c.filterSweep = filterSweepParam->isOn();
+    return c;
+}
+
+void DigitalDelayNode::updateControls (double bpm)
+{
+    bool tooLong = false;
+    const auto c = makeControls (bpm, &tooLong);
+    syncTooLong.store (tooLong);
+    if (syncParam->isOn())
+        syncedSeconds.store (c.timeSeconds);
+    lastBpm.store (bpm);
     delay.setControls (c);
+}
+
+std::vector<float> DigitalDelayNode::previewEchoes (double seconds, int points) const
+{
+    return DigitalDelayDsp::previewEchoes (makeControls (lastBpm.load()), seconds, points);
 }
 
 double DigitalDelayNode::getTailLengthSeconds() const
