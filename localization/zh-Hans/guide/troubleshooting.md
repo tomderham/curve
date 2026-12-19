@@ -53,6 +53,12 @@ Release audio interface when idle 已打开，并且由于没有播放任何内�
 
 少数较旧的插件在其两个副本同时运行时无法正常工作。右键点按该插件的节点并选择 Exclude from Multi-Core Processing，这会让它的所有副本都在一个核心上处理。如果仍无帮助，请在 Preferences 中将 Multi-Core Processing 设为 Off。
 
+## 不知道爆音、断音或延迟的原因
+
+在 Preferences 中打开 Record audio diagnostics for 24 hours，然后继续使用 Curve，直到问题出现，并记下时间。点按 Show Log in Finder 查看日志。日志会列出 Curve 未能按时完成的每个音频块及耗时最长的插件、macOS 每次延迟调用 Curve 的情况、[环回](loopback.md)每次数据不足的情况、音频接口和每个插件的延迟，以及处理工作在各核心间的分配方式。如果该时间没有任何记录，说明 Curve 处理及时，请检查插件本身、音频接口及其线缆，以及其他 App。
+
+除非你将日志发送给他人，否则它只保留在你的 Mac 上。日志包含音频设备、预设和插件的名称，但不包含任何音频。报告问题时，请附上日志并说明问题发生的时间。
+
 ## 插件不会随 Bypass Effects 关闭
 
 Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）以及 Meter 会继续运行，因为旁通它们只会让它们变得无声。要关闭其中某个，请使用它自己的开关。

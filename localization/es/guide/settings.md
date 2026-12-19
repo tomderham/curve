@@ -32,6 +32,7 @@ La ventana Preferences tiene cinco pestañas. Puede quedarse abierta mientras us
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | También los guarda mientras Curve funciona, para poder restaurarlos tras un fallo. Algunos plug-ins detienen brevemente su audio mientras se guardan sus ajustes. | Desactivado |
 | Auto-Check for App Updates | Busca nuevas versiones automáticamente. | Activado |
 | Check for Updates... | Busca una nueva versión ahora. | |
+| Record audio diagnostics for 24 hours | Registra cómo funciona el audio, para ayudar a encontrar la causa de chasquidos, cortes o latencia. Se desactiva solo a las 24 horas. Show Log in Finder muestra el archivo. Consulta [Solución de problemas](troubleshooting.md). | Off |
 
 ### Barra de menús (Menu Bar)
 

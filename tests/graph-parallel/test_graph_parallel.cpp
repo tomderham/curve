@@ -1136,6 +1136,61 @@ static void testRealTime (double seconds)
     check ("and at most 1 block in 1000 is late", automatic.late * 1000 <= automatic.blocks);
 }
 
+// When and where each node was processed in the last block, for finding what made it late
+static void testTimings()
+{
+    juce::AudioGraphWorkers workers (2);
+    Graph graph;
+    graph.setPlayConfigDetails (0, 2, rate, blockSize);
+    const auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+
+    NodeSpec light, heavy;
+    light.numIns = heavy.numIns = 0;
+    heavy.busySeconds = 0.002;
+    const auto a = graph.addNode (std::make_unique<TestNode> (light), {}, Update::none);
+    const auto b = graph.addNode (std::make_unique<TestNode> (heavy), {}, Update::none);
+
+    for (const auto& node : { a, b })
+        graph.addConnection ({ { node->nodeID, 0 }, { out->nodeID, 0 } }, Update::none);
+
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+
+    for (const auto mode : { Mode::off, Mode::always })
+    {
+        graph.setParallelProcessing (mode == Mode::off ? nullptr : &workers, mode);
+        graph.prepareToPlay (rate, blockSize);
+        graph.rebuild();
+
+        Graph::NodeTiming timings[8];
+        bool rightBlock = true, rightNodes = true;
+
+        for (int i = 0; i < 20; ++i)
+        {
+            const auto start = juce::Time::getHighResolutionTicks();
+            graph.processBlock (buffer, midi);
+            const auto end = juce::Time::getHighResolutionTicks();
+            const auto num = graph.getLastBlockTimings (timings, 8);
+            bool foundHeavy = false;
+
+            for (int j = 0; j < num; ++j)
+            {
+                const auto& t = timings[j];
+                rightBlock = rightBlock && t.startTicks >= start && t.endTicks >= t.startTicks && t.endTicks <= end && t.threadID != nullptr;
+                foundHeavy = foundHeavy || (t.nodeID == b->nodeID
+                                            && juce::Time::highResolutionTicksToSeconds (t.endTicks - t.startTicks) >= 0.0019);
+            }
+
+            rightNodes = rightNodes && num == 3 && foundHeavy;
+        }
+
+        check (mode == Mode::off ? "on one thread, every node's time in the last block is known" : "and on several", rightBlock && rightNodes);
+        check ("at most as many as there's room for", graph.getLastBlockTimings (timings, 1) == 1);
+    }
+
+    graph.setParallelProcessing (nullptr, Mode::off);
+}
+
 static void testCoreCounts()
 {
     const auto performance = juce::AudioGraphWorkers::getNumCoresForWorkers (true);
@@ -1176,6 +1231,7 @@ int main (int argc, char** argv)
         testRebuildWhileRendering();
         testChaos (3.0);
         testWorkersComeAndGo();
+        testTimings();
         testCoreCounts();
     }
 

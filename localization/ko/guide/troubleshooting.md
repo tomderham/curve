@@ -53,6 +53,12 @@ Release audio interface when idle이 켜져 있고, 재생 중인 소리가 없�
 
 일부 오래된 플러그인은 두 개의 사본이 동시에 실행되면 제대로 동작하지 않습니다. 플러그인의 노드를 오른쪽 클릭하고 Exclude from Multi-Core Processing을 선택하면 해당 플러그인의 모든 사본이 한 코어에서 처리됩니다. 그래도 해결되지 않으면 Preferences에서 Multi-Core Processing을 Off로 설정하십시오.
 
+## 클릭음, 끊김 또는 레이턴시의 원인을 알 수 없음
+
+Preferences에서 Record audio diagnostics for 24 hours를 켜고 문제가 발생할 때까지 Curve를 사용한 다음 시각을 적어 두십시오. 로그를 보려면 Show Log in Finder를 클릭하십시오. 로그에는 Curve가 제시간에 끝내지 못한 블록과 가장 오래 걸린 플러그인, macOS가 Curve를 늦게 호출한 때, [루프백](loopback.md)의 데이터가 부족해진 때, 인터페이스와 각 플러그인의 레이턴시, 작업이 코어에 나뉜 방식이 기록됩니다. 그 시각에 아무것도 없다면 Curve는 제때 처리한 것이므로 플러그인 자체, 인터페이스와 케이블, 다른 앱을 확인하십시오.
+
+로그는 다른 사람에게 보내지 않는 한 Mac에만 남습니다. 오디오 기기, 프리셋, 플러그인의 이름은 들어 있지만 오디오는 들어 있지 않습니다. 문제를 신고할 때는 로그를 첨부하고 문제가 발생한 시각을 알려 주십시오.
+
 ## Bypass Effects로 플러그인이 꺼지지 않음
 
 Bypass Effects는 이펙트만 바이패스합니다. 악기, Player, Looper 같은 오디오 소스와 Meter는 바이패스해 봤자 소리가 나지 않게 될 뿐이므로 계속 작동합니다. 이런 플러그인을 끄려면 각자의 스위치를 사용하십시오.

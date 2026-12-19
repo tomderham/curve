@@ -73,6 +73,7 @@
 #include "UI/DefaultPresets.h"
 #include "UI/SessionRecovery.h"
 #include "AudioDiagnostics.h"
+#include <unistd.h>
 
 
 #if !(JUCE_PLUGINHOST_VST || JUCE_PLUGINHOST_VST3 || JUCE_PLUGINHOST_AU)
@@ -322,9 +323,6 @@ public:
       return;
     }
 
-    // Early initialization of audio diagnostics on the message thread before any audio hardware or devices start
-    AudioDiagnostics::initializeEarly();
-
     // Text that doesn't fit is cut short, with an ellipsis, rather than squashed narrower
     juce::Font::setDefaultMinimumHorizontalScaleFactor (1.0f);
 
@@ -356,6 +354,9 @@ public:
         "lastShutdownClean", true);
     appProperties->getUserSettings()->setValue("lastShutdownClean", false);
     appProperties->getUserSettings()->saveIfNeeded();
+
+    // Before any audio device is opened, so what happens as it is gets logged, if that's turned on
+    AudioDiagnostics::getInstance().startFromSettings();
 
     SystemSleepManager::applyCurrentSetting();
     VolumeKeyManager::start();
@@ -989,6 +990,8 @@ public:
     // plug-in saves its state as Curve quits, isn't taken for a clean shutdown next time. Scanner
     // subprocesses exit early without initializing appProperties
     if (appProperties != nullptr) {
+      AudioDiagnostics::getInstance().shutdown();
+
       // Quit while asking about changes kept from before: they're kept, and asked about again next
       // time for the reason they were, not as if Curve had crashed. If it was asking because Curve
       // had crashed, that's still so, so the next launch warns again rather than restoring them

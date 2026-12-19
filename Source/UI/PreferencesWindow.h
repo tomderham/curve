@@ -28,6 +28,7 @@
 #include "ProgramNumbersComponent.h"
 #include "SessionRecovery.h"
 #include "MultiCoreProcessing.h"
+#include "../AudioDiagnostics.h"
 
 inline bool attemptToEnableLoginItem()
 {
@@ -90,7 +91,7 @@ public:
         for (auto* page : std::initializer_list<juce::Component*> { &general, &menuBar, &files, &keyboard, &midi })
             matchLabelSizes (*page);
 
-        setSize (560, 580);
+        setSize (560, 636);
     }
 
     void resized() override { tabs.setBounds (getLocalBounds().reduced (8)); }
@@ -281,7 +282,22 @@ private:
                         u->checkForUpdates (true);
             };
 
-            for (auto* c : std::initializer_list<juce::Component*> { &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle,
+            recordDiagnostics.setButtonText ("Record audio diagnostics for 24 hours");
+            recordDiagnostics.setTooltip ("Logs how the audio is running, to help find what's behind clicks, dropouts or latency");
+            recordDiagnostics.onClick = [this]
+            {
+                AudioDiagnostics::getInstance().setRecording (recordDiagnostics.getToggleState());
+                refresh();
+            };
+
+            showDiagnostics.setButtonText ("Show Log in Finder");
+            showDiagnostics.onClick = [] { AudioDiagnostics::getLogFile().revealToUser(); };
+
+            diagnosticsNote.setText ("The log stays on this Mac unless you send it to someone. It names your audio devices, presets and plug-ins.",
+                                     juce::dontSendNotification);
+            styleNote (diagnosticsNote);
+
+            for (auto* c : std::initializer_list<juce::Component*> { &recordDiagnostics, &showDiagnostics, &diagnosticsNote, &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle,
                                                                     &pluginWindowsOnAllSpaces, &lockedLabel, &hideTitleBars, &showBackdrop,
                                                                     &unsavedLabel, &keepOnQuit, &saveForCrashes, &updatesLabel, &autoCheck, &checkNow })
                 addAndMakeVisible (c);
@@ -298,6 +314,8 @@ private:
             showBackdrop.setToggleState (PluginWindow::isBackdropShownWhenLocked(), juce::dontSendNotification);
             keepOnQuit.setToggleState (SessionRecovery::isKeepOnQuitEnabled(), juce::dontSendNotification);
             saveForCrashes.setToggleState (SessionRecovery::isSaveForCrashesEnabled(), juce::dontSendNotification);
+            recordDiagnostics.setToggleState (AudioDiagnostics::isRecording(), juce::dontSendNotification);
+            showDiagnostics.setEnabled (AudioDiagnostics::getLogFile().existsAsFile());
 
             if (auto* settings = getAppProperties().getUserSettings())
             {
@@ -342,6 +360,13 @@ private:
             r.removeFromTop (4);
             checkNow.changeWidthToFitText (26);
             checkNow.setTopLeftPosition (r.getX(), r.getY());
+
+            r.removeFromTop (checkNow.getHeight() + 12);
+            auto row = r.removeFromTop (rowHeight);
+            showDiagnostics.changeWidthToFitText (26);
+            showDiagnostics.setTopRightPosition (row.getRight(), row.getY() + 2);
+            recordDiagnostics.setBounds (row.withTrimmedRight (showDiagnostics.getWidth() + 8));
+            diagnosticsNote.setBounds (r.removeFromTop (36).withTrimmedLeft (24));
         }
 
         MainHostWindow& window;
@@ -353,6 +378,9 @@ private:
         juce::Label lockedLabel, unsavedLabel;
         juce::Label updatesLabel;
         juce::TextButton checkNow;
+        juce::ToggleButton recordDiagnostics;
+        juce::TextButton showDiagnostics;
+        juce::Label diagnosticsNote;
     };
 
     //==============================================================================

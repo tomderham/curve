@@ -51,6 +51,7 @@
 #include "MultiCoreProcessing.h"
 #include "../Midi/MidiControlEngine.h"
 #include "../AudioDiagnostics.h"
+#include "../Plugins/OutputInterfaceLoopbackNode.h"
 #include "../AudioConstants.h"
 #include "IdleReleaseController.h"
 #include "OutputVolume.h"
@@ -246,6 +247,7 @@ public:
     void setProcessor (AudioProcessor* proc)
     {
         player.setProcessor (proc);
+        presetGraph.store (dynamic_cast<AudioProcessorGraph*> (proc), std::memory_order_release);
     }
 
     /** The master's graph, which runs after the preset's while the master is wanted. */
@@ -255,6 +257,7 @@ public:
             old->removeListener (this);
 
         masterPlayer.setProcessor (proc);
+        masterGraph.store (dynamic_cast<AudioProcessorGraph*> (proc), std::memory_order_release);
 
         // Its latency as the message thread sets it, for the audio thread to read
         masterLatency.store (proc != nullptr ? proc->getLatencySamples() : 0, std::memory_order_relaxed);
@@ -293,6 +296,8 @@ public:
 
         double sr = (device != nullptr) ? device->getCurrentSampleRate() : Curve::AudioConstants::defaultSampleRate;
         currentSampleRate.store (sr, std::memory_order_relaxed);
+        AudioDiagnostics::deviceStarting();
+        lastStartTicks = 0;
         fadeGain.reset (sr, 0.02);
 
         // After an idle release, stay silent until startFadeIn() (the tap may not be attached yet)
@@ -357,7 +362,16 @@ public:
                                            int numSamples,
                                            const AudioIODeviceCallbackContext& context) override
     {
-        auto startTicks = juce::Time::getHighResolutionTicks();
+        const auto diagnostics = AudioDiagnostics::beginCallback (numSamples, currentSampleRate.load (std::memory_order_relaxed));
+
+        // Blocks missed, e.g. as the last callback took too long, which the loopback's health check
+        // needs to know of
+        const auto startTicks = Time::getHighResolutionTicks();
+        const auto rate = currentSampleRate.load (std::memory_order_relaxed);
+
+        if (const auto last = std::exchange (lastStartTicks, startTicks); last != 0 && rate > 0.0)
+            if (const auto missed = LoopbackFifo::missedBlocks (Time::highResolutionTicksToSeconds (startTicks - last), numSamples / rate); missed > 0)
+                OutputInterfaceLoopbackNode::missedBlocks.fetch_add ((uint32) missed, std::memory_order_relaxed);
 
         // Curve's volume from the volume keys, read once for the whole callback. When it moves
         // straight between the output and the loopback nodes, both jump to their new gain
@@ -453,16 +467,6 @@ public:
 
         IdleAudioActivity::noteBlock (outputChannelData, numOutputChannels, numSamples);
 
-        auto endTicks = juce::Time::getHighResolutionTicks();
-        double elapsedSec = juce::Time::highResolutionTicksToSeconds (endTicks - startTicks);
-        uint32_t elapsedUs = static_cast<uint32_t> (elapsedSec * 1000000.0);
-
-        double sr = currentSampleRate.load (std::memory_order_relaxed);
-        if (sr <= 0.0) sr = Curve::AudioConstants::defaultSampleRate;
-        uint32_t deadlineUs = static_cast<uint32_t> ((numSamples / sr) * 1000000.0);
-
-        AudioDiagnostics::getInstance().recordCallbackTiming (elapsedUs, deadlineUs);
-
         // Curve's output volume, on everything
         if (volumeGain.isSmoothing())
         {
@@ -493,6 +497,9 @@ public:
 
         // What's heard, for the menu bar panel's meter while it's open
         OutputMeter::measure (outputChannelData, numOutputChannels, numSamples);
+
+        AudioDiagnostics::endCallback (diagnostics, presetGraph.load (std::memory_order_acquire),
+                                       masterGraph.load (std::memory_order_acquire));
     }
 
 private:
@@ -506,12 +513,14 @@ private:
     void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
 
     AudioProcessorPlayer player, masterPlayer;
+    std::atomic<AudioProcessorGraph*> presetGraph { nullptr }, masterGraph { nullptr };  // the players', for AudioDiagnostics
     std::atomic<int> masterLatency { 0 };
     Curve::Master::Chain masterChain;
     MidiBuffer masterMidiDrain; // audio thread only
     juce::LinearSmoothedValue<float> fadeGain { 1.0f };
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
     OutputMonitor::Processor monitor; // audio thread only
+    int64 lastStartTicks = 0; // audio thread only, and as the device starts
     std::uint32_t volumeTarget = OutputVolume::none; // audio thread only
     std::atomic<float> targetGain { 1.0f };
     std::atomic<bool> isFadedOut { false };
@@ -650,6 +659,10 @@ private:
     int workersBlockSize = 0;
     TimedCallback saveBusyLoads { [this] { saveMultiCoreLoads(); } };
     void passDeviceToWorkers();
+
+    // For AudioDiagnostics' log
+    String describeSetupForDiagnostics() const;
+    String describeLoadForDiagnostics() const;
     void saveMultiCoreLoads();
 
     juce::String lastDeviceName;

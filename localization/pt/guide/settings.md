@@ -32,6 +32,7 @@ A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o 
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Também as salva enquanto o Curve está em execução, para que possam ser restauradas após uma falha. Alguns plug-ins seguram o áudio por um instante enquanto seus ajustes são salvos. | Desativado |
 | Auto-Check for App Updates | Procura novas versões automaticamente. | Ativado |
 | Check for Updates... | Procura uma nova versão agora. | |
+| Record audio diagnostics for 24 hours | Registra como o áudio está funcionando, para ajudar a encontrar a causa de estalos, falhas ou latência. Desliga sozinho após 24 horas. Show Log in Finder mostra o arquivo. Consulte [Solução de problemas](troubleshooting.md). | Off |
 
 ### Barra de menus (Menu Bar)
 

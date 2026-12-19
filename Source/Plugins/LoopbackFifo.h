@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 //==============================================================================
 /**
@@ -79,6 +80,26 @@ namespace LoopbackFifo
             p.primed = false;
 
         return p;
+    }
+
+    //==============================================================================
+    /** How many blocks Curve missed between the starts of two callbacks, e.g. as the last one took
+        too long. Callbacks never start exactly a block apart, so it takes most of one to count. */
+    inline int missedBlocks (double secondsBetweenStarts, double blockSeconds)
+    {
+        if (blockSeconds <= 0.0 || secondsBetweenStarts < 1.75 * blockSeconds)
+            return 0;
+
+        return (int) std::min (1.0e6, std::round (secondsBetweenStarts / blockSeconds) - 1.0);
+    }
+
+    /** Whether drops and underruns, over this long, are the tap's trouble: more than a few times a
+        second, and not down to blocks Curve missed. Each of those leaves a block in the FIFO, and
+        it takes two or more to make a drop, so as many misses as troubles account for them all:
+        making the tap again wouldn't help, and would leave a gap. */
+    inline bool isTapTrouble (std::uint32_t troubles, std::uint32_t missed, std::uint32_t milliseconds)
+    {
+        return troubles >= 10 && (std::uint64_t) troubles * 1000 > (std::uint64_t) milliseconds * 4 && missed < troubles;
     }
 
     //==============================================================================

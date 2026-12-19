@@ -53,6 +53,12 @@ Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélection
 
 Quelques plug-ins anciens ne fonctionnent pas quand deux copies d’eux tournent en même temps. Cliquez avec le bouton droit sur le nœud du plug-in et sélectionnez Exclude from Multi-Core Processing, qui garde toutes ses copies sur un seul cœur. Si cela ne suffit pas, réglez Multi-Core Processing sur Off dans Preferences.
 
+## Je ne trouve pas l’origine de craquements, de coupures ou de latence
+
+Dans Preferences, activez Record audio diagnostics for 24 hours, utilisez Curve jusqu’à ce que le problème survienne et notez l’heure. Cliquez sur Show Log in Finder pour voir le journal. Il indique chaque bloc que Curve n’a pas terminé à temps et les plug-ins qui ont pris le plus de temps, chaque fois que macOS a appelé Curve en retard, chaque fois que le [loopback](loopback.md) a manqué de données, la latence de l’interface et de chaque plug-in, et la répartition du travail entre les cœurs. Si rien n’est indiqué à cette heure, Curve suivait : vérifiez les plug-ins eux-mêmes, l’interface et ses câbles, ainsi que les autres apps.
+
+Le journal reste sur votre Mac, sauf si vous l’envoyez à quelqu’un. Il contient les noms de vos appareils audio, de vos préréglages et de vos plug-ins, mais aucun son. Si vous signalez un problème, joignez le journal et précisez quand le problème est survenu.
+
 ## Un plug-in ne s’arrête pas avec Bypass Effects
 
 Bypass Effects ne contourne que les effets. Les sources audio, comme les instruments, le Player et le Looper, ainsi que les Meters, continuent de fonctionner, car les contourner ne ferait que les rendre silencieux. Pour en arrêter un, utilisez son propre interrupteur.

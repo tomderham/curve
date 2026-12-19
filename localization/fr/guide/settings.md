@@ -32,6 +32,7 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Les enregistre aussi pendant que Curve fonctionne, pour pouvoir les restaurer après un plantage. Quelques plug-ins interrompent brièvement leur audio pendant l’enregistrement de leurs réglages. | Désactivé |
 | Auto-Check for App Updates | Recherche automatiquement de nouvelles versions. | Activé |
 | Check for Updates... | Recherche immédiatement une nouvelle version. | |
+| Record audio diagnostics for 24 hours | Consigne le fonctionnement de l’audio, pour aider à trouver l’origine de craquements, de coupures ou de latence. Se désactive après 24 heures. Show Log in Finder affiche le fichier. Voir [Dépannage](troubleshooting.md). | Off |
 
 ### Barre des menus (Menu Bar)
 

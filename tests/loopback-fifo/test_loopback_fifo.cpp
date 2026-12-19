@@ -81,6 +81,26 @@ void check (const char* name, bool ok, const Result& r)
 bool clean (const Result& r) { return r.discarded == 0.0 && r.silenced == 0.0 && r.troublePerSecond == 0.0; }
 }
 
+static int testTapTrouble()
+{
+    using namespace LoopbackFifo;
+    const double block = 256.0 / 96000.0;
+    int failures = 0;
+    const auto expect = [&failures] (const char* what, bool ok)
+    {
+        std::printf ("%s %s\n", ok ? "ok  " : "FAIL", what);
+        failures += ok ? 0 : 1;
+    };
+
+    expect ("callbacks on time, or jittering, miss no blocks", missedBlocks (block, block) == 0 && missedBlocks (1.5 * block, block) == 0);
+    expect ("starting two or three blocks apart, they miss one or two", missedBlocks (2.0 * block, block) == 1 && missedBlocks (3.0 * block, block) == 2);
+    expect ("drops with no blocks missed are the tap's trouble", isTapTrouble (150, 0, 2500));
+    expect ("and with only a few missed", isTapTrouble (150, 20, 2500));
+    expect ("but not while Curve misses every other block", ! isTapTrouble (157, 470, 2500));
+    expect ("nor is a drop now and then", ! isTapTrouble (9, 0, 1000) && ! isTapTrouble (12, 0, 10000));
+    return failures;
+}
+
 int main()
 {
     constexpr double jitter = 48.0; // 1 ms at 48 kHz on each thread
@@ -263,6 +283,8 @@ int main()
         std::printf ("%-4s %-44s drop %d  read %d\n", ok ? "ok" : "FAIL", "backlog trimmed to 2 blocks", p.drop, p.read);
         failures += ok ? 0 : 1;
     }
+
+    failures += testTapTrouble();
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

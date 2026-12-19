@@ -32,6 +32,7 @@ Preferences विंडो में पाँच टैब हैं। Curve 
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curve चलते समय भी उन्हें सेव करता है, ताकि क्रैश के बाद उन्हें वापस लाया जा सके। कुछ प्लग-इन अपनी सेटिंग्स सेव होते समय थोड़ी देर के लिए अपना ऑडियो रोक देते हैं। | बंद |
 | Auto-Check for App Updates | नए वर्शन की अपने आप जाँच करता है। | चालू |
 | Check for Updates... | अभी नए वर्शन की जाँच करता है। | |
+| Record audio diagnostics for 24 hours | ऑडियो कैसे चल रहा है इसका लॉग रखता है, ताकि चटक, रुकावट या लेटेंसी का कारण ढूँढने में मदद मिले। 24 घंटे बाद अपने आप बंद हो जाता है। Show Log in Finder फ़ाइल दिखाता है। [समस्या निवारण](troubleshooting.md) देखें। | Off |
 
 ### मेनू बार (Menu Bar)
 

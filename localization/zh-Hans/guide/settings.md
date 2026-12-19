@@ -32,6 +32,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | 在 Curve 运行期间也会存储这些更改，以便在崩溃后恢复。少数插件在存储其设置时会短暂中断音频。 | 关 |
 | Auto-Check for App Updates | 自动检查新版本。 | 开 |
 | Check for Updates... | 立即检查新版本。 | |
+| Record audio diagnostics for 24 hours | 记录音频的运行情况，帮助找出爆音、断音或延迟的原因。24 小时后自动关闭。Show Log in Finder 会显示该文件。请参阅[故障排除](troubleshooting.md)。 | Off |
 
 ### 菜单栏 (Menu Bar)
 

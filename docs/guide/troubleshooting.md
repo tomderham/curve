@@ -53,6 +53,12 @@ Right-click the editor's background and select Show Processing Load, to see whic
 
 A few older plug-ins don't work when two copies of them run at the same time. Right-click the plug-in's node and select Exclude from Multi-Core Processing, which keeps every copy of it on one core. If that doesn't help, set Multi-Core Processing to Off in Preferences.
 
+## I can't tell what's causing clicks, dropouts or latency
+
+In Preferences, turn on Record audio diagnostics for 24 hours, then use Curve until the problem happens, and note the time. Click Show Log in Finder to see the log. It lists each block Curve didn't finish in time and the plug-ins that took longest, each time macOS called Curve late, each time the [loopback](loopback.md) ran dry, the latency of the interface and of each plug-in, and how the work was spread across cores. If nothing is listed at that time, Curve kept up, so check the plug-ins themselves, the interface and its cables, and other apps.
+
+The log stays on your Mac unless you send it to someone. It names your audio devices, presets and plug-ins, but contains no audio. If you report a problem, attach the log and say when the problem happened.
+
 ## A plug-in doesn't turn off with Bypass Effects
 
 Bypass Effects only bypasses effects. Audio sources, such as instruments, the Player and the Looper, and Meters keep running, as bypassing them would only make them go silent. To turn one off, use its own switch.

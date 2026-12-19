@@ -13,6 +13,7 @@ Prevent macOS from automatically sleeping
 Use output interface selected in macOS
 Automatic, from Its Place in the List
 Parametric EQ (import from AutoEQ...)
+Record audio diagnostics for 24 hours
 Lock Plug-in Windows for This Preset
 MIDI Mappings for Current Preset...
 Parametric EQ (import from file...)
@@ -89,6 +90,7 @@ Change Window Crop
 Remove Window Crop
 Save window layout
 Choose Controls...
+Show Log in Finder
 Temperament's Key
 Learn from a Note
 Custom Strings...

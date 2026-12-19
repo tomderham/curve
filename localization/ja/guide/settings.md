@@ -32,6 +32,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curveの動作中にも変更を保存し、クラッシュ後に復元できるようにします。一部のプラグインでは、設定の保存中にオーディオが一瞬途切れることがあります。 | オフ |
 | Auto-Check for App Updates | 新しいバージョンを自動で確認します。 | オン |
 | Check for Updates... | 今すぐ新しいバージョンを確認します。 | |
+| Record audio diagnostics for 24 hours | クリックノイズ、音切れ、レイテンシの原因を調べるために、オーディオの動作状況をログに記録します。24時間後に自動でオフになります。Show Log in Finderでファイルを表示します。[トラブルシューティング](troubleshooting.md)を参照してください。 | Off |
 
 ### メニューバー (Menu Bar)
 

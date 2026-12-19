@@ -3340,6 +3340,21 @@ void GraphDocumentComponent::init()
     applyMultiCoreProcessing();
     saveBusyLoads.startTimer (60 * 1000);
 
+    AudioDiagnostics::getInstance().setSources ({
+        [this] { return describeSetupForDiagnostics(); },
+        [this] { return describeLoadForDiagnostics(); },
+        [this] (int whichGraph, uint32 nodeID)
+        {
+            const auto* g = whichGraph == 0 ? graph.get() : masterGraph.get();
+            const auto* node = g != nullptr ? g->graph.getNodeForId (AudioProcessorGraph::NodeID (nodeID)) : nullptr;
+            return (node != nullptr ? node->getProcessor()->getName() : String ("deleted node")) + " #" + String (nodeID);
+        },
+        [this]
+        {
+            auto* device = deviceManager.getCurrentAudioDevice();
+            return device != nullptr ? device->getXRunCount() : -1;
+        } });
+
     // For the Master node's label
     PluginGraph::describeMaster = [this]
     {
@@ -3605,6 +3620,8 @@ void GraphDocumentComponent::releaseGraph()
 {
     deviceManager.removeAudioCallback (&graphPlayer);
 
+    AudioDiagnostics::getInstance().setSources ({});
+
     // Nothing renders now, so the graphs can let go of the workers
     saveBusyLoads.stopTimer();
     saveMultiCoreLoads();
@@ -3850,6 +3867,137 @@ void GraphDocumentComponent::passDeviceToWorkers()
     workersSampleRate = rate;
     workersBlockSize = block;
     graphWorkers->setDeviceDetails (workgroup, rate, block);
+}
+
+// The device, its latency and Curve's, the settings that matter to both, and the graphs. Only what
+// changes when someone changes it, as it's written to the log again whenever it's different
+String GraphDocumentComponent::describeSetupForDiagnostics() const
+{
+    String text;
+    const auto indent = String ("      ");
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto rate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+
+    const auto inMs = [rate] (int samples)
+    {
+        return String (samples) + " samples" + (rate > 0.0 ? " (" + String (1000.0 * samples / rate, 1) + " ms)" : String());
+    };
+
+    if (device != nullptr)
+    {
+        const auto setup = deviceManager.getAudioDeviceSetup();
+        text << indent << "Output: " << setup.outputDeviceName << ", " << device->getActiveOutputChannels().countNumberOfSetBits() << " channels\n"
+             << indent << "Input: " << (setup.inputDeviceName.isNotEmpty() ? setup.inputDeviceName : String ("none"))
+             << ", " << device->getActiveInputChannels().countNumberOfSetBits() << " channels\n"
+             << indent << "Sample rate " << String (rate, 0) << " Hz, buffer " << inMs (device->getCurrentBufferSizeSamples()) << "\n"
+             << indent << "Latency: input " << inMs (device->getInputLatencyInSamples())
+             << ", output " << inMs (device->getOutputLatencyInSamples())
+             << ", plug-ins " << inMs (getTotalLatencySamples()) << "\n";
+    }
+    else
+    {
+        text << indent << "No audio device is open\n";
+    }
+
+    const auto mode = Curve::MultiCore::getMode();
+    text << indent << "Multi-Core Processing: " << (mode == Curve::MultiCore::Mode::off ? "Off" : mode == Curve::MultiCore::Mode::always ? "Always" : "Automatic")
+         << ", " << (graphWorkers != nullptr ? graphWorkers->getNumWorkers() : 0) << " workers\n";
+
+    for (auto* g : { graph.get(), masterGraph.get() })
+    {
+        if (g == nullptr || (g == masterGraph.get() && ! graphPlayer.getMasterChain().isWanted()))
+            continue;
+
+        const auto info = g->graph.getParallelInfo();
+        text << indent << (g == graph.get() ? "Preset: " : "Master: ") << g->getDocumentTitle()
+             << ", latency " << inMs (g->graph.getLatencySamples());
+
+        if (info.numTasks > 0)
+            text << ", " << info.numTasks << " tasks, at most " << info.width << " at once";
+
+        text << "\n";
+
+        // What each node takes its audio and MIDI from
+        std::map<uint32, std::set<uint32>> sources;
+
+        for (const auto& c : g->graph.getConnections())
+            sources[c.destination.nodeID.uid].insert (c.source.nodeID.uid);
+
+        for (auto* node : g->graph.getNodes())
+        {
+            auto* processor = node->getProcessor();
+            text << indent << "  #" << String (node->nodeID.uid) << " " << processor->getName();
+
+            if (auto* instance = dynamic_cast<AudioPluginInstance*> (processor))
+                if (const auto d = instance->getPluginDescription(); d.pluginFormatName != Curve::AudioConstants::internalPluginFormat)
+                    text << " (" << d.pluginFormatName << " " << d.version << ", " << d.manufacturerName << ")";
+
+            if (const auto latency = processor->getLatencySamples(); latency > 0)
+                text << ", latency " << latency;
+
+            if (node->isBypassed())              text << ", bypassed";
+            if (node->runsOnRenderingThread())   text << ", kept on the audio thread";
+
+            if (const auto from = sources.find (node->nodeID.uid); from != sources.end())
+            {
+                text << ", from";
+
+                for (const auto uid : from->second)
+                    text << " #" << String (uid);
+            }
+
+            text << "\n";
+        }
+    }
+
+    return text.trimEnd();
+}
+
+// Each node's load, the heaviest first, and how the work is spread over the cores
+String GraphDocumentComponent::describeLoadForDiagnostics() const
+{
+    String text;
+
+    for (auto* g : { graph.get(), masterGraph.get() })
+    {
+        if (g == nullptr || (g == masterGraph.get() && ! graphPlayer.getMasterChain().isWanted()))
+            continue;
+
+        std::vector<std::pair<AudioProcessorGraph::Node::ProcessingLoad, AudioProcessorGraph::Node*>> loads;
+        float total = 0.0f;
+
+        for (auto* node : g->graph.getNodes())
+        {
+            loads.emplace_back (node->getProcessingLoad(), node);
+            total += loads.back().first.average;
+        }
+
+        std::sort (loads.begin(), loads.end(), [] (const auto& a, const auto& b) { return a.first.average > b.first.average; });
+
+        const auto percent = [] (float load) { return String (100.0f * load, 1) + "%"; };
+        const auto info = g->graph.getParallelInfo();
+
+        text << (g == graph.get() ? "Preset load " : ". Master load ") << percent (total);
+
+        if (info.numTasks > 0)
+            text << ", longest chain " << percent (info.measuredCriticalPath);
+
+        text << (info.renderingInParallel ? ", on several cores" : ", on one core");
+
+        for (size_t i = 0; i < loads.size() && i < 8 && loads[i].first.peak >= 0.01f; ++i)
+            text << (i == 0 ? ": " : ", ") << loads[i].second->getProcessor()->getName() << " #" << String (loads[i].second->nodeID.uid)
+                 << " " << percent (loads[i].first.average) << " (peak " << percent (loads[i].first.peak) << ")";
+    }
+
+    // Counted since Curve opened
+    if (graphWorkers != nullptr)
+        if (const auto stats = graphWorkers->getStats(); stats.parallelBlocks > 0)
+            text << ". Workers since Curve opened: " << String (stats.parallelBlocks) << " blocks, " << String (stats.tasksOnWorkers) << " of "
+                 << String (stats.tasksTotal) << " tasks, waking in " << roundToInt (stats.meanWakeMicroseconds) << " us on average, "
+                 << String (stats.maxWakeMicroseconds) << " us at most, " << stats.workersInWorkgroup << " of "
+                 << graphWorkers->getNumWorkers() << " in the device's workgroup";
+
+    return text;
 }
 
 void GraphDocumentComponent::saveMultiCoreLoads()

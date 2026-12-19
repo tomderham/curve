@@ -369,6 +369,7 @@ struct SharedTapSession {
     // health check rebuilds the tap, which is what toggling the node by hand would do.
     std::atomic<juce::uint32> fifoTroubleEvents { 0 };
     juce::uint32 troubleEventsAtLastCheck = 0; // guarded by lock
+    juce::uint32 missedBlocksAtLastCheck = 0;  // guarded by lock
     juce::uint32 lastTroubleCheckMs = 0;       // guarded by lock
     juce::uint32 lastTroubleRebuildMs = 0;     // guarded by lock
 
@@ -445,7 +446,7 @@ struct SharedTapSession {
             return;
 
         CURVE_AUDIO_LOG ("[SharedTapSession] stopAndDestroy executed! (tapID=%u, aggID=%u, ioProc=%p)",
-                         tapID, aggregateDeviceID, ioProcID);
+                         tapID, aggregateDeviceID, (void*) ioProcID);
         currentDeviceName.clear();
         currentSampleRate = 0.0;
         currentBufferSize = 0;
@@ -492,7 +493,7 @@ struct SharedTapSession {
             if (tapID != 0 || aggregateDeviceID != 0 || ioProcID != nullptr)
             {
                 CURVE_AUDIO_LOG ("[TapHealth FAIL] Incomplete handles: tapID=%u, aggID=%u, ioProc=%p",
-                                 tapID, aggregateDeviceID, ioProcID);
+                                 tapID, aggregateDeviceID, (void*) ioProcID);
             }
             return false;
         }
@@ -676,17 +677,19 @@ struct SharedTapSession {
     }
 
     // True when the listening nodes' FIFOs have been dropping or running dry more than a few
-    // times a second for at least a second. At most one rebuild every 10 s for this, in case
-    // the cause is elsewhere (e.g. Curve's own audio thread overloaded).
+    // times a second for at least a second, other than because Curve's own audio thread is
+    // overloaded. At most one rebuild every 10 s for this, in case the cause is elsewhere.
     bool hasPersistentFifoTrouble()
     {
         const auto now = juce::Time::getMillisecondCounter();
         const auto events = fifoTroubleEvents.load (std::memory_order_relaxed);
+        const auto missed = OutputInterfaceLoopbackNode::missedBlocks.load (std::memory_order_relaxed);
 
         if (lastTroubleCheckMs == 0 || now < lastTroubleCheckMs)
         {
             lastTroubleCheckMs = now;
             troubleEventsAtLastCheck = events;
+            missedBlocksAtLastCheck = missed;
             return false;
         }
 
@@ -697,9 +700,10 @@ struct SharedTapSession {
         const auto newEvents = events - troubleEventsAtLastCheck;
         lastTroubleCheckMs = now;
         troubleEventsAtLastCheck = events;
+        const auto newMissed = missed - missedBlocksAtLastCheck;
+        missedBlocksAtLastCheck = missed;
 
-        const bool persistent = newEvents >= 10 && (juce::uint64) newEvents * 1000 > (juce::uint64) elapsed * 4;
-        if (! persistent || (lastTroubleRebuildMs != 0 && now - lastTroubleRebuildMs < 10000))
+        if (! LoopbackFifo::isTapTrouble (newEvents, newMissed, elapsed) || (lastTroubleRebuildMs != 0 && now - lastTroubleRebuildMs < 10000))
             return false;
 
         CURVE_AUDIO_LOG ("[TapHealth FAIL] FIFO trouble: %u drops/underruns in %u ms", newEvents, elapsed);
@@ -885,7 +889,7 @@ struct SharedTapSession {
 
                     if (inInputData == nullptr || inInputData->mNumberBuffers == 0)
                     {
-                        AudioDiagnostics::getInstance().recordTapEmpty();
+                        AudioDiagnostics::recordTapEmpty();
                         return;
                     }
 
@@ -915,12 +919,12 @@ struct SharedTapSession {
                         if (numSamples > 0)
                         {
                             selfSession->lastBufferDeliveredTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_release);
-                            AudioDiagnostics::getInstance().recordTapDelivery (numSamples, clampedChannels);
+                            AudioDiagnostics::recordTapDelivery (numSamples);
                             selfSession->broadcastAudio (channelPointers, clampedChannels, numSamples);
                         }
                         else
                         {
-                            AudioDiagnostics::getInstance().recordTapEmpty();
+                            AudioDiagnostics::recordTapEmpty();
                         }
                     } else if (tapBuffer.mNumberChannels >= 1 && tapBuffer.mData != nullptr && tapBuffer.mDataByteSize > 0) {
                         int inChannels = static_cast<int> (tapBuffer.mNumberChannels);
@@ -929,15 +933,15 @@ struct SharedTapSession {
                         if (numSamples > 0)
                         {
                             selfSession->lastBufferDeliveredTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_release);
-                            AudioDiagnostics::getInstance().recordTapDelivery (numSamples, inChannels);
+                            AudioDiagnostics::recordTapDelivery (numSamples);
                             selfSession->broadcastAudioInterleaved (interleavedData, inChannels, numSamples);
                         }
                         else
                         {
-                            AudioDiagnostics::getInstance().recordTapEmpty();
+                            AudioDiagnostics::recordTapEmpty();
                         }
                     } else {
-                        AudioDiagnostics::getInstance().recordTapEmpty();
+                        AudioDiagnostics::recordTapEmpty();
                     }
                 };
 
@@ -1461,12 +1465,13 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
     const int minCushion = (int) std::ceil (sr * 0.005); // room for a few missed callbacks at small blocks
     const auto plan = LoopbackFifo::plan (currentReady, wasPrimed, numSamplesNeeded, tapChunk, ringBufferCapacity, minCushion);
     auto& session = getSharedTapSession();
+    AudioDiagnostics::recordFifoLevel (currentReady);
 
     if (plan.drop > 0)
     {
-        AudioDiagnostics::getInstance().recordFifoCushionDrop (currentReady,
-                                                               LoopbackFifo::levels (numSamplesNeeded, tapChunk, ringBufferCapacity, minCushion).maxCushion,
-                                                               plan.drop);
+        AudioDiagnostics::recordFifoDrop (currentReady,
+                                          LoopbackFifo::levels (numSamplesNeeded, tapChunk, ringBufferCapacity, minCushion).maxCushion,
+                                          plan.drop);
         session.fifoTroubleEvents.fetch_add (1, std::memory_order_relaxed);
         int start1, size1, start2, size2;
         fifo.prepareToRead (plan.drop, start1, size1, start2, size2);
@@ -1546,7 +1551,7 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
 
             if (willUnderrun)
             {
-                AudioDiagnostics::getInstance().recordFifoUnderrun (numSamplesNeeded, numSamplesToRead);
+                AudioDiagnostics::recordFifoUnderrun (numSamplesNeeded, numSamplesToRead);
                 int fade = juce::jmin (fadeSamples, numSamplesToRead);
                 for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
                     buffer.applyGainRamp (ch, numSamplesToRead - fade, fade, 1.0f, 0.0f);
@@ -1558,7 +1563,7 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
     }
     else
     {
-        AudioDiagnostics::getInstance().recordFifoUnderrun (numSamplesNeeded, 0);
+        AudioDiagnostics::recordFifoUnderrun (numSamplesNeeded, 0);
         hadUnderrunLastBlock.store (true, std::memory_order_relaxed);
         isPrimed.store (false, std::memory_order_relaxed); // Re-arm hysteresis on starvation
         dropCrossfade.stop();

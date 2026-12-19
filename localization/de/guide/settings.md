@@ -32,6 +32,7 @@ Das Fenster Preferences hat fünf Tabs. Es kann geöffnet bleiben, während du C
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Speichert sie zusätzlich, während Curve läuft, damit sie nach einem Absturz wiederhergestellt werden können. Einige wenige Plug-ins halten ihr Audio kurz an, während ihre Einstellungen gespeichert werden. | Aus |
 | Auto-Check for App Updates | Sucht automatisch nach neuen Versionen. | Ein |
 | Check for Updates... | Sucht jetzt nach einer neuen Version. | |
+| Record audio diagnostics for 24 hours | Protokolliert, wie die Audioverarbeitung läuft, um die Ursache von Knacksern, Aussetzern oder Latenz zu finden. Schaltet sich nach 24 Stunden selbst aus. Show Log in Finder zeigt die Datei. Siehe [Fehlerbehebung](troubleshooting.md). | Aus |
 
 ### Menüleiste (Menu Bar)
 

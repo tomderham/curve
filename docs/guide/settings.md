@@ -32,6 +32,7 @@ The Preferences window has five tabs. It can stay open while you use Curve.
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Also saves them while Curve runs, so they can be restored after a crash. A few plug-ins hold up their audio briefly while their settings are saved. | Off |
 | Auto-Check for App Updates | Checks for new versions automatically. | On |
 | Check for Updates... | Checks for a new version now. | |
+| Record audio diagnostics for 24 hours | Logs how the audio is running, to help find what's behind clicks, dropouts or latency. Turns itself off after 24 hours. Show Log in Finder shows the file. See [Troubleshooting](troubleshooting.md). | Off |
 
 ### Menu Bar
 

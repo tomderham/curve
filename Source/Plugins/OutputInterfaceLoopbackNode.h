@@ -68,6 +68,9 @@ public:
     // output device's IO thread, so the OS scheduler treats them as one deadline chain.
     void setAudioWorkgroup (const juce::AudioWorkgroup& workgroup);
 
+    // Blocks Curve's audio thread missed, since it opened: the FIFOs' trouble then isn't the tap's
+    inline static std::atomic<juce::uint32> missedBlocks { 0 };
+
     // Pushes incoming samples from the Core Audio Delegate to the FIFO
     void pushAudio (const float* const* channelData, int numChannels, int numSamples);
     void pushAudioInterleaved (const float* interleavedData, int numChannels, int numSamples);
