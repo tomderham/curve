@@ -50,4 +50,22 @@ inline void change (juce::AudioProcessor& processor, const Change& c)
         processor.prepareToPlay (sampleRate, blockSize);
     processor.suspendProcessing (false);
 }
+
+/** A node whose buses' names change with its state, as the A/B Switch's main buses do with its
+    mode: JUCE fixes a bus's name when it's made. */
+struct BusNames
+{
+    virtual ~BusNames() = default;
+    virtual juce::String getBusDisplayName (bool isInput, int bus) const = 0;
+};
+
+/** The name to show for a bus: the node's own, or the bus's. */
+inline juce::String busName (const juce::AudioProcessor& processor, bool isInput, int bus)
+{
+    if (auto* names = dynamic_cast<const BusNames*> (&processor))
+        return names->getBusDisplayName (isInput, bus);
+    if (auto* b = processor.getBus (isInput, bus))
+        return b->getName();
+    return {};
+}
 }

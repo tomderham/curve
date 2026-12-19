@@ -13,7 +13,13 @@
 */
 
 #include "ABSwitchNode.h"
-#include "NodeBuses.h"
+
+namespace
+{
+// The crossfade's shape: raised cosine, equal gain (the inputs are near alike; in Outputs mode
+// the outputs' gains add up to one)
+double shape (double p) { return 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * p); }
+}
 
 //==============================================================================
 ABSwitchNode::ABSwitchNode()
@@ -21,7 +27,9 @@ ABSwitchNode::ABSwitchNode()
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                                            .withInput ("B", juce::AudioChannelSet::stereo(), true))
 {
-    auto parameter = InternalParameter::makeChoice ("select", "Input", { "A", "B", "C", "D" }, 0);
+    // The parameter's ID stays "select" (MIDI mappings and automation go by it); its name is
+    // for either mode
+    auto parameter = InternalParameter::makeChoice ("select", "Select", { "A", "B", "C", "D" }, 0);
     selectParam = parameter.get();
     addHostedParameter (std::move (parameter));
     selectParam->addListener (this);
@@ -32,14 +40,14 @@ ABSwitchNode::~ABSwitchNode()
     selectParam->removeListener (this);
 }
 
-void ABSwitchNode::select (int input)
+void ABSwitchNode::select (int choice)
 {
-    input = std::clamp (input, 0, getNumInputs() - 1);
-    if (selectParam->getIndex() == input)
+    choice = std::clamp (choice, 0, getNumChoices() - 1);
+    if (selectParam->getIndex() == choice)
         return;
 
     selectParam->beginChangeGesture();
-    selectParam->set ((float) input);
+    selectParam->set ((float) choice);
     selectParam->endChangeGesture();
 }
 
@@ -51,37 +59,68 @@ void ABSwitchNode::parameterValueChanged (int, float)
         previous.store (was);
 }
 
-void ABSwitchNode::setNumInputs (int count)
+void ABSwitchNode::setMode (Mode mode)
 {
-    count = std::clamp (count, minInputs, maxInputs);
-    if (count == getNumInputs())
+    if (mode == getMode())
         return;
 
-    Curve::NodeBuses::change (*this, [this, count]
+    // Through one input and one output: the side that switches gives up its extra buses first
+    const bool toOutputs = mode == Mode::outputs;
+    const int count = getNumChoices();
+    Curve::NodeBuses::change (*this, [this, toOutputs, count]
     {
-        while (getNumInputs() < count && addBus (true)) {}
-        while (getNumInputs() > count && removeBus (true)) {}
+        while (getBusCount (toOutputs) > 1 && removeBus (toOutputs)) {}
+        while (getBusCount (! toOutputs) < count && addBus (! toOutputs)) {}
+    });
+}
+
+void ABSwitchNode::setNumChoices (int count)
+{
+    count = std::clamp (count, minChoices, maxChoices);
+    if (count == getNumChoices())
+        return;
+
+    const bool isInput = getMode() == Mode::inputs;
+    Curve::NodeBuses::change (*this, [this, count, isInput]
+    {
+        while (getBusCount (isInput) < count && addBus (isInput)) {}
+        while (getBusCount (isInput) > count && removeBus (isInput)) {}
     });
 
-    if (selectParam->getIndex() >= getNumInputs())
-        select (getNumInputs() - 1);
+    if (selectParam->getIndex() >= getNumChoices())
+        select (getNumChoices() - 1);
+}
+
+bool ABSwitchNode::canAddBus (bool isInput) const
+{
+    const int ins = getBusCount (true), outs = getBusCount (false);
+    return isInput ? outs == 1 && ins < maxChoices
+                   : ins == 1 && outs < maxChoices;
+}
+
+bool ABSwitchNode::canRemoveBus (bool isInput) const
+{
+    return getBusCount (isInput) > 1;
 }
 
 bool ABSwitchNode::canApplyBusCountChange (bool isInput, bool isAddingBuses, BusProperties& outNewBusProperties)
 {
-    if (! isInput)
-        return false;
-
-    const int count = getBusCount (true);
     if (! isAddingBuses)
-        return count > minInputs;
-    if (count >= maxInputs)
+        return canRemoveBus (isInput);
+    if (! canAddBus (isInput))
         return false;
 
-    outNewBusProperties.busName = inputName (count);
-    outNewBusProperties.defaultLayout = getChannelLayoutOfBus (true, 0);   // as wide as A
+    outNewBusProperties.busName = choiceName (getBusCount (isInput));
+    outNewBusProperties.defaultLayout = getChannelLayoutOfBus (true, 0);   // as wide as the main input
     outNewBusProperties.isActivatedByDefault = true;
     return true;
+}
+
+juce::String ABSwitchNode::getBusDisplayName (bool isInput, int bus) const
+{
+    if (getMode() == Mode::outputs)
+        return isInput ? juce::String ("Input") : choiceName (bus);
+    return isInput ? choiceName (bus) : juce::String ("Output");
 }
 
 void ABSwitchNode::prepareToPlay (double sampleRate, int)
@@ -98,13 +137,33 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     juce::ScopedNoDenormals noDenormals;
 
     const int numSamples = buffer.getNumSamples();
-    const int channels = getMainBusNumOutputChannels();
-    const int inputs = std::min (getNumInputs(), maxInputs);
+    const int channels = getMainBusNumInputChannels();
     if (numSamples == 0 || channels == 0)
         return;
 
+    // A new choice: the fade starts from the mix as it stands, so a change of mind halfway is as
+    // smooth as any switch
+    if (const int chosen = getSelected(); chosen != target)
+    {
+        const double s = shape (position);
+        for (int k = 0; k < maxChoices; ++k)
+            from[(size_t) k] = (1.0 - s) * from[(size_t) k] + (k == target ? s : 0.0);
+        target = chosen;
+        position = 0.0;
+    }
+
+    if (getMode() == Mode::outputs)
+        switchOutputs (buffer, numSamples, channels);
+    else
+        switchInputs (buffer, numSamples, channels);
+}
+
+void ABSwitchNode::switchInputs (juce::AudioBuffer<float>& buffer, int numSamples, int channels)
+{
+    const int inputs = std::min (getBusCount (true), maxChoices);
+
     // Each input's channels, or none where it's off or not that wide; A's are the output's
-    std::array<std::array<const float*, 2>, maxInputs> in {};
+    std::array<std::array<const float*, 2>, maxChoices> in {};
     for (int k = 1; k < inputs; ++k)
     {
         const auto* bus = getBus (true, k);
@@ -112,19 +171,6 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         const int first = getChannelIndexInProcessBlockBuffer (true, k, 0);
         for (int c = 0; c < std::min (channels, 2); ++c)
             in[(size_t) k][(size_t) c] = c < width && first + c < buffer.getNumChannels() ? buffer.getReadPointer (first + c) : nullptr;
-    }
-
-    const auto shape = [] (double p) { return 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * p); };
-
-    // A new choice: the fade starts from the mix as it stands, so a change of mind halfway is as
-    // smooth as any switch
-    if (const int chosen = getSelected(); chosen != target)
-    {
-        const double s = shape (position);
-        for (int k = 0; k < maxInputs; ++k)
-            from[(size_t) k] = (1.0 - s) * from[(size_t) k] + (k == target ? s : 0.0);
-        target = chosen;
-        position = 0.0;
     }
 
     if (position >= 1.0)   // settled
@@ -141,7 +187,6 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         return;
     }
 
-    // The crossfade: equal gain (the inputs are near alike), raised cosine
     const double start = position;
     for (int c = 0; c < std::min (channels, 2); ++c)
     {
@@ -163,6 +208,58 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     }
 }
 
+void ABSwitchNode::switchOutputs (juce::AudioBuffer<float>& buffer, int numSamples, int channels)
+{
+    const int outputs = std::min (getBusCount (false), maxChoices);
+
+    // Each output's channels after A, or none where it's off or not that wide; A's are the
+    // input's, so they're written last
+    std::array<std::array<float*, 2>, maxChoices> out {};
+    for (int k = 1; k < outputs; ++k)
+    {
+        const auto* bus = getBus (false, k);
+        const int width = bus != nullptr && bus->isEnabled() ? bus->getNumberOfChannels() : 0;
+        const int first = getChannelIndexInProcessBlockBuffer (false, k, 0);
+        for (int c = 0; c < std::min (channels, 2); ++c)
+            out[(size_t) k][(size_t) c] = c < width && first + c < buffer.getNumChannels() ? buffer.getWritePointer (first + c) : nullptr;
+    }
+
+    if (position >= 1.0)   // settled: the input to the target, silence elsewhere
+    {
+        for (int k = 1; k < outputs; ++k)
+            for (int c = 0; c < std::min (channels, 2); ++c)
+                if (auto* y = out[(size_t) k][(size_t) c])
+                {
+                    if (k == target)
+                        juce::FloatVectorOperations::copy (y, buffer.getReadPointer (c), numSamples);
+                    else
+                        juce::FloatVectorOperations::clear (y, numSamples);
+                }
+        if (target != 0)
+            for (int c = 0; c < channels; ++c)
+                buffer.clear (c, 0, numSamples);
+        return;
+    }
+
+    const double start = position;
+    for (int c = 0; c < std::min (channels, 2); ++c)
+    {
+        auto* x = buffer.getWritePointer (c);
+        double p = start;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            p = std::min (1.0, p + step);
+            const double s = shape (p);
+            const double sample = x[i];
+            for (int k = 1; k < outputs; ++k)
+                if (auto* y = out[(size_t) k][(size_t) c])
+                    y[i] = (float) (((1.0 - s) * from[(size_t) k] + (k == target ? s : 0.0)) * sample);
+            x[i] = (float) (((1.0 - s) * from[0] + (target == 0 ? s : 0.0)) * sample);
+        }
+        position = p;
+    }
+}
+
 bool ABSwitchNode::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto inSet = layouts.getMainInputChannelSet();
@@ -170,14 +267,17 @@ bool ABSwitchNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     if (inSet.isDisabled() || inSet != outSet || inSet.size() > 2)
         return false;
 
-    // The other inputs: off, or as wide as A
-    for (int k = 1; k < layouts.inputBuses.size(); ++k)
-    {
-        const auto set = layouts.inputBuses[k];
-        if (! set.isDisabled() && set.size() != inSet.size())
-            return false;
-    }
-    return layouts.inputBuses.size() >= minInputs && layouts.inputBuses.size() <= maxInputs;
+    // 2-4 inputs and an output, or an input and 2-4 outputs; one of each between the two
+    const int ins = layouts.inputBuses.size(), outs = layouts.outputBuses.size();
+    if (! ((outs == 1 && ins >= 1 && ins <= maxChoices) || (ins == 1 && outs >= minChoices && outs <= maxChoices)))
+        return false;
+
+    // The others: off, or as wide as the main input
+    for (const auto* buses : { &layouts.inputBuses, &layouts.outputBuses })
+        for (int k = 1; k < buses->size(); ++k)
+            if (const auto set = (*buses)[k]; ! set.isDisabled() && set.size() != inSet.size())
+                return false;
+    return true;
 }
 
 void ABSwitchNode::fillInPluginDescription (juce::PluginDescription& description) const
@@ -192,16 +292,18 @@ void ABSwitchNode::fillInPluginDescription (juce::PluginDescription& description
     description.uniqueId = 0x41425357; // "ABSW"
     description.isInstrument = false;
     description.numInputChannels = getTotalNumInputChannels();
-    description.numOutputChannels = getMainBusNumOutputChannels();
+    description.numOutputChannels = getTotalNumOutputChannels();
     description.hasSharedContainer = false;
 }
 
-// The inputs are the node's buses, which the preset keeps with every node's
+// The inputs or outputs are the node's buses, which the preset keeps with every node's, and the
+// mode follows from them (they're restored before the state): "mode" is only for reading
 void ABSwitchNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("AB_SWITCH");
-    xml.setAttribute ("version", 2);
-    xml.setAttribute ("select", inputName (selectParam->getIndex()));
+    xml.setAttribute ("version", 3);
+    xml.setAttribute ("mode", getMode() == Mode::outputs ? "outputs" : "inputs");
+    xml.setAttribute ("select", choiceName (selectParam->getIndex()));
     copyXmlToBinary (xml, destData);
 }
 
@@ -210,7 +312,7 @@ void ABSwitchNode::setStateInformation (const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary (data, sizeInBytes); xml != nullptr && xml->hasTagName ("AB_SWITCH"))
     {
         const auto name = xml->getStringAttribute ("select", "A");
-        const int input = name.isNotEmpty() ? (int) name[0] - 'A' : 0;
-        selectParam->set ((float) std::clamp (input, 0, maxInputs - 1));
+        const int choice = name.isNotEmpty() ? (int) name[0] - 'A' : 0;
+        selectParam->set ((float) std::clamp (choice, 0, maxChoices - 1));
     }
 }

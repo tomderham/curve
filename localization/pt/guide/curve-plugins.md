@@ -120,7 +120,9 @@ Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify
 
 ## Comparar (Compare)
 
-- **A/B Switch:** toca uma de suas entradas, **A** (pinos 1-2) ou **B** (pinos 3-4), e **C** (5-6) e **D** (7-8) se você as adicionar com **Inputs** na janela, para comparar plug-ins ou ajustes recebendo o mesmo som: ligue a mesma fonte a cada uma, cada uma passando pelo que você compara, e clique no botão de uma entrada, ou pressione a letra dela (ou 1 a 4) com a janela à frente; Espaço volta à anterior, para alternar entre duas. Cada troca faz um crossfade de 5 ms, então não estala, e a latência de um plug-in em uma entrada é compensada nas outras, então todas ficam em sincronia. Remover uma entrada remove só as conexões dela. Mono ou estéreo.
+- **A/B Switch:** toca uma de suas entradas, **A** (pinos 1-2) ou **B** (pinos 3-4), e **C** (5-6) e **D** (7-8) se você as adicionar com **3** ou **4** na janela, para comparar plug-ins ou ajustes recebendo o mesmo som: ligue a mesma fonte a cada uma, cada uma passando pelo que você compara, e clique no botão de uma entrada, ou pressione a letra dela (ou 1 a 4) com a janela à frente; Espaço volta à anterior, para alternar entre duas. Cada troca faz um crossfade de 5 ms, então não estala, e a latência de um plug-in em uma entrada é compensada nas outras, então todas ficam em sincronia. Remover uma entrada remove só as conexões dela. Mono ou estéreo.
+
+  Clique em **Outputs** na janela para invertê-lo: ele então envia sua única entrada para uma de suas saídas, de **A** a **D**, e as outras recebem silêncio. Use-o para alternar entre duas cadeias mantendo suas caudas: conecte cada saída através de sua própria cadeia e depois conecte as duas cadeias à mesma entrada, depois delas. Um delay ou reverb na cadeia que você deixa some aos poucos sob a nova. Ou alterne entre destinos, como seus alto-falantes e seus fones de ouvido, com Headphone Crossfeed só no caminho dos fones. Trocar entre **Inputs** e **Outputs** mantém as conexões da entrada principal e da saída principal, e remove as outras.
 
 ## Afinação (Tuning)
 

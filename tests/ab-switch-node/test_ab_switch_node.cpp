@@ -1,7 +1,10 @@
 /*  The A/B Switch node: A passes untouched, a switch crossfades over 5 ms without a jump and
     then plays the chosen input exactly, a change of mind halfway is as smooth, inputs can be
     added (to D) and removed (to B), an input left unconnected is silence, Space's "the one
-    before", and its saved state, an A/B one's too.
+    before", and its saved state, an A/B one's too. Outputs mode: the input to the chosen
+    output exactly and silence on the others, a crossfade whose gains add up to one, the mode
+    kept by the buses (main pins and count kept across a change, and a preset's buses restored
+    one at a time), and the pins' names.
 
     Built against Curve's own ABSwitchNode.cpp (see run.sh).
 */
@@ -36,7 +39,7 @@ static float level (int k) { return 0.5f / (float) (1 << k); }
 /** A block through the node, every input at its level. Returns the output. */
 static juce::AudioBuffer<float> run (ABSwitchNode& node)
 {
-    const int inputs = node.getNumInputs();
+    const int inputs = node.getNumChoices();
     juce::AudioBuffer<float> buffer (2 * inputs, blockSize);
     for (int k = 0; k < inputs; ++k)
         for (int i = 0; i < blockSize; ++i)
@@ -80,6 +83,156 @@ static double largestStep (const std::vector<float>& v)
     return largest;
 }
 
+//==============================================================================
+/** A block through a node in Outputs mode, the input a ramp on the left and its negative on the
+    right. Returns the buffer: output k at channels 2k and 2k + 1. */
+static juce::AudioBuffer<float> runOutputs (ABSwitchNode& node, int& clock)
+{
+    juce::AudioBuffer<float> buffer (2 * node.getNumChoices(), blockSize);
+    buffer.clear();
+    for (int i = 0; i < blockSize; ++i, ++clock)
+    {
+        const float x = 0.25f + 0.5f * (float) ((clock % 97) / 97.0);
+        buffer.setSample (0, i, x);
+        buffer.setSample (1, i, -x);
+        for (int c = 2; c < buffer.getNumChannels(); ++c)
+            buffer.setSample (c, i, 9.0f);   // garbage, to be overwritten
+    }
+    juce::MidiBuffer midi;
+    node.processBlock (buffer, midi);
+    return buffer;
+}
+
+static float inputAt (int clock) { return 0.25f + 0.5f * (float) ((clock % 97) / 97.0); }
+
+/** Whether a block sends the input to output k exactly and silence to the others. */
+static bool sendsTo (ABSwitchNode& node, int k, int& clock)
+{
+    const int start = clock;
+    const auto out = runOutputs (node, clock);
+    bool exact = true;
+    for (int o = 0; o < node.getNumChoices(); ++o)
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const float x = o == k ? inputAt (start + i) : 0.0f;
+            exact = exact && out.getSample (2 * o, i) == x && out.getSample (2 * o + 1, i) == -x;
+        }
+    return exact;
+}
+
+static void testOutputs()
+{
+    using Mode = ABSwitchNode::Mode;
+
+    ABSwitchNode node;
+    node.setRateAndBufferSizeDetails (rate, blockSize);
+    node.setNumChoices (3);
+    node.select (1);
+    node.setMode (Mode::outputs);
+    check ("Outputs: mode follows the buses", node.getMode() == Mode::outputs);
+    check ("Outputs: one stereo input, three stereo outputs, B chosen still",
+           node.getBusCount (true) == 1 && node.getBusCount (false) == 3 && node.getTotalNumInputChannels() == 2
+           && node.getTotalNumOutputChannels() == 6 && node.getSelected() == 1);
+    check ("Outputs: the main pins' names", node.getBusDisplayName (true, 0) == "Input" && node.getBusDisplayName (false, 0) == "A"
+                                            && node.getBusDisplayName (false, 2) == "C");
+    check ("Outputs: the new outputs' buses are B and C", node.getBus (false, 1)->getName() == "B" && node.getBus (false, 2)->getName() == "C");
+    check ("Outputs: no input can be added", ! node.canAddBus (true));
+
+    int clock = 0;
+    check ("Outputs: B gets the input exactly, A and C silence", sendsTo (node, 1, clock));
+
+    // Switch to A: the gains cross over 5 ms, adding up to one all the way
+    node.select (0);
+    {
+        double worstSum = 0.0, largest = 0.0, previousA = -1.0;
+        int settled = -1;
+        for (int b = 0; b < 4; ++b)
+        {
+            const int start = clock;
+            const auto out = runOutputs (node, clock);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                const double x = inputAt (start + i);
+                const double a = out.getSample (0, i) / x, bGain = out.getSample (2, i) / x;
+                worstSum = std::max (worstSum, std::abs (a + bGain - 1.0) + std::abs (out.getSample (4, i)));
+                if (previousA >= 0.0)
+                    largest = std::max (largest, std::abs (a - previousA));
+                previousA = a;
+                if (settled < 0 && a == 1.0 && bGain == 0.0)
+                    settled = b * blockSize + i;
+            }
+        }
+        checkRange ("Outputs switch: gains add up to one (worst error)", worstSum, 0.0, 1.0e-6);
+        checkRange ("Outputs switch: reaches A after (ms)", 1000.0 * settled / rate, 4.9, 5.1);
+        checkRange ("Outputs switch: largest gain step between samples", largest, 0.0, 0.01);
+    }
+    check ("Outputs: A gets the input exactly", sendsTo (node, 0, clock));
+    node.select (2);
+    runOutputs (node, clock);
+    runOutputs (node, clock);
+    check ("Outputs: C, A silent", sendsTo (node, 2, clock));
+
+    // Four outputs, then back to two: C moves to B
+    node.setNumChoices (4);
+    check ("Outputs: four", node.getBusCount (false) == 4 && node.getBusCount (true) == 1 && node.getBus (false, 3)->getName() == "D");
+    node.setNumChoices (2);
+    check ("Outputs: back to two, the choice moves to B", node.getBusCount (false) == 2 && node.getSelected() == 1);
+
+    // Back to Inputs: two inputs, the count and choice kept
+    node.setMode (Mode::inputs);
+    check ("Inputs again: two inputs and an output, B chosen", node.getMode() == Mode::inputs && node.getBusCount (true) == 2
+                                                               && node.getBusCount (false) == 1 && node.getSelected() == 1);
+    check ("Inputs again: the main pins' names", node.getBusDisplayName (true, 0) == "A" && node.getBusDisplayName (false, 0) == "Output");
+
+    // A preset's buses, restored as PluginGraph does, inputs first, one bus at a time, into a new node
+    {
+        ABSwitchNode fresh;
+        bool ok = fresh.removeBus (true);                          // to one input and one output
+        ok = ok && fresh.getMode() == Mode::inputs;
+        for (int k = 1; k < 4; ++k)
+            ok = ok && fresh.addBus (false);                       // outputs B to D
+        auto layout = fresh.getBusesLayout();
+        ok = ok && fresh.setBusesLayout (layout);
+        check ("Restore: a new node takes an Outputs node's buses", ok && fresh.getMode() == Mode::outputs && fresh.getNumChoices() == 4);
+
+        juce::MemoryBlock state;
+        node.getStateInformation (state);
+        fresh.setStateInformation (state.getData(), (int) state.getSize());
+        check ("Restore: the state doesn't change the mode", fresh.getMode() == Mode::outputs && fresh.getSelected() == 1);
+    }
+
+    // Layouts
+    {
+        ABSwitchNode n;
+        auto mixed = n.getBusesLayout();
+        mixed.outputBuses.add (juce::AudioChannelSet::stereo());   // two in, two out
+        check ("Layout: two inputs and two outputs refused", ! n.checkBusesLayoutSupported (mixed));
+
+        n.setMode (Mode::outputs);
+        auto narrow = n.getBusesLayout();
+        narrow.outputBuses.getReference (1) = juce::AudioChannelSet::mono();
+        check ("Layout: outputs as wide as the input", ! n.checkBusesLayoutSupported (narrow));
+
+        // Mono throughout: B chosen gets the input, A silence
+        auto mono = n.getBusesLayout();
+        for (auto* buses : { &mono.inputBuses, &mono.outputBuses })
+            for (auto& set : *buses)
+                set = juce::AudioChannelSet::mono();
+        check ("Layout: mono throughout", n.setBusesLayout (mono));
+        n.setRateAndBufferSizeDetails (rate, blockSize);
+        n.getSelectParameter().set (1.0f);
+        n.prepareToPlay (rate, blockSize);
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        buffer.clear();
+        for (int i = 0; i < blockSize; ++i)
+            buffer.setSample (0, i, 0.5f);
+        juce::MidiBuffer midi;
+        n.processBlock (buffer, midi);
+        check ("Mono: B gets the input, A silence", buffer.getMagnitude (0, 0, blockSize) == 0.0f
+                                                     && buffer.getMagnitude (1, 0, blockSize) == 0.5f);
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -88,7 +241,7 @@ int main()
     node.enableAllBuses();
     node.setRateAndBufferSizeDetails (rate, blockSize);
     node.prepareToPlay (rate, blockSize);
-    check ("Buses: A and B stereo in, stereo out", node.getNumInputs() == 2 && node.getTotalNumInputChannels() == 4 && node.getTotalNumOutputChannels() == 2);
+    check ("Buses: A and B stereo in, stereo out", node.getNumChoices() == 2 && node.getTotalNumInputChannels() == 4 && node.getTotalNumOutputChannels() == 2);
     check ("A: passes untouched", plays (node, 0));
 
     // Switch to B: from A to B over 5 ms, smoothly
@@ -108,8 +261,8 @@ int main()
     check ("Back to A", plays (node, 0));
 
     // Up to four inputs, A's and B's connections kept, the new ones as wide
-    node.setNumInputs (4);
-    check ("Inputs: four, each stereo", node.getNumInputs() == 4 && node.getTotalNumInputChannels() == 8
+    node.setNumChoices (4);
+    check ("Inputs: four, each stereo", node.getNumChoices() == 4 && node.getTotalNumInputChannels() == 8
                                         && node.getBus (true, 3)->getName() == "D");
     check ("Inputs: no more than four", ! node.canAddBus (true));
     node.select (3);
@@ -137,10 +290,11 @@ int main()
 
     // Back to two: D chosen moves to B
     node.select (3);
-    node.setNumInputs (2);
-    check ("Inputs: back to two", node.getNumInputs() == 2 && node.getTotalNumInputChannels() == 4);
+    node.setNumChoices (2);
+    check ("Inputs: back to two", node.getNumChoices() == 2 && node.getTotalNumInputChannels() == 4);
     check ("Inputs: the choice past the last moves to it (B)", node.getSelected() == 1 && node.getSelectParameter().getIndex() == 1);
-    check ("Inputs: no fewer than two", ! node.canRemoveBus (true));
+    node.setNumChoices (1);
+    check ("Inputs: no fewer than two", node.getNumChoices() == 2);
     left (node, 3);
     check ("B after removing C and D", plays (node, 1));
 
@@ -148,11 +302,11 @@ int main()
     {
         juce::MemoryBlock state;
         ABSwitchNode four;
-        four.setNumInputs (4);
+        four.setNumChoices (4);
         four.select (2);
         four.getStateInformation (state);
         ABSwitchNode restored;
-        restored.setNumInputs (4);
+        restored.setNumChoices (4);
         restored.setStateInformation (state.getData(), (int) state.getSize());
         check ("State: C is restored", restored.getSelected() == 2);
 
@@ -186,6 +340,8 @@ int main()
         layout.inputBuses.getReference (1) = juce::AudioChannelSet::mono();
         check ("Buses: B must be as wide as A", ! single.checkBusesLayoutSupported (layout));
     }
+
+    testOutputs();
 
     std::printf (failures == 0 ? "All A/B Switch node tests passed\n" : "%d A/B Switch node test(s) FAILED\n", failures);
     return failures == 0 ? 0 : 1;

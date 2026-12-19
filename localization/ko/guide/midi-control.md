@@ -101,7 +101,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Widener | Model, 버튼, 노브 |
 | Headphone Crossfeed | Model, 양, Angle |
 | Headphone Speaker Emulation | Model, Finish, Monitors, Console, 노브 |
-| A/B Switch | Input |
+| A/B Switch | Select |
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse, Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous, Level |

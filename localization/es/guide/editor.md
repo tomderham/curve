@@ -21,7 +21,9 @@ Las herramientas de Curve, Transport, Score Viewer y Music Remote, no tienen aud
 
 ## Conectar nodos
 
-Arrastra desde un pin de un nodo hasta un pin de otro. Los pines de audio son grises y los pines MIDI son ámbar. Puedes conectar una salida a varias entradas y crear la cadena que quieras.
+Arrastra desde un pin de un nodo hasta un pin de otro. Los pines de audio son grises y los pines MIDI son ámbar. Puedes crear la cadena que quieras.
+
+Para dividir un sonido, conecta una salida a varias entradas: cada una recibe el mismo sonido. Para mezclar sonidos, conecta varias salidas a la misma entrada: se suman. El grafo alinea en el tiempo las entradas de un nodo, retrasando los caminos más tempranos para compensar la latencia de cualquier plug-in, de modo que los caminos paralelos siguen a tiempo al encontrarse. Para controlar una mezcla con un solo fader y un silencio, o para llevar muchas fuentes a muchos destinos a través de un solo punto, conéctalas todas a un nodo [Gain](curve-plugins.md) y conecta su salida a lo siguiente. A 0 dB deja pasar la mezcla sin cambios.
 
 Los canales consecutivos que van entre los mismos dos nodos, como un par estéreo, se dibujan como una sola línea más gruesa que se bifurca hacia cada pin. Los canales siguen siendo independientes: no se mezcla nada. Arrastra la línea para reconectar un canal cada vez.
 

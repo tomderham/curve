@@ -119,7 +119,9 @@ The first time, macOS asks whether Curve may control Music or Spotify. Allow it,
 
 ## Compare
 
-- **A/B Switch:** plays one of its inputs, **A** (pins 1-2) or **B** (pins 3-4), and **C** (5-6) and **D** (7-8) if you add them with **Inputs** in its window, to compare plug-ins or settings fed the same sound: connect the same source to each, each through what you're comparing, and click an input's button, or press its letter (or 1 to 4) with its window in front; Space goes back to the one before, to flip between two. A switch crossfades over 5 ms, so it doesn't click, and a plug-in's latency on one input is made up on the others, so they stay in time. Removing an input removes only its own connections. Mono or stereo.
+- **A/B Switch:** plays one of its inputs, **A** (pins 1-2) or **B** (pins 3-4), and **C** (5-6) and **D** (7-8) if you add them with **3** or **4** in its window, to compare plug-ins or settings fed the same sound: connect the same source to each, each through what you're comparing, and click an input's button, or press its letter (or 1 to 4) with its window in front; Space goes back to the one before, to flip between two. A switch crossfades over 5 ms, so it doesn't click, and a plug-in's latency on one input is made up on the others, so they stay in time. Removing an input removes only its own connections. Mono or stereo.
+
+  Click **Outputs** in its window to turn it round: it then sends its one input to one of its outputs, **A** to **D**, and the others get silence. Use it to switch between two chains and keep their tails: connect each output through its own chain, then connect both chains to the same input after them. A delay or reverb on the chain you switch away from rings out under the new one. Or switch between destinations, such as your speakers and your headphones, with Headphone Crossfeed only on the headphone path. Changing between **Inputs** and **Outputs** keeps the main input's and main output's connections, and removes the others.
 
 ## Tuning
 

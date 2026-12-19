@@ -21,7 +21,9 @@ Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so t
 
 ## Connect nodes
 
-Drag from a pin on one node to a pin on another. Audio pins are gray and MIDI pins are amber. You can connect one output to several inputs and build any chain you like.
+Drag from a pin on one node to a pin on another. Audio pins are gray and MIDI pins are amber. You can build any chain you like.
+
+To split a sound, connect one output to several inputs: each gets the same sound. To mix sounds, connect several outputs to the same input: they're added together. The graph lines up a node's inputs in time, delaying the earlier paths to make up for any plug-in's latency, so parallel paths stay in time when they meet. To control a mix with one fader and a mute, or to wire many sources to many destinations through one point, connect them all to a [Gain](curve-plugins.md) node and connect its output on. At 0 dB it passes the mix unchanged.
 
 Consecutive channels running between the same two nodes, such as a stereo pair, are drawn as one thicker line that forks out to each pin. The channels stay separate, nothing is mixed down. Drag the line to reconnect one channel at a time.
 

@@ -16,15 +16,25 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "NodeBuses.h"
 
 //==============================================================================
 /**
-    Chooses one of two to four inputs, A (the main input), B, C and D (more inputs of the same
-    width), to compare plug-ins or settings fed the same sound. A switch crossfades over 5 ms, so
-    it doesn't click. The graph delays the earlier inputs to line them all up, as for any node's,
-    so a plug-in's latency doesn't shift one against another. 0 added latency.
+    Switches between two to four sources or destinations, in one of two modes:
+
+    - Inputs: plays one of its inputs, A (the main input), B, C and D (more inputs of the same
+      width), to compare plug-ins or settings fed the same sound. The graph delays the earlier
+      inputs to line them all up, as for any node's, so a plug-in's latency doesn't shift one
+      against another.
+    - Outputs: sends its input to one of its outputs, A (the main output), B, C and D, the others
+      silent: to switch between chains whose effects ring out when switched away from, or between
+      destinations such as speakers and headphones.
+
+    The mode is the buses: more than one output is Outputs. A switch crossfades over 5 ms, so it
+    doesn't click. 0 added latency.
 */
 class ABSwitchNode : public juce::AudioPluginInstance,
+                     public Curve::NodeBuses::BusNames,
                      private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -51,33 +61,48 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    bool canAddBus (bool isInput) const override    { return isInput && getBusCount (true) < maxInputs; }
-    bool canRemoveBus (bool isInput) const override { return isInput && getBusCount (true) > minInputs; }
+
+    /** Buses come and go on the side that switches. One input and one output, on the way from
+        one mode to the other (a preset's buses are restored one at a time), is allowed too. */
+    bool canAddBus (bool isInput) const override;
+    bool canRemoveBus (bool isInput) const override;
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
+    /** The main buses' names follow the mode: "A" and "Output", or "Input" and "A". */
+    juce::String getBusDisplayName (bool isInput, int bus) const override;
+
     //==============================================================================
-    static constexpr int minInputs = 2, maxInputs = 4;
+    static constexpr int minChoices = 2, maxChoices = 4;
     static constexpr double crossfadeSeconds = 0.005;
 
-    /** The inputs, 2 to 4: A and B, and C and D if added. */
-    int getNumInputs() const noexcept { return getBusCount (true); }
+    enum class Mode { inputs, outputs };
 
-    /** Adds or removes inputs from the end, on the message thread; the host keeps the connections
-        of the inputs that stay. A selection past the last input moves to it. */
-    void setNumInputs (int count);
+    /** Outputs when there's more than one output. */
+    Mode getMode() const noexcept { return getBusCount (false) > 1 ? Mode::outputs : Mode::inputs; }
+
+    /** Changes the mode on the message thread, keeping the count and the choice. The main input
+        and the main output, and their connections, stay; the other side's buses go. */
+    void setMode (Mode);
+
+    /** The inputs or outputs switched between, 2 to 4: A and B, and C and D if added. */
+    int getNumChoices() const noexcept { return std::max (getBusCount (true), getBusCount (false)); }
+
+    /** Adds or removes inputs or outputs from the end, on the message thread; the host keeps the
+        connections of those that stay. A selection past the last moves to it. */
+    void setNumChoices (int count);
 
     /** 0 = A, 1 = B, 2 = C, 3 = D. */
     InternalParameter& getSelectParameter() noexcept { return *selectParam; }
 
-    /** The input chosen, 0 for A; past the last input, the last. */
-    int getSelected() const noexcept { return std::min (selectParam->getIndex(), getNumInputs() - 1); }
-    void select (int input);
+    /** The input or output chosen, 0 for A; past the last, the last. */
+    int getSelected() const noexcept { return std::min (selectParam->getIndex(), getNumChoices() - 1); }
+    void select (int choice);
 
-    /** The input chosen before the current one, for Space: back and forth between two. */
+    /** The one chosen before the current one, for Space: back and forth between two. */
     int getPrevious() const noexcept { return previous.load(); }
 
-    static juce::String inputName (int input) { return juce::String::charToString ((juce::juce_wchar) ('A' + input)); }
+    static juce::String choiceName (int choice) { return juce::String::charToString ((juce::juce_wchar) ('A' + choice)); }
 
 protected:
     bool canApplyBusCountChange (bool isInput, bool isAddingBuses, BusProperties& outNewBusProperties) override;
@@ -86,10 +111,14 @@ private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
 
+    void switchInputs (juce::AudioBuffer<float>&, int numSamples, int channels);
+    void switchOutputs (juce::AudioBuffer<float>&, int numSamples, int channels);
+
     InternalParameter* selectParam = nullptr;
     std::atomic<int> current { 0 }, previous { 1 };
-    // The crossfade: from a mix of the inputs (one of them, or where a fade had got to) to one
-    std::array<double, maxInputs> from {};
+    // The crossfade, from a mix (of the inputs, or of the outputs' gains: one of them, or where a
+    // fade had got to) to one
+    std::array<double, maxChoices> from {};
     int target = 0;
     double position = 1.0, step = 1.0;   // 0 to 1, per sample
 

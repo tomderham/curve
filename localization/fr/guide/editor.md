@@ -21,7 +21,9 @@ Les outils de Curve, Transport, Score Viewer et Music Remote, n’ont pas d’au
 
 ## Connecter des nœuds
 
-Faites glisser une broche d’un nœud vers une broche d’un autre nœud. Les broches audio sont grises et les broches MIDI sont de couleur ambre. Vous pouvez connecter une sortie à plusieurs entrées et créer la chaîne de votre choix.
+Faites glisser une broche d’un nœud vers une broche d’un autre nœud. Les broches audio sont grises et les broches MIDI sont de couleur ambre. Vous pouvez créer la chaîne de votre choix.
+
+Pour diviser un son, connectez une sortie à plusieurs entrées : chacune reçoit le même son. Pour mélanger des sons, connectez plusieurs sorties à la même entrée : ils s’additionnent. Le graphe aligne dans le temps les entrées d’un nœud, en retardant les chemins les plus en avance pour compenser la latence de chaque plug-in, si bien que des chemins parallèles restent en phase là où ils se rejoignent. Pour régler un mélange avec un seul fader et une coupure, ou pour relier de nombreuses sources à de nombreuses destinations par un seul point, connectez-les toutes à un nœud [Gain](curve-plugins.md) et connectez sa sortie à la suite. À 0 dB, il laisse passer le mélange sans le modifier.
 
 Les canaux consécutifs reliant les deux mêmes nœuds, comme une paire stéréo, sont représentés par une seule ligne plus épaisse qui se divise vers chaque broche. Les canaux restent séparés et rien n’est mixé. Faites glisser la ligne pour reconnecter un canal à la fois.
 

@@ -21,7 +21,9 @@ Curves Tools, also Transport, Score Viewer und Music Remote, verarbeiten kein Au
 
 ## Nodes verbinden
 
-Ziehe von einem Pin eines Nodes zu einem Pin eines anderen. Audio-Pins sind grau, MIDI-Pins bernsteinfarben. Du kannst einen Ausgang mit mehreren Eingängen verbinden und beliebige Ketten aufbauen.
+Ziehe von einem Pin eines Nodes zu einem Pin eines anderen. Audio-Pins sind grau, MIDI-Pins bernsteinfarben. Du kannst beliebige Ketten aufbauen.
+
+Um einen Klang aufzuteilen, verbinde einen Ausgang mit mehreren Eingängen: Jeder bekommt denselben Klang. Um Klänge zu mischen, verbinde mehrere Ausgänge mit demselben Eingang: Sie werden addiert. Der Graph gleicht die Eingänge eines Nodes zeitlich an und verzögert die früheren Wege, um die Latenz jedes Plug-ins auszugleichen, sodass parallele Wege im Takt bleiben, wo sie zusammenkommen. Um eine Mischung mit einem Fader und einer Stummschaltung zu steuern oder viele Quellen über einen Punkt mit vielen Zielen zu verbinden, verbinde sie alle mit einem [Gain](curve-plugins.md)-Node und verbinde dessen Ausgang weiter. Bei 0 dB gibt er die Mischung unverändert weiter.
 
 Aufeinanderfolgende Kanäle zwischen denselben zwei Nodes, etwa ein Stereopaar, werden als eine dickere Linie dargestellt, die sich zu jedem Pin hin verzweigt. Die Kanäle bleiben getrennt, es wird nichts heruntergemischt. Ziehe die Linie, um jeweils einen Kanal neu zu verbinden.
 

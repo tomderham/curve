@@ -99,7 +99,7 @@ struct GraphEditorPanel::PinComponent final : public Component,
                 auto channel = processor.getOffsetInBusBufferForAbsoluteChannelIndex (isInput, pin.channelIndex, busIdx);
 
                 if (auto* bus = processor.getBus (isInput, busIdx))
-                    tip = bus->getName() + ": " + AudioChannelSet::getAbbreviatedChannelTypeName (bus->getCurrentLayout().getTypeOfChannel (channel));
+                    tip = Curve::NodeBuses::busName (processor, isInput, busIdx) + ": " + AudioChannelSet::getAbbreviatedChannelTypeName (bus->getCurrentLayout().getTypeOfChannel (channel));
                 else
                     tip = (isInput ? "Main Input: "
                                    : "Main Output: ") + String (pin.channelIndex + 1);
@@ -222,7 +222,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Invert Phase: Inverts the polarity of each channel";
 
     if (name == "A/B Switch")
-        return "A/B Switch: Plays one of its inputs, A (pins 1-2) or B (pins 3-4), and C and D if added, to compare plug-ins or settings fed the same sound";
+        return "A/B Switch: Plays one of its inputs, A (pins 1-2) or B (pins 3-4), and C and D if added, to compare plug-ins or settings fed the same sound; or sends its input to one of its outputs";
 
     if (name == "Clipper")
         return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS), with no latency";

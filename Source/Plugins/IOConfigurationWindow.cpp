@@ -35,6 +35,7 @@
 #include <JuceHeader.h>
 #include "../UI/GraphEditorPanel.h"
 #include "InternalPlugins.h"
+#include "NodeBuses.h"
 #include "../UI/MainHostWindow.h"
 #include "IOConfigurationWindow.h"
 
@@ -317,7 +318,7 @@ private:
         {
             if (auto* bus = plugin->getBus (isInput, currentBus))
             {
-                name.setText (bus->getName(), NotificationType::dontSendNotification);
+                name.setText (Curve::NodeBuses::busName (*plugin, isInput, currentBus), NotificationType::dontSendNotification);
 
                 // supported layouts have changed
                 layouts.clear (dontSendNotification);

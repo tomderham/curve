@@ -21,7 +21,9 @@ As ferramentas do Curve, o Transport, o Score Viewer e o Music Remote, não têm
 
 ## Conectar nós
 
-Arraste de um pino de um nó até um pino de outro. Os pinos de áudio são cinza e os pinos MIDI são âmbar. Você pode conectar uma saída a várias entradas e montar a cadeia que quiser.
+Arraste de um pino de um nó até um pino de outro. Os pinos de áudio são cinza e os pinos MIDI são âmbar. Você pode montar a cadeia que quiser.
+
+Para dividir um som, conecte uma saída a várias entradas: cada uma recebe o mesmo som. Para mixar sons, conecte várias saídas à mesma entrada: eles são somados. O grafo alinha no tempo as entradas de um nó, atrasando os caminhos que chegam antes para compensar a latência de qualquer plug-in, de modo que caminhos paralelos continuam em tempo quando se encontram. Para controlar uma mixagem com um só fader e um mudo, ou para ligar muitas fontes a muitos destinos por um único ponto, conecte todas a um nó [Gain](curve-plugins.md) e conecte a saída dele adiante. Em 0 dB ele passa a mixagem sem alteração.
 
 Canais consecutivos que vão entre os mesmos dois nós, como um par estéreo, são desenhados como uma única linha mais grossa que se divide até cada pino. Os canais continuam separados, nada é mixado. Arraste a linha para reconectar um canal de cada vez.
 

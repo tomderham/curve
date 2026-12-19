@@ -120,7 +120,9 @@ La primera vez, macOS pregunta si Curve puede controlar Música o Spotify. Perm�
 
 ## Comparar (Compare)
 
-- **A/B Switch:** reproduce una de sus entradas, **A** (pines 1-2) o **B** (pines 3-4), y **C** (5-6) y **D** (7-8) si las añades con **Inputs** en su ventana, para comparar plug-ins o ajustes con el mismo sonido: conecta la misma fuente a cada una, cada una a través de lo que comparas, y haz clic en el botón de una entrada, o pulsa su letra (o 1 a 4) con su ventana al frente; Espacio vuelve a la anterior, para alternar entre dos. Cada cambio hace un fundido de 5 ms, así que no hace clic, y la latencia de un plug-in en una entrada se compensa en las demás, así que todas siguen sincronizadas. Quitar una entrada quita solo sus propias conexiones. Mono o estéreo.
+- **A/B Switch:** reproduce una de sus entradas, **A** (pines 1-2) o **B** (pines 3-4), y **C** (5-6) y **D** (7-8) si las añades con **3** o **4** en su ventana, para comparar plug-ins o ajustes con el mismo sonido: conecta la misma fuente a cada una, cada una a través de lo que comparas, y haz clic en el botón de una entrada, o pulsa su letra (o 1 a 4) con su ventana al frente; Espacio vuelve a la anterior, para alternar entre dos. Cada cambio hace un fundido de 5 ms, así que no hace clic, y la latencia de un plug-in en una entrada se compensa en las demás, así que todas siguen sincronizadas. Quitar una entrada quita solo sus propias conexiones. Mono o estéreo.
+
+  Haz clic en **Outputs** en su ventana para invertirlo: entonces envía su única entrada a una de sus salidas, de **A** a **D**, y las demás reciben silencio. Úsalo para cambiar entre dos cadenas conservando sus colas: conecta cada salida a través de su propia cadena y luego conecta ambas cadenas a la misma entrada después de ellas. Un delay o una reverb en la cadena que dejas se apaga por sí sola bajo la nueva. O cambia entre destinos, como tus altavoces y tus auriculares, con Headphone Crossfeed solo en el camino de los auriculares. Cambiar entre **Inputs** y **Outputs** conserva las conexiones de la entrada principal y de la salida principal, y quita las demás.
 
 ## Afinación (Tuning)
 

@@ -101,7 +101,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Widener | Modèle, ses boutons et ses potentiomètres |
 | Headphone Crossfeed | Modèle, Quantité et Angle |
 | Headphone Speaker Emulation | Modèle, Finish, Monitors, Console et ses potentiomètres |
-| A/B Switch | Input |
+| A/B Switch | Select |
 | Audio Recorder | Démarrage et arrêt de l’enregistrement, et Auto (démarrage au son) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse et Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous et Level |
