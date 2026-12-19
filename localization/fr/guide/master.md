@@ -34,7 +34,7 @@ Dans l’éditeur du master, cliquez sur l’icône de menu en haut à gauche po
 
 - **New Master Preset** : repart de From Preset connecté à Audio Output.
 - **Save** et **Save Master Preset As...** : les presets de master sont enregistrés dans un dossier Master à l’intérieur de votre dossier de presets, à part de vos presets.
-- **Master Presets** : vos presets de master. Sélectionnez-en un pour y basculer. Le master s’atténue puis revient autour du changement.
+- **Master Presets** : vos presets de master. Sélectionnez-en un pour y basculer. Le master s’atténue puis revient autour du changement. Sélectionnez à nouveau le preset actuel pour le retrouver tel qu’il a été enregistré, en abandonnant vos modifications.
 - **Show Master Presets in Finder**.
 - **Bus from Presets** : le nombre de canaux du nœud Master et de From Preset. Il est le même pour tous les presets, stéréo par défaut. Le modifier supprime les connexions aux canaux qui n’existent plus.
 

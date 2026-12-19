@@ -34,7 +34,7 @@ Klicke im Editor des Masters oben links auf das Menüsymbol für:
 
 - **New Master Preset**: beginnt wieder mit From Preset, verbunden mit Audio Output.
 - **Save** und **Save Master Preset As...**: Master-Presets werden in einem Ordner Master in deinem Preset-Ordner gesichert, getrennt von deinen Presets.
-- **Master Presets**: deine Master-Presets. Wähle eines, um darauf umzuschalten. Der Master wird beim Wechsel aus- und wieder eingeblendet.
+- **Master Presets**: deine Master-Presets. Wähle eines, um darauf umzuschalten. Der Master wird beim Wechsel aus- und wieder eingeblendet. Wähle das aktuelle erneut aus, um zum gesicherten Stand zurückzukehren und deine Änderungen zu verwerfen.
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: wie viele Kanäle der Master-Node und From Preset haben. Das gilt für jedes Preset gleich, standardmäßig Stereo. Eine Änderung entfernt Verbindungen zu Kanälen, die es nicht mehr gibt.
 

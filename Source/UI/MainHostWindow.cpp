@@ -2229,10 +2229,8 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
         return;
     }
 
-    if (master.getFile() == file)
-        return;
-
-    // Unsaved changes to the master preset are lost, as switching presets loses a preset's
+    // Unsaved changes to the master preset are lost, as switching presets loses a preset's. The one
+    // that's loaded is loaded again, which goes back to it as saved, as choosing a preset again does
     replaceMaster ([this, &master, file]
     {
         master.setRestorePluginWindowsOnLoad (false);
@@ -2268,7 +2266,10 @@ void MainHostWindow::stepMasterPreset (int delta)
     const auto current = files.indexOf (graphHolder->masterGraph->getFile());
     const auto next = current < 0 ? (delta > 0 ? 0 : files.size() - 1)
                                   : (current + delta + files.size()) % files.size();
-    loadMasterPreset (files[next]);
+
+    // The only one: stepping isn't asking to go back to it as saved
+    if (next != current)
+        loadMasterPreset (files[next]);
 }
 
 void MainHostWindow::newMasterPreset()

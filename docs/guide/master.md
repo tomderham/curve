@@ -34,7 +34,7 @@ In the master's editor, click the menu icon at the top left for:
 
 - **New Master Preset**: starts again from From Preset connected to Audio Output.
 - **Save** and **Save Master Preset As...**: master presets are saved in a Master folder inside your presets folder, so they're kept apart from your presets.
-- **Master Presets**: your master presets. Select one to switch to it. The master fades out and in again around the switch.
+- **Master Presets**: your master presets. Select one to switch to it. The master fades out and in again around the switch. Select the current one again to go back to it as saved, discarding your changes.
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: how many channels the Master node and From Preset have. It's the same for every preset, stereo by default. Changing it removes connections to channels that no longer exist.
 
