@@ -61,6 +61,12 @@ namespace WindowArrangement
         plug-ins take that as being closed). */
     void setResizableByEdges (juce::Component&, bool canResize);
 
+    /** Holds the window at its content's present size, or lets it go again: for a window that macOS
+        must take as resizable so its green title-bar button works, e.g. one that switches views
+        with it, but whose content is one size. Its edges then show no resize cursor. Call again
+        after the content changes size. */
+    void setContentSizeFixed (juce::Component&, bool shouldFix);
+
     /** Keeps what's in the window, plug-ins' own views included, inside it, so a view placed partly
         outside, e.g. a cropped plug-in's, is cut off at the window's edge rather than drawn past it. */
     void setClipsContent (juce::Component&);

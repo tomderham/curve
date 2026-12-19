@@ -303,6 +303,16 @@ void setResizableByEdges (juce::Component& component, bool canResize)
                                         : ([window styleMask] & ~NSWindowStyleMaskResizable)];
 }
 
+void setContentSizeFixed (juce::Component& component, bool shouldFix)
+{
+    if (NSWindow* window = getWindow (component))
+    {
+        const NSSize size = [window contentRectForFrameRect: [window frame]].size;
+        [window setContentMinSize: shouldFix ? size : NSMakeSize (1, 1)];
+        [window setContentMaxSize: shouldFix ? size : NSMakeSize (FLT_MAX, FLT_MAX)];
+    }
+}
+
 void setClipsContent (juce::Component& component)
 {
     if (auto* peer = component.getPeer())

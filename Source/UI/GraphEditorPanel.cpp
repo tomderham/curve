@@ -1213,11 +1213,19 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
                 // Not while the windows are locked, when their edges can't be dragged
                 // Once it's cropped, named so it's plain the crop can be changed or undone
+                // Nor while it shows its compact view, which is Curve's own
                 const auto editing = graph.isEditingWindowCrop (pluginID);
                 const auto cropped = graph.isWindowCropped (pluginID);
                 menu->addItem (editing ? "Done Cropping Plug-in Window" : cropped ? "Change Plug-in Window Crop" : "Crop Plug-in Window",
-                               editing || ! PluginWindow::arePositionsLocked(), false,
+                               editing || (! PluginWindow::arePositionsLocked() && graph.canCropWindow (pluginID)), false,
                                [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
+
+                // A hosted plug-in's parameters played live, in a window of Curve's own controls
+                if (graph.canWindowBeCompact (pluginID))
+                    menu->addItem ("Use Compact View", true, graph.isWindowCompact (pluginID), [this]
+                    {
+                        graph.setWindowCompact (pluginID, ! graph.isWindowCompact (pluginID));
+                    });
 
                 if (cropped)
                     menu->addItem ("Remove Plug-in Window Crop", [this] { graph.removeWindowCrop (pluginID); });
@@ -3330,6 +3338,16 @@ void GraphDocumentComponent::init()
     midiEngine->onStatusMessage = [this] (const String& message) { showStatusMessage (message); };
     midiEngine->onTogglePluginWindows = [this] { if (graph != nullptr) graph->togglePluginWindows(); };
     midiEngine->onRestoreWindowLayout = [this] { if (graph != nullptr && graph->getFile().existsAsFile()) graph->restoreWindowLayout(); };
+    // A compact view's footswitch, in MIDI Learn, picks its node's bypass to learn
+    graph->learnBypassTarget = [this] (AudioProcessorGraph::NodeID nodeID)
+    {
+        if (midiEngine == nullptr || ! midiEngine->isLearning())
+            return false;
+
+        midiEngine->selectLearnTarget (MidiMappingTarget::forBypass (nodeID));
+        return true;
+    };
+
     midiEngine->onLearnStateChanged = [this]
     {
         if (graph != nullptr)
@@ -3572,6 +3590,9 @@ void GraphDocumentComponent::releaseGraph()
     midiEngine->onRestoreWindowLayout = nullptr;
     midiEngine->onLearnStateChanged = nullptr;
     Curve::NodeBuses::handler() = nullptr;
+
+    if (graph != nullptr)
+        graph->learnBypassTarget = nullptr;
 
     if (graphPanel != nullptr)
     {

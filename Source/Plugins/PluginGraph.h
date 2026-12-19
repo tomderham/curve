@@ -252,6 +252,14 @@ public:
     bool isWindowCropped (NodeID) const;
     NodeID getWindowCropEditingNode() const;   // The one whose crop is being edited, if any: one at a time
     void removeWindowCrop (NodeID);
+    bool canCropWindow (NodeID) const;          // Not while it shows, or would open in, its compact view
+
+    // Gives a hosted plug-in's window a compact view, which it opens in, of the parameters played live
+    // (see PluginWindow::hasCompactView()), or takes it away. Opens the window, or opens it again, in
+    // the view it now has. Part of the window layout, as its crop is
+    void setWindowCompact (NodeID, bool shouldBeCompact);
+    bool isWindowCompact (NodeID) const;
+    bool canWindowBeCompact (NodeID) const;
 
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
     // its own, saved with it as its window layout is, so changing it is a change to the preset
@@ -291,6 +299,10 @@ public:
 
     // Sets the node's bypass and notifies the graph, so the UI and the loopback tap follow.
     void setNodeBypassed (NodeID, bool shouldBeBypassed);
+
+    // While MIDI Learn is on, picks a node's bypass as what's learned and returns true; else false.
+    // For a compact view's footswitch, which then does as the node's bypass button does
+    std::function<bool (NodeID)> learnBypassTarget;
 
     // Bypasses every effect that's on, to hear the preset's sources without them, and turns them back
     // on. Doesn't change the preset: it isn't marked as changed, and a save keeps them on. Ends when

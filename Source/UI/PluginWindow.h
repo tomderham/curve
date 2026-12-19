@@ -51,6 +51,8 @@
 #include "WindowArrangement.h"
 #include "WindowLock.h"
 #include "ZoomableEditor.h"
+#include "CompactPluginView.h"
+#include "../AudioConstants.h"
 
 class PluginGraph;
 
@@ -187,23 +189,32 @@ public:
 
         setSize (400, 300);
 
+        // A plug-in with a compact view opens in it (see switchView())
+        hasTwoViews = type == Type::normal && hasCompactView (*node);
+        showingCompact = hasTwoViews;
+        controlsWhenShown = node->properties[getCompactControlsProp (type)].toString();
+        programsWhenShown = node->properties[getCompactProgramsProp (type)].toString();
+
         // Before the window's sized to fit the editor, which allows for it
-        if (isLockable())
+        if (isLockable() && ! showingCompact)
             crop = readCrop();
 
-        if (auto* ui = createProcessorEditor (*node->getProcessor(), type))
+        if (auto* ui = makeEditor())
         {
             // Against the size it'll be: a resizable editor's saved size is the cropped window's,
             // and it opens at its default size, which may be smaller than the crop allows
-            const auto savedWidth  = (int) node->properties.getWithDefault (getLastWidthProp (type), 0);
-            const auto savedHeight = (int) node->properties.getWithDefault (getLastHeightProp (type), 0);
+            const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getHeightProp(), 0);
 
             clampCrop (ui->isResizable() && savedWidth > 0 && savedHeight > 0
                          ? Rectangle<int> (savedWidth + crop.getLeftAndRight(), savedHeight + crop.getTopAndBottom())
                          : ui->getLocalBounds());
             setContentOwned (ui, true);
             editorIsResizable = ui->isResizable();
-            setResizable (editorIsResizable, false);
+
+            // With two views, resizable whichever it shows, as JUCE makes the window again to change
+            // that (see isPinned())
+            setResizable (editorIsResizable || hasTwoViews, false);
         }
         else
         {
@@ -213,14 +224,16 @@ public:
         setConstrainer (&constrainer);
 
         // A plug-in that can be resized reopens at the size it was
-        if (getContentComponent() != nullptr && isResizable())
+        if (getContentComponent() != nullptr && editorIsResizable)
         {
-            const auto savedWidth  = (int) node->properties.getWithDefault (getLastWidthProp (type), 0);
-            const auto savedHeight = (int) node->properties.getWithDefault (getLastHeightProp (type), 0);
+            const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getHeightProp(), 0);
 
             if (savedWidth > 0 && savedHeight > 0)
                 setBoundsConstrained (getBounds().withSize (savedWidth, savedHeight));
         }
+
+        applyPin();
 
         placeAsSaved();
 
@@ -382,8 +395,8 @@ public:
 
         if (node != nullptr && ! isPlacing && isResizable())
         {
-            node->properties.set (getLastWidthProp (type), getWidth());
-            node->properties.set (getLastHeightProp (type), getHeight());
+            node->properties.set (getWidthProp(), getWidth());
+            node->properties.set (getHeightProp(), getHeight());
 
             // Dragged to this size: where zooming back returns to
             if (! isFitting && ! isSnapping && WindowArrangement::isMouseButtonDown())
@@ -445,13 +458,19 @@ public:
         opened again for. */
     bool moveToSavedPlace()
     {
-        if (node == nullptr || (isLockable() && readCrop() != crop))
+        if (node == nullptr || (isLockable() && (showingCompact ? BorderSize<int>() : readCrop()) != crop))
             return false;
 
-        if (isResizable())
+        // Another view, or other controls in the compact view, which it's opened again for
+        if (hasTwoViews != (type == Type::normal && hasCompactView (*node))
+            || (showingCompact && (node->properties[getCompactControlsProp (type)].toString() != controlsWhenShown
+                                   || node->properties[getCompactProgramsProp (type)].toString() != programsWhenShown)))
+            return false;
+
+        if (editorIsResizable)
         {
-            const auto savedWidth  = (int) node->properties.getWithDefault (getLastWidthProp (type), 0);
-            const auto savedHeight = (int) node->properties.getWithDefault (getLastHeightProp (type), 0);
+            const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getHeightProp(), 0);
 
             if (savedWidth > 0 && savedHeight > 0 && (savedWidth != getWidth() || savedHeight != getHeight()))
                 return false;
@@ -485,11 +504,13 @@ public:
 
     void setEditingCrop (bool shouldEdit)
     {
-        if (! isLockable() || getContentComponent() == nullptr || shouldEdit == editingCrop)
+        // Not the compact view, which is Curve's own
+        if (! isLockable() || getContentComponent() == nullptr || shouldEdit == editingCrop || (shouldEdit && showingCompact))
             return;
 
         editingCrop = shouldEdit;
-        WindowArrangement::setResizableByEdges (*this, editingCrop || editorIsResizable);
+        WindowArrangement::setResizableByEdges (*this, editingCrop || editorIsResizable || isPinned());
+        WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
 
         if (editingCrop)
             uncroppedName = getName();
@@ -510,6 +531,13 @@ public:
     /** Shows the whole plug-in again, where it is on the screen. */
     void removeCrop()
     {
+        // The compact view shows none: only the plug-in's own view will be whole
+        if (showingCompact && node != nullptr)
+        {
+            clearCropProps (node->properties, type);
+            return;
+        }
+
         if (! isCropped())
             return;
 
@@ -541,8 +569,8 @@ public:
 
         if (isResizable())
         {
-            node->properties.set (getLastWidthProp (type), getWidth());
-            node->properties.set (getLastHeightProp (type), getHeight());
+            node->properties.set (getWidthProp(), getWidth());
+            node->properties.set (getHeightProp(), getHeight());
         }
     }
 
@@ -652,6 +680,11 @@ public:
         over as it animates a zoom, so it changes nothing and gives the same answer for a size. */
     std::optional<Rectangle<int>> getZoomTarget() override
     {
+        // Switching views decides its own size (see zoomRequested()). macOS needs only somewhere
+        // other than where the window is, which it would take as zoomed already
+        if (hasTwoViews)
+            return getBounds().withSize (getWidth() + 1, getHeight() + 1);
+
         const auto full = getZoomedSize();
 
         if (! full.has_value())
@@ -689,7 +722,7 @@ public:
     {
         auto* editor = dynamic_cast<Curve::ZoomableEditor*> (getContentComponent());
 
-        if (editor == nullptr || node == nullptr || isCropped() || editingCrop)
+        if (editor == nullptr || node == nullptr || isCropped() || editingCrop || hasTwoViews)
             return {};
 
         const auto size = editor->getZoomSize();
@@ -715,6 +748,119 @@ public:
     }
 
     std::optional<Point<int>> zoomReturnSize;    // Since it opened
+
+    //==============================================================================
+    /** A hosted plug-in's window can have two views: Curve's compact one, of the parameters played
+        live (see Curve::CompactPluginView), and the plug-in's own. The green title-bar button
+        switches between them, as do the compact view's menu and its node's. It opens in the
+        compact view, whichever it showed last: the plug-in's own is for a change now and then. */
+    static bool canBeCompact (AudioProcessor& processor)
+    {
+        auto* plugin = dynamic_cast<AudioPluginInstance*> (&processor);
+        return plugin != nullptr && plugin->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat;
+    }
+
+    /** Whether the node's set to have a compact view (Use Compact View in its menu). */
+    static bool hasCompactView (const AudioProcessorGraph::Node& n)
+    {
+        return n.getProcessor() != nullptr && canBeCompact (*n.getProcessor()) && (bool) n.properties[getCompactProp (Type::normal)];
+    }
+
+    bool isShowingCompactView() const   { return showingCompact; }
+
+    /** The node's bypass changed: its compact view's footswitch follows, as nothing's polled. */
+    void nodeBypassChanged()
+    {
+        if (auto* view = dynamic_cast<Curve::CompactPluginView*> (getContentComponent()))
+            view->bypassChanged();
+    }
+
+    /** Macos asks only once for each zoom (unlike getZoomTarget()): the views switch after it's
+        returned, as switching deletes the editor that's showing. */
+    bool zoomRequested() override
+    {
+        if (! hasTwoViews)
+            return false;
+
+        MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+        {
+            if (safeThis != nullptr)
+                safeThis->switchView();
+        });
+
+        return true;
+    }
+
+    /** Shows the other view, where the window is. The plug-in's editor is deleted and made again,
+        not hidden: some plug-ins don't survive their view being taken out of a window and put back,
+        and all of them are used to being closed and opened. */
+    void switchView()
+    {
+        if (! hasTwoViews || node == nullptr)
+            return;
+
+        if (editingCrop)
+        {
+            setEditingCrop (false);
+
+            if (onCropEditingFinished != nullptr)
+                onCropEditingFinished();
+        }
+
+        const auto topLeft = getPosition();
+
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            const ScopedValueSetter<bool> fitting (isFitting, true);
+
+            // The one showing goes first: a plug-in has one editor at a time
+            clearContentComponent();
+            showingCompact = ! showingCompact;
+            crop = showingCompact ? BorderSize<int>() : readCrop();
+
+            auto* ui = makeEditor();
+
+            if (ui == nullptr)
+            {
+                // The plug-in made none: back to the compact view, which is always there
+                showingCompact = true;
+                crop = {};
+                ui = makeEditor();
+            }
+
+            const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
+            const auto savedHeight = (int) node->properties.getWithDefault (getHeightProp(), 0);
+            const bool resizesToSaved = ui->isResizable() && savedWidth > 0 && savedHeight > 0;
+
+            clampCrop (resizesToSaved ? Rectangle<int> (savedWidth + crop.getLeftAndRight(), savedHeight + crop.getTopAndBottom())
+                                      : ui->getLocalBounds());
+            setContentOwned (ui, true);
+            editorIsResizable = ui->isResizable();
+
+            if (resizesToSaved)
+                setBoundsConstrained (getBounds().withSize (savedWidth, savedHeight));
+
+            setTopLeftPosition (topLeft);
+        }
+
+        applyPin();
+        lastBounds = getBounds();
+
+        if (onBoundsChanged != nullptr)
+            onBoundsChanged();
+
+        if (onViewSwitched != nullptr)
+            onViewSwitched();
+    }
+
+    /** Called after the window switches views, e.g. for menus that depend on it. */
+    std::function<void()> onViewSwitched;
+
+    /** Called when its compact view's footswitch is pressed: the node's bypass, which the graph sets. */
+    std::function<void (bool)> onSetBypassed;
+
+    /** Called when its compact view's choice of controls changes, which is part of the window layout. */
+    std::function<void()> onArrangementChanged;
 
     /** Whether plug-in windows show on every Space, rather than only the one each is on. Off by
         default: windows stay on the Space they're put on (see PluginGraph::openPresetPluginWindows()). */
@@ -794,7 +940,8 @@ public:
         // Its own placing: the frame moves by the title bar's height, but the content doesn't
         const ScopedValueSetter<bool> placingNow (isPlacing, true);
         WindowArrangement::setMovable (*this, ! isLocked);
-        WindowArrangement::setResizableByEdges (*this, ! isLocked && (editorIsResizable || editingCrop));
+        WindowArrangement::setResizableByEdges (*this, ! isLocked && (editorIsResizable || editingCrop || isPinned()));
+        WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
         WindowArrangement::setTitleBarHidden (*this, isLocked && areTitleBarsHiddenWhenLocked());
 
         // AppKit can make the title bar's views again once the style's changed, e.g. of the key
@@ -835,6 +982,13 @@ public:
     static String getZoomWidthProp   (Type type)    { return "uiZoomW_"    + getTypeName (type); }   // The size before it was zoomed
     static String getZoomHeightProp  (Type type)    { return "uiZoomH_"    + getTypeName (type); }
 
+    // The compact view (see hasCompactView()): whether it has one, its size, and its controls
+    static String getCompactProp         (Type type)    { return "uiCompact_"    + getTypeName (type); }
+    static String getCompactWidthProp    (Type type)    { return "uiCompactW_"   + getTypeName (type); }
+    static String getCompactHeightProp   (Type type)    { return "uiCompactH_"   + getTypeName (type); }
+    static String getCompactControlsProp (Type type)    { return "uiCompactCtl_" + getTypeName (type); }
+    static String getCompactProgramsProp (Type type)    { return "uiCompactPrg_" + getTypeName (type); }
+
     // How much of the plug-in is cropped from each side: left, top, right, bottom
     static StringArray getCropProps (Type type)
     {
@@ -851,7 +1005,9 @@ public:
                             getLastWidthProp (type), getLastHeightProp (type),
                             getDisplayProp (type), getDisplayXProp (type), getDisplayYProp (type),
                             getStackProp (type), getOnTopProp (type),
-                            getZoomWidthProp (type), getZoomHeightProp (type) };
+                            getZoomWidthProp (type), getZoomHeightProp (type),
+                            getCompactProp (type), getCompactWidthProp (type), getCompactHeightProp (type),
+                            getCompactControlsProp (type), getCompactProgramsProp (type) };
         props.addArray (getCropProps (type));
         return props;
     }
@@ -872,7 +1028,7 @@ public:
                 continue;
             }
 
-            if (prop == getDisplayProp (type))
+            if (prop == getDisplayProp (type) || prop == getCompactControlsProp (type))
             {
                 properties.set (id, xml.getStringAttribute (prop));
             }
@@ -930,6 +1086,10 @@ public:
         }
 
         DocumentWindow::childBoundsChanged (child);
+
+        // Held at the size the editor's given itself
+        if (child == getContentComponent() && isPinned() && ! editingCrop)
+            WindowArrangement::setContentSizeFixed (*this, true);
     }
 
 private:
@@ -982,6 +1142,13 @@ private:
                 const auto height = jlimit (jmin (minCropSize, maxHeight), maxHeight, inner.getHeight());
 
                 bounds = bounds.withSize (width + frame.getLeftAndRight(), height + frame.getTopAndBottom());
+                return;
+            }
+
+            // A fixed-size editor in a window that's resizable only for its green button
+            if (window.isPinned())
+            {
+                bounds = bounds.withSize (previousBounds.getWidth(), previousBounds.getHeight());
                 return;
             }
 
@@ -1040,6 +1207,90 @@ private:
     BorderSize<int> crop;            // How much of the editor is cut off on each side
     bool editingCrop = false;
     bool editorIsResizable = false;
+    bool hasTwoViews = false;        // Set to have a compact view as well as the plug-in's own
+    bool showingCompact = false;
+    String controlsWhenShown;        // The compact view's controls, as saved, as it last made them
+    String programsWhenShown;        // And whether it shows the program selector, as saved
+
+    /** With two views, the window's always resizable, as JUCE makes the window again to change that,
+        and macOS disables the green button of a window that isn't. A fixed-size plug-in's own view
+        is then held at its size. */
+    bool isPinned() const   { return hasTwoViews && ! editorIsResizable; }
+
+    void applyPin()
+    {
+        if (! hasTwoViews)
+            return;
+
+        const bool locked = isLockable() && arePositionsLocked();
+        WindowArrangement::setResizableByEdges (*this, ! locked && (editorIsResizable || editingCrop || isPinned()));
+        WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
+    }
+
+    // The saved size of the view it's showing
+    String getWidthProp() const     { return showingCompact ? getCompactWidthProp (type)  : getLastWidthProp (type); }
+    String getHeightProp() const    { return showingCompact ? getCompactHeightProp (type) : getLastHeightProp (type); }
+
+    AudioProcessorEditor* makeEditor()
+    {
+        if (! showingCompact)
+            return createProcessorEditor (*node->getProcessor(), type);
+
+        Curve::CompactPluginView::Host host;
+        host.isBypassed = [this] { return node != nullptr && node->isBypassed(); };
+        host.setBypassed = [this] (bool shouldBypass)
+        {
+            if (onSetBypassed != nullptr)
+                onSetBypassed (shouldBypass);
+        };
+        host.getChosen = [this]() -> std::optional<String>
+        {
+            if (node != nullptr && node->properties.contains (getCompactControlsProp (type)))
+                return node->properties[getCompactControlsProp (type)].toString();
+
+            return {};
+        };
+        host.setChosen = [this] (const String& chosen)
+        {
+            if (node == nullptr)
+                return;
+
+            node->properties.set (getCompactControlsProp (type), chosen);
+            controlsWhenShown = chosen;
+
+            if (onArrangementChanged != nullptr)
+                onArrangementChanged();
+        };
+        host.getProgramsShown = [this]() -> std::optional<bool>
+        {
+            if (node != nullptr && node->properties.contains (getCompactProgramsProp (type)))
+                return (bool) node->properties[getCompactProgramsProp (type)];
+
+            return {};
+        };
+        host.setProgramsShown = [this] (bool shouldShow)
+        {
+            if (node == nullptr)
+                return;
+
+            node->properties.set (getCompactProgramsProp (type), shouldShow ? 1 : 0);
+            programsWhenShown = node->properties[getCompactProgramsProp (type)].toString();
+
+            if (onArrangementChanged != nullptr)
+                onArrangementChanged();
+        };
+        // From the view's own menu: after it's returned, as switching deletes the view
+        host.showPluginWindow = [this]
+        {
+            MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+            {
+                if (safeThis != nullptr)
+                    safeThis->switchView();
+            });
+        };
+
+        return new Curve::CompactPluginView (*node->getProcessor(), std::move (host));
+    }
     bool isFitting = false;          // Resized to follow the editor, or to a crop, not by its edges
     Rectangle<int> lastBounds;       // Before a resize, to keep the plug-in where it was while cropping
     String uncroppedName;
@@ -1072,7 +1323,8 @@ private:
     // None, when there's no crop, so a preset without one is as it was
     void saveCrop()
     {
-        if (node == nullptr)
+        // The compact view has none of its own, and keeps the plug-in's
+        if (node == nullptr || showingCompact)
             return;
 
         const auto props = getCropProps (type);

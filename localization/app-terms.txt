@@ -60,6 +60,8 @@ Scan for New Plug-ins
 Restore Window Layout
 Save Window Layout to
 Multi-Core Processing
+Show Plug-in's Window
+Show Program Selector
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -86,6 +88,7 @@ Use Curve's Bypass
 Change Window Crop
 Remove Window Crop
 Save window layout
+Choose Controls...
 Temperament's Key
 Learn from a Note
 Custom Strings...
@@ -113,6 +116,8 @@ Recording failed
 (not normalized)
 Bus from Presets
 Octave and Fifth
+Use Compact View
+Program selector
 Plug-in Manager
 Record Shortcut
 Save as File...
@@ -221,6 +226,7 @@ Auto Level
 Graphic EQ
 Interval 2
 Save As...
+Move Right
 Listen To
 Chromatic
 Audio I/O
@@ -262,6 +268,7 @@ Harmonics
 Fourth Up
 Octave Up
 Rename...
+Move Left
 Loudness
 MIDI I/O
 Settings

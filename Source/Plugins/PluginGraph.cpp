@@ -1021,6 +1021,25 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                     self->updateBackdropSoon();
             };
 
+            // The compact view's choice of controls, and which view shows: part of the window layout
+            window->onArrangementChanged = window->onViewSwitched = [weakSelf = WeakReference<PluginGraph> (this)]
+            {
+                if (auto* self = weakSelf.get())
+                    self->sendChangeMessage();
+            };
+
+            // Its footswitch, as the node's bypass button
+            window->onSetBypassed = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID] (bool shouldBypass)
+            {
+                auto* self = weakSelf.get();
+
+                // In MIDI Learn it picks bypass to learn, as the node's bypass button does
+                if (self == nullptr || (self->learnBypassTarget != nullptr && self->learnBypassTarget (nodeID)))
+                    return;
+
+                self->setNodeBypassed (nodeID, shouldBypass);
+            };
+
             updateBackdropSoon();
             sendChangeMessage();
 
@@ -1646,8 +1665,8 @@ void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
 {
     auto* node = graph.getNodeForId (nodeID);
 
-    // Locked, its edges can't be dragged: the menus don't offer it
-    if (node == nullptr || (shouldEdit && PluginWindow::arePositionsLocked()))
+    // Locked, its edges can't be dragged, and a compact view is Curve's own: the menus don't offer it
+    if (node == nullptr || (shouldEdit && (PluginWindow::arePositionsLocked() || ! canCropWindow (nodeID))))
         return;
 
     // Shown, if it's hidden or minimised, to be cropped
@@ -1704,6 +1723,54 @@ void PluginGraph::removeWindowCrop (NodeID nodeID)
     {
         PluginWindow::removeCrop (node->properties, PluginWindow::Type::normal);
     }
+
+    // Part of the window layout, which isn't a change to the preset
+    sendChangeMessage();
+    updateBackdropSoon();
+}
+
+bool PluginGraph::canCropWindow (NodeID nodeID) const
+{
+    if (auto* window = findOpenWindowFor (nodeID))
+        return ! window->isShowingCompactView();
+
+    return ! isWindowCompact (nodeID);
+}
+
+bool PluginGraph::canWindowBeCompact (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr && node->getProcessor() != nullptr && PluginWindow::canBeCompact (*node->getProcessor());
+}
+
+bool PluginGraph::isWindowCompact (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr && PluginWindow::hasCompactView (*node);
+}
+
+void PluginGraph::setWindowCompact (NodeID nodeID, bool shouldBeCompact)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (node == nullptr || ! canWindowBeCompact (nodeID) || shouldBeCompact == isWindowCompact (nodeID))
+        return;
+
+    const auto prop = PluginWindow::getCompactProp (PluginWindow::Type::normal);
+
+    if (shouldBeCompact)
+        node->properties.set (prop, true);
+    else
+        node->properties.remove (prop);
+
+    // Opened again with the view it now has, where it was: a window can't gain or lose one as it is
+    if (auto* window = findOpenWindowFor (nodeID))
+        window->setEditingCrop (false);
+
+    closeWindowFor (*node, PluginWindow::Type::normal);
+
+    if (auto* window = getOrCreateWindowFor (node, PluginWindow::Type::normal))
+        WindowArrangement::bringToFront ({ window });
 
     // Part of the window layout, which isn't a change to the preset
     sendChangeMessage();
@@ -3228,6 +3295,11 @@ void PluginGraph::applyBypass (AudioProcessorGraph::Node& node, bool shouldBeByp
         resetProcessor (processor);
 
     node.setBypassed (shouldBeBypassed);
+
+    // A compact view's footswitch, however it was changed: the node, MIDI, a scene, Bypass All
+    for (auto* w : activePluginWindows)
+        if (w->node.get() == &node)
+            w->nodeBypassChanged();
 }
 
 bool PluginGraph::isConfiguringAudioIO (NodeID nodeID) const
