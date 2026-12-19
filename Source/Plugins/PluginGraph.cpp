@@ -50,6 +50,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/DockIconManager.h"
 #include "../UI/IdleReleaseController.h"
+#include "../UI/MultiCoreProcessing.h"
 #include "../UI/PluginChangeWatcher.h"
 
 
@@ -220,6 +221,20 @@ void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
     }
 }
 
+AudioProcessorGraph::Node::Ptr PluginGraph::addPinnedNode (std::unique_ptr<AudioProcessor> processor, std::optional<NodeID> nodeID,
+                                                           AudioProcessorGraph::UpdateKind updateKind)
+{
+    auto node = graph.addNode (std::move (processor), nodeID, AudioProcessorGraph::UpdateKind::none);
+
+    if (node != nullptr)
+        Curve::MultiCore::applyToNode (*node);
+
+    if (updateKind != AudioProcessorGraph::UpdateKind::none)
+        graph.rebuild();
+
+    return node;
+}
+
 AudioProcessorGraph::Node::Ptr PluginGraph::getNodeForName (const String& name) const
 {
     for (auto* node : graph.getNodes())
@@ -308,7 +323,7 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
         const bool hideExtraOutputs = prepareNewInstance (instance, useARA);
         const auto numOutputBuses = instance->getBusCount (false);
 
-        if (auto node = graph.addNode (std::move (instance)))
+        if (auto node = addPinnedNode (std::move (instance)))
         {
             node->properties.set ("x", pos.x);
             node->properties.set ("y", pos.y);
@@ -392,6 +407,8 @@ static StringArray getWindowPlacementProps (PluginWindow::Type type)
              PluginWindow::getDisplayProp (type), PluginWindow::getDisplayXProp (type), PluginWindow::getDisplayYProp (type),
              PluginWindow::getStackProp (type), PluginWindow::getOnTopProp (type) };
 }
+
+static String getHiddenPortToken (bool isInput, int busIndex);
 
 void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInstance> instance,
                                    PluginDescriptionAndPreference::UseARA useARA,
@@ -507,7 +524,7 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
     removeNode (oldID, UpdateKind::none);
     old = nullptr;
 
-    auto node = graph.addNode (std::move (instance), std::nullopt, UpdateKind::none);
+    auto node = addPinnedNode (std::move (instance), std::nullopt, UpdateKind::none);
 
     if (node == nullptr)
     {
@@ -520,37 +537,60 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
     const auto mapped = NR::mapConnections (connections, oldID.uid, newID.uid, oldPins, newPins);
     int connectionsLeft = mapped.numDropped;
 
-    for (const auto& c : mapped.connections)
-        if (! graph.addConnection ({ { NodeID (c.sourceNode), c.sourceChannel }, { NodeID (c.destNode), c.destChannel } }, UpdateKind::none))
-            ++connectionsLeft;
-
-    graph.rebuild();
-
     for (const auto& [name, value] : kept)
         node->properties.set (name, value);
 
     node->properties.set ("useARA", useARA == PluginDescriptionAndPreference::UseARA::yes);
 
-    if (hideExtraOutputs)
-        for (int i = 1; i < (int) newPins.outputBuses.size(); ++i)
-            setBusHidden (newID, false, i, true);
+    // Its outputs past the first hidden, as a new plug-in's are: what was connected to them isn't
+    // moved, and counts as left behind
+    int firstHiddenOutput = std::numeric_limits<int>::max();
 
+    if (hideExtraOutputs && newPins.outputBuses.size() > 1)
+    {
+        StringArray tokens;
+
+        for (int i = 1; i < (int) newPins.outputBuses.size(); ++i)
+            tokens.add (getHiddenPortToken (false, i));
+
+        node->properties.set (hiddenPortsProp, tokens.joinIntoString (" "));
+        firstHiddenOutput = newProcessor.getChannelCountOfBus (false, 0);
+    }
+
+    for (const auto& c : mapped.connections)
+    {
+        const bool fromHidden = c.sourceNode == newID.uid && c.sourceChannel != AudioProcessorGraph::midiChannelIndex
+                             && c.sourceChannel >= firstHiddenOutput;
+
+        if (fromHidden || ! graph.addConnection ({ { NodeID (c.sourceNode), c.sourceChannel }, { NodeID (c.destNode), c.destChannel } }, UpdateKind::none))
+            ++connectionsLeft;
+    }
+
+    // Bypassed and muted as the old one was before it first plays: the rebuild starts it so,
+    // rather than fading from it playing
     if (usedCurveBypass)
         setNodeUsesCurveBypass (newID, true);
 
-    if (wasBypassedToCompare)
+    if (wasBypassedToCompare && canBeBypassed (newProcessor))
     {
         bypassedForComparison.insert (newID.uid);
         const ScopedValueSetter<bool> comparing (isApplyingComparison, true);
         setNodeBypassed (newID, true);
     }
-    else if (wasBypassed)
+    else if (wasBypassed || wasBypassedToCompare)
     {
         setNodeBypassed (newID, true);
     }
 
+    // Muted: it's never been heard, so there's nothing to ring out
     if (wasMuted)
-        setNodeMuted (newID, true);
+    {
+        node->properties.set (mutedProp, true);
+        node->setOutputMuted (true);
+        newProcessor.suspendProcessing (true);
+    }
+
+    graph.rebuild();
 
     for (auto m : mappings)
     {
@@ -743,7 +783,10 @@ void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind upd
 void PluginGraph::clear()
 {
     bypassedForComparison.clear();
-    WindowLock::locked.store (false); // A new graph's windows are free, until its scene says otherwise
+    // A new graph's windows are free, until its scene says otherwise. The lock is the preset's:
+    // the master's graph leaves it be
+    if (! isMaster())
+        WindowLock::locked.store (false);
     ++restoreGeneration;
     pendingAsyncRestores = 0;
     pluginsFailedToRestore.clear();
@@ -1790,6 +1833,10 @@ void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
 
 void PluginGraph::applyWindowLock (bool shouldLock)
 {
+    // The preset's, which the master's graph neither saves nor sets
+    if (isMaster())
+        return;
+
     WindowLock::locked.store (shouldLock);
 
     for (auto* w : activePluginWindows)
@@ -2170,7 +2217,7 @@ void PluginGraph::newDocument()
             if (auto instance = formatManager.createPluginInstance (desc, graph.getSampleRate(), graph.getBlockSize(), errorMessage))
             {
                 instance->enableAllBuses();
-                if (auto node = graph.addNode (std::move (instance)))
+                if (auto node = addPinnedNode (std::move (instance)))
                 {
                     double xPos = 0.5;
                     double yPos = 0.9;
@@ -2203,7 +2250,7 @@ void PluginGraph::newDocument()
 
 void PluginGraph::addFromPresetToOutput()
 {
-    auto fromPreset = graph.addNode (std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset));
+    auto fromPreset = addPinnedNode (std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset));
 
     if (fromPreset == nullptr)
         return;
@@ -2698,7 +2745,7 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
             DBG ("Failed to apply saved bus layout to " + instance->getName());
     }
 
-    if (auto node = graph.addNode (std::move (instance), NodeID ((uint32) xml.getIntAttribute ("uid"))))
+    if (auto node = addPinnedNode (std::move (instance), NodeID ((uint32) xml.getIntAttribute ("uid"))))
     {
         if (auto* state = xml.getChildByName ("STATE"))
         {
@@ -2803,7 +2850,7 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates, bool wit
     if (const auto sig = graph.transport.getTimeSignature(); sig != HostTransport::TimeSignature {})
         xml->setAttribute (Curve::Scenes::timeSignatureAttribute, sig.describe());
 
-    if (PluginWindow::arePositionsLocked())
+    if (! isMaster() && PluginWindow::arePositionsLocked())
         xml->setAttribute (Curve::Scenes::windowsLockedAttribute, true);
 
     if (editorSize.x > 0 && editorSize.y > 0)

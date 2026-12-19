@@ -2023,7 +2023,9 @@ public:
             repaint();
         };
 
-        addAndMakeVisible (lockButton);
+        // The lock is the preset's, saved with it: not the master's to set
+        if (! graph.isMaster())
+            addAndMakeVisible (lockButton);
     }
 
     static constexpr int preferredWidth = 24 + 4 + 24;
@@ -3710,7 +3712,15 @@ void GraphDocumentComponent::updateMasterWanted()
         return;
 
     if (wanted)
+    {
         ensureMasterLoaded();
+
+        // Stopped, its graph was left as it was, mid-sound: a reverb's tail would carry on from
+        // there as it starts again, perhaps loud and from another preset. Cleared first, while
+        // nothing's processing it (it starts once it's wanted)
+        if (! graphPlayer.getMasterChain().isRunning())
+            masterGraph->graph.reset();
+    }
 
     graphPlayer.getMasterChain().setWanted (wanted);
     midiEngine->setMasterPassThrough (wanted ? &graphPlayer.getMasterMidiMessageCollector() : nullptr);

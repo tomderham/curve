@@ -2514,7 +2514,7 @@ void MainHostWindow::showOnlineCalibrationDialogForCreation (Point<int> pos)
     }
 
     instance->enableAllBuses();
-    auto node = pluginGraph.graph.addNode (std::move (instance));
+    auto node = pluginGraph.addPinnedNode (std::move (instance));
     if (node == nullptr)
         return;
 
@@ -2711,7 +2711,7 @@ void MainHostWindow::applyCalibrationProfileAtLocation (const CalibrationProfile
     if (instance != nullptr)
     {
         instance->enableAllBuses();
-        auto newNode = pluginGraph.graph.addNode (std::move (instance));
+        auto newNode = pluginGraph.addPinnedNode (std::move (instance));
         if (newNode != nullptr)
         {
             newNode->properties.set ("x", normX);

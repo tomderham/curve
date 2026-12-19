@@ -793,7 +793,8 @@ private:
                 host.showPluginWindow();
         });
 
-        menu.showMenuAsync (juce::PopupMenu::Options());
+        // The view goes with its window: closed meanwhile, nothing chosen runs
+        menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
     }
 
     // Two shown controls' places swapped in the saved list, wherever unfound ones sit between them

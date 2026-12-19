@@ -207,37 +207,51 @@ inline void saveBusyLoads (std::initializer_list<juce::AudioProcessorGraph*> gra
 }
 
 //==============================================================================
-/** For every node of the graph: keeps the Master node, which writes the bus between the preset and
-    the master, and the plug-ins excluded, on the rendering thread; and, the first time, gives a
-    plug-in the busy load it was last saved at. Call whenever the graph's nodes change. */
-inline void applyToNodes (juce::AudioProcessorGraph& graph)
+/** For one node: keeps the Master node, which writes the bus between the preset and the master,
+    and a plug-in excluded, on the rendering thread; and, the first time, gives a plug-in the busy
+    load it was last saved at. */
+inline void applyToNode (juce::AudioProcessorGraph::Node& node, const juce::StringArray& excluded,
+                         std::optional<std::map<juce::String, float>>& savedLoads)
 {
     static const juce::Identifier hintedProp { "multiCoreLoadHinted" };
 
+    auto* processor = node.getProcessor();
+
+    if (processor == nullptr)
+        return;
+
+    const auto key = getPluginKey (*processor);
+    node.setRunsOnRenderingThread (PluginGraph::isMasterBusNode (*processor)
+                                   || (key.isNotEmpty() && excluded.contains (key)));
+
+    if (key.isEmpty() || node.properties.contains (hintedProp))
+        return;
+
+    node.properties.set (hintedProp, true);
+
+    if (! savedLoads.has_value())
+        savedLoads = getSavedBusyLoads();
+
+    const auto it = savedLoads->find (key);
+    node.setBusyLoadHint (it != savedLoads->end() ? it->second : unmeasuredPluginLoad);
+}
+
+/** For every node of the graph (see applyToNode()). Call when the exclusions change. A node added
+    is given its own by PluginGraph::addPinnedNode(), before it can play. */
+inline void applyToNodes (juce::AudioProcessorGraph& graph)
+{
     const auto excluded = getExcluded();
     std::optional<std::map<juce::String, float>> savedLoads;
 
     for (auto* node : graph.getNodes())
-    {
-        auto* processor = node->getProcessor();
+        applyToNode (*node, excluded, savedLoads);
+}
 
-        if (processor == nullptr)
-            continue;
-
-        const auto key = getPluginKey (*processor);
-        node->setRunsOnRenderingThread (PluginGraph::isMasterBusNode (*processor)
-                                        || (key.isNotEmpty() && excluded.contains (key)));
-
-        if (key.isEmpty() || node->properties.contains (hintedProp))
-            continue;
-
-        node->properties.set (hintedProp, true);
-
-        if (! savedLoads.has_value())
-            savedLoads = getSavedBusyLoads();
-
-        const auto it = savedLoads->find (key);
-        node->setBusyLoadHint (it != savedLoads->end() ? it->second : unmeasuredPluginLoad);
-    }
+/** For a node just added, before the graph's rebuilt to play it: a plug-in excluded never runs
+    beside the others, even for the blocks before the graph's change is heard of. */
+inline void applyToNode (juce::AudioProcessorGraph::Node& node)
+{
+    std::optional<std::map<juce::String, float>> savedLoads;
+    applyToNode (node, getExcluded(), savedLoads);
 }
 } // namespace Curve::MultiCore

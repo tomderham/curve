@@ -148,6 +148,11 @@ public:
 
     AudioProcessorGraph::Node::Ptr getNodeForName (const String& name) const;
 
+    /** As graph.addNode(), with the node kept on the rendering thread if Multi-Core Processing
+        must leave it there, before the rebuild lets it play. Add nodes with this. */
+    AudioProcessorGraph::Node::Ptr addPinnedNode (std::unique_ptr<AudioProcessor>, std::optional<NodeID> = std::nullopt,
+                                                  AudioProcessorGraph::UpdateKind = AudioProcessorGraph::UpdateKind::sync);
+
     void setNodePosition (NodeID, Point<double>);
     Point<double> getNodePosition (NodeID) const;
 
