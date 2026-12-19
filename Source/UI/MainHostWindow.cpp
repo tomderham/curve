@@ -1322,7 +1322,7 @@ void MainHostWindow::updateTitle()
     }
     else if (const auto f = graphHolder->graph->getFile(); f.existsAsFile())
     {
-        title = f.getFileNameWithoutExtension() + " - " + title;
+        title = withMasterPresetName (f.getFileNameWithoutExtension()) + " - " + title;
     }
 
     setName (title);
@@ -2240,6 +2240,17 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
     });
 
     master.openPresetPluginWindows();
+}
+
+String MainHostWindow::withMasterPresetName (const String& presetName) const
+{
+    // Whether it runs rather than whether the preset has the node, so the name stays put through a
+    // preset switch, while the preset has no nodes
+    if (graphHolder != nullptr && graphHolder->masterGraph != nullptr && graphHolder->isMasterWanted())
+        if (const auto f = graphHolder->masterGraph->getFile(); f.existsAsFile())
+            return presetName + String::fromUTF8 (" \xc2\xb7 ") + f.getFileNameWithoutExtension();
+
+    return presetName;
 }
 
 void MainHostWindow::stepMasterPreset (int delta)

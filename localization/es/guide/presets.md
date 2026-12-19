@@ -21,7 +21,7 @@ Por defecto, si sales de Curve con cambios sin guardar, los conserva y los resta
 
 Tus presets aparecen en el [panel de la barra de menús](menu-bar-panel.md), por orden alfabético, con cada grupo de escenas junto, y el actual tiene una marca de verificación. Haz clic en uno para cambiar a él de inmediato. Curve no pregunta antes, así que guarda los cambios que quieras conservar antes de cambiar. También aparecen en el menú de Curve.
 
-Mientras Curve es la app activa, por ejemplo con una ventana de plug-in delante, el nombre del preset cargado aparece en la barra de menús de macOS, justo después de Curve. Haz clic en él y elige Show Presets para abrir lo que abre el icono de la barra de menús, el panel o su menú, donde puedes cambiar, o Show Editor. Un preset que aún no se ha guardado aparece como Untitled. La ventana [Transport](curve-plugins.md#transport) también muestra el nombre, algo útil en una disposición de directo.
+Mientras Curve es la app activa, por ejemplo con una ventana de plug-in delante, el nombre del preset cargado aparece en la barra de menús de macOS, justo después de Curve. Haz clic en él y elige Show Presets para abrir lo que abre el icono de la barra de menús, el panel o su menú, donde puedes cambiar, o Show Editor. Un preset que aún no se ha guardado aparece como Untitled. La ventana [Transport](curve-plugins.md#transport) también muestra el nombre, algo útil en una disposición de directo. Mientras el preset tiene un nodo Master, ambos muestran también el nombre del preset de máster, después de un punto.
 
 También puedes cambiar de preset [con el teclado](keyboard-shortcuts.md) o [desde un controlador MIDI](midi-control.md). Para cargar directamente un archivo de preset, arrástralo a la ventana del editor.
 

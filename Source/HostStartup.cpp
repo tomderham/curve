@@ -251,13 +251,14 @@ private:
 };
 
 //==============================================================================
-// The loaded preset's name, as the editor's title has it, or Untitled for one not saved yet
+// The loaded preset's name, as the editor's title has it, or Untitled for one not saved yet, then
+// the master preset's if it sends to the master
 static juce::String getPresetName(MainHostWindow &mainWindow) {
   if (mainWindow.graphHolder != nullptr && mainWindow.graphHolder->graph != nullptr)
     if (const auto f = mainWindow.graphHolder->graph->getFile(); f.existsAsFile())
-      return f.getFileNameWithoutExtension();
+      return mainWindow.withMasterPresetName(f.getFileNameWithoutExtension());
 
-  return "Untitled";
+  return mainWindow.withMasterPresetName("Untitled");
 }
 
 /*  A menu after Curve's own in the macOS menu bar, titled with the loaded preset's name, so it's
@@ -1181,8 +1182,8 @@ MidiControlEngine *getCurrentMidiEngine() {
   return nullptr;
 }
 
-// The loaded preset's name, for Curve's own plug-ins that show which is loaded, e.g. the
-// Transport tool. Message thread only
+// The loaded preset's name, and the master preset's, for Curve's own plug-ins that show which is
+// loaded, e.g. the Transport tool. Message thread only
 juce::String getCurrentPresetName();
 
 juce::String getCurrentPresetName() {

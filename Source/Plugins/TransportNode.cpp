@@ -105,8 +105,9 @@ private:
 };
 
 //==============================================================================
-// The loaded preset's name, as the macOS menu bar has it, so it shows in a stage layout with the
-// editor closed. Only shown: presets are switched from the menu bar icon or the editor
+// The loaded preset's name, and the master preset's, as the macOS menu bar has them, so they show
+// in a stage layout with the editor closed. Only shown: presets are switched from the menu bar icon
+// or the editor
 class PresetName final : public juce::Component,
                          private juce::Timer
 {

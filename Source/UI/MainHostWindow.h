@@ -148,6 +148,10 @@ public:
     void showMasterMenu (juce::Component* target);
     void loadMasterPreset (const juce::File&);
     void stepMasterPreset (int delta);
+
+    /** A preset's name as shown, followed by a dot and the master preset's while the master runs,
+        i.e. while the preset has a Master node. Just the name if the master isn't a saved preset. */
+    juce::String withMasterPresetName (const juce::String& presetName) const;
     void newMasterPreset();
     void saveMasterPreset (bool asNewPreset);
 
