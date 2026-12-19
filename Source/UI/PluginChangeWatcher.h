@@ -76,8 +76,13 @@ public:
     // scan running, a dialog open)
     std::function<bool()> canAskNow;
 
-    // "Update List" was chosen
-    std::function<void()> onUpdateList;
+    // "Update List" was chosen. Given the names of updated plug-ins that Curve has had loaded since
+    // it started: macOS keeps a plug-in's code loaded once it has been, so the new version of
+    // one of those only runs after Curve restarts
+    std::function<void (const juce::StringArray& needingRestart)> onUpdateList;
+
+    // Each plug-in Curve creates is noted, to know which updates need a restart (see onUpdateList)
+    static void noteCreated (const juce::PluginDescription&);
 
     static bool isEnabled (juce::PropertiesFile&);
     void setEnabled (bool);
@@ -95,6 +100,9 @@ private:
     std::vector<std::string> getIncludedPrefixes() const;
     PluginChangesCore::Snapshot getAcknowledged() const;
     void setAcknowledged (const PluginChangesCore::Snapshot&);
+
+    // The key a plug-in has in a snapshot, from its description
+    static juce::String keyFor (const juce::PluginDescription&);
 
     void check();
     void ask (const PluginChangesCore::Snapshot& now, const PluginChangesCore::Changes&);

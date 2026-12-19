@@ -49,6 +49,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/DockIconManager.h"
 #include "../UI/IdleReleaseController.h"
+#include "../UI/PluginChangeWatcher.h"
 
 
 //==============================================================================
@@ -260,6 +261,9 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
     }
     else
     {
+        // Its code stays loaded until Curve quits, so an update to it needs a restart
+        PluginChangeWatcher::noteCreated (instance->getPluginDescription());
+
        #if JUCE_PLUGINHOST_ARA
         if (useARA == PluginDescriptionAndPreference::UseARA::yes
             && instance->getPluginDescription().hasARAExtension)
@@ -2170,6 +2174,8 @@ void PluginGraph::createNodeFromXml (const XmlElement& xml, bool restorePluginWi
 
         if (instance != nullptr)
         {
+            PluginChangeWatcher::noteCreated (instance->getPluginDescription());
+
             if (! finishNodeFromXml (wrapInstanceForARA (std::move (instance), description), xml, restorePluginWindows))
             {
                 pluginsFailedToRestore.add (getRestoreFailureName (pd.pluginDescription));
@@ -2244,6 +2250,8 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
     }
     else
     {
+        PluginChangeWatcher::noteCreated (instance->getPluginDescription());
+
         // As in loadDocument(): completing the load mustn't mark the preset as edited. Kept
         // changes being restored are, though the flag may not be set again yet
         const bool wasChanged = hasChangedSinceSaved() || unsavedChangesGeneration == restoreGeneration;

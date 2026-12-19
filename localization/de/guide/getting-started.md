@@ -22,7 +22,7 @@ Klicke auf Curves Symbol in der Menüleiste, um das [Menüleisten-Panel](menu-ba
 
 Daneben bietet More... weitere Optionen, etwa das Leeren der Liste. Unter Plug-in Formats kannst du ein Format abwählen, das du nicht verwendest, zum Beispiel VST3, wenn du nur AU-Plug-ins nutzt: Seine Plug-ins werden aus der Liste entfernt, und bei der Suche wird es ausgelassen. Presets, die eines davon verwenden, laden es weiterhin, und die integrierten AUs von macOS bleiben immer erhalten. Wähle es wieder an, um danach zu suchen.
 
-Wenn Plug-ins installiert, aktualisiert oder entfernt werden, auch während Curve läuft, fragt Curve, ob die Liste aktualisiert werden soll, damit sie nicht veraltet. Klicke auf Update List, um nur die geänderten zu durchsuchen. Damit Curve nicht mehr fragt, wähle in More... die Option Ask When Plug-ins Change ab.
+Wenn Plug-ins installiert, aktualisiert oder entfernt werden, auch während Curve läuft, fragt Curve, ob die Liste aktualisiert werden soll, damit sie nicht veraltet. Klicke auf Update List, um nur die geänderten zu durchsuchen. Ist darunter ein Plug-in, das du seit dem Start von Curve verwendet hast, bietet Curve anschließend einen Neustart an, denn macOS führt bis zum Beenden von Curve die zuerst geladene Version weiter aus. Damit Curve nicht mehr fragt, wähle in More... die Option Ask When Plug-ins Change ab.
 
 ## Audiogeräte auswählen
 

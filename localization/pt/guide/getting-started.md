@@ -22,7 +22,7 @@ Pule esta etapa se você quiser usar apenas os plug-ins integrados do macOS, com
 
 O botão More..., ao lado, tem as outras opções, como limpar a lista. Em Plug-in Formats, desmarque um formato que você não usa, por exemplo VST3 se você só usa plug-ins AU: os plug-ins dele são retirados da lista e as buscas o deixam de fora. Presets que usam algum deles continuam a carregá-lo, e os AU integrados do macOS sempre permanecem. Marque-o de novo para procurá-lo.
 
-Quando plug-ins são instalados, atualizados ou removidos, mesmo com o Curve aberto, o Curve pergunta se você quer atualizar a lista, para que ela não fique desatualizada. Clique em Update List para procurar apenas os que mudaram. Para não ser mais perguntado, desmarque Ask When Plug-ins Change em More....
+Quando plug-ins são instalados, atualizados ou removidos, mesmo com o Curve aberto, o Curve pergunta se você quer atualizar a lista, para que ela não fique desatualizada. Clique em Update List para procurar apenas os que mudaram. Se algum deles for um plug-in que você usou desde que o Curve foi aberto, o Curve oferece em seguida reiniciar, porque o macOS continua executando a versão carregada primeiro até o Curve ser encerrado. Para não ser mais perguntado, desmarque Ask When Plug-ins Change em More....
 
 ## Escolher seus dispositivos de áudio
 

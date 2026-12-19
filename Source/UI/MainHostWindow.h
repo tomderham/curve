@@ -197,6 +197,12 @@ private:
     class PluginListWindow;
     std::unique_ptr<PluginListWindow> pluginListWindow;
     std::unique_ptr<PluginChangeWatcher> pluginChangeWatcher;
+
+    // Updated plug-ins Curve had loaded, from Update List: once its scan has finished, a restart
+    // is offered, as their new versions only run after one
+    juce::StringArray restartNeededFor;
+    void offerRestartForUpdatedPlugins();
+    void restartCurve();
     std::unique_ptr<juce::DocumentWindow> midiMappingsWindow;   // refers to graphHolder's graph
     ScopedMessageBox messageBox;
     TooltipsOutsideEditor tooltips { *this };

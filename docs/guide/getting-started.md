@@ -22,7 +22,7 @@ Skip this if you only want macOS's built-in plug-ins, such as AUNBandEQ, or [Cur
 
 More..., beside it, has the other options, such as clearing the list. Under Plug-in Formats, untick a format you don't use, for example VST3 if you only use AU plug-ins: its plug-ins are taken out of the list, and scans leave it out. Presets that use one still load it, and macOS's built-in AUs always stay. Tick it again to scan it.
 
-When plug-ins are installed, updated or removed, even while Curve is running, Curve asks whether to update the list, so it doesn't go out of date. Click Update List to scan just the ones that changed. To stop being asked, untick Ask When Plug-ins Change in More....
+When plug-ins are installed, updated or removed, even while Curve is running, Curve asks whether to update the list, so it doesn't go out of date. Click Update List to scan just the ones that changed. If one of them is a plug-in you've used since Curve started, Curve then offers to restart, because macOS keeps running the version it loaded first until Curve quits. To stop being asked, untick Ask When Plug-ins Change in More....
 
 ## Choose your audio devices
 

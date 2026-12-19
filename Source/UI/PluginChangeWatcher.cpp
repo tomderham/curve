@@ -17,6 +17,7 @@
 #endif
 
 #include "PluginChangeWatcher.h"
+#include <set>
 
 namespace
 {
@@ -33,6 +34,13 @@ namespace
     std::string makeValue (const juce::String& stamp, const juce::String& name)
     {
         return (stamp + "\t" + name.replaceCharacters ("\t\r\n", "   ")).toStdString();
+    }
+
+    // Plug-ins created since Curve started, by snapshot key. Only touched on the message thread
+    std::set<juce::String>& getCreatedKeys()
+    {
+        static std::set<juce::String> keys;
+        return keys;
     }
 
     juce::String nameFromValue (const std::string& value)
@@ -150,6 +158,44 @@ void PluginChangeWatcher::acknowledgeCurrent()
 {
     setAcknowledged (takeSnapshot().snapshot);
     hasPending = false;
+}
+
+//==============================================================================
+juce::String PluginChangeWatcher::keyFor (const juce::PluginDescription& desc)
+{
+    if (desc.pluginFormatName == "AudioUnit")
+    {
+        // JUCE's identifier ends with the type, subtype and manufacturer, four characters each
+        // and separated by commas, as in "AudioUnit:Effects/aufx,Abcd,Manu"
+        const auto& id = desc.fileOrIdentifier;
+
+        if (id.length() < 14)
+            return {};
+
+        const auto codes = id.getLastCharacters (14);
+
+        const auto code = [&codes] (int start)
+        {
+            juce::uint32 value = 0;
+
+            for (int i = 0; i < 4; ++i)
+                value = (value << 8) | ((juce::uint32) codes[start + i] & 0xff);
+
+            return juce::String::toHexString ((int) value);
+        };
+
+        return "AudioUnit:" + code (0) + "," + code (5) + "," + code (10);
+    }
+
+    return desc.pluginFormatName + ":" + desc.fileOrIdentifier;
+}
+
+void PluginChangeWatcher::noteCreated (const juce::PluginDescription& desc)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (const auto key = keyFor (desc); key.isNotEmpty())
+        getCreatedKeys().insert (key);
 }
 
 //==============================================================================
@@ -313,6 +359,14 @@ void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const Plu
                          + lines.joinIntoString ("\n") + "\n\n"
                          + "Update the plug-in list now? Plug-ins are scanned again only where they changed.";
 
+    // Updated while loaded: Update List says so, to offer a restart once the list is updated
+    juce::StringArray needingRestart;
+
+    for (const auto& key : changes.updated)
+        if (getCreatedKeys().count (juce::String (key)) > 0)
+            if (const auto found = now.find (key); found != now.end())
+                needingRestart.add (nameFromValue (found->second));
+
     isAsking = true;
     juce::Process::makeForegroundProcess(); // as Curve's other questions: not hidden behind other apps
 
@@ -323,7 +377,7 @@ void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const Plu
                              .withButton ("Update List")
                              .withButton ("Not Now");
 
-    juce::NativeMessageBox::showAsync (options, [safeThis = juce::WeakReference<PluginChangeWatcher> (this), now] (int button)
+    juce::NativeMessageBox::showAsync (options, [safeThis = juce::WeakReference<PluginChangeWatcher> (this), now, needingRestart] (int button)
     {
         if (safeThis == nullptr)
             return;
@@ -334,6 +388,6 @@ void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const Plu
         safeThis->setAcknowledged (now);
 
         if (button == 0 && safeThis->onUpdateList != nullptr)
-            safeThis->onUpdateList();
+            safeThis->onUpdateList (needingRestart);
     });
 }

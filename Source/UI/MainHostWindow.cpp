@@ -45,6 +45,8 @@
 */
 
 #include <JuceHeader.h>
+#include <spawn.h>
+#include <unistd.h>
 #include "MainHostWindow.h"
 #include "DockIconManager.h"
 #include "CurveColours.h"
@@ -979,10 +981,19 @@ public:
 
         // After a scan, or a format included or left out, what's installed now is what the list
         // reflects, so it isn't asked about
-        listComponent->onScansFinished = listComponent->onFormatsChanged = [&mw]
+        listComponent->onFormatsChanged = [&mw]
         {
             if (mw.pluginChangeWatcher != nullptr)
                 mw.pluginChangeWatcher->acknowledgeCurrent();
+        };
+
+        // And, after Update List, a restart offered if an updated plug-in was loaded
+        listComponent->onScansFinished = [&mw]
+        {
+            if (mw.pluginChangeWatcher != nullptr)
+                mw.pluginChangeWatcher->acknowledgeCurrent();
+
+            mw.offerRestartForUpdatedPlugins();
         };
 
         listComponent->onChangeCheckToggled = [&mw] (bool enabled)
@@ -1212,8 +1223,9 @@ MainHostWindow::MainHostWindow()
     };
 
     // In the Plug-in Manager, so the scan's progress shows
-    pluginChangeWatcher->onUpdateList = [this]
+    pluginChangeWatcher->onUpdateList = [this] (const StringArray& needingRestart)
     {
+        restartNeededFor = needingRestart;
         showPluginListWindow();
 
         if (auto* listComponent = pluginListWindow->getListComponent())
@@ -2767,6 +2779,76 @@ void MainHostWindow::showPluginListWindow()
     if (pluginListWindow == nullptr)
         pluginListWindow.reset (new PluginListWindow (*this, formatManager));
     pluginListWindow->toFront (true);
+}
+
+void MainHostWindow::offerRestartForUpdatedPlugins()
+{
+    const auto names = std::exchange (restartNeededFor, {});
+
+    if (names.isEmpty())
+        return;
+
+    const auto hasUnsavedChanges = [this]
+    {
+        if (graphHolder == nullptr)
+            return false;
+
+        return (graphHolder->graph != nullptr && graphHolder->graph->hasChangedSinceSaved())
+            || (graphHolder->masterGraph != nullptr && graphHolder->masterGraph->hasChangedSinceSaved());
+    }();
+
+    auto message = names.joinIntoString (", ") + (names.size() == 1 ? " was" : " were")
+                   + " updated while Curve had " + (names.size() == 1 ? "it" : "them") + " loaded. "
+                   + "macOS keeps the version first loaded until Curve quits, so the new one runs after Curve restarts.";
+
+    if (hasUnsavedChanges)
+        message << "\n\n" << (SessionRecovery::isKeepOnQuitEnabled()
+                                ? "Unsaved changes to the preset are kept and restored."
+                                : "Unsaved changes to the preset will be lost.");
+
+    Process::makeForegroundProcess(); // as Curve's other questions: not hidden behind other apps
+
+    const auto options = MessageBoxOptions()
+                             .withIconType (MessageBoxIconType::InfoIcon)
+                             .withTitle ("Restart Curve to Use the New Version?")
+                             .withMessage (message)
+                             .withButton ("Restart Now")
+                             .withButton ("Later");
+
+    NativeMessageBox::showAsync (options, [safeThis = SafePointer<MainHostWindow> (this)] (int button)
+    {
+        if (safeThis != nullptr && button == 0)
+            safeThis->restartCurve();
+    });
+}
+
+void MainHostWindow::restartCurve()
+{
+    // A helper waits for this process to end, then opens this same copy of Curve again (only one
+    // can run at a time). Its own session, and none of Curve's open files, so it outlives Curve
+    const auto app = File::getSpecialLocation (File::currentApplicationFile).getFullPathName();
+    const auto pid = String ((int) getpid());
+
+    const char* script = "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$1\"";
+    char* const argv[] = { (char*) "/bin/sh", (char*) "-c", (char*) script,
+                           (char*) pid.toRawUTF8(), (char*) app.toRawUTF8(), nullptr };
+
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init (&attributes);
+    posix_spawnattr_setflags (&attributes, POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
+
+    pid_t helper = 0;
+    const auto result = posix_spawn (&helper, "/bin/sh", nullptr, &attributes, argv, nullptr);
+    posix_spawnattr_destroy (&attributes);
+
+    if (result != 0)
+    {
+        NativeMessageBox::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Couldn't Restart Curve",
+                                               "Quit Curve and open it again to use the new version.");
+        return;
+    }
+
+    tryToQuitApplication();
 }
 
 void MainHostWindow::showAboutBox()
