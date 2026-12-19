@@ -102,11 +102,16 @@ public:
 
     Curve::EffectPresets& getEffectPresets() override     { return presets; }
 
+    /** For the editor's picture: the reverb alone after a short burst, as set (see
+        ReverbDsp::previewTail). Off the audio thread. */
+    std::vector<float> previewTail (double seconds, int points) const;
+
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float low, float high, float defaultPercent);
     InternalParameter* addHertz (const juce::String& id, const juce::String& name, float low, float high, float centre, float defaultHz);
     void updateControls();
+    ReverbDsp::Controls makeControls() const;
     double bloomSeconds() const;     // 0 when off
     static int intervalSemitones (int index)    { return ReverbDsp::shimmerIntervals[(size_t) juce::jlimit (0, 6, index)]; }
     static int intervalIndex (int semitones, int fallback);

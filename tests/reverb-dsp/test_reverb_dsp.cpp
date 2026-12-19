@@ -1356,6 +1356,24 @@ int main()
         (void) out;
     }
 
+    std::printf ("\nThe editor's picture\n");
+    {
+        // The tail's fall over a second, from the peak in 50 ms slices (each 1/20 s, of 80 over 4 s)
+        const auto fallPerSecond = [] (const std::vector<float>& tail)
+        {
+            const auto db = [&] (size_t i) { float p = 0.0f; for (size_t k = i; k < i + 2; ++k) p = std::max (p, tail[k]); return 20.0 * std::log10 (p + 1e-12); };
+            return db (10) - db (30);   // 0.5 s to 1.5 s
+        };
+        Controls c;
+        c.decaySeconds = 2.0;
+        c.modulation = 0.0;
+        const auto tail = previewTail (c, 4.0, 80);
+        checkTrue ("picture: silent before the burst", tail[0] == 0.0f);
+        checkRange ("picture: Decay 2 s falls about 30 dB a second (dB)", fallPerSecond (tail), 22.0, 38.0);
+        c.decaySeconds = 4.0;
+        checkRange ("picture: Decay 4 s falls about 15 dB a second (dB)", fallPerSecond (previewTail (c, 4.0, 80)), 10.0, 20.0);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All reverb tests passed" : "Some reverb tests FAILED");
     return failures == 0 ? 0 : 1;
 }

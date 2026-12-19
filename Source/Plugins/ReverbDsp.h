@@ -1458,4 +1458,40 @@ private:
     bool bloomRunning = false;
     float stagePeak = 0.0f;
 };
+
+//==============================================================================
+/** For the editor's picture: the reverb alone (Mix at full), after a 20 ms burst of noise peaking
+    at -12 dBFS at burstSeconds: the louder side's peak in each of points equal slices of the first
+    seconds (1 = full scale). */
+constexpr double previewBurstSeconds = 0.1, previewBurstLength = 0.02;
+
+inline std::vector<float> previewTail (Controls controls, double seconds, int points)
+{
+    constexpr double rate = 32000.0;
+    controls.mix = 1.0;
+    const int length = (int) std::lround (seconds * rate);
+    std::vector<float> left ((size_t) length, 0.0f), right;
+    std::uint32_t noise = 0x12345678u;
+    const int start = (int) std::lround (previewBurstSeconds * rate), burst = (int) std::lround (previewBurstLength * rate);
+    for (int n = 0; n < burst && start + n < length; ++n)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        left[(size_t) (start + n)] = 0.25f * ((float) (noise >> 8) / 8388608.0f - 1.0f);
+    }
+    right = left;
+
+    Reverb reverb;
+    reverb.setControls (controls);
+    reverb.prepare (rate);
+    reverb.reset();
+    constexpr int block = 256;
+    for (int at = 0; at < length; at += block)
+        reverb.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
+
+    std::vector<float> peaks ((size_t) std::max (0, points), 0.0f);
+    for (int i = 0; i < points; ++i)
+        for (auto n = (long long) length * i / points; n < (long long) length * (i + 1) / points; ++n)
+            peaks[(size_t) i] = std::max ({ peaks[(size_t) i], std::abs (left[(size_t) n]), std::abs (right[(size_t) n]) });
+    return peaks;
+}
 } // namespace ReverbDsp

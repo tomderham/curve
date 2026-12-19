@@ -14,13 +14,15 @@
 
 #include "ReverbNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
-class ReverbEditor final : public Curve::ScalingEditor
+class ReverbEditor final : public Curve::ScalingEditor,
+                           private juce::Timer
 {
 public:
     explicit ReverbEditor (ReverbNode& owner)
-        : ScalingEditor (owner, 524, 470, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, 486, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Reverb", juce::dontSendNotification);
@@ -69,29 +71,19 @@ public:
         // Shimmer and Bloom
         setUpHeading (shimmerLabel, "Shimmer");
         setUpHeading (bloomHeading, "Bloom");
-        const std::array<const char*, 4> shimmerTips {
-            "No shimmer",
-            "Shifts what goes into the reverb: the reverb holds your note and the shifted note together. Amount sets how much is shifted",
-            "Regeneration: shifts the reverb's own sound and feeds it back in, so the tail climbs another interval on each pass and shimmers. Amount sets how much is fed back, so how high and how long it climbs",
-            "Input and Regen together: the input is shifted, and the reverb's sound is shifted and fed back"
-        };
-        for (size_t i = 0; i < shimmerButtons.size(); ++i)
-        {
-            auto& b = shimmerButtons[i];
-            b.setButtonText (ReverbNode::shimmerNames[i]);
-            int edges = 0;
-            if (i > 0)                         edges |= juce::Button::ConnectedOnLeft;
-            if (i + 1 < shimmerButtons.size()) edges |= juce::Button::ConnectedOnRight;
-            b.setConnectedEdges (edges);
-            b.setColour (juce::TextButton::buttonOnColourId, colour);
-            b.setTooltip (shimmerTips[i]);
-            content.addAndMakeVisible (b);
-        }
+        for (size_t i = 0; i < ReverbNode::shimmerNames.size(); ++i)
+            shimmerBox.addItem (ReverbNode::shimmerNames[i], (int) i + 1);
+        shimmerBox.setTooltip ("Off; Input shifts what goes into the reverb, so it holds your note and the shifted note together; "
+                               "Regen shifts the reverb's own sound and feeds it back in, so the tail climbs another interval on each pass; "
+                               "Both does the two together");
+        content.addAndMakeVisible (shimmerBox);
+        shimmerBinding = std::make_unique<InternalComboBoxBinding> (node.getShimmerParameter(), shimmerBox);
 
+        setUpHeading (shimmerModeLabel, "Mode");
         setUpHeading (intervalLabel, "Interval");
         setUpHeading (interval2Label, "Interval 2");
-        intervalLabel.setJustificationType (juce::Justification::centredLeft);
-        interval2Label.setJustificationType (juce::Justification::centredLeft);
+        for (auto* l : { &shimmerModeLabel, &intervalLabel, &interval2Label })
+            l->setJustificationType (juce::Justification::centredLeft);
         interval2Box.addItem ("Off", 1);
         for (size_t i = 0; i < ReverbNode::intervalNames.size(); ++i)
         {
@@ -110,28 +102,43 @@ public:
                    "Makes the reverb swell in rather than arrive at once: the time it takes to reach its peak. Turn it right down for Off");
         setUpKnob (bloomFeedbackSlider, bloomFeedbackLabel, "Feedback", 0.0, "Feeds Bloom back on itself, for a longer tail with thinner lows. At full it rings for about 45 s");
 
-        shimmerBinding.onParameterChanged = [this] { showStages(); };
+        shimmerBinding->onParameterChanged = [this] { showStages(); };
         bloomBinding.onParameterChanged = [this] { showStages(); };
         showStages();
 
-        freezeButton.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
-        freezeButton.setColour (juce::TextButton::buttonOnColourId, colour);
-        content.addAndMakeVisible (freezeButton);
+        // Freeze is played, not set: a footswitch of its own, lit while the reverb is held
+        freezeSwitch.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
+        freezeSwitch.setLitWhenToggled (true, "Frozen", "Freeze");
+        freezeSwitch.setLedColour (juce::Colour (0xffbfe3ff));
+        content.addAndMakeVisible (freezeSwitch);
+
+        // The unit's own knobs in the panel; Curve's below keep the plain ones
+        for (auto* s : panelKnobs())
+            s->setLookAndFeel (&studioLook);
 
         characterBinding.onParameterChanged = [this] { showCharacter(); };
         showCharacter();
 
+        content.addAndMakeVisible (graph);
+        graph.toBack();
+        graph.setColour (colour);
+
         setAccent (colour);
         openAtBaseSize();
+        requestPicture();
+        startTimerHz (15);
     }
 
     ~ReverbEditor() override
     {
+        stopTimer();
+        for (auto* s : panelKnobs())
+            s->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
 private:
-    static constexpr int slotWidth = 84;   // six slots across the base width
+    static constexpr int slotWidth = 84, baseWidth = 10 + 6 * slotWidth + 96 + 10;
 
     void layoutContent() override
     {
@@ -154,39 +161,80 @@ private:
             slider.setBounds (x + 4, y + 16, slotWidth - 8, 80);
         };
 
-        spread (mixSlider, mixLabel, 0, 36);
-        spread (preDelaySlider, preDelayLabel, 1, 36);
-        spread (sizeSlider, sizeLabel, 2, 36);
-        spread (decaySlider, decayLabel, 3, 36);
-        spread (modulationSlider, modulationLabel, 4, 36);
+        // The unit's panel: Character, the tail, the space, then Shimmer and Bloom
+        const int width = content.getWidth();
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 76, width - 28, 58 });
 
-        spread (lowCutSlider, lowCutLabel, 0, 140);
-        spread (highCutSlider, highCutLabel, 1, 140);
-        spread (lowDecaySlider, lowDecayLabel, 2, 140);
-        spread (highDecaySlider, highDecayLabel, 3, 140);
-        spread (widthSlider, widthLabel, 4, 140);
-
-        // Shimmer across four slots: its mode and intervals, then Amount. Bloom in the last two
-        shimmerLabel.setBounds (14, 244, 4 * slotWidth - 8, 16);
-        bloomHeading.setBounds (14 + 4 * slotWidth, 244, 2 * slotWidth - 8, 16);
-        const int shimmerSegment = (3 * slotWidth - 8) / (int) shimmerButtons.size();
-        for (size_t i = 0; i < shimmerButtons.size(); ++i)
-            shimmerButtons[i].setBounds (14 + (int) i * shimmerSegment, 266, shimmerSegment, 24);
-        const int intervalLabelWidth = 60;
-        const int intervalBoxWidth = 3 * slotWidth - 8 - intervalLabelWidth;
-        intervalLabel.setBounds (14, 300, intervalLabelWidth, 22);
-        intervalBox.setBounds (14 + intervalLabelWidth, 300, intervalBoxWidth, 22);
-        interval2Label.setBounds (14, 328, intervalLabelWidth, 22);
-        interval2Box.setBounds (14 + intervalLabelWidth, 328, intervalBoxWidth, 22);
-        place (shimmerAmountSlider, shimmerAmountLabel, 3, 264);
-        place (bloomSlider, bloomLabel, 4, 264);
-        place (bloomFeedbackSlider, bloomFeedbackLabel, 5, 264);
-
-        characterLabel.setBounds (14, 376, 4 * slotWidth - 8, 16);
-        const int segment = (4 * slotWidth - 8) / (int) characterButtons.size();
+        const int segment = 96;
+        const int characterLeft = width / 2 - 5 * segment / 2;
         for (size_t i = 0; i < characterButtons.size(); ++i)
-            characterButtons[i].setBounds (14 + (int) i * segment, 396, segment, 24);
-        freezeButton.setBounds (10 + 4 * slotWidth + 4, 396, slotWidth - 8, 24);
+            characterButtons[i].setBounds (characterLeft + (int) i * segment, 46, segment, 22);
+
+        spread (mixSlider, mixLabel, 0, 138);
+        spread (preDelaySlider, preDelayLabel, 1, 138);
+        spread (sizeSlider, sizeLabel, 2, 138);
+        spread (decaySlider, decayLabel, 3, 138);
+        spread (modulationSlider, modulationLabel, 4, 138);
+
+        // Shimmer over the first three columns: its mode and intervals, then Amount; Bloom over the last two
+        const int pitch = (width - 20) / 5;
+        const int stage = 240;
+        shimmerLabel.setBounds (14, stage, 3 * pitch - 8, 16);
+        bloomHeading.setBounds (10 + 3 * pitch, stage, 2 * pitch, 16);
+        const int labelWidth = 62, boxWidth = 2 * pitch - 14 - labelWidth;
+        const std::array<std::pair<juce::Label*, juce::ComboBox*>, 3> boxes {
+            std::pair<juce::Label*, juce::ComboBox*> { &shimmerModeLabel, &shimmerBox }, { &intervalLabel, &intervalBox }, { &interval2Label, &interval2Box } };
+        for (size_t i = 0; i < boxes.size(); ++i)
+        {
+            const int y = stage + 24 + (int) i * 28;
+            boxes[i].first->setBounds (18, y, labelWidth, 22);
+            boxes[i].second->setBounds (18 + labelWidth, y, boxWidth, 22);
+        }
+        spread (shimmerAmountSlider, shimmerAmountLabel, 2, stage + 18);
+        spread (bloomSlider, bloomLabel, 3, stage + 18);
+        spread (bloomFeedbackSlider, bloomFeedbackLabel, 4, stage + 18);
+
+        // Curve's own below: Width and the tone, then the Freeze and On footswitches
+        const int below = panelBottom + 8;
+        place (widthSlider, widthLabel, 0, below);
+        place (lowCutSlider, lowCutLabel, 1, below);
+        place (highCutSlider, highCutLabel, 2, below);
+        place (lowDecaySlider, lowDecayLabel, 3, below);
+        place (highDecaySlider, highDecayLabel, 4, below);
+        freezeSwitch.setBounds (width - 10 - 2 * switchWidth - 8, below, switchWidth, 110);
+        characterLabel.setVisible (false);
+    }
+
+    static constexpr int panelBottom = 362, switchWidth = 86;
+
+    /** What shapes the picture, to see when it needs working out again. */
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key;
+        for (auto* p : node.getParameters())
+            key.push_back (p->getValue());
+        return key;
+    }
+
+    /** The tail, worked out on the worker by the reverb as set. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        worker.request ([this]
+        {
+            auto worked = node.previewTail (Curve::Faceplate::GraphPanel::seconds, 400);
+            return std::function<void()> ([this, tail = std::move (worked)]
+            {
+                graph.setEnvelope (tail, 0.0, colour, "The reverb alone, after a short burst of noise at -12 dBFS");
+            });
+        });
+    }
+
+    void timerCallback() override
+    {
+        if (pictureKey() != shownKey)
+            requestPicture();
     }
 
     /** Shimmer's Amount and intervals do nothing while it's Off, as Bloom's Feedback while Bloom is. */
@@ -217,7 +265,13 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 5 * slotWidth, 366, slotWidth, 96 };
+        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+    }
+
+    std::array<juce::Slider*, 8> panelKnobs()
+    {
+        return { &mixSlider, &preDelaySlider, &sizeSlider, &decaySlider, &modulationSlider,
+                 &shimmerAmountSlider, &bloomSlider, &bloomFeedbackSlider };
     }
 
     void setUpHeading (juce::Label& label, const juce::String& text)
@@ -248,13 +302,15 @@ private:
 
     ReverbNode& node;
     const juce::Colour colour { 0xff5f86d9 };    // a cool blue
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel;
-    juce::TextButton freezeButton { "Freeze" };
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
+    Curve::BypassSwitch freezeSwitch;
     juce::Label characterLabel;
     std::array<juce::TextButton, 5> characterButtons;
-    juce::Label shimmerLabel, bloomHeading, intervalLabel, interval2Label;
-    std::array<juce::TextButton, 4> shimmerButtons;
-    juce::ComboBox intervalBox, interval2Box;
+    juce::Label shimmerLabel, bloomHeading, shimmerModeLabel, intervalLabel, interval2Label;
+    juce::ComboBox shimmerBox, intervalBox, interval2Box;
     juce::Slider shimmerAmountSlider, bloomSlider, bloomFeedbackSlider;
     juce::Label shimmerAmountLabel, bloomLabel, bloomFeedbackLabel;
     juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
@@ -272,17 +328,18 @@ private:
     InternalSliderBinding lowDecayBinding   { node.getLowDecayParameter(), lowDecaySlider };
     InternalSliderBinding highDecayBinding  { node.getHighDecayParameter(), highDecaySlider };
     InternalSliderBinding widthBinding      { node.getWidthParameter(), widthSlider };
-    InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeButton };
+    InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeSwitch };
     InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
                                                     { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3],
                                                       &characterButtons[4] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
-    InternalChoiceButtonsBinding shimmerBinding { node.getShimmerParameter(),
-                                                  { &shimmerButtons[0], &shimmerButtons[1], &shimmerButtons[2], &shimmerButtons[3] }, 2 };
     InternalSliderBinding shimmerAmountBinding { node.getShimmerAmountParameter(), shimmerAmountSlider };
     InternalSliderBinding bloomBinding         { node.getBloomParameter(), bloomSlider };
     InternalSliderBinding bloomFeedbackBinding { node.getBloomFeedbackParameter(), bloomFeedbackSlider };
-    std::unique_ptr<InternalComboBoxBinding> intervalBinding, interval2Binding;
+    std::unique_ptr<InternalComboBoxBinding> shimmerBinding, intervalBinding, interval2Binding;
+
+    // Last, so it stops before anything its results use goes
+    Curve::Faceplate::PreviewWorker worker;
 };
 
 //==============================================================================
@@ -445,6 +502,16 @@ InternalParameter* ReverbNode::addHertz (const juce::String& id, const juce::Str
 
 void ReverbNode::updateControls()
 {
+    reverb.setControls (makeControls());
+}
+
+std::vector<float> ReverbNode::previewTail (double seconds, int points) const
+{
+    return ReverbDsp::previewTail (makeControls(), seconds, points);
+}
+
+ReverbDsp::Controls ReverbNode::makeControls() const
+{
     ReverbDsp::Controls c;
     c.mix = mixParam->get() / 100.0;
     c.preDelayMs = preDelayParam->get();
@@ -464,7 +531,7 @@ void ReverbNode::updateControls()
     c.shimmerInterval2 = interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1);
     c.bloomSeconds = bloomSeconds();
     c.bloomFeedback = bloomFeedbackParam->get() / 100.0;
-    reverb.setControls (c);
+    return c;
 }
 
 double ReverbNode::getTailLengthSeconds() const
