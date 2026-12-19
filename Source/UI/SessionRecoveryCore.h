@@ -23,13 +23,18 @@
     use has a default preset that loads at launch, and it isn't the one the changes were kept on;
     and when the preset has changed since. With both settings off, kept changes are left alone,
     and Curve opens as it always has.
+
+    Changes kept to the master are decided on their own, as the master doesn't go with the
+    preset: restored without asking unless Curve didn't shut down cleanly, or the master preset
+    has changed since.
 */
 namespace SessionRecoveryCore
 {
     struct Launch
     {
         bool keepOnQuit = false, saveForCrashes = false;   // the settings
-        bool hasKeptChanges = false;
+        bool hasKeptChanges = false;            // to the preset
+        bool hasKeptMasterChanges = false;      // to the master
         bool lastShutdownClean = true;
 
         bool isOpeningRequestedFile = false;   // e.g. a preset double-clicked in the Finder
@@ -37,6 +42,7 @@ namespace SessionRecoveryCore
         bool keptForPresetToOpen = false;       // the preset Curve would open is the one they're for
         bool onSameInterface = false;           // the interface in use is the one they were kept on
         bool presetChangedSince = false;        // the preset file changed after they were kept
+        bool masterPresetChangedSince = false;  // the master preset's file, likewise
     };
 
     enum class Action
@@ -46,15 +52,17 @@ namespace SessionRecoveryCore
         ask
     };
 
-    enum class Reason { none, didntShutDownCleanly, requestedFile, interfaceDefault, presetChanged };
+    enum class Reason { none, didntShutDownCleanly, requestedFile, interfaceDefault, presetChanged, masterPresetChanged };
 
     struct Decision
     {
-        Action action = Action::openAsBefore;
+        Action action = Action::openAsBefore;   // for the changes to the preset
         Reason reason = Reason::none;
+        Action masterAction = Action::openAsBefore;   // and to the master
+        Reason masterReason = Reason::none;
     };
 
-    inline Decision decide (const Launch& l)
+    inline Decision decidePreset (const Launch& l)
     {
         if (! (l.keepOnQuit || l.saveForCrashes) || ! l.hasKeptChanges)
             return {};
@@ -75,5 +83,22 @@ namespace SessionRecoveryCore
             return { Action::ask, Reason::presetChanged };
 
         return { Action::restore, Reason::none };
+    }
+
+    inline Decision decide (const Launch& l)
+    {
+        auto d = decidePreset (l);
+
+        if (! (l.keepOnQuit || l.saveForCrashes) || ! l.hasKeptMasterChanges)
+            return d;
+
+        if (! l.lastShutdownClean)
+            d.masterAction = Action::ask, d.masterReason = Reason::didntShutDownCleanly;
+        else if (l.masterPresetChangedSince)
+            d.masterAction = Action::ask, d.masterReason = Reason::masterPresetChanged;
+        else
+            d.masterAction = Action::restore;
+
+        return d;
     }
 }

@@ -53,4 +53,4 @@ You can also step through master presets from a MIDI controller. See [MIDI contr
 - Show/Hide Plug-in Windows, Restore Window Layout and locking plug-in windows act on the preset's windows, not the master's.
 - A master preset has no Audio Input or Interface Loopback (In) node: it hears only what the preset sends. Bring sound in through the preset.
 - Master presets have no scenes.
-- Unsaved changes to the master aren't kept when Curve quits. Save the master preset to keep them.
+- Unsaved changes to the master are kept when Curve quits, and backed up, along with the preset's (see [Settings reference](settings.md)). Loading another master preset discards them.

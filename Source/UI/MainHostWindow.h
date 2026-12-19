@@ -151,6 +151,7 @@ public:
 
     // Loads unsaved changes kept when Curve quit (see SessionRecovery), as changes to their preset
     void restoreUnsavedChanges (const juce::XmlElement& kept, const juce::File& preset);
+    void restoreUnsavedMasterChanges (const juce::XmlElement& kept, const juce::File& masterPreset);
     SessionRecovery* getSessionRecovery() const  { return sessionRecovery.get(); }
 
     // Clears the graph back to its default audio nodes, asking first if there are unsaved changes
@@ -177,6 +178,9 @@ private:
     // destroyed, and never one inside another (see loadPreset())
     juce::File pendingPresetFile;
     bool isLoadingPreset = false, isPresetLoadScheduled = false;
+
+    // The master's unsaved changes were just restored: the preset's status message says so too
+    bool restoredMasterChanges = false;
     juce::uint32 lastPresetLoadTime = 0, windowsOpenGeneration = 0;
     void loadPendingPreset();
     void loadPresetNow (juce::File, bool switchingQuickly);

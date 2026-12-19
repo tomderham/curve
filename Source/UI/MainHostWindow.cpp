@@ -1197,6 +1197,7 @@ MainHostWindow::MainHostWindow()
     // Started by PluginHostApp once the preset Curve opens with is decided
     sessionRecovery = std::make_unique<SessionRecovery> (
         [this]() -> PluginGraph* { return graphHolder != nullptr ? graphHolder->graph.get() : nullptr; },
+        [this]() -> PluginGraph* { return graphHolder != nullptr ? graphHolder->masterGraph.get() : nullptr; },
         // As Curve's launch finds it: the interface followed, or set, while it's released when idle
         [this]
         {
@@ -2007,8 +2008,40 @@ void MainHostWindow::restoreUnsavedChanges (const juce::XmlElement& kept, const 
         const auto name = graphHolder->graph->getFile().existsAsFile()
                             ? "\"" + graphHolder->graph->getFile().getFileNameWithoutExtension() + "\""
                             : juce::String ("an untitled preset");
-        graphHolder->showStatusMessage ("Restored the unsaved changes to " + name + ".", 8000);
+        graphHolder->showStatusMessage ("Restored the unsaved changes to " + name
+                                            + (std::exchange (restoredMasterChanges, false) ? " and the master." : "."),
+                                        8000);
     }
+}
+
+void MainHostWindow::restoreUnsavedMasterChanges (const juce::XmlElement& kept, const juce::File& masterPreset)
+{
+    if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
+        return;
+
+    auto& master = *graphHolder->masterGraph;
+
+    // Loaded already, e.g. shown while Curve asked about them: replaced as loading a master preset does
+    if (! graphHolder->restoreMasterUnsavedChanges (kept, masterPreset))
+    {
+        replaceMaster ([this, &master, &kept, &masterPreset]
+        {
+            master.setRestorePluginWindowsOnLoad (false);
+            master.restoreUnsavedChanges (kept, masterPreset);
+            graphHolder->propagateDeviceSettingsToNodes();
+        });
+    }
+
+    restoredMasterChanges = true;
+
+    // The Master node's label, and the menu bar panel
+    if (graphHolder->graph != nullptr)
+        graphHolder->graph->sendChangeMessage();
+
+    const auto name = master.getFile().existsAsFile()
+                        ? "the master preset \"" + master.getFile().getFileNameWithoutExtension() + "\""
+                        : juce::String ("an untitled master preset");
+    graphHolder->showStatusMessage ("Restored the unsaved changes to " + name + ".", 8000);
 }
 
 void MainHostWindow::newPreset()
@@ -2803,8 +2836,8 @@ void MainHostWindow::offerRestartForUpdatedPlugins()
 
     if (hasUnsavedChanges)
         message << "\n\n" << (SessionRecovery::isKeepOnQuitEnabled()
-                                ? "Unsaved changes to the preset are kept and restored."
-                                : "Unsaved changes to the preset will be lost.");
+                                ? "Unsaved changes are kept and restored."
+                                : "Unsaved changes will be lost.");
 
     Process::makeForegroundProcess(); // as Curve's other questions: not hidden behind other apps
 

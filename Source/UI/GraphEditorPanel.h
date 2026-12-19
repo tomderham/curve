@@ -582,6 +582,10 @@ public:
         True if it did so now. */
     bool ensureMasterLoaded (const File& chosen = {});
 
+    /** Unsaved changes to the master kept when Curve quit (see SessionRecovery), loaded in place of
+        its preset the first time, as ensureMasterLoaded() would load it. False if it's loaded already. */
+    bool restoreMasterUnsavedChanges (const XmlElement& kept, const File& preset);
+
     // Around replacing the master's graph: it fades out, and so does the preset
     void startMasterTransition();
     void endMasterTransition();

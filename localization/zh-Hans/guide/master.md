@@ -53,4 +53,4 @@ Curve 会记住你上次选择的母线预设，并在首次需要时载入它�
 - Show/Hide Plug-in Windows、Restore Window Layout 和锁定插件窗口作用于预设的窗口，而不是母线的窗口。
 - 母线预设没有 Audio Input 或 Interface Loopback (In) 节点：它只接收预设发送的内容。请通过预设引入声音。
 - 母线预设没有场景。
-- 退出 Curve 时，母线未存储的更改不会保留。要保留它们，请存储母线预设。
+- 退出 Curve 时，母线未存储的更改会与预设的更改一起保留并备份（请参阅[设置参考](settings.md)）。载入其他母线预设会丢弃这些更改。

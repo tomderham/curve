@@ -53,4 +53,4 @@ También puedes recorrer los presets de máster desde un controlador MIDI. Consu
 - Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
 - Un preset de máster no tiene nodo Audio Input ni Interface Loopback (In): solo oye lo que envía el preset. Haz entrar el sonido a través del preset.
 - Los presets de máster no tienen escenas.
-- Los cambios sin guardar del máster no se conservan al salir de Curve. Guarda el preset de máster para conservarlos.
+- Los cambios sin guardar del máster se conservan al salir de Curve, y se respaldan, junto con los del preset (consulta [Referencia de ajustes](settings.md)). Cargar otro preset de máster los descarta.

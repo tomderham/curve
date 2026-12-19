@@ -633,7 +633,8 @@ public:
     SessionRecoveryCore::Launch launch;
     launch.keepOnQuit = SessionRecovery::isKeepOnQuitEnabled();
     launch.saveForCrashes = SessionRecovery::isSaveForCrashesEnabled();
-    launch.hasKeptChanges = kept != nullptr;
+    launch.hasKeptChanges = kept != nullptr && kept->graph != nullptr;
+    launch.hasKeptMasterChanges = kept != nullptr && kept->master != nullptr;
     launch.lastShutdownClean = lastShutdownClean && !SessionRecovery::wasLeftUnanswered();
     launch.isOpeningRequestedFile = isOpeningRequestedFile;
     launch.isOpeningInterfaceDefault = isOpeningInterfaceDefault;
@@ -644,23 +645,48 @@ public:
     else if (AudioResilienceManager::isFollowingSystemOutput())
       deviceName = AudioResilienceManager::getFollowedOutputDeviceName();
 
-    if (kept != nullptr) {
+    if (launch.hasKeptChanges) {
       launch.keptForPresetToOpen = kept->preset == fileToOpen;
       launch.onSameInterface = kept->deviceUID.isNotEmpty() && deviceName.isNotEmpty() &&
                                kept->deviceUID == getMacOSOutputDeviceUID(deviceName);
       launch.presetChangedSince = kept->presetChangedSince();
     }
 
+    if (launch.hasKeptMasterChanges)
+      launch.masterPresetChangedSince = kept->masterPresetChangedSince();
+
+    using Action = SessionRecoveryCore::Action;
     const auto decision = SessionRecoveryCore::decide(launch);
 
-    if (decision.action == SessionRecoveryCore::Action::restore) {
+    // The master's changes, unless they're asked about: restored first, so the preset finds the
+    // master loaded with them, or discarded
+    if (launch.hasKeptMasterChanges && decision.masterAction != Action::ask) {
+      if (decision.masterAction == Action::restore)
+        mainWindow->restoreUnsavedMasterChanges(*kept->master, kept->masterPreset);
+      else
+        SessionRecovery::discard(SessionRecovery::Part::master);
+    }
+
+    if (decision.action == Action::ask || decision.masterAction == Action::ask) {
+      // Only the master's asked about, Curve having shut down cleanly: the preset as decided first.
+      // After a crash, the dialog asks about the preset too
+      if (decision.action != Action::ask && launch.lastShutdownClean) {
+        if (decision.action == Action::restore) {
+          mainWindow->restoreUnsavedChanges(*kept->graph, kept->preset);
+        } else {
+          if (launch.hasKeptChanges)
+            SessionRecovery::discard(SessionRecovery::Part::preset);
+          openAsBefore(fileToOpen);
+        }
+      }
+
+      askAboutKeptChanges(kept, fileToOpen, decision, deviceName);
+    } else if (decision.action == Action::restore) {
       mainWindow->restoreUnsavedChanges(*kept->graph, kept->preset);
       startSessionRecovery();
-    } else if (decision.action == SessionRecoveryCore::Action::ask) {
-      askAboutKeptChanges(kept, fileToOpen, decision.reason, deviceName);
     } else {
-      if (kept != nullptr)
-        SessionRecovery::discard();
+      if (launch.hasKeptChanges)
+        SessionRecovery::discard(SessionRecovery::Part::preset);
       if (SessionRecovery::wasLeftUnanswered())
         SessionRecovery::setAsking(false);
 
@@ -677,50 +703,76 @@ public:
         recovery->start();
   }
 
-  // Changes kept from before, and a reason not to restore them without asking
+  // Changes kept from before, to the preset or the master or both, and a reason not to restore
+  // them without asking. After a crash, whether to open the preset at all is asked too
   void askAboutKeptChanges(std::shared_ptr<SessionRecovery::Kept> kept, const File &fileToOpen,
-                           SessionRecoveryCore::Reason reason, const juce::String &deviceName) {
+                           SessionRecoveryCore::Decision decision, const juce::String &deviceName) {
     using Reason = SessionRecoveryCore::Reason;
+    using Action = SessionRecoveryCore::Action;
+
+    const bool askPreset = decision.action == Action::ask;
+    const bool askMaster = decision.masterAction == Action::ask;
+    const bool crashed = decision.reason == Reason::didntShutDownCleanly ||
+                         decision.masterReason == Reason::didntShutDownCleanly;
+
+    // The preset is in question after a crash even with no changes kept to it: it may be what
+    // crashed Curve
+    const bool aboutPreset = askPreset || crashed;
 
     const auto quoted = [](const File &f) {
       return juce::String("\"") + f.getFileNameWithoutExtension() +
              juce::String("\"");
     };
 
-    juce::String message = "Curve kept the changes to " + kept->describePreset() +
+    juce::StringArray keptFor;
+    if (askPreset)
+      keptFor.add(kept->describePreset());
+    if (askMaster)
+      keptFor.add(kept->describeMasterPreset());
+
+    juce::String message = "Curve kept the changes to " + keptFor.joinIntoString(" and ") +
                            " that weren't saved, as they were at " +
                            kept->keptAt.toString(true, true, false) + ".";
 
-    switch (reason) {
-    case Reason::didntShutDownCleanly:
+    if (crashed) {
       message << "\n\nIt looks like Curve didn't shut down cleanly last time. If a plug-in's "
                  "settings caused that, restoring them could cause it again.";
-      break;
-    case Reason::requestedFile:
-      message << "\n\nCurve was asked to open " << quoted(fileToOpen) << ".";
-      break;
-    case Reason::interfaceDefault:
-      message << "\n\n" << quoted(fileToOpen) << " is the default preset for "
-              << (deviceName.isNotEmpty() ? deviceName : juce::String("the interface"))
-              << ", the interface in use now.";
-      break;
-    case Reason::presetChanged:
-      message << "\n\nThe preset has been changed since. Restoring them doesn't change its file "
-                 "unless you save.";
-      break;
-    case Reason::none:
-      break;
+    } else {
+      switch (askPreset ? decision.reason : Reason::none) {
+      case Reason::requestedFile:
+        message << "\n\nCurve was asked to open " << quoted(fileToOpen) << ".";
+        break;
+      case Reason::interfaceDefault:
+        message << "\n\n" << quoted(fileToOpen) << " is the default preset for "
+                << (deviceName.isNotEmpty() ? deviceName : juce::String("the interface"))
+                << ", the interface in use now.";
+        break;
+      case Reason::presetChanged:
+        message << "\n\nThe preset has been changed since. Restoring them doesn't change its file "
+                   "unless you save.";
+        break;
+      default:
+        break;
+      }
+
+      if (askMaster && decision.masterReason == Reason::masterPresetChanged)
+        message << "\n\nThe master preset has been changed since. Restoring them doesn't change "
+                   "its file unless you save.";
     }
 
-    const bool canOpen = fileToOpen.existsAsFile();
-    const juce::String openText = !canOpen ? juce::String("Discard Changes")
-                                  : kept->preset == fileToOpen ? juce::String("Open Saved Preset")
-                                                               : "Open " + quoted(fileToOpen);
+    // Not restoring them: the preset to open instead, or the master as saved
+    const bool canOpen = aboutPreset && fileToOpen.existsAsFile();
+    const bool masterSaved = askMaster && kept->masterPreset.existsAsFile();
+    const juce::String openText =
+        canOpen ? (askPreset && kept->preset == fileToOpen ? juce::String("Open Saved Preset")
+                                                           : "Open " + quoted(fileToOpen))
+        : (masterSaved && !askPreset) ? juce::String("Open Saved Master Preset")
+                                      : juce::String("Discard Changes");
 
     // Not opening anything, as before, in case the preset itself is what crashed it
-    const bool offerNothing = reason == Reason::didntShutDownCleanly && canOpen;
-    const auto icon = reason == Reason::didntShutDownCleanly ? juce::MessageBoxIconType::WarningIcon
-                                                             : juce::MessageBoxIconType::QuestionIcon;
+    const bool offerNothing = crashed && canOpen;
+    const auto icon = crashed ? juce::MessageBoxIconType::WarningIcon
+                              : juce::MessageBoxIconType::QuestionIcon;
 
     auto options = offerNothing
                        ? juce::MessageBoxOptions::makeOptionsYesNoCancel(
@@ -730,14 +782,15 @@ public:
                              icon, "Restore Unsaved Changes?", message, "Restore Changes", openText);
 
     SessionRecovery::setAsking(true);
-    askingAfterCrash = reason == Reason::didntShutDownCleanly;
+    askingAfterCrash = crashed;
 
     // Curve stays in the background after launch, which would leave this modal box behind other
     // apps' windows, where Curve seems stuck until it's found and answered
     juce::Process::makeForegroundProcess();
 
     // Plain button indices: Restore, Open (or Discard), Don't Open
-    juce::NativeMessageBox::showAsync(options, [this, kept, fileToOpen](int button) {
+    juce::NativeMessageBox::showAsync(options, [this, kept, fileToOpen, askPreset, askMaster,
+                                                canOpen](int button) {
       // Closed by Curve quitting, e.g. at logout, which macOS reports as the first button: not
       // an answer, so it's asked again next time, as shutdown() leaves it
       if (juce::MessageManager::getInstance()->hasStopMessageBeenSent())
@@ -750,11 +803,21 @@ public:
         return;
 
       if (button == 0) {
-        mainWindow->restoreUnsavedChanges(*kept->graph, kept->preset);
-      } else {
-        SessionRecovery::discard();
+        // The master first, so the preset finds it loaded with them
+        if (askMaster)
+          mainWindow->restoreUnsavedMasterChanges(*kept->master, kept->masterPreset);
 
-        if (button == 1 && fileToOpen.existsAsFile())
+        if (askPreset)
+          mainWindow->restoreUnsavedChanges(*kept->graph, kept->preset);
+        else if (canOpen) // after a crash, with only the master's changes kept: the preset as before
+          mainWindow->loadPreset(fileToOpen);
+      } else {
+        if (askPreset)
+          SessionRecovery::discard(SessionRecovery::Part::preset);
+        if (askMaster)
+          SessionRecovery::discard(SessionRecovery::Part::master);
+
+        if (button == 1 && canOpen)
           mainWindow->loadPreset(fileToOpen);
       }
 

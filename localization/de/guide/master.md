@@ -53,4 +53,4 @@ Du kannst Master-Presets auch mit einem MIDI-Controller durchschalten. Siehe [MI
 - Show/Hide Plug-in Windows, Restore Window Layout und das Sperren von Plug-in-Fenstern wirken auf die Fenster des Presets, nicht auf die des Masters.
 - Ein Master-Preset hat keinen Node Audio Input oder Interface Loopback (In): Es hört nur, was das Preset sendet. Hole Klang über das Preset herein.
 - Master-Presets haben keine Szenen.
-- Ungesicherte Änderungen am Master werden beim Beenden von Curve nicht aufbewahrt. Sichere das Master-Preset, um sie zu behalten.
+- Ungesicherte Änderungen am Master werden beim Beenden von Curve zusammen mit denen am Preset aufbewahrt und gesichert (siehe [Einstellungen im Überblick](settings.md)). Beim Laden eines anderen Master-Presets werden sie verworfen.

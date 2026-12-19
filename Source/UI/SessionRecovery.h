@@ -14,6 +14,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <array>
 #include "../Plugins/PluginGraph.h"
 #include "SessionRecoveryCore.h"
 
@@ -22,17 +23,18 @@ juce::String getMacOSOutputDeviceUID (const juce::String& juceDeviceName);
 
 //==============================================================================
 /** Keeps the loaded preset's unsaved changes, plug-ins' settings included, to restore when Curve
-    opens again (see SessionRecoveryCore for when it asks first). Each setting is in General
-    Preferences:
+    opens again (see SessionRecoveryCore for when it asks first), and the master's alongside. Each
+    setting is in General Preferences:
 
     - Keep unsaved changes when Curve quits: kept once, as it quits.
     - Save them every few minutes, in case Curve crashes: while there may be something new,
       which asks every plug-in for its state, as saving does. Some plug-ins hold up their audio
       while they report it, so it's off unless chosen. A clean quit discards what's been saved.
 
-    The changes are kept in one file, written in place of the last, and discarded once there's
-    nothing to keep: the preset saved, another loaded, or both settings off. With both off, it's
-    never written, and Curve behaves as it always has.
+    The changes are kept in one file, written in place of the last: the preset's, and the
+    master's, each there only while it has some. Each part goes once there's nothing in it to
+    keep: its preset saved or another loaded. The file goes once neither has any, or both
+    settings are off. With both off, it's never written, and Curve behaves as it always has.
 */
 class SessionRecovery final : private juce::Timer,
                               private juce::ChangeListener
@@ -72,7 +74,32 @@ public:
                    .getChildFile ("Unsaved Changes.xml");
     }
 
+    // The graphs whose changes are kept
+    enum class Part { preset, master };
+
     static void discard()   { getFile().deleteFile(); }
+
+    // One part's changes, leaving the other's; the file goes if that leaves none
+    static void discard (Part part)
+    {
+        if (! getFile().existsAsFile())
+            return;
+
+        auto xml = juce::parseXMLIfTagMatches (getFile(), rootTag);
+
+        if (xml == nullptr || findPart (*xml, part) == nullptr)
+            return;
+
+        // The root's own child: the preset's graph, or the master's element holding its graph
+        xml->removeChildElement (part == Part::preset ? xml->getChildByName ("FILTERGRAPH")
+                                                      : xml->getChildByName (masterTag),
+                                 true);
+
+        if (findPart (*xml, Part::preset) == nullptr && findPart (*xml, Part::master) == nullptr)
+            discard();
+        else
+            xml->writeTo (getFile(), {});
+    }
 
     //==============================================================================
     struct Kept
@@ -81,10 +108,16 @@ public:
         juce::String deviceUID, deviceName;
         juce::Time keptAt;
         juce::int64 presetModified = 0; // the preset file's modification time when they were kept
-        std::unique_ptr<juce::XmlElement> graph;
+        std::unique_ptr<juce::XmlElement> graph;    // none if there are no changes to the preset
+
+        // Changes to the master, as for the preset's
+        juce::File masterPreset;
+        juce::int64 masterPresetModified = 0;
+        std::unique_ptr<juce::XmlElement> master;   // none if there are no changes to the master
 
         bool isForPreset() const         { return preset != juce::File(); }
-        bool presetChangedSince() const  { return preset.existsAsFile() && preset.getLastModificationTime().toMilliseconds() != presetModified; }
+        bool presetChangedSince() const  { return changedSince (preset, presetModified); }
+        bool masterPresetChangedSince() const  { return changedSince (masterPreset, masterPresetModified); }
 
         juce::String describePreset() const
         {
@@ -92,37 +125,75 @@ public:
                                      + juce::String ("\"")
                                  : juce::String ("an untitled preset");
         }
+
+        juce::String describeMasterPreset() const
+        {
+            return masterPreset != juce::File()
+                       ? juce::String ("the master preset \"") + masterPreset.getFileNameWithoutExtension()
+                             + juce::String ("\"")
+                       : juce::String ("an untitled master preset");
+        }
+
+    private:
+        static bool changedSince (const juce::File& f, juce::int64 modified)
+        {
+            return f.existsAsFile() && f.getLastModificationTime().toMilliseconds() != modified;
+        }
     };
 
     static std::unique_ptr<Kept> read()
     {
         auto xml = juce::parseXMLIfTagMatches (getFile(), rootTag);
-        auto* graphXml = xml != nullptr ? xml->getChildByName ("FILTERGRAPH") : nullptr;
 
-        if (graphXml == nullptr)
+        if (xml == nullptr)
             return nullptr;
 
+        auto* graphXml = findPart (*xml, Part::preset);
+        auto* masterElement = xml->getChildByName (masterTag);
+        auto* masterXml = findPart (*xml, Part::master);
+
+        if (graphXml == nullptr && masterXml == nullptr)
+            return nullptr;
+
+        const auto fileFrom = [] (const juce::String& path)
+        {
+            return path.isNotEmpty() && juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
+        };
+
         auto kept = std::make_unique<Kept>();
-        const auto path = xml->getStringAttribute ("preset");
-        kept->preset = path.isNotEmpty() && juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
         kept->deviceUID = xml->getStringAttribute ("deviceUID");
         kept->deviceName = xml->getStringAttribute ("deviceName");
         kept->keptAt = juce::Time (xml->getStringAttribute ("keptAt").getLargeIntValue());
-        kept->presetModified = xml->getStringAttribute ("presetModified").getLargeIntValue();
-        kept->graph = std::make_unique<juce::XmlElement> (*graphXml);
+
+        if (graphXml != nullptr)
+        {
+            kept->preset = fileFrom (xml->getStringAttribute ("preset"));
+            kept->presetModified = xml->getStringAttribute ("presetModified").getLargeIntValue();
+            kept->graph = std::make_unique<juce::XmlElement> (*graphXml);
+        }
+
+        if (masterXml != nullptr)
+        {
+            kept->masterPreset = fileFrom (masterElement->getStringAttribute ("preset"));
+            kept->masterPresetModified = masterElement->getStringAttribute ("presetModified").getLargeIntValue();
+            kept->master = std::make_unique<juce::XmlElement> (*masterXml);
+        }
+
         return kept;
     }
 
     //==============================================================================
-    // The graph, which may be replaced or gone; the output interface's name; and whether a preset
-    // is loading, when the graph is half built
+    // The preset's graph and the master's, which may be replaced or gone; the output interface's
+    // name; and whether a preset is loading, when the graph is half built
     SessionRecovery (std::function<PluginGraph*()> graphGetter,
+                     std::function<PluginGraph*()> masterGetter,
                      std::function<juce::String()> deviceNameGetter,
                      std::function<bool()> isLoadingGetter)
-        : getGraph (std::move (graphGetter)),
-          getDeviceName (std::move (deviceNameGetter)),
+        : getDeviceName (std::move (deviceNameGetter)),
           isLoading (std::move (isLoadingGetter))
     {
+        watches[(int) Part::preset].get = std::move (graphGetter);
+        watches[(int) Part::master].get = std::move (masterGetter);
     }
 
     ~SessionRecovery() override  { stopWatching(); }
@@ -149,18 +220,21 @@ public:
 
         startWatching();
 
-        if (isSaveForCrashesEnabled())
+        for (auto& w : watches)
         {
-            if (auto* g = watched.get())
-                g->watchPluginStates();
+            if (isSaveForCrashesEnabled())
+            {
+                if (auto* g = w.graph.get())
+                    g->watchPluginStates();
 
-            // Changes made before it was watching are only found by looking
-            mayHaveChanged = true;
-        }
-        else if (auto* g = watched.get())
-        {
-            // Only saving for crashes asks: keeping them on quit looks at the graph then
-            g->stopWatchingPluginStates();
+                // Changes made before it was watching are only found by looking
+                w.mayHaveChanged = true;
+            }
+            else if (auto* g = w.graph.get())
+            {
+                // Only saving for crashes asks: keeping them on quit looks at the graph then
+                g->stopWatchingPluginStates();
+            }
         }
     }
 
@@ -170,10 +244,10 @@ public:
         if (! hasStarted)
             return; // Still asking about changes kept from before: left as they are
 
-        checkPresetReplaced();
+        checkPresetsReplaced();
 
         if (isKeepOnQuitEnabled())
-            keep();
+            keep ({ true, true });
         else
             discard();
 
@@ -183,16 +257,34 @@ public:
 
 private:
     static inline const char* rootTag = "CURVEUNSAVEDCHANGES";
+    static inline const char* masterTag = "MASTER";   // holds the master's graph, and its preset's file
     static inline std::atomic<bool> showingStartupAlert { false };
 
-    std::function<PluginGraph*()> getGraph;
+    // The preset's graph is the root's FILTERGRAPH; the master's, MASTER's
+    static juce::XmlElement* findPart (const juce::XmlElement& root, Part part)
+    {
+        if (part == Part::preset)
+            return root.getChildByName ("FILTERGRAPH");
+
+        auto* master = root.getChildByName (masterTag);
+        return master != nullptr ? master->getChildByName ("FILTERGRAPH") : nullptr;
+    }
+
+    // One graph, and what's known of its changes
+    struct Watch
+    {
+        std::function<PluginGraph*()> get;
+        juce::WeakReference<PluginGraph> graph;
+        juce::uint32 lastGeneration = 0, lastSaveGeneration = 0;
+        juce::File keptFor; // The preset file the graph had when it was last kept or found as saved
+        bool mayHaveChanged = false;
+    };
+
+    std::array<Watch, 2> watches;   // by Part
     std::function<juce::String()> getDeviceName;
     std::function<bool()> isLoading;
 
-    juce::WeakReference<PluginGraph> watched;
-    juce::uint32 lastGeneration = 0, lastSaveGeneration = 0;
-    juce::File keptFor; // The preset file the graph had when it was last kept or found as saved
-    bool hasStarted = false, mayHaveChanged = false;
+    bool hasStarted = false;
     int secondsToSnapshot = snapshotIntervalSeconds;
 
     static bool getSetting (const char* key, bool defaultValue)
@@ -213,122 +305,219 @@ private:
 
     void startWatching()
     {
-        auto* g = getGraph();
+        bool anyNew = false;
 
-        if (g == nullptr || g == watched.get())
-            return;
+        for (auto& w : watches)
+        {
+            auto* g = w.get != nullptr ? w.get() : nullptr;
 
-        stopWatching();
-        watched = g;
-        g->addChangeListener (this);
-        lastGeneration = g->getGraphGeneration();
-        lastSaveGeneration = g->getSaveGeneration();
-        keptFor = g->getFile();
-        mayHaveChanged = g->hasChangedSinceSaved();
-        secondsToSnapshot = snapshotIntervalSeconds;
-        startTimer (1000);
+            if (g == nullptr || g == w.graph.get())
+                continue;
+
+            stopWatching (w);
+            w.graph = g;
+            g->addChangeListener (this);
+            w.lastGeneration = g->getGraphGeneration();
+            w.lastSaveGeneration = g->getSaveGeneration();
+            w.keptFor = g->getFile();
+            w.mayHaveChanged = g->hasChangedSinceSaved();
+            anyNew = true;
+        }
+
+        if (anyNew)
+        {
+            secondsToSnapshot = snapshotIntervalSeconds;
+            startTimer (1000);
+        }
+    }
+
+    void stopWatching (Watch& w)
+    {
+        if (auto* g = w.graph.get())
+            g->removeChangeListener (this);
+
+        w.graph = nullptr;
     }
 
     void stopWatching()
     {
         stopTimer();
 
-        if (auto* g = watched.get())
-            g->removeChangeListener (this);
-
-        watched = nullptr;
+        for (auto& w : watches)
+            stopWatching (w);
     }
 
-    // Saved, or another preset loaded: what's kept is out of date
-    void checkPresetReplaced()
+    // Saved, or another preset loaded: what's kept of it is out of date
+    void checkPresetsReplaced()
     {
-        auto* g = watched.get();
+        for (int i = 0; i < (int) watches.size(); ++i)
+        {
+            auto& w = watches[(size_t) i];
+            auto* g = w.graph.get();
 
-        if (g == nullptr || (g->getGraphGeneration() == lastGeneration && g->getSaveGeneration() == lastSaveGeneration))
-            return;
+            if (g == nullptr || (g->getGraphGeneration() == w.lastGeneration && g->getSaveGeneration() == w.lastSaveGeneration))
+                continue;
 
-        lastGeneration = g->getGraphGeneration();
-        lastSaveGeneration = g->getSaveGeneration();
-        keptFor = g->getFile();
-        mayHaveChanged = false;
-        g->takePluginStateTouched();
-        discard();
+            w.lastGeneration = g->getGraphGeneration();
+            w.lastSaveGeneration = g->getSaveGeneration();
+            w.keptFor = g->getFile();
+            w.mayHaveChanged = false;
+            g->takePluginStateTouched();
+            discard ((Part) i);
+        }
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override
     {
-        checkPresetReplaced();
+        checkPresetsReplaced();
 
-        if (auto* g = watched.get())
+        for (auto& w : watches)
         {
-            // Not as a load completes, which clears the flag
-            mayHaveChanged = mayHaveChanged || g->hasChangedSinceSaved();
+            if (auto* g = w.graph.get())
+            {
+                // Not as a load completes, which clears the flag
+                w.mayHaveChanged = w.mayHaveChanged || g->hasChangedSinceSaved();
 
-            // Any plug-ins added
-            if (isSaveForCrashesEnabled())
-                g->watchPluginStates();
+                // Any plug-ins added
+                if (isSaveForCrashesEnabled())
+                    g->watchPluginStates();
+            }
         }
     }
 
     void timerCallback() override
     {
-        checkPresetReplaced();
+        checkPresetsReplaced();
 
         if (! isSaveForCrashesEnabled() || --secondsToSnapshot > 0)
             return;
 
         secondsToSnapshot = snapshotIntervalSeconds;
 
-        auto* g = watched.get();
+        std::array<bool, 2> refresh {};
 
-        if (g == nullptr)
-            return;
-
-        // Renamed or moved to the Trash in Save Preset since it was kept, which neither changes the
-        // graph nor saves it: kept again, so what's kept doesn't name a preset that's gone
-        if (g->getFile() != keptFor)
-            mayHaveChanged = true;
-
-        // Only asking the plug-ins for their states when something may have changed since last time
-        const bool touched = g->takePluginStateTouched();
-
-        if (mayHaveChanged || touched)
-            mayHaveChanged = ! keep();
-    }
-
-    // Writes the graph as it is now, if it isn't as saved, or discards what's kept if it is.
-    // False if it can't tell yet: a preset loading, or a plug-in still loading or missing, which
-    // the graph doesn't have, so what's kept already is left as it is
-    bool keep()
-    {
-        auto* g = watched.get();
-
-        if (g == nullptr || isLoading() || ! g->isFullyLoaded())
-            return false;
-
-        auto current = g->createXml();
-        keptFor = g->getFile();
-
-        if (! g->differsFromSaved (*current))
+        for (size_t i = 0; i < watches.size(); ++i)
         {
-            discard();
-            return true;
+            auto& w = watches[i];
+            auto* g = w.graph.get();
+
+            if (g == nullptr)
+                continue;
+
+            // Renamed or moved to the Trash in Save Preset since it was kept, which neither changes the
+            // graph nor saves it: kept again, so what's kept doesn't name a preset that's gone
+            if (g->getFile() != w.keptFor)
+                w.mayHaveChanged = true;
+
+            // Only asking the plug-ins for their states when something may have changed since last
+            // time, and only that graph's: what's kept of the other is still so
+            const bool touched = g->takePluginStateTouched();
+            refresh[i] = w.mayHaveChanged || touched;
         }
 
-        const auto preset = g->getFile().existsAsFile() ? g->getFile() : juce::File();
+        if (refresh[0] || refresh[1])
+        {
+            const auto done = keep (refresh);
+
+            for (size_t i = 0; i < watches.size(); ++i)
+                if (refresh[i])
+                    watches[i].mayHaveChanged = ! done[i];
+        }
+    }
+
+    // Writes the graphs asked for as they are now, each only if it isn't as saved, keeping what's
+    // kept already of the others; and discards the file if that leaves nothing. For each graph,
+    // false if it can't tell yet: a preset loading, or a plug-in still loading or missing, which
+    // the graph doesn't have, so what's kept of it already is left as it is
+    std::array<bool, 2> keep (std::array<bool, 2> refresh)
+    {
+        std::array<bool, 2> done {};
+        std::array<std::unique_ptr<juce::XmlElement>, 2> parts;
+        std::unique_ptr<juce::XmlElement> existing;
+
+        for (size_t i = 0; i < watches.size(); ++i)
+        {
+            auto& w = watches[i];
+            auto* g = w.graph.get();
+
+            if (refresh[i] && g != nullptr && ! isLoading() && g->isFullyLoaded())
+            {
+                auto current = g->createXml();
+                w.keptFor = g->getFile();
+                done[i] = true;
+
+                if (! g->differsFromSaved (*current))
+                    continue;
+
+                const auto preset = g->getFile().existsAsFile() ? g->getFile() : juce::File();
+                auto part = std::make_unique<juce::XmlElement> (masterTag);
+                part->setAttribute ("preset", preset.getFullPathName());
+                part->setAttribute ("presetModified", juce::String (preset.existsAsFile() ? preset.getLastModificationTime().toMilliseconds() : 0));
+                part->addChildElement (current.release());
+                parts[i] = std::move (part);
+                continue;
+            }
+
+            // As kept already
+            if (existing == nullptr)
+                existing = juce::parseXMLIfTagMatches (getFile(), rootTag);
+
+            if (existing == nullptr)
+                continue;
+
+            if (auto* graphXml = findPart (*existing, (Part) i))
+            {
+                auto part = std::make_unique<juce::XmlElement> (masterTag);
+                auto* holder = (Part) i == Part::master ? existing->getChildByName (masterTag) : existing.get();
+                part->setAttribute ("preset", holder->getStringAttribute ("preset"));
+                part->setAttribute ("presetModified", holder->getStringAttribute ("presetModified"));
+                holder->removeChildElement (graphXml, false);
+                part->addChildElement (graphXml);
+                parts[i] = std::move (part);
+            }
+        }
+
+        // Neither could tell: what's kept is left as it is
+        if (! (done[0] || done[1]))
+            return done;
+
+        auto& presetPart = parts[(size_t) Part::preset];
+        auto& masterPart = parts[(size_t) Part::master];
+
+        if (presetPart == nullptr && masterPart == nullptr)
+        {
+            discard();
+            return done;
+        }
+
         const auto deviceName = getDeviceName();
 
         juce::XmlElement root (rootTag);
-        root.setAttribute ("preset", preset.getFullPathName());
-        root.setAttribute ("presetModified", juce::String (preset.existsAsFile() ? preset.getLastModificationTime().toMilliseconds() : 0));
         root.setAttribute ("deviceName", deviceName);
         root.setAttribute ("deviceUID", deviceName.isNotEmpty() ? getMacOSOutputDeviceUID (deviceName) : juce::String());
         root.setAttribute ("keptAt", juce::String (juce::Time::currentTimeMillis()));
-        root.addChildElement (current.release());
+
+        // The preset's graph at the root, with its file as the root's attributes, as before there
+        // was a master
+        if (presetPart != nullptr)
+        {
+            root.setAttribute ("preset", presetPart->getStringAttribute ("preset"));
+            root.setAttribute ("presetModified", presetPart->getStringAttribute ("presetModified"));
+            auto* graphXml = presetPart->getChildByName ("FILTERGRAPH");
+            presetPart->removeChildElement (graphXml, false);
+            root.addChildElement (graphXml);
+        }
+
+        if (masterPart != nullptr)
+            root.addChildElement (masterPart.release());
 
         // In place of the last, through a temporary file, so a crash while writing leaves that
         getFile().getParentDirectory().createDirectory();
-        return root.writeTo (getFile(), {});
+
+        if (! root.writeTo (getFile(), {}))
+            done = {};
+
+        return done;
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionRecovery)

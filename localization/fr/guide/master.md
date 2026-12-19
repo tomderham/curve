@@ -53,4 +53,4 @@ Vous pouvez aussi parcourir les presets de master depuis un contrôleur MIDI. Vo
 - Show/Hide Plug-in Windows, Restore Window Layout et le verrouillage des fenêtres de plug-ins agissent sur les fenêtres du preset, pas sur celles du master.
 - Un preset de master n’a pas de nœud Audio Input ni Interface Loopback (In) : il n’entend que ce que le preset envoie. Faites entrer le son par le preset.
 - Les presets de master n’ont pas de scènes.
-- Les modifications non enregistrées du master ne sont pas conservées quand Curve quitte. Enregistrez le preset de master pour les garder.
+- Les modifications non enregistrées du master sont conservées quand Curve quitte, et sauvegardées, avec celles du preset (voir [Référence des réglages](settings.md)). Charger un autre preset de master les abandonne.

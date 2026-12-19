@@ -3624,6 +3624,20 @@ bool GraphDocumentComponent::ensureMasterLoaded (const File& chosen)
     return true;
 }
 
+bool GraphDocumentComponent::restoreMasterUnsavedChanges (const XmlElement& kept, const File& preset)
+{
+    if (hasLoadedMaster || masterGraph == nullptr)
+        return false;
+
+    hasLoadedMaster = true;
+
+    // Not running yet, so nothing to fade, as in ensureMasterLoaded()
+    masterGraph->setRestorePluginWindowsOnLoad (false);
+    masterGraph->restoreUnsavedChanges (kept, preset);
+    propagateDeviceSettingsToNodes();
+    return true;
+}
+
 void GraphDocumentComponent::updateMasterWanted()
 {
     // Through a preset switch, as it was: the preset's faded out, and the master keeps running

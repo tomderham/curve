@@ -105,6 +105,42 @@ int main()
         expect (decide (changed).reason == Reason::presetChanged, "preset changed since asks");
     }
 
+    // Changes kept to the master: decided on their own
+    {
+        auto master = quit;
+        master.hasKeptMasterChanges = true;
+        expect (decide (master).masterAction == Action::restore, "master restored after a clean quit");
+
+        // Nothing kept to the preset: the master's are still restored, the preset opened as before
+        master.hasKeptChanges = false;
+        expect (decide (master).action == Action::openAsBefore && decide (master).masterAction == Action::restore,
+                "master alone restored, preset opened as before");
+
+        // Another preset asked for doesn't concern the master
+        master.hasKeptChanges = true;
+        master.isOpeningRequestedFile = true;
+        master.keptForPresetToOpen = false;
+        expect (decide (master).reason == Reason::requestedFile && decide (master).masterAction == Action::restore,
+                "requested file asks about the preset only");
+
+        master.isOpeningRequestedFile = false;
+        master.keptForPresetToOpen = true;
+        master.masterPresetChangedSince = true;
+        expect (decide (master).action == Action::restore
+                    && decide (master).masterAction == Action::ask && decide (master).masterReason == Reason::masterPresetChanged,
+                "master preset changed since asks about the master only");
+
+        master.lastShutdownClean = false;
+        expect (decide (master).masterReason == Reason::didntShutDownCleanly, "after a crash, asks about the master");
+
+        master.hasKeptMasterChanges = false;
+        expect (decide (master).masterAction == Action::openAsBefore, "no master changes kept");
+
+        master.hasKeptMasterChanges = true;
+        master.keepOnQuit = false;
+        expect (decide (master).masterAction == Action::openAsBefore, "both off leaves the master as before");
+    }
+
     if (failures == 0)
         std::printf ("All session recovery tests passed\n");
 
