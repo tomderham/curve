@@ -584,6 +584,37 @@ static void testAutomatic()
 }
 
 //==============================================================================
+// A light node's one slow block, e.g. its thread held up, doesn't count it as busy: the busy load
+// is its highest average, so the graph isn't kept rendering in parallel for minutes after
+static void testOneSlowBlock()
+{
+    Graph graph;
+    graph.setPlayConfigDetails (0, 2, rate, blockSize);
+    auto node = graph.addNode (std::make_unique<TestNode> (NodeSpec{}), {}, Update::none);
+    const auto blockSeconds = blockSize / rate;
+
+    for (int i = 0; i < 200; ++i)
+        node->updateProcessingLoad (0.005f, blockSeconds, true);
+
+    node->updateProcessingLoad (0.45f, blockSeconds, true);   // the one slow block
+
+    for (int i = 0; i < 10; ++i)
+        node->updateProcessingLoad (0.005f, blockSeconds, true);
+
+    const auto slowOnce = node->getProcessingLoad();
+
+    for (int i = 0; i < 2000; ++i)
+        node->updateProcessingLoad (0.3f, blockSeconds, true);   // played, as an instrument is
+
+    const auto played = node->getProcessingLoad();
+
+    std::printf ("        (after one slow block: busy %.3f, peak %.2f; played for a while: busy %.2f)\n",
+                 slowOnce.busy, slowOnce.peak, played.busy);
+    check ("one slow block of a light node doesn't count it as busy", slowOnce.busy < 0.03f && slowOnce.peak > 0.3f);
+    check ("a node played for a while counts as busy as it is", played.busy > 0.28f);
+}
+
+//==============================================================================
 // One heavy node, the only root, branching into three heavy ones: the workers woken at the start
 // of the block have long gone back to sleep when the root finishes, and must be woken again for
 // the branches
@@ -1140,6 +1171,7 @@ int main (int argc, char** argv)
         testPinned();
         testTasks();
         testAutomatic();
+        testOneSlowBlock();
         testFanOut();
         testRebuildWhileRendering();
         testChaos (3.0);

@@ -36,7 +36,10 @@ enum class Mode
 
 inline constexpr const char* modeKey = "multiCoreProcessing";
 inline constexpr const char* excludedKey = "multiCoreExcludedPlugins";
-inline constexpr const char* busyLoadsKey = "pluginBusyLoads";
+// Saved under a new name since busy loads are averages: those saved before were single blocks,
+// some far too high from one slow block, and are dropped (see saveBusyLoads())
+inline constexpr const char* busyLoadsKey = "pluginBusyLoadsAveraged";
+inline constexpr const char* oldBusyLoadsKey = "pluginBusyLoads";
 inline constexpr const char* showLoadKey = "showProcessingLoad";
 
 // A plug-in not measured before counts as this busy, as a fraction of the block, until it has been.
@@ -190,6 +193,11 @@ inline void saveBusyLoads (std::initializer_list<juce::AudioProcessorGraph*> gra
         }
     }
 
+    auto* settings = getAppProperties().getUserSettings();
+
+    if (settings != nullptr && settings->containsKey (oldBusyLoadsKey))
+        settings->removeValue (oldBusyLoadsKey);
+
     if (! changed)
         return;
 
@@ -202,7 +210,7 @@ inline void saveBusyLoads (std::initializer_list<juce::AudioProcessorGraph*> gra
         e->setAttribute ("busy", juce::String (busy, 4));
     }
 
-    if (auto* settings = getAppProperties().getUserSettings())
+    if (settings != nullptr)
         settings->setValue (busyLoadsKey, &xml);
 }
 
