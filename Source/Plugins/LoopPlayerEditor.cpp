@@ -23,6 +23,7 @@
 // opened from Folders.
 
 #include "LoopPlayerNode.h"
+#include "DrawnState.h"
 #include "../Loops/LoopLibrary.h"
 #include "../UI/CurveColours.h"
 #include "../UI/TransportControls.h"
@@ -1364,6 +1365,7 @@ private:
     juce::ComboBox kindBox, tempoBox, keyBox, packBox, showBox;
     juce::TableListBox table;
     juce::Rectangle<int> nowPlayingArea, statusArea;
+    DrawnState nowPlayingDrawn;
 
     std::vector<std::shared_ptr<const Loops::LoopIndex>> held;   // the indexes the rows point into
     std::vector<juce::File> heldRoots;
@@ -1997,7 +1999,12 @@ private:
             controls.repaint();
         }
 
-        repaint (nowPlayingArea);
+        // Only as what it says changes
+        nowPlayingDrawn.add (node.isActive());
+        nowPlayingDrawn.add ((long long) nowPlayingText().hashCode64());
+
+        if (nowPlayingDrawn.changed())
+            repaint (nowPlayingArea);
     }
 
     //==============================================================================
