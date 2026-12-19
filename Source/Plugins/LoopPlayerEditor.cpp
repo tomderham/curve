@@ -551,7 +551,7 @@ private:
         menu.addItem ("Show in Finder", file.existsAsFile(), false, [file] { file.revealToUser(); });
         menu.addSeparator();
         menu.addItem ("Empty Slot", ! slot.loop.isEmpty(), false, [this] { node.setSlot (index, {}); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withDeletionCheck (*this));
     }
 
     LoopPlayerNode& node;
@@ -1239,6 +1239,11 @@ public:
     ~LoopPlayerEditor() override
     {
         stopTimer();
+
+        // The pitch panel's box is the editor's child, which the editor's going doesn't delete:
+        // it would go on reading a node that may be going too
+        delete pitchBox.getComponent();
+
         library->removeChangeListener (this);
         node.removeChangeListener (this);
         table.setModel (nullptr);
@@ -2086,7 +2091,7 @@ private:
     {
         const bool active = node.isActive();
         const auto chosen = active ? LoopPlayerNode::Loop() : chosenLoop();
-        const bool canPlay = ! chosen.isEmpty() && chosen.getFile().existsAsFile();
+        const bool canPlay = ! chosen.isEmpty() && fileExists (chosen.getFile());
 
         playButton.setButtonText (active ? "Stop" : "Play");
         playButton.setTooltip (active ? "Stop the loop playing" : canPlay ? "Play the loop chosen in the list" : "Choose a loop in the list to play it");
@@ -2142,6 +2147,27 @@ private:
         return "Click a loop to play it; drag it to a slot to keep it there";
     }
 
+    /** Whether the file's there, asked of the disk once a second at most: a sleeping or network
+        drive could hold up the message thread, and the Play button's updated ten times a second. */
+    bool fileExists (const juce::File& file)
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+
+        if (file != checkedFile || now - checkedAt >= 1000)
+        {
+            checkedFile = file;
+            checkedExists = file.existsAsFile();
+            checkedAt = now;
+        }
+
+        return checkedExists;
+    }
+
+    juce::File checkedFile;
+    bool checkedExists = false;
+    juce::uint32 checkedAt = 0;
+    juce::Component::SafePointer<juce::CallOutBox> pitchBox;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoopPlayerEditor)
 };
 
@@ -2155,7 +2181,8 @@ void LoopPlayerEditor::editPitch (int slot)
 
     if (juce::isPositiveAndBelow (slot, (int) slotViews.size()) && slotViews[(size_t) slot]->isVisible())
         by = slotViews[(size_t) slot].get();
-    juce::CallOutBox::launchAsynchronously (std::make_unique<LoopPitchPanel> (node, slot), getLocalArea (by, by->getLocalBounds()), this);
+    delete pitchBox.getComponent();
+    pitchBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<LoopPitchPanel> (node, slot), getLocalArea (by, by->getLocalBounds()), this);
 }
 
 //==============================================================================

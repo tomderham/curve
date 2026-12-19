@@ -255,8 +255,9 @@ void LoopLibrary::startScan (size_t i)
             if (r == nullptr)
                 return;
 
-            // An offline root's scan has nothing new: the index loaded stays
-            if (result == nullptr || ! result->offline)
+            // An offline root's scan, or one that failed part way, has nothing new: the index loaded stays
+            const bool nothingNew = result != nullptr && (result->offline || result->failed);
+            if (! nothingNew)
                 r->index = copy;
             else if (r->index == nullptr)
                 r->index = copy;
@@ -268,7 +269,7 @@ void LoopLibrary::startScan (size_t i)
                 r->scanned = true;
 
                 // Scanned: detection takes it from here
-                if (! result->offline && r->index != nullptr && library->detector != nullptr)
+                if (! nothingNew && r->index != nullptr && library->detector != nullptr)
                     library->detector->setIndex (rootFolder, r->index, ++r->generation);
             }
 

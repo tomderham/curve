@@ -19,7 +19,7 @@
 // it, the system's analysis is simply unavailable and Curve's own detection does the work
 #if CURVE_SYSTEM_MUSIC_ANALYSIS
 extern "C" int curveSystemMusicAnalysisAvailable();
-extern "C" int curveSystemMusicAnalyze (const char* path, double* out);
+extern "C" int curveSystemMusicAnalyze (const char* path, double* out, int (*shouldStop) (const void*), const void* context);
 #endif
 
 namespace Loops::SystemMusicAnalysis
@@ -34,7 +34,7 @@ bool isAvailable()
    #endif
 }
 
-bool analyze (const juce::File& file, Result& result)
+bool analyze (const juce::File& file, Result& result, const std::atomic<bool>* keepGoing)
 {
     result = {};
 
@@ -44,7 +44,14 @@ bool analyze (const juce::File& file, Result& result)
 
     double out[5] {};
 
-    if (curveSystemMusicAnalyze (file.getFullPathName().toRawUTF8(), out) == 0)
+    // Asked while it waits, so quitting needn't wait for it
+    const auto shouldStop = [] (const void* context) -> int
+    {
+        const auto* flag = static_cast<const std::atomic<bool>*> (context);
+        return flag != nullptr && ! flag->load() ? 1 : 0;
+    };
+
+    if (curveSystemMusicAnalyze (file.getFullPathName().toRawUTF8(), out, shouldStop, keepGoing) == 0)
         return false;
 
     result.tempo = out[0];
@@ -54,7 +61,7 @@ bool analyze (const juce::File& file, Result& result)
     result.pitched = out[4];
     return true;
    #else
-    juce::ignoreUnused (file);
+    juce::ignoreUnused (file, keepGoing);
     return false;
    #endif
 }

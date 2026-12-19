@@ -154,13 +154,24 @@ private:
     {
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0)
+        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels == 0)
             return false;
 
+        // Too long to play as a loop: known from the header, before reading any of it
         const auto fileRate = reader->sampleRate;
+
+        if ((double) reader->lengthInSamples / fileRate > longestSeconds)
+        {
+            source.seconds = (double) reader->lengthInSamples / fileRate;
+            return true;
+        }
+
         const auto length = (int) reader->lengthInSamples;
         juce::AudioBuffer<float> buffer (2, length);
-        reader->read (&buffer, 0, length, 0, true, reader->numChannels > 1);
+        buffer.clear();
+
+        if (! reader->read (&buffer, 0, length, 0, true, reader->numChannels > 1))
+            return false;
 
         if (reader->numChannels == 1)
             buffer.copyFrom (1, 0, buffer, 0, 0, length);
@@ -771,8 +782,15 @@ void LoopPlayerNode::retire (Render* render)
 void LoopPlayerNode::freeRetired (bool all)
 {
     const auto blocks = blocksDone.load();
+
+    // The two as one: a render moving from one to the other between the reads would be in
+    // neither. Changing as they're read, nothing's freed until next time
+    const auto version = usedVersion.load();
     const auto* a = usedMain.load();
     const auto* b = usedOld.load();
+
+    if (! all && ((version & 1) != 0 || usedVersion.load() != version))
+        return;
 
     for (auto it = retired.begin(); it != retired.end();)
     {
@@ -892,7 +910,8 @@ void LoopPlayerNode::parameterValueChanged (int index, float newValue)
 {
     if (index == pitchParam->getParameterIndex() || index == speedParam->getParameterIndex() || index == syncParam->getParameterIndex())
     {
-        if (settingControlsQuietly)
+        // Only the message thread's own setting of them: a move by MIDI meanwhile still counts
+        if (settingControlsQuietly.load() && juce::MessageManager::existsAndIsCurrentThread())
             return;
 
         (index == pitchParam->getParameterIndex() ? pitchMoved : index == speedParam->getParameterIndex() ? speedMoved : syncMoved).store (true);
@@ -912,8 +931,9 @@ void LoopPlayerNode::parameterValueChanged (int index, float newValue)
         else return;
     }
 
-    // The audio thread takes what it asks, so it needs the interface back if it was released
-    Curve::AudioWake::request();
+    // The audio thread takes what it asks, so it needs the interface back if it was released:
+    // asked for on the message thread, as this may be MIDI's or the audio thread
+    wakeWanted.store (true);
     triggerAsyncUpdate();
 }
 
@@ -934,6 +954,9 @@ void LoopPlayerNode::takeControlParameters()
 
 void LoopPlayerNode::handleAsyncUpdate()
 {
+    if (wakeWanted.exchange (false))
+        Curve::AudioWake::request();
+
     // Back off, without telling anyone, so the next press sets them on again
     for (auto* p : { nextParam, previousParam, stopParam })
         p->setValue (0.0f);
@@ -983,8 +1006,11 @@ void LoopPlayerNode::releaseResources() {}
 
 void LoopPlayerNode::publishUsed()
 {
+    const auto version = usedVersion.load();
+    usedVersion.store (version + 1);
     usedMain.store (main.render);
     usedOld.store (old.render);
+    usedVersion.store (version + 2);
 }
 
 void LoopPlayerNode::fadeOut (Voice& v)
@@ -1028,7 +1054,7 @@ void LoopPlayerNode::startVoice (int slot, Render* render, double phaseBeats)
 
 void LoopPlayerNode::renderVoices (juce::AudioBuffer<float>& buffer, int start, int count)
 {
-    if (count <= 0)
+    if (count <= 0 || buffer.getNumChannels() <= 0)
         return;
 
     const bool mono = buffer.getNumChannels() == 1;

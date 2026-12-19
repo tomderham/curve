@@ -81,9 +81,12 @@ private final class ResultBox: @unchecked Sendable {
 }
 #endif
 
-/// Analyzes a file; blocks until done. Writes five numbers to `out`; returns 1 if it gave anything.
+/// Analyzes a file; blocks until done, a minute at most, or until `shouldStop` (asked a few times
+/// a second) says to give up. Writes five numbers to `out`; returns 1 if it gave anything.
 @_cdecl("curveSystemMusicAnalyze")
-public func curveSystemMusicAnalyze(_ path: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<Double>) -> Int32 {
+public func curveSystemMusicAnalyze(_ path: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<Double>,
+                                    _ shouldStop: @convention(c) (UnsafeRawPointer?) -> Int32,
+                                    _ context: UnsafeRawPointer?) -> Int32 {
     CurveSystemMusicResult().write(to: out)
 #if canImport(MusicUnderstanding)
     if #available(macOS 27.0, *) {
@@ -91,7 +94,7 @@ public func curveSystemMusicAnalyze(_ path: UnsafePointer<CChar>, _ out: UnsafeM
         let box = ResultBox()
         let done = DispatchSemaphore(value: 0)
 
-        Task.detached(priority: .background) {
+        let task = Task.detached(priority: .background) {
             defer { done.signal() }
 
             do {
@@ -125,7 +128,15 @@ public func curveSystemMusicAnalyze(_ path: UnsafePointer<CChar>, _ out: UnsafeM
             }
         }
 
-        done.wait()
+        // Given up on: cancelled, and what it writes meanwhile isn't read
+        let giveUp = DispatchTime.now() + .seconds(60)
+        while done.wait(timeout: .now() + .milliseconds(100)) == .timedOut {
+            if shouldStop(context) != 0 || DispatchTime.now() >= giveUp {
+                task.cancel()
+                return 0
+            }
+        }
+
         box.result.write(to: out)
         return box.ok ? 1 : 0
     }

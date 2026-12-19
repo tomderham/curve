@@ -145,6 +145,7 @@ struct ScanSummary
 {
     bool offline = false;           // the root isn't there (a drive not mounted): the index is kept
     bool cancelled = false;         // stopped part way: the index is as it was
+    bool failed = false;            // couldn't be read through (a drive gone mid-scan): the index is as it was
     bool saved = false;
     int files = 0;                  // audio files found
     int read = 0;                   // read, being new or changed

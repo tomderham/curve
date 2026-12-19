@@ -632,15 +632,19 @@ ScanSummary scanRoot (LoopIndex& index, const ScanOptions& options,
         const auto& path = it->path();
         const auto name = path.filename().string();
 
+        // Asked of each file with its own error: one that can't be looked at is skipped, rather
+        // than ending the walk
+        std::error_code entryError;
+
         // Hidden files and folders, and the "._" files macOS leaves on other disks
         if (! name.empty() && name[0] == '.')
         {
-            if (it->is_directory (error))
+            if (it->is_directory (entryError))
                 it.disable_recursion_pending();
             continue;
         }
 
-        if (it->is_symlink (error) || ! it->is_regular_file (error) || ! isAudioFile (path))
+        if (it->is_symlink (entryError) || ! it->is_regular_file (entryError) || ! isAudioFile (path))
             continue;
 
         struct stat info {};
@@ -680,6 +684,15 @@ ScanSummary scanRoot (LoopIndex& index, const ScanOptions& options,
         }
 
         found.push_back (std::move (e));
+    }
+
+    // The walk itself failed part way (the drive unplugged, say): what was found is only part of
+    // it, so the index stays as it was rather than losing the rest
+    if (error)
+    {
+        summary.offline = ! rootFile.isDirectory();
+        summary.failed = true;
+        return summary;
     }
 
     // Every file found was either reused from the old index or is new

@@ -116,14 +116,16 @@ void LooperNode::parameterValueChanged (int index, float newValue)
     else if (index == playOnceParam->getParameterIndex()) ++pressedOnce;
     else return;
 
-    // The audio thread takes the press, so it needs the interface back if it was released
-    Curve::AudioWake::request();
     triggerAsyncUpdate();
 }
 
 // On the message thread: what each press asks the audio thread to do
 void LooperNode::handleAsyncUpdate()
 {
+    // The audio thread takes the press, so it needs the interface back if it was released. Asked
+    // for here: the press may have come on MIDI's or the audio thread
+    Curve::AudioWake::request();
+
     // Back off, without telling anyone, so the next press sets them on again
     for (auto* p : { loopParam, stopParam, undoParam, clearParam, playOnceParam })
         p->setValue (0.0f);

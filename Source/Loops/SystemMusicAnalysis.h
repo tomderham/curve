@@ -34,6 +34,6 @@ struct Result
 bool isAvailable();
 
 /** Analyzes a file, blocking until done (a second or so): call it on a worker thread. False if it
-    couldn't. */
-bool analyze (const juce::File&, Result&);
+    couldn't, took too long, or `keepGoing` turned false meanwhile (it's given up on at once). */
+bool analyze (const juce::File&, Result&, const std::atomic<bool>* keepGoing = nullptr);
 } // namespace Loops::SystemMusicAnalysis

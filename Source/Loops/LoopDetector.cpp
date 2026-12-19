@@ -52,8 +52,11 @@ LoopDetector::~LoopDetector()
         const std::lock_guard<std::mutex> l (lock);
     }
     wake.notify_all();
-    stopThread (15000);
+
+    // The jobs running finish (Curve's own analysis of a file, which is bounded); those waiting
+    // aren't started. The thread then sees it's to stop, as the system's analysis does
     pool->removeAllJobs (true, 15000);
+    stopThread (15000);
 }
 
 void LoopDetector::setIndex (const juce::File& root, std::shared_ptr<const LoopIndex> index, int generation)
@@ -340,23 +343,38 @@ bool LoopDetector::runFirstPass()
 
     working.store (true);
     systemPass.store (false);
-    std::atomic<int> left { (int) batch.size() };
-    juce::WaitableEvent finished;
 
-    for (auto& job : batch)
+    // Shared with the jobs, which may outlast this call if the detector's stopping: they never
+    // reach into this thread's stack
+    struct Batch
     {
-        pool->addJob ([this, &job, &left, &finished]
+        std::vector<Job> jobs;
+        std::atomic<int> left { 0 };
+        juce::WaitableEvent finished;
+    };
+
+    auto shared = std::make_shared<Batch>();
+    shared->jobs = std::move (batch);
+    shared->left.store ((int) shared->jobs.size());
+
+    for (size_t i = 0; i < shared->jobs.size(); ++i)
+    {
+        pool->addJob ([this, shared, i]
         {
+            auto& job = shared->jobs[i];
             job.result = analyze (job.file, job.entry, false, formats);
 
-            if (--left == 0)
-                finished.signal();
+            if (--shared->left == 0)
+                shared->finished.signal();
         });
     }
 
-    finished.wait (-1);
+    // Stopping: what's done isn't stored, and is analyzed again next time
+    while (! shared->finished.wait (100))
+        if (threadShouldExit())
+            return false;
 
-    for (auto& job : batch)
+    for (auto& job : shared->jobs)
         store (*job.work, job.path, std::move (job.result));
 
     return true;
@@ -381,7 +399,13 @@ bool LoopDetector::runSystemPass()
 
             working.store (true);
             systemPass.store (true);
-            store (*r, path, analyze (r->root.getChildFile (juce::String::fromUTF8 (path.c_str())), *entry, true, formats));
+            auto result = analyze (r->root.getChildFile (juce::String::fromUTF8 (path.c_str())), *entry, true, formats, alive.get());
+
+            // Given up on as Curve quits: not stored as tried, so it's tried again next time
+            if (threadShouldExit())
+                return false;
+
+            store (*r, path, std::move (result));
             return true;
         }
     }
@@ -423,7 +447,7 @@ void LoopDetector::run()
 
 //==============================================================================
 LoopIndex::Analysis LoopDetector::analyze (const juce::File& file, const LoopIndex::Entry& entry, bool useSystemAnalysis,
-                                           juce::AudioFormatManager& formats)
+                                           juce::AudioFormatManager& formats, const std::atomic<bool>* keepGoing)
 {
     LoopIndex::Analysis result;
     auto& d = result.detected;
@@ -460,7 +484,7 @@ LoopIndex::Analysis LoopDetector::analyze (const juce::File& file, const LoopInd
     // The system's analysis, where it's needed and this Mac has it
     SystemMusicAnalysis::Result system;
     const bool haveSystem = useSystemAnalysis && (needTempo || needKind || needKey) && SystemMusicAnalysis::isAvailable()
-                         && SystemMusicAnalysis::analyze (file, system);
+                         && SystemMusicAnalysis::analyze (file, system, keepGoing);
     d.systemTried = useSystemAnalysis && SystemMusicAnalysis::isAvailable();
 
     // Tempo: the system's if it gives whole bars, otherwise Curve's own

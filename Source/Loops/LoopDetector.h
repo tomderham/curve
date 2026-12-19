@@ -75,9 +75,10 @@ public:
     bool isWorking() const                      { return working.load(); }
     bool isWorkingOnSystemPass() const          { return working.load() && systemPass.load(); }
 
-    /** What it found in one file, from the file and what the index already knows of it (for tests). */
+    /** What it found in one file, from the file and what the index already knows of it (for tests).
+        The system's analysis is given up on if `keepGoing` turns false. */
     static LoopIndex::Analysis analyze (const juce::File& file, const LoopIndex::Entry&, bool useSystemAnalysis,
-                                        juce::AudioFormatManager&);
+                                        juce::AudioFormatManager&, const std::atomic<bool>* keepGoing = nullptr);
 
     /** Whether an entry is one detection looks at, and still has to. */
     static bool wants (const LoopIndex::Entry&);

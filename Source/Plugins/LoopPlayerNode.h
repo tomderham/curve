@@ -325,6 +325,7 @@ private:
     struct Retired { Render* render; juce::uint64 block; };
     std::vector<Retired> retired;
     std::atomic<Render*> usedMain { nullptr }, usedOld { nullptr };
+    std::atomic<juce::uint32> usedVersion { 0 };   // odd while the two are being changed
     std::atomic<juce::uint64> blocksDone { 0 };
 
     // Commands to the audio thread
@@ -369,7 +370,7 @@ private:
     int lastLaunched = auditionSlot;
     std::atomic<int> pressedNext { 0 }, pressedPrevious { 0 }, pressedStop { 0 }, chosenSlot { -1 };
     std::atomic<bool> pitchMoved { false };
-    bool settingControlsQuietly = false;
+    std::atomic<bool> settingControlsQuietly { false }, wakeWanted { false };
     int songKeyRoot = -1, kickTarget = -1;
     bool songKeyMinor = false;
     void showControlsOf (int slot);
