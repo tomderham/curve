@@ -89,7 +89,7 @@ namespace MicrophonePermission
             return 0;
         }
 
-        void answered (bool granted)
+        void answered ([[maybe_unused]] bool granted)
         {
             const bool stillUndetermined = readsAsUndetermined();
 
@@ -166,7 +166,7 @@ namespace MicrophonePermission
             while (ran && check.isRunning())
                 juce::Thread::sleep (20);
 
-            const auto elapsed = juce::Time::getMillisecondCounter() - started;
+            [[maybe_unused]] const auto elapsed = juce::Time::getMillisecondCounter() - started;
             CURVE_AUDIO_LOG ("[MicrophonePermission] checked in another process: %s, exit code %u, %u ms%s",
                              ran ? "ran" : "couldn't run", ran ? (unsigned) check.getExitCode() : 0u, (unsigned) elapsed,
                              elapsed > 3000 ? " (macOS asked)" : "");

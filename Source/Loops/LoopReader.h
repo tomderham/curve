@@ -86,6 +86,7 @@ public:
     bool isArray() const                { return kind == Type::array; }
     bool isObject() const               { return kind == Type::object; }
     double number (double fallback = 0) const { return kind == Type::number ? numberValue : (kind == Type::boolean ? numberValue : fallback); }
+    bool flag() const                   { const double n = number(); return n < 0 || n > 0; }  // non-zero, or true
     const std::string& string() const   { return stringValue; }
     const std::vector<Json>& items() const { return arrayItems; }
 
@@ -472,9 +473,9 @@ namespace ReaderDetail
         }
 
         if (source.has ("LoopMode"))
-            g.loopMode = source["LoopMode"].number() != 0 ? 1 : 0;
+            g.loopMode = source["LoopMode"].flag() ? 1 : 0;
 
-        g.userEdited = source["UserEdited"].number() != 0;
+        g.userEdited = source["UserEdited"].flag();
         g.duration = std::max (0.0, source["duration"].number());
         g.present = g.tempo > 0 || ! g.beats.empty();
         return g;

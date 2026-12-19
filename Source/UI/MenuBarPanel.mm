@@ -1847,7 +1847,7 @@ private:
         button->onColour = [[NSColor controlAccentColor] retain];
         button->compact = YES;
         button->momentary = YES;
-        button->onChange = [f = std::move (f)] (bool) { f(); };
+        button->onChange = [action = std::move (f)] (bool) { action(); };
         [button setToolTip: tip];
 
         if ([title length] == 0)

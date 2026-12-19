@@ -27,8 +27,10 @@ def labels():
 
 
 def used_labels(text, terms):
-    """Removes each label once matched, so that 'Audio Settings' doesn't also count as 'Settings'."""
+    """Removes each label once matched, so that 'Audio Settings' doesn't also count as 'Settings'.
+    A link's text names a guide page, which is translated, unless it's a label itself."""
     found = []
+    text = re.sub(r"\[([^\]]*)\]\(", lambda m: m.group(0) if m.group(1) in terms else "](", text)
 
     for term in terms:
         if term in text:

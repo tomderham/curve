@@ -751,7 +751,9 @@ public:
         message << "\n\nThe preset has been changed since. Restoring them doesn't change its file "
                    "unless you save.";
         break;
-      default:
+      case Reason::none:
+      case Reason::didntShutDownCleanly:
+      case Reason::masterPresetChanged:
         break;
       }
 

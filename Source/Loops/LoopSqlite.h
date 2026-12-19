@@ -71,8 +71,10 @@ inline std::string readOnlyUri (const std::string& path)
     static const char* hex = "0123456789ABCDEF";
     std::string uri = "file:";
 
-    for (unsigned char c : path)
+    for (const char character : path)
     {
+        const auto c = static_cast<unsigned char> (character);
+
         if (c == '%' || c == '?' || c == '#' || c == ' ' || c < 0x20 || c >= 0x7f)
         {
             uri += '%';
