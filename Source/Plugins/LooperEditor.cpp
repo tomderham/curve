@@ -13,6 +13,7 @@
 */
 
 #include "LooperNode.h"
+#include "DrawnState.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 
@@ -527,9 +528,37 @@ private:
 
     void timerCallback() override
     {
-        looper.getOverview (overview, juce::jmax (1, (waveArea.getWidth() - 12) / 3));
+        // Not while the layout leaves the loop out, in a small window
+        if (waveArea.getHeight() >= 12)
+            looper.getOverview (overview, juce::jmax (1, (waveArea.getWidth() - 12) / 3));
+        else
+            overview.clear();
+
         update();
-        repaint();
+
+        // Each part only when what it shows has changed, e.g. only the loop as it plays
+        const auto s = looper.getState();
+        const bool aboutToRecord = s == State::waiting || s == State::countIn;
+
+        headerDrawn.add ((int) s);
+        headerDrawn.add (aboutToRecord ? (int) (juce::Time::getMillisecondCounter() / 16) : 0);   // the light pulses
+        headerDrawn.add (s == State::countIn ? looper.getCountInBeat() : 0);
+        headerDrawn.add (s == State::playing && looper.isPlayingOnce());
+        headerDrawn.add ((long long) (getTitle() + "\n" + getDetail()).hashCode64());
+
+        if (headerDrawn.changed())
+            repaint (lightArea.getUnion (infoArea));
+
+        waveDrawn.add ((int) s);
+
+        for (const auto peak : overview)
+            waveDrawn.add ((double) peak, 0.002);
+
+        const auto length = looper.getLoopLength();
+        waveDrawn.add (length > 0 ? (double) looper.getPosition() / (double) length * waveArea.getWidth() : -1.0, 0.25);
+
+        if (waveDrawn.changed())
+            repaint (waveArea);
     }
 
     void update()
@@ -555,7 +584,14 @@ private:
             case State::stopped:     mainButton.title = "Play";    mainButton.hint = "play from the start"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
         }
 
-        mainButton.repaint();
+        // Only when it changes
+        if (mainButton.title != shownMainTitle || mainButton.hint != shownMainHint || mainButton.colour != shownMainColour)
+        {
+            shownMainTitle = mainButton.title;
+            shownMainHint = mainButton.hint;
+            shownMainColour = mainButton.colour;
+            mainButton.repaint();
+        }
 
         stopButton.setEnabled (s == State::playing || s == State::overdubbing || s == State::recording);
         onceButton.setEnabled (s == State::recording || (hasLoop && (s == State::playing || s == State::overdubbing || s == State::stopped)));
@@ -608,6 +644,9 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> lightArea, infoArea, waveArea, optionsArea;
     std::vector<float> overview;
+    DrawnState headerDrawn, waveDrawn;
+    juce::String shownMainTitle, shownMainHint;
+    juce::Colour shownMainColour;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LooperEditor)
 };

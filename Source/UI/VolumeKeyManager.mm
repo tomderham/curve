@@ -643,6 +643,14 @@ namespace
             AudioObjectAddPropertyListenerBlock (kAudioObjectSystemObject, &defaultOutputAddress,
                                                  dispatch_get_main_queue(), defaultOutputListener);
 
+            // An interface plugged in or out: Curve's output may be another device now, or none
+            devicesListener = Block_copy (^(UInt32, const AudioObjectPropertyAddress*) {
+                interfaceKnown = false;
+                update();
+            });
+            AudioObjectAddPropertyListenerBlock (kAudioObjectSystemObject, &devicesAddress,
+                                                 dispatch_get_main_queue(), devicesListener);
+
             // At launch as well as when the keys are turned on, e.g. after access was reset
             // or a rebuilt Curve no longer matches the entry in System Settings
             requestAccessIfNeeded();
@@ -661,6 +669,10 @@ namespace
             AudioObjectRemovePropertyListenerBlock (kAudioObjectSystemObject, &defaultOutputAddress,
                                                     dispatch_get_main_queue(), defaultOutputListener);
             Block_release (defaultOutputListener);
+
+            AudioObjectRemovePropertyListenerBlock (kAudioObjectSystemObject, &devicesAddress,
+                                                    dispatch_get_main_queue(), devicesListener);
+            Block_release (devicesListener);
 
             [overlay close];
             [overlay release];
@@ -744,6 +756,7 @@ namespace
 
             curveOutputDevice = name;
             curveOutputChannels = channels;
+            interfaceKnown = false;
             update();
         }
 
@@ -800,15 +813,21 @@ namespace
         }
 
         // The interface's own volume, which macOS's volume menu sets, for Curve's output channels
+        // Looked for once, and again only when Curve's output changes or an interface comes or goes:
+        // the volume strip asks several times a second, and looking is many calls to CoreAudio
         AudioObjectID getInterfaceWithVolume() const
         {
-            const auto device = (AudioObjectID) IdleReleaseCoreAudio::findDeviceID (curveOutputDevice, IdleReleaseCoreAudio::Direction::output);
+            if (! interfaceKnown)
+            {
+                const auto device = (AudioObjectID) IdleReleaseCoreAudio::findDeviceID (curveOutputDevice, IdleReleaseCoreAudio::Direction::output);
 
-            if (curveOutputDevice.isEmpty() || device == kAudioObjectUnknown
-                || ! macOSVolumeReachesChannels (device, curveOutputChannels))
-                return kAudioObjectUnknown;
+                interfaceWithVolume = curveOutputDevice.isEmpty() || device == kAudioObjectUnknown
+                                        || ! macOSVolumeReachesChannels (device, curveOutputChannels)
+                                    ? kAudioObjectUnknown : device;
+                interfaceKnown = true;
+            }
 
-            return device;
+            return interfaceWithVolume;
         }
 
         // From the menu bar panel's slider: as a key press would set it, without the overlay
@@ -842,13 +861,19 @@ namespace
             kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
         };
 
+        static inline const AudioObjectPropertyAddress devicesAddress {
+            kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
+        };
+
         VolumeKeyManager::Mode mode = VolumeKeyManager::Mode::off;
         bool overlayEnabled = true;
         juce::String curveOutputDevice;
         juce::BigInteger curveOutputChannels;
         KeyTap tap;
         CurveVolumeOverlay* overlay = nil;
-        AudioObjectPropertyListenerBlock defaultOutputListener = nil;
+        AudioObjectPropertyListenerBlock defaultOutputListener = nil, devicesListener = nil;
+        mutable AudioObjectID interfaceWithVolume = kAudioObjectUnknown;
+        mutable bool interfaceKnown = false;
 
         struct SaveTimer final : juce::Timer
         {

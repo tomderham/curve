@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "MeterDsp.h"
+#include "DrawnState.h"
 #include "../UI/CurveColours.h"
 
 //==============================================================================
@@ -133,6 +134,19 @@ public:
 
     float getRmsDb (size_t ch) const noexcept   { return rmsDb[ch]; }
     float getHoldDb (size_t ch) const noexcept  { return holdDb[ch]; }
+
+    /** What drawBar() and the readouts show for the first numChannels channels, for DrawnState. */
+    void addTo (DrawnState& state, int numChannels) const
+    {
+        for (size_t ch = 0; ch < (size_t) juce::jlimit (0, MeterDsp::maxChannels, numChannels); ++ch)
+        {
+            for (const auto db : { rmsDb[ch], peakDb[ch], holdDb[ch] })
+                state.add (juce::jmax (minDb - 1.0f, db), 0.05f);   // below the scale, all the same
+
+            state.add (rmsReadouts[ch].get(), 0.05f);
+            state.add (peakReadouts[ch].get(), 0.05f);
+        }
+    }
 
     /** For numbers: the RMS, and the highest true peak of the last 1.5 s, refreshed 4 times a second. */
     float getRmsReadoutDb (size_t ch) const noexcept   { return rmsReadouts[ch].get(); }

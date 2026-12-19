@@ -16,6 +16,7 @@
 // reads, with the instrument's strings below and its mute footswitch beside.
 
 #include "TunerNode.h"
+#include "DrawnState.h"
 #include "ScalingEditor.h"
 #include "../UI/CurveColours.h"
 
@@ -156,7 +157,28 @@ public:
             pluckFade = juce::jmax (0.0, pluckFade - seconds);
         }
 
-        repaint();
+        // Only when what it shows has changed: not 60 times a second with no note, the needle at rest
+        drawn.add (intonationMode);
+        drawn.add (intonation.step);
+        drawn.add (intonation.openHz, 0.001);
+        drawn.add (intonation.frettedHz, 0.001);
+        drawn.add (intonation.offsetCents(), 0.01);
+        drawn.add ((int) r.state);
+        drawn.add (r.note);
+        drawn.add (r.string);
+        drawn.add (r.hz, 0.001);
+        drawn.add (r.cents, 0.01);
+        drawn.add (r.strobeTurns, 0.0005);
+        drawn.add ((double) r.fundamentalLevel, 0.002);
+        drawn.add (snapshot.measuring);
+        drawn.add (snapshot.pinnedString);
+        drawn.add ((int) snapshot.stringNotes.size());
+        drawn.add (needle, 0.01);
+        drawn.add (pluckPeak, 0.01);
+        drawn.add (pluckFade, 0.002);
+
+        if (drawn.changed())
+            repaint();
     }
 
     void paint (juce::Graphics& g) override
@@ -491,6 +513,7 @@ private:
     bool intonationMode = false;
     TunerDsp::IntonationCheck intonation;
     double needle = 0.0, needleSpeed = 0.0, pluckPeak = 0.0, pluckFade = 0.0;
+    DrawnState drawn;
 };
 
 //==============================================================================
@@ -504,7 +527,21 @@ public:
     void update (const TunerNode::Snapshot& s)
     {
         snapshot = s;
-        repaint();
+
+        // Only when what it shows has changed
+        drawn.add (snapshot.pinnedString);
+        drawn.add ((int) snapshot.reading.state);
+        drawn.add (snapshot.reading.string);
+        drawn.add (snapshot.reading.cents, 0.01);
+
+        for (const auto note : snapshot.stringNotes)
+            drawn.add (note);
+
+        for (const auto cents : snapshot.stringCents)
+            drawn.add (cents, 0.01);   // NaN, for none, compares as itself
+
+        if (drawn.changed())
+            repaint();
     }
 
     void paint (juce::Graphics& g) override
@@ -585,6 +622,7 @@ public:
 
 private:
     TunerNode::Snapshot snapshot;
+    DrawnState drawn;
 };
 
 class StringRowWithTips final : public juce::Component, public juce::SettableTooltipClient

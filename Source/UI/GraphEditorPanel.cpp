@@ -54,6 +54,7 @@
 #include "GitHubUpdater.h"
 #include "GraphLayout.h"
 #include "MultiCoreProcessing.h"
+#include "../Plugins/DrawnState.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/MeterNode.h"
 #include "../Plugins/NodeBuses.h"
@@ -787,6 +788,32 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         if (Curve::MultiCore::isLoadShown())
             paintLoad (g, box);
+    }
+
+    // A few times a second: the load's bar and figure repainted only as what they show changes, and
+    // once more as they're turned off
+    void refreshLoad (bool shown)
+    {
+        const auto box = getLocalBounds().reduced (4, pinSize);
+        auto node = graph.graph.getNodeForId (pluginID);
+
+        if (shown && node != nullptr && node->getProcessor() != nullptr)
+        {
+            const auto load = node->getProcessingLoad();
+            const auto width = (float) box.getWidth();
+            loadDrawn.add (load.average < 0.0095f ? -1 : roundToInt (100.0f * load.average));
+            loadDrawn.add (load.average < 0.25f ? 0 : load.average < 0.5f ? 1 : 2);
+            loadDrawn.add (roundToInt (width * jlimit (0.0f, 1.0f, load.average)));
+            loadDrawn.add (roundToInt (width * jlimit (0.0f, 1.0f, load.peak)));
+            loadDrawn.add (node->runsOnRenderingThread());
+        }
+        else
+        {
+            loadDrawn.add (-2);
+        }
+
+        if (loadDrawn.changed())
+            repaint (box.withTop (box.getBottom() - 16));
     }
 
     // While asked for, for diagnosing: the node's load, as a bar along its bottom edge and a figure,
@@ -1613,6 +1640,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     static constexpr int bypassMargin = 6;
     static constexpr float cornerSize = 6.0f;
     std::unique_ptr<NodeBypassButton> bypassButton;
+    DrawnState loadDrawn;
     std::unique_ptr<NodeWindowButton> windowButton;
 
 public:
@@ -2907,7 +2935,7 @@ void GraphEditorPanel::refreshLoads()
 
     if (shown || wasShowingLoad)
         for (auto* node : nodes)
-            node->repaint();
+            node->refreshLoad (shown);
 
     wasShowingLoad = shown;
 }

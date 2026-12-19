@@ -118,7 +118,13 @@ public:
 
         bars.update (r.rmsDb, r.peakDb, r.hasAudio, timerHz);
 
-        repaint();
+        // Only when what it shows has changed: still once the bars have fallen away
+        drawn.add (numChannels);
+        drawn.add (correlation, 0.002f);
+        bars.addTo (drawn, numChannels);
+
+        if (drawn.changed())
+            repaint();
     }
 
     void paint (juce::Graphics& g) override
@@ -211,6 +217,7 @@ private:
 
     int numChannels = 2;
     LevelBars bars;
+    DrawnState drawn;
     float correlation = 0.0f;
 };
 
@@ -238,7 +245,17 @@ public:
             vuReadouts[ch].update (vu[ch], timerHz);
         }
 
-        repaint();
+        // Only when what it shows has changed: still once the needles are at rest
+        drawn.add (numChannels);
+
+        for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
+        {
+            drawn.add (needle[ch], 0.0005f);
+            drawn.add (vuReadouts[ch].get(), 0.05f);
+        }
+
+        if (drawn.changed())
+            repaint();
     }
 
     void paint (juce::Graphics& g) override
@@ -361,6 +378,7 @@ private:
     int numChannels = 2;
     std::array<float, MeterDsp::maxChannels> vu { noReading, noReading }, needle { 0.0f, 0.0f };
     std::array<LevelReadout, MeterDsp::maxChannels> vuReadouts {};
+    DrawnState drawn;
 };
 
 //==============================================================================
@@ -384,18 +402,29 @@ public:
         if (r.hasAudio && ++framesSinceHistory >= timerHz / historyPerSecond)
         {
             framesSinceHistory = 0;
-            momentaryHistory[(size_t) historyIndex] = r.momentary;
-            shortTermHistory[(size_t) historyIndex] = r.shortTerm;
+            const auto i = (size_t) historyIndex;
+            historyReadings += (r.momentary > noReading || r.shortTerm > noReading ? 1 : 0)
+                             - (momentaryHistory[i] > noReading || shortTermHistory[i] > noReading ? 1 : 0);
+            momentaryHistory[i] = r.momentary;
+            shortTermHistory[i] = r.shortTerm;
             historyIndex = (historyIndex + 1) % historySize;
         }
 
-        repaint();
+        // Only when what it shows has changed. The history scrolls only while it has readings
+        drawn.add (momentaryReadout.get(), 0.05f);
+        drawn.add (shortTermReadout.get(), 0.05f);
+        drawn.add (readings.integrated, 0.05f);
+        drawn.add (historyReadings > 0 ? historyIndex : -1);
+
+        if (drawn.changed())
+            repaint();
     }
 
     void clearHistory()
     {
         momentaryHistory.fill (noReading);
         shortTermHistory.fill (noReading);
+        historyReadings = 0;
         momentaryReadout.reset();
         shortTermReadout.reset();
         repaint();
@@ -522,6 +551,8 @@ private:
     Readings readings;
     std::array<float, historySize> momentaryHistory {}, shortTermHistory {};
     int historyIndex = 0, framesSinceHistory = 0;
+    int historyReadings = 0;   // entries with a reading in either history
+    DrawnState drawn;
 };
 
 //==============================================================================
@@ -567,7 +598,16 @@ public:
         for (size_t i = 0; i < numBins; ++i)
             heldDb[i] = juce::jmax (smoothedDb[combined][i], heldDb[i] - 8.0f / (float) timerHz);
 
-        repaint();
+        // Only when what it shows has changed: still once the curves have fallen to the floor
+        for (const auto& curve : smoothedDb)
+            for (const auto db : curve)
+                drawn.add (juce::jmax (plotMinDb - 1.0f, db), 0.05f);
+
+        for (const auto db : heldDb)
+            drawn.add (juce::jmax (plotMinDb - 1.0f, db), 0.05f);
+
+        if (drawn.changed())
+            repaint();
     }
 
     void paint (juce::Graphics& g) override
@@ -783,6 +823,7 @@ private:
     std::array<float, 2 * (size_t) fftSize> fftData {};
     std::array<std::array<float, numBins>, 3> targetDb {}, smoothedDb {};
     std::array<float, numBins> heldDb {};
+    DrawnState drawn;
     int writeIndex = 0;
     bool split = false;
 };

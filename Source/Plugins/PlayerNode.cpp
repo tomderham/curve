@@ -13,6 +13,7 @@
 */
 
 #include "PlayerNode.h"
+#include "DrawnState.h"
 #include "AudioWake.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
@@ -422,8 +423,11 @@ private:
 
     void timerCallback() override
     {
-        playButton.glyph = player.isPlaying() ? Glyph::pause : Glyph::play;
-        playButton.repaint();
+        if (const auto glyph = player.isPlaying() ? Glyph::pause : Glyph::play; playButton.glyph != glyph)
+        {
+            playButton.glyph = glyph;
+            playButton.repaint();
+        }
 
         if (player.isPlaying() != wasPlaying)
         {
@@ -434,8 +438,17 @@ private:
         if (! levelSlider.isMouseButtonDown())
             levelSlider.setValue (player.getLevelParameter().get(), juce::dontSendNotification);
 
-        repaint (titleArea);
-        repaint (waveArea);
+        // Only as the time shown, or where the waveform shows it's playing, changes
+        titleDrawn.add ((long long) (formatTime (player.getPosition()) + " / " + formatTime (player.getLength())).hashCode64());
+
+        if (titleDrawn.changed())
+            repaint (titleArea);
+
+        const auto length = thumbnail.getTotalLength();
+        waveDrawn.add (length > 0.0 ? player.getPosition() / length * waveArea.getWidth() : -1.0, 0.25);
+
+        if (waveDrawn.changed())
+            repaint (waveArea);
     }
 
     //==============================================================================
@@ -533,6 +546,7 @@ private:
     juce::ListBox list;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> titleArea, waveArea;
+    DrawnState titleDrawn, waveDrawn;
     bool isDraggingFiles = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PlayerEditor)

@@ -141,7 +141,15 @@ private:
                 rmsDb[(size_t) ch] = juce::Decibels::gainToDecibels (meter.getRms (ch), LevelBars::noReading);
             }
             bars.update (rmsDb, peakDb, hasAudio, timerHz);
-            repaint();
+
+            // Only when what it shows has changed: still once the bars have fallen away
+            const int channels = juce::jlimit (1, (int) MeterDsp::maxChannels, node.getTotalNumOutputChannels());
+            drawn.add (channels);
+            bars.addTo (drawn, channels);
+
+            if (drawn.changed())
+                repaint();
+
             return;
         }
 
@@ -175,6 +183,7 @@ private:
     float shown = 0.0f, latestReduction = 0.0f;
     int framesWithoutAudio = 0;
     LevelBars bars;
+    DrawnState drawn;
     LevelReadout reductionReadout { LevelReadout::Kind::peak };
     std::uint32_t lastBlocks = 0;
 };

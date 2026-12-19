@@ -13,6 +13,7 @@
 */
 
 #include "AudioRecorderNode.h"
+#include "DrawnState.h"
 #include "../UI/CurveFolders.h"
 #include "../UI/CurveColours.h"
 #include <tuple>
@@ -196,11 +197,7 @@ public:
             if (column.level <= 0.0f)
                 continue;
 
-            // Louder is taller, over the top 30 dB: quiet playing still shows, and a few dB below
-            // full scale looks it, rather than nearly full as on a meter's 60 dB scale. -6 dB is
-            // four fifths of the height, -15 dB half
-            const auto db = juce::jmin (0.0f, juce::Decibels::gainToDecibels (column.level, -waveformRangeDb));
-            const auto height = juce::jmax (1.0f, (db + waveformRangeDb) / waveformRangeDb * inner.getHeight() * 0.5f);
+            const auto height = columnHeight (column.level, inner.getHeight());
 
             g.setColour (column.recorded ? Curve::Colours::danger.withAlpha (0.9f) : Curve::Colours::dimText.withAlpha (0.5f));
             g.fillRoundedRectangle (inner.getX() + (float) i * columnWidth, mid - height,
@@ -353,17 +350,50 @@ private:
 
     struct Peak { float level = 0.0f; bool recorded = false; };
 
+    // Half a column's height. Louder is taller, over the top 30 dB: quiet playing still shows, and
+    // a few dB below full scale looks it, rather than nearly full as on a meter's 60 dB scale.
+    // -6 dB is four fifths of the height, -15 dB half
+    static float columnHeight (float level, float innerHeight)
+    {
+        if (level <= 0.0f)
+            return 0.0f;
+
+        const auto db = juce::jmin (0.0f, juce::Decibels::gainToDecibels (level, -waveformRangeDb));
+        return juce::jmax (1.0f, (db + waveformRangeDb) / waveformRangeDb * innerHeight * 0.5f);
+    }
+
     void timerCallback() override
     {
         // One column of the waveform per tick
         peaks[peakIndex] = { recorder.readPeak(), recorder.isRecording() };
         peakIndex = (peakIndex + 1) % peaks.size();
 
-        recordButton.pulse = 0.5f + 0.5f * std::sin ((float) juce::Time::getMillisecondCounter() * 0.006f);
-        recordButton.repaint();
+        // The button pulses only while recording
+        if (const bool rec = recorder.isRecording(); rec || rec != buttonShowedRecording)
+        {
+            buttonShowedRecording = rec;
+            recordButton.pulse = 0.5f + 0.5f * std::sin ((float) juce::Time::getMillisecondCounter() * 0.006f);
+            recordButton.repaint();
+        }
 
         update();
-        repaint (waveformArea);
+
+        // The waveform scrolls, but only when that shows: not while it's silent, or columns too quiet
+        // to be more than a line are all it has
+        if (waveformArea.getHeight() >= 12)
+        {
+            const auto inner = waveformArea.toFloat().reduced (6.0f, 6.0f);
+
+            for (size_t i = 0; i < peaks.size(); ++i)
+            {
+                const auto& column = peaks[(peakIndex + i) % peaks.size()];
+                waveDrawn.add (columnHeight (column.level, inner.getHeight()), 0.25);
+                waveDrawn.add (column.recorded && column.level > 0.0f);
+            }
+
+            if (waveDrawn.changed())
+                repaint (waveformArea);
+        }
 
         // A scene switch sets the node's options in place, with its window open: shown as it has
         // them. The name isn't while it's being typed
@@ -584,6 +614,8 @@ private:
     juce::Rectangle<int> waveformArea, formArea;
     static constexpr float waveformRangeDb = 30.0f;
     std::array<Peak, 240> peaks {}; // 8 seconds at 30 a second
+    DrawnState waveDrawn;
+    bool buttonShowedRecording = false;
     size_t peakIndex = 0;
     bool wasRecording = false, wasNormalizing = false;
 
