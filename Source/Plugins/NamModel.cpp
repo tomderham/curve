@@ -53,6 +53,17 @@ namespace iplug { constexpr double PI = 3.14159265358979323846; }
 namespace dsp { constexpr int DEFAULT_BLOCK_SIZE = 512; }
 #include "dsp/ResamplingContainer/ResamplingContainer.h"
 
+// The resampler's filter tables, 3 MB for each kind of resampler, are filled the first time one is
+// made. As a template's members they'd be weak symbols, which the linker stores in the binary,
+// zeros and all; defined here, they're ordinary ones, which take no space in it. The sizes are the
+// header's: kTablePoints + 1 by kFilterWidth (2 A)
+#define CURVE_NAM_RESAMPLER_TABLES(channels)                                                             \
+    template <> double dsp::LanczosResampler<double, channels, 12>::sTable alignas (16)[8192 + 1][24] {};    \
+    template <> double dsp::LanczosResampler<double, channels, 12>::sDeltaTable alignas (16)[8192 + 1][24] {};
+CURVE_NAM_RESAMPLER_TABLES (1)
+CURVE_NAM_RESAMPLER_TABLES (2)
+#undef CURVE_NAM_RESAMPLER_TABLES
+
 namespace NamDsp
 {
     namespace
