@@ -83,6 +83,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/DigitalDelayEditor.cpp
     Source/Plugins/IRLoaderNode.cpp
     Source/Plugins/IRLoaderEditor.cpp
+    Source/Plugins/NamLoaderNode.cpp
+    Source/Plugins/NamLoaderEditor.cpp
     Source/Plugins/GraphicEqNode.cpp
     Source/Plugins/GraphicEqEditor.cpp
     Source/Plugins/ExciterNode.cpp
@@ -155,7 +157,28 @@ target_compile_definitions(Curve PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_SILENCE_XCODE_15_LINKER_WARNING=1)
 
+# The NAM Loader's engine: NeuralAmpModelerCore and AudioDSPTools's resampler (both MIT, pinned
+# submodules), with Eigen and nlohmann/json, behind NamModel, the one file that includes them. Built
+# on its own, optimized even in development builds (a model is too slow to play otherwise), with
+# the upstream code's warnings off
+file(GLOB CURVE_NAM_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore/NAM/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore/NAM/wavenet/*.cpp")
+# An object library, not a static one: each architecture registers itself from its own file, which
+# nothing refers to, so a static library's linker would leave it out ("No config parser registered")
+add_library(CurveNam OBJECT ${CURVE_NAM_SOURCES} Source/Plugins/NamModel.cpp)
+target_include_directories(CurveNam SYSTEM PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore/Dependencies/eigen"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore/Dependencies/nlohmann"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/AudioDSPTools")
+target_compile_features(CurveNam PRIVATE cxx_std_20)
+target_compile_definitions(CurveNam PRIVATE NAM_ENABLE_A2_FAST)
+target_compile_options(CurveNam PRIVATE -O3 -w)
+set_target_properties(CurveNam PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
 target_link_libraries(Curve PRIVATE
+    CurveNam
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_recommended_config_flags

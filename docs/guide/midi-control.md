@@ -109,5 +109,6 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Music Remote | Play/Pause, Next Track and Previous Track |
 | Score Viewer | Next Page and Previous Page |
 | IR Loader | Next IR and Previous IR, and its knobs |
+| NAM Loader | Next Model and Previous Model, Output Mode and its knobs |
 
 Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Delay isn't mappable.

@@ -130,6 +130,7 @@ Stereo Inverted
 Previous Master
 Factory Presets
 Plug-in Formats
+Calibrate Input
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -148,6 +149,7 @@ Detune Shallow
 Lookahead Time
 Master Presets
 File not found
+Previous Model
 Curve Plugins
 Follow System
 Open at Login
@@ -157,6 +159,7 @@ Toggle Bypass
 Vary by Scene
 2nd to 3rd Up
 Digital Delay
+Model Loaders
 Audio Output
 Invert Phase
 Liquid Glass
@@ -167,6 +170,7 @@ Score Viewer
 Undo Tidy Up
 Oversampling
 User Presets
+Analog Delay
 Temperament
 Sensitivity
 About Curve
@@ -198,6 +202,8 @@ Octave Down
 Fourth Down
 Two Octaves
 Update List
+Bass Chorus
+Output Mode
 Start Over
 Compressor
 Curve Help
@@ -209,8 +215,6 @@ Quit Curve
 Retry Scan
 Sync Index
 Continuous
-Bass Chorus
-Analog Delay
 Modulation
 High Decay
 Saturation
@@ -227,6 +231,12 @@ Graphic EQ
 Interval 2
 Save As...
 Move Right
+Low Filter
+NAM Loader
+NAM Models
+Normalized
+Calibrated
+Next Model
 Listen To
 Chromatic
 Audio I/O
@@ -269,12 +279,12 @@ Fourth Up
 Octave Up
 Rename...
 Move Left
+Rise Time
 Loudness
 MIDI I/O
 Settings
 Spectrum
 Turn Off
-Rise Time
 Pre-roll
 High Cut
 Harmonic
@@ -293,7 +303,6 @@ E.Level
 Vibrato
 Flanger
 Clipper
-Low Filter
 Low Cut
 Optical
 Release
@@ -315,13 +324,13 @@ Delay L
 Delay R
 Exciter
 Shimmer
-Volume
-Chorus
 Disable
 Enabled
 More...
-Smooth
 Tremolo
+Volume
+Chorus
+Smooth
 Levels
 Looper
 Player
@@ -348,12 +357,13 @@ Spread
 +Boost
 Op-Amp
 Bright
-Color
 Attack
 Supply
 Linked
 Source
 Filter
+Middle
+Color
 Tuner
 Depth
 Delay
@@ -414,16 +424,17 @@ Full
 Tune
 Solo
 Both
+Slim
 VCA
 OTA
 Pan
-
 Wah
 LFO
 Low
 Guv
 Mid
 Mix
+Raw
 TS
 SD
 OD

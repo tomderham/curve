@@ -52,6 +52,7 @@ Siehe [Das Menüleisten-Panel](menu-bar-panel.md).
 | Scores | Wo der Score Viewer zuerst sucht, wenn du Noten öffnest. | Dokumente |
 | Backing Tracks | Wo der Player zuerst sucht, wenn du Titel hinzufügst. | Musik |
 | Impulse Responses | Wo der IR Loader zuerst sucht, wenn du eine IR öffnest, und die IRs, durch die er springt, solange keine geöffnet ist. | Dokumente |
+| NAM Models | Wo der NAM Loader zuerst sucht, wenn du ein Modell öffnest, und die Modelle, durch die er springt, solange keines geöffnet ist. | Dokumente |
 
 Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ordner nicht mehr, verwendet Curve den Standardordner. Siehe [Curve Plugins](curve-plugins.md).
 

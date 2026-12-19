@@ -20,6 +20,7 @@
 #include "ScalingEditor.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
+#include "FileTree.h"
 
 namespace
 {
@@ -326,18 +327,18 @@ private:
                               });
     }
 
+    /** The chosen folder's tree, if the file is in it (or none is open), otherwise the file's
+        folder's: a submenu for each subfolder. */
     void showFolderMenu()
     {
-        const auto list = IRLoaderNode::listIrs (folderToBrowse());
+        const auto root = FileTree::menuRoot (node.getFile(), CurveFolders::get (CurveFolders::Kind::impulseResponses));
+        const auto tree = FileTree::scan (root, IRLoaderNode::listIrs);
         juce::PopupMenu menu;
-        if (list.isEmpty())
-            menu.addItem (-1, "No IRs in " + folderToBrowse().getFileName(), false);
-
-        constexpr int maxItems = 500;
-        for (int i = 0; i < juce::jmin (list.size(), maxItems); ++i)
-            menu.addItem (i + 1, list[i].getFileNameWithoutExtension(), true, list[i] == node.getFile());
-        if (list.size() > maxItems)
-            menu.addItem (-1, juce::String (list.size() - maxItems) + " more: use Open...", false);
+        juce::Array<juce::File> list;
+        if (tree.isEmpty())
+            menu.addItem (-1, "No IRs in " + root.getFileName(), false);
+        else
+            tree.addToMenu (menu, node.getFile(), list);
 
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (fileButton),
                             [safeThis = SafePointer<IRLoaderEditor> (this), list] (int chosen)

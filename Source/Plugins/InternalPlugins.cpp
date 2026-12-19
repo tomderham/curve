@@ -78,6 +78,7 @@
 #include "LoopPlayerNode.h"
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
+#include "NamLoaderNode.h"
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
 #include "SaturationNode.h"
@@ -302,6 +303,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         IRLoaderNode().fillInPluginDescription (irld);
         result.push_back (irld);
 
+        PluginDescription naml;
+        NamLoaderNode().fillInPluginDescription (naml);
+        result.push_back (naml);
+
         PluginDescription geq;
         GraphicEqNode().fillInPluginDescription (geq);
         result.push_back (geq);
@@ -461,6 +466,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<WidenerNode>(); },
         [] { return std::make_unique<DigitalDelayNode>(); },
         [] { return std::make_unique<IRLoaderNode>(); },
+        [] { return std::make_unique<NamLoaderNode>(); },
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },
         [] { return std::make_unique<SaturationNode>(); },

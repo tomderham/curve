@@ -52,6 +52,7 @@ Preferences विंडो में पाँच टैब हैं। Curve 
 | Scores | स्कोर खोलते समय Score Viewer सबसे पहले कहाँ देखता है। | Documents |
 | Backing Tracks | ट्रैक जोड़ते समय Player सबसे पहले कहाँ देखता है। | Music |
 | Impulse Responses | IR खोलते समय IR Loader सबसे पहले कहाँ देखता है, और जब कोई IR खुला न हो तो यह किन IR में आगे-पीछे जाता है। | Documents |
+| NAM Models | मॉडल खोलते समय NAM Loader सबसे पहले कहाँ देखता है, और जब कोई मॉडल खुला न हो तो यह किन मॉडल में आगे-पीछे जाता है। | Documents |
 
 कोई फ़ोल्डर चुनने के लिए Choose... पर क्लिक करें। यदि चुना गया फ़ोल्डर अब मौजूद नहीं है, तो Curve डिफ़ॉल्ट का उपयोग करता है। [Curve Plugins](curve-plugins.md) देखें।
 

@@ -1477,7 +1477,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
 
         // StringArrays, which own their names (an initializer_list in a pair wouldn't outlive the line)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
-            { "Impulse Responses", { "IR Loader" } },
+            { "Model Loaders",   { "IR Loader", "NAM Loader" } },
             { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
             { "Level",           { "Gain", "Volume", "Noise Gate", "Compressor", "Clipper", "Meter" } },
             { "Stereo",          { "Pan", "Stereo Utility", "Widener", "Mid/Side Encoder", "Mid/Side Decoder" } },

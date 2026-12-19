@@ -109,5 +109,6 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Music Remote | Play/Pause, Next Track et Previous Track |
 | Score Viewer | Next Page et Previous Page |
 | IR Loader | Next IR et Previous IR, et ses boutons |
+| NAM Loader | Next Model et Previous Model, Output Mode et ses boutons |
 
 Invert Phase, Mid/Side Encoder et Mid/Side Decoder n’ont aucun réglage : assignez plutôt leur contournement. Delay n’est pas assignable.

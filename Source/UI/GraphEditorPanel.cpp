@@ -267,6 +267,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
 
     if (name == "IR Loader")
         return "IR Loader: Plays your own impulse responses: a guitar cabinet and its microphone, a room, a hall, or any other IR file";
+    if (name == "NAM Loader")
+        return "NAM Loader: Plays Neural Amp Modeler models: amps, pedals and amps with their cabs, captured by the community";
 
     if (name == "Resonator")
         return "Resonator: Five tuned resonators that ring at the notes of a chord as you play into them, as late-1980s rack effects had";

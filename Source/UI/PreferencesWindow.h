@@ -356,7 +356,7 @@ private:
     };
 
     //==============================================================================
-    // The folders the recorder saves to, and scores, backing tracks and IRs are each opened from first
+    // The folders the recorder saves to, and scores, backing tracks, IRs and NAM models are each opened from first
     struct FilesPage final : public juce::Component
     {
         FilesPage()
@@ -370,6 +370,8 @@ private:
                     "Where the Player looks first when you add tracks.");
             addRow (CurveFolders::Kind::impulseResponses, "Impulse Responses:",
                     "Where the IR Loader looks first when you open an IR, and the IRs it steps through before one is open.");
+            addRow (CurveFolders::Kind::namModels, "NAM Models:",
+                    "Where the NAM Loader looks first when you open a model, and the models it steps through before one is open.");
         }
 
         void refresh()

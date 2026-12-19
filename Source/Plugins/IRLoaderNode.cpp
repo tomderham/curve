@@ -14,6 +14,7 @@
 
 #include "IRLoaderNode.h"
 #include "../UI/CurveFolders.h"
+#include "FileTree.h"
 
 //==============================================================================
 /** Reads the file, brings it to the session's rate, builds the engine and offers it to the
@@ -421,10 +422,18 @@ void IRLoaderNode::setFile (const juce::File& newFile)
 
 void IRLoaderNode::step (int direction)
 {
-    auto folder = file.getParentDirectory();
+    // With none open, the first or last in the chosen folder's tree, subfolders and all
+    const auto folder = file.getParentDirectory();
     if (file == juce::File() || ! folder.isDirectory())
-        folder = CurveFolders::get (CurveFolders::Kind::impulseResponses);
+    {
+        const auto tree = FileTree::scan (CurveFolders::get (CurveFolders::Kind::impulseResponses), listIrs);
+        const auto start = direction > 0 ? tree.first() : tree.last();
+        if (start != juce::File())
+            setFile (start);
+        return;
+    }
 
+    // Otherwise through the file's own folder
     const auto list = listIrs (folder);
     if (list.isEmpty())
         return;

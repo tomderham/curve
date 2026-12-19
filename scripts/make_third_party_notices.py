@@ -27,6 +27,31 @@ def whole(path):
     return path.read_text(encoding="utf-8", errors="replace").strip()
 
 
+nam = root / "third_party" / "NeuralAmpModelerCore"
+resampling = root / "third_party" / "AudioDSPTools" / "dsp" / "ResamplingContainer"
+
+
+def comment_block(path):
+    """A file's first /* ... */ comment: the license it carries."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    start = text.index("/*") + 2
+    return "\n".join(l.rstrip() for l in text[start:text.index("*/", start)].strip("\n").splitlines()).strip()
+
+
+def iplug_notice():
+    """The iPlug 2 license ResamplingContainer.h carries, from its comment."""
+    text = comment_block(resampling / "ResamplingContainer.h")
+    return text[:text.index("iPlug 2 includes the following")].strip()
+
+
+def nlohmann_notice():
+    """json.hpp's copyright line, with the MIT terms it points to (the same as NeuralAmpModelerCore's)."""
+    header = (nam / "Dependencies" / "nlohmann" / "json.hpp").read_text(encoding="utf-8", errors="replace")
+    copyright = next(l for l in header.splitlines() if "SPDX-FileCopyrightText" in l).split(":", 1)[1].strip()
+    terms = whole(nam / "LICENSE").split("\n\n", 2)[2]
+    return f"Copyright (c) {copyright}\n\n{terms}"
+
+
 # (name, what it does in Curve, license name, license text)
 components = [
     ("JUCE", "the application framework",
@@ -36,6 +61,19 @@ components = [
      whole(root / "third_party" / "signalsmith-stretch" / "LICENSE.txt")),
     ("Signalsmith Linear", "the FFT used by Signalsmith Stretch", "MIT",
      whole(root / "third_party" / "signalsmith-stretch" / "signalsmith-linear" / "LICENSE.txt")),
+    ("NeuralAmpModelerCore (Steven Atkinson)", "the NAM Loader's models", "MIT",
+     whole(nam / "LICENSE")),
+    ("AudioDSPTools (Steven Atkinson)", "the NAM Loader's resampling", "MIT",
+     whole(root / "third_party" / "AudioDSPTools" / "LICENSE")),
+    ("iPlug 2", "the NAM Loader's resampling (in AudioDSPTools)", "zlib-style",
+     iplug_notice()),
+    ("WDL (Cockos)", "the NAM Loader's resampling (in AudioDSPTools)", "zlib-style",
+     comment_block(resampling / "Dependencies" / "WDL" / "ptrlist.h")),
+    ("Eigen", "the NAM Loader's linear algebra (in NeuralAmpModelerCore)", "Mozilla Public License 2.0",
+     "Eigen's source is available at https://gitlab.com/libeigen/eigen; Curve uses it unmodified.\n\n"
+     + whole(nam / "Dependencies" / "eigen" / "COPYING.MPL2")),
+    ("JSON for Modern C++ (Niels Lohmann)", "reading NAM models (in NeuralAmpModelerCore)", "MIT",
+     nlohmann_notice()),
     ("FLAC", "reading and writing FLAC files (in JUCE)", "BSD",
      whole(juce / "juce_audio_formats" / "codecs" / "flac" / "Flac Licence.txt")),
     ("Ogg Vorbis", "reading and writing Ogg Vorbis files (in JUCE)", "BSD",

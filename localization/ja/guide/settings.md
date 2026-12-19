@@ -52,6 +52,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Scores | スコアを開くときにScore Viewerが最初に参照する場所。 | 書類 |
 | Backing Tracks | トラックを追加するときにPlayerが最初に参照する場所。 | ミュージック |
 | Impulse Responses | IRを開くときにIR Loaderが最初に参照する場所。何も開いていないときに切り替えるIRもここから選ばれます。 | 書類 |
+| NAM Models | モデルを開くときにNAM Loaderが最初に参照する場所。何も開いていないときに切り替えるモデルもここから選ばれます。 | 書類 |
 
 フォルダを選ぶにはChoose...をクリックします。選んだフォルダがなくなっている場合、Curveはデフォルトを使います。[Curve Plugins](curve-plugins.md)を参照してください。
 

@@ -109,5 +109,6 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Music Remote | Play/Pause、Next Track、Previous Track |
 | Score Viewer | Next Page、Previous Page |
 | IR Loader | Next IR、Previous IR、各ノブ |
+| NAM Loader | Next Model、Previous Model、Output Mode、各ノブ |
 
 Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Delayはマッピングできません。

@@ -52,6 +52,7 @@ Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 | Scores | L’endroit où Score Viewer regarde en premier quand vous ouvrez une partition. | Documents |
 | Backing Tracks | L’endroit où le Player regarde en premier quand vous ajoutez des pistes. | Musique |
 | Impulse Responses | L’endroit où l’IR Loader regarde en premier quand vous ouvrez une IR, et les IR qu’il parcourt tant qu’aucune n’est ouverte. | Documents |
+| NAM Models | L’endroit où le NAM Loader regarde en premier quand vous ouvrez un modèle, et les modèles qu’il parcourt tant qu’aucun n’est ouvert. | Documents |
 
 Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe plus, Curve utilise l’emplacement par défaut. Voir [Curve Plugins](curve-plugins.md).
 
