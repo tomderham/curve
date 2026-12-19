@@ -51,6 +51,7 @@ You can also step through master presets from a MIDI controller. See [MIDI contr
 - The master follows the preset's tempo and transport. It doesn't have its own.
 - MIDI from your controllers reaches the master's MIDI input as well as the preset's. MIDI mappings and MIDI Learn are for the preset's nodes only.
 - Show/Hide Plug-in Windows, Restore Window Layout and locking plug-in windows act on the preset's windows, not the master's.
-- A master preset has no Audio Input or Interface Loopback (In) node: it hears only what the preset sends. Bring sound in through the preset.
+- A master preset has no Audio Input node: bring that sound in through the preset.
+- A master preset can have an [Interface Loopback (In)](loopback.md) node, from Audio I/O in the right-click menu. For example, it can send what your Mac plays straight to your speaker correction, while you use presets for instruments. It works only while the preset has a Master node: with other presets, your Mac's audio goes straight to the interface, without the correction, unless the preset has a connected Interface Loopback (In) node of its own. If the preset has a connected Interface Loopback (In) node too, both are heard, so the sound is doubled if both reach the same outputs.
 - Master presets have no scenes.
 - Unsaved changes to the master are kept when Curve quits, and backed up, along with the preset's (see [Settings reference](settings.md)). Loading another master preset discards them.

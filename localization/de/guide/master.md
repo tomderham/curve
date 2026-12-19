@@ -51,6 +51,7 @@ Du kannst Master-Presets auch mit einem MIDI-Controller durchschalten. Siehe [MI
 - Der Master folgt dem Tempo und dem Transport des Presets. Er hat keine eigenen.
 - MIDI von deinen Controllern erreicht den MIDI-Eingang des Masters ebenso wie den des Presets. MIDI-Zuweisungen und MIDI Learn gelten nur für die Nodes des Presets.
 - Show/Hide Plug-in Windows, Restore Window Layout und das Sperren von Plug-in-Fenstern wirken auf die Fenster des Presets, nicht auf die des Masters.
-- Ein Master-Preset hat keinen Node Audio Input oder Interface Loopback (In): Es hört nur, was das Preset sendet. Hole Klang über das Preset herein.
+- Ein Master-Preset hat keinen Node Audio Input: Hole diesen Klang über das Preset herein.
+- Ein Master-Preset kann einen Node [Interface Loopback (In)](loopback.md) haben, über Audio I/O im Rechtsklickmenü. So kann es zum Beispiel das, was dein Mac abspielt, direkt an deine Lautsprecherkorrektur senden, während du Presets für Instrumente verwendest. Er funktioniert nur, solange das Preset einen Master-Node hat: Bei anderen Presets geht der Ton deines Mac ohne die Korrektur direkt an das Interface, es sei denn, das Preset hat selbst einen verbundenen Node Interface Loopback (In). Hat auch das Preset einen verbundenen Node Interface Loopback (In), sind beide zu hören, der Klang ist also doppelt vorhanden, wenn beide dieselben Ausgänge erreichen.
 - Master-Presets haben keine Szenen.
 - Ungesicherte Änderungen am Master werden beim Beenden von Curve zusammen mit denen am Preset aufbewahrt und gesichert (siehe [Einstellungen im Überblick](settings.md)). Beim Laden eines anderen Master-Presets werden sie verworfen.

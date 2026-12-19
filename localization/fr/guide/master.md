@@ -51,6 +51,7 @@ Vous pouvez aussi parcourir les presets de master depuis un contrôleur MIDI. Vo
 - Le master suit le tempo et le transport du preset. Il n’a pas les siens.
 - Le MIDI de vos contrôleurs atteint l’entrée MIDI du master comme celle du preset. Les assignations MIDI et MIDI Learn ne concernent que les nœuds du preset.
 - Show/Hide Plug-in Windows, Restore Window Layout et le verrouillage des fenêtres de plug-ins agissent sur les fenêtres du preset, pas sur celles du master.
-- Un preset de master n’a pas de nœud Audio Input ni Interface Loopback (In) : il n’entend que ce que le preset envoie. Faites entrer le son par le preset.
+- Un preset de master n’a pas de nœud Audio Input : faites entrer ce son par le preset.
+- Un preset de master peut avoir un nœud [Interface Loopback (In)](loopback.md), depuis Audio I/O dans le menu contextuel. Il peut par exemple envoyer ce que joue votre Mac directement à la correction de vos enceintes, pendant que vous utilisez les presets pour des instruments. Il ne fonctionne que tant que le preset comporte un nœud Master : avec les autres presets, le son de votre Mac va directement à l’interface, sans la correction, sauf si le preset a son propre nœud Interface Loopback (In) connecté. Si le preset a lui aussi un nœud Interface Loopback (In) connecté, on entend les deux, et le son est donc doublé s’ils atteignent les mêmes sorties.
 - Les presets de master n’ont pas de scènes.
 - Les modifications non enregistrées du master sont conservées quand Curve quitte, et sauvegardées, avec celles du preset (voir [Référence des réglages](settings.md)). Charger un autre preset de master les abandonne.

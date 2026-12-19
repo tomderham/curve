@@ -2431,8 +2431,8 @@ void GraphEditorPanel::mouseDrag (const MouseEvent& e)
 
 void GraphEditorPanel::createNewPlugin (const PluginDescriptionAndPreference& desc, Point<int> position)
 {
-    // Master only in a preset, From Preset only in a master preset, and one of it; no sources in
-    // a master preset
+    // Master only in a preset, From Preset only in a master preset, and one of it; no Audio
+    // Input in a master preset
     if (desc.pluginDescription.pluginFormatName == "Internal")
     {
         if (! graph.allowsNode (desc.pluginDescription.name))
@@ -4025,11 +4025,14 @@ void GraphDocumentComponent::propagateDeviceSettingsToNodes()
 
         bool anyActiveLoopback = false;
 
-        // The preset's, and the master's while it runs
-        for (auto* g : { graph.get(), graphPlayer.getMasterChain().isWanted() ? masterGraph.get() : nullptr })
+        // The preset's, and the master's. While the master isn't run, its nodes are made inactive:
+        // left active, they'd keep the tap, which mutes other apps, with nothing playing it
+        for (auto* g : { graph.get(), masterGraph.get() })
         {
             if (g == nullptr)
                 continue;
+
+            const bool isRun = g == graph.get() || isMasterWanted();
 
             for (auto* node : g->graph.getNodes())
             {
@@ -4046,7 +4049,7 @@ void GraphDocumentComponent::propagateDeviceSettingsToNodes()
                         }
                     }
 
-                    bool shouldBeActive = (! isBypassed) && hasOutputConnection;
+                    bool shouldBeActive = isRun && (! isBypassed) && hasOutputConnection;
                     if (shouldBeActive)
                         anyActiveLoopback = true;
 

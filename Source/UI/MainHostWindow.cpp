@@ -1303,6 +1303,8 @@ void MainHostWindow::changeListenerCallback (ChangeBroadcaster* changed)
     }
     else if (graphHolder != nullptr && changed == graphHolder->masterGraph.get())
     {
+        // Its Interface Loopback (In) nodes follow its connections, bypass and mute, as the preset's do
+        graphHolder->propagateDeviceSettingsToNodes();
         graphHolder->masterGraph->updatePluginWindowTitles();
         updateTitle();
     }
@@ -1529,7 +1531,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             }
             else if (t.category == "Audio I/O" || t.name.containsIgnoreCase ("Audio Input") || t.name.containsIgnoreCase ("Audio Output") || t.name.containsIgnoreCase ("Loopback"))
             {
-                // No sources in a master preset
+                // No Audio Input in a master preset
                 if (auto* shown = graphHolder->getEditedGraph(); shown != nullptr && ! shown->allowsNode (t.name))
                     continue;
 

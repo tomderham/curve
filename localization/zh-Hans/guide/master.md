@@ -51,6 +51,7 @@ Curve 会记住你上次选择的母线预设，并在首次需要时载入它�
 - 母线跟随预设的速度和走带控制，没有自己的速度和走带控制。
 - 来自控制器的 MIDI 会同时到达预设和母线的 MIDI 输入。MIDI 映射和 MIDI Learn 仅适用于预设的节点。
 - Show/Hide Plug-in Windows、Restore Window Layout 和锁定插件窗口作用于预设的窗口，而不是母线的窗口。
-- 母线预设没有 Audio Input 或 Interface Loopback (In) 节点：它只接收预设发送的内容。请通过预设引入声音。
+- 母线预设没有 Audio Input 节点：请通过预设引入这类声音。
+- 母线预设可以包含 [Interface Loopback (In)](loopback.md) 节点，可从右键菜单的 Audio I/O 中添加。例如，它可以把 Mac 播放的声音直接送入扬声器校正，而预设则用于乐器。只有当预设包含 Master 节点时它才起作用：使用其他预设时，Mac 的音频会直接送往音频接口，不经过校正，除非该预设自身有已连接的 Interface Loopback (In) 节点。如果预设中也有已连接的 Interface Loopback (In) 节点，两者都会被听到，因此当两者到达相同的输出时，声音会叠加。
 - 母线预设没有场景。
 - 退出 Curve 时，母线未存储的更改会与预设的更改一起保留并备份（请参阅[设置参考](settings.md)）。载入其他母线预设会丢弃这些更改。

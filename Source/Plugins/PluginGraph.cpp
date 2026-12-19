@@ -870,19 +870,12 @@ bool PluginGraph::allowsMasterBusNode (const String& pluginName) const
     return pluginName == (isMaster() ? MasterBusNode::fromPresetName : MasterBusNode::masterName);
 }
 
-bool PluginGraph::isSourceNodeName (const String& pluginName)
-{
-    return pluginName == Curve::AudioConstants::audioInputName
-        || pluginName == Curve::AudioConstants::loopbackName
-        || pluginName == "Output Interface Loopback";
-}
-
 bool PluginGraph::allowsNode (const String& pluginName) const
 {
     if (isMasterBusNodeName (pluginName))
         return allowsMasterBusNode (pluginName);
 
-    return ! (isMaster() && isSourceNodeName (pluginName));
+    return ! (isMaster() && pluginName == Curve::AudioConstants::audioInputName);
 }
 
 AudioProcessorGraph::Node* PluginGraph::findMasterBusNode() const
@@ -3055,7 +3048,7 @@ bool PluginGraph::skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode)
 
     const auto name = plugin->getStringAttribute ("name");
 
-    if (isMaster() && isSourceNodeName (name))
+    if (! isMasterBusNodeName (name) && ! allowsNode (name))
     {
         pluginsFailedToRestore.add (name + " (not in a master preset)");
         return true;

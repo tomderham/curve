@@ -51,6 +51,7 @@ También puedes recorrer los presets de máster desde un controlador MIDI. Consu
 - El máster sigue el tempo y el transporte del preset. No tiene los suyos propios.
 - El MIDI de tus controladores llega a la entrada MIDI del máster además de a la del preset. Las asignaciones MIDI y MIDI Learn son solo para los nodos del preset.
 - Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
-- Un preset de máster no tiene nodo Audio Input ni Interface Loopback (In): solo oye lo que envía el preset. Haz entrar el sonido a través del preset.
+- Un preset de máster no tiene nodo Audio Input: haz entrar ese sonido a través del preset.
+- Un preset de máster puede tener un nodo [Interface Loopback (In)](loopback.md), desde Audio I/O en el menú contextual. Por ejemplo, puede enviar lo que reproduce tu Mac directamente a la corrección de tus altavoces, mientras usas los presets para instrumentos. Solo funciona mientras el preset tiene un nodo Master: con otros presets, el audio de tu Mac va directamente a la interfaz, sin la corrección, a menos que el preset tenga su propio nodo Interface Loopback (In) conectado. Si el preset también tiene un nodo Interface Loopback (In) conectado, se oyen los dos, así que el sonido se duplica si ambos llegan a las mismas salidas.
 - Los presets de máster no tienen escenas.
 - Los cambios sin guardar del máster se conservan al salir de Curve, y se respaldan, junto con los del preset (consulta [Referencia de ajustes](settings.md)). Cargar otro preset de máster los descarta.

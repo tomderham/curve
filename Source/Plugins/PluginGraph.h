@@ -97,12 +97,9 @@ public:
         Preset only to a master preset. */
     bool allowsMasterBusNode (const String& pluginName) const;
 
-    /** Audio Input and Interface Loopback (In): what brings sound into Curve. A master preset has
-        none, as it hears only what the preset sends, and only while the preset has a Master node. */
-    static bool isSourceNodeName (const String& pluginName);
-
     /** Whether a node of this name may be added to this graph: allowsMasterBusNode for the bus
-        nodes, and no sources in a master preset. */
+        nodes, and no Audio Input in a master preset. It may have Interface Loopback (In), e.g. to
+        correct what other apps play while the preset's used for instruments. */
     bool allowsNode (const String& pluginName) const;
 
     /** This graph's Master node (a preset's) or From Preset node (a master preset's), if it has one:
