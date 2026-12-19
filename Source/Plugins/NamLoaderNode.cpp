@@ -222,6 +222,11 @@ private:
     {
         {
             const juce::ScopedLock sl (lock);
+
+            // Asked for something else since (another rate, say): that's what's offered, not this
+            if (hasPending)
+                return;
+
             info = {};
             info.file = job.file;
             info.status = status;
@@ -462,7 +467,7 @@ void NamLoaderNode::offer (std::unique_ptr<NamDsp::Model> model)
     // `replaced` is deleted here, on the loader's thread
 }
 
-bool NamLoaderNode::takeOffer()
+bool NamLoaderNode::takeOffer (bool onlyIfNone)
 {
     const juce::SpinLock::ScopedTryLockType sl (handoff);
     if (! sl.isLocked())
@@ -470,6 +475,14 @@ bool NamLoaderNode::takeOffer()
 
     if (! hasOffer.load())
         return true;
+
+    if (onlyIfNone && offered != nullptr)
+        return false;
+
+    // Made for another rate or smaller blocks (prepared again while it loaded): not played. The
+    // loader's next offer, for these, replaces it
+    if (offered != nullptr && (! juce::exactlyEqual (offered->hostRate(), preparedRate) || offered->maxBlock() < preparedBlock))
+        return false;
 
     if (current != nullptr)
     {
@@ -526,17 +539,20 @@ void NamLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     };
     if (current != nullptr && ! fits (current))
         current.reset();
+    std::unique_ptr<NamDsp::Model> unfit;
     {
         const juce::SpinLock::ScopedLockType sl (handoff);
         if (offered != nullptr && ! fits (offered))
         {
-            offered.reset();
+            unfit = std::move (offered);
             hasOffer.store (false);
         }
     }
+    unfit.reset();   // not while the loader might wait on the lock
 
     dip = Dip::none;
     dipGain = 1.0f;
+    wasSilent = false;
     inGain = outGain = -1.0;   // set at once on the first block
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
 
@@ -549,8 +565,8 @@ void NamLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     playingLatency.store (expected);
     setLatencySamples (expected);
 
-    if (current == nullptr)
-        expecting.store (file != juce::File());
+    // The loader says when it's expecting a model, as it takes the job: one it has already done
+    // (a file that couldn't be read) would leave it waiting for nothing
     requestLoad (false);   // for this rate, unless it's what's playing
 }
 
@@ -605,7 +621,8 @@ void NamLoaderNode::processChunk (float* left, float* right, int numInputs, int 
     if (model == nullptr)
     {
         // Still loading: silence. None: the input passes through, to both sides from a mono one
-        if (expecting.load())
+        wasSilent = expecting.load();
+        if (wasSilent)
         {
             juce::FloatVectorOperations::clear (left, frames);
             juce::FloatVectorOperations::clear (right, frames);
@@ -693,6 +710,10 @@ void NamLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     // Switched back on: with nothing of what was playing when it was switched off
     if (! bypassed && bypassMix >= 1.0f)
         reset();
+
+    // None for none (the loader's word that there's nothing to load): nothing to change, so no dip
+    if (hasOffer.load() && current == nullptr && dip == Dip::none && ! wasSilent)
+        takeOffer (true);
 
     // A model to change to: dip out first
     if (hasOffer.load() && dip != Dip::out)

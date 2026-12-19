@@ -313,6 +313,12 @@ int main (int argc, char** argv)
         check ("missing: says so", node.getInfo().status == NamLoaderNode::Info::Status::missing);
         check ("and the input passes through", maxDifference (run (node, input, 64, 48000.0), 0, input) == 0.0f);
 
+        // Prepared again as it was (any change to the graph): the same job, already done, so
+        // nothing's coming, and it mustn't wait for something
+        node.prepareToPlay (48000.0, 64);
+        node.waitUntilLoaded (5000);
+        check ("prepared again: still the input, not silence", maxDifference (run (node, input, 64, 48000.0), 0, input) == 0.0f);
+
         const auto junk = folder.getChildFile ("junk.nam");
         junk.replaceWithText ("not a model");
         node.setFile (junk);

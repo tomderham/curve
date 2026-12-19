@@ -162,7 +162,7 @@ private:
 
     /** On the audio thread, at silence: takes what's offered, if there's room to hand back what it
         replaces. False if it couldn't yet. */
-    bool takeOffer();
+    bool takeOffer (bool onlyIfNone = false);
 
     /** For the loader: deletes what the audio thread has handed back. */
     void deleteRetired();
@@ -195,6 +195,7 @@ private:
     enum class Dip { none, out, in };
     Dip dip = Dip::none;
     float dipGain = 1.0f;
+    bool wasSilent = false;   // no model, and the last chunk silent as one was expected
     double inGain = 1.0, outGain = 1.0;
     std::array<NamDsp::ToneStack, 2> toneStacks;
     std::array<NamDsp::DcBlocker, 2> dcBlockers;
