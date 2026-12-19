@@ -195,6 +195,20 @@ static void testSavedAndRead()
     const auto noMode = juce::parseXML (R"(<MAPPING type="cc" channel="1" number="5" target="bypass" node="4"/>)");
     const auto m = MidiMapping::fromXml (*noMode);
     check ("one saved without a mode gets the default for its kind", m.has_value() && m->mode == MidiMapping::Mode::follow);
+    check ("and its mode counts as picked, so a press-only button won't change it", m.has_value() && ! m->modeGuessed);
+
+    MidiMapping guessed;
+    guessed.trigger = { MidiTrigger::Type::controller, 1, 7 };
+    guessed.target = MidiMappingTarget::forBypass (NodeID (2));
+    guessed.mode = MidiMapping::Mode::follow;
+    guessed.modeGuessed = true;
+    const auto guessedBack = MidiMapping::fromXml (*guessed.toXml());
+    check ("a mode MIDI Learn guessed is saved as guessed", guessedBack.has_value() && guessedBack->modeGuessed);
+
+    auto picked = guessed;
+    picked.mode = MidiMapping::Mode::toggle;
+    const auto pickedBack = MidiMapping::fromXml (*picked.toXml());
+    check ("only a follow mode counts as guessed", pickedBack.has_value() && ! pickedBack->modeGuessed);
 }
 
 int main()

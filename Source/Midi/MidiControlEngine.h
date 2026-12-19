@@ -136,6 +136,11 @@ private:
     // CC controls mapped to next/previous preset that are held, so a knob or fader steps once
     // per movement rather than on every value (message thread)
     std::vector<MidiTrigger> heldPresetStepControls;
+
+    // The last value of each CC, by channel and number, -1 before any (message thread). A button
+    // sending a press after a press sends no release, so it can't be followed, only toggled.
+    std::vector<int> lastControllerValues = std::vector<int> (16 * 128, -1);
+    bool isRepeatedPress (const MidiMessage&);
     std::vector<std::unique_ptr<ParameterWatcher>> watchers;
 
     std::shared_ptr<const Table> getTable() const;

@@ -273,6 +273,7 @@ std::unique_ptr<XmlElement> MidiMapping::toXml() const
     if (minValue != 0.0f)   e->setAttribute ("min", minValue);
     if (maxValue != 1.0f)   e->setAttribute ("max", maxValue);
     if (invert)             e->setAttribute ("invert", true);
+    if (modeGuessed)        e->setAttribute ("modeGuessed", true);
 
     return e;
 }
@@ -307,6 +308,7 @@ std::optional<MidiMapping> MidiMapping::fromXml (const XmlElement& e)
     m.minValue = (float) e.getDoubleAttribute ("min", 0.0);
     m.maxValue = (float) e.getDoubleAttribute ("max", 1.0);
     m.invert = e.getBoolAttribute ("invert");
+    m.modeGuessed = m.mode == Mode::follow && e.getBoolAttribute ("modeGuessed");
 
     return m;
 }

@@ -252,6 +252,7 @@ private:
             const auto id = r->mode.getSelectedId();
             updated.mode = id == rangeId ? MidiMapping::Mode::absolute
                          : id == toggleId ? MidiMapping::Mode::toggle : MidiMapping::Mode::follow;
+            updated.modeGuessed = false;
             assign (*r, updated);
         };
 

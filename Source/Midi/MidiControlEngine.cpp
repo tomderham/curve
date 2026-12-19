@@ -329,6 +329,7 @@ void MidiControlEngine::handleAsyncUpdate()
         }
 
         bool matched = false;
+        const bool repeatedPress = isRepeatedPress (p.message);
 
         for (auto& m : t->mappings)
         {
@@ -337,6 +338,18 @@ void MidiControlEngine::handleAsyncUpdate()
 
             matched = true;
             const auto value = MidiMapping::getControlValue (p.message);
+
+            // Learning guessed a latching button, but it sends only presses: toggle from now on
+            if (repeatedPress && m.mode == MidiMapping::Mode::follow && m.modeGuessed
+                && m.target.kind != MidiMappingTarget::Kind::tapTempo && graph != nullptr)
+            {
+                auto corrected = m;
+                corrected.mode = MidiMapping::Mode::toggle;
+                corrected.modeGuessed = false;
+                graph->assignMidiMapping (corrected);
+                applyMapping (corrected, value);
+                continue;
+            }
 
             if (isSkippedWhileMuted (*t, m))
                 continue;
@@ -363,6 +376,17 @@ void MidiControlEngine::handleAsyncUpdate()
     if (! presetLoaded)
         for (auto& [mapping, value] : latestAbsoluteValues)
             applyMapping (*mapping, value);
+}
+
+bool MidiControlEngine::isRepeatedPress (const MidiMessage& message)
+{
+    if (! message.isController())
+        return false;
+
+    auto& last = lastControllerValues[(size_t) ((message.getChannel() - 1) * 128 + message.getControllerNumber())];
+    const bool repeated = MidiMapping::isPress (last) && MidiMapping::isPress (message.getControllerValue());
+    last = message.getControllerValue();
+    return repeated;
 }
 
 bool MidiControlEngine::isSkippedWhileMuted (const Table& t, const MidiMapping& m) const
@@ -682,6 +706,7 @@ void MidiControlEngine::handleLearnMessage (const MidiMessage& message)
         return;
 
     const auto value = MidiMapping::getControlValue (message);
+    const bool repeatedPress = isRepeatedPress (message);
 
     if (presetStepTarget.has_value())
     {
@@ -715,12 +740,14 @@ void MidiControlEngine::handleLearnMessage (const MidiMessage& message)
     // More messages from the control just learned
     if (lastLearned.has_value() && lastLearned->trigger == *trigger)
     {
-        // A CC button that sends a value on press and 0 on release is momentary, so toggle on each press
+        // A CC button that sends a value on press and 0 on release is momentary, so toggle on each
+        // press; so is one that sends only presses, as a latching one alternates
         if (lastLearned->mode == MidiMapping::Mode::follow
-            && value == 0
-            && Time::getMillisecondCounter() - lastLearnedTime < momentaryReleaseWindowMs)
+            && ((value == 0 && Time::getMillisecondCounter() - lastLearnedTime < momentaryReleaseWindowMs)
+                || repeatedPress))
         {
             lastLearned->mode = MidiMapping::Mode::toggle;
+            lastLearned->modeGuessed = false;
             graph->assignMidiMapping (*lastLearned);
         }
 
@@ -742,6 +769,9 @@ void MidiControlEngine::handleLearnMessage (const MidiMessage& message)
             if (auto* processor = node->getProcessor())
                 if (auto* param = learnTarget->findParameter (*processor); param != nullptr && (param->isBoolean() || param->getNumSteps() == 2))
                     mapping.mode = MidiMapping::Mode::follow;
+
+    // Until the button shows itself: a release soon after, or another press, makes it toggle
+    mapping.modeGuessed = mapping.mode == MidiMapping::Mode::follow;
 
     graph->assignMidiMapping (mapping);
     lastLearned = mapping;

@@ -102,6 +102,10 @@ struct MidiMapping
     float maxValue = 1.0f;
     bool invert = false;
 
+    /** Set when MIDI Learn guessed a CC button latches, until a mode is picked: a button that turns
+        out to send only presses switches it to toggle. */
+    bool modeGuessed = false;
+
     /** The default mode for a newly learned trigger/target pair. */
     static Mode getDefaultMode (const MidiTrigger&, const MidiMappingTarget&);
 
