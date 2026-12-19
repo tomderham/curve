@@ -42,6 +42,7 @@
 #include "PlayerNode.h"
 #include "MasterNodes.h"
 #include "OutputInterfaceLoopbackNode.h"
+#include "SaturationNode.h"
 #include "../UI/GraphEditorPanel.h"
 #include "../AudioConstants.h"
 #include "../AudioDiagnostics.h"
@@ -2120,6 +2121,22 @@ void PluginGraph::createNodeFromXml (const XmlElement& xml, bool restorePluginWi
             pd.useARA = nodeUsesARA ? PluginDescriptionAndPreference::UseARA::yes
                                     : PluginDescriptionAndPreference::UseARA::no;
             break;
+        }
+    }
+
+    // A Saturation node from before Drive was split from it, holding one of Drive's models, is a Drive node now
+    if (pd.pluginDescription.pluginFormatName == "Internal" && pd.pluginDescription.fileOrIdentifier == "Saturation")
+    {
+        if (auto* state = xml.getChildByName ("STATE"))
+        {
+            MemoryBlock m;
+            m.fromBase64Encoding (state->getAllSubText());
+            if (SaturationNode::isDriveState (m))
+            {
+                const auto channels = std::make_pair (pd.pluginDescription.numInputChannels, pd.pluginDescription.numOutputChannels);
+                SaturationNode::describe (SaturationNode::Kind::drive, pd.pluginDescription);
+                std::tie (pd.pluginDescription.numInputChannels, pd.pluginDescription.numOutputChannels) = channels;
+            }
         }
     }
 

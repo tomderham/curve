@@ -21,9 +21,9 @@
 
 //==============================================================================
 /**
-    An internal AudioProcessor with six saturation models. Three follow established open-source
-    designs, and three are modeled on the circuits of classic drive pedals, each with a choice of
-    circuits:
+    Two internal AudioProcessors in one class, by Kind: Saturation, with three studio models that
+    follow established open-source designs, and Drive (DriveNode), with four kinds of drive pedal,
+    each with a choice of circuits modeled on classic pedals:
 
     - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
     - Transformer: a core that saturates on the lows first. Core Size.
@@ -59,8 +59,25 @@ public:
     enum class FuzzCircuit { germanium = 0, twoStage = 1 };
     enum class BoostCircuit { treble = 0, opAmp = 1, jfet = 2 };
 
-    SaturationNode();
+    /** Saturation: Tape, Transformer and Tube. Drive: Overdrive, Distortion, Fuzz and Boost. Each
+        hosts only its own models' parameters (the others are kept, unhosted, at their defaults). */
+    enum class Kind { saturation, drive };
+
+    explicit SaturationNode (Kind kind = Kind::saturation);
     ~SaturationNode() override;
+
+    Kind getKind() const noexcept { return kind; }
+
+    /** Each kind's description, without making one. */
+    static void describe (Kind, juce::PluginDescription&);
+
+    /** Whether a saved state (getStateInformation's) is of a Drive model: an older Saturation
+        node's, from before the split, that should now load as a Drive node. */
+    static bool isDriveState (const juce::MemoryBlock& state);
+
+    /** Moves the user presets saved before the split that hold a Drive model from Saturation's
+        folder to Drive's. Once per run; called when either kind is made. */
+    static void moveDriveUserPresets();
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -71,7 +88,7 @@ public:
     //==============================================================================
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return "Saturation"; }
+    const juce::String getName() const override { return kind == Kind::drive ? "Drive" : "Saturation"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
@@ -117,7 +134,11 @@ public:
     InternalParameter& getOversamplingParameter() noexcept { return *oversamplingParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 6, modelParam->getIndex()); }
+    Model getModel() const noexcept
+    {
+        return kind == Kind::drive ? (Model) (3 + juce::jlimit (0, 3, modelParam->getIndex()))
+                                   : (Model) juce::jlimit (0, 2, modelParam->getIndex());
+    }
     OverdriveCircuit getOverdriveCircuit() const noexcept   { return (OverdriveCircuit) juce::jlimit (0, 4, overdriveCircuitParam->getIndex()); }
     DistortionCircuit getDistortionCircuit() const noexcept { return (DistortionCircuit) juce::jlimit (0, 3, distortionCircuitParam->getIndex()); }
     FuzzCircuit getFuzzCircuit() const noexcept             { return (FuzzCircuit) juce::jlimit (0, 1, fuzzCircuitParam->getIndex()); }
@@ -134,7 +155,11 @@ public:
     std::array<std::vector<float>, 2> previewCycle (int points) const;
 
 private:
-    InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent);
+    InternalParameter* addPercent (const juce::String& id, const juce::String& name, float defaultPercent, bool hosted);
+    InternalParameter* adopt (std::unique_ptr<InternalParameter>, bool hosted);
+
+    const Kind kind;
+    std::vector<std::unique_ptr<InternalParameter>> unhosted;   // the other kind's, at their defaults
     void updateControls();
     void delayDry (int channels, int numSamples);
 
@@ -248,8 +273,16 @@ private:
     int dryDelayPosition = 0;
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, oversampling as they are
-    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
-    Curve::EffectPresets presets { "Saturation", makeFactoryPresets(), { "bypass", "oversampling" } };
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets (Kind);
+    Curve::EffectPresets presets;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SaturationNode)
+};
+
+//==============================================================================
+/** The Drive plug-in: SaturationNode's drive pedals. */
+class DriveNode final : public SaturationNode
+{
+public:
+    DriveNode() : SaturationNode (Kind::drive) {}
 };

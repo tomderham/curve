@@ -28,15 +28,22 @@ class SaturationEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit SaturationEditor (SaturationNode& owner)
-        : ScalingEditor (owner, 670, 410, Bypass::withSwitch),
+        : ScalingEditor (owner, baseSizeFor (owner.getKind()).x, baseSizeFor (owner.getKind()).y, Bypass::withSwitch),
           node (owner)
     {
-        titleLabel.setText ("Saturation", juce::dontSendNotification);
+        titleLabel.setText (node.getName(), juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpSegments ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton });
+        setUpSegments (modelButtons());
+        const auto models = modelButtons();
+        if (isDrive())
+            modelBinding = std::make_unique<InternalChoiceButtonsBinding> (node.getModelParameter(),
+                                                                           std::initializer_list<juce::Button*> { models[0], models[1], models[2], models[3] }, 1);
+        else
+            modelBinding = std::make_unique<InternalChoiceButtonsBinding> (node.getModelParameter(),
+                                                                           std::initializer_list<juce::Button*> { models[0], models[1], models[2] }, 1);
         tapeButton.setTooltip ("Magnetic tape");
         transformerButton.setTooltip ("An audio transformer, saturating on the lows");
         tubeButton.setTooltip ("A tube preamp stage");
@@ -131,7 +138,7 @@ public:
         for (auto* slider : { &gainSlider, &toneSlider, &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider })
             slider->setLookAndFeel (&pedalLook);
 
-        for (auto* binding : { &modelBinding, &overdriveBinding, &distortionBinding, &fuzzBinding, &boostBinding })
+        for (auto* binding : { modelBinding.get(), &overdriveBinding, &distortionBinding, &fuzzBinding, &boostBinding })
             binding->onParameterChanged = [this] { showModel(); };
 
         showModel();
@@ -152,7 +159,7 @@ public:
     {
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
-        placeRow ({ &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton, &fuzzButton, &boostButton }, 46, 74);
+        placeRow (modelButtons(), 46, isDrive() ? 96 : 110);
         placeRow (asList (overdriveButtons), 72, 96);
         placeRow (asList (distortionButtons), 72, 96);
         placeRow (asList (fuzzButtons), 72, 96);
@@ -160,14 +167,14 @@ public:
 
         // The hardware's panel: the model and circuit, a cycle in and out, the controls and switches
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 102, width - 28, 58 });
+        graph.setAreas ({ 6, 38, width - 12, panelBottom() - 38 }, { 14, isDrive() ? 102 : 76, width - 28, 58 });
 
         // The model's own controls in a row, then Drive below, with any switches beside it and
         // Bypass at the end
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int left, int slot)
         {
-            label.setBounds (left, knobTop, slot, 16);
-            slider.setBounds (left + 4, knobTop + 16, slot - 8, 80);
+            label.setBounds (left, knobTop(), slot, 16);
+            slider.setBounds (left + 4, knobTop() + 16, slot - 8, 80);
         };
 
         // Tape's, Transformer's and Tube's controls in four slots, centered
@@ -177,10 +184,10 @@ public:
         place (coreSizeSlider, coreSizeLabel, inset, slotWidth);
         place (characterSlider, characterLabel, inset, slotWidth);
 
-        speedLabel.setBounds (inset + 2 * slotWidth, knobTop, 2 * slotWidth, 16);
+        speedLabel.setBounds (inset + 2 * slotWidth, knobTop(), 2 * slotWidth, 16);
         const int speedX = inset + 3 * slotWidth - 66;
         for (int i = 0; i < 3; ++i)
-            speedButtons[i].setBounds (speedX + 44 * i, knobTop + 40, 44, 24);
+            speedButtons[i].setBounds (speedX + 44 * i, knobTop() + 40, 44, 24);
 
         // A pedal's knobs, as many as it has, spread across the row in the pedal's order
         const auto knobs = pedalKnobs();
@@ -197,7 +204,7 @@ public:
         }
 
         // The circuit's switches, centred under its knobs, on the panel
-        const int switches = knobTop + 102;
+        const int switches = knobTop() + 102;
         constexpr int switchWidth = 86;    // wide enough for the longest label at 22 px tall
         const int centre = width / 2;
         for (auto* caption : { &clipLabel, &modeLabel, &rangeLabel })
@@ -215,7 +222,7 @@ public:
         extraBoostButton.setBounds (centre + 4, switches + 18, switchWidth, 22);
 
         // Curve's own below the panel: Drive, Blend and Oversampling, then Bypass
-        const int bottom = panelBottom + 8;
+        const int bottom = panelBottom() + 8;
         driveLabel.setBounds (10, bottom, slotWidth, 16);
         driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 64);
         blendLabel.setBounds (10 + slotWidth, bottom, slotWidth, 16);
@@ -229,7 +236,22 @@ public:
 
 private:
     static constexpr int slotWidth = 130;   // five slots across the base width
-    static constexpr int knobTop = 164, panelBottom = 314;
+    /** Drive has a row of circuits under the models, and a row for the circuits' switches. */
+    bool isDrive() const noexcept { return node.getKind() == SaturationNode::Kind::drive; }
+    int knobTop() const noexcept { return isDrive() ? 164 : 138; }
+    int panelBottom() const noexcept { return isDrive() ? 314 : 238; }
+
+    static juce::Point<int> baseSizeFor (SaturationNode::Kind kind)
+    {
+        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 670, 410 } : juce::Point<int> { 590, 334 };
+    }
+
+    std::vector<juce::TextButton*> modelButtons()
+    {
+        if (isDrive())
+            return { &overdriveButton, &distortionButton, &fuzzButton, &boostButton };
+        return { &tapeButton, &transformerButton, &tubeButton };
+    }
 
     using Model = SaturationNode::Model;
     using OverdriveCircuit = SaturationNode::OverdriveCircuit;
@@ -239,7 +261,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth, panelBottom + 6, slotWidth, 86 };
+        return { content.getWidth() - 10 - slotWidth, panelBottom() + 6, slotWidth, 86 };
     }
 
     template <size_t size>
@@ -568,8 +590,7 @@ private:
     juce::TextButton oversamplingButtons[2] { juce::TextButton ("High"), juce::TextButton ("Low") };
     juce::Label oversamplingLabel;
 
-    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &tapeButton, &transformerButton, &tubeButton, &overdriveButton, &distortionButton,
-                                                                            &fuzzButton, &boostButton }, 1 };
+    std::unique_ptr<InternalChoiceButtonsBinding> modelBinding;
     InternalSliderBinding saturationBinding   { node.getSaturationParameter(), saturationSlider };
     InternalSliderBinding biasBinding         { node.getBiasParameter(), biasSlider };
     InternalChoiceButtonsBinding speedBinding { node.getSpeedParameter(), { &speedButtons[0], &speedButtons[1], &speedButtons[2] }, 2 };
@@ -605,8 +626,20 @@ private:
 //==============================================================================
 //==============================================================================
 // The factory presets, after Default. Controls not named are at their default.
-std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets()
+std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets (Kind kind)
 {
+    if (kind == Kind::drive)
+        return {
+            { "Mild Overdrive",     { { "model", "Overdrive" }, { "overdriveCircuit", "TS" }, { "gain", 35.0 }, { "tone", 55.0 } } },
+            { "Transparent Drive",  { { "model", "Overdrive" }, { "overdriveCircuit", "Transparent" }, { "gain", 40.0 } } },
+            { "Classic Distortion", { { "model", "Distortion" }, { "distortionCircuit", "Rodent" }, { "gain", 60.0 }, { "tone", 45.0 } } },
+            { "Heavy Distortion",   { { "model", "Distortion" }, { "distortionCircuit", "Shred" }, { "gain", 80.0 }, { "bass", 60.0 }, { "mid", 40.0 },
+                                      { "treble", 60.0 } } },
+            { "Vintage Fuzz",       { { "model", "Fuzz" }, { "fuzzCircuit", "Face" }, { "gain", 80.0 } } },
+            { "Bass Fuzz Blend",    { { "model", "Fuzz" }, { "fuzzCircuit", "FY" }, { "gain", 80.0 }, { "blend", 60.0 } } },
+            { "Treble Boost",       { { "model", "Boost" }, { "boostCircuit", "Treble" }, { "gain", 40.0 } } },
+        };
+
     return {
         { "Warm Tape",          { { "model", "Tape" }, { "saturation", 40.0 }, { "bias", 55.0 }, { "speed", "15 ips" }, { "drive", 3.0 } } },
         { "Hot Tape",           { { "model", "Tape" }, { "saturation", 70.0 }, { "bias", 45.0 }, { "speed", "7.5 ips" }, { "drive", 8.0 } } },
@@ -614,102 +647,86 @@ std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets()
         { "Transformer Weight", { { "model", "Transformer" }, { "coreSize", 40.0 }, { "drive", 6.0 } } },
         { "Tube Warmth",        { { "model", "Tube" }, { "character", 40.0 }, { "drive", 4.0 } } },
         { "Tube Crunch",        { { "model", "Tube" }, { "character", 75.0 }, { "drive", 12.0 } } },
-        { "Mild Overdrive",     { { "model", "Overdrive" }, { "overdriveCircuit", "TS" }, { "gain", 35.0 }, { "tone", 55.0 } } },
-        { "Transparent Drive",  { { "model", "Overdrive" }, { "overdriveCircuit", "Transparent" }, { "gain", 40.0 } } },
-        { "Classic Distortion", { { "model", "Distortion" }, { "distortionCircuit", "Rodent" }, { "gain", 60.0 }, { "tone", 45.0 } } },
-        { "Heavy Distortion",   { { "model", "Distortion" }, { "distortionCircuit", "Shred" }, { "gain", 80.0 }, { "bass", 60.0 }, { "mid", 40.0 },
-                                  { "treble", 60.0 } } },
-        { "Vintage Fuzz",       { { "model", "Fuzz" }, { "fuzzCircuit", "Face" }, { "gain", 80.0 } } },
-        { "Bass Fuzz Blend",    { { "model", "Fuzz" }, { "fuzzCircuit", "FY" }, { "gain", 80.0 }, { "blend", 60.0 } } },
-        { "Treble Boost",       { { "model", "Boost" }, { "boostCircuit", "Treble" }, { "gain", 40.0 } } },
     };
 }
 
-SaturationNode::SaturationNode()
+SaturationNode::SaturationNode (Kind k)
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      kind (k),
+      presets (k == Kind::drive ? "Drive" : "Saturation", makeFactoryPresets (k), { "bypass", "oversampling" })
 {
-    auto model = InternalParameter::makeChoice ("model", "Model", { "Tape", "Transformer", "Tube", "Overdrive", "Distortion", "Fuzz", "Boost" }, 0);
-    modelParam = model.get();
-    addHostedParameter (std::move (model));
+    moveDriveUserPresets();
 
-    saturationParam = addPercent ("saturation", "Saturation", 50.0f);
-    biasParam = addPercent ("bias", "Bias", 50.0f);
+    // Each kind hosts its own models' parameters, in the order they've always had
+    const bool studio = kind == Kind::saturation, pedals = kind == Kind::drive;
+    modelParam = adopt (InternalParameter::makeChoice ("model", "Model", pedals ? juce::StringArray { "Overdrive", "Distortion", "Fuzz", "Boost" }
+                                                                                  : juce::StringArray { "Tape", "Transformer", "Tube" }, 0), true);
 
-    auto speed = InternalParameter::makeChoice ("speed", "Speed", { "7.5 ips", "15 ips", "30 ips" }, 1);
-    speedParam = speed.get();
-    addHostedParameter (std::move (speed));
+    saturationParam = addPercent ("saturation", "Saturation", 50.0f, studio);
+    biasParam = addPercent ("bias", "Bias", 50.0f, studio);
+    speedParam = adopt (InternalParameter::makeChoice ("speed", "Speed", { "7.5 ips", "15 ips", "30 ips" }, 1), studio);
+    coreSizeParam = addPercent ("coreSize", "Core Size", 50.0f, studio);
+    characterParam = addPercent ("character", "Character", 50.0f, studio);
+    gainParam = addPercent ("gain", "Gain", 50.0f, pedals);
+    toneParam = addPercent ("tone", "Tone", 50.0f, pedals);
+    bassParam = addPercent ("bass", "Bass", 50.0f, pedals);
+    midParam = addPercent ("mid", "Mid", 50.0f, pedals);
+    trebleParam = addPercent ("treble", "Treble", 50.0f, pedals);
+    contourParam = addPercent ("contour", "Contour", 50.0f, pedals);
 
-    coreSizeParam = addPercent ("coreSize", "Core Size", 50.0f);
-    characterParam = addPercent ("character", "Character", 50.0f);
-    gainParam = addPercent ("gain", "Gain", 50.0f);
-    toneParam = addPercent ("tone", "Tone", 50.0f);
-    bassParam = addPercent ("bass", "Bass", 50.0f);
-    midParam = addPercent ("mid", "Mid", 50.0f);
-    trebleParam = addPercent ("treble", "Treble", 50.0f);
-    contourParam = addPercent ("contour", "Contour", 50.0f);
-
-    const auto addChoice = [this] (const juce::String& id, const juce::String& name, const juce::StringArray& choices)
+    const auto addChoice = [this] (const juce::String& id, const juce::String& name, const juce::StringArray& choices, bool hosted)
     {
-        auto parameter = InternalParameter::makeChoice (id, name, choices, 0);
-        auto* raw = parameter.get();
-        addHostedParameter (std::move (parameter));
-        return raw;
+        return adopt (InternalParameter::makeChoice (id, name, choices, 0), hosted);
     };
-    overdriveCircuitParam = addChoice ("overdriveCircuit", "Overdrive Circuit", overdriveCircuitNames());
-    distortionCircuitParam = addChoice ("distortionCircuit", "Distortion Circuit", distortionCircuitNames());
-    fuzzCircuitParam = addChoice ("fuzzCircuit", "Fuzz Circuit", fuzzCircuitNames());
-    clipParam = addChoice ("clip", "Clip", { "Compressed", "Open", "Asymmetric" });
-    turboParam = addChoice ("turbo", "Mode", { "Normal", "Turbo" });
+    overdriveCircuitParam = addChoice ("overdriveCircuit", "Overdrive Circuit", overdriveCircuitNames(), pedals);
+    distortionCircuitParam = addChoice ("distortionCircuit", "Distortion Circuit", distortionCircuitNames(), pedals);
+    fuzzCircuitParam = addChoice ("fuzzCircuit", "Fuzz Circuit", fuzzCircuitNames(), pedals);
+    clipParam = addChoice ("clip", "Clip", { "Compressed", "Open", "Asymmetric" }, pedals);
+    turboParam = addChoice ("turbo", "Mode", { "Normal", "Turbo" }, pedals);
 
     {
         InternalParameter::Options options;
         options.label = "dB";
         options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
-        auto drive = std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, options);
-        driveParam = drive.get();
-        addHostedParameter (std::move (drive));
-
-        auto level = std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options);
-        levelParam = level.get();
-        addHostedParameter (std::move (level));
+        driveParam = adopt (std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, options), true);
+        levelParam = adopt (std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options), pedals);
     }
 
-    oversamplingParam = addChoice ("oversampling", "Oversampling", { "High", "Low" });
-
-    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
-    bypassParam = bypass.get();
-    addHostedParameter (std::move (bypass));
+    oversamplingParam = addChoice ("oversampling", "Oversampling", { "High", "Low" }, true);
+    bypassParam = adopt (InternalParameter::makeBool ("bypass", "Bypass", false), true);
 
     // Added with Boost: after the others, which keep their places
-    boostCircuitParam = addChoice ("boostCircuit", "Boost Circuit", boostCircuitNames());
-    rangeParam = addChoice ("range", "Range", { "Treble", "Mid", "Full" });
-    for (auto [id, name, raw] : { std::make_tuple ("bright", "Bright", &brightParam), std::make_tuple ("extraBoost", "+Boost", &extraBoostParam) })
-    {
-        auto parameter = InternalParameter::makeBool (id, name, false);
-        *raw = parameter.get();
-        addHostedParameter (std::move (parameter));
-    }
+    boostCircuitParam = addChoice ("boostCircuit", "Boost Circuit", boostCircuitNames(), pedals);
+    rangeParam = addChoice ("range", "Range", { "Treble", "Mid", "Full" }, pedals);
+    brightParam = adopt (InternalParameter::makeBool ("bright", "Bright", false), pedals);
+    extraBoostParam = adopt (InternalParameter::makeBool ("extraBoost", "+Boost", false), pedals);
     // Added with the Pitch bass work: after the others
-    blendParam = addPercent ("blend", "Blend", 100.0f);
+    blendParam = addPercent ("blend", "Blend", 100.0f, true);
 
     setLatencySamples (SaturationDsp::latencySamples);
 
     presets.attach (*this);
 }
 
+InternalParameter* SaturationNode::adopt (std::unique_ptr<InternalParameter> parameter, bool hosted)
+{
+    auto* raw = parameter.get();
+    if (hosted)
+        addHostedParameter (std::move (parameter));
+    else
+        unhosted.push_back (std::move (parameter));
+    return raw;
+}
+
 SaturationNode::~SaturationNode() = default;
 
-InternalParameter* SaturationNode::addPercent (const juce::String& id, const juce::String& name, float defaultPercent)
+InternalParameter* SaturationNode::addPercent (const juce::String& id, const juce::String& name, float defaultPercent, bool hosted)
 {
     InternalParameter::Options options;
     options.label = "%";
     options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-
-    auto parameter = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options);
-    auto* raw = parameter.get();
-    addHostedParameter (std::move (parameter));
-    return raw;
+    return adopt (std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultPercent, options), hosted);
 }
 
 SaturationNode::ControlSet SaturationNode::makeControls() const
@@ -1162,17 +1179,65 @@ bool SaturationNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     return inSet.size() > 0;
 }
 
-void SaturationNode::fillInPluginDescription (juce::PluginDescription& description) const
+void SaturationNode::describe (Kind kind, juce::PluginDescription& description)
 {
-    description.name = getName();
-    description.descriptiveName = getName();
+    const bool drive = kind == Kind::drive;
+    description.name = drive ? "Drive" : "Saturation";
+    description.descriptiveName = description.name;
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
-    description.fileOrIdentifier = "Saturation";
-    description.uniqueId = 0x53415452; // "SATR"
+    description.fileOrIdentifier = description.name;
+    description.uniqueId = drive ? 0x44525645    // "DRVE"
+                                 : 0x53415452;   // "SATR"
     description.isInstrument = false;
+    description.numInputChannels = 2;
+    description.numOutputChannels = 2;
+}
+
+void SaturationNode::fillInPluginDescription (juce::PluginDescription& description) const
+{
+    describe (kind, description);
     description.numInputChannels = getMainBusNumInputChannels();
     description.numOutputChannels = getMainBusNumOutputChannels();
+}
+
+static bool isDriveModelId (const juce::String& id)
+{
+    return id == "overdrive" || id == "distortion" || id == "fuzz" || id == "boost";
+}
+
+bool SaturationNode::isDriveState (const juce::MemoryBlock& state)
+{
+    const auto xml = getXmlFromBinary (state.getData(), (int) state.getSize());
+    return xml != nullptr && xml->hasTagName ("SATURATION_SETTINGS") && isDriveModelId (xml->getStringAttribute ("model"));
+}
+
+void SaturationNode::moveDriveUserPresets()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+
+    const Curve::EffectPresets saturation ("Saturation", {}), drive ("Drive", {});
+    for (const auto& file : saturation.getUserFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (Curve::EffectPresets::fileSuffix)))
+    {
+        auto xml = juce::XmlDocument::parse (file);
+        auto* settings = xml != nullptr ? xml->getFirstChildElement() : nullptr;
+        if (settings == nullptr || ! settings->hasTagName ("SATURATION_SETTINGS") || ! isDriveModelId (settings->getStringAttribute ("model")))
+            continue;
+
+        // Into Drive's folder, under a name of its own if Drive has one by that name
+        const auto folder = drive.getUserFolder();
+        if (! folder.createDirectory())
+            return;
+        auto target = folder.getChildFile (file.getFileName());
+        for (int n = 2; target.exists(); ++n)
+            target = folder.getChildFile (file.getFileNameWithoutExtension() + " " + juce::String (n) + file.getFileExtension());
+        xml->setAttribute ("effect", "Drive");
+        if (xml->writeTo (target))
+            file.deleteFile();
+    }
 }
 
 void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
@@ -1227,7 +1292,11 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
     {
         if (xml->hasTagName ("SATURATION_SETTINGS"))
         {
-            modelParam->set ((float) indexOf (xml->getStringAttribute ("model", "tape"), modelIds));
+            // A model of the other kind (not expected: graphs and presets from before the split
+            // are moved to their kind) falls back to this kind's first
+            const int model = indexOf (xml->getStringAttribute ("model", "tape"), modelIds);
+            const bool driveModel = model >= (int) Model::overdrive;
+            modelParam->set (driveModel != (kind == Kind::drive) ? 0.0f : (float) (driveModel ? model - (int) Model::overdrive : model));
             saturationParam->set ((float) xml->getDoubleAttribute ("saturation", 50.0));
             biasParam->set ((float) xml->getDoubleAttribute ("bias", 50.0));
             const auto speed = xml->getStringAttribute ("speed", "15");

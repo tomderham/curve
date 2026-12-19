@@ -311,8 +311,12 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         result.push_back (exct);
 
         PluginDescription satr;
-        SaturationNode().fillInPluginDescription (satr);
+        SaturationNode::describe (SaturationNode::Kind::saturation, satr);
         result.push_back (satr);
+
+        PluginDescription drve;
+        SaturationNode::describe (SaturationNode::Kind::drive, drve);
+        result.push_back (drve);
 
         PluginDescription trml;
         TremoloNode().fillInPluginDescription (trml);
@@ -460,6 +464,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
+        [] { return std::make_unique<DriveNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },
         [] { return std::make_unique<EnvelopeFilterNode>(); },

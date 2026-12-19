@@ -1464,7 +1464,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Compare",         { "A/B Switch" } },
             { "Tuning",          { "Tuner" } },
-            { "Effects",         { "BBD Modulation", "Digital Delay", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
+            { "Effects",         { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
             { "Record and Play", { "Audio Recorder", "Looper", "Player", "Loop Player", "Metronome" } },
         };
 

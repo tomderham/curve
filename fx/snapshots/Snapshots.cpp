@@ -24,7 +24,7 @@
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
     X (Exciter) X (Gain) X (GraphicEq) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
-    X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
+    X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
 #include "ABSwitchNode.h"
