@@ -16,7 +16,7 @@
 
 #include <JuceHeader.h>
 #include "MeterDsp.h"
-#include "DrawnState.h"
+#include "MeterDisplay.h"
 #include "../UI/CurveColours.h"
 
 //==============================================================================
@@ -35,8 +35,8 @@ public:
     LevelReadout() noexcept { reset(); }
     explicit LevelReadout (Kind newKind) noexcept : kind (newKind) { reset(); }
 
-    /** Each frame, at timerHz. */
-    void update (float db, int timerHz) noexcept
+    /** Each refresh (see MeterBallistics). */
+    void update (float db) noexcept
     {
         latest = db;
         periodPeak = juce::jmax (periodPeak, db);
@@ -45,10 +45,9 @@ public:
         if (shown <= noReading && db > noReading)
             shown = db;
 
-        if (++frames < juce::jmax (1, timerHz / refreshesPerSecond))
+        if (! refresh.tick())
             return;
 
-        frames = 0;
         if (kind == Kind::peak)
         {
             periodPeaks[(size_t) periodIndex] = periodPeak;
@@ -65,17 +64,18 @@ public:
     void reset() noexcept
     {
         periodPeaks.fill (noReading);
-        periodIndex = frames = 0;
+        periodIndex = 0;
+        refresh.reset();
         latest = periodPeak = shown = noReading;
     }
 
     float get() const noexcept { return shown; }
 
 private:
-    static constexpr int refreshesPerSecond = 4;
+    MeterBallistics::Divider refresh { 4 };
     Kind kind = Kind::current;
     std::array<float, 6> periodPeaks {};   // 1.5 s of refreshes
-    int periodIndex = 0, frames = 0;
+    int periodIndex = 0;
     float latest = noReading, periodPeak = noReading, shown = noReading;
 };
 
@@ -83,7 +83,7 @@ private:
 /**
     Horizontal level bars as the Meter draws them, from -60 to 0 dBFS: RMS solid, true peak
     faint, and a line at the held true peak. It keeps the ballistics: the owner calls update()
-    with each frame's readings, at timerHz, and draws a bar per channel. It also keeps readouts
+    with each refresh's readings, and draws a bar per channel. It also keeps readouts
     of the RMS and the true peak for numbers beside the bars (see LevelReadout).
 */
 class LevelBars
@@ -94,54 +94,38 @@ public:
     /** Readings in dB (noReading for none). Without audio, the bars fall away. */
     void update (const std::array<float, MeterDsp::maxChannels>& newRmsDb,
                  const std::array<float, MeterDsp::maxChannels>& newPeakDb,
-                 bool hasAudio, int timerHz) noexcept
+                 bool hasAudio) noexcept
     {
-        const auto fallPerFrame = 26.0f / (float) timerHz;
-
         for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
         {
-            rmsDb[ch] = hasAudio ? newRmsDb[ch] : juce::jmax (noReading, rmsDb[ch] - 3.0f * fallPerFrame);
-            peakDb[ch] = newPeakDb[ch] >= peakDb[ch] ? newPeakDb[ch] : juce::jmax (noReading, peakDb[ch] - fallPerFrame);
-
-            if (newPeakDb[ch] >= holdDb[ch])
-            {
-                holdDb[ch] = newPeakDb[ch];
-                holdFrames[ch] = 2 * timerHz;
-            }
-            else if (holdFrames[ch] > 0)
-            {
-                --holdFrames[ch];
-            }
-            else
-            {
-                holdDb[ch] = juce::jmax (noReading, holdDb[ch] - fallPerFrame);
-            }
-
-            rmsReadouts[ch].update (rmsDb[ch], timerHz);
-            peakReadouts[ch].update (hasAudio ? newPeakDb[ch] : noReading, timerHz);
+            rmsDb[ch] = hasAudio ? newRmsDb[ch] : juce::jmax (noReading, rmsDb[ch] - 3.0f * fallPerSecond / (float) MeterBallistics::refreshHz);
+            peaks[ch].update (newPeakDb[ch]);
+            holds[ch].update (newPeakDb[ch]);
+            rmsReadouts[ch].update (rmsDb[ch]);
+            peakReadouts[ch].update (hasAudio ? newPeakDb[ch] : noReading);
         }
     }
 
     void reset() noexcept
     {
         rmsDb.fill (noReading);
-        peakDb.fill (noReading);
-        holdDb.fill (noReading);
-        holdFrames.fill (0);
+        for (auto& p : peaks)        p.reset();
+        for (auto& h : holds)        h.reset();
         for (auto& r : rmsReadouts)  r.reset();
         for (auto& r : peakReadouts) r.reset();
     }
 
     float getRmsDb (size_t ch) const noexcept   { return rmsDb[ch]; }
-    float getHoldDb (size_t ch) const noexcept  { return holdDb[ch]; }
+    float getHoldDb (size_t ch) const noexcept  { return holds[ch].get(); }
 
-    /** What drawBar() and the readouts show for the first numChannels channels, for DrawnState. */
-    void addTo (DrawnState& state, int numChannels) const
+    /** What drawBar() and the readouts show for the first numChannels channels, with bars of at
+        most this width, for MeterView::addDrawn(). */
+    void addTo (DrawnState& state, int numChannels, int barWidth) const
     {
         for (size_t ch = 0; ch < (size_t) juce::jlimit (0, MeterDsp::maxChannels, numChannels); ++ch)
         {
-            for (const auto db : { rmsDb[ch], peakDb[ch], holdDb[ch] })
-                state.add (juce::jmax (minDb - 1.0f, db), 0.05f);   // below the scale, all the same
+            for (const auto db : { rmsDb[ch], peaks[ch].get(), holds[ch].get() })
+                state.add (proportionOf (db) * (float) barWidth, 0.5);   // half a pixel
 
             state.add (rmsReadouts[ch].get(), 0.05f);
             state.add (peakReadouts[ch].get(), 0.05f);
@@ -186,13 +170,13 @@ public:
             g.fillRoundedRectangle (bar, radius);
         };
 
-        fillTo (peakDb[ch], 0.32f);
+        fillTo (peaks[ch].get(), 0.32f);
         fillTo (rmsDb[ch], 1.0f);
 
-        if (holdDb[ch] > minDb)
+        if (getHoldDb (ch) > minDb)
         {
             g.setColour (Curve::Colours::text.withAlpha (0.9f));
-            g.fillRect (bar.withX (bar.getX() + proportionOf (holdDb[ch]) * bar.getWidth() - 1.0f).withWidth (2.0f));
+            g.fillRect (bar.withX (bar.getX() + proportionOf (getHoldDb (ch)) * bar.getWidth() - 1.0f).withWidth (2.0f));
         }
     }
 
@@ -210,7 +194,10 @@ public:
     }
 
 private:
-    std::array<float, MeterDsp::maxChannels> rmsDb { noReading, noReading }, peakDb { noReading, noReading }, holdDb { noReading, noReading };
-    std::array<int, MeterDsp::maxChannels> holdFrames { 0, 0 };
+    using Falling = MeterBallistics::FallingLevel;
+    static constexpr float fallPerSecond = 26.0f;
+    std::array<float, MeterDsp::maxChannels> rmsDb { noReading, noReading };
+    std::array<Falling, MeterDsp::maxChannels> peaks { Falling (noReading, fallPerSecond), Falling (noReading, fallPerSecond) },
+                                               holds { Falling (noReading, fallPerSecond, 2.0), Falling (noReading, fallPerSecond, 2.0) };
     std::array<LevelReadout, MeterDsp::maxChannels> rmsReadouts {}, peakReadouts { LevelReadout (LevelReadout::Kind::peak), LevelReadout (LevelReadout::Kind::peak) };
 };

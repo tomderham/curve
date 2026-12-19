@@ -17,6 +17,7 @@
 // Reset, the key and lookahead switches and the finer controls, then the footswitch.
 
 #include "NoiseGateNode.h"
+#include "MeterDisplay.h"
 #include "ScalingEditor.h"
 #include "Faceplate.h"
 #include "../UI/CurveColours.h"
@@ -54,7 +55,7 @@ juce::Colour stateColour (State state)
 /** What the gate hears (the detector's level, as a bar over -96 to 0 dBFS) against its open and
     close thresholds and where it's fully closed, with the calibrated floor and softest note; the
     gain below it; and the gate light. */
-class GateMeter final : public juce::Component,
+class GateMeter final : public MeterDisplay,
                         public juce::SettableTooltipClient
 {
 public:
@@ -64,28 +65,6 @@ public:
     }
 
     void setColour (juce::Colour c) { colour = c; repaint(); }
-
-    void update()
-    {
-        const auto r = node.consumeReading();
-        if (r.hasAudio)
-        {
-            framesWithoutAudio = 0;
-            state = r.state;
-            gainDb = r.gainDb;
-            // The bar rises at once and falls at 30 dB/s
-            levelDb = r.levelDb >= levelDb ? r.levelDb : juce::jmax (r.levelDb, levelDb - 30.0f / (float) timerHz);
-            peakDb = r.peakDb;
-        }
-        else if (++framesWithoutAudio > timerHz / 4)
-        {
-            levelDb = juce::jmax (-120.0f, levelDb - 30.0f / (float) timerHz);
-            peakDb = -120.0f;
-            hasAudio = false;
-        }
-        hasAudio = r.hasAudio || framesWithoutAudio <= timerHz / 4;
-        repaint();
-    }
 
     void paint (juce::Graphics& g) override
     {
@@ -123,10 +102,10 @@ public:
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x (closedAt), bar.getY(), x (closeAt), bar.getBottom()));
 
         // The level, and the latest peak as a tick
-        if (levelDb > lowDb)
+        if (level.get() > lowDb)
         {
             g.setColour (colour.withAlpha (0.85f));
-            g.fillRoundedRectangle (bar.withRight (x (levelDb)), 3.0f);
+            g.fillRoundedRectangle (bar.withRight (x (level.get())), 3.0f);
         }
         if (peakDb > lowDb)
         {
@@ -158,7 +137,7 @@ public:
         auto gainBar = gainRow.withTrimmedTop (2.0f).withTrimmedBottom (2.0f);
         g.setColour (Palette::surface);
         g.fillRoundedRectangle (gainBar, 2.0f);
-        const float open = hasAudio ? (float) juce::jlimit (0.0, 1.0, 1.0 + gainDb / 60.0) : 0.0f;
+        const float open = getOpenShare();
         g.setColour (Palette::dimText.withAlpha (0.7f));
         g.fillRoundedRectangle (gainBar.withWidth (gainBar.getWidth() * open), 2.0f);
 
@@ -176,12 +155,64 @@ public:
 
 private:
     static constexpr double lowDb = -96.0;
+    static constexpr float noLevel = -120.0f;
+
+    float getOpenShare() const    { return hasAudio ? (float) juce::jlimit (0.0, 1.0, 1.0 + gainDb / 60.0) : 0.0f; }
+
+    void readMeter() override
+    {
+        const auto r = node.consumeReading();
+        ticksWithoutAudio = r.hasAudio ? 0 : ticksWithoutAudio + 1;
+        hasAudio = ticksWithoutAudio <= MeterBallistics::ticksFor (0.25);
+
+        if (r.hasAudio)
+        {
+            state = r.state;
+            gainDb = r.gainDb;
+            level.update (r.levelDb);
+            peakDb = r.peakDb;
+        }
+        else if (! hasAudio)
+        {
+            level.update (noLevel);
+            peakDb = noLevel;
+        }
+    }
+
+    void addDrawn (DrawnState& drawn) const override
+    {
+        const auto add = [&] (double db)    // NaN when there's none
+        {
+            addPixels (drawn, std::isnan (db) ? -1.0f : (float) (juce::jlimit (0.0, 1.0, (db - lowDb) / -lowDb) * getWidth()));
+        };
+
+        drawn.add (hasAudio);
+        drawn.add ((int) state);
+        add (level.get());
+        add (peakDb);
+        addPixels (drawn, getOpenShare() * (float) getWidth());
+
+        const double closeAt = node.parameter ("threshold").get() - node.currentHysteresisDb();
+        add (node.parameter ("threshold").get());
+        add (closeAt);
+        add (closeAt - node.currentFadeDb());
+        add (node.getCalibratedFloorDb());
+        add (node.getCalibratedSoftestDb());
+    }
+
+    void seenChanged (bool) override
+    {
+        node.consumeReading();    // whatever built up while it couldn't be seen
+        level.reset();
+    }
+
     NoiseGateNode& node;
     juce::Colour colour { Palette::accent };
-    float levelDb = -120.0f, peakDb = -120.0f, gainDb = 0.0f;
+    MeterBallistics::FallingLevel level { noLevel, 30.0f };     // rises at once and falls at 30 dB/s
+    float peakDb = noLevel, gainDb = 0.0f;
     State state = State::closed;
     bool hasAudio = false;
-    int framesWithoutAudio = 0;
+    int ticksWithoutAudio = 0;
 };
 
 //==============================================================================
@@ -704,7 +735,6 @@ private:
 
     void timerCallback() override
     {
-        meter.update();
         calibratePanel.tick();
 
         // The model stays as it is while calibrating

@@ -20,16 +20,13 @@
 //==============================================================================
 /** The window's meter: the gain reduction, as a bar filling from the right over 0 to 30 dB, or
     the output level, as the Meter shows it (RMS, true peak and the held true peak). */
-class CompressorMeter final : public juce::Component,
-                              public juce::SettableTooltipClient,
-                              private juce::Timer
+class CompressorMeter final : public MeterDisplay,
+                              public juce::SettableTooltipClient
 {
 public:
     explicit CompressorMeter (CompressorNode& owner) : node (owner)
     {
         setShowsOutput (node.getMeterShowsOutput());
-        node.consumeGainReductionDb();   // whatever built up while the window was closed
-        startTimerHz (timerHz);
     }
 
     ~CompressorMeter() override
@@ -48,7 +45,7 @@ public:
     {
         output = shouldShow;
         node.setMeterShowsOutput (shouldShow);
-        node.getOutputMeter().setMeasuring (shouldShow && ! hidden);
+        node.getOutputMeter().setMeasuring (shouldShow && isSeen());
         bars.reset();
         reductionReadout.reset();
         setTooltip (shouldShow ? "The output level: RMS, true peak, and a line at the held true peak"
@@ -65,7 +62,7 @@ public:
 
         if (output)
         {
-            const int channels = juce::jlimit (1, (int) MeterDsp::maxChannels, node.getTotalNumOutputChannels());
+            const int channels = numChannelsShown();
             const float gap = 3.0f;
             const float rowHeight = juce::jmin (14.0f, (area.getHeight() - 4.0f - gap * (float) (channels - 1)) / (float) channels);
             auto rows = area.withSizeKeepingCentre (area.getWidth(), rowHeight * (float) channels + gap * (float) (channels - 1));
@@ -84,7 +81,7 @@ public:
             auto bar = area.withSizeKeepingCentre (area.getWidth(), 14.0f);
             g.setColour (Curve::Colours::surface);
             g.fillRoundedRectangle (bar, 3.0f);
-            const float fraction = juce::jlimit (0.0f, 1.0f, shown / maxReduction);
+            const float fraction = juce::jlimit (0.0f, 1.0f, reduction.get() / maxReduction);
             if (fraction > 0.0f)
             {
                 g.setColour (colour);
@@ -103,7 +100,6 @@ public:
     }
 
 private:
-    static constexpr int timerHz = 30;
     static constexpr float maxReduction = 30.0f;
 
     static void drawValue (juce::Graphics& g, juce::Rectangle<float> column, const juce::String& value, const juce::String& unit)
@@ -117,30 +113,32 @@ private:
         g.drawText (unit, block, juce::Justification::centredRight);
     }
 
-    void timerCallback() override
+    // A preset or a restored state can change the view while the window is open
+    void followSettings() override
     {
-        // A preset or a restored state can change the view while the window is open
         if (node.getMeterShowsOutput() != output)
         {
             setShowsOutput (! output);
             if (onViewChanged != nullptr)
                 onViewChanged();
         }
+    }
 
-        // While its window can't be seen, nothing is measured or drawn; once it can, afresh
-        const auto* peer = getPeer();
-        if (const bool canBeSeen = peer == nullptr || ! peer->isOccluded(); canBeSeen == hidden)
-        {
-            hidden = ! canBeSeen;
-            if (output)
-                node.getOutputMeter().setMeasuring (canBeSeen);
-            bars.reset();
-            node.consumeGainReductionDb();   // whatever built up while it couldn't be seen
-        }
+    // While it can't be seen, nothing is measured; once it can, afresh
+    void seenChanged (bool canNowBeSeen) override
+    {
+        node.getOutputMeter().setMeasuring (output && canNowBeSeen);
+        bars.reset();
+        reduction.reset();
+        reductionReadout.reset();
+        latestReduction = 0.0f;
+        node.consumeGainReductionDb();   // whatever built up meanwhile
+    }
 
-        if (hidden)
-            return;
+    int numChannelsShown() const    { return juce::jlimit (1, (int) MeterDsp::maxChannels, node.getTotalNumOutputChannels()); }
 
+    void readMeter() override
+    {
         if (output)
         {
             auto& meter = node.getOutputMeter();
@@ -154,50 +152,48 @@ private:
                 peakDb[(size_t) ch] = juce::Decibels::gainToDecibels (meter.consumeTruePeak (ch), LevelBars::noReading);
                 rmsDb[(size_t) ch] = juce::Decibels::gainToDecibels (meter.getRms (ch), LevelBars::noReading);
             }
-            bars.update (rmsDb, peakDb, hasAudio, timerHz);
-
-            // Only when what it shows has changed: still once the bars have fallen away
-            const int channels = juce::jlimit (1, (int) MeterDsp::maxChannels, node.getTotalNumOutputChannels());
-            drawn.add (channels);
-            bars.addTo (drawn, channels);
-
-            if (drawn.changed())
-                repaint();
-
+            bars.update (rmsDb, peakDb, hasAudio);
             return;
         }
 
-        // The most reduction since the last frame, so brief peaks show; with no audio for a
+        // The most reduction since the last refresh, so brief peaks show; with no audio for a
         // while (stopped), none. The bar rises at once and falls at 20 dB/s, as meters do; the
         // number shows the most reduction of the last 1.5 s, refreshed 4 times a second.
-        float value = node.consumeGainReductionDb();
-        if (value >= 0.0f)
+        if (const float value = node.consumeGainReductionDb(); value >= 0.0f)
         {
             latestReduction = value;
-            framesWithoutAudio = 0;
+            ticksWithoutAudio = 0;
         }
-        else if (++framesWithoutAudio > timerHz / 4)
+        else if (++ticksWithoutAudio > MeterBallistics::ticksFor (0.25))
         {
             latestReduction = 0.0f;
         }
-        value = latestReduction;
-        const float next = value >= shown ? value : juce::jmax (value, shown - 20.0f / (float) timerHz);
-        const float before = reductionReadout.get();
-        reductionReadout.update (value, timerHz);
-        if (std::abs (next - shown) > 0.01f || std::abs (reductionReadout.get() - before) > 0.001f)
+        reduction.update (latestReduction);
+        reductionReadout.update (latestReduction);
+    }
+
+    void addDrawn (DrawnState& state) const override
+    {
+        state.add (output);
+        if (output)
         {
-            shown = next;
-            repaint();
+            state.add (numChannelsShown());
+            bars.addTo (state, numChannelsShown(), getWidth());
+        }
+        else
+        {
+            addPixels (state, juce::jlimit (0.0f, 1.0f, reduction.get() / maxReduction) * (float) getWidth());
+            state.add (reductionReadout.get(), 0.05);
         }
     }
 
     CompressorNode& node;
     juce::Colour colour { Curve::Colours::accent };
-    bool output = false, hidden = false;
-    float shown = 0.0f, latestReduction = 0.0f;
-    int framesWithoutAudio = 0;
+    bool output = false;
+    float latestReduction = 0.0f;
+    int ticksWithoutAudio = 0;
     LevelBars bars;
-    DrawnState drawn;
+    MeterBallistics::FallingLevel reduction { 0.0f, 20.0f };
     LevelReadout reductionReadout { LevelReadout::Kind::peak };
     std::uint32_t lastBlocks = 0;
 };

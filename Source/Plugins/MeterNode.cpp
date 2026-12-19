@@ -32,7 +32,6 @@ namespace Palette
     const juce::Colour red        = Curve::Colours::danger;
 }
 
-constexpr int timerHz = 30;
 constexpr float noReading = -100.0f;
 
 juce::String formatDb (float db, bool showPlus = false)
@@ -103,7 +102,7 @@ private:
 
 //==============================================================================
 // Horizontal L/R bars of RMS and true peak, with stereo correlation beneath
-class LevelsView final : public juce::Component
+class LevelsView final : public MeterView
 {
 public:
     LevelsView()
@@ -114,17 +113,11 @@ public:
     void update (const Readings& r)
     {
         numChannels = r.numChannels;
-        correlation += 0.25f * ((r.hasAudio ? r.correlation : 0.0f) - correlation);
+        correlation += easing * ((r.hasAudio ? r.correlation : 0.0f) - correlation);
 
-        bars.update (r.rmsDb, r.peakDb, r.hasAudio, timerHz);
+        bars.update (r.rmsDb, r.peakDb, r.hasAudio);
 
-        // Only when what it shows has changed: still once the bars have fallen away
-        drawn.add (numChannels);
-        drawn.add (correlation, 0.002f);
-        bars.addTo (drawn, numChannels);
-
-        if (drawn.changed())
-            repaint();
+        repaintIfChanged();
     }
 
     void paint (juce::Graphics& g) override
@@ -215,16 +208,23 @@ private:
         g.drawText ("+1", track.withX (track.getRight() + 2.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
     }
 
+    void addDrawn (DrawnState& state) const override
+    {
+        state.add (numChannels);
+        state.add (correlation, 0.005);    // it has two decimals
+        bars.addTo (state, numChannels, getWidth());
+    }
+
+    const float easing = MeterBallistics::easing (0.116);
     int numChannels = 2;
     LevelBars bars;
-    DrawnState drawn;
     float correlation = 0.0f;
 };
 
 //==============================================================================
 // A pair of traditional needle VU meters. The scale is linear in voltage, as on the
 // real thing, so 0 VU sits about 70% of the way across.
-class VuDialsView final : public juce::Component
+class VuDialsView final : public MeterView
 {
 public:
     VuDialsView()
@@ -241,21 +241,11 @@ public:
             const auto hasValue = r.hasAudio && r.vuDb[ch] > noReading;
 
             vu[ch] = hasValue ? r.vuDb[ch] - r.vuReferenceDb : noReading;
-            needle[ch] = hasValue ? positionOf (vu[ch]) : needle[ch] * 0.85f;
-            vuReadouts[ch].update (vu[ch], timerHz);
+            needle[ch] = hasValue ? positionOf (vu[ch]) : needle[ch] * (1.0f - rest);
+            vuReadouts[ch].update (vu[ch]);
         }
 
-        // Only when what it shows has changed: still once the needles are at rest
-        drawn.add (numChannels);
-
-        for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
-        {
-            drawn.add (needle[ch], 0.0005f);
-            drawn.add (vuReadouts[ch].get(), 0.05f);
-        }
-
-        if (drawn.changed())
-            repaint();
+        repaintIfChanged();
     }
 
     void paint (juce::Graphics& g) override
@@ -378,12 +368,24 @@ private:
     int numChannels = 2;
     std::array<float, MeterDsp::maxChannels> vu { noReading, noReading }, needle { 0.0f, 0.0f };
     std::array<LevelReadout, MeterDsp::maxChannels> vuReadouts {};
-    DrawnState drawn;
+    const float rest = MeterBallistics::easing (0.205);    // how fast the needles fall back without sound
+
+    void addDrawn (DrawnState& state) const override
+    {
+        state.add (numChannels);
+
+        // A needle's tip travels at most about the window's width
+        for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
+        {
+            addPixels (state, needle[ch] * (float) getWidth());
+            state.add (vuReadouts[ch].get(), 0.05);
+        }
+    }
 };
 
 //==============================================================================
 // Three loudness readouts, above a rolling minute of history
-class LoudnessView final : public juce::Component
+class LoudnessView final : public MeterView
 {
 public:
     LoudnessView()
@@ -396,12 +398,11 @@ public:
     void update (const Readings& r)
     {
         readings = r;
-        momentaryReadout.update (r.hasAudio ? r.momentary : noReading, timerHz);
-        shortTermReadout.update (r.hasAudio ? r.shortTerm : noReading, timerHz);
+        momentaryReadout.update (r.hasAudio ? r.momentary : noReading);
+        shortTermReadout.update (r.hasAudio ? r.shortTerm : noReading);
 
-        if (r.hasAudio && ++framesSinceHistory >= timerHz / historyPerSecond)
+        if (r.hasAudio && historyRate.tick())
         {
-            framesSinceHistory = 0;
             const auto i = (size_t) historyIndex;
             historyReadings += (r.momentary > noReading || r.shortTerm > noReading ? 1 : 0)
                              - (momentaryHistory[i] > noReading || shortTermHistory[i] > noReading ? 1 : 0);
@@ -410,14 +411,7 @@ public:
             historyIndex = (historyIndex + 1) % historySize;
         }
 
-        // Only when what it shows has changed. The history scrolls only while it has readings
-        drawn.add (momentaryReadout.get(), 0.05f);
-        drawn.add (shortTermReadout.get(), 0.05f);
-        drawn.add (readings.integrated, 0.05f);
-        drawn.add (historyReadings > 0 ? historyIndex : -1);
-
-        if (drawn.changed())
-            repaint();
+        repaintIfChanged();
     }
 
     void clearHistory()
@@ -452,7 +446,16 @@ private:
     LevelReadout momentaryReadout, shortTermReadout;   // the tiles' numbers, refreshed 4 times a second
     static constexpr int historyPerSecond = 10;
     static constexpr int historySize = 60 * historyPerSecond;
+    MeterBallistics::Divider historyRate { historyPerSecond };
     static constexpr float minLufs = -60.0f, maxLufs = 0.0f;
+
+    void addDrawn (DrawnState& state) const override
+    {
+        state.add (momentaryReadout.get(), 0.05);
+        state.add (shortTermReadout.get(), 0.05);
+        state.add (readings.integrated, 0.05);
+        state.add (historyReadings > 0 ? historyIndex : -1);    // it scrolls only while it has readings
+    }
 
     void drawTile (juce::Graphics& g, juce::Rectangle<float> tile, const juce::String& title, float lufs, juce::Colour colour)
     {
@@ -550,15 +553,14 @@ private:
 
     Readings readings;
     std::array<float, historySize> momentaryHistory {}, shortTermHistory {};
-    int historyIndex = 0, framesSinceHistory = 0;
+    int historyIndex = 0;
     int historyReadings = 0;   // entries with a reading in either history
-    DrawnState drawn;
 };
 
 //==============================================================================
 // Log-frequency spectrum, of both channels' combined power or of each one overlaid.
 // Works on the message thread, from the node's FIFO.
-class SpectrumView final : public juce::Component
+class SpectrumView final : public MeterView
 {
 public:
     explicit SpectrumView (MeterNode& nodeIn) : node (nodeIn)
@@ -590,24 +592,15 @@ public:
         {
             for (size_t i = 0; i < numBins; ++i)
             {
-                const auto rate = targetDb[curve][i] > smoothedDb[curve][i] ? 0.6f : 0.22f;
+                const auto rate = targetDb[curve][i] > smoothedDb[curve][i] ? rise : fall;
                 smoothedDb[curve][i] += rate * (targetDb[curve][i] - smoothedDb[curve][i]);
             }
         }
 
         for (size_t i = 0; i < numBins; ++i)
-            heldDb[i] = juce::jmax (smoothedDb[combined][i], heldDb[i] - 8.0f / (float) timerHz);
+            heldDb[i] = juce::jmax (smoothedDb[combined][i], heldDb[i] - 8.0f / (float) MeterBallistics::refreshHz);
 
-        // Only when what it shows has changed: still once the curves have fallen to the floor
-        for (const auto& curve : smoothedDb)
-            for (const auto db : curve)
-                drawn.add (juce::jmax (plotMinDb - 1.0f, db), 0.05f);
-
-        for (const auto db : heldDb)
-            drawn.add (juce::jmax (plotMinDb - 1.0f, db), 0.05f);
-
-        if (drawn.changed())
-            repaint();
+        repaintIfChanged();
     }
 
     void paint (juce::Graphics& g) override
@@ -677,6 +670,18 @@ private:
         const auto rate = node.getCurrentSampleRate();
         return rate > 0.0 ? rate : 48000.0;
     }
+
+    void addDrawn (DrawnState& state) const override
+    {
+        for (const auto& curve : smoothedDb)
+            for (const auto db : curve)
+                state.add (juce::jmax (plotMinDb - 1.0f, db), 0.05);    // below the plot, all the same
+
+        for (const auto db : heldDb)
+            state.add (juce::jmax (plotMinDb - 1.0f, db), 0.05);
+    }
+
+    const float rise = MeterBallistics::easing (0.036), fall = MeterBallistics::easing (0.134);
 
     bool readFifo()
     {
@@ -823,7 +828,6 @@ private:
     std::array<float, 2 * (size_t) fftSize> fftData {};
     std::array<std::array<float, numBins>, 3> targetDb {}, smoothedDb {};
     std::array<float, numBins> heldDb {};
-    DrawnState drawn;
     int writeIndex = 0;
     bool split = false;
 };
@@ -911,7 +915,7 @@ public:
         buttonFor (meterNode.getMode()).setToggleState (true, juce::dontSendNotification);
         showMode (meterNode.getMode());
 
-        startTimerHz (timerHz);
+        startTimerHz (MeterBallistics::refreshHz);
     }
 
     ~MeterEditor() override
@@ -1089,7 +1093,7 @@ private:
         framesWithoutAudio = blocks != lastBlocksProcessed ? 0 : framesWithoutAudio + 1;
         lastBlocksProcessed = blocks;
 
-        const auto nowHasAudio = framesWithoutAudio < timerHz / 2;
+        const auto nowHasAudio = framesWithoutAudio < MeterBallistics::ticksFor (0.5);
 
         if (hasAudio != nowHasAudio)
         {
@@ -1124,10 +1128,9 @@ private:
 
         // While the window can't be seen, the spectrum isn't analysed. The rest is measured on,
         // so loudness, integrated from when the window opened, misses nothing
-        const auto* peer = getPeer();
-        if (const bool canBeSeen = peer == nullptr || ! peer->isOccluded(); canBeSeen == hidden)
+        if (const bool seen = MeterView::canBeSeen (*this); seen == hidden)
         {
-            hidden = ! canBeSeen;
+            hidden = ! seen;
             meterNode.setSpectrumWanted (meterNode.getMode() == MeterNode::Mode::spectrum && ! hidden);
         }
 
@@ -1161,7 +1164,7 @@ private:
 
 
     bool hasAudio = false;
-    int framesWithoutAudio = timerHz;
+    int framesWithoutAudio = MeterBallistics::refreshHz;
     std::uint32_t lastBlocksProcessed = 0;
 };
 }

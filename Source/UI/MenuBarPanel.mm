@@ -16,6 +16,8 @@
 #include "PresetSlots.h"
 #include "DockIconManager.h"
 #include "../Plugins/HostTransport.h"
+#include "../Plugins/DrawnState.h"
+#include "../Plugins/MeterBallistics.h"
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h> // kVK_ key codes
@@ -525,7 +527,8 @@ static NSColor* listGrey (CGFloat alpha)
 @interface CurvePanelMeter : NSView
 {
 @public
-    float levelsDb[2];
+    MeterBallistics::FallingLevel levels[2];
+    DrawnState drawn;
     BOOL vertical; // Side by side, filling upwards, rather than one above the other
 }
 - (void) showPeaks: (float) left right: (float) right;
@@ -533,12 +536,12 @@ static NSColor* listGrey (CGFloat alpha)
 
 @implementation CurvePanelMeter
 
-static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
+static constexpr float meterFloorDb = -60.0f, meterFallPerSecond = 45.0f;
 
 - (instancetype) initWithFrame: (NSRect) frame
 {
     if ((self = [super initWithFrame: frame]))
-        levelsDb[0] = levelsDb[1] = meterFloorDb;
+        levels[0] = levels[1] = MeterBallistics::FallingLevel (meterFloorDb, meterFallPerSecond);
 
     return self;
 }
@@ -549,19 +552,21 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
 - (void) showPeaks: (float) left right: (float) right
 {
     const float peaks[] = { left, right };
-    bool changed = false;
+    const auto length = vertical ? [self bounds].size.height : [self bounds].size.width;
 
     for (int i = 0; i < 2; ++i)
     {
         // To 0 dB at most, and nothing for a sample that isn't a number
         const auto db = peaks[i] > 0.0f && std::isfinite (peaks[i]) ? juce::jlimit (meterFloorDb, 0.0f, 20.0f * std::log10 (peaks[i]))
                                                                      : meterFloorDb;
-        const auto shown = std::max (db, levelsDb[i] - meterFallPerUpdateDb);
-        changed = changed || ! juce::exactlyEqual (shown, levelsDb[i]);
-        levelsDb[i] = shown;
+        const auto shown = levels[i].update (db);
+
+        // Only when a bar moves half a point, or changes colour
+        drawn.add ((shown - meterFloorDb) / -meterFloorDb * length, 0.5);
+        drawn.add (shown > -1.0f ? 2 : shown > -6.0f ? 1 : 0);
     }
 
-    if (changed)
+    if (drawn.changed())
         [self setNeedsDisplay: YES];
 }
 
@@ -579,14 +584,15 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
         [[[NSColor labelColor] colorWithAlphaComponent: 0.15] setFill];
         [[NSBezierPath bezierPathWithRoundedRect: bar xRadius: round yRadius: round] fill];
 
-        const auto proportion = (levelsDb[i] - meterFloorDb) / -meterFloorDb;
+        const auto levelDb = levels[i].get();
+        const auto proportion = (levelDb - meterFloorDb) / -meterFloorDb;
 
         if (proportion <= 0.0f)
             continue;
 
         // Green, then amber above -6 dB, red above -1 dB
-        NSColor* colour = levelsDb[i] > -1.0f ? [NSColor systemRedColor]
-                        : levelsDb[i] > -6.0f ? [NSColor systemOrangeColor]
+        NSColor* colour = levelDb > -1.0f ? [NSColor systemRedColor]
+                        : levelDb > -6.0f ? [NSColor systemOrangeColor]
                                               : [NSColor systemGreenColor];
         [colour setFill];
 
@@ -608,8 +614,8 @@ static constexpr float meterFloorDb = -60.0f, meterFallPerUpdateDb = 1.5f;
 {
 @public
     MenuBarPanelState::MeterReading reading;
-    float peakDb[2], heldDb[2], heldTruePeakDb;
-    int heldFor[2], truePeakHeldFor;
+    MeterBallistics::FallingLevel peaks[2], helds[2], heldTruePeak;
+    DrawnState drawn;
 }
 - (void) show: (const MenuBarPanelState::MeterReading&) newReading;
 + (CGFloat) heightFor: (MenuBarPanelState::MeterReading::Mode) mode;
@@ -623,14 +629,10 @@ static constexpr float detailFloorDb = -60.0f;
 {
     if ((self = [super initWithFrame: frame]))
     {
-        for (int i = 0; i < 2; ++i)
-        {
-            peakDb[i] = heldDb[i] = detailFloorDb;
-            heldFor[i] = 0;
-        }
-
-        heldTruePeakDb = detailFloorDb;
-        truePeakHeldFor = 0;
+        // Falling back gently, with the highest held for a second and a half
+        using Falling = MeterBallistics::FallingLevel;
+        peaks[0] = peaks[1] = Falling (detailFloorDb, meterFallPerSecond);
+        helds[0] = helds[1] = heldTruePeak = Falling (detailFloorDb, meterFallPerSecond, 1.5);
     }
 
     return self;
@@ -655,35 +657,47 @@ static float toDb (float linear)
 
     for (int i = 0; i < 2; ++i)
     {
-        // Falling back gently, with the highest held for a second and a half
-        const auto db = std::max (detailFloorDb, std::min (0.0f, toDb (reading.peak[i])));
-        peakDb[i] = std::max (db, peakDb[i] - 1.5f);
-
-        if (db >= heldDb[i])
-        {
-            heldDb[i] = db;
-            heldFor[i] = 45;
-        }
-        else if (--heldFor[i] <= 0)
-        {
-            heldDb[i] = std::max (detailFloorDb, heldDb[i] - 1.5f);
-        }
+        const auto db = std::min (0.0f, toDb (reading.peak[i]));
+        peaks[i].update (db);
+        helds[i].update (db);
     }
 
     // The higher side's true peak, held as the peaks are
-    const auto truePeak = std::min (6.0f, toDb (std::max (reading.truePeak[0], reading.truePeak[1])));
+    heldTruePeak.update (std::min (6.0f, toDb (std::max (reading.truePeak[0], reading.truePeak[1]))));
 
-    if (truePeak >= heldTruePeakDb)
+    // Only what its mode shows, to finer than a pixel or the numbers' one decimal
+    using Mode = MenuBarPanelState::MeterReading::Mode;
+    drawn.add ((int) reading.mode);
+
+    if (reading.mode == Mode::loudness)
     {
-        heldTruePeakDb = truePeak;
-        truePeakHeldFor = 45;
+        for (const auto lufs : { reading.momentary, reading.shortTerm, reading.integrated })
+            drawn.add (lufs, 0.05);
     }
-    else if (--truePeakHeldFor <= 0)
+    else if (reading.mode == Mode::vu)
     {
-        heldTruePeakDb = std::max (detailFloorDb, heldTruePeakDb - 1.5f);
+        drawn.add (reading.vuReferenceDb);
+
+        for (const auto vu : reading.vu)
+            drawn.add (toDb (vu), 0.05);
+    }
+    else
+    {
+        drawn.add (reading.numChannels);
+        drawn.add (reading.correlation, 0.005);
+        drawn.add (heldTruePeak.get(), 0.05);
+
+        for (int i = 0; i < 2; ++i)
+        {
+            drawn.add (peaks[i].get(), 0.05);
+            drawn.add (helds[i].get(), 0.05);
+            drawn.add (std::max (detailFloorDb, toDb (reading.rms[i])), 0.05);
+            drawn.add (reading.over[i]);
+        }
     }
 
-    [self setNeedsDisplay: YES];
+    if (drawn.changed())
+        [self setNeedsDisplay: YES];
 }
 
 static NSColor* levelColour (float db)
@@ -757,20 +771,20 @@ static NSColor* levelColour (float db)
             const auto rmsDb = std::max (detailFloorDb, toDb (reading.rms[i]));
 
             // The peak, with the RMS within it darker, and the highest held as a line
-            [levelColour (peakDb[i]) setFill];
-            [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (track.origin.x, track.origin.y, track.size.width * proportion (peakDb[i]), track.size.height)
+            [levelColour (peaks[i].get()) setFill];
+            [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (track.origin.x, track.origin.y, track.size.width * proportion (peaks[i].get()), track.size.height)
                                              xRadius: 2 yRadius: 2] fill];
             [[[NSColor blackColor] colorWithAlphaComponent: 0.25] setFill];
             [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect (track.origin.x, track.origin.y, track.size.width * proportion (rmsDb), track.size.height)
                                              xRadius: 2 yRadius: 2] fill];
 
-            if (heldDb[i] > detailFloorDb)
+            if (helds[i].get() > detailFloorDb)
             {
-                [levelColour (heldDb[i]) setFill];
-                NSRectFill (NSMakeRect (track.origin.x + track.size.width * proportion (heldDb[i]) - 1, track.origin.y, 2, track.size.height));
+                [levelColour (helds[i].get()) setFill];
+                NSRectFill (NSMakeRect (track.origin.x + track.size.width * proportion (helds[i].get()) - 1, track.origin.y, 2, track.size.height));
             }
 
-            number = heldDb[i] > detailFloorDb ? [NSString stringWithFormat: @"%.1f dB", heldDb[i]] : @"– dB";
+            number = helds[i].get() > detailFloorDb ? [NSString stringWithFormat: @"%.1f dB", helds[i].get()] : @"– dB";
 
             if (reading.over[i])
                 numberColour = [NSColor systemRedColor];
@@ -799,12 +813,12 @@ static NSColor* levelColour (float db)
 
     NSString* rms = reading.numChannels > 1 ? [NSString stringWithFormat: @"%@ / %@", describeDb (reading.rms[0]), describeDb (reading.rms[1])]
                                             : describeDb (reading.rms[0]);
-    NSString* truePeak = heldTruePeakDb > detailFloorDb ? [NSString stringWithFormat: @"%.1f", heldTruePeakDb] : @"–";
+    NSString* truePeak = heldTruePeak.get() > detailFloorDb ? [NSString stringWithFormat: @"%.1f", heldTruePeak.get()] : @"–";
     NSString* correlation = reading.numChannels > 1 ? [NSString stringWithFormat: @"%+.2f", reading.correlation] : @"–";
 
     struct Item { NSString* name; NSString* text; NSDictionary* attributes; };
     const Item items[] = { { @"RMS", rms, value },
-                           { @"TRUE PEAK", truePeak, heldTruePeakDb > -1.0f ? overValue : value },
+                           { @"TRUE PEAK", truePeak, heldTruePeak.get() > -1.0f ? overValue : value },
                            { @"CORR", correlation, reading.correlation < 0.0f && reading.numChannels > 1 ? overValue : value } };
 
     // RMS has both sides, so the most room
@@ -1646,6 +1660,8 @@ private:
 
     CurvePanelMeter* meter = nil;  // Owned by the view hierarchy, while the panel shows it
     int ticksSinceVolume = 0;
+    bool metersDueNext = true;
+    static_assert (MeterBallistics::refreshHz * 2 * 33 > 980 && MeterBallistics::refreshHz * 2 * 33 < 1020, "meters take every other 33 ms tick");
     std::function<void()> scrollAfterLayout;
     int volumeKind = 0; // What the slider shown sets
     NSSlider* volumeSlider = nil;
@@ -1748,7 +1764,10 @@ private:
 
     void timerCallback() override
     {
-        if (meter != nil)
+        // Tuners follow every tick, meters at the rate they all share
+        const bool metersDue = std::exchange (metersDueNext, ! metersDueNext);
+
+        if (meter != nil && metersDue)
         {
             float left = 0.0f, right = 0.0f;
             source.readOutputPeaks (left, right);
@@ -1757,6 +1776,9 @@ private:
 
         for (auto& m : pluginMeters)
         {
+            if (! metersDue)
+                break;
+
             const auto reading = source.readMeter (m.id);
             if (m.bar != nil)
                 [m.bar showPeaks: reading.peak[0] right: reading.peak[1]];

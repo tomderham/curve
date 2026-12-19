@@ -13,6 +13,7 @@
 */
 
 #include "EnvelopeFilterNode.h"
+#include "MeterBallistics.h"
 #include "ScalingEditor.h"
 #include "FaceplateGraph.h"
 
@@ -218,7 +219,7 @@ public:
 
         showModel();
         openAtBaseSize();
-        startTimerHz (20);
+        startTimerHz (MeterBallistics::refreshHz);   // its reading of the filter follows the playing, as a meter does
     }
 
     ~EnvelopeFilterEditor() override

@@ -12,7 +12,7 @@
 */
 
 #include "TransportNode.h"
-#include "DrawnState.h"
+#include "MeterDisplay.h"
 #include "../UI/CurveColours.h"
 #include "../UI/OutputMeter.h"
 #include "../UI/TransportControls.h"
@@ -26,16 +26,13 @@ namespace
 //==============================================================================
 // Curve's output level, as the menu bar panel's meter shows it: left and right, falling back
 // gently after a peak
-class OutputLevel final : public juce::Component,
-                          public juce::SettableTooltipClient,
-                          private juce::Timer
+class OutputLevel final : public MeterDisplay,
+                          public juce::SettableTooltipClient
 {
 public:
     OutputLevel()
     {
         setTooltip ("Output level");
-        OutputMeter::setEnabled (true, OutputMeter::transportTool);
-        startTimerHz (timerHz);
     }
 
     ~OutputLevel() override
@@ -54,24 +51,21 @@ public:
             g.setColour (juce::Colours::white.withAlpha (0.1f));
             g.fillRoundedRectangle (bar, 2.0f);
 
-            const auto fraction = fractionOf (shownDb[side]);
+            const auto db = levels[side].get();
+            const auto fraction = fractionOf (db);
 
             if (fraction <= 0.0f)
                 continue;
 
-            g.setColour (shownDb[side] > dangerDb ? Curve::Colours::danger
-                       : shownDb[side] > warningDb ? Curve::Colours::warning
-                                                   : Curve::Colours::success);
+            g.setColour (db > dangerDb ? Curve::Colours::danger
+                       : db > warningDb ? Curve::Colours::warning
+                                        : Curve::Colours::success);
             g.fillRoundedRectangle (bar.withTop (bar.getBottom() - bar.getHeight() * fraction), 2.0f);
         }
     }
 
 private:
-    // While sound plays it redraws at nearly every tick, and macOS's work to update the window costs
-    // far more than the drawing, so no faster than it needs to look smooth. Peaks between ticks
-    // aren't missed: OutputMeter keeps the highest since it was last read
-    static constexpr int timerHz = 15;
-    static constexpr float floorDb = -60.0f, topDb = 6.0f, fallPerTick = 45.0f / (float) timerHz;
+    static constexpr float floorDb = -60.0f, topDb = 6.0f, fallPerSecond = 45.0f;
     static constexpr float warningDb = -12.0f, dangerDb = -3.0f;
 
     static float fractionOf (float db) noexcept
@@ -79,28 +73,35 @@ private:
         return juce::jlimit (0.0f, 1.0f, (db - floorDb) / (topDb - floorDb));
     }
 
-    void timerCallback() override
+    void readMeter() override
     {
         float peaks[2];
         OutputMeter::read (peaks[0], peaks[1], OutputMeter::transportTool);
 
+        // No higher than the top, from which it falls, so a loud peak doesn't hold it there
         for (int side = 0; side < 2; ++side)
-        {
-            // No higher than the top, from which it falls, so a loud peak doesn't hold it there
-            const auto db = juce::jmin (topDb, juce::Decibels::gainToDecibels (peaks[side], floorDb - 1.0f));
-            shownDb[side] = juce::jmax (floorDb - 1.0f, db, shownDb[side] - fallPerTick);
-
-            // Only when a bar moves half a pixel, or changes colour
-            drawn.add (fractionOf (shownDb[side]) * (float) getHeight(), 0.5);
-            drawn.add (shownDb[side] > dangerDb ? 2 : shownDb[side] > warningDb ? 1 : 0);
-        }
-
-        if (drawn.changed())
-            repaint();
+            levels[side].update (juce::jmin (topDb, juce::Decibels::gainToDecibels (peaks[side], floorDb)));
     }
 
-    float shownDb[2] { floorDb - 1.0f, floorDb - 1.0f };
-    DrawnState drawn;
+    void addDrawn (DrawnState& state) const override
+    {
+        for (const auto& level : levels)
+        {
+            addPixels (state, fractionOf (level.get()) * (float) getHeight());
+            state.add (level.get() > dangerDb ? 2 : level.get() > warningDb ? 1 : 0);
+        }
+    }
+
+    // Nothing's measured for it while it can't be seen
+    void seenChanged (bool canNowBeSeen) override
+    {
+        OutputMeter::setEnabled (canNowBeSeen, OutputMeter::transportTool);
+
+        for (auto& level : levels)
+            level.reset();
+    }
+
+    MeterBallistics::FallingLevel levels[2] { { floorDb, fallPerSecond }, { floorDb, fallPerSecond } };
 };
 
 //==============================================================================

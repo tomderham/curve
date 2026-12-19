@@ -14,6 +14,7 @@
 
 #include "VolumeNode.h"
 #include "ScalingEditor.h"
+#include "MeterDisplay.h"
 #include "../UI/CurveColours.h"
 
 const juce::StringArray VolumeNode::modeNames { "Pedal", "Swell" };
@@ -32,8 +33,7 @@ namespace
 /*  The Volume's window: Pedal or Swell, Position and Min Volume, Rise and Sensitivity, a meter
     of the gain now, and the footswitch.
 */
-class VolumeEditor final : public Curve::ScalingEditor,
-                           private juce::Timer
+class VolumeEditor final : public Curve::ScalingEditor
 {
 public:
     explicit VolumeEditor (VolumeNode& owner)
@@ -75,12 +75,10 @@ public:
         setCompactName ("Volume");
         openAtBaseSize();
         showMode();
-        startTimerHz (30);
     }
 
     ~VolumeEditor() override
     {
-        stopTimer();
         node.editorBeingDeleted (this);
     }
 
@@ -107,21 +105,32 @@ private:
     static constexpr int baseWidth = 10 + 4 * slotWidth + 110, baseHeight = 206;
 
     /** The gain now, from -60 dB to unity, and where it is. */
-    struct GainMeter final : public juce::Component,
-                             public juce::SettableTooltipClient
+    class GainMeter final : public MeterDisplay,
+                            public juce::SettableTooltipClient
     {
-        float gain = 1.0f;
+    public:
+        explicit GainMeter (VolumeNode& owner) : node (owner) {}
 
         void paint (juce::Graphics& g) override
         {
             const auto r = getLocalBounds().toFloat();
             g.setColour (Curve::Colours::surface);
             g.fillRoundedRectangle (r, 3.0f);
-            const float db = juce::Decibels::gainToDecibels (gain, -60.0f);
-            const float share = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
             g.setColour (accentColour.withAlpha (0.85f));
-            g.fillRoundedRectangle (r.withWidth (r.getWidth() * share), 3.0f);
+            g.fillRoundedRectangle (r.withWidth (r.getWidth() * getShare()), 3.0f);
         }
+
+    private:
+        float getShare() const
+        {
+            return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (gain, -60.0f) + 60.0f) / 60.0f);
+        }
+
+        void readMeter() override                           { gain = node.getCurrentGain(); }
+        void addDrawn (DrawnState& state) const override    { addPixels (state, getShare() * (float) getWidth()); }
+
+        VolumeNode& node;
+        float gain = 1.0f;
     };
 
     juce::Rectangle<int> getBypassArea() const override
@@ -158,21 +167,11 @@ private:
         meter.setTooltip (swell ? "The gain now: watch each note swell in" : "The gain now");
     }
 
-    void timerCallback() override
-    {
-        const float g = node.getCurrentGain();
-        if (std::abs (g - meter.gain) > 1.0e-4f)
-        {
-            meter.gain = g;
-            meter.repaint();
-        }
-    }
-
     VolumeNode& node;
     juce::Label titleLabel, positionLabel, minVolumeLabel, riseLabel, sensitivityLabel;
     std::array<juce::TextButton, 2> modeButtons;
     juce::Slider positionSlider, minVolumeSlider, riseSlider, sensitivitySlider;
-    GainMeter meter;
+    GainMeter meter { node };
 
     InternalChoiceButtonsBinding modeBinding { node.getModeParameter(), { &modeButtons[0], &modeButtons[1] }, 1 };
     InternalSliderBinding positionBinding    { node.getPositionParameter(), positionSlider };
