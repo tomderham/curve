@@ -1,6 +1,7 @@
 // Checks the Tape Echo node's processing against the model docs: the Repeat Rate law and each
 // head's delay, the first echo's response against speed (the measured table), the loop's runaway
-// point and Darkening, the tape's saturation, the tone stage, Mix and the levels, the motor's
+// point and Darkening, the tape's saturation, the tone stage, Mix and the levels, the input amp
+// (its gain, distortion and swing) and the jack's treble lift, the motor's
 // glide, wow and flutter against Tape Wear, Sync, stability, sleeping, other sample rates and the
 // cost.
 // Build and run: tests/tape-echo-dsp/run.sh
@@ -418,6 +419,119 @@ int main()
         checkRange ("the mix's echo over its dry at nominal (dB)", echoOverDry, -3.0, -1.0);
         checkRange ("Mix 100% lifts the echo as the dry leg goes (dB)",
                     20.0 * std::log10 (sum / (echoConductance + otherConductance)), 4.8, 5.4);
+    }
+
+    std::printf ("\nThe input amp and the jack\n");
+    {
+        const auto db = [] (double r) { return 20.0 * std::log10 (r); };
+
+        // Small signals: the feedback pair's closed-loop gain, and the jack's divider in front of it
+        checkRange ("Q1's base to J, small signals (dB; 51.5 annotated, 51.6 computed)", db (inputAmp (1e-6) / 1e-6), 51.0, 52.0);
+        checkRange ("the closed-loop gain (380 from an open loop of ~2600)", inputClosedLoopGain(), 375.0, 385.0);
+        const double v = 1e-4;   // at the jack
+        const double toJ = inputAmp (inputDivider (defaultInput) * mixDivider() * v) / v;
+        checkRange ("the jack to J at the default Input, re 380 x the divider (dB)", db (toJ / (380.0 * inputDivider (defaultInput) * mixDivider())), -0.2, 0.2);
+        checkRange ("and re inputGain() (dB)", db (toJ / inputGain (defaultInput)), -0.01, 0.01);
+        checkRange ("the jack to J at full Input (dB; 18.1 measured on the maker's software model)", db (inputGain (1.0)), 17.6, 18.6);
+        // The amp's input load is solved from the mic's annotated levels; the instrument's then
+        // sits the specified 26 dB under the mic (both at full)
+        checkRange ("the mic jack over the instrument jack, to Q1's base (dB; 26 specified)",
+                    db ((annotatedBase / annotatedMicJack) / (inputDivider (1.0) * mixDivider())), 25.0, 27.0);
+        checkRange ("the amp's input load on the mix node (ohms; solved)", ampInputOhms(), 15e3, 30e3);
+
+        // Distortion: Q1's exponential, cut by the loop; no third harmonic to speak of until the top
+        const auto harmonics = [] (double peakAtJ)
+        {
+            const int length = 1024;
+            std::vector<double> y ((size_t) length);
+            const double base = peakAtJ / inputClosedLoopGain();
+            for (int i = 0; i < length; ++i)
+                y[(size_t) i] = inputAmp (base * std::sin (2.0 * pi * i / length));
+            std::array<double, 4> h {};
+            for (int k = 1; k < 4; ++k)
+            {
+                double re = 0.0, im = 0.0;
+                for (int i = 0; i < length; ++i)
+                {
+                    re += y[(size_t) i] * std::cos (2.0 * pi * k * i / length);
+                    im += y[(size_t) i] * std::sin (2.0 * pi * k * i / length);
+                }
+                h[(size_t) k] = 2.0 * std::hypot (re, im) / length;
+            }
+            return h;
+        };
+        const auto mid = harmonics (2.0);
+        checkRange ("second harmonic at 2 V peak at J (dB; the loop cuts Q1's curve)", db (mid[2] / mid[1]), -66.0, -53.0);
+        checkRange ("third harmonic there (dB)", db (mid[3] / mid[1] + 1e-12), -240.0, -85.0);
+        const auto hot = harmonics (20.0);
+        checkRange ("third harmonic driven 11 dB past the swing (dB; clipping)", db (hot[3] / hot[1]), -20.0, -6.0);
+        checkRange ("second harmonic there (dB; the clip is symmetric)", db (hot[2] / hot[1] + 1e-12), -240.0, -50.0);
+
+        // The top: Q2's swing, the same both ways (the schematic doesn't tell the sides apart)
+        checkRange ("J's top, driven hard positive (V)", inputAmp (0.5), 5.45, 5.5);
+        checkRange ("J's top, driven hard negative (V)", inputAmp (-0.5), -5.5, -5.45);
+        checkRange ("the clip's asymmetry, driven hard (V)", inputAmp (0.5) + inputAmp (-0.5), -0.01, 0.01);
+        checkRange ("at 5 V peak in the linear (V)", inputAmp (5.0 / inputClosedLoopGain()), 4.9, 5.1);
+        checkRange ("and its negative (V)", inputAmp (-5.0 / inputClosedLoopGain()), -5.1, -4.9);
+        checkRange ("huge or tiny bases stay finite and bounded (V)", inputAmp (1e30) - inputAmp (-1e30), 10.9, 11.001);
+        check ("silence in, silence out", inputAmp (0.0) == 0.0);
+
+        // C91's lift above the band: the filter against the circuit, then through the node
+        const auto liftDb = [] (const Biquad& b, double hz, double rate)
+        {
+            const std::complex<double> z = std::exp (std::complex<double> (0.0, -2.0 * pi * hz / rate));
+            return 20.0 * std::log10 (std::abs ((b.b0 + b.b1 * z) / (1.0 + b.a1 * z)));
+        };
+        const auto circuitDb = [] (double hz, double input)
+        {
+            // R93 || C91 in series with what it drives, written out apart from the code's
+            const double load = padLoadOhms (input);
+            const std::complex<double> pad = padOhms / std::complex<double> (1.0, 2.0 * pi * hz * padOhms * padFarads);
+            return 20.0 * std::log10 (std::abs (load / (pad + load)) / (load / (padOhms + load)));
+        };
+        checkRange ("the circuit's lift at 20 kHz, default Input (dB)", circuitDb (20000.0, defaultInput), 1.5, 2.5);
+        checkRange ("and at 1 kHz (dB)", circuitDb (1000.0, defaultInput), 0.0, 0.05);
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            for (double input : { 0.0, 1.0 })
+                for (double hz : { 1000.0, 10000.0, 16000.0, 20000.0 })
+                {
+                    Biquad b;
+                    setInputLift (b, input, rate);
+                    char name[96];
+                    std::snprintf (name, sizeof (name), "the lift at %.0f Hz, Input %.0f%%, %.1f kHz, re the circuit (dB)", hz, 100.0 * input, rate / 1000.0);
+                    checkRange (name, liftDb (b, hz, rate) - circuitDb (hz, input), -0.3, 0.3);
+                }
+        {
+            Biquad b;
+            setInputLift (b, defaultInput, 48000.0);
+            checkRange ("the lift's DC gain (dB)", liftDb (b, 0.0, 48000.0), -0.001, 0.001);
+        }
+
+        // Through the node: the dry (Mix 0) at 18 kHz re 1 kHz is the lift and the output's trap
+        const auto dryAt = [] (double hz)
+        {
+            TapeEcho echo;
+            echo.prepare (48000.0, 1);
+            Controls c;
+            c.mix = 0.0;
+            c.echo = 0.0;
+            echo.setControls (c);
+            echo.reset();
+            auto x = sine (hz, -30.0, 0.5, 48000.0);
+            const auto in = x;
+            run (echo, x);
+            return 20.0 * std::log10 (bandLevel (x, 12000, 9600, hz, 48000.0) / bandLevel (in, 12000, 9600, hz, 48000.0));
+        };
+        Biquad b;
+        setInputLift (b, defaultInput, 48000.0);
+        const auto trapDb = [] (double hz)
+        {
+            const double k = 1.0 - std::exp (-2.0 * pi * outputTrapHz / 48000.0);
+            const std::complex<double> z = std::exp (std::complex<double> (0.0, -2.0 * pi * hz / 48000.0));
+            return 20.0 * std::log10 (std::abs (k / (1.0 - (1.0 - k) * z)));
+        };
+        const double expected = liftDb (b, 18000.0, 48000.0) + trapDb (18000.0) - liftDb (b, 1000.0, 48000.0) - trapDb (1000.0);
+        checkRange ("the dry at 18 kHz re 1 kHz, re the lift and the trap (dB)", dryAt (18000.0) - dryAt (1000.0) - expected, -0.3, 0.3);
     }
 
     std::printf ("\nThe motor\n");

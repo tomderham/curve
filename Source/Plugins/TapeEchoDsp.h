@@ -48,8 +48,11 @@
     The Tape Echo node's processing: a 1970s tape echo with one record head and three playback
     heads on a loop of tape, component by component, in volts.
 
-    - Input: the instrument jack's pad and the Input pot into the input amp (51 dB of feedback
-      gain, a gentle curve, then its swing). Its output (J) feeds the dry leg and the record path.
+    - Input: the instrument jack's pad (with its capacitor's lift above the band) and the Input
+      pot into the mix node, then the input amp: three transistors in a feedback loop (51.6 dB
+      closed), solved each sample with the first transistor's exponential curve and the output's
+      swing (5.5 V peak each way) inside the loop. Its output (J) feeds the dry leg and the
+      record path.
     - Record path: J and the Intensity feedback meet at a passive node, then the record preamp
       (clipping at its swing), the record amp's pre-emphasis (a zero at 2.34 kHz) and its swing,
       then the tape's hysteresis (Saturation's Jiles-Atherton model, set close to its
@@ -177,21 +180,145 @@ constexpr double recordAmpGain = 1.5;           // the record current trimmer at
 constexpr double nominalPlayback = 0.550;       // the playback amp's output
 constexpr double nominalToneOut = 0.450;        // the tone stage's output
 
-/** The instrument jack to J at full Input: 18.1 dB (measured on the maker's software model; the
-    circuit's estimate is 19.8). */
-constexpr double inputGainAtFull = 8.04;
+/** The instrument jack: R93 8.2k (with C91 1 nF across it) in series with the top of the Input
+    pot (VR3 10kB), whose wiper drives R3 47k into the mix node. */
+constexpr double padOhms = 8.2e3, padFarads = 1e-9, inputPotOhms = 10e3, mixFeedOhms = 47e3;
 
-/** The instrument jack's pad (8.2k) into the Input pot (10kB), whose wiper drives 47k into the
-    mix node (2.35k): the wiper's voltage over the jack's. */
+/** The mix node's other legs: R1 and R2 (4.7k each) from the two mic pots, both at zero, so to
+    ground; and the input amp's own input (C22, R21 and Q1's bias). That last isn't read off the
+    schematic: it's solved from the annotated levels, 2.4 mV at the mic jack giving 1.04 mV at
+    Q1's base (that mic's pot at full; the instrument's taken at zero), which need about 22.6k on
+    the node. */
+constexpr double micFeedOhms = 4.7e3;
+constexpr double annotatedMicJack = 2.4e-3, annotatedBase = 1.04e-3;
+
+inline double ampInputOhms() noexcept
+{
+    const double k = annotatedBase / annotatedMicJack;
+    const double shunt = micFeedOhms * k / (1.0 - k);   // everything the mic's R1 sees to ground
+    return 1.0 / (1.0 / shunt - 1.0 / micFeedOhms - 1.0 / mixFeedOhms);
+}
+
+/** The mix node's resistance to ground, as the instrument's leg sees it. */
+inline double mixShuntOhms() noexcept { return 1.0 / (2.0 / micFeedOhms + 1.0 / ampInputOhms()); }
+
+/** The mix node's voltage (Q1's base) over the wiper's. */
+inline double mixDivider() noexcept { return mixShuntOhms() / (mixFeedOhms + mixShuntOhms()); }
+
+/** What the pad drives: the pot's top part, then its lower part loaded by R3 into the node. */
+inline double padLoadOhms (double input) noexcept
+{
+    const double a = std::clamp (input, 0.0, 1.0);
+    const double lower = a * inputPotOhms, load = mixFeedOhms + mixShuntOhms();
+    return (1.0 - a) * inputPotOhms + lower * load / std::max (lower + load, 1e-9);
+}
+
+/** The wiper's voltage over the jack's, in the band (C91 open). */
 inline double inputDivider (double input) noexcept
 {
     const double a = std::clamp (input, 0.0, 1.0);
-    const double lower = a * 10e3, load = 47e3 + 2.35e3;
+    const double lower = a * inputPotOhms, load = mixFeedOhms + mixShuntOhms();
     const double shunt = lower * load / std::max (lower + load, 1e-9);
-    return shunt / (8.2e3 + (1.0 - a) * 10e3 + shunt);
+    return shunt / (padOhms + padLoadOhms (input));
 }
 
-inline double inputGain (double input) noexcept { return inputGainAtFull * inputDivider (input) / inputDivider (1.0); }
+/** C91's lift, over the pad's in-band loss: (1 + s R93 C91) / (1 + s (R93 || load) C91), a zero at
+    19.4 kHz and a pole at 35-39 kHz (with Input). Its squared magnitude at hz. */
+inline double inputLiftPower (double hz, double input) noexcept
+{
+    const double load = padLoadOhms (input);
+    const double z = 2.0 * pi * hz * padOhms * padFarads;
+    const double p = 2.0 * pi * hz * (padOhms * load / (padOhms + load)) * padFarads;
+    return (1.0 + z * z) / (1.0 + p * p);
+}
+
+/** The lift as a filter. Its pole is above the band, and at 44.1 and 48 kHz above the Nyquist
+    frequency, so a bilinear transform can't place it. Instead a first-order filter matching the
+    circuit's magnitude at DC, at 10 kHz (or a quarter of the rate, if lower) and at the Nyquist
+    frequency: within about 0.25 dB of it to 20 kHz. */
+inline void setInputLift (Biquad& b, double input, double rate) noexcept
+{
+    const auto power = [input] (double hz) { return inputLiftPower (hz, input); };
+    const double mid = std::min (10e3, 0.25 * rate), c = std::cos (2.0 * pi * mid / rate);
+    const double atDc = 1.0, atMid = power (mid), atTop = power (0.5 * rate);
+
+    // |H|^2 = (A - B cos w) / (C - D cos w), with C = 1 + p^2, D = 2p for the pole p and
+    // A = k^2 (1 + q^2), B = 2 k^2 q for the zero q, through the three points
+    const auto root = [] (double s)   // r with 2r / (1 + r^2) = s, |r| < 1
+    {
+        s = std::clamp (s, -0.999, 0.999);
+        return std::abs (s) < 1e-12 ? 0.0 : (1.0 - std::sqrt (1.0 - s * s)) / s;
+    };
+    const double alpha = 0.5 * (atDc + atTop) - 0.5 * c * (atTop - atDc) - atMid;
+    const double gamma = 0.5 * c * (atTop + atDc) - 0.5 * (atTop - atDc) - atMid * c;
+    const double p = std::abs (gamma) < 1e-12 ? 0.0 : root (alpha / gamma);
+    const double cc = 1.0 + p * p, dd = 2.0 * p;
+    const double aa = 0.5 * (cc * (atDc + atTop) + dd * (atTop - atDc));
+    const double bb = 0.5 * (cc * (atTop - atDc) + dd * (atTop + atDc));
+    const double q = root (bb / aa);
+    const double k = std::sqrt (aa / (1.0 + q * q));
+    b.setCoefficients (k, -k * q, 0.0, -p, 0.0);
+}
+
+/** The input amp: Q1 (common emitter, NPN) into Q12 (common emitter, PNP; R30 180 in its emitter,
+    R29 1.5k bypassed) into Q2 (emitter follower), with R33 120k from Q2's emitter back to Q1's,
+    over R28 270 (C25 100 uF to the bias). Its open-loop gain, from Q1's base-emitter voltage to
+    Q2's emitter, is an estimate from the stages as read (an assumption: the schematic gives no
+    figure for it); R28's share of the output is
+    the feedback. Closed, 2600 / (1 + 2600 / 445) = 380, 51.6 dB (the annotations: 390 mV at J
+    from 1.04 mV at Q1's base, 51.5 dB). Flat in the band: C24, C26 and C28 compensate above it,
+    and C25 with R28 turns the gain down below about 6 Hz (not modeled). */
+constexpr double inputOpenLoopGain = 2600.0;
+constexpr double inputFeedback = 270.0 / (270.0 + 120e3);
+
+/** kT/q near room temperature: the scale of Q1's exponential. */
+constexpr double thermalVoltage = 0.02585;
+
+/** Q2's swing, peak: its emitter sits at 7 V on a 12.5-14 V supply. The schematic doesn't settle
+    the two sides apart (that needs Q12's collector load and Q2's emitter resistor), so it's taken
+    as the same both ways. Its knee is the file's other stages'. */
+constexpr double inputSwing = 5.5, inputKnee = 0.85;
+
+inline double inputClosedLoopGain() noexcept { return inputOpenLoopGain / (1.0 + inputOpenLoopGain * inputFeedback); }
+
+/** The instrument jack to J, small signals in the band. */
+inline double inputGain (double input) noexcept { return inputDivider (input) * mixDivider() * inputClosedLoopGain(); }
+
+/** The input amp's output (J, volts) for a voltage at Q1's base. Q1's collector current is
+    exponential in its base-emitter voltage u, so the open loop gives A Vt (e^(u/Vt) - 1), slope A
+    at rest, and Q2's swing limits that. The feedback closes it: u is the base's voltage less R28's
+    share of J. So the second harmonic comes from Q1's curve, cut by the loop (about -59 dB at
+    2 V peak at J), and the top is Q2's swing, made harder by the loop. Q12, with its emitter
+    resistor and a signal the loop gain smaller, is taken as linear. Solved by Newton's method on
+    u, kept by bisection within the base's voltage plus or minus R28's share of the swing. */
+inline double inputAmp (double base) noexcept
+{
+    constexpr double a = inputOpenLoopGain, b = inputFeedback, vt = thermalVoltage;
+    const double start = inputKnee * inputSwing, span = inputSwing - start;
+    double lo = base - b * inputSwing, hi = base + b * inputSwing;
+    double u = std::clamp (base / (1.0 + a * b), lo, hi);
+    for (int i = 0; i < 40; ++i)
+    {
+        const double e = std::exp (std::min (u / vt, 40.0));
+        const double open = a * vt * (e - 1.0);
+        const double y = softLimit (open, inputSwing, inputKnee);
+        double slope = 1.0;   // the swing's slope at open
+        if (std::abs (open) > start)
+        {
+            const double t = std::tanh ((std::abs (open) - start) / span);
+            slope = 1.0 - t * t;
+        }
+        const double g = u + b * y - base;
+        (g > 0.0 ? hi : lo) = u;
+        const double step = g / (1.0 + b * slope * a * e);
+        u -= step;
+        if (std::abs (step) <= 1e-12 * vt + 1e-10 * std::abs (u))
+            break;
+        if (u < lo || u > hi)
+            u = 0.5 * (lo + hi);
+    }
+    return softLimit (a * vt * (std::exp (std::min (u / vt, 40.0)) - 1.0), inputSwing, inputKnee);
+}
 
 /** Input's default: the knob's center, where a guitar at -18 dBFS rms records about 11 dB over
     the tape's nominal level, so the echoes saturate, as the maker's software model's do at its
@@ -203,14 +330,6 @@ constexpr double defaultInput = 0.5;
 inline double fullScaleVolts() noexcept
 {
     return 0.7746 * std::pow (10.0, 8.0 / 20.0) * std::sqrt (2.0);
-}
-
-/** The input amp's curve (J volts): a little second and third harmonic, then its swing. */
-inline double inputAmp (double x) noexcept
-{
-    constexpr double a2 = 0.0032, a3 = -0.00082;
-    const double y = x + a2 * x * x + a3 * x * x * x;
-    return y >= 0.0 ? softLimit (y, 5.5, 0.85) : softLimit (y, 6.3, 0.85);
 }
 
 /** The output mix at Q9's base: dry through 15k, echo through 22k, the (silent) output mixer's
@@ -826,13 +945,14 @@ private:
         const double toneAt1k = std::abs (tone.transfer (1000.0));
         c.toneGain = nominalToneOut / nominalPlayback / toneAt1k;
 
-        // The electrical path of the measured echo, re 1 kHz: the record node, the pre-emphasis,
-        // the playback amp's low end, the tone stage (flat), the output's trap
+        // The electrical path of the measured echo, re 1 kHz: the jack's lift (Input at full, as
+        // measured), the record node, the pre-emphasis, the playback amp's low end, the tone
+        // stage (flat), the output's trap
         const auto trap = [] (double hz) { return 1.0 / std::sqrt (1.0 + (hz / outputTrapHz) * (hz / outputTrapHz)); };
         const auto path = [&] (double hz)
         {
             return std::abs (net.transfer (hz, true) * emphasis (hz) * highPass (hz, playbackLowHz) * highPass (hz, playbackCouplingHz)
-                             * tone.transfer (hz)) * trap (hz);
+                             * tone.transfer (hz)) * trap (hz) * std::sqrt (inputLiftPower (hz, 1.0));
         };
         const double ref = path (1000.0);
         for (size_t k = 0; k < lossHz.size(); ++k)
@@ -1139,7 +1259,7 @@ public:
             ch.hysteresis.reset();
             ch.intensity.net.reset();
             ch.tone.net.reset();
-            ch.playLow.reset(); ch.playCoupling.reset(); ch.dry.reset(); ch.dc.reset();
+            ch.lift.reset(); ch.playLow.reset(); ch.playCoupling.reset(); ch.dry.reset(); ch.dc.reset();
             for (size_t i = 0; i < 3; ++i)
             {
                 ch.loopLow[i].reset();
@@ -1278,6 +1398,9 @@ public:
             // The record value's position: the oversampler's few samples, inside the loop
             positions[written & mask] = position - speed * SaturationDsp::latencySamples / sampleRate;
 
+            // The jack to Q1's base, in the band
+            const double toBase = inputDivider (input.current) * mixDivider();
+
             double lampPeak = 0.0, quiet = 0.0;
             for (int c = 0; c < count; ++c)
             {
@@ -1299,9 +1422,10 @@ public:
                     low = shelf.process (low);
                 const double q6 = play * low;
 
-                // Input amp
-                const double x = finiteOrZero (data[c][n]);
-                const double j = inputAmp (inputGain (input.current) * x * scale);
+                // The jack (C91's lift), the pad and the Input pot into the mix node, and the
+                // input amp
+                const double jack = ch.lift.process (finiteOrZero (data[c][n]) * scale);
+                const double j = inputAmp (toBase * jack);
 
                 // The record node and the Intensity feedback
                 auto& net = ch.intensity.net;
@@ -1399,7 +1523,7 @@ private:
         Hysteresis hysteresis;
         IntensityNetwork intensity;
         ToneNetwork tone;
-        Biquad playLow, playCoupling, dry, dc;
+        Biquad lift, playLow, playCoupling, dry, dc;
         std::array<Biquad, 3> loopLow, echoLow;   // Darkening's low shelves, and their inverses
         double echoCut = 0.0, trap = 0.0;
         double emphasisIn = 0.0, emphasisState = 0.0;
@@ -1539,8 +1663,12 @@ private:
         const double trim = cal.trimOhms (darkening.current);
         const bool darkened = all || std::abs (darkening.current - appliedDarkening) > 1e-9;
         appliedDarkening = darkening.current;
+        const bool turned = all || std::abs (input.current - appliedInput) > 1e-9;
+        appliedInput = input.current;
         for (auto& ch : channels)
         {
+            if (turned)
+                setInputLift (ch.lift, input.current, sampleRate);
             ch.intensity.setIntensity (intensity.current, Calibration::taper (darkening.current));
             ch.tone.setControls (bass.current, treble.current);
             if (darkened)
@@ -1655,7 +1783,7 @@ private:
     std::vector<double> positions;
     std::array<std::vector<double>, 2> kernels;   // the loop's losses, the echo's way out's, now
     const LossBanks* banks = nullptr;
-    double syncBlend = 0.0, syncSmoothing = 0.01, appliedDarkening = 0.0;
+    double syncBlend = 0.0, syncSmoothing = 0.01, appliedDarkening = 0.0, appliedInput = defaultInput;
     double lossFloor = bottomSpeed, floorSmoothing = 0.01;
     size_t mask = 0, written = 0;
     std::array<size_t, 3> readIndex {};
