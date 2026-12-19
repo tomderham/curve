@@ -13,6 +13,7 @@
 */
 
 #include "MusicNode.h"
+#include "DrawnState.h"
 #include "MusicAppNotifications.h"
 #include "../UI/CurveColours.h"
 #include "../UI/ZoomableEditor.h"
@@ -752,8 +753,16 @@ private:
         if (searchPending != 0 && juce::Time::getMillisecondCounter() - searchPending > 500)
             runSearch();
 
-        if (music.getNowPlaying().isPlaying)
-            repaint (positionArea.getUnion (timesArea));
+        // Only as the bar moves a pixel or the time shown changes, about once a second, rather
+        // than each tick: on at once after a seek or a new track all the same
+        if (const auto now = music.getNowPlaying(); now.isPlaying && ! positionArea.isEmpty())
+        {
+            positionDrawn.add (now.duration > 0.0 ? juce::jlimit (0.0, 1.0, now.position / now.duration) * positionArea.getWidth() : -1.0, 0.5);
+            positionDrawn.add ((long long) (formatTime (now.position) + "/" + formatTime (now.duration)).hashCode64());
+
+            if (positionDrawn.changed())
+                repaint (positionArea.getUnion (timesArea));
+        }
     }
 
     void update()
@@ -891,6 +900,7 @@ private:
     juce::uint32 searchPending = 0;
     int searchNumber = 0;
     juce::Rectangle<int> artArea, infoArea, positionArea, timesArea;
+    DrawnState positionDrawn;
     // The compact row of what's playing and the transport, with the tabs, a field and three
     // songs below it
     // The library shows from this tall, with the search and two results beside a small header,
