@@ -714,6 +714,8 @@ public:
         // Its button is here, so the tone doesn't go on without it
         if (node.getToneParameter().isOn())
             node.getToneParameter().set (0.0f);
+        if (hidden)
+            node.showMeasurer();
         node.removeMeasurer();
         node.editorBeingDeleted (this);
     }
@@ -826,6 +828,17 @@ private:
         const double now = juce::Time::getMillisecondCounterHiRes();
         const double seconds = juce::jlimit (0.0, 0.1, (now - lastTick) / 1000.0);
         lastTick = now;
+
+        // While the window can't be seen, nothing is read for it; the tone goes on
+        const auto* peer = getPeer();
+        if (const bool canBeSeen = peer == nullptr || ! peer->isOccluded(); canBeSeen == hidden)
+        {
+            hidden = ! canBeSeen;
+            if (hidden)
+                node.hideMeasurer();
+            else
+                node.showMeasurer();
+        }
 
         node.getSnapshot (snapshot);
         const auto& r = snapshot.reading;
@@ -1088,6 +1101,7 @@ private:
     float shownReference = 0.0f;
     int shownInstrument = -2, shownTranspose = 0;
     double lastTick = 0.0;
+    bool hidden = false;         // its window can't be seen, so the node reads nothing for it
 };
 
 juce::AudioProcessorEditor* TunerNode::createEditor()

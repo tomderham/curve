@@ -175,6 +175,54 @@ static void testToneNotSaved()
     rig.tuner.removeMeasurer();
 }
 
+static void testHiddenPausesReading()
+{
+    const auto snapshotAfter = [] (TunerNode& tuner, int ms)
+    {
+        juce::Thread::sleep (ms);   // the tuner's thread reads what's been played
+        TunerNode::Snapshot snapshot;
+        tuner.getSnapshot (snapshot);
+        return snapshot;
+    };
+
+    Rig rig;
+    rig.tuner.addMeasurer();
+    rig.play (1.0, -20.0);
+    auto shown = snapshotAfter (rig.tuner, 300);
+    check ("Shown: it reads", shown.measuring && shown.reading.isShown());
+    checkRange ("Shown: the E2 it reads (Hz)", shown.reading.hz, 81.9, 82.9);
+
+    // Its window covered: no reading, but the tone goes on, still rising 2 dB a second from -40
+    // toward the playing's level
+    rig.tuner.hideMeasurer();
+    const auto hidden = snapshotAfter (rig.tuner, 50);
+    check ("Can't be seen: it reads nothing", ! hidden.measuring);
+
+    rig.set (rig.tuner.getMuteParameter(), true);
+    rig.set (rig.tuner.getToneParameter(), true);
+    checkRange ("Can't be seen, tone on: the tone (dBFS RMS)", rig.play (3.0, -20.0).rmsDb, -35.0, -30.0);
+    check ("Can't be seen: Tone stays on", rig.tuner.getToneParameter().isOn());
+
+    // Seen again: it reads afresh
+    rig.set (rig.tuner.getToneParameter(), false);
+    rig.set (rig.tuner.getMuteParameter(), false);
+    rig.tuner.showMeasurer();
+    rig.play (1.0, -20.0);
+    shown = snapshotAfter (rig.tuner, 300);
+    check ("Seen again: it reads", shown.measuring && shown.reading.isShown());
+    checkRange ("Seen again: the E2 it reads (Hz)", shown.reading.hz, 81.9, 82.9);
+
+    // Two showing it, one covered: it still reads
+    rig.tuner.addMeasurer();
+    rig.tuner.hideMeasurer();
+    rig.play (0.5, -20.0);
+    check ("One of two can't be seen: it still reads", snapshotAfter (rig.tuner, 100).measuring);
+
+    rig.tuner.showMeasurer();
+    rig.tuner.removeMeasurer();
+    rig.tuner.removeMeasurer();
+}
+
 int main()
 {
     juce::MessageManager::getInstance()->setCurrentThreadAsMessageThread();
@@ -183,6 +231,7 @@ int main()
     testToneLevel();
     testToneOnlyWhileShown();
     testToneNotSaved();
+    testHiddenPausesReading();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

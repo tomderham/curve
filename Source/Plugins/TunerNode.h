@@ -32,6 +32,8 @@
     addMeasurer()). Then the audio thread copies the input into a FIFO, and a thread of its own
     runs the pitch detection (TunerDsp) and publishes what it reads. Otherwise the audio thread
     copies nothing and that thread sleeps, so it costs nothing but its mute and tone. No latency.
+    While everything that shows it can't be seen, as a window covered by others, the pitch
+    detection pauses, but the tone, and the level it follows, go on (see hideMeasurer()).
 */
 class TunerNode : public juce::AudioPluginInstance,
                   private juce::Thread,
@@ -73,6 +75,12 @@ public:
     /** It measures while anything shows it: its window, or the menu bar panel. Message thread. */
     void addMeasurer();
     void removeMeasurer();
+
+    /** A measurer that can't be seen for now, as a window covered by others or minimized: while
+        none can be seen, it reads no pitch, but the tone goes on. Each hideMeasurer() is matched
+        by a showMeasurer() before its removeMeasurer(). Message thread. */
+    void hideMeasurer();
+    void showMeasurer();
 
     /** What it reads, copied out for the window and the panel. Message thread. */
     struct Snapshot
@@ -157,9 +165,11 @@ private:
     std::vector<float> fifoSamples = std::vector<float> ((size_t) fifoSize, 0.0f);
     std::vector<float> mono;
     std::atomic<bool> measuring { false }, restart { true };
+    std::atomic<bool> reading { false };       // measuring, and something that shows it can be seen
     std::atomic<double> preparedRate { 0.0 };
     std::atomic<int> channel { 0 };
-    int measurers = 0;
+    int measurers = 0, hiddenMeasurers = 0;
+    void updateReading();
     juce::WaitableEvent wake;
 
     // The tuner's thread's own

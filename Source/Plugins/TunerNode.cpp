@@ -88,10 +88,13 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     if (numSamples == 0 || numInputs == 0)
         return;
 
-    // The input to the tuner's thread, only while something shows what it reads. If that thread
-    // has fallen behind and the FIFO is full, the rest is dropped and it starts afresh
+    // The input to the tuner's thread, only while something shows what it reads and can be seen;
+    // its level, for the tone, while anything shows it. If that thread has fallen behind and the
+    // FIFO is full, the rest is dropped and it starts afresh
     if (measuring.load (std::memory_order_relaxed) && ! mono.empty())
     {
+        const bool toThread = reading.load (std::memory_order_relaxed);
+
         const int pick = channel.load (std::memory_order_relaxed);
         for (int start = 0; start < numSamples; start += (int) mono.size())
         {
@@ -109,12 +112,6 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
                     juce::FloatVectorOperations::multiply (mono.data(), 1.0f / (float) numInputs, length);
             }
 
-            if (fifo.getFreeSpace() < length)
-            {
-                restart.store (true);
-                break;
-            }
-
             if (resetLevels.exchange (false, std::memory_order_relaxed))
             {
                 windowDb.fill (-200.0f);
@@ -123,6 +120,15 @@ void TunerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
                 toneDb = toneStartDb;
             }
             measureLevel (mono.data(), length);
+
+            if (! toThread)
+                continue;
+
+            if (fifo.getFreeSpace() < length)
+            {
+                restart.store (true);
+                break;
+            }
 
             const auto scope = fifo.write (length);
             if (scope.blockSize1 > 0)
@@ -214,15 +220,14 @@ void TunerNode::addMeasurer()
 {
     if (measurers++ == 0)
     {
-        restart.store (true);
         resetLevels.store (true);
         measuring.store (true);
 
         if (! isThreadRunning())
             startThread (juce::Thread::Priority::low);
-
-        wake.signal();
     }
+
+    updateReading();
 }
 
 void TunerNode::removeMeasurer()
@@ -235,14 +240,43 @@ void TunerNode::removeMeasurer()
         if (toneParam->isOn())
             toneParam->set (0.0f);
     }
+
+    updateReading();
+}
+
+void TunerNode::hideMeasurer()
+{
+    ++hiddenMeasurers;
+    updateReading();
+}
+
+void TunerNode::showMeasurer()
+{
+    if (hiddenMeasurers > 0)
+        --hiddenMeasurers;
+    updateReading();
+}
+
+void TunerNode::updateReading()
+{
+    const bool shouldRead = measurers > hiddenMeasurers;
+    if (shouldRead == reading.load())
+        return;
+
+    // Reading starts afresh: what's in the FIFO, and the tuner's state, are from before
+    if (shouldRead)
+        restart.store (true);
+
+    reading.store (shouldRead);
+    wake.signal();
 }
 
 void TunerNode::run()
 {
     while (! threadShouldExit())
     {
-        // Asleep while nothing shows it; otherwise a look at the FIFO every 5 ms
-        if (! measuring.load())
+        // Asleep while nothing that shows it can be seen; otherwise a look at the FIFO every 5 ms
+        if (! reading.load())
         {
             {
                 std::lock_guard<std::mutex> l (lock);
@@ -304,10 +338,10 @@ void TunerNode::run()
 
             std::lock_guard<std::mutex> l (lock);
 
-            // New targets arrived while this was read, or nothing shows it any more: the reading
-            // is for the old ones, and mustn't land on the marks just cleared. The next pass
-            // takes the new targets
-            if (targetsPending || ! measuring.load())
+            // New targets arrived while this was read, or nothing that shows it can be seen any
+            // more: the reading is for the old ones, and mustn't land on the marks just cleared.
+            // The next pass takes the new targets
+            if (targetsPending || ! reading.load())
             {
                 wake.wait (5);
                 continue;
@@ -445,7 +479,7 @@ void TunerNode::targetsChanged()
     }
     published.pinnedString = targets.pinnedString;
 
-    if (! measuring.load())
+    if (! reading.load())
         toneHz.store (targets.pinnedString >= 0 ? targets.stringHz (targets.pinnedString) : targets.noteHz (69));
 }
 

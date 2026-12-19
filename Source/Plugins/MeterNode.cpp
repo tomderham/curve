@@ -1050,7 +1050,7 @@ private:
         spectrumView.setVisible (mode == MeterNode::Mode::spectrum);
         updateOptionButtons();
 
-        meterNode.setSpectrumWanted (mode == MeterNode::Mode::spectrum);
+        meterNode.setSpectrumWanted (mode == MeterNode::Mode::spectrum && ! hidden);
     }
 
     Readings takeReadings()
@@ -1122,6 +1122,15 @@ private:
         followNodeSettings();
         updateHasAudio();
 
+        // While the window can't be seen, the spectrum isn't analysed. The rest is measured on,
+        // so loudness, integrated from when the window opened, misses nothing
+        const auto* peer = getPeer();
+        if (const bool canBeSeen = peer == nullptr || ! peer->isOccluded(); canBeSeen == hidden)
+        {
+            hidden = ! canBeSeen;
+            meterNode.setSpectrumWanted (meterNode.getMode() == MeterNode::Mode::spectrum && ! hidden);
+        }
+
         const auto readings = takeReadings();
 
         switch (meterNode.getMode())
@@ -1129,7 +1138,7 @@ private:
             case MeterNode::Mode::levels:   levelsView.update (readings); break;
             case MeterNode::Mode::vu:       vuView.update (readings); break;
             case MeterNode::Mode::loudness: loudnessView.update (readings); break;
-            case MeterNode::Mode::spectrum: spectrumView.update (hasAudio); break;
+            case MeterNode::Mode::spectrum: if (! hidden) spectrumView.update (hasAudio); break;
         }
 
         const auto over = dsp.hasOver (0) || dsp.hasOver (1);
@@ -1140,6 +1149,7 @@ private:
 
     MeterNode& meterNode;
     MeterDsp& dsp;
+    bool hidden = false;    // its window can't be seen, so the spectrum isn't analysed
 
     PillButton levelsButton { "Levels" }, vuButton { "VU" }, loudnessButton { "Loudness" }, spectrumButton { "Spectrum" };
     PillButton resetButton { "Reset" }, vuReferenceButton { "0 VU" }, splitButton { "L/R" }, clipButton { "Clip", Palette::red };

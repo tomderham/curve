@@ -48,7 +48,7 @@ public:
     {
         output = shouldShow;
         node.setMeterShowsOutput (shouldShow);
-        node.getOutputMeter().setMeasuring (shouldShow);
+        node.getOutputMeter().setMeasuring (shouldShow && ! hidden);
         bars.reset();
         reductionReadout.reset();
         setTooltip (shouldShow ? "The output level: RMS, true peak, and a line at the held true peak"
@@ -127,6 +127,20 @@ private:
                 onViewChanged();
         }
 
+        // While its window can't be seen, nothing is measured or drawn; once it can, afresh
+        const auto* peer = getPeer();
+        if (const bool canBeSeen = peer == nullptr || ! peer->isOccluded(); canBeSeen == hidden)
+        {
+            hidden = ! canBeSeen;
+            if (output)
+                node.getOutputMeter().setMeasuring (canBeSeen);
+            bars.reset();
+            node.consumeGainReductionDb();   // whatever built up while it couldn't be seen
+        }
+
+        if (hidden)
+            return;
+
         if (output)
         {
             auto& meter = node.getOutputMeter();
@@ -179,7 +193,7 @@ private:
 
     CompressorNode& node;
     juce::Colour colour { Curve::Colours::accent };
-    bool output = false;
+    bool output = false, hidden = false;
     float shown = 0.0f, latestReduction = 0.0f;
     int framesWithoutAudio = 0;
     LevelBars bars;
