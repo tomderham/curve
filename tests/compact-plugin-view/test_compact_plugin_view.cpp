@@ -132,6 +132,15 @@ int main()
     check ("two steps are a toggle", kindFor (false, true, 2) == Kind::toggle);
     check ("a few steps are a list", kindFor (false, true, 3) == Kind::stepped && kindFor (false, true, maxListedSteps) == Kind::stepped);
     check ("many steps, or continuous, are a knob", kindFor (false, true, maxListedSteps + 1) == Kind::knob && kindFor (false, false, 0x7fffffff) == Kind::knob);
+    check ("Next Preset and Previous Preset are triggers",
+           kindFor ("Next Preset", false, false, 0x7fffffff) == Kind::trigger && kindFor ("Previous Preset", true, true, 2) == Kind::trigger);
+    check ("other step names are triggers", isTrigger ("Prev Program") && isTrigger ("Preset Up") && isTrigger ("nextPatch") && isTrigger ("Snapshot Down"));
+    check ("names that aren't an action aren't triggers",
+           ! isTrigger ("Preset") && ! isTrigger ("Select Preset") && ! isTrigger ("Navigate through presets") && ! isTrigger ("Next")
+           && ! isTrigger ("Saves the current preset") && ! isTrigger ("Up"));
+    check ("an action with steps to list stays a list", kindFor ("Next Preset", false, true, 5) == Kind::stepped);
+    check ("a trigger's arrow points back for previous and down",
+           triggerGoesBack ("Previous Preset") && triggerGoesBack ("Preset Down") && ! triggerGoesBack ("Next Preset") && ! triggerGoesBack ("Program Up"));
 
     // Defaults, on real plug-ins
     check ("NAM player A: input, gate, tone and output, not calibration",
@@ -142,6 +151,21 @@ int main()
            choiceIs (params (ampHost), false, "HOST IN Gain, Scene Change, HOST OUT Level, Input Gate - Threshold"));
     check ("piano: volume, dynamics and reverb mix, no pedals",
            choiceIs (params (piano), true, "Dynamics, Volume, Reverb Mix"));
+    {
+        // A synth collection, in part: macros named only by number, and a part's controls
+        auto synth = params ({ "Global Pitch Bend", "Global Sustain", "Master", "P1 FXA Active?", "P1 Volume", "P1 Brightness",
+                               "P1 Reverb Mix", "P1 Param9", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "Next Preset", "Previous Preset" });
+        synth[0].automatable = synth[1].automatable = false;
+        synth[12].kind = synth[13].kind = Kind::trigger;
+        synth[12].automatable = synth[13].automatable = false;
+        check ("synth collection: its master and four macros",
+               choiceIs (synth, true, "Master, Macro 1, Macro 2, Macro 3, Macro 4"));
+    }
+    check ("macros are all or none",
+           choiceIs (params ({ "Volume", "Macro 1", "Macro 2", "Macro 3", "Reverb Mix" }), true, "Volume, Reverb Mix"));
+    check ("macros come before dynamics and reverb mix when there isn't room for all",
+           choiceIs (params ({ "Volume", "Dynamics", "Reverb Mix", "Macro 1", "Macro 2", "Macro 3", "Macro 4" }), true,
+                     "Volume, Dynamics, Macro 1, Macro 2, Macro 3, Macro 4"));
 
     // Defaults, other cases
     check ("an effect with no roles gets its first knobs, not settings or placeholders",

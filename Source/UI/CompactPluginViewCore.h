@@ -35,7 +35,8 @@ namespace CompactView
     {
         knob,       // Continuous, or too many steps to list
         toggle,     // On or off
-        stepped     // A few named steps, picked from a menu
+        stepped,    // A few named steps, picked from a menu
+        trigger     // An action, e.g. "Next Preset": a button that's held at the top while pressed
     };
 
     /** Steps up to this many are listed in a menu; more get a knob. */
@@ -263,13 +264,43 @@ namespace CompactView
         }
     }
 
+    /** A parameter named as an action rather than a setting: "Next Preset", "Previous Program",
+        "Prev Patch", "Preset Up". */
+    inline bool isTrigger (const std::string& name)
+    {
+        const auto w = words (name);
+
+        if (w.size() != 2)
+            return false;
+
+        const auto isThing = [] (const std::string& word) { return detail::isOneOf (word, { "preset", "program", "patch", "sound", "snapshot" }); };
+        const auto isStep  = [] (const std::string& word) { return detail::isOneOf (word, { "next", "previous", "prev", "up", "down" }); };
+
+        return (isStep (w[0]) && isThing (w[1])) || (isThing (w[0]) && isStep (w[1]));
+    }
+
+    /** Whether a trigger steps backwards, for its arrow: "Previous Preset", "Preset Down". */
+    inline bool triggerGoesBack (const std::string& name)
+    {
+        const auto w = words (name);
+        return std::any_of (w.begin(), w.end(), [] (const std::string& word) { return detail::isOneOf (word, { "previous", "prev", "down" }); });
+    }
+
+    /** As kindFor(), with the parameter's name: an action named as one is a trigger, unless it has
+        steps to list. */
+    inline Kind kindFor (const std::string& name, bool isBoolean, bool isDiscrete, int numSteps)
+    {
+        const auto kind = kindFor (isBoolean, isDiscrete, numSteps);
+        return kind != Kind::stepped && isTrigger (name) ? Kind::trigger : kind;
+    }
+
     /** The parameters to show before any are chosen, as indices into params, in the plug-in's order.
 
         By role, in this order: for an effect, the input level, the output level, a gain or drive,
         the gate's threshold and a scene selector, then the tone controls (bass, mid, treble) as a
         group, only if they fit within maxDefaults. Then, if that's fewer than minDefaults, the
-        first other knobs that aren't settings. For an instrument: its volume, dynamics and reverb
-        mix, with nothing added. Never a parameter that can't be automated, the plug-in's own bypass
+        first other knobs that aren't settings. For an instrument: its volume, its macros ("Macro 1"
+        to "Macro 4", all of them or none), its dynamics and reverb mix, with nothing added. Never a parameter that can't be automated, the plug-in's own bypass
         (the footswitch is), or a placeholder name. */
     inline std::vector<size_t> chooseDefaults (const std::vector<Param>& params, bool isInstrument)
     {
@@ -308,7 +339,20 @@ namespace CompactView
 
         if (isInstrument)
         {
-            for (const auto role : { Role::volume, Role::dynamics, Role::reverbMix })
+            take (Role::volume);
+
+            // "Macro 1" to "Macro 4", the controls such an instrument has for playing live
+            std::vector<size_t> macros;
+
+            for (size_t i = 0; i < params.size() && macros.size() < 4; ++i)
+                if (usable[i] && params[i].kind == Kind::knob && names[i].size() == 2 && names[i][0] == "macro"
+                    && names[i][1] == std::to_string (macros.size() + 1))
+                    macros.push_back (i);
+
+            if (macros.size() == 4 && chosen.size() + macros.size() <= maxDefaults)
+                chosen.insert (macros.begin(), macros.end());
+
+            for (const auto role : { Role::dynamics, Role::reverbMix })
                 take (role);
         }
         else

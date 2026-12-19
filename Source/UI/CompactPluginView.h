@@ -113,6 +113,8 @@ public:
 
         if (picker != nullptr)
             picker->dismiss();
+
+        releaseTriggers();
     }
 
     /** The plug-in's parameters as the compact view's choices see them. */
@@ -126,13 +128,19 @@ public:
             CompactView::Param d;
             d.id = getParameterId (*p).toStdString();
             d.name = p->getName (128).toStdString();
-            d.kind = CompactView::kindFor (p->isBoolean(), p->isDiscrete(), p->getNumSteps());
+            d.kind = kindOf (*p);
             d.automatable = p->isAutomatable();
             d.isBypass = p == bypass;
             result.push_back (d);
         }
 
         return result;
+    }
+
+    /** The control a parameter gets (see CompactView::kindFor()). */
+    static CompactView::Kind kindOf (juce::AudioProcessorParameter& p)
+    {
+        return CompactView::kindFor (p.getName (128).toStdString(), p.isBoolean(), p.isDiscrete(), p.getNumSteps());
     }
 
     /** Whether the plug-in is an instrument, which gets other default controls. */
@@ -198,6 +206,30 @@ private:
         }
     };
 
+    /** A trigger's button, e.g. for "Next Preset": framed as the lists are, with an arrow. */
+    struct TriggerButton : public juce::Button
+    {
+        TriggerButton (const juce::String& name, bool goesBack) : juce::Button (name), back (goesBack) {}
+
+        void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
+        {
+            getLookAndFeel().drawButtonBackground (g, *this, findColour (juce::TextButton::buttonColourId), isHighlighted, isDown);
+
+            const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (9.0f, 10.0f);
+            juce::Path arrow;
+
+            if (back)
+                arrow.addTriangle (r.getRight(), r.getY(), r.getRight(), r.getBottom(), r.getX(), r.getCentreY());
+            else
+                arrow.addTriangle (r.getX(), r.getY(), r.getX(), r.getBottom(), r.getRight(), r.getCentreY());
+
+            g.setColour (Colours::text.withMultipliedAlpha (isDown ? 0.7f : 1.0f));
+            g.fillPath (arrow);
+        }
+
+        const bool back;
+    };
+
     struct Control
     {
         juce::AudioProcessorParameter* param = nullptr;
@@ -208,15 +240,17 @@ private:
         std::unique_ptr<LeavesRightClick<juce::Slider>> knob;
         std::unique_ptr<LeavesRightClick<juce::ToggleButton>> toggle;
         std::unique_ptr<LeavesRightClick<juce::TextButton>> steps;
+        std::unique_ptr<LeavesRightClick<TriggerButton>> trigger;
         juce::Label name;
 
         float shown = -1.0f;
-        bool dragging = false, updating = false;
+        bool dragging = false, updating = false, pressed = false;
 
         juce::Component* component() const
         {
             if (knob != nullptr)   return knob.get();
             if (toggle != nullptr) return toggle.get();
+            if (trigger != nullptr) return trigger.get();
             return steps.get();
         }
     };
@@ -290,9 +324,24 @@ private:
     }
 
     /** Makes the controls again, for the saved choice as the plug-in's parameters now are. */
+    /** A trigger held while its button goes away is let go, so its gesture ends. */
+    void releaseTriggers()
+    {
+        for (auto& c : controls)
+        {
+            if (c->pressed)
+            {
+                c->pressed = false;
+                c->param->setValueNotifyingHost (0.0f);
+                c->param->endChangeGesture();
+            }
+        }
+    }
+
     void rebuild()
     {
         readChoice();
+        releaseTriggers();
 
         for (auto& c : controls)
             if (auto* comp = c->component())
@@ -311,7 +360,7 @@ private:
             auto c = std::make_unique<Control>();
             c->param = parameters[found[i]];
             c->savedIndex = i;
-            c->kind = CompactView::kindFor (c->param->isBoolean(), c->param->isDiscrete(), c->param->getNumSteps());
+            c->kind = kindOf (*c->param);
             makeControl (*c);
             controls.push_back (std::move (c));
         }
@@ -492,6 +541,36 @@ private:
                 content.addAndMakeVisible (b);
                 break;
             }
+
+            case CompactView::Kind::trigger:
+            {
+                // At the top while held, as a controller's button sends 127 then 0: one gesture,
+                // which MIDI Learn picks up as it does a knob's
+                const auto name = param->getName (128);
+                c.trigger = std::make_unique<LeavesRightClick<TriggerButton>> (name, CompactView::triggerGoesBack (name.toStdString()));
+                auto& b = *c.trigger;
+                b.onMenu = menu;
+                b.setTooltip (name);
+                b.onStateChange = [raw]
+                {
+                    const bool down = raw->trigger->isDown();
+
+                    if (down == raw->pressed)
+                        return;
+
+                    raw->pressed = down;
+
+                    if (down)
+                        raw->param->beginChangeGesture();
+
+                    raw->param->setValueNotifyingHost (down ? 1.0f : 0.0f);
+
+                    if (! down)
+                        raw->param->endChangeGesture();
+                };
+                content.addAndMakeVisible (b);
+                break;
+            }
         }
     }
 
@@ -661,6 +740,10 @@ private:
 
                 case CompactView::Kind::stepped:
                     c.steps->setBounds (area.withSizeKeepingCentre (area.getWidth() - 4, 24).withY (area.getY() + knobSize / 2 - 12));
+                    break;
+
+                case CompactView::Kind::trigger:
+                    c.trigger->setBounds (area.withSizeKeepingCentre (44, 26).withY (area.getY() + knobSize / 2 - 13));
                     break;
             }
         }
@@ -989,6 +1072,9 @@ private:
 
                 case CompactView::Kind::stepped:
                     c.steps->setButtonText (withUnit (*c.param, c.param->getCurrentValueAsText()));
+                    break;
+
+                case CompactView::Kind::trigger:    // An action: nothing to show
                     break;
             }
         }
