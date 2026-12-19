@@ -126,6 +126,12 @@ public:
     /** Processes in place: every channel gets the same gain. */
     void process (float* const* channels, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (channels[c][n]))
+                    channels[c][n] = 0.0f;
+
         const double target = pedalGain (controls.position, controls.minVolumeDb);
         const double threshold = std::pow (10.0, std::clamp (controls.sensitivityDb, minSensitivityDb, maxSensitivityDb) / 20.0);
         const double riseStep = 1.0 / (std::clamp (controls.riseSeconds, minRiseSeconds, maxRiseSeconds) * sampleRate);

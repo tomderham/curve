@@ -559,6 +559,15 @@ public:
 
     void process (float* left, float* right, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int n = 0; n < numSamples; ++n)
+        {
+            if (! std::isfinite (left[n]))
+                left[n] = 0.0f;
+            if (! std::isfinite (right[n]))
+                right[n] = 0.0f;
+        }
+
         for (int i = 0; i < numSamples; ++i)
         {
             if (fade == 0 && target != engines[(size_t) current].getSettings())

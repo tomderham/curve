@@ -292,6 +292,10 @@ void PitchNode::releaseResources()
 
 void PitchNode::reset()
 {
+    // And the dry voice's delay, or it plays what came before the reset as the engine warms up
+    for (auto& ring : dryRing)
+        std::fill (ring.begin(), ring.end(), 0.0f);
+
     resetEngine (runningConfig);
 }
 

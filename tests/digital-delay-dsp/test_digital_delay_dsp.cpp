@@ -488,6 +488,30 @@ int main()
                     db (rms (out.left, rate, 1.02, 1.03) / rms (out.left, rate, 0.8, 0.9)), -300.0, -40.0);
     }
 
+    {
+        // Asleep, the memory reads as empty, though it isn't cleared: a tone left all round it,
+        // beyond a shortened Time, isn't heard when Time's made long again
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 1.5);
+        c.feedback = 0.0;
+        auto in = tone (rate, 16.0, 440.0, 0.5f, 12.0);   // long enough to fill the memory, at the host's rate
+        in.left[(size_t) (14.0 * rate)] = 0.5f;          // to wake it
+        bool slept = false;
+        const auto out = run (c, in, rate, true, [&slept] (Delay& d, Controls& k, double t)
+        {
+            k.timeSeconds = t >= 12.0 && t < 13.95 ? 0.1 : 1.5;
+            slept = slept || (t > 13.5 && t < 13.95 && d.isAsleep());
+            d.setControls (k);
+        });
+        checkTrue ("Time shortened: asleep before it's woken", slept);
+        double old = 0.0, woken = 0.0;
+        for (size_t n = (size_t) (14.05 * rate); n < (size_t) (15.4 * rate); ++n)
+            old = std::max (old, (double) std::abs (out.left[n]));
+        for (size_t n = (size_t) (15.4 * rate); n < (size_t) (15.6 * rate); ++n)
+            woken = std::max (woken, (double) std::abs (out.left[n]));
+        checkRange ("Woken with Time long again: the old tone (dB re the wake's repeat)", 20.0 * std::log10 (std::max (old, 1e-15) / std::max (woken, 1e-15)), -300.0, -60.0);
+    }
+
     std::printf ("\nReverse\n");
     for (int model : { twelveBit, sixteenBit, clean })
     {

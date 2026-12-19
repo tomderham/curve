@@ -185,6 +185,33 @@ std::vector<double> tail (double intensity, double seconds, double darkening = d
 
 int main()
 {
+    std::printf ("Reset\n");
+    {
+        // Blank tape after a reset (as when it's switched back on), though it isn't cleared: what
+        // was recorded before isn't played
+        const double rate = 48000.0;
+        TapeEcho echo;
+        echo.prepare (rate, 1);
+        auto c = echoOnly();
+        c.repeatRate = 0.0;
+        c.mode = 2;
+        echo.setControls (c);
+        echo.reset();
+        auto loud = sine (440.0, -6.0, 12.0, rate);   // round the whole tape
+        run (echo, loud);
+        double before = 0.0;
+        for (size_t i = loud.size() - (size_t) (0.1 * rate); i < loud.size(); ++i)
+            before = std::max (before, (double) std::abs (loud[i]));
+        echo.reset();
+        std::vector<float> after ((size_t) (1.0 * rate), 0.0f);
+        after[0] = 1.0e-6f;   // awake
+        run (echo, after);
+        double heard = 0.0;
+        for (const auto v : after)
+            heard = std::max (heard, (double) std::abs (v));
+        checkRange ("after a reset: what was on the tape (dB re before)", 20.0 * std::log10 (std::max (heard, 1e-15) / before), -300.0, -60.0);
+    }
+
     std::printf ("Repeat Rate and the heads\n");
     checkRange ("head 1 at the slowest (s)", repeatRateDelay (0.0), 0.1529, 0.1531);
     checkRange ("head 1 at the table's center point (s)", repeatRateDelay (128.0 / 255.0), 0.0929, 0.0930);

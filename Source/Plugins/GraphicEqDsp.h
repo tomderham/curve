@@ -606,6 +606,12 @@ public:
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
         numChannels = std::min (numChannels, channels);
+
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
         for (int start = 0; start < numSamples;)
         {
             if (untilUpdate <= 0)

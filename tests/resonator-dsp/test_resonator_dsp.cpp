@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -341,6 +342,36 @@ int main()
             (n < (size_t) (0.5 * rate) ? typical : jump) = std::max (n < (size_t) (0.5 * rate) ? typical : jump, step);
         }
         checkRange ("Gliding: the largest sample step, re before (ratio)", jump / typical, 0.0, 2.0);
+    }
+    {
+        // One NaN in, then sound: it mustn't stay in the loops
+        const double rate = 48000.0;
+        auto in = noise (rate, 1.0, 0.1f);
+        in.left[100] = std::numeric_limits<float>::quiet_NaN();
+        in.right[200] = std::numeric_limits<float>::infinity();
+        const auto out = run (single (57.0, 0.5, 3.0), in, rate);
+        checkTrue ("A NaN and an infinity in: the output after stays finite", finiteAndBelow (out, 8.0f) && power (out.left, rate, 0.5, 1.0) > 0.0);
+    }
+    {
+        // Tone opened as a high note rings: the feedback glides down as the low-pass opens, and
+        // the ring mustn't swell meanwhile
+        const double rate = 48000.0;
+        for (const double note : { 84.0, 96.0, 103.0 })
+        {
+            const auto out = run (single (note, 0.0, maxDecaySeconds), impulse (rate, 1.0), rate, false, [] (Resonator& r, Controls& k, double t)
+            {
+                if (t >= 0.5)
+                    k.tone = 1.0;
+                r.setControls (k);
+            });
+            const double before = power (out.left, rate, 0.45, 0.5);
+            double after = 0.0;
+            for (double from = 0.5; from < 0.6; from += 0.005)
+                after = std::max (after, power (out.left, rate, from, from + 0.005));
+            char name[96];
+            std::snprintf (name, sizeof name, "Tone opened on note %.0f, long Decay: the swell (dB)", note);
+            checkRange (name, db (after) - db (before), -60.0, 0.5);
+        }
     }
     {
         const double rate = 48000.0;

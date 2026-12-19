@@ -328,9 +328,10 @@ public:
     {
         active = controls;
         spec = specFor (active.model);
-        for (auto& m : memory)
-            std::fill (m.begin(), m.end(), 0.0f);
+        // The memory as empty without clearing it (megabytes, on the audio thread as it goes to
+        // sleep or switches model): what's older than what's been written since reads as silence
         write = 0;
+        written = 0;
         phase = 1.0;
         lfoPhase = 0.0;
         for (auto& f : antiAlias) f.clear();
@@ -364,6 +365,15 @@ public:
     {
         if (mask == 0)   // not yet prepared: the input passes through
             return;
+
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int n = 0; n < numSamples; ++n)
+        {
+            if (! std::isfinite (left[n]))
+                left[n] = 0.0f;
+            if (! monoInput && ! std::isfinite (right[n]))
+                right[n] = 0.0f;
+        }
 
         if (asleep && ! controls.hold && peak (left, right, monoInput, numSamples) < silence)
         {
@@ -724,13 +734,14 @@ private:
             if (holdAmount > 0.0f)
             {
                 const size_t from = mode == pingPong ? 1 - i : i;
-                const float looped = memory[from][(size_t) ((write - loop[from]) & mask)];
+                const float looped = loop[from] <= written ? memory[from][(size_t) ((write - loop[from]) & mask)] : 0.0f;
                 code[i] += holdAmount * (looped - code[i]);
             }
         }
         for (int c = 0; c < lineCount; ++c)
             memory[(size_t) c][(size_t) write] = code[(size_t) c];
         write = (write + 1) & mask;
+        written = std::min (written + 1, mask + 1);
 
         // Out: the reads, crossfaded while Time changes (never for a variable clock)
         if (crossfade < 1.0)
@@ -825,10 +836,13 @@ private:
         const float d = (float) (delay - whole);
         const auto& m = memory[c];
         const int newest = write - 1;
-        const float x0 = m[(size_t) ((newest - whole + 1) & mask)];
-        const float x1 = m[(size_t) ((newest - whole) & mask)];
-        const float x2 = m[(size_t) ((newest - whole - 1) & mask)];
-        const float x3 = m[(size_t) ((newest - whole - 2) & mask)];
+
+        // Further back than has been written since the reset: silence (see reset())
+        const auto tap = [&] (int age) { return age < written ? m[(size_t) ((newest - age) & mask)] : 0.0f; };
+        const float x0 = tap (whole - 1);
+        const float x1 = tap (whole);
+        const float x2 = tap (whole + 1);
+        const float x3 = tap (whole + 2);
         return x0 * (-d * (d - 1.0f) * (d - 2.0f) / 6.0f)
              + x1 * ((d + 1.0f) * (d - 1.0f) * (d - 2.0f) / 2.0f)
              + x2 * (-(d + 1.0f) * d * (d - 2.0f) / 2.0f)
@@ -887,6 +901,7 @@ private:
     std::array<int, 2> loop { 2, 2 };
     std::array<std::vector<float>, 2> memory;
     int mask = 0, write = 0;
+    int written = 0;   // since the reset, up to the memory's size
     std::array<ConverterFilter, 2> antiAlias;
     std::array<ConverterFilter, 3> reconstruction;
     std::array<Svf, 2> highCut, lowCut, sweep;

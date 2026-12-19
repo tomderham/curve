@@ -375,10 +375,12 @@ IRLoaderNode::IRLoaderNode()
 
 IRLoaderNode::~IRLoaderNode()
 {
-    cancelPendingUpdate();
     for (auto* p : { nextParam, previousParam, lengthParam })
         p->removeListener (this);
     loader.reset();   // before the player it hands engines to
+
+    // Once the loader's stopped, so it can't ask for another
+    cancelPendingUpdate();
 }
 
 InternalParameter* IRLoaderNode::add (std::unique_ptr<InternalParameter> parameter)

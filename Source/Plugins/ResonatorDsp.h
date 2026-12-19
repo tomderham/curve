@@ -234,8 +234,28 @@ public:
         targetLow = (float) a;
         targetBlock = (float) r;
         targetFeedback = (float) g;
+
+        // For the cap on the loop's gain as the filters glide (see process())
+        loopLimit = perPeriod;
+        for (size_t k = 0; k < lowHarmonicCos.size(); ++k)
+            lowHarmonicCos[k] = std::cos (w * (double) (k + 1));
         // The five share one input, so their outputs add up more than independent ones would
         targetInput = (float) (1.0 / (std::sqrt (gain) * voices));
+    }
+
+    /** The loop's gain at its lowest harmonics, where its filters let most through, with the
+        filters as they are now, squared. */
+    double lowHarmonicsGainSquared() const noexcept
+    {
+        const double a = low, r = block;
+        double strongest = 0.0;
+        for (const double c : lowHarmonicCos)
+        {
+            const double lowPass = (1.0 - a) * (1.0 - a) / std::max (1e-12, 1.0 - 2.0 * a * c + a * a);
+            const double blocker = (2.0 - 2.0 * c) / std::max (1e-12, 1.0 - 2.0 * r * c + r * r);
+            strongest = std::max (strongest, lowPass * blocker);
+        }
+        return strongest;
     }
 
     void snap() noexcept
@@ -276,7 +296,13 @@ public:
 
         // Only the ring comes out, not the input that goes into the loop with it: otherwise the
         // five would pass the dry sound through, and at Mix 100% the note would still be heard
-        const float ring = feedback * blocked;
+        // The filters and the feedback glide apart, and a feedback still on its way down from a
+        // darker Tone, with the low-pass already opening, would take the loop over 1 for a moment
+        // and swell: capped so the lowest harmonics never ring longer than Decay asks
+        const double strongest = lowHarmonicsGainSquared();
+        const double loop = (double) feedback * (double) feedback * strongest;
+        const float capped = loop > loopLimit * loopLimit ? (float) (loopLimit / std::sqrt (strongest)) : feedback;
+        const float ring = capped * blocked;
         line[(size_t) write] = ring + input * x;
         write = (write + 1) & mask;
         return ring;
@@ -289,6 +315,8 @@ private:
     double delay = 2.0, targetDelay = 2.0;
     std::array<double, 4> lastSettings { -1.0, -1.0, -1.0, -1.0 };   // note, Tone, Decay, rate
     float low = 0.0f, block = 0.0f, feedback = 0.0f, input = 0.0f;
+    double loopLimit = 1.0;                               // the loop's gain per period Decay asks for
+    std::array<double, 3> lowHarmonicCos { 1.0, 1.0, 1.0 };
     float targetLow = 0.0f, targetBlock = 0.0f, targetFeedback = 0.0f, targetInput = 0.0f;
 };
 
@@ -342,6 +370,15 @@ public:
     {
         if (! voiceArray[0].isAllocated())   // not yet prepared: the input passes through
             return;
+
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int n = 0; n < numSamples; ++n)
+        {
+            if (! std::isfinite (left[n]))
+                left[n] = 0.0f;
+            if (! monoInput && ! std::isfinite (right[n]))
+                right[n] = 0.0f;
+        }
 
         updateTargets();
 

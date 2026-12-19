@@ -87,7 +87,10 @@ WidenerNode::WidenerNode()
     presets.attach (*this);
 }
 
-WidenerNode::~WidenerNode() = default;
+WidenerNode::~WidenerNode()
+{
+    cancelPendingUpdate();
+}
 
 InternalParameter* WidenerNode::add (std::unique_ptr<InternalParameter> parameter)
 {

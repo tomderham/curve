@@ -417,6 +417,12 @@ public:
         if (! prepared || numSamples <= 0)
             return;
 
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < channels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         channels = std::max (0, std::min (channels, numChannels));
         keyChannels = std::max (0, std::min (keyChannels, maxChannels));
         if (channels == 0)
@@ -441,7 +447,8 @@ public:
             const int readKey = (ringPosition - keyDelay + ringSize) % ringSize;
             for (int c = 0; c < sourceChannels; ++c)
             {
-                const float x = (float) keyFilters[(size_t) c].process ((double) source[c][n]);
+                const float in = source[c][n];   // the Key input's too, which isn't ours to change
+                const float x = (float) keyFilters[(size_t) c].process (std::isfinite (in) ? (double) in : 0.0);
                 auto& ring = keyRings[(size_t) c];
                 ring[(size_t) ringPosition] = x;
                 filtered[(size_t) c] = keyDelay > 0 ? ring[(size_t) readKey] : x;

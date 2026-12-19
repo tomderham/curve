@@ -1251,7 +1251,8 @@ public:
         for (size_t c = 0; c < channels.size(); ++c)
         {
             auto& ch = channels[c];
-            std::fill (ch.tape.begin(), ch.tape.end(), 0.0);
+            // The tape's blank without clearing it (megabytes, on the audio thread as it's switched
+            // back on): what was written before the reset reads as silence (see read())
             std::fill (ch.history.begin(), ch.history.end(), 0.0);
             std::fill (ch.echoHistory.begin(), ch.echoHistory.end(), 0.0);
             ch.historyPosition = 0;
@@ -1619,10 +1620,14 @@ private:
         b.setCoefficients ((c + z) / (c + p), (z - c) / (c + p), 0.0, (p - c) / (c + p), 0.0);
     }
 
-    /** Four-point Hermite between samples i and i + 1 of the tape. */
+    /** Four-point Hermite between samples i and i + 1 of the tape. reset() starts written at the
+        tape's length: what's at an index below it is from before, and is blank tape. */
     double read (const std::vector<double>& tape, size_t i, double t) const noexcept
     {
-        const double y0 = tape[(i - 1) & mask], y1 = tape[i & mask], y2 = tape[(i + 1) & mask], y3 = tape[(i + 2) & mask];
+        const auto at = [&] (size_t j) { return j > mask && j < written ? tape[j & mask] : 0.0; };
+        const bool all = i >= mask + 2 && i + 2 < written;
+        const double y0 = all ? tape[(i - 1) & mask] : at (i - 1), y1 = all ? tape[i & mask] : at (i),
+                     y2 = all ? tape[(i + 1) & mask] : at (i + 1), y3 = all ? tape[(i + 2) & mask] : at (i + 2);
         const double c1 = 0.5 * (y2 - y0);
         const double c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
         const double c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);

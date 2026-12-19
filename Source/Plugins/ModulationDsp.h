@@ -863,6 +863,12 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         using namespace Circuit;
         const int used = std::min (numChannels, (int) channels.size());
 
@@ -1341,6 +1347,12 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         const int used = std::min (numChannels, (int) channels.size());
 
         if (used <= 0)
@@ -1601,6 +1613,12 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         const int used = std::min (numChannels, (int) channels.size());
 
         if (used <= 0)
@@ -1910,6 +1928,12 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         using namespace DelayCircuit;
         const int used = std::min (numChannels, (int) channels.size());
         if (used <= 0)
@@ -2268,6 +2292,12 @@ public:
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
+        // A NaN or infinity let in would stay in the filters for good: silence instead
+        for (int c = 0; c < numChannels; ++c)
+            for (int n = 0; n < numSamples; ++n)
+                if (! std::isfinite (data[c][n]))
+                    data[c][n] = 0.0f;
+
         using namespace VibratoCircuit;
         const int used = std::min (numChannels, (int) channels.size());
         if (used <= 0)
