@@ -1389,7 +1389,7 @@ static void addToMenu (const KnownPluginList::PluginTree& tree,
     }
 }
 
-void MainHostWindow::addPluginsToMenu (PopupMenu& m)
+void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
 {
     pluginDescriptionsAndPreference = {};
 
@@ -1413,7 +1413,10 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             {
                 if (internalTypes[idx].name.equalsIgnoreCase (name))
                 {
-                    pluginsMenu.addItem ((int) idx + 1, internalTypes[idx].name, true, hasTool);
+                    // A tool has no pins to take over: not offered in a node's place, nor later as uncategorized
+                    if (! (forReplacing && PluginGraph::isToolName (name)))
+                        pluginsMenu.addItem ((int) idx + 1, internalTypes[idx].name, true, hasTool);
+
                     addedInternalIndices.insert (idx);
                     return;
                 }
@@ -1422,7 +1425,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
 
         // The master's end of the bus in this graph: Master in a preset, From Preset in the master.
         // One each, ticked once it's there
-        if (auto* shown = graphHolder->getEditedGraph())
+        if (auto* shown = graphHolder->getEditedGraph(); shown != nullptr && ! forReplacing)
         {
             const juce::String busName = shown->isMaster() ? "From Preset" : "Master";
 
@@ -1444,7 +1447,8 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         }
 
         // Curve's tools first: no audio, only a window, in a strip of their own in the editor
-        pluginsMenu.addSectionHeader ("Tools");
+        if (! forReplacing)
+            pluginsMenu.addSectionHeader ("Tools");
 
         for (const auto& name : PluginGraph::getToolNames())
             addInternalByName (name);
@@ -1463,8 +1467,11 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
         {
             pluginsMenu.addItem (0, "Parametric EQ", false, false);
         }
-        pluginsMenu.addItem (onlineCalibrationCreateMenuID, "Parametric EQ (import from AutoEQ...)", true, false);
-        pluginsMenu.addItem (importCalibrationCreateMenuID, "Parametric EQ (import from file...)", true, false);
+        if (! forReplacing)
+        {
+            pluginsMenu.addItem (onlineCalibrationCreateMenuID, "Parametric EQ (import from AutoEQ...)", true, false);
+            pluginsMenu.addItem (importCalibrationCreateMenuID, "Parametric EQ (import from file...)", true, false);
+        }
         addInternalByName ("Graphic EQ");
         addInternalByName ("Exciter");
 
@@ -1530,10 +1537,10 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m)
             }
         }
 
-        if (audioIOMenu.getNumItems() > 0)
+        if (audioIOMenu.getNumItems() > 0 && ! forReplacing)
             m.addSubMenu ("Audio I/O", audioIOMenu);
 
-        if (midiIOMenu.getNumItems() > 0)
+        if (midiIOMenu.getNumItems() > 0 && ! forReplacing)
             m.addSubMenu ("MIDI I/O", midiIOMenu);
 
         if (pluginsMenu.getNumItems() > 0)

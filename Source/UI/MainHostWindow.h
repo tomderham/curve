@@ -123,7 +123,9 @@ public:
 
     void createPlugin (const PluginDescriptionAndPreference&, Point<int> pos);
 
-    void addPluginsToMenu (PopupMenu&);
+    // forReplacing: only plug-ins, to put in a node's place (see PluginGraph::replaceNode()), not the
+    // I/O, the master's bus, the tools, or the EQ imports
+    void addPluginsToMenu (PopupMenu&, bool forReplacing = false);
     std::optional<PluginDescriptionAndPreference> getChosenType (int menuID) const;
 
     std::unique_ptr<GraphDocumentComponent> graphHolder;

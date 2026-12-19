@@ -35,6 +35,7 @@
 #include <JuceHeader.h>
 #include "../UI/MainHostWindow.h"
 #include "PluginGraph.h"
+#include "NodeReplacement.h"
 #include "InternalPlugins.h"
 #include "MeterNode.h"
 #include "TunerNode.h"
@@ -243,6 +244,56 @@ void PluginGraph::addPlugin (const PluginDescriptionAndPreference& desc, Point<d
                                              }));
 }
 
+void PluginGraph::showCouldNotCreate (const String& error)
+{
+    auto options = MessageBoxOptions::makeOptionsOk (MessageBoxIconType::WarningIcon,
+                                                     TRANS ("Couldn't create plugin"),
+                                                     error);
+
+    // Native, as Curve's other prompts are, and brought forward: Curve stays in the background,
+    // which would leave the box behind other apps' windows
+    Process::makeForegroundProcess();
+    messageBox = NativeMessageBox::showScopedAsync (options, nullptr);
+}
+
+bool PluginGraph::prepareNewInstance (std::unique_ptr<AudioPluginInstance>& instance,
+                                      PluginDescriptionAndPreference::UseARA useARA)
+{
+    // Its code stays loaded until Curve quits, so an update to it needs a restart
+    PluginChangeWatcher::noteCreated (instance->getPluginDescription());
+
+   #if JUCE_PLUGINHOST_ARA
+    if (useARA == PluginDescriptionAndPreference::UseARA::yes
+        && instance->getPluginDescription().hasARAExtension)
+    {
+        instance = std::make_unique<ARAPluginInstanceWrapper> (std::move (instance));
+    }
+   #else
+    ignoreUnused (useARA);
+   #endif
+
+    // A meter starts as a branch: its output stays off until I/O configuration enables it
+    if (dynamic_cast<MeterNode*> (instance.get()) == nullptr)
+        instance->enableAllBuses();
+
+    // A plug-in with many outputs, such as a multi-output instrument, starts with only its main
+    // output, as a DAW loads it, so it isn't a wide block of pins. Configure Audio I/O turns the
+    // others on. Inputs stay on, so a sidechain can be connected. One that can't turn its extra
+    // outputs off keeps them running, with their pins hidden
+    if (instance->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat
+        && instance->getBusCount (false) > 1)
+    {
+        auto layout = instance->getBusesLayout();
+
+        for (int i = 1; i < layout.outputBuses.size(); ++i)
+            layout.outputBuses.getReference (i) = AudioChannelSet::disabled();
+
+        return ! instance->setBusesLayout (layout);
+    }
+
+    return false;
+}
+
 void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instance,
                                      const String& error,
                                      Point<double> pos,
@@ -250,49 +301,11 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
 {
     if (instance == nullptr)
     {
-        auto options = MessageBoxOptions::makeOptionsOk (MessageBoxIconType::WarningIcon,
-                                                         TRANS ("Couldn't create plugin"),
-                                                         error);
-
-        // Native, as Curve's other prompts are, and brought forward: Curve stays in the background,
-        // which would leave the box behind other apps' windows
-        Process::makeForegroundProcess();
-        messageBox = NativeMessageBox::showScopedAsync (options, nullptr);
+        showCouldNotCreate (error);
     }
     else
     {
-        // Its code stays loaded until Curve quits, so an update to it needs a restart
-        PluginChangeWatcher::noteCreated (instance->getPluginDescription());
-
-       #if JUCE_PLUGINHOST_ARA
-        if (useARA == PluginDescriptionAndPreference::UseARA::yes
-            && instance->getPluginDescription().hasARAExtension)
-        {
-            instance = std::make_unique<ARAPluginInstanceWrapper> (std::move (instance));
-        }
-       #endif
-
-        // A meter starts as a branch: its output stays off until I/O configuration enables it
-        if (dynamic_cast<MeterNode*> (instance.get()) == nullptr)
-            instance->enableAllBuses();
-
-        // A plug-in with many outputs, such as a multi-output instrument, starts with only its main
-        // output, as a DAW loads it, so it isn't a wide block of pins. Configure Audio I/O turns the
-        // others on. Inputs stay on, so a sidechain can be connected. One that can't turn its extra
-        // outputs off keeps them running, with their pins hidden
-        bool hideExtraOutputs = false;
-
-        if (instance->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat
-            && instance->getBusCount (false) > 1)
-        {
-            auto layout = instance->getBusesLayout();
-
-            for (int i = 1; i < layout.outputBuses.size(); ++i)
-                layout.outputBuses.getReference (i) = AudioChannelSet::disabled();
-
-            hideExtraOutputs = ! instance->setBusesLayout (layout);
-        }
-
+        const bool hideExtraOutputs = prepareNewInstance (instance, useARA);
         const auto numOutputBuses = instance->getBusCount (false);
 
         if (auto node = graph.addNode (std::move (instance)))
@@ -307,6 +320,271 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
 
             changed();
         }
+    }
+}
+
+bool PluginGraph::canBeReplaced (AudioProcessor& processor)
+{
+    return dynamic_cast<AudioPluginInstance*> (&processor) != nullptr
+        && dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
+        && ! isConfiguredByAudioSettings (processor)
+        && ! isMasterBusNode (processor)
+        && ! isTool (processor);
+}
+
+void PluginGraph::replaceNode (NodeID nodeID, const PluginDescriptionAndPreference& desc,
+                               std::function<void (const String&)> onReplaced)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (node == nullptr || ! canBeReplaced (*node->getProcessor()))
+        return;
+
+    // The old node plays on while the new plug-in is made. If a preset is loaded meanwhile, or the
+    // node is deleted, the new one isn't wanted
+    juce::WeakReference<PluginGraph> weakSelf (this);
+    auto* oldProcessor = node->getProcessor();
+
+    formatManager.createPluginInstanceAsync (desc.pluginDescription,
+                                             graph.getSampleRate(),
+                                             graph.getBlockSize(),
+                                             callOnMessageThread ([weakSelf, nodeID, oldProcessor, generation = restoreGeneration,
+                                                                   useARA = desc.useARA, onDone = std::move (onReplaced)]
+                                                                  (std::unique_ptr<AudioPluginInstance> instance, const String& error)
+                                             {
+                                                 auto* self = weakSelf.get();
+
+                                                 if (self == nullptr || self->restoreGeneration != generation)
+                                                     return;
+
+                                                 auto* old = self->graph.getNodeForId (nodeID);
+
+                                                 if (old == nullptr || old->getProcessor() != oldProcessor)
+                                                     return;
+
+                                                 if (instance == nullptr)
+                                                     self->showCouldNotCreate (error);
+                                                 else
+                                                     self->finishReplacing (nodeID, std::move (instance), useARA, onDone);
+                                             }));
+}
+
+static Curve::NodeReplacement::Pins getPins (AudioProcessor& processor)
+{
+    Curve::NodeReplacement::Pins pins;
+
+    for (int i = 0; i < processor.getBusCount (true); ++i)
+        pins.inputBuses.push_back (processor.getChannelCountOfBus (true, i));
+
+    for (int i = 0; i < processor.getBusCount (false); ++i)
+        pins.outputBuses.push_back (processor.getChannelCountOfBus (false, i));
+
+    pins.acceptsMidi = processor.acceptsMidi();
+    pins.producesMidi = processor.producesMidi();
+    return pins;
+}
+
+// What a replacing node keeps of its windows: where they are, and Keep on Top. Not their size,
+// crop or compact view, which were of the old plug-in's editor
+static StringArray getWindowPlacementProps (PluginWindow::Type type)
+{
+    return { PluginWindow::getLastXProp (type), PluginWindow::getLastYProp (type),
+             PluginWindow::getDisplayProp (type), PluginWindow::getDisplayXProp (type), PluginWindow::getDisplayYProp (type),
+             PluginWindow::getStackProp (type), PluginWindow::getOnTopProp (type) };
+}
+
+void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInstance> instance,
+                                   PluginDescriptionAndPreference::UseARA useARA,
+                                   const std::function<void (const String&)>& onReplaced)
+{
+    namespace NR = Curve::NodeReplacement;
+    using UpdateKind = AudioProcessorGraph::UpdateKind;
+
+    auto old = AudioProcessorGraph::Node::Ptr (graph.getNodeForId (oldID));
+    jassert (old != nullptr);
+
+    const bool hideExtraOutputs = prepareNewInstance (instance, useARA);
+    const auto oldPins = getPins (*old->getProcessor());
+    const auto newPins = getPins (*instance);
+    auto& newProcessor = *instance;
+
+    // Its windows, closed first so where they were is in its properties, and opened again for the new one
+    std::vector<PluginWindow::Type> openWindows;
+
+    for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+    {
+        const auto type = (PluginWindow::Type) i;
+
+        if (hasWindowFor (*old, type))
+        {
+            if (getWindowCropEditingNode() == oldID)
+                setWindowCropEditing (oldID, false);
+
+            openWindows.push_back (type);
+            closeWindowFor (*old, type);
+        }
+    }
+
+    // What the node is set to, apart from its name, kept
+    NamedValueSet kept;
+
+    for (const auto& prop : { Identifier ("x"), Identifier ("y"), Identifier (freePositionProp),
+                              Identifier (hiddenFromPanelProp), Identifier (varyBySceneProp) })
+        if (old->properties.contains (prop))
+            kept.set (prop, old->properties[prop]);
+
+    for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+        for (const auto& prop : getWindowPlacementProps ((PluginWindow::Type) i))
+            if (old->properties.contains (prop))
+                kept.set (prop, old->properties[prop]);
+
+    const bool wasBypassed = old->isBypassed();
+    const bool wasBypassedToCompare = bypassedForComparison.count (oldID.uid) > 0;   // by Bypass All, to turn back on
+    const bool wasMuted = old->properties[mutedProp];
+    const bool usedCurveBypass = old->properties[usesCurveBypassProp];
+
+    // Its connections, moved
+    std::vector<NR::Connection> connections;
+
+    for (const auto& c : graph.getConnections())
+        connections.push_back ({ c.source.nodeID.uid, c.source.channelIndex, c.destination.nodeID.uid, c.destination.channelIndex });
+
+    // Its MIDI mappings: bypass and mute, and the parameters the new plug-in has too, by ID
+    std::vector<MidiMapping> mappings;
+    int mappingsLeft = 0;
+
+    for (const auto& m : midiMappings.getMappings())
+    {
+        if (! m.target.isNodeTarget() || m.target.nodeID != oldID)
+            continue;
+
+        auto moved = m;
+
+        if (m.target.kind == MidiMappingTarget::Kind::parameter)
+        {
+            AudioProcessorParameter* param = nullptr;
+
+            if (m.target.paramID.isNotEmpty())
+                for (auto* p : newProcessor.getParameters())
+                    if (getParameterIdentifier (*p) == m.target.paramID)
+                        param = p;
+
+            if (param == nullptr)
+            {
+                ++mappingsLeft;
+                continue;
+            }
+
+            moved.target.paramIndex = param->getParameterIndex();
+        }
+
+        mappings.push_back (moved);
+    }
+
+    // The window layout's entry for it, as far as the new one keeps
+    std::optional<NamedValueSet> laidOut;
+
+    if (const auto saved = savedLayout.find (oldID.uid); saved != savedLayout.end())
+    {
+        NamedValueSet placement;
+
+        for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+        {
+            const auto type = (PluginWindow::Type) i;
+            auto props = getWindowPlacementProps (type);
+            props.add (PluginWindow::getOpenProp (type));
+
+            for (const auto& prop : props)
+                if (saved->second.contains (prop))
+                    placement.set (prop, saved->second[prop]);
+        }
+
+        laidOut = std::move (placement);
+        savedLayout.erase (saved);
+    }
+
+    // Swapped with one rebuild, so it never plays with half its connections
+    removeNode (oldID, UpdateKind::none);
+    old = nullptr;
+
+    auto node = graph.addNode (std::move (instance), std::nullopt, UpdateKind::none);
+
+    if (node == nullptr)
+    {
+        graph.rebuild();
+        changed();
+        return;
+    }
+
+    const auto newID = node->nodeID;
+    const auto mapped = NR::mapConnections (connections, oldID.uid, newID.uid, oldPins, newPins);
+    int connectionsLeft = mapped.numDropped;
+
+    for (const auto& c : mapped.connections)
+        if (! graph.addConnection ({ { NodeID (c.sourceNode), c.sourceChannel }, { NodeID (c.destNode), c.destChannel } }, UpdateKind::none))
+            ++connectionsLeft;
+
+    graph.rebuild();
+
+    for (const auto& [name, value] : kept)
+        node->properties.set (name, value);
+
+    node->properties.set ("useARA", useARA == PluginDescriptionAndPreference::UseARA::yes);
+
+    if (hideExtraOutputs)
+        for (int i = 1; i < (int) newPins.outputBuses.size(); ++i)
+            setBusHidden (newID, false, i, true);
+
+    if (usedCurveBypass)
+        setNodeUsesCurveBypass (newID, true);
+
+    if (wasBypassedToCompare)
+    {
+        bypassedForComparison.insert (newID.uid);
+        const ScopedValueSetter<bool> comparing (isApplyingComparison, true);
+        setNodeBypassed (newID, true);
+    }
+    else if (wasBypassed)
+    {
+        setNodeBypassed (newID, true);
+    }
+
+    if (wasMuted)
+        setNodeMuted (newID, true);
+
+    for (auto m : mappings)
+    {
+        m.target.nodeID = newID;
+        midiMappings.assign (m);
+    }
+
+    if (laidOut.has_value())
+        savedLayout[newID.uid] = std::move (*laidOut);
+
+    watchLatencies();
+
+    Array<Component*> reopened;
+
+    for (const auto type : openWindows)
+        if (auto* window = getOrCreateWindowFor (node.get(), type))
+            reopened.add (window);
+
+    if (! reopened.isEmpty())
+        WindowArrangement::bringToFront (reopened);
+
+    changed();
+
+    if (onReplaced != nullptr)
+    {
+        StringArray left;
+
+        if (connectionsLeft > 0)
+            left.add (String (connectionsLeft) + (connectionsLeft == 1 ? " connection" : " connections"));
+
+        if (mappingsLeft > 0)
+            left.add (String (mappingsLeft) + (mappingsLeft == 1 ? " MIDI mapping" : " MIDI mappings"));
+
+        onReplaced (left.isEmpty() ? String() : left.joinIntoString (" and ") + " didn't fit the new plug-in");
     }
 }
 
@@ -447,7 +725,7 @@ static void deactivateIfLoopback (AudioProcessorGraph::Node& node)
         loopback->setActiveState (false);
 }
 
-void PluginGraph::removeNode (NodeID nodeID)
+void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind update)
 {
     if (auto node = graph.getNodeForId (nodeID))
         deactivateIfLoopback (*node);
@@ -459,7 +737,7 @@ void PluginGraph::removeNode (NodeID nodeID)
     statesAsSaved.erase (nodeID.uid);
     bypassedForComparison.erase (nodeID.uid);
     ringOutEnds.erase (nodeID.uid);
-    graph.removeNode (nodeID);
+    graph.removeNode (nodeID, update);
 }
 
 void PluginGraph::clear()

@@ -134,6 +134,18 @@ public:
 
     void addPlugin (const PluginDescriptionAndPreference&, Point<double>);
 
+    /** Puts a new plug-in where a node is, in place of it, once the plug-in is made: the node's
+        connections, moved bus by bus (see NodeReplacement.h), its place, bypass, mute and settings,
+        and where its windows are, but not its name, which was the old plug-in's, nor its MIDI
+        mappings to parameters the new plug-in doesn't have. A new node, so saving a scene puts it
+        in the others of its group, as deleting a node and adding one does. onReplaced gets what
+        was left behind, if anything, to show; it isn't called if the plug-in can't be made. */
+    void replaceNode (NodeID, const PluginDescriptionAndPreference&,
+                      std::function<void (const String& whatWasLeft)> onReplaced = {});
+
+    /** A plug-in node, which can be replaced: not the graph's I/O, the master's bus, or a tool. */
+    static bool canBeReplaced (AudioProcessor&);
+
     AudioProcessorGraph::Node::Ptr getNodeForName (const String& name) const;
 
     void setNodePosition (NodeID, Point<double>);
@@ -156,7 +168,7 @@ public:
     //==============================================================================
     // Remove nodes through these rather than graph.removeNode()/clear() directly,
     // so loopback nodes stop holding the shared tap open as soon as they leave the graph.
-    void removeNode (NodeID);
+    void removeNode (NodeID, AudioProcessorGraph::UpdateKind = AudioProcessorGraph::UpdateKind::sync);
     void clear();
 
     PluginWindow* getOrCreateWindowFor (AudioProcessorGraph::Node*, PluginWindow::Type);
@@ -628,6 +640,13 @@ private:
                             const XmlElement&,
                             bool restorePluginWindows);
     void showRestoreFailures();
+    // Readies a plug-in just made to go in the graph; says whether its extra outputs couldn't be
+    // turned off, so their pins are to be hidden
+    bool prepareNewInstance (std::unique_ptr<AudioPluginInstance>&, PluginDescriptionAndPreference::UseARA);
+    void showCouldNotCreate (const String& error);
+    void finishReplacing (NodeID, std::unique_ptr<AudioPluginInstance>, PluginDescriptionAndPreference::UseARA,
+                          const std::function<void (const String&)>& onReplaced);
+
     void addPluginCallback (std::unique_ptr<AudioPluginInstance>,
                             const String& error,
                             Point<double>,

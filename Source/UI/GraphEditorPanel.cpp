@@ -1166,6 +1166,19 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         menu->addSeparator();
         menu->addItem ("Delete This Node", [this] { graph.removeNode (pluginID); });
+
+        // Another plug-in in its place, taking its connections, rather than deleting it, adding one
+        // and wiring it up again
+        if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::canBeReplaced (*proc))
+        {
+            if (auto* mainWindow = findParentComponentOfClass<MainHostWindow>())
+            {
+                PopupMenu replaceMenu;
+                mainWindow->addPluginsToMenu (replaceMenu, true);
+                menu->addSubMenu ("Replace With", replaceMenu);
+            }
+        }
+
         // A tool's chip has no pins
         if (! isTool)
             menu->addItem ("Disconnect All Pins", [this] { graph.graph.disconnectNode (pluginID); });
@@ -1288,9 +1301,32 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         menu->addItem ("Save Plug-in State", [this] { savePluginState(); });
         menu->addItem ("Load Plug-in State", [this] { loadPluginState(); });
 
-        // Closed with the node, e.g. as a preset loads from MIDI while it's open, whose items refer to it
+        // Closed with the node, e.g. as a preset loads from MIDI while it's open, whose items refer to it.
+        // Replace With's plug-ins come back by their IDs, as in the editor's own menu
         menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localPos)))
-                                                 .withDeletionCheck (*this));
+                                                 .withDeletionCheck (*this),
+                             [safeThis = SafePointer<PluginComponent> (this)] (int result)
+                             {
+                                 if (safeThis != nullptr && result != 0)
+                                     safeThis->replaceWith (result);
+                             });
+    }
+
+    void replaceWith (int menuID)
+    {
+        auto* mainWindow = findParentComponentOfClass<MainHostWindow>();
+        const auto chosen = mainWindow != nullptr ? mainWindow->getChosenType (menuID) : std::nullopt;
+
+        if (! chosen.has_value())
+            return;
+
+        // Told in the status bar what didn't fit, once the new plug-in is in
+        graph.replaceNode (pluginID, *chosen, [safeDoc = SafePointer<GraphDocumentComponent> (findParentComponentOfClass<GraphDocumentComponent>())]
+                                              (const String& whatWasLeft)
+        {
+            if (safeDoc != nullptr && whatWasLeft.isNotEmpty())
+                safeDoc->showStatusMessage (whatWasLeft + ".", 8000);
+        });
     }
 
     void toggleVaryByScene()
