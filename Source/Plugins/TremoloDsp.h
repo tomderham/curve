@@ -899,10 +899,34 @@ private:
                     return false;
                 largest = std::max (largest, std::abs (delta[(size_t) r]));
             }
-            const double scale = largest > 20.0 ? 20.0 / largest : 1.0;
+            double scale = largest > 20.0 ? 20.0 / largest : 1.0;
+
+            // An op-amp driven past its swing has next to no slope, so the step can't see it come
+            // back: from beyond one rail it would land beyond the other, and back, for ever. A step
+            // that takes one across is shortened to bring it to the other side's knee, where its
+            // slope tells the next step where it settles
+            bool limited = false;
+            for (const auto& o : opAmps)
+            {
+                const auto diff = [&] (const std::array<double, N>& at) noexcept
+                {
+                    return (o.plus == ground ? 0.0 : at[(size_t) o.plus]) - (o.minus == ground ? 0.0 : at[(size_t) o.minus]);
+                };
+                std::array<double, N> moved = x;
+                for (int r = 0; r < N; ++r)
+                    moved[(size_t) r] += scale * delta[(size_t) r];
+                const double from = o.gain * diff (x), to = o.gain * diff (moved);
+                const double knee = 0.85 * (to >= 0.0 ? o.swing.up : o.swing.down);
+                if (from * to < 0.0 && std::abs (to) > knee && std::abs (from) > 0.85 * std::min (o.swing.up, o.swing.down))
+                {
+                    scale *= (std::copysign (knee, to) - from) / (to - from);
+                    limited = true;
+                }
+            }
+
             for (int r = 0; r < N; ++r)
                 x[(size_t) r] += scale * delta[(size_t) r];
-            if (largest < 1e-5)    // the next step would be far smaller still: Newton's converges quadratically
+            if (largest < 1e-5 && ! limited)    // the next step would be far smaller still: Newton's converges quadratically
                 return true;
         }
         return false;

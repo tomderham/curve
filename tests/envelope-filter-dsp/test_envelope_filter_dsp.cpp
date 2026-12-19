@@ -872,6 +872,22 @@ void testCost()
     Optical optical;
     optical.prepare (rate, 2);
     checkCost ("Optical, stereo, x real time (sanitized build)", timed (optical), 2.0, 1e9);
+
+    // Input turned up drives the filter's op-amp far past its swing, rail to rail, which the
+    // solver once bounced between for its every iteration: about ten times the cost, and dropouts
+    for (const double inputDb : { 24.0, 36.0 })
+    {
+        Optical base, hot;
+        OpticalControls c;
+        base.setControls (c);
+        c.inputDb = inputDb;
+        hot.setControls (c);
+        base.prepare (rate, 2);
+        hot.prepare (rate, 2);
+        char name[96];
+        std::snprintf (name, sizeof name, "Optical at Input +%.0f dB: the cost, re at +12 dB", inputDb);
+        checkCost (name, timed (base) / timed (hot), 0.0, 1.5);
+    }
     Synth synth;
     synth.prepare (rate, 2);
     checkCost ("Synth, stereo, x real time (sanitized build)", timed (synth), 2.0, 1e9);
