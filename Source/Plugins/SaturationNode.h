@@ -78,6 +78,7 @@ public:
     /** Moves the user presets saved before the split that hold a Drive model from Saturation's
         folder to Drive's. Once per run; called when either kind is made. */
     static void moveDriveUserPresets();
+    static void moveDriveUserPresetsNow();
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

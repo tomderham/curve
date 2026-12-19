@@ -170,6 +170,10 @@ int main()
 
         presets.saveUser ("Another");
         check ("not renamed over another",                ! presets.renameUser ("Hall 2", "Another"));
+        check ("no name that's only symbols or dots",     ! presets.saveUser ("///") && ! presets.saveUser (".") && ! presets.renameUser ("Hall 2", ".."));
+        check ("a leading dot doesn't hide it",           presets.saveUser (".Dotted") && presets.getUserNames().contains ("Dotted"));
+        presets.deleteUser ("Dotted");
+        presets.saveUser ("Another");
         check ("sorted",                                  presets.getUserNames() == juce::StringArray { "Another", "Hall 2" });
 
         check ("deleted",                                 presets.deleteUser ("Another"));

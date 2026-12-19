@@ -17,6 +17,7 @@
 #endif
 
 #include "PluginChangeWatcher.h"
+#include <mutex>
 #include <set>
 
 namespace
@@ -41,6 +42,20 @@ namespace
     {
         static std::set<juce::String> keys;
         return keys;
+    }
+
+    // The watchers macOS's notification may reach: it's posted on any thread, and may be on its
+    // way to one that's being deleted, so it's passed on only to one still here
+    std::mutex& getLiveWatchersLock()
+    {
+        static std::mutex lock;
+        return lock;
+    }
+
+    std::set<void*>& getLiveWatchers()
+    {
+        static std::set<void*> watchers;
+        return watchers;
     }
 
     juce::String nameFromValue (const std::string& value)
@@ -107,11 +122,19 @@ PluginChangeWatcher::PluginChangeWatcher (juce::AudioPluginFormatManager& format
         acknowledgeCurrent();
 
    #if JUCE_MAC
+    {
+        const std::lock_guard<std::mutex> lock (getLiveWatchersLock());
+        getLiveWatchers().insert (this);
+    }
+
     // Posted on whichever thread registered them, so passed to the message thread
     CFNotificationCenterAddObserver (CFNotificationCenterGetLocalCenter(), this,
                                      [] (CFNotificationCenterRef, void* observer, CFNotificationName, const void*, CFDictionaryRef)
                                      {
-                                         static_cast<PluginChangeWatcher*> (observer)->triggerAsyncUpdate();
+                                         const std::lock_guard<std::mutex> lock (getLiveWatchersLock());
+
+                                         if (getLiveWatchers().count (observer) != 0)
+                                             static_cast<PluginChangeWatcher*> (observer)->triggerAsyncUpdate();
                                      },
                                      kAudioComponentRegistrationsChangedNotification, nullptr,
                                      CFNotificationSuspensionBehaviorDeliverImmediately);
@@ -124,6 +147,11 @@ PluginChangeWatcher::PluginChangeWatcher (juce::AudioPluginFormatManager& format
 PluginChangeWatcher::~PluginChangeWatcher()
 {
    #if JUCE_MAC
+    {
+        const std::lock_guard<std::mutex> lock (getLiveWatchersLock());
+        getLiveWatchers().erase (this);
+    }
+
     CFNotificationCenterRemoveObserver (CFNotificationCenterGetLocalCenter(), this,
                                         kAudioComponentRegistrationsChangedNotification, nullptr);
    #endif

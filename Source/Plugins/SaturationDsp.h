@@ -530,7 +530,12 @@ public:
         const double delta = hDot >= 0.0 ? 1.0 : -1.0;
         const double deltaM = (delta > 0.0 && mDiff > 0.0) || (delta < 0.0 && mDiff < 0.0) ? 1.0 : 0.0;
 
-        const double f1 = p.nc * deltaM * mDiff / (p.nc * delta * pinning - coupling * mDiff);
+        // Its denominator would reach 0, and change sign, if M lagged its anhysteretic by nc k /
+        // alpha (3 at Bias 100%, Saturation 0): not seen, as the reversible part keeps M close,
+        // but held at a quarter of its resting size, its own sign, so it can't
+        const double denominator = p.nc * delta * pinning - coupling * mDiff;
+        const double least = 0.25 * p.nc * pinning;
+        const double f1 = p.nc * deltaM * mDiff / (delta > 0.0 ? std::max (denominator, least) : std::min (denominator, -least));
         const double f2 = p.cMsOverA * langevinSlope;
         const double f3 = 1.0 - coupling * f2;
         return hDot * (f1 + f2) / f3;

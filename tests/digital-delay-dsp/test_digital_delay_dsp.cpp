@@ -515,6 +515,21 @@ int main()
     std::printf ("\nReverse\n");
     for (int model : { twelveBit, sixteenBit, clean })
     {
+        // Time cut short mid-stretch: the stretch fades out before the next starts, never a jump
+        const double rate = 48000.0;
+        auto c = wetOnly (model, 1.0);
+        c.reverse = true;
+        const auto out = run (c, tone (rate, 4.0, 220.0, 0.3f), rate, true, [] (Delay& d, Controls& k, double t)
+        {
+            k.timeSeconds = t < 2.5 ? 1.0 : 0.1;
+            d.setControls (k);
+        });
+        char name[96];
+        std::snprintf (name, sizeof name, "%s: Time cut short mid-stretch: the largest step, re before", modelName (model));
+        checkRange (name, largestStep (out.left, rate, 2.5, 3.5) / largestStep (out.left, rate, 1.0, 2.5), 0.0, 1.6);
+    }
+    for (int model : { twelveBit, sixteenBit, clean })
+    {
         // An impulse 10 ms into the first stretch of 0.5 s is heard 10 ms before the end of the next
         const double rate = 48000.0;
         auto c = wetOnly (model, 0.5);

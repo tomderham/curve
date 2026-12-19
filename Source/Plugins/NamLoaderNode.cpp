@@ -556,10 +556,14 @@ void NamLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     inGain = outGain = -1.0;   // set at once on the first block
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
 
-    // The delay at this rate, for the model loaded or nearly all models (48 kHz) until it's known
+    // The delay at this rate, for the model loaded or nearly all models (48 kHz) until it's known.
+    // None with no model to come (no file, or one that can't be read): the input passes straight
     const auto info = loader->getInfo();
     const bool known = info.status == Info::Status::loaded;
+    const bool nothingToPlay = file == juce::File()
+                            || (loader->getInfoFile() == file && (info.status == Info::Status::missing || info.status == Info::Status::unreadable));
     const int expected = current != nullptr ? current->latency()
+                       : nothingToPlay ? 0
                        : (known && info.model.anyRate) ? 0
                        : NamDsp::resamplingLatency (preparedRate, known ? info.model.sampleRate : 48000.0);
     playingLatency.store (expected);

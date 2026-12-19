@@ -168,6 +168,44 @@ int main()
     }
 
     {
+        // The master starting and stopping with a latency: the direct path moves to and from its
+        // delay without a gap or a skip, which would click
+        Rig rig;
+        rig.latency = 100;
+        Outputs o;
+        double phase = 0.0;
+        const double step = 2.0 * 3.14159265358979 * 100.0 / rate;
+        float previous = 0.0f, biggestJump = 0.0f;
+        bool ranWithLatency = false;
+
+        for (int b = 0; b < 200; ++b)
+        {
+            if (b == 20)  rig.chain.setWanted (true);
+            if (b == 100) { ranWithLatency = rig.chain.isRunning(); rig.chain.setWanted (false); }
+
+            rig.bus->begin();
+
+            for (int s = 0; s < block; ++s, phase += step)
+                o.data[0][s] = o.data[1][s] = (float) std::sin (phase);
+
+            rig.chain.process (o.pointers, outs, block, rig.latency, [] (float* const* m, int n, int s)
+                               { for (int ch = 0; ch < n; ++ch) std::fill (m[ch], m[ch] + s, 0.0f); }, [] (int) {});
+
+            for (int s = 0; s < block; ++s)
+            {
+                if (b > 0 || s > 0)
+                    biggestJump = std::max (biggestJump, std::abs (o.data[0][s] - previous));
+
+                previous = o.data[0][s];
+            }
+        }
+
+        check ("master started, then stopped", ranWithLatency && ! rig.chain.isRunning());
+        std::printf ("     biggest step %.4f\n", biggestJump);
+        check ("master starts and stops: the direct path doesn't jump", biggestJump < 0.03f);
+    }
+
+    {
         Bus bus;
         float a[block], b[block];
         std::fill (a, a + block, 0.5f);

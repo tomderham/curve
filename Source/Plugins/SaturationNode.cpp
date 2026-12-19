@@ -15,6 +15,7 @@
 #include "SaturationNode.h"
 #include "ScalingEditor.h"
 #include "FaceplateGraph.h"
+#include <mutex>
 
 //==============================================================================
 static juce::StringArray overdriveCircuitNames()  { return { "TS", "SD", "Transparent", "OD", "Clean Blend" }; }
@@ -1214,11 +1215,13 @@ bool SaturationNode::isDriveState (const juce::MemoryBlock& state)
 
 void SaturationNode::moveDriveUserPresets()
 {
-    static bool done = false;
-    if (done)
-        return;
-    done = true;
+    // Once, even if two are made at once, e.g. in hosts that make plug-ins on several threads
+    static std::once_flag once;
+    std::call_once (once, moveDriveUserPresetsNow);
+}
 
+void SaturationNode::moveDriveUserPresetsNow()
+{
     const Curve::EffectPresets saturation ("Saturation", {}), drive ("Drive", {});
     for (const auto& file : saturation.getUserFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (Curve::EffectPresets::fileSuffix)))
     {

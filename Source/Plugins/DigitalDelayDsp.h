@@ -346,6 +346,7 @@ public:
         for (auto& e : expanderEnvelope) e.fill (0.0f);
         couplingIn = couplingOut = {};
         reverseAt = {};
+        reverseEnd = {};
         for (auto& f : sweep) f.clear();
         sweepAmount = active.filterSweep ? 1.0f : 0.0f;
         updateSweep();
@@ -772,10 +773,11 @@ private:
             {
                 const double window = std::max (8.0, b);
                 const double at = reverseAt[c];
+                const double end = reverseEnd[c] > 0.0 ? reverseEnd[c] : window;
                 const double p = late + 2.0 * at + std::min (depth, 0.2 * window) * lfo;
                 const float v = decode (readAt (c, between ? p : std::round (p)), expanderEnvelope[c][envelope]);
-                const double fade = std::min (reverseFadeSeconds * clock, 0.25 * window);
-                const double edge = std::min (at, window - at);
+                const double fade = reverseFade (window);
+                const double edge = std::max (0.0, std::min (at, end - at));
                 return edge >= fade ? v : v * (float) (0.5 - 0.5 * std::cos (pi * edge / fade));
             }
 
@@ -816,10 +818,20 @@ private:
         if (reversed)
             for (size_t c = 0; c < 2; ++c)
             {
+                // This stretch ends at Time, but Time cut short ends it no sooner than it can fade
+                // out from where it is: otherwise it would jump back mid-stretch, unfaded
                 const double window = std::max (8.0, baseB[c]);
+                double& end = reverseEnd[c];
+                if (end <= 0.0 || window >= end)
+                    end = window;
+                else
+                    end = std::max (window, std::min (end, reverseAt[c] + reverseFade (window)));
                 reverseAt[c] += 1.0;
-                if (reverseAt[c] >= window)
-                    reverseAt[c] = reverseAt[c] - window < window ? reverseAt[c] - window : 0.0;
+                if (reverseAt[c] >= end)
+                {
+                    reverseAt[c] = reverseAt[c] - end < 1.0 ? reverseAt[c] - end : 0.0;
+                    end = window;
+                }
             }
 
         previous = latest;
@@ -906,6 +918,9 @@ private:
     std::array<ConverterFilter, 3> reconstruction;
     std::array<Svf, 2> highCut, lowCut, sweep;
     std::array<double, 2> reverseAt {};
+    std::array<double, 2> reverseEnd {};   // where this stretch ends: Time, or later while Time's cut short
+
+    double reverseFade (double window) const noexcept { return std::min (reverseFadeSeconds * clock, 0.25 * window); }
     float sweepAmount = 0.0f;
     bool highCutOn = false, lowCutOn = false;
     std::array<std::array<float, 64>, 2> sentRing {};

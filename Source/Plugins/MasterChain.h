@@ -206,7 +206,9 @@ public:
 
         delay.assign ((size_t) numOuts * (size_t) maxDelaySamples, 0.0f);
         delayWrite = 0;
-        lastDelay = 0;
+        fromDelay = toDelay = 0;
+        crossfadeSteps = std::max (1, (int) std::lround (sampleRate * fadeSeconds));
+        crossfadeLeft = 0;
     }
 
     // Message thread
@@ -236,7 +238,6 @@ public:
         {
             running = true;
             gain.setCurrentAndTarget (0.0f);
-            lastDelay = 0;   // what's left in the delay line goes as it's next used
         }
 
         if (running)
@@ -248,14 +249,17 @@ public:
 
         runningForUI.store (running);
 
-        if (! running || numSamples > blockCapacity || numOutputs > numOuts)
+        // Delayed only while the master runs: as it starts and stops, the direct path moves to
+        // its new delay
+        const bool runsNow = running && numSamples <= blockCapacity && numOutputs <= numOuts;
+        delayDirect (outs, numOutputs, numSamples, runsNow ? latency : 0);
+
+        if (! runsNow)
         {
             fadedOut.store (true);
             drainMaster (numSamples);
             return;
         }
-
-        delayDirect (outs, numOutputs, numSamples, latency);
 
         runMaster (scratchPointers.data(), numOutputs, numSamples);
 
@@ -291,38 +295,35 @@ private:
     std::vector<float*> scratchPointers;
 
     std::vector<float> delay;   // numOuts lines of maxDelaySamples
-    int delayWrite = 0, lastDelay = 0;
+    int delayWrite = 0;
 
-    // Silence for the next 'latency' samples read: only those, as the whole line is megabytes
-    void clearDelay (int latency) noexcept
-    {
-        constexpr int mask = maxDelaySamples - 1;
-        const int start = (delayWrite - latency) & mask;
-        const int first = std::min (latency, maxDelaySamples - start);
-
-        for (int ch = 0; ch < numOuts; ++ch)
-        {
-            float* line = delay.data() + (size_t) ch * (size_t) maxDelaySamples;
-            std::fill (line + start, line + start + first, 0.0f);
-            std::fill (line, line + (latency - first), 0.0f);
-        }
-    }
+    // The direct path's delay, and while it moves to another, the one it's leaving: crossfaded,
+    // as the master fades, so it neither cuts out nor skips with a click
+    int fromDelay = 0, toDelay = 0, crossfadeSteps = 1, crossfadeLeft = 0;
 
     // What the preset sends straight out, delayed by the master's latency, so it lines up with
-    // what goes through the master
+    // what goes through the master. Written to the line even while undelayed, so that when the
+    // master starts, the delayed path has what was sent before it
     void delayDirect (float* const* outs, int numOutputs, int numSamples, int latency) noexcept
     {
         latency = std::clamp (latency, 0, maxDelaySamples - 1);
+        numOutputs = std::min (numOutputs, numOuts);
+        constexpr int mask = maxDelaySamples - 1;
 
-        if (latency == 0 && lastDelay == 0)
+        // Longer than the line: can't be delayed, and isn't
+        if (numSamples <= 0 || numSamples > maxDelaySamples / 2)
             return;
 
-        // A change of latency comes with a master switch, faded out; what was in the line goes
-        if (latency != lastDelay)
-            clearDelay (latency);
+        if (latency != toDelay)
+        {
+            // Another change while one is crossfading: from where that one was heading, with a
+            // step, as this one's left out
+            fromDelay = toDelay;
+            toDelay = latency;
+            crossfadeLeft = crossfadeSteps;
+        }
 
-        lastDelay = latency;
-        constexpr int mask = maxDelaySamples - 1;
+        const bool undelayed = toDelay == 0 && crossfadeLeft <= 0;
 
         for (int ch = 0; ch < numOutputs; ++ch)
         {
@@ -333,14 +334,34 @@ private:
             float* line = delay.data() + (size_t) ch * (size_t) maxDelaySamples;
             int w = delayWrite;
 
+            if (undelayed)
+            {
+                const int first = std::min (numSamples, maxDelaySamples - w);
+                std::copy (out, out + first, line + w);
+                std::copy (out + first, out + numSamples, line);
+                continue;
+            }
+
+            int left = crossfadeLeft;
+
             for (int s = 0; s < numSamples; ++s)
             {
                 line[w] = out[s];
-                out[s] = line[(w - latency) & mask];
+                float y = line[(w - toDelay) & mask];
+
+                if (left > 0)
+                {
+                    const float t = (float) (crossfadeSteps - left + 1) / (float) crossfadeSteps;
+                    y = t * y + (1.0f - t) * line[(w - fromDelay) & mask];
+                    --left;
+                }
+
+                out[s] = y;
                 w = (w + 1) & mask;
             }
         }
 
+        crossfadeLeft = std::max (0, crossfadeLeft - numSamples);
         delayWrite = (delayWrite + numSamples) & mask;
     }
 };

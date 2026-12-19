@@ -317,6 +317,9 @@ bool LoopIndex::loadAnalysis (const juce::File& analysisFile)
                          SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
         return false;
 
+    // The analysis thread may be committing to it: waited for, rather than read as missing
+    sqlite3_busy_timeout (d.db, 2000);
+
     {
         SqlStatement version (d.db, "PRAGMA user_version");
         if (! version.step() || version.integer (0) != analysisVersion)
@@ -425,7 +428,8 @@ bool AnalysisWriter::write (const std::string& relativePath, const LoopIndex::An
     if (db == nullptr)
         return false;
 
-    if (pending == 0)
+    // Unless one's still open, from a commit that didn't go through
+    if (sqlite3_get_autocommit (db) != 0)
         sqlExec (db, "BEGIN");
 
     SqlStatement row (db, "INSERT OR REPLACE INTO analysis VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)");
@@ -456,8 +460,11 @@ bool AnalysisWriter::write (const std::string& relativePath, const LoopIndex::An
 
 void AnalysisWriter::flush()
 {
-    if (db != nullptr && pending > 0)
-        sqlExec (db, "COMMIT");
+    // Not committed, e.g. while a reader held it too long: the rows stay in the transaction, which
+    // the next flush commits. One SQLite ended itself has nothing left to commit
+    if (db != nullptr && sqlite3_get_autocommit (db) == 0 && ! sqlExec (db, "COMMIT")
+        && sqlite3_get_autocommit (db) == 0)
+        return;
 
     pending = 0;
 }
@@ -479,6 +486,8 @@ bool LoopIndex::load (const juce::File& indexFile)
     if (sqlite3_open_v2 (readOnlyUri (indexFile.getFullPathName().toStdString()).c_str(), &d.db,
                          SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
         return false;
+
+    sqlite3_busy_timeout (d.db, 2000);
 
     {
         SqlStatement version (d.db, "PRAGMA user_version");

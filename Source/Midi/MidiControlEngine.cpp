@@ -339,15 +339,20 @@ void MidiControlEngine::handleAsyncUpdate()
             matched = true;
             const auto value = MidiMapping::getControlValue (p.message);
 
-            // Learning guessed a latching button, but it sends only presses: toggle from now on
+            // Learning guessed a latching button, but it sends only presses: toggle from now on. While
+            // its node is muted, only corrected, as the press does nothing then
             if (repeatedPress && m.mode == MidiMapping::Mode::follow && m.modeGuessed
                 && m.target.kind != MidiMappingTarget::Kind::tapTempo && graph != nullptr)
             {
                 auto corrected = m;
                 corrected.mode = MidiMapping::Mode::toggle;
                 corrected.modeGuessed = false;
+                const bool skipped = isSkippedWhileMuted (*t, m);
                 graph->assignMidiMapping (corrected);
-                applyMapping (corrected, value);
+
+                if (! skipped)
+                    applyMapping (corrected, value);
+
                 continue;
             }
 

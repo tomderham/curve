@@ -288,8 +288,15 @@ int main (int argc, char** argv)
         NamLoaderNode node;
         raw (node);
         node.prepareToPlay (44100.0, 128);
-        check ("the resampling's latency, before a model is loaded (for 48 kHz)", node.getLatencySamples() == 27);
+        check ("no file: no latency, as the input passes straight through", node.getLatencySamples() == 0);
+        node.setFile (folder.getChildFile ("not there.nam"));
+        node.waitUntilLoaded (5000);
+        pump();
+        node.prepareToPlay (44100.0, 128);
+        check ("a missing file, prepared again: still none", node.getLatencySamples() == 0);
         node.setFile (wavenet);
+        node.prepareToPlay (44100.0, 128);
+        check ("a file loading: the resampling's latency (for 48 kHz, nearly every model's)", node.getLatencySamples() == 27);
         check ("loads", node.waitUntilLoaded (10000));
         pump();
         const auto info = node.getInfo();

@@ -204,7 +204,20 @@ public:
 
     juce::File getUserFile (const juce::String& name) const
     {
-        return getUserFolder().getChildFile (juce::File::createLegalFileName (name) + fileSuffix);
+        return getUserFolder().getChildFile (fileNameFor (name) + fileSuffix);
+    }
+
+    /** A name a preset can be saved under: one that leaves a file name once the characters a file
+        can't have are taken out, and not one starting with a dot, which would hide the file (and
+        the preset, from the list). */
+    static bool isUsableName (const juce::String& name)
+    {
+        return fileNameFor (name).isNotEmpty();
+    }
+
+    static juce::String fileNameFor (const juce::String& name)
+    {
+        return juce::File::createLegalFileName (name.trim()).trimCharactersAtStart (".").trim();
     }
 
     bool loadUser (const juce::String& name)
@@ -240,7 +253,7 @@ public:
     /** Saves the effect's settings as a user preset, replacing any of that name. */
     bool saveUser (const juce::String& name)
     {
-        if (processor == nullptr || name.trim().isEmpty())
+        if (processor == nullptr || ! isUsableName (name))
             return false;
 
         juce::MemoryBlock state;
@@ -267,7 +280,7 @@ public:
     {
         const auto source = getUserFile (from);
         const auto target = getUserFile (to.trim());
-        if (to.trim().isEmpty() || ! source.existsAsFile() || (target.exists() && target != source) || ! source.moveFileTo (target))
+        if (! isUsableName (to) || ! source.existsAsFile() || (target.exists() && target != source) || ! source.moveFileTo (target))
             return false;
 
         if (isCurrentUser (from))

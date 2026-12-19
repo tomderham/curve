@@ -353,6 +353,12 @@ private:
 
     void save (const juce::String& newName)
     {
+        if (! Curve::EffectPresets::isUsableName (newName))
+        {
+            showProblem ("The preset couldn't be saved", "Choose a name with more in it than dots and symbols a file name can't have.");
+            return;
+        }
+
         if (! presets->saveUser (newName))
             showProblem ("The preset couldn't be saved", "Check that you can write to " + presets->getUserFolder().getFullPathName() + ".");
     }
@@ -362,7 +368,9 @@ private:
         askForName ("Rename Preset", "A new name for \"" + from + "\":", from, "Rename",
                     [safe = SafePointer (this), from] (const juce::String& to)
         {
-            if (safe != nullptr && to != from && ! safe->presets->renameUser (from, to))
+            if (safe != nullptr && to != from && ! Curve::EffectPresets::isUsableName (to))
+                safe->showProblem ("The preset couldn't be renamed", "Choose a name with more in it than dots and symbols a file name can't have.");
+            else if (safe != nullptr && to != from && ! safe->presets->renameUser (from, to))
                 safe->showProblem ("The preset couldn't be renamed", "You may already have one called \"" + to + "\".");
         });
     }

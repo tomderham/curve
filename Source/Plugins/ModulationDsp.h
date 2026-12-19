@@ -1758,12 +1758,16 @@ private:
         const double d1 = C58 * toGround + a + c, d2 = b + c * a, d3 = c * b;
 
         // The cubic's real root, which lies between -d2/d3 (every root's real part is above the sum)
-        // and 0, by bisection
+        // and 0, by bisection: until the two ends are neighbors, which is about 60 halvings
         const auto cubic = [&] (double s) { return 1.0 + s * (d1 + s * (d2 + s * d3)); };
         double low = -d2 / d3, high = 0.0;
         for (int i = 0; i < 200; ++i)
         {
             const double mid = 0.5 * (low + high);
+
+            if (mid <= low || mid >= high)
+                break;
+
             (cubic (mid) < 0.0 ? low : high) = mid;
         }
 

@@ -461,8 +461,10 @@ public:
         if (node == nullptr || (isLockable() && (showingCompact ? BorderSize<int>() : readCrop()) != crop))
             return false;
 
-        // Another view, or other controls in the compact view, which it's opened again for
+        // Another view, or other controls in the compact view, which it's opened again for. Switched
+        // to its full view, it's opened again too: a window with two opens in its compact one
         if (hasTwoViews != (type == Type::normal && hasCompactView (*node))
+            || (hasTwoViews && ! showingCompact)
             || (showingCompact && (node->properties[getCompactControlsProp (type)].toString() != controlsWhenShown
                                    || node->properties[getCompactProgramsProp (type)].toString() != programsWhenShown)))
             return false;
