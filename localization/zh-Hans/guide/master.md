@@ -33,7 +33,7 @@ Master 节点会显示已载入的母线预设，例如 Master: Headphones。
 在母线的编辑器中，点按左上角的菜单图标，可使用：
 
 - **New Master Preset**：从 From Preset 连接到 Audio Output 的状态重新开始。
-- **Save** 和 **Save Master Preset As...**：母线预设存储在预设文件夹内的 Master 文件夹中，与你的预设分开存放。
+- **Save** 和 **Save Master Preset As...**：母线预设存储在预设文件夹内的 Master 文件夹中，与你的预设分开存放。Save As 会打开 Save Master Preset 窗口，其中列出你的母线预设。在那里右键点按一个预设即可重命名或将其移到废纸篓。在母线的编辑器中，⌘S 保存，⇧⌘S 另存为，⌘N 新建母线预设。
 - **Master Presets**：你的母线预设。选择一个即可切换到它。切换时母线会淡出再淡入。再次选择当前预设可恢复到存储时的状态，并放弃你的更改。
 - **Show Master Presets in Finder**。
 - **Bus from Presets**：Master 节点和 From Preset 的声道数。所有预设都相同，默认为立体声。更改它会移除到已不存在的声道的连接。

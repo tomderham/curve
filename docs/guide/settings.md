@@ -66,6 +66,7 @@ Click Choose... to pick a folder. If a chosen folder is no longer there, Curve u
 | Global Menu Shortcut | Sets a key combination that opens the menu bar panel from anywhere. See [Keyboard shortcuts](keyboard-shortcuts.md). | Off |
 | Plug-in Windows Shortcut | Sets a key combination that shows or hides the preset's plug-in windows from anywhere. | Off |
 | Window Layout Shortcut | Sets a key combination that puts the preset's plug-in windows back as its window layout has them, from anywhere. | Off |
+| Preset Keys | Click Keys... to see the key that selects each preset while the panel or Curve's menu is open, and give presets keys of their own. See [Keyboard shortcuts](keyboard-shortcuts.md). | Automatic |
 
 ### MIDI
 

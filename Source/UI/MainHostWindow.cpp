@@ -59,6 +59,7 @@
 #include "SessionRecovery.h"
 #include "OnlineCalibrationDialog.h"
 #include "PluginChangeWatcher.h"
+#include "WindowArrangement.h"
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
@@ -353,7 +354,19 @@ public:
     }
 
     // A scan, or a queue of them from Scan for New Plug-ins, is running
-    bool isBusyScanning() const     { return isScanning() || ! pendingScans.isEmpty(); }
+    bool isBusyScanning() const     { return isScanning() || ! pendingScans.isEmpty() || ! pendingFileScans.empty(); }
+
+    // Given files of one format, e.g. plug-ins that failed, to scan once the scan before is done
+    void queueScan (AudioPluginFormat& format, const StringArray& files)
+    {
+        pendingFileScans.push_back ({ &format, files });
+    }
+
+    void startQueuedScans()
+    {
+        hasScansRunning = true;
+        startNextScan();
+    }
 
     // For PluginChangeWatcher's Update List: plug-ins no longer installed taken out, then a scan,
     // which skips those that haven't changed
@@ -450,6 +463,38 @@ private:
         }
 
         Array<int> getSelectedRows() const              { return getTargetRows (-1); }
+
+        // Scanned again, cleared first so the scan tries them: each format's in turn, as only one
+        // scan can run at a time
+        void retry (const StringArray& identifiers)
+        {
+            std::map<AudioPluginFormat*, StringArray> byFormat;
+
+            for (const auto& identifier : identifiers)
+                if (auto* format = findFormat (identifier))
+                    byFormat[format].add (identifier);
+
+            for (auto& [format, files] : byFormat)
+            {
+                for (const auto& file : files)
+                    clearFailure (file);
+
+                owner.queueScan (*format, files);
+            }
+
+            owner.startQueuedScans();
+        }
+
+        StringArray getFailedPlugins() const    { return list.getBlacklistedFiles(); }
+
+        // The reason, as the default window is too narrow for the description column
+        String getCellTooltip (int row, int columnId) override
+        {
+            if (getFailedPlugin (toListRow (row)).isNotEmpty())
+                return "Failed to load during scan. Right-click to retry, or select More..., then Retry Failed Plug-ins.";
+
+            return juceModel.getCellTooltip (toListRow (row), columnId);
+        }
 
         // Every plug-in that failed to scan cleared, so the next scan tries them again
         void clearFailures()
@@ -559,23 +604,10 @@ private:
             {
                 auto* format = findFormat (identifier);
 
+                // Every selected one, whatever its format: each format scanned in turn
                 menu.addItem (PopupMenu::Item ("Retry Scan")
                                 .setEnabled (format != nullptr && ! owner.isBusyScanning())
-                                .setAction ([this, targets, format]
-                                            {
-                                                // Only one scan can run at a time, so a selection
-                                                // of several formats retries the clicked one's
-                                                StringArray toScan;
-
-                                                for (const auto& target : targets)
-                                                    if (findFormat (target) == format)
-                                                        toScan.add (target);
-
-                                                for (const auto& target : toScan)
-                                                    clearFailure (target);
-
-                                                owner.startScan (*format, toScan);
-                                            }));
+                                .setAction ([this, targets] { retry (targets); }));
             }
 
             // As the Remove button and the Delete key do, which refreshes the rows and selection
@@ -808,9 +840,16 @@ private:
             return;
         }
 
-        // A format that scans folders is given the files in the ones last chosen, or its default
-        // ones, as JUCE otherwise asks which folders to scan every time. Unchanged ones are skipped
-        if (! pendingScans.isEmpty())
+        // Given files first, e.g. plug-ins that failed. A format that scans folders is otherwise
+        // given the files in the ones last chosen, or its default ones, as JUCE otherwise asks which
+        // folders to scan every time. Unchanged ones are skipped
+        if (! pendingFileScans.empty())
+        {
+            const auto [format, files] = pendingFileScans.front();
+            pendingFileScans.erase (pendingFileScans.begin());
+            scanFor (*format, files);
+        }
+        else if (! pendingScans.isEmpty())
         {
             auto& format = *pendingScans.removeAndReturn (0);
 
@@ -831,7 +870,7 @@ private:
 
         updateControls();
 
-        if (! pendingScans.isEmpty() || isScanning())
+        if (! pendingScans.isEmpty() || ! pendingFileScans.empty() || isScanning())
         {
             Timer::callAfterDelay (300, [safeThis = SafePointer<CustomPluginListComponent> (this)]
             {
@@ -907,6 +946,12 @@ private:
 
         menu.addSeparator();
 
+        // As right-clicking them does, for all of them at once
+        const auto failed = rowsModel.getFailedPlugins();
+        menu.addItem (PopupMenu::Item ("Retry Failed Plug-ins")
+                        .setEnabled (! failed.isEmpty() && ! isBusyScanning())
+                        .setAction ([this, failed] { rowsModel.retry (failed); }));
+
         menu.addItem (PopupMenu::Item ("Remove Plug-ins That No Longer Exist")
                         .setAction ([this] { removeMissing(); }));
 
@@ -959,6 +1004,7 @@ private:
     TextButton scanButton, removeButton, moreButton;
     Label countLabel;
     Array<AudioPluginFormat*> pendingScans;
+    std::vector<std::pair<AudioPluginFormat*, StringArray>> pendingFileScans;
     bool hasScansRunning = false;   // since a scan started, for onScansFinished
 
     FailedPluginRowsModel rowsModel;
@@ -1327,17 +1373,27 @@ void MainHostWindow::updateTitle()
 
     auto title = JUCEApplication::getInstance()->getApplicationName();
 
+    // A saved preset with unsaved changes, as macOS shows a document's: "Edited" after its name,
+    // and a dot in the close button. Changes made inside a plug-in don't count (see the guide)
+    const auto edited = String::fromUTF8 (" \xe2\x80\x94 Edited");
+    bool isEdited = false;
+
     if (graphHolder->isShowingMaster() && graphHolder->masterGraph != nullptr)
     {
-        const auto f = graphHolder->masterGraph->getFile();
-        title = "Master: " + (f.existsAsFile() ? f.getFileNameWithoutExtension() : String ("Untitled")) + " - " + title;
+        const auto& master = *graphHolder->masterGraph;
+        const auto f = master.getFile();
+        isEdited = f.existsAsFile() && master.hasChangedSinceSaved();
+        title = "Master: " + (f.existsAsFile() ? f.getFileNameWithoutExtension() : String ("Untitled"))
+              + (isEdited ? edited : String()) + " - " + title;
     }
     else if (const auto f = graphHolder->graph->getFile(); f.existsAsFile())
     {
-        title = withMasterPresetName (f.getFileNameWithoutExtension()) + " - " + title;
+        isEdited = graphHolder->graph->hasChangedSinceSaved();
+        title = withMasterPresetName (f.getFileNameWithoutExtension() + (isEdited ? edited : String())) + " - " + title;
     }
 
     setName (title);
+    WindowArrangement::setDocumentEdited (*this, isEdited);
 
     if (onTitleChanged)
         onTitleChanged();
@@ -1598,7 +1654,10 @@ void MainHostWindow::getAllCommands (Array<CommandID>& commands)
 {
     const CommandID ids[] = {
                               CommandIDs::showPluginListEditor,
-                              CommandIDs::showAudioSettings
+                              CommandIDs::showAudioSettings,
+                              CommandIDs::savePreset,
+                              CommandIDs::savePresetAs,
+                              CommandIDs::newPreset
                             };
 
     commands.addArray (ids, numElementsInArray (ids));
@@ -1620,6 +1679,21 @@ void MainHostWindow::getCommandInfo (const CommandID commandID, ApplicationComma
         result.addDefaultKeypress ('a', ModifierKeys::commandModifier);
         break;
 
+    case CommandIDs::savePreset:
+        result.setInfo ("Save", {}, category, 0);
+        result.addDefaultKeypress ('s', ModifierKeys::commandModifier);
+        break;
+
+    case CommandIDs::savePresetAs:
+        result.setInfo ("Save As...", {}, category, 0);
+        result.addDefaultKeypress ('s', ModifierKeys::commandModifier | ModifierKeys::shiftModifier);
+        break;
+
+    case CommandIDs::newPreset:
+        result.setInfo ("New Preset", {}, category, 0);
+        result.addDefaultKeypress ('n', ModifierKeys::commandModifier);
+        break;
+
     default:
         break;
     }
@@ -1638,6 +1712,25 @@ bool MainHostWindow::perform (const InvocationInfo& info)
 
     case CommandIDs::showAudioSettings:
         showAudioSettings();
+        break;
+
+    // For the master while it's shown, as the editor's menu then is
+    case CommandIDs::savePreset:
+        savePreset();
+        break;
+
+    case CommandIDs::savePresetAs:
+        if (graphHolder != nullptr && graphHolder->isShowingMaster())
+            saveMasterPreset (true);
+        else
+            saveAsPreset();
+        break;
+
+    case CommandIDs::newPreset:
+        if (graphHolder != nullptr && graphHolder->isShowingMaster())
+            newMasterPreset();
+        else
+            newPreset();
         break;
 
     default:
@@ -2370,42 +2463,18 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
         return;
     }
 
-    juce::Process::makeForegroundProcess();
-
-    auto* alert = new AlertWindow ("Save Master Preset",
-                                   "A name for the master preset, e.g. the headphones or speakers it's for:",
-                                   MessageBoxIconType::NoIcon,
-                                   (isOnDesktop() && isVisible()) ? this : nullptr);
-    alert->addTextEditor ("name", current.existsAsFile() ? current.getFileNameWithoutExtension() : String(), {});
-    alert->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-    alert->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-
-    alert->enterModalState (true, ModalCallbackFunction::create ([alert, save, safeThis = SafePointer<MainHostWindow> (this)] (int result)
+    // In the Save dialog, as presets are: with the master presets there are, to rename or trash
+    showSaveDialog (master, [safeThis = SafePointer<MainHostWindow> (this)]
     {
-        const auto name = File::createLegalFileName (alert->getTextEditorContents ("name").trim());
-
-        if (result != 1 || name.isEmpty())
-            return;
-
-        const auto file = PluginGraph::getMasterPresetsDirectory().getChildFile (name + PluginGraph::getFilenameSuffix());
-
-        if (! file.existsAsFile() || safeThis == nullptr)
+        // The Master node's label, the title and the menu bar panel
+        if (auto* w = safeThis.getComponent(); w != nullptr && w->graphHolder != nullptr && w->graphHolder->masterGraph != nullptr)
         {
-            save (file, true);
-            return;
+            w->graphHolder->masterGraph->sendChangeMessage();
+
+            if (w->graphHolder->graph != nullptr)
+                w->graphHolder->graph->sendChangeMessage();
         }
-
-        auto options = MessageBoxOptions::makeOptionsOkCancel (MessageBoxIconType::QuestionIcon, "Replace \"" + name + "\"?",
-                                                               "A master preset with that name already exists.", "Replace", "Cancel",
-                                                               safeThis.getComponent());
-        safeThis->messageBox = AlertWindow::showScopedAsync (options, [save, file] (int r)
-        {
-            if (r == 1)
-                save (file, true);
-        });
-    }), true);
-
-    alert->getTextEditor ("name")->grabKeyboardFocus();
+    });
 }
 
 void MainHostWindow::showMasterMenu (juce::Component* target)
@@ -2431,10 +2500,19 @@ void MainHostWindow::showMasterMenu (juce::Component* target)
         menu.addItem ("Not heard: the preset's Master node is turned off", false, false, nullptr);
 
     menu.addSeparator();
-    menu.addItem ("New Master Preset", [safeThis] { if (safeThis != nullptr) safeThis->newMasterPreset(); });
-    menu.addItem (current.existsAsFile() ? "Save \"" + current.getFileNameWithoutExtension() + "\"" : String ("Save Master Preset..."),
-                  [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (false); });
-    menu.addItem ("Save Master Preset As...", [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (true); });
+    // With the keys that do the same while the master's shown
+    const auto addWithKey = [&menu] (const String& text, const char* key, std::function<void()> action)
+    {
+        PopupMenu::Item item (text);
+        item.shortcutKeyDescription = String::fromUTF8 (key);
+        item.setAction (std::move (action));
+        menu.addItem (item);
+    };
+
+    addWithKey ("New Master Preset", "\xe2\x8c\x98N", [safeThis] { if (safeThis != nullptr) safeThis->newMasterPreset(); });
+    addWithKey (current.existsAsFile() ? "Save \"" + current.getFileNameWithoutExtension() + "\"" : String ("Save Master Preset..."),
+                "\xe2\x8c\x98S", [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (false); });
+    addWithKey ("Save Master Preset As...", "\xe2\x87\xa7\xe2\x8c\x98S", [safeThis] { if (safeThis != nullptr) safeThis->saveMasterPreset (true); });
 
     menu.addSeparator();
     menu.addSectionHeader ("Master Presets");
@@ -2481,14 +2559,51 @@ void MainHostWindow::saveAsPreset (std::function<void()> afterSaving)
     if (graphHolder == nullptr || graphHolder->graph == nullptr)
         return;
 
+    showSaveDialog (*graphHolder->graph, std::move (afterSaving));
+}
+
+void MainHostWindow::savePreset()
+{
+    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+        return;
+
+    if (graphHolder->isShowingMaster())
+    {
+        saveMasterPreset (false);
+        return;
+    }
+
+    auto& graph = *graphHolder->graph;
+    const auto file = graph.getFile();
+
+    if (! file.existsAsFile() || graph.getSceneGroup().isNotEmpty())
+    {
+        saveAsPreset();
+        return;
+    }
+
+    // As the Save dialog saves over the loaded preset: keeping the window layout it was saved with
+    if (const auto result = graph.saveSeparatePreset (file, false); result.failed())
+    {
+        juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save Failed",
+                                                     "Could not save preset:\n" + result.getErrorMessage());
+        return;
+    }
+
+    graph.setLastDocumentOpened (file);
+    graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
+}
+
+void MainHostWindow::showSaveDialog (PluginGraph& graphToSave, std::function<void()> afterSaving)
+{
     juce::Process::makeForegroundProcess();
 
-    auto* dialogComp = new PresetSaveDialog (*graphHolder->graph);
+    auto* dialogComp = new PresetSaveDialog (graphToSave);
     dialogComp->setSize (520, 554);
 
     DialogWindow::LaunchOptions o;
     o.content.setOwned (dialogComp);
-    o.dialogTitle                   = "Save Preset";
+    o.dialogTitle                   = graphToSave.isMaster() ? "Save Master Preset" : "Save Preset";
     o.componentToCentreAround       = (isOnDesktop() && isVisible()) ? this : nullptr;
     o.dialogBackgroundColour        = getLookAndFeel().findColour (ResizableWindow::backgroundColourId);
     o.escapeKeyTriggersCloseButton  = true;
@@ -2497,8 +2612,9 @@ void MainHostWindow::saveAsPreset (std::function<void()> afterSaving)
 
     auto* w = o.launchAsync();
     juce::Component::SafePointer<juce::DialogWindow> safeWindow (w);
-    const auto savedBefore = graphHolder->graph->getSaveGeneration();
-    dialogComp->setCloseCallback ([safeWindow, safeThis = SafePointer<MainHostWindow> (this), savedBefore, afterSaving]
+    const auto savedBefore = graphToSave.getSaveGeneration();
+    juce::WeakReference<PluginGraph> weakGraph (&graphToSave);
+    dialogComp->setCloseCallback ([safeWindow, weakGraph, savedBefore, afterSaving]
     {
         if (safeWindow != nullptr)
         {
@@ -2508,8 +2624,7 @@ void MainHostWindow::saveAsPreset (std::function<void()> afterSaving)
 
         // Only if it closed by saving: it closes the same way when cancelled
         if (afterSaving != nullptr)
-            if (auto* mw = safeThis.getComponent(); mw != nullptr && mw->graphHolder != nullptr && mw->graphHolder->graph != nullptr
-                                                     && mw->graphHolder->graph->getSaveGeneration() != savedBefore)
+            if (auto* g = weakGraph.get(); g != nullptr && g->getSaveGeneration() != savedBefore)
                 juce::MessageManager::callAsync (afterSaving);
     });
 }

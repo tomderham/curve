@@ -33,7 +33,7 @@ Se o preset atual não tiver nó Master, você ainda pode editar o master, mas n
 No editor do master, clique no ícone de menu no canto superior esquerdo para:
 
 - **New Master Preset**: recomeça com From Preset conectado a Audio Output.
-- **Save** e **Save Master Preset As...**: os presets de master são salvos em uma pasta Master dentro da sua pasta de presets, separados dos seus presets.
+- **Save** e **Save Master Preset As...**: os presets de master são salvos em uma pasta Master dentro da sua pasta de presets, separados dos seus presets. Save As abre a janela Save Master Preset, que lista seus presets de master. Clique com o botão direito em um deles ali para renomeá-lo ou movê-lo para o Lixo. No editor do master, ⌘S salva, ⇧⌘S salva como, e ⌘N começa um novo preset de master.
 - **Master Presets**: seus presets de master. Selecione um para trocar para ele. O master diminui e volta a aumentar durante a troca. Selecione o atual de novo para voltar a ele como foi salvo, descartando suas alterações.
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: quantos canais o nó Master e From Preset têm. É o mesmo para todos os presets, estéreo por padrão. Alterá-lo remove as conexões com canais que não existem mais.

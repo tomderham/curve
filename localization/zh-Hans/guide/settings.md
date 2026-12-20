@@ -66,6 +66,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Global Menu Shortcut | 设置一个可以从任何位置打开菜单栏面板的组合键。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 关 |
 | Plug-in Windows Shortcut | 设置一个可以从任何位置显示或隐藏预设插件窗口的组合键。 | 关 |
 | Window Layout Shortcut | 设置一个可以从任何位置让预设插件窗口恢复到窗口布局中样子的组合键。 | 关 |
+| Preset Keys | 点按 Keys... 可查看在面板或 Curve 菜单打开时选择各个预设的按键，并为预设指定自己的按键。请参阅[键盘快捷键](keyboard-shortcuts.md)。 | 自动 |
 
 ### MIDI
 

@@ -28,7 +28,7 @@ Curve doesn't save changes to the preset automatically. Use Save As Preset... an
 
 Select Settings > Plug-in Manager and click Scan for New Plug-ins. See [Getting started](getting-started.md).
 
-If it's shown in red at the bottom of the Plug-in Manager list, with Scan failed as its category, the plug-in crashed or took more than 30 seconds to load, and scans now skip it. Right-click it and select Retry Scan, or select Remove from List to clear it.
+If it's shown in red at the bottom of the Plug-in Manager list, with Scan failed as its category, the plug-in crashed or took more than 30 seconds to load, and scans now skip it. Right-click it and select Retry Scan, or select Remove from List to clear it. To retry every plug-in that failed, click More... and select Retry Failed Plug-ins.
 
 ## A plug-in has the wrong number of pins
 

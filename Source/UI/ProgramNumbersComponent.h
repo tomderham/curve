@@ -19,18 +19,23 @@
 #include "../Plugins/PluginGraph.h"
 
 //==============================================================================
-/** Which MIDI program change selects each preset, from Preferences > MIDI: each preset's number, its
-    own or from its place in the list, as controllers number them, from 1. Set once, so it's here
-    rather than with the presets.
+/** Which MIDI program change selects each preset, from Preferences > MIDI, or which key, from
+    Preferences > Keyboard: each preset's own, or from its place in the list. Program numbers are as
+    controllers number them, from 1. Keys are also set from a preset's right-click menu in the menu
+    bar panel; here they can be set without it, e.g. with the legacy menu.
 */
 class ProgramNumbersComponent final : public juce::Component,
                                       private juce::ListBoxModel
 {
 public:
-    ProgramNumbersComponent()
+    explicit ProgramNumbersComponent (PresetSlots::Kind k = PresetSlots::Kind::program)
+        : kind (k)
     {
-        note.setText ("Program changes select presets in alphabetical order, unless one is given its own number. "
-                      "Numbers are as most controllers show them, from 1; MIDI sends one less.",
+        note.setText (kind == PresetSlots::Kind::key
+                        ? "While the menu bar panel or Curve's menu is open, these keys select presets: "
+                          "down the list as it's shown, unless one is given its own key."
+                        : "Program changes select presets in alphabetical order, unless one is given its own number. "
+                          "Numbers are as most controllers show them, from 1; MIDI sends one less.",
                       juce::dontSendNotification);
         note.setFont (juce::FontOptions (12.5f));
         note.setColour (juce::Label::textColourId, Curve::Colours::dimText);
@@ -80,7 +85,7 @@ private:
                     return;
 
                 const auto id = number.getSelectedId();
-                PresetSlots::assign (PresetSlots::Kind::program, file, id == automaticId ? -1 : id - firstId);
+                PresetSlots::assign (owner.kind, file, id == automaticId ? -1 : id - firstId);
 
                 // The others' automatic numbers may have moved, after this one's turn has
                 juce::Component::SafePointer<ProgramNumbersComponent> safeOwner (&owner);
@@ -104,12 +109,16 @@ private:
             name.setText (f.getFileNameWithoutExtension(), juce::dontSendNotification);
 
             number.clear (juce::dontSendNotification);
-            number.addItem ("Automatic" + (slot >= 0 && ! isAssigned ? ": " + PresetSlots::describeProgram (slot) : juce::String()), automaticId);
+            number.addItem ("Automatic" + (slot >= 0 && ! isAssigned ? ": " + owner.describe (slot) : juce::String()), automaticId);
             number.addSeparator();
 
-            for (int p = 0; p < PresetSlots::getNumSlots (PresetSlots::Kind::program); ++p)
+            for (int p = 0; p < PresetSlots::getNumSlots (owner.kind); ++p)
             {
-                juce::String text = PresetSlots::describeProgram (p);
+                // Keys in banks of ten: 1 to 0, then with Option, then with Shift
+                if (owner.kind == PresetSlots::Kind::key && p > 0 && p % 10 == 0)
+                    number.addSeparator();
+
+                juce::String text = owner.describe (p);
 
                 // Whose it is now, as giving it to this one takes it from them
                 if (auto user = programUsers.find (p); user != programUsers.end() && user->second != name.getText())
@@ -130,11 +139,57 @@ private:
         bool updating = false;
     };
 
+    juce::String describe (int slot) const
+    {
+        return kind == PresetSlots::Kind::key ? PresetSlots::describeKey (slot) : PresetSlots::describeProgram (slot);
+    }
+
     void refresh()
     {
         presets = PluginGraph::getPresetFiles();
-        slots = PresetSlots::resolve (PresetSlots::Kind::program, presets);
-        assigned = PresetSlots::load (PresetSlots::Kind::program);
+
+        if (kind == PresetSlots::Kind::key)
+        {
+            // As the menu bar panel lists them, each scene group's scenes together, which the
+            // automatic keys follow
+            juce::StringArray groups;
+            std::map<juce::String, int> groupSizes;
+
+            for (const auto& file : presets)
+            {
+                groups.add (PluginGraph::readSceneGroup (file));
+
+                if (groups.strings.getLast().isNotEmpty())
+                    ++groupSizes[groups.strings.getLast()];
+            }
+
+            juce::StringArray shownGroups;
+            std::vector<std::string> groupNames;
+
+            for (const auto& g : groups)
+            {
+                shownGroups.add (g.isNotEmpty() && groupSizes[g] > 1 ? g : juce::String());
+                groupNames.push_back (shownGroups.strings.getLast().toStdString());
+            }
+
+            const auto keys = PresetSlots::resolveKeys (presets, shownGroups);
+            juce::Array<juce::File> shown;
+            slots.clear();
+
+            for (const auto i : PresetSlotsCore::groupedOrder (groupNames))
+            {
+                shown.add (presets[(int) i]);
+                slots.push_back (keys[i]);
+            }
+
+            presets = shown;
+        }
+        else
+        {
+            slots = PresetSlots::resolve (kind, presets);
+        }
+
+        assigned = PresetSlots::load (kind);
 
         users.clear();
 
@@ -181,6 +236,7 @@ private:
         return row;
     }
 
+    const PresetSlots::Kind kind;
     juce::Label note;
     juce::ListBox list;
     juce::Array<juce::File> presets;

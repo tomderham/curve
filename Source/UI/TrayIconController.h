@@ -648,16 +648,38 @@ public:
         });
     }
 
-    // Only in the editor's own menu, where the graph it clears is in view
-    if (!includeVisibilityToggle)
-      menu.addItem("New Preset", [safeWindow] {
+    // Only in the editor's own menu, where the graph it clears is in view, and its keys work
+    if (!includeVisibilityToggle) {
+      juce::PopupMenu::Item newItem("New Preset");
+      newItem.shortcutKeyDescription = juce::String::fromUTF8("\xe2\x8c\x98N");
+      newItem.setAction([safeWindow] {
         if (auto* w = safeWindow.getComponent())
           w->newPreset();
       });
-    menu.addItem("Save As Preset...", [safeWindow] {
+      menu.addItem(newItem);
+
+      // Over the loaded preset, by name: a scene's opens the Save dialog, which says what it updates
+      if (const auto loaded = mainWindow.graphHolder != nullptr && mainWindow.graphHolder->graph != nullptr
+                                ? mainWindow.graphHolder->graph->getFile() : juce::File();
+          loaded.existsAsFile()) {
+        juce::PopupMenu::Item saveItem("Save \"" + loaded.getFileNameWithoutExtension() + "\"");
+        saveItem.shortcutKeyDescription = juce::String::fromUTF8("\xe2\x8c\x98S");
+        saveItem.setAction([safeWindow] {
+          if (auto* w = safeWindow.getComponent())
+            w->savePreset();
+        });
+        menu.addItem(saveItem);
+      }
+    }
+
+    juce::PopupMenu::Item saveAsItem("Save As Preset...");
+    if (!includeVisibilityToggle)
+      saveAsItem.shortcutKeyDescription = juce::String::fromUTF8("\xe2\x87\xa7\xe2\x8c\x98S");
+    saveAsItem.setAction([safeWindow] {
       if (auto* w = safeWindow.getComponent())
         w->saveAsPreset();
     });
+    menu.addItem(saveAsItem);
     menu.addSeparator();
     menu.addSectionHeader("Presets");
     int initialId = addPresetsToMenu(menu, mainWindow, outLocalActions);

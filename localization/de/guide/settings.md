@@ -66,6 +66,7 @@ Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ord
 | Global Menu Shortcut | Legt eine Tastenkombination fest, die das Menüleisten-Panel von überall öffnet. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Aus |
 | Plug-in Windows Shortcut | Legt eine Tastenkombination fest, die die Plug-in-Fenster des Presets von überall ein- oder ausblendet. | Aus |
 | Window Layout Shortcut | Legt eine Tastenkombination fest, die die Plug-in-Fenster des Presets von überall wieder so setzt, wie sein Fensterlayout sie hat. | Aus |
+| Preset Keys | Klicke auf Keys..., um die Taste zu sehen, die jedes Preset auswählt, während das Panel oder Curves Menü offen ist, und um Presets eigene Tasten zu geben. Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md). | Automatisch |
 
 ### MIDI
 

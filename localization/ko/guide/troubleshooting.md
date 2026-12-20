@@ -28,7 +28,7 @@ Curve는 변경 사항을 프리셋에 자동으로 저장하지 않습니다. S
 
 Settings > Plug-in Manager를 선택하고 Scan for New Plug-ins를 클릭하십시오. [Curve 시작하기](getting-started.md)를 참조하십시오.
 
-Plug-in Manager 목록 아래쪽에 Scan failed 카테고리로 빨간색으로 표시된다면, 플러그인이 충돌했거나 불러오는 데 30초 넘게 걸린 것이며 이후 스캔에서는 건너뜁니다. 오른쪽 클릭하고 Retry Scan을 선택하거나, Remove from List를 선택하여 목록에서 지우십시오.
+Plug-in Manager 목록 아래쪽에 Scan failed 카테고리로 빨간색으로 표시된다면, 플러그인이 충돌했거나 불러오는 데 30초 넘게 걸린 것이며 이후 스캔에서는 건너뜁니다. 오른쪽 클릭하고 Retry Scan을 선택하거나, Remove from List를 선택하여 목록에서 지우십시오. 실패한 모든 플러그인을 다시 시도하려면 More...를 클릭하고 Retry Failed Plug-ins를 선택합니다.
 
 ## 플러그인의 핀 수가 잘못됨
 

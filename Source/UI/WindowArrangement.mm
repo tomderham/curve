@@ -186,6 +186,12 @@ void setOnAllSpaces (juce::Component& component, bool shouldBeOnAll)
     [window setCollectionBehavior: behaviour];
 }
 
+void setDocumentEdited (juce::Component& component, bool isEdited)
+{
+    if (NSWindow* window = getWindow (component); window != nil && [window isDocumentEdited] != (BOOL) isEdited)
+        [window setDocumentEdited: isEdited];
+}
+
 bool isInView (juce::Component& component)
 {
     NSWindow* window = getWindow (component);

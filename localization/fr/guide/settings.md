@@ -66,6 +66,7 @@ Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe p
 | Global Menu Shortcut | Définit une combinaison de touches qui ouvre le panneau de la barre des menus depuis n’importe où. Voir [Raccourcis clavier](keyboard-shortcuts.md). | Désactivé |
 | Plug-in Windows Shortcut | Définit une combinaison de touches qui affiche ou masque les fenêtres de plug-ins du preset depuis n’importe où. | Désactivé |
 | Window Layout Shortcut | Définit une combinaison de touches qui remet les fenêtres de plug-ins du preset comme le prévoit sa disposition des fenêtres, depuis n’importe où. | Désactivé |
+| Preset Keys | Cliquez sur Keys... pour voir la touche qui sélectionne chaque preset quand le panneau ou le menu de Curve est ouvert, et attribuer aux presets leurs propres touches. Voir [Raccourcis clavier](keyboard-shortcuts.md). | Automatique |
 
 ### MIDI
 

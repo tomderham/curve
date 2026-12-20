@@ -39,7 +39,7 @@ Wenn Plug-ins installiert, aktualisiert oder entfernt werden, auch während Curv
 Ein Preset ist eine Kette verbundener Nodes im Editor. Wenn der Editor nicht geöffnet ist, klicke unten im Menüleisten-Panel auf Show Editor.
 
 1. Du siehst die Nodes Audio Input, Interface Loopback (In) und Audio Output mit grauen Pins für die aktivierten Kanäle.
-2. Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle ein Plug-in aus. Sein Node erscheint mit Eingängen oben und Ausgängen unten.
+2. Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle ein Plug-in aus. Sein Node erscheint mit Eingängen oben und Ausgängen unten. Oder klicke oben links im Editor auf das + und suche eins.
 3. Ziehe von einem grauen Pin des Eingangs-Nodes zu einem Eingangs-Pin des Plug-ins.
 4. Ziehe von den Ausgangs-Pins des Plug-ins zum Node Audio Output.
 5. Doppelklicke auf den Plug-in-Node, um sein Fenster zu öffnen und es anzupassen.

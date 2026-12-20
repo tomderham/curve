@@ -28,7 +28,7 @@ Curve 不会自动将更改存储到预设中。请使用 Save As Preset... 并�
 
 选择 Settings > Plug-in Manager，然后点按 Scan for New Plug-ins。请参阅[入门指南](getting-started.md)。
 
-如果它以红色显示在 Plug-in Manager 列表底部，类别为 Scan failed，说明该插件崩溃了或载入时间超过 30 秒，之后的扫描会跳过它。右键点按它并选择 Retry Scan，或选择 Remove from List 将其清除。
+如果它以红色显示在 Plug-in Manager 列表底部，类别为 Scan failed，说明该插件崩溃了或载入时间超过 30 秒，之后的扫描会跳过它。右键点按它并选择 Retry Scan，或选择 Remove from List 将其清除。要重试所有失败的插件，请点按 More... 并选择 Retry Failed Plug-ins。
 
 ## 插件的引脚数量不对
 

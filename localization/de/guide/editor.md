@@ -6,6 +6,8 @@ Die Statusleiste unten im Editor gibt Hinweise und beschreibt, was sich gerade u
 
 ## Einen Node hinzufügen
 
+Klicke oben links im Editor auf das +, oder klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Search Plug-ins..., um ein Plug-in nach Namen zu suchen. Tippe einen Teil seines Namens, seines Herstellers oder seiner Gruppe ein, etwa reverb oder Effects. Klicke auf ein Plug-in in der Liste oder drücke den Zeilenschalter, um das ausgewählte hinzuzufügen. Mit den Pfeiltasten nach oben und unten bewegst du dich durch die Liste, mit Esc schließt du sie. Über das + wird der Node an einer freien Stelle im Graphen platziert, über das Kontextmenü dort, wo du geklickt hast.
+
 Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle dann aus:
 
 - **Audio I/O:** die Nodes für Audioeingang, Audioausgang und Interface Loopback (In).

@@ -39,7 +39,7 @@ Lorsque des plug-ins sont installés, mis à jour ou supprimés, même pendant q
 Un preset est une chaîne de nœuds connectés dans l’éditeur. Si l’éditeur n’est pas ouvert, cliquez sur Show Editor en bas du panneau de la barre des menus.
 
 1. Vous voyez les nœuds Audio Input, Interface Loopback (In) et Audio Output, avec des broches grises pour les canaux activés.
-2. Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez un plug-in. Son nœud apparaît avec les entrées en haut et les sorties en bas.
+2. Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez un plug-in. Son nœud apparaît avec les entrées en haut et les sorties en bas. Ou cliquez sur le + en haut à gauche de l’éditeur et cherchez-en un.
 3. Faites glisser une broche grise du nœud d’entrée vers une broche d’entrée du plug-in.
 4. Faites glisser les broches de sortie du plug-in vers le nœud Audio Output.
 5. Double-cliquez sur le nœud du plug-in pour ouvrir sa fenêtre et le régler.

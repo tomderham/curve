@@ -630,6 +630,24 @@ private:
             addAndMakeVisible (layoutShortcutText);
             addAndMakeVisible (changeLayoutShortcut);
 
+            // The keys that select presets, also set from a preset's right-click menu in the menu bar
+            // panel: here for the legacy menu too
+            presetKeysLabel.setText ("Preset Keys:", juce::dontSendNotification);
+            presetKeys.setButtonText ("Keys...");
+            presetKeys.setTooltip ("Sets which key selects each preset while the menu bar panel or Curve's menu is open");
+            presetKeys.onClick = []
+            {
+                juce::DialogWindow::LaunchOptions options;
+                options.content.setOwned (new ProgramNumbersComponent (PresetSlots::Kind::key));
+                options.dialogTitle = "Preset Keys";
+                options.dialogBackgroundColour = Curve::Colours::canvas;
+                options.useNativeTitleBar = true;
+                options.resizable = true;
+                options.launchAsync();
+            };
+            addAndMakeVisible (presetKeysLabel);
+            addAndMakeVisible (presetKeys);
+
             for (auto* comp : std::initializer_list<juce::Component*> { &volumeKeysLabel, &volumeKeysMode, &volumeKeysTarget,
                                                                        &overlay, &shortcutLabel, &shortcutText, &changeShortcut })
                 addAndMakeVisible (comp);
@@ -711,11 +729,17 @@ private:
             layoutShortcutLabel.setBounds (row.removeFromLeft (labelWidth));
             changeLayoutShortcut.setBounds (row.removeFromRight (90).reduced (0, 3));
             layoutShortcutText.setBounds (row);
+
+            r.removeFromTop (16);
+            row = r.removeFromTop (rowHeight);
+            presetKeysLabel.setBounds (row.removeFromLeft (labelWidth));
+            presetKeys.setBounds (row.removeFromLeft (90).reduced (0, 3));
         }
 
         const Callbacks& callbacks;
         juce::Label volumeKeysLabel, volumeStatus, shortcutLabel, shortcutText;
-        juce::Label windowsShortcutLabel, windowsShortcutText, layoutShortcutLabel, layoutShortcutText;
+        juce::Label windowsShortcutLabel, windowsShortcutText, layoutShortcutLabel, layoutShortcutText, presetKeysLabel;
+        juce::TextButton presetKeys;
         juce::ComboBox volumeKeysMode, volumeKeysTarget;
         juce::ToggleButton overlay;
         juce::TextButton allowAccessibility, changeShortcut, changeWindowsShortcut, changeLayoutShortcut;

@@ -61,6 +61,7 @@ Restore Window Layout
 Save Window Layout to
 Multi-Core Processing
 Show Program Selector
+Retry Failed Plug-ins
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -91,6 +92,8 @@ Save window layout
 Choose Controls...
 Show Log in Finder
 No audio interface
+Search Plug-ins...
+Save Master Preset
 Temperament's Key
 Learn from a Note
 Custom Strings...
@@ -178,6 +181,7 @@ Undo Tidy Up
 Oversampling
 User Presets
 Analog Delay
+Preset Keys
 Name Shown
 Native UI
 Temperament
@@ -338,6 +342,7 @@ Disable
 Enabled
 More...
 Tremolo
+Keys...
 Volume
 Chorus
 Smooth
@@ -373,6 +378,7 @@ Linked
 Source
 Filter
 Middle
+Edited
 Color
 Tuner
 Depth

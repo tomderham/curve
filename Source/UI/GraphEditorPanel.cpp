@@ -2073,6 +2073,265 @@ struct GraphEditorPanel::ConnectorComponent final : public Component,
 
 
 //==============================================================================
+/*  Beside the menu: the plug-ins to add, in a list with a search field. */
+class GraphEditorPanel::AddButton final : public Button
+{
+public:
+    AddButton() : Button ("AddButton") { setWantsKeyboardFocus (false); }
+
+    void paintButton (Graphics& g, bool highlighted, bool down) override
+    {
+        const auto bounds = getLocalBounds().toFloat().reduced (1.0f);
+
+        if (highlighted || down)
+        {
+            g.setColour (Colours::white.withAlpha (down ? 0.22f : 0.12f));
+            g.fillRoundedRectangle (bounds, 4.0f);
+        }
+
+        g.setColour (Colours::white.withAlpha (highlighted ? 0.95f : 0.65f));
+        const auto c = bounds.getCentre();
+        g.fillRoundedRectangle (c.x - 7.0f, c.y - 1.0f, 14.0f, 2.0f, 1.0f);
+        g.fillRoundedRectangle (c.x - 1.0f, c.y - 7.0f, 2.0f, 14.0f, 1.0f);
+    }
+};
+
+//==============================================================================
+/*  The add menu's plug-ins in one list to type into: every word typed is found in a plug-in's
+    name or the menu it's under. Up and Down move through the list; Return adds the one selected,
+    as a click does; Escape closes it.
+*/
+class GraphEditorPanel::PluginPicker final : public Component,
+                                             private ListBoxModel,
+                                             private KeyListener
+{
+public:
+    PluginPicker (const PopupMenu& menu, std::function<void (int)> chosen)
+        : onChosen (std::move (chosen))
+    {
+        collect (menu, {}, entries);
+
+        search.setTextToShowWhenEmpty ("Search plug-ins", Curve::Colours::dimText);
+        search.setFont (FontOptions (14.0f));
+        search.setIndents (6, 4);
+        search.onTextChange = [this] { refilter(); };
+        search.onReturnKey = [this] { choose (list.getSelectedRow()); };
+        search.onEscapeKey = [this] { close(); };
+        search.addKeyListener (this);
+        addAndMakeVisible (search);
+
+        list.setModel (this);
+        list.setRowHeight (22);
+        list.setColour (ListBox::backgroundColourId, Colours::transparentBlack);
+        list.setColour (ListBox::outlineColourId, Colours::transparentBlack);
+        addAndMakeVisible (list);
+
+        refilter();
+        setSize (400, 440);
+
+        // Ready to type into once it's on the screen
+        MessageManager::callAsync ([safe = SafePointer<PluginPicker> (this)]
+        {
+            if (safe != nullptr)
+                safe->search.grabKeyboardFocus();
+        });
+    }
+
+    ~PluginPicker() override
+    {
+        search.removeKeyListener (this);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8);
+        search.setBounds (area.removeFromTop (26));
+        area.removeFromTop (6);
+        list.setBounds (area);
+    }
+
+    void paint (Graphics& g) override
+    {
+        if (shown.empty())
+        {
+            g.setColour (Curve::Colours::dimText);
+            g.setFont (FontOptions (13.0f));
+            g.drawText ("No plug-ins match", list.getBounds().removeFromTop (40), Justification::centred);
+        }
+    }
+
+    void visibilityChanged() override
+    {
+        if (isShowing())
+            search.grabKeyboardFocus();
+    }
+
+private:
+    struct Entry
+    {
+        String name, path;   // The item's text, and the menus and heading it's under
+        int menuID = 0;
+    };
+
+    std::vector<Entry> entries;
+    std::vector<size_t> shown;   // Indexes into entries, in the order listed
+    std::function<void (int)> onChosen;
+    TextEditor search;
+    ListBox list;
+
+    /** Every item that can be chosen, in the menu's order, with where it is in the menu. */
+    static void collect (const PopupMenu& menu, const String& path, std::vector<Entry>& out)
+    {
+        const String arrow (CharPointer_UTF8 (" \xe2\x80\xba "));
+        String heading;
+
+        for (PopupMenu::MenuItemIterator it (menu); it.next();)
+        {
+            const auto& item = it.getItem();
+
+            if (item.isSectionHeader)
+            {
+                heading = item.text;
+                continue;
+            }
+
+            if (item.isSeparator)
+            {
+                heading = {};
+                continue;
+            }
+
+            const auto where = heading.isEmpty() ? path : path.isEmpty() ? heading : path + arrow + heading;
+
+            if (item.subMenu != nullptr)
+                collect (*item.subMenu, where.isEmpty() ? item.text : where + arrow + item.text, out);
+            else if (item.itemID != 0 && item.isEnabled)
+                out.push_back ({ item.text, where, item.itemID });
+        }
+    }
+
+    void refilter()
+    {
+        const auto words = StringArray::fromTokens (search.getText().trim(), false);
+
+        // Those whose names start with what's typed first, then those it's all in the name of
+        std::vector<std::pair<int, size_t>> ranked;
+
+        for (size_t i = 0; i < entries.size(); ++i)
+        {
+            const auto& e = entries[i];
+            const auto all = e.name + " " + e.path;
+            bool matches = true, allInName = true;
+
+            for (const auto& w : words)
+            {
+                if (! all.containsIgnoreCase (w))
+                {
+                    matches = false;
+                    break;
+                }
+
+                allInName = allInName && e.name.containsIgnoreCase (w);
+            }
+
+            if (! matches)
+                continue;
+
+            const int rank = words.isEmpty() ? 0
+                           : allInName && e.name.startsWithIgnoreCase (words[0]) ? 0
+                           : allInName ? 1 : 2;
+            ranked.push_back ({ rank, i });
+        }
+
+        std::stable_sort (ranked.begin(), ranked.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+
+        shown.clear();
+
+        for (const auto& r : ranked)
+            shown.push_back (r.second);
+
+        list.updateContent();
+        list.repaint();
+
+        if (! shown.empty())
+            list.selectRow (0);
+
+        repaint();
+    }
+
+    int getNumRows() override   { return (int) shown.size(); }
+
+    void paintListBoxItem (int row, Graphics& g, int width, int height, bool selected) override
+    {
+        if (! isPositiveAndBelow (row, (int) shown.size()))
+            return;
+
+        const auto& e = entries[shown[(size_t) row]];
+
+        if (selected)
+        {
+            g.setColour (Curve::Colours::accent.withAlpha (0.35f));
+            g.fillRoundedRectangle (Rectangle<float> ((float) width, (float) height).reduced (1.0f), 3.0f);
+        }
+
+        auto r = Rectangle<int> (width, height).reduced (6, 0);
+
+        g.setColour (Curve::Colours::dimText);
+        g.setFont (FontOptions (11.0f));
+        g.drawText (e.path, r.removeFromRight (r.getWidth() * 9 / 20), Justification::centredRight, true);
+
+        g.setColour (Curve::Colours::text);
+        g.setFont (FontOptions (13.0f));
+        g.drawText (e.name, r.withTrimmedRight (8), Justification::centredLeft, true);
+    }
+
+    void listBoxItemClicked (int row, const MouseEvent&) override
+    {
+        choose (row);
+    }
+
+    bool keyPressed (const KeyPress& key, Component*) override
+    {
+        const int count = (int) shown.size();
+        const int page = jmax (1, list.getHeight() / list.getRowHeight() - 1);
+        int row = list.getSelectedRow();
+
+        if (key == KeyPress::upKey)             row -= 1;
+        else if (key == KeyPress::downKey)      row += 1;
+        else if (key == KeyPress::pageUpKey)    row -= page;
+        else if (key == KeyPress::pageDownKey)  row += page;
+        else return false;
+
+        if (count > 0)
+            list.selectRow (jlimit (0, count - 1, row));
+
+        return true;
+    }
+
+    void choose (int row)
+    {
+        if (shown.empty())
+            return;
+
+        if (! isPositiveAndBelow (row, (int) shown.size()))
+            row = 0;
+
+        const auto menuID = entries[shown[(size_t) row]].menuID;
+        const auto callback = onChosen;
+        close();
+
+        if (callback != nullptr)
+            callback (menuID);
+    }
+
+    void close()
+    {
+        if (auto* box = findParentComponentOfClass<CallOutBox>())
+            box->dismiss();
+    }
+};
+
+//==============================================================================
 class GraphEditorPanel::BurgerButton final : public Button
 {
 public:
@@ -2331,6 +2590,11 @@ GraphEditorPanel::GraphEditorPanel (PluginGraph& g)  : graph (g)
     };
     addAndMakeVisible (burgerButton.get());
 
+    addButton = std::make_unique<AddButton>();
+    addButton->setTooltip ("Add a plug-in: search the list of plug-ins");
+    addButton->onClick = [this] { showPluginPicker (addButton->getScreenBounds(), std::nullopt); };
+    addAndMakeVisible (addButton.get());
+
     windowTools = std::make_unique<WindowTools> (graph);
     addAndMakeVisible (windowTools.get());
 
@@ -2371,7 +2635,11 @@ GraphEditorPanel::~GraphEditorPanel()
 {
     removeMouseListener (&hoverTracker);
     graph.removeChangeListener (this);
+    if (pluginPicker != nullptr)
+        pluginPicker->dismiss();
+
     burgerButton = nullptr;
+    addButton = nullptr;
     windowTools = nullptr;
     outputStrip = nullptr;
     transportStrip = nullptr;
@@ -2586,15 +2854,18 @@ void GraphEditorPanel::resized()
     if (burgerButton != nullptr)
         burgerButton->setBounds (10, 8, 24, 24);
 
+    if (addButton != nullptr)
+        addButton->setBounds (42, 8, 24, 24);
+
     if (windowTools != nullptr)
-        windowTools->setBounds (42, 8, WindowTools::preferredWidth, 24);
+        windowTools->setBounds (74, 8, WindowTools::preferredWidth, 24);
 
     // The tempo and transport, then the output, as the Transport tool's window has them: the
     // output at the right, in whatever room there is beside the menu, lock and transport
     constexpr int transportWidth = 170 + CurveControls::TransportStrip::signatureWidth + 6, gap = 16;
     const auto outputRight = getWidth() - 10;
     const auto outputWidth = jmin (3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth,
-                                   outputRight - transportWidth - gap - 108);
+                                   outputRight - transportWidth - gap - 140);
 
     if (outputStrip != nullptr)
         outputStrip->setBounds (outputRight - outputWidth, 8, jmax (0, outputWidth), 24);
@@ -2604,7 +2875,7 @@ void GraphEditorPanel::resized()
 
     if (backButton != nullptr)
     {
-        const auto left = 42 + WindowTools::preferredWidth + 12;
+        const auto left = 74 + WindowTools::preferredWidth + 12;
         backButton->setBounds (left, 8, 72, 24);
         masterTitle.setBounds (left + 80, 8, jmax (0, outputRight - jmax (0, outputWidth) - gap - left - 80), 24);
     }
@@ -2760,7 +3031,7 @@ void GraphEditorPanel::updateComponents()
     }
 
     // Above the nodes, which are added after them
-    for (Component* c : { (Component*) burgerButton.get(), (Component*) windowTools.get(), (Component*) outputStrip.get(), (Component*) transportStrip.get(), (Component*) backButton.get(), (Component*) &masterTitle })
+    for (Component* c : { (Component*) burgerButton.get(), (Component*) addButton.get(), (Component*) windowTools.get(), (Component*) outputStrip.get(), (Component*) transportStrip.get(), (Component*) backButton.get(), (Component*) &masterTitle })
         if (c != nullptr)
             c->toFront (false);
 
@@ -3036,6 +3307,12 @@ void GraphEditorPanel::showPopupMenu (Point<int> localMousePos)
 
     if (auto* mainWindow = findParentComponentOfClass<MainHostWindow>())
     {
+        menu->addItem ("Search Plug-ins...", [this, localMousePos]
+        {
+            showPluginPicker (Rectangle<int> (1, 1).withPosition (localPointToGlobal (localMousePos)), localMousePos);
+        });
+        menu->addSeparator();
+
         mainWindow->addPluginsToMenu (*menu);
 
         menu->addSeparator();
@@ -3051,25 +3328,77 @@ void GraphEditorPanel::showPopupMenu (Point<int> localMousePos)
         });
 
         menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localMousePos))),
-                             ModalCallbackFunction::create ([this, localMousePos] (int r)
-                                                            {
-                                                                if (auto* mainWin = findParentComponentOfClass<MainHostWindow>())
-                                                                {
-                                                                    if (r == MainHostWindow::onlineCalibrationCreateMenuID)
-                                                                    {
-                                                                        mainWin->showOnlineCalibrationDialogForCreation (localMousePos);
-                                                                    }
-                                                                    else if (r == MainHostWindow::importCalibrationCreateMenuID)
-                                                                    {
-                                                                        mainWin->importCalibrationFileForCreation (localMousePos);
-                                                                    }
-                                                                    else if (const auto chosen = mainWin->getChosenType (r))
-                                                                    {
-                                                                        createNewPlugin (*chosen, localMousePos);
-                                                                    }
-                                                                }
-                                                            }));
+                             ModalCallbackFunction::create ([this, localMousePos] (int r) { addFromMenuID (r, localMousePos); }));
     }
+}
+
+void GraphEditorPanel::addFromMenuID (int menuID, Point<int> position)
+{
+    if (menuID == 0)
+        return;
+
+    if (auto* mainWin = findParentComponentOfClass<MainHostWindow>())
+    {
+        if (menuID == MainHostWindow::onlineCalibrationCreateMenuID)
+            mainWin->showOnlineCalibrationDialogForCreation (position);
+        else if (menuID == MainHostWindow::importCalibrationCreateMenuID)
+            mainWin->importCalibrationFileForCreation (position);
+        else if (const auto chosen = mainWin->getChosenType (menuID))
+            createNewPlugin (*chosen, position);
+    }
+}
+
+void GraphEditorPanel::showPluginPicker (Rectangle<int> screenArea, std::optional<Point<int>> position)
+{
+    auto* mainWindow = findParentComponentOfClass<MainHostWindow>();
+
+    if (mainWindow == nullptr || pluginPicker != nullptr)
+        return;
+
+    // The add menu's items, which the IDs chosen are looked up from as the menu's are
+    PopupMenu items;
+    mainWindow->addPluginsToMenu (items);
+
+    auto picker = std::make_unique<PluginPicker> (items, [safe = SafePointer<GraphEditorPanel> (this), position] (int menuID)
+    {
+        if (safe != nullptr)
+            safe->addFromMenuID (menuID, position.value_or (safe->findSpaceForNewNode()));
+    });
+
+    // On the desktop, as the list can be taller than the editor
+    pluginPicker = &CallOutBox::launchAsynchronously (std::move (picker), screenArea, nullptr);
+}
+
+Point<int> GraphEditorPanel::findSpaceForNewNode() const
+{
+    // Room for a node's centre, a little in from the edges and below the top bar
+    const auto area = getLocalBounds().withTrimmedTop (getNodesTop()).reduced (90, 40);
+
+    if (area.isEmpty())
+        return getLocalBounds().getCentre();
+
+    const auto centre = area.getCentre();
+    std::vector<Point<int>> spots;
+
+    for (int y = area.getY(); y <= area.getBottom(); y += 30)
+        for (int x = area.getX(); x <= area.getRight(); x += 40)
+            spots.push_back ({ x, y });
+
+    std::stable_sort (spots.begin(), spots.end(), [centre] (Point<int> a, Point<int> b)
+    {
+        return a.getDistanceSquaredFrom (centre) < b.getDistanceSquaredFrom (centre);
+    });
+
+    for (const auto spot : spots)
+    {
+        const auto room = Rectangle<int> (180, 90).withCentre (spot);
+
+        if (std::none_of (nodes.begin(), nodes.end(), [&room] (const PluginComponent* n)
+                          { return n != nullptr && n->isVisible() && n->getBounds().intersects (room); }))
+            return spot;
+    }
+
+    return centre;
 }
 
 void GraphEditorPanel::beginConnectorDrag (AudioProcessorGraph::NodeAndChannel source,

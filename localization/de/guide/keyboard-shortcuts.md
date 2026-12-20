@@ -50,7 +50,16 @@ Solange das Menüleisten-Panel oder Curves Menü geöffnet ist, drücke eine Tas
 
 Drücke zum Beispiel den globalen Kurzbefehl und dann 2, um aus jeder App zu deinem zweiten Preset zu wechseln.
 
-Standardmäßig folgen die Tasten der Reihenfolge, in der das Panel die Presets zeigt, sodass sich die Taste eines Presets ändert, wenn Presets hinzugefügt oder umbenannt werden. Um einem Preset eine eigene Taste zu geben, klicke im Menüleisten-Panel oder im Fenster Save Preset mit der rechten Maustaste darauf, wähle Key und dann eine Taste. Die übrigen Presets erhalten die restlichen Tasten. Wähle Automatic, from Its Place in the List, um zurückzuwechseln.
+Standardmäßig folgen die Tasten der Reihenfolge, in der das Panel die Presets zeigt, sodass sich die Taste eines Presets ändert, wenn Presets hinzugefügt oder umbenannt werden. Um einem Preset eine eigene Taste zu geben, klicke im Menüleisten-Panel oder im Fenster Save Preset mit der rechten Maustaste darauf, wähle Key und dann eine Taste. Die übrigen Presets erhalten die restlichen Tasten. Wähle Automatic, from Its Place in the List, um zurückzuwechseln. Um die Tasten aller Presets in einer Liste zu sehen und festzulegen, wähle Settings > Preferences..., öffne den Tab Keyboard und klicke auf Keys... neben Preset Keys.
+
+## Im Editor
+
+| Taste | Aktion |
+|---|---|
+| ⌘N | Neues Preset, oder ein neues Master-Preset, während du den Master bearbeitest |
+| ⌘S | Das Preset oder das Master-Preset unter seinem eigenen Namen sichern |
+| ⇧⌘S | Save As Preset... oder Save Master Preset As... |
+| Esc | Vom Master zurück zum Preset |
 
 ## Im Editor während MIDI Learn oder beim Zuschneiden
 

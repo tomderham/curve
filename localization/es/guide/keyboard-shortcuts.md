@@ -50,7 +50,16 @@ Mientras el panel de la barra de menús o el menú de Curve están abiertos, pul
 
 Por ejemplo, pulsa el atajo global y luego 2 para cambiar a tu segundo preset desde cualquier app.
 
-Por defecto, las teclas recorren la lista en el orden en que el panel muestra los presets, así que la tecla de un preset cambia al añadir o renombrar presets. Para dar a un preset una tecla propia, haz clic con el botón derecho en él en el panel de la barra de menús o en la ventana Save Preset, selecciona Key y elige una tecla. Los demás presets toman las teclas que quedan. Selecciona Automatic, from Its Place in the List para volver.
+Por defecto, las teclas recorren la lista en el orden en que el panel muestra los presets, así que la tecla de un preset cambia al añadir o renombrar presets. Para dar a un preset una tecla propia, haz clic con el botón derecho en él en el panel de la barra de menús o en la ventana Save Preset, selecciona Key y elige una tecla. Los demás presets toman las teclas que quedan. Selecciona Automatic, from Its Place in the List para volver. Para ver y asignar las teclas de todos los presets en una sola lista, selecciona Settings > Preferences..., luego la pestaña Keyboard, y haz clic en Keys... junto a Preset Keys.
+
+## En el editor
+
+| Tecla | Acción |
+|---|---|
+| ⌘N | Nuevo preset, o un nuevo preset de máster mientras editas el máster |
+| ⌘S | Guardar el preset, o el preset de máster, con su propio nombre |
+| ⇧⌘S | Save As Preset..., o Save Master Preset As... |
+| Esc | Volver del máster al preset |
 
 ## En el editor durante MIDI Learn o el recorte
 

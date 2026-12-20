@@ -50,7 +50,16 @@ While the menu bar panel or Curve's menu is open, press a key to select a preset
 
 For example, press the global shortcut and then 2 to switch to your second preset from any app.
 
-By default, keys go down the list in the order the panel shows the presets, so a preset's key changes when presets are added or renamed. To give a preset a key of its own, right-click it in the menu bar panel or the Save Preset window, select Key, then choose a key. The other presets take the keys that are left. Select Automatic, from Its Place in the List to go back.
+By default, keys go down the list in the order the panel shows the presets, so a preset's key changes when presets are added or renamed. To give a preset a key of its own, right-click it in the menu bar panel or the Save Preset window, select Key, then choose a key. The other presets take the keys that are left. Select Automatic, from Its Place in the List to go back. To see and set every preset's key in one list, select Settings > Preferences..., then the Keyboard tab, and click Keys... next to Preset Keys.
+
+## In the editor
+
+| Key | Action |
+|---|---|
+| ⌘N | New preset, or a new master preset while you're editing the master |
+| ⌘S | Save the preset, or the master preset, under its own name |
+| ⇧⌘S | Save As Preset..., or Save Master Preset As... |
+| Esc | Go back from the master to the preset |
 
 ## In the editor during MIDI Learn or cropping
 

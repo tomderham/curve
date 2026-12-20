@@ -4,10 +4,12 @@ Ein Preset speichert einen ganzen Graphen: seine Plug-ins und deren Einstellunge
 
 ## Ein Preset speichern
 
-1. Klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Save... oder wähle Save As Preset... in Curves Menü.
+1. Klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Save... oder wähle Save As Preset... in Curves Menü. Im Editor drückst du dafür ⇧⌘S.
 2. Gib einen Namen ein und klicke auf Save.
 
-Änderungen werden nicht automatisch im Preset gespeichert. Verwende Save As Preset..., wenn du sie behalten möchtest. Solange das aktuelle Preset ungespeicherte Änderungen hat, steht bei der Überschrift Presets im Panel modified.
+Änderungen werden nicht automatisch im Preset gespeichert. Verwende Save As Preset..., wenn du sie behalten möchtest. Solange das aktuelle Preset ungespeicherte Änderungen hat, steht bei der Überschrift Presets im Panel modified. Der Titel des Editors zeigt dann Edited nach dem Namen des Presets, mit einem Punkt im Schließen-Knopf. Änderungen im eigenen Fenster eines Plug-ins, etwa an seinen Reglern, werden nicht bemerkt und markieren das Preset daher nicht, werden aber mit ihm gesichert.
+
+Drücke im Editor ⌘S oder wähle Save im Menü des Editors, um das aktuelle Preset ohne Nachfrage unter seinem eigenen Namen zu sichern. Bei einer [Szene](#scenes) öffnet sich stattdessen das Fenster Save Preset, das angibt, welche anderen Szenen das Sichern aktualisiert.
 
 Wenn du Curve mit ungespeicherten Änderungen beendest, behält Curve sie standardmäßig und stellt sie beim nächsten Öffnen wieder her, ohne die Preset-Datei zu ändern. Beim Laden eines anderen Presets werden sie verworfen. Du kannst Curve auch alle 5 Minuten eine Sicherung davon anlegen lassen, damit sie nach einem unerwarteten Beenden wiederhergestellt werden können. Siehe [Einstellungen im Überblick](settings.md).
 
@@ -15,7 +17,7 @@ Wenn du Curve mit ungespeicherten Änderungen beendest, behält Curve sie standa
 
 1. Lade das Preset, indem du es im Menüleisten-Panel anklickst.
 2. Nimm deine Änderungen vor.
-3. Wähle Save As Preset..., wähle den vorhandenen Namen und bestätige, dass du ihn ersetzen möchtest.
+3. Wähle Save As Preset..., wähle den vorhandenen Namen und bestätige, dass du ihn ersetzen möchtest. Oder drücke im Editor ⌘S.
 
 ## Presets wechseln
 
@@ -27,7 +29,7 @@ Du kannst Presets auch [über die Tastatur](keyboard-shortcuts.md) oder [über e
 
 ## Ein neues Preset beginnen
 
-Um mit einem leeren Graphen neu zu beginnen, klicke auf das Menüsymbol oben links im Editorfenster und wähle New Preset. Alle Nodes außer Audio Input, Interface Loopback (In) und Audio Output werden entfernt. Diese sind nicht verbunden, du hörst also nichts, bis du sie verbindest.
+Um mit einem leeren Graphen neu zu beginnen, klicke auf das Menüsymbol oben links im Editorfenster und wähle New Preset. Alle Nodes außer Audio Input, Interface Loopback (In) und Audio Output werden entfernt. Diese sind nicht verbunden, du hörst also nichts, bis du sie verbindest. Im Editor geht das auch mit ⌘N.
 
 Sofern der Graph nicht nur diese Nodes enthält, fragt Curve vorher nach, denn im Fenster eines Plug-ins geänderte Einstellungen werden nicht als Änderungen erfasst. Wähle Save As Preset..., um das aktuelle Setup zu behalten, oder Discard and Start New.
 
@@ -66,7 +68,7 @@ Damit eine Szene nicht mehr mit den anderen teilt, klicke im Fenster Save Preset
 
 ## Tasten und Programmnummern
 
-Jedes Preset hat eine Taste, die es auswählt, solange das Panel oder Curves Menü geöffnet ist, und eine MIDI-Programmnummer. Standardmäßig folgen sie der Reihenfolge der Presets und ändern sich daher, wenn du Presets hinzufügst oder umbenennst. Um die Taste eines Presets festzulegen, klicke im Menüleisten-Panel oder im Fenster Save Preset mit der rechten Maustaste darauf und wähle Key. Um seine Programmnummer festzulegen, wähle Settings > Preferences..., dann den Tab MIDI, und klicke auf Program Numbers.... Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md) und [MIDI-Steuerung](midi-control.md).
+Jedes Preset hat eine Taste, die es auswählt, solange das Panel oder Curves Menü geöffnet ist, und eine MIDI-Programmnummer. Standardmäßig folgen sie der Reihenfolge der Presets und ändern sich daher, wenn du Presets hinzufügst oder umbenennst. Um die Taste eines Presets festzulegen, klicke im Menüleisten-Panel oder im Fenster Save Preset mit der rechten Maustaste darauf und wähle Key. Um seine Programmnummer festzulegen, wähle Settings > Preferences..., dann den Tab MIDI, und klicke auf Program Numbers.... Siehe [Tastaturkurzbefehle](keyboard-shortcuts.md) und [MIDI-Steuerung](midi-control.md). Tasten kannst du Presets auch unter Settings > Preferences... im Tab Keyboard geben: Klicke auf Keys... neben Preset Keys.
 
 ## Ein Preset umbenennen oder löschen
 

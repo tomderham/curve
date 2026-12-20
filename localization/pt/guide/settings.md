@@ -66,6 +66,7 @@ Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir
 | Global Menu Shortcut | Define uma combinação de teclas que abre o painel da barra de menus de qualquer lugar. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Desativado |
 | Plug-in Windows Shortcut | Define uma combinação de teclas que mostra ou oculta as janelas de plug-in do preset de qualquer lugar. | Desativado |
 | Window Layout Shortcut | Define uma combinação de teclas que deixa as janelas de plug-in do preset de novo como o layout de janelas as tem, de qualquer lugar. | Desativado |
+| Preset Keys | Clique em Keys... para ver a tecla que seleciona cada preset enquanto o painel ou o menu do Curve está aberto, e dar aos presets teclas próprias. Consulte [Atalhos de teclado](keyboard-shortcuts.md). | Automático |
 
 ### MIDI
 

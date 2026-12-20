@@ -33,7 +33,7 @@ Si le preset actuel n’a pas de nœud Master, vous pouvez quand même modifier 
 Dans l’éditeur du master, cliquez sur l’icône de menu en haut à gauche pour :
 
 - **New Master Preset** : repart de From Preset connecté à Audio Output.
-- **Save** et **Save Master Preset As...** : les presets de master sont enregistrés dans un dossier Master à l’intérieur de votre dossier de presets, à part de vos presets.
+- **Save** et **Save Master Preset As...** : les presets de master sont enregistrés dans un dossier Master à l’intérieur de votre dossier de presets, à part de vos presets. Save As ouvre la fenêtre Save Master Preset, qui liste vos presets de master. Cliquez sur l’un d’eux avec le bouton droit pour le renommer ou le placer dans la Corbeille. Dans l’éditeur du master, ⌘S enregistre, ⇧⌘S enregistre sous, et ⌘N commence un nouveau preset de master.
 - **Master Presets** : vos presets de master. Sélectionnez-en un pour y basculer. Le master s’atténue puis revient autour du changement. Sélectionnez à nouveau le preset actuel pour le retrouver tel qu’il a été enregistré, en abandonnant vos modifications.
 - **Show Master Presets in Finder**.
 - **Bus from Presets** : le nombre de canaux du nœud Master et de From Preset. Il est le même pour tous les presets, stéréo par défaut. Le modifier supprime les connexions aux canaux qui n’existent plus.

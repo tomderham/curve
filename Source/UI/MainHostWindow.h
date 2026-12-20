@@ -57,6 +57,9 @@ namespace CommandIDs
 {
     static const int showPluginListEditor   = 0x30100;
     static const int showAudioSettings      = 0x30200;
+    static const int savePreset             = 0x30300; // Cmd-S
+    static const int savePresetAs           = 0x30400; // Shift-Cmd-S
+    static const int newPreset              = 0x30500; // Cmd-N
 }
 
 //==============================================================================
@@ -138,6 +141,14 @@ public:
     void showAudioSettings();
     // afterSaving, if given, runs once the dialog has saved the preset, not if it's cancelled
     void saveAsPreset (std::function<void()> afterSaving = nullptr);
+
+    /** Cmd-S: saves over the loaded preset, or master preset if the master is shown, without asking.
+        A scene, whose save can update its other scenes, or a preset not yet saved, opens the Save
+        dialog instead, which says what saving does. */
+    void savePreset();
+
+    // The Save dialog for a preset or a master preset; afterSaving as for saveAsPreset()
+    void showSaveDialog (PluginGraph&, std::function<void()> afterSaving = nullptr);
     void showPluginListWindow();
     void showMidiMappingsWindow();
     void loadPreset (juce::File);

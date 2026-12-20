@@ -6,6 +6,8 @@ La barre d’état en bas de l’éditeur donne des conseils et décrit ce qui s
 
 ## Ajouter un nœud
 
+Cliquez sur le + en haut à gauche de l’éditeur, ou cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Search Plug-ins..., pour chercher un plug-in par son nom. Tapez une partie de son nom, de son fabricant ou de son groupe, par exemple reverb ou Effects. Cliquez sur un plug-in dans la liste, ou appuyez sur Retour pour ajouter celui qui est sélectionné. Les flèches haut et bas parcourent la liste, et Échap la ferme. Depuis le +, le node est placé dans un espace libre du graphe ; depuis le menu contextuel, là où vous avez cliqué.
+
 Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur, puis choisissez parmi :
 
 - **Audio I/O :** les nœuds d’entrée audio, de sortie audio et Interface Loopback (In).

@@ -50,7 +50,16 @@ Lorsque le panneau de la barre des menus ou le menu de Curve est ouvert, appuyez
 
 Par exemple, appuyez sur le raccourci global puis sur 2 pour passer à votre deuxième preset depuis n’importe quelle app.
 
-Par défaut, les touches suivent la liste dans l’ordre où le panneau affiche les presets : la touche d’un preset change donc lorsque des presets sont ajoutés ou renommés. Pour donner à un preset sa propre touche, cliquez dessus avec le bouton droit dans le panneau de la barre des menus ou dans la fenêtre Save Preset, sélectionnez Key, puis choisissez une touche. Les autres presets prennent les touches restantes. Sélectionnez Automatic, from Its Place in the List pour revenir au fonctionnement par défaut.
+Par défaut, les touches suivent la liste dans l’ordre où le panneau affiche les presets : la touche d’un preset change donc lorsque des presets sont ajoutés ou renommés. Pour donner à un preset sa propre touche, cliquez dessus avec le bouton droit dans le panneau de la barre des menus ou dans la fenêtre Save Preset, sélectionnez Key, puis choisissez une touche. Les autres presets prennent les touches restantes. Sélectionnez Automatic, from Its Place in the List pour revenir au fonctionnement par défaut. Pour voir et définir la touche de chaque preset dans une seule liste, sélectionnez Settings > Preferences..., puis l’onglet Keyboard, et cliquez sur Keys... à côté de Preset Keys.
+
+## Dans l’éditeur
+
+| Touche | Action |
+|---|---|
+| ⌘N | Nouveau preset, ou nouveau preset de master pendant que vous modifiez le master |
+| ⌘S | Enregistrer le preset, ou le preset de master, sous son propre nom |
+| ⇧⌘S | Save As Preset..., ou Save Master Preset As... |
+| Esc | Revenir du master au preset |
 
 ## Dans l’éditeur pendant MIDI Learn ou un recadrage
 

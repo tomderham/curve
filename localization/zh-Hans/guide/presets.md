@@ -4,10 +4,12 @@
 
 ## 存储预设
 
-1. 点按[菜单栏面板](menu-bar-panel.md)中的 Save...，或从 Curve 的菜单中选择 Save As Preset...。
+1. 点按[菜单栏面板](menu-bar-panel.md)中的 Save...，或从 Curve 的菜单中选择 Save As Preset...。在编辑器中，按 ⇧⌘S。
 2. 输入名称并点按 Save。
 
-更改不会自动存储到预设中。每当你想保留更改时，请使用 Save As Preset...。当前预设有未存储的更改时，面板的 Presets 标题会显示 modified。
+更改不会自动存储到预设中。每当你想保留更改时，请使用 Save As Preset...。当前预设有未存储的更改时，面板的 Presets 标题会显示 modified。此时编辑器标题会在预设名称后显示 Edited，关闭按钮中会出现一个圆点。在插件自身窗口中所做的更改（例如转动旋钮）不会被察觉，因此不会标记预设，但会随预设一起保存。
+
+在编辑器中按 ⌘S，或从编辑器的菜单中选择 Save，可不经询问以当前预设自己的名称保存它。若是[场景](#scenes)，则会改为打开 Save Preset 窗口，其中说明这次保存会更新哪些其他场景。
 
 默认情况下，如果你在有未存储更改时退出 Curve，它会保留这些更改，并在再次打开时恢复，而不会更改预设文件。载入其他预设会丢弃这些更改。你也可以让 Curve 每 5 分钟备份一次，这样在意外退出后也能恢复。请参阅[设置参考](settings.md)。
 
@@ -15,7 +17,7 @@
 
 1. 在菜单栏面板中点按该预设以载入它。
 2. 进行更改。
-3. 选择 Save As Preset...，选择现有的名称，然后确认要替换它。
+3. 选择 Save As Preset...，选择现有的名称，然后确认要替换它。或者在编辑器中按 ⌘S。
 
 ## 切换预设
 
@@ -27,7 +29,7 @@
 
 ## 新建预设
 
-要从空白图重新开始，请点按编辑器窗口左上角的菜单图标，然后选择 New Preset。除 Audio Input、Interface Loopback (In) 和 Audio Output 外，所有节点都会被移除，而这三个节点之间没有连接，因此在你连接它们之前不会有声音。
+要从空白图重新开始，请点按编辑器窗口左上角的菜单图标，然后选择 New Preset。除 Audio Input、Interface Loopback (In) 和 Audio Output 外，所有节点都会被移除，而这三个节点之间没有连接，因此在你连接它们之前不会有声音。在编辑器中也可以按 ⌘N。
 
 除非图中只有这些节点，否则 Curve 会先询问，因为在插件窗口中更改的设置不会被记录为更改。选择 Save As Preset... 可保留当前设置，或选择 Discard and Start New。
 
@@ -66,7 +68,7 @@
 
 ## 按键和程序编号
 
-每个预设都有一个按键（在面板或 Curve 的菜单打开时可选择该预设）和一个 MIDI 程序编号。默认情况下，它们按预设的顺序分配，因此添加或重命名预设时会发生变化。要固定某个预设的按键，请在菜单栏面板或 Save Preset 窗口中右键点按它并选择 Key。要固定它的程序编号，请选择 Settings > Preferences...，然后选择 MIDI 标签页，并点按 Program Numbers...。请参阅[键盘快捷键](keyboard-shortcuts.md)和 [MIDI 控制](midi-control.md)。
+每个预设都有一个按键（在面板或 Curve 的菜单打开时可选择该预设）和一个 MIDI 程序编号。默认情况下，它们按预设的顺序分配，因此添加或重命名预设时会发生变化。要固定某个预设的按键，请在菜单栏面板或 Save Preset 窗口中右键点按它并选择 Key。要固定它的程序编号，请选择 Settings > Preferences...，然后选择 MIDI 标签页，并点按 Program Numbers...。请参阅[键盘快捷键](keyboard-shortcuts.md)和 [MIDI 控制](midi-control.md)。也可以在 Settings > Preferences... 的 Keyboard 标签页中为预设指定按键：点按 Preset Keys 旁边的 Keys...。
 
 ## 重命名或删除预设
 

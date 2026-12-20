@@ -6,6 +6,8 @@ A barra de status na parte inferior do editor dá dicas e descreve o que estiver
 
 ## Adicionar um nó
 
+Clique no + no canto superior esquerdo do editor, ou clique com o botão direito no fundo do editor e selecione Search Plug-ins..., para procurar um plug-in pelo nome. Digite parte do nome, do fabricante ou do grupo dele, como reverb ou Effects. Clique em um plug-in na lista, ou pressione Return para adicionar o selecionado. As setas para cima e para baixo percorrem a lista, e Esc a fecha. Pelo +, o nó é colocado em um espaço livre do grafo; pelo menu de contexto, onde você clicou.
+
 Clique com o botão direito no fundo do editor e selecione entre:
 
 - **Audio I/O:** nós de entrada de áudio, saída de áudio e Interface Loopback (In).

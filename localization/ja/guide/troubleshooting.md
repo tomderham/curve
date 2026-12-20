@@ -28,7 +28,7 @@ Curveは変更をプリセットに自動では保存しません。Save As Pres
 
 Settings > Plug-in Managerを選択し、Scan for New Plug-insをクリックします。[Curveを使い始める](getting-started.md)を参照してください。
 
-Plug-in Managerのリストの下部に赤字で表示され、カテゴリがScan failedになっている場合、そのプラグインはクラッシュしたか、読み込みに30秒以上かかったため、以降のスキャンでは省略されます。右クリックしてRetry Scanを選択するか、Remove from Listを選択してリストから消去します。
+Plug-in Managerのリストの下部に赤字で表示され、カテゴリがScan failedになっている場合、そのプラグインはクラッシュしたか、読み込みに30秒以上かかったため、以降のスキャンでは省略されます。右クリックしてRetry Scanを選択するか、Remove from Listを選択してリストから消去します。失敗したすべてのプラグインを再試行するには、More...をクリックしてRetry Failed Plug-insを選択します。
 
 ## プラグインのピン数が正しくない
 

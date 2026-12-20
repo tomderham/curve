@@ -33,7 +33,7 @@ If the preset you're on has no Master node, you can still edit the master, but y
 In the master's editor, click the menu icon at the top left for:
 
 - **New Master Preset**: starts again from From Preset connected to Audio Output.
-- **Save** and **Save Master Preset As...**: master presets are saved in a Master folder inside your presets folder, so they're kept apart from your presets.
+- **Save** and **Save Master Preset As...**: master presets are saved in a Master folder inside your presets folder, so they're kept apart from your presets. Save As opens the Save Master Preset window, which lists your master presets. Right-click one there to rename it or move it to the Trash. In the master's editor, ⌘S saves, ⇧⌘S saves as, and ⌘N starts a new master preset.
 - **Master Presets**: your master presets. Select one to switch to it. The master fades out and in again around the switch. Select the current one again to go back to it as saved, discarding your changes.
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: how many channels the Master node and From Preset have. It's the same for every preset, stereo by default. Changing it removes connections to channels that no longer exist.

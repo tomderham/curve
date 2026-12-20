@@ -4,10 +4,12 @@ Um preset armazena um grafo inteiro: seus plug-ins e os ajustes deles, conexões
 
 ## Salvar um preset
 
-1. Clique em Save... no [painel da barra de menus](menu-bar-panel.md) ou selecione Save As Preset... no menu do Curve.
+1. Clique em Save... no [painel da barra de menus](menu-bar-panel.md) ou selecione Save As Preset... no menu do Curve. No editor, pressione ⇧⌘S.
 2. Digite um nome e clique em Save.
 
-As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified.
+As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified. O título do editor então mostra Edited depois do nome do preset, com um ponto no botão de fechar. Mudanças feitas na janela própria de um plug-in, como girar os knobs dele, não são percebidas, então não marcam o preset, mas são salvas com ele.
+
+No editor, pressione ⌘S, ou selecione Save no menu do editor, para salvar o preset atual com o próprio nome sem perguntar. Uma [cena](#scenes) abre a janela Save Preset em vez disso, que informa quais outras cenas o salvamento atualiza.
 
 Por padrão, se você sair do Curve com alterações não salvas, ele as mantém e as restaura quando abrir de novo, sem alterar o arquivo do preset. Carregar outro preset as descarta. Você também pode fazer o Curve criar um backup delas a cada 5 minutos, para que possam ser restauradas após um encerramento inesperado. Consulte a [Referência de ajustes](settings.md).
 
@@ -15,7 +17,7 @@ Por padrão, se você sair do Curve com alterações não salvas, ele as mantém
 
 1. Carregue o preset clicando nele no painel da barra de menus.
 2. Faça suas alterações.
-3. Selecione Save As Preset..., escolha o nome existente e confirme que deseja substituí-lo.
+3. Selecione Save As Preset..., escolha o nome existente e confirme que deseja substituí-lo. Ou, no editor, pressione ⌘S.
 
 ## Alternar presets
 
@@ -27,7 +29,7 @@ Você também pode alternar presets [pelo teclado](keyboard-shortcuts.md) ou [a 
 
 ## Começar um preset novo
 
-Para recomeçar com um grafo vazio, clique no ícone de menu no canto superior esquerdo da janela do editor e selecione New Preset. Todos os nós são removidos, exceto Audio Input, Interface Loopback (In) e Audio Output, que ficam desconectados, então não há som até você conectá-los.
+Para recomeçar com um grafo vazio, clique no ícone de menu no canto superior esquerdo da janela do editor e selecione New Preset. Todos os nós são removidos, exceto Audio Input, Interface Loopback (In) e Audio Output, que ficam desconectados, então não há som até você conectá-los. No editor, você também pode pressionar ⌘N.
 
 A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque os ajustes alterados na janela de um plug-in não são registrados como alterações. Selecione Save As Preset... para manter a configuração atual, ou Discard and Start New.
 
@@ -66,7 +68,7 @@ Para que uma cena deixe de compartilhar com as outras, clique nela com o botão 
 
 ## Teclas e números de programa
 
-Cada preset tem uma tecla que o seleciona enquanto o painel ou o menu do Curve está aberto, e um número de programa MIDI. Por padrão, eles seguem a ordem dos presets, então mudam quando você adiciona ou renomeia presets. Para fixar a tecla de um preset, clique nele com o botão direito no painel da barra de menus ou na janela Save Preset e selecione Key. Para fixar o número de programa, selecione Settings > Preferences..., depois a aba MIDI, e clique em Program Numbers.... Consulte [Atalhos de teclado](keyboard-shortcuts.md) e [Controle MIDI](midi-control.md).
+Cada preset tem uma tecla que o seleciona enquanto o painel ou o menu do Curve está aberto, e um número de programa MIDI. Por padrão, eles seguem a ordem dos presets, então mudam quando você adiciona ou renomeia presets. Para fixar a tecla de um preset, clique nele com o botão direito no painel da barra de menus ou na janela Save Preset e selecione Key. Para fixar o número de programa, selecione Settings > Preferences..., depois a aba MIDI, e clique em Program Numbers.... Consulte [Atalhos de teclado](keyboard-shortcuts.md) e [Controle MIDI](midi-control.md). Você também pode dar teclas aos presets em Settings > Preferences..., na aba Keyboard: clique em Keys... ao lado de Preset Keys.
 
 ## Renomear ou apagar um preset
 

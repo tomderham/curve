@@ -54,6 +54,10 @@ private:
     void promptRename (const juce::File& file);
     void promptMoveToTrash (const juce::File& file);
     void showRowContextMenu (const juce::File& file);
+    void addKeyMenu (juce::PopupMenu&, const juce::File& file);
+
+    // Where this graph's presets are: the master's have their own folder
+    juce::File getDirectory() const     { return graph.getOwnPresetsDirectory(); }
     void promptMakeSeparate (const juce::File& file);
     void saveScene (bool isNewScene, const juce::File& file);
     const PluginGraph::SceneSave& getScenePlan (bool isNewScene, const juce::File& target = {});

@@ -6,7 +6,9 @@ The status bar at the bottom of the editor gives hints, and describes whatever i
 
 ## Add a node
 
-Right-click the editor background, then select from:
+Click the + at the top left of the editor, or right-click the editor background and select Search Plug-ins..., to search for a plug-in by name. Type part of its name, or of its manufacturer or group, such as reverb or Effects. Click a plug-in in the list, or press Return to add the one selected. Up and Down move through the list, and Esc closes it. From the +, the node is placed in a free space in the graph; from the right-click menu, where you clicked.
+
+Or right-click the editor background, then select from:
 
 - **Audio I/O:** audio input, audio output and Interface Loopback (In) nodes.
 - **MIDI I/O:** MIDI input and output nodes.

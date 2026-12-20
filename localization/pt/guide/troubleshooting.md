@@ -28,7 +28,7 @@ O Curve não salva as alterações no preset automaticamente. Use Save As Preset
 
 Selecione Settings > Plug-in Manager e clique em Scan for New Plug-ins. Consulte [Primeiros passos](getting-started.md).
 
-Se ele aparecer em vermelho no fim da lista do Plug-in Manager, com Scan failed como categoria, o plug-in travou ou levou mais de 30 segundos para carregar, e as buscas agora o ignoram. Clique nele com o botão direito e selecione Retry Scan, ou selecione Remove from List para tirá-lo da lista.
+Se ele aparecer em vermelho no fim da lista do Plug-in Manager, com Scan failed como categoria, o plug-in travou ou levou mais de 30 segundos para carregar, e as buscas agora o ignoram. Clique nele com o botão direito e selecione Retry Scan, ou selecione Remove from List para tirá-lo da lista. Para tentar de novo todos os plug-ins que falharam, clique em More... e selecione Retry Failed Plug-ins.
 
 ## Um plug-in tem o número errado de pinos
 

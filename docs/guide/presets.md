@@ -4,10 +4,12 @@ A preset stores a whole graph: its plug-ins and their settings, connections, aud
 
 ## Save a preset
 
-1. Click Save... in the [menu bar panel](menu-bar-panel.md), or select Save As Preset... from Curve's menu.
+1. Click Save... in the [menu bar panel](menu-bar-panel.md), or select Save As Preset... from Curve's menu. In the editor, press ⇧⌘S.
 2. Enter a name and click Save.
 
-Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. While the current preset has unsaved changes, the panel's Presets heading says modified.
+Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. While the current preset has unsaved changes, the panel's Presets heading says modified, and the editor's title says Edited after the preset's name, with a dot in its close button. Changes made in a plug-in's own window, such as turning its knobs, aren't noticed, so they don't mark the preset, but they're saved with it.
+
+In the editor, press ⌘S, or select Save from the editor's menu, to save the current preset under its own name without asking. A [scene](#scenes) opens the Save Preset window instead, which says which other scenes the save updates.
 
 By default, if you quit Curve with unsaved changes, it keeps them and restores them when it opens again, without changing the preset file. Loading another preset discards them. You can also have Curve back them up every 5 minutes, so they can be restored after an unexpected quit. See [Settings reference](settings.md).
 
@@ -15,7 +17,7 @@ By default, if you quit Curve with unsaved changes, it keeps them and restores t
 
 1. Load the preset by clicking it in the menu bar panel.
 2. Make your changes.
-3. Select Save As Preset..., choose the existing name, then confirm that you want to replace it.
+3. In the editor, press ⌘S. Or select Save As Preset..., choose the existing name, then confirm that you want to replace it.
 
 ## Switch presets
 
@@ -27,7 +29,7 @@ You can also switch presets [from the keyboard](keyboard-shortcuts.md) or [from 
 
 ## Start a new preset
 
-To start again from an empty graph, click the menu icon at the top left of the editor window and select New Preset. Every node is removed except Audio Input, Interface Loopback (In) and Audio Output, which aren't connected, so there's no sound until you connect them.
+To start again from an empty graph, click the menu icon at the top left of the editor window and select New Preset, or press ⌘N. Every node is removed except Audio Input, Interface Loopback (In) and Audio Output, which aren't connected, so there's no sound until you connect them.
 
 Unless the graph has only those nodes, Curve asks first, because settings changed in a plug-in's window aren't tracked as changes. Select Save As Preset... to keep the current setup, or Discard and Start New.
 
@@ -66,7 +68,7 @@ To stop a scene sharing with the others, right-click it in the Save Preset windo
 
 ## Keys and program numbers
 
-Each preset has a key that selects it while the panel or Curve's menu is open, and a MIDI program number. By default they follow the presets' order, so they change as you add or rename presets. To fix a preset's key, right-click it in the menu bar panel or the Save Preset window and select Key. To fix its program number, select Settings > Preferences..., then the MIDI tab, and click Program Numbers.... See [Keyboard shortcuts](keyboard-shortcuts.md) and [MIDI control](midi-control.md).
+Each preset has a key that selects it while the panel or Curve's menu is open, and a MIDI program number. By default they follow the presets' order, so they change as you add or rename presets. To fix a preset's key, right-click it in the menu bar panel or the Save Preset window and select Key. You can also give presets keys in Settings > Preferences..., in the Keyboard tab: click Keys... next to Preset Keys. To fix its program number, select Settings > Preferences..., then the MIDI tab, and click Program Numbers.... See [Keyboard shortcuts](keyboard-shortcuts.md) and [MIDI control](midi-control.md).
 
 ## Rename or delete a preset
 

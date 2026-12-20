@@ -66,6 +66,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Global Menu Shortcut | 어디서나 메뉴 막대 패널을 여는 키 조합을 설정합니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 끔 |
 | Plug-in Windows Shortcut | 어디서나 프리셋의 플러그인 창을 보이거나 숨기는 키 조합을 설정합니다. | 끔 |
 | Window Layout Shortcut | 어디서나 프리셋의 플러그인 창을 창 레이아웃대로 되돌리는 키 조합을 설정합니다. | 끔 |
+| Preset Keys | Keys...를 클릭하면 패널이나 Curve 메뉴가 열려 있을 때 각 프리셋을 선택하는 키를 보고, 프리셋에 고유한 키를 지정할 수 있습니다. [키보드 단축키](keyboard-shortcuts.md)를 참조하십시오. | 자동 |
 
 ### MIDI
 

@@ -39,7 +39,7 @@ Quando plug-ins são instalados, atualizados ou removidos, mesmo com o Curve abe
 Um preset é uma cadeia de nós conectados no editor. Se o editor não estiver aberto, clique em Show Editor na parte inferior do painel da barra de menus.
 
 1. Você verá os nós Audio Input, Interface Loopback (In) e Audio Output, com pinos cinza para os canais ativados.
-2. Clique com o botão direito no fundo do editor e selecione um plug-in. O nó dele aparece com as entradas em cima e as saídas embaixo.
+2. Clique com o botão direito no fundo do editor e selecione um plug-in. O nó dele aparece com as entradas em cima e as saídas embaixo. Ou clique no + no canto superior esquerdo do editor e procure um.
 3. Arraste de um pino cinza do nó de entrada até um pino de entrada do plug-in.
 4. Arraste dos pinos de saída do plug-in até o nó Audio Output.
 5. Clique duas vezes no nó do plug-in para abrir a janela dele e ajustá-lo.

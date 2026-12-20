@@ -28,7 +28,7 @@ Curve speichert Änderungen nicht automatisch im Preset. Verwende Save As Preset
 
 Wähle Settings > Plug-in Manager und klicke auf Scan for New Plug-ins. Siehe [Erste Schritte](getting-started.md).
 
-Wird es rot am Ende der Liste im Plug-in Manager angezeigt, mit Scan failed als Kategorie, ist das Plug-in abgestürzt oder hat länger als 30 Sekunden zum Laden gebraucht, und Scans überspringen es nun. Klicke mit der rechten Maustaste darauf und wähle Retry Scan, oder wähle Remove from List, um den Eintrag zu entfernen.
+Wird es rot am Ende der Liste im Plug-in Manager angezeigt, mit Scan failed als Kategorie, ist das Plug-in abgestürzt oder hat länger als 30 Sekunden zum Laden gebraucht, und Scans überspringen es nun. Klicke mit der rechten Maustaste darauf und wähle Retry Scan, oder wähle Remove from List, um den Eintrag zu entfernen. Um alle fehlgeschlagenen Plug-ins erneut zu versuchen, klicke auf More... und wähle Retry Failed Plug-ins.
 
 ## Ein Plug-in hat die falsche Anzahl an Pins
 

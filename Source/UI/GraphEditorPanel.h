@@ -118,6 +118,10 @@ public:
     //==============================================================================
     void showPopupMenu (Point<int> position);
 
+    /** The plug-ins the add menu has, in a list with a search field, beside the given area of
+        the screen. What's chosen is added at the position given, or in a free space. */
+    void showPluginPicker (Rectangle<int> screenArea, std::optional<Point<int>> position);
+
     /** Returns the AudioProcessorGraph node located under the given panel coordinate, if any. */
     AudioProcessorGraph::Node::Ptr getNodeAt (Point<int> position) const;
 
@@ -149,6 +153,18 @@ private:
 
     class BurgerButton;
     std::unique_ptr<BurgerButton> burgerButton;
+
+    // Beside the menu: adding a plug-in from a list to search, not only from the right-click menu
+    class AddButton;
+    std::unique_ptr<AddButton> addButton;
+    class PluginPicker;
+    Component::SafePointer<CallOutBox> pluginPicker;
+
+    /** Adds what the add menu's item, or the picker's row, with this ID is. */
+    void addFromMenuID (int menuID, Point<int> position);
+
+    /** Where a node added without a position goes: the free space nearest the middle. */
+    Point<int> findSpaceForNewNode() const;
 
     // Locking and arranging the plug-in windows, beside the menu
     class WindowTools;

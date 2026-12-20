@@ -33,7 +33,7 @@ Master 노드를 더블 클릭하거나, 오른쪽 클릭하고 Show Master를 �
 마스터의 편집기에서 왼쪽 위의 메뉴 아이콘을 클릭하면 다음 항목이 있습니다.
 
 - **New Master Preset**: From Preset이 Audio Output에 연결된 상태로 다시 시작합니다.
-- **Save** 및 **Save Master Preset As...**: 마스터 프리셋은 프리셋 폴더 안의 Master 폴더에 저장되어 프리셋과 따로 관리됩니다.
+- **Save** 및 **Save Master Preset As...**: 마스터 프리셋은 프리셋 폴더 안의 Master 폴더에 저장되어 프리셋과 따로 관리됩니다. Save As는 마스터 프리셋 목록이 있는 Save Master Preset 창을 엽니다. 거기서 하나를 오른쪽 클릭하여 이름을 바꾸거나 휴지통으로 옮길 수 있습니다. 마스터 편집기에서 ⌘S는 저장, ⇧⌘S는 다른 이름으로 저장, ⌘N은 새 마스터 프리셋을 시작합니다.
 - **Master Presets**: 마스터 프리셋 목록입니다. 하나를 선택하면 그 프리셋으로 전환됩니다. 전환하는 동안 마스터는 페이드 아웃했다가 다시 페이드 인합니다. 현재 프리셋을 다시 선택하면 변경 사항을 버리고 저장된 상태로 돌아갑니다.
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: Master 노드와 From Preset의 채널 수입니다. 모든 프리셋에 공통이며 기본값은 스테레오입니다. 변경하면 더 이상 없는 채널에 대한 연결이 제거됩니다.

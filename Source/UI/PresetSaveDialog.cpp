@@ -168,7 +168,17 @@ PresetSaveDialog::PresetSaveDialog (PluginGraph& g)
 
     // Buttons
     openFolderButton.setButtonText ("Open Presets Folder");
-    openFolderButton.onClick = [] { getPresetsDirectory().startAsProcess(); };
+    openFolderButton.onClick = [this] { getDirectory().startAsProcess(); };
+
+    // The master's presets: the same, in their own folder, without scenes or keys
+    if (graph.isMaster())
+    {
+        titleLabel.setText ("Save Master Preset", juce::dontSendNotification);
+        subtitleLabel.setText ("Select a master preset to overwrite, or type a name, e.g. the headphones or speakers it's for.",
+                               juce::dontSendNotification);
+        namePromptLabel.setText ("Name:", juce::dontSendNotification);
+        openFolderButton.setButtonText ("Open Folder");
+    }
     addAndMakeVisible (openFolderButton);
 
     cancelButton.setButtonText ("Cancel");
@@ -336,7 +346,7 @@ void PresetSaveDialog::layOutSaveButton()
 
 void PresetSaveDialog::refreshPresetList()
 {
-    auto presetsDir = getPresetsDirectory();
+    auto presetsDir = getDirectory();
     presetFiles = presetsDir.findChildFiles (juce::File::findFiles, false, "*.filtergraph");
     presetFiles.sort();
     currentActivePreset = graph.getFile();
@@ -352,6 +362,9 @@ void PresetSaveDialog::refreshPresetList()
 
     for (const auto& file : presetFiles)
     {
+        if (graph.isMaster())
+            break; // master presets have no scenes
+
         const auto group = PluginGraph::readSceneGroup (file);
         sceneGroups[file] = group;
 
@@ -365,12 +378,14 @@ void PresetSaveDialog::refreshPresetList()
     for (const auto& file : presetFiles)
         shownGroups.add (getSceneGroupOf (file));
 
-    keySlots = PresetSlots::resolveKeys (presetFiles, shownGroups);
+    // Master presets have no keys
+    keySlots = graph.isMaster() ? std::vector<int> ((size_t) presetFiles.size(), -1)
+                                : PresetSlots::resolveKeys (presetFiles, shownGroups);
 
     updateSceneNames();
     updateSceneChoice();
 
-    listHeaderLabel.setText ("Existing Presets (" + juce::String (presetFiles.size()) + "):",
+    listHeaderLabel.setText ((graph.isMaster() ? "Existing Master Presets (" : "Existing Presets (") + juce::String (presetFiles.size()) + "):",
                              juce::dontSendNotification);
 
     presetListBox.updateContent();
@@ -548,6 +563,37 @@ void PresetSaveDialog::showRowContextMenu (const juce::File& file)
     menu.addItem (1, "Rename...");
     menu.addItem (2, "Move to Trash");
 
+    // Which key selects it, for a preset: master presets have none
+    if (! graph.isMaster())
+        addKeyMenu (menu, file);
+
+    menu.addSeparator();
+    menu.addItem (3, "Reveal in Finder");
+
+    juce::Component::SafePointer<PresetSaveDialog> safeThis (this);
+    menu.showMenuAsync (juce::PopupMenu::Options(), [safeThis, file] (int result)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        if (result == 1)
+            safeThis->promptRename (file);
+        else if (result == 2)
+            safeThis->promptMoveToTrash (file);
+        else if (result == 3)
+            file.revealToUser();
+        else if (result == 4)
+            safeThis->promptMakeSeparate (file);
+        else if (result >= keyMenuAutomatic && result < keyMenuFirst + 30)
+        {
+            PresetSlots::assign (PresetSlots::Kind::key, file, result == keyMenuAutomatic ? -1 : result - keyMenuFirst);
+            safeThis->refreshPresetList();
+        }
+    });
+}
+
+void PresetSaveDialog::addKeyMenu (juce::PopupMenu& menu, const juce::File& file)
+{
     // Which key selects it: its own, taken from any other preset, or from its place in the list
     juce::PopupMenu keys;
     const auto assigned = PresetSlots::getAssignedSlot (PresetSlots::Kind::key, file);
@@ -573,30 +619,6 @@ void PresetSaveDialog::showRowContextMenu (const juce::File& file)
 
     if (isSceneWithOthers (file))
         menu.addItem (4, "Convert to Standalone Preset");
-
-    menu.addSeparator();
-    menu.addItem (3, "Reveal in Finder");
-
-    juce::Component::SafePointer<PresetSaveDialog> safeThis (this);
-    menu.showMenuAsync (juce::PopupMenu::Options(), [safeThis, file] (int result)
-    {
-        if (safeThis == nullptr)
-            return;
-
-        if (result == 1)
-            safeThis->promptRename (file);
-        else if (result == 2)
-            safeThis->promptMoveToTrash (file);
-        else if (result == 3)
-            file.revealToUser();
-        else if (result == 4)
-            safeThis->promptMakeSeparate (file);
-        else if (result >= keyMenuAutomatic && result < keyMenuFirst + 30)
-        {
-            PresetSlots::assign (PresetSlots::Kind::key, file, result == keyMenuAutomatic ? -1 : result - keyMenuFirst);
-            safeThis->refreshPresetList();
-        }
-    });
 }
 
 juce::String PresetSaveDialog::getSceneGroupOf (const juce::File& file) const
@@ -681,7 +703,7 @@ juce::File PresetSaveDialog::getTargetFile() const
     if (legalName.isEmpty())
         return {};
 
-    return presetFileForName (getPresetsDirectory(), legalName);
+    return presetFileForName (getDirectory(), legalName);
 }
 
 // The scenes a save changes, by name up to three
@@ -829,7 +851,7 @@ void PresetSaveDialog::updateSceneNames()
 {
     // As the list is now: the loaded preset may have been renamed or trashed
     const auto current = graph.getFile();
-    canSaveAsScene = current.existsAsFile() && current.getParentDirectory() == getPresetsDirectory();
+    canSaveAsScene = ! graph.isMaster() && current.existsAsFile() && current.getParentDirectory() == getPresetsDirectory();
 }
 
 void PresetSaveDialog::updateLayoutToggle()
@@ -968,11 +990,21 @@ void PresetSaveDialog::promptRename (const juce::File& file)
                     }
                     else if (file.moveFileTo (newFile))
                     {
-                        DefaultPresets::presetRenamed (file, newFile);
-                        PresetSlots::presetRenamed (file, newFile);
+                        // Master presets have no keys or interfaces of their own
+                        if (! safeThis->graph.isMaster())
+                        {
+                            DefaultPresets::presetRenamed (file, newFile);
+                            PresetSlots::presetRenamed (file, newFile);
+                        }
 
                         if (safeThis->graph.getFile() == file)
+                        {
                             safeThis->graph.setFile (newFile);
+
+                            // The master preset loaded at launch, the one it was last
+                            if (safeThis->graph.isMaster())
+                                safeThis->graph.setLastDocumentOpened (newFile);
+                        }
 
                         // Keep the name field on the renamed preset, so it isn't taken for a new one
                         if (safeThis->nameEditor.getText().trim() == file.getFileNameWithoutExtension())
@@ -1005,8 +1037,11 @@ void PresetSaveDialog::promptMoveToTrash (const juce::File& file)
         {
             if (file.moveToTrash())
             {
-                DefaultPresets::presetRemoved (file);
-                PresetSlots::presetRemoved (file);
+                if (! safeThis->graph.isMaster())
+                {
+                    DefaultPresets::presetRemoved (file);
+                    PresetSlots::presetRemoved (file);
+                }
 
                 if (safeThis->graph.getFile() == file)
                     safeThis->graph.forgetFile();
@@ -1040,7 +1075,7 @@ void PresetSaveDialog::attemptSave()
     if (legalName.isEmpty())
         legalName = "unnamed";
 
-    auto targetFile = presetFileForName (getPresetsDirectory(), legalName);
+    auto targetFile = presetFileForName (getDirectory(), legalName);
 
     // Saving over the loaded scene, or another of its group, also updates the other scenes, as
     // the hint says
@@ -1128,6 +1163,7 @@ void PresetSaveDialog::saveScene (bool isNewScene, const juce::File& file)
 
 void PresetSaveDialog::doSave (const juce::File& file)
 {
+    file.getParentDirectory().createDirectory(); // the master presets' folder, the first time
     auto res = graph.saveSeparatePreset (file, layoutToggle.getToggleState());
     if (res.wasOk())
     {
