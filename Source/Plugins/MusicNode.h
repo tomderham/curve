@@ -21,14 +21,16 @@
 /**
     Controls Music or Spotify from Curve's windows: what's playing, with its artwork, play and pause,
     next and previous, and where it is in the track, and for Music, searching the library and playing
-    playlists, or for Spotify, playing a link pasted in. It has no audio.
+    playlists, or for Spotify, playing a link pasted in, and the app's own volume. It has no audio.
 
     It talks to the apps with AppleScript, run by osascript on a thread of its own, as an app can be
     slow to answer. macOS asks the first time whether Curve may control each app. It asks the apps
     what's playing only while its window is open, and then only when they say it's changed, after
     its own controls, and every so often, rather than every second: each answer starts a process,
     and the position shown is counted on in between. Play/Pause, Next and Previous are parameters,
-    so MIDI Learn maps controls to them, and they work whether its window is open or not.
+    so MIDI Learn maps controls to them, and they work whether its window is open or not. So is
+    Volume, which sets the app's own volume (not the Mac's), as a slider or pedal moves, sending
+    only the latest value once each script's done, rather than a script for every step.
 */
 class MusicNode final : public juce::AudioPluginInstance,
                         public juce::ChangeBroadcaster,
@@ -47,6 +49,7 @@ public:
         bool isPlaying = false;
         juce::String title, artist, album, trackID, artworkURL;
         double duration = 0.0, position = 0.0;
+        int volume = -1;    // the app's own, 0 to 100; -1 until it's known
         juce::Image artwork;
     };
 
@@ -67,6 +70,9 @@ public:
     void previous();
     void seek (double seconds);
 
+    /** The app's own volume, 0 to 100: the one playing, or was last, or Music */
+    void setVolume (int volume);
+
     /** Music: searches the library, and calls back with the songs, on the message thread. */
     void search (const juce::String& text, std::function<void (juce::Array<Item>)> onResults);
     void getPlaylists (std::function<void (juce::Array<Item>)> onResults);
@@ -82,6 +88,7 @@ public:
     InternalParameter& getPlayPauseParameter() noexcept { return *playPauseParam; }
     InternalParameter& getNextParameter() noexcept      { return *nextParam; }
     InternalParameter& getPreviousParameter() noexcept  { return *previousParam; }
+    InternalParameter& getVolumeParameter() noexcept    { return *volumeParam; }
 
     //==============================================================================
     void prepareToPlay (double, int) override       {}
@@ -117,6 +124,7 @@ private:
     void runControl (const juce::String& script);   // then asks what's playing, if watching
     juce::String controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand) const;
 
+    void sendVolume();
     void updateNowPlaying (const juce::String& musicOutput, const juce::String& spotifyOutput);
 
     Worker& getWorker();
@@ -132,7 +140,18 @@ private:
     InternalParameter* playPauseParam = nullptr;
     InternalParameter* nextParam = nullptr;
     InternalParameter* previousParam = nullptr;
+    InternalParameter* volumeParam = nullptr;
     std::atomic<int> pressedPlayPause { 0 }, pressedNext { 0 }, pressedPrevious { 0 };
+    std::atomic<int> volumeMoved { -1 };    // from the parameter, to set on the message thread
+
+    // The volume to set, read by the worker as it runs the script, so only the latest is sent
+    struct VolumeSend
+    {
+        std::atomic<int> wanted { -1 };
+        bool queued = false;            // message thread
+    };
+    std::shared_ptr<VolumeSend> volumeSend = std::make_shared<VolumeSend>();
+    double volumeSetAtMs = 0.0;         // an app's answer from before then may have the old volume
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MusicNode)
 };

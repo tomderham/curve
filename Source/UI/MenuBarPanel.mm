@@ -3126,8 +3126,18 @@ private:
         if (! names.contains (current))
             names.add (current);
 
+        juce::String lastBeat;
+
         for (const auto& name : names)
         {
+            // A line between the halves, quarters and eighths
+            const auto beat = name.fromFirstOccurrenceOf ("/", false, false);
+
+            if (lastBeat.isNotEmpty() && beat != lastBeat)
+                [menu addItem: [NSMenuItem separatorItem]];
+
+            lastBeat = beat;
+
             auto* action = makeAction ([this, name] (id)
             {
                 source.setTimeSignature (name);

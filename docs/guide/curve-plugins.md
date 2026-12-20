@@ -44,6 +44,8 @@ Controls the Music app or Spotify, so you can play along to a song without leavi
 
 Its window shows what's playing, with its artwork, and plays and pauses it, goes to the next or previous track, and moves through the song.
 
+The slider after the controls sets the volume in Music or Spotify, which is the app's own volume, not your Mac's. Map Volume to a knob or an expression pedal with [MIDI Learn](midi-control.md) to change it as you play. A change made in the app itself shows when Music Remote next asks the app what's playing, which can take up to 15 seconds. A small window leaves out the slider when there's no room for it.
+
 - **Music:** search your library in the Library tab, or play one of your playlists. Search Apple Music opens the search in the Music app, for songs that aren't in your library.
 - **Spotify:** Curve can't search Spotify. In Spotify, select Share > Copy Link on a song, album or playlist, then paste the link into Music Remote and press Return.
 

@@ -420,7 +420,16 @@ private:
         PopupMenu menu;
         const auto current = transport().getTimeSignature();
 
+        int lastDenominator = 0;
+
         for (const auto& sig : HostTransport::getCommonTimeSignatures())
+        {
+            // A line between the halves, quarters and eighths
+            if (lastDenominator != 0 && sig.denominator != lastDenominator)
+                menu.addSeparator();
+
+            lastDenominator = sig.denominator;
+
             menu.addItem (sig.describe(), true, sig == current, [safeThis = SafePointer<TransportStrip> (this), sig]
             {
                 // The strip may have gone while the menu was open, e.g. its window closed
@@ -430,6 +439,7 @@ private:
                     safeThis->refresh();
                 }
             });
+        }
 
         menu.showMenuAsync (PopupMenu::Options().withTargetComponent (signatureButton).withDeletionCheck (*this));
     }

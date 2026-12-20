@@ -106,7 +106,7 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse and Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous and Level |
 | Metronome | Volume, Accent and Clicks |
-| Music Remote | Play/Pause, Next Track and Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track and Volume |
 | Score Viewer | Next Page and Previous Page |
 | IR Loader | Next IR and Previous IR, and its knobs |
 | NAM Loader | Next Model and Previous Model, Output Mode and its knobs |

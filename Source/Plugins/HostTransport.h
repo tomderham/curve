@@ -66,11 +66,12 @@ public:
         }
     };
 
-    /** The ones offered to choose from */
+    /** The ones offered to choose from, grouped by the beat's note value, as the menus show them */
     static const std::vector<TimeSignature>& getCommonTimeSignatures()
     {
-        static const std::vector<TimeSignature> common { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 },
-                                                         { 6, 8 }, { 7, 8 }, { 9, 8 }, { 12, 8 } };
+        static const std::vector<TimeSignature> common { { 2, 2 }, { 3, 2 },
+                                                         { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 7, 4 },
+                                                         { 3, 8 }, { 5, 8 }, { 6, 8 }, { 7, 8 }, { 9, 8 }, { 12, 8 }, { 15, 8 } };
         return common;
     }
 

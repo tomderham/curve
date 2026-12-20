@@ -43,14 +43,16 @@ namespace
     }
 
     // Durations and positions as whole tenths of a second, as AppleScript writes decimals as the
-    // Mac's region does, e.g. with a comma
+    // Mac's region does, e.g. with a comma. The app's own volume follows its state, read here
+    // rather than in a script of its own, so it costs no more processes
     const char* musicNowPlayingScript = R"(
 if application "Music" is running then
     tell application "Music"
         set s to player state as text
-        if s is "stopped" then return "stopped"
+        set v to sound volume
+        if s is "stopped" then return "stopped" & linefeed & v
         set t to current track
-        return s & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & (round ((duration of t) * 10)) & linefeed & (round (player position * 10)) & linefeed & (persistent ID of t)
+        return s & linefeed & v & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & (round ((duration of t) * 10)) & linefeed & (round (player position * 10)) & linefeed & (persistent ID of t)
     end tell
 end if
 return ""
@@ -60,9 +62,10 @@ return ""
 if application "Spotify" is running then
     tell application "Spotify"
         set s to player state as text
-        if s is "stopped" then return "stopped"
+        set v to sound volume
+        if s is "stopped" then return "stopped" & linefeed & v
         set t to current track
-        return s & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & ((duration of t) div 100) & linefeed & (round (player position * 10)) & linefeed & (id of t) & linefeed & (artwork url of t)
+        return s & linefeed & v & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & ((duration of t) div 100) & linefeed & (round (player position * 10)) & linefeed & (id of t) & linefeed & (artwork url of t)
     end tell
 end if
 return ""
@@ -353,6 +356,24 @@ public:
         setUp (nextButton, music.getNextParameter(), 3, "Go to the next track");
         playButton.large = true;
 
+        // The app's own volume, set as it's dragged; shown as the app last said, not while it's dragged
+        volumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+        volumeSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        volumeSlider.setRange (0.0, 100.0, 1.0);
+        volumeSlider.setColour (juce::Slider::trackColourId, juce::Colours::white.withAlpha (0.55f));
+        volumeSlider.setColour (juce::Slider::backgroundColourId, juce::Colours::white.withAlpha (0.12f));
+        volumeSlider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
+        volumeSlider.setTooltip ("The volume in Music or Spotify, not the Mac's (MIDI-learnable)");
+        volumeSlider.setWantsKeyboardFocus (false);
+        volumeSlider.onDragStart = [this] { music.getVolumeParameter().beginChangeGesture(); };
+        volumeSlider.onDragEnd = [this] { music.getVolumeParameter().endChangeGesture(); };
+        volumeSlider.onValueChange = [this]
+        {
+            auto& p = music.getVolumeParameter();
+            p.setValueNotifyingHost (p.getRange().convertTo0to1 ((float) volumeSlider.getValue()));
+        };
+        addChildComponent (volumeSlider);
+
         searchBox.setTextToShowWhenEmpty ("Search your Music library", Curve::Colours::dimText);
         searchBox.setFont (juce::FontOptions (13.5f));
         searchBox.setIndents (8, 6);
@@ -515,6 +536,22 @@ public:
             }
         }
 
+        // A speaker before the volume
+        if (volumeSlider.isVisible() && ! speakerArea.isEmpty())
+        {
+            const auto b = speakerArea.toFloat();
+            juce::Path speaker;
+            speaker.startNewSubPath (b.getX(), b.getY() + b.getHeight() * 0.35f);
+            speaker.lineTo (b.getX() + b.getWidth() * 0.3f, b.getY() + b.getHeight() * 0.35f);
+            speaker.lineTo (b.getX() + b.getWidth() * 0.65f, b.getY());
+            speaker.lineTo (b.getX() + b.getWidth() * 0.65f, b.getBottom());
+            speaker.lineTo (b.getX() + b.getWidth() * 0.3f, b.getY() + b.getHeight() * 0.65f);
+            speaker.lineTo (b.getX(), b.getY() + b.getHeight() * 0.65f);
+            speaker.closeSubPath();
+            g.setColour (Curve::Colours::dimText.withAlpha (volumeSlider.isEnabled() ? 1.0f : 0.4f));
+            g.fillPath (speaker);
+        }
+
         // Where it is in the track, which a click moves
         if (now.duration > 0.0 && ! positionArea.isEmpty())
         {
@@ -572,6 +609,7 @@ public:
             playButton.setBounds (transport.removeFromLeft (buttonSize + 4).withSizeKeepingCentre (buttonSize + 4, buttonSize + 4));
             transport.removeFromLeft (8);
             nextButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
+            layOutVolume (transport);
 
             layOutLibraryOnOneRow (r);
             list.setRowHeight (smallRowHeight);
@@ -600,6 +638,7 @@ public:
             playButton.setBounds (transport.removeFromLeft (buttonSize + 4).withSizeKeepingCentre (buttonSize + 4, buttonSize + 4));
             transport.removeFromLeft (8);
             nextButton.setBounds (transport.removeFromLeft (buttonSize).withSizeKeepingCentre (buttonSize, buttonSize));
+            layOutVolume (transport);
 
             if (showsLibrary)
             {
@@ -631,6 +670,7 @@ public:
             playButton.setBounds (transport.removeFromLeft (40));
             transport.removeFromLeft (8);
             nextButton.setBounds (transport.removeFromLeft (36).withSizeKeepingCentre (36, 36));
+            layOutVolume (transport);
 
             r.removeFromTop (10);
             positionArea = r.removeFromTop (14);
@@ -643,6 +683,26 @@ public:
 
         if (std::tuple (isCompact, showsLibrary, catalogueFits) != wasLayout)
             update();
+
+        updateVolume();
+    }
+
+    // The volume after the transport, with a speaker before it, if there's room for a usable slider
+    void layOutVolume (juce::Rectangle<int> row)
+    {
+        row.removeFromLeft (14);
+        row = row.withWidth (juce::jmin (row.getWidth(), 160));
+
+        if (row.getWidth() < 72)
+        {
+            speakerArea = {};
+            volumeSlider.setBounds ({});
+            return;
+        }
+
+        speakerArea = row.removeFromLeft (14).withSizeKeepingCentre (14, 14);
+        row.removeFromLeft (4);
+        volumeSlider.setBounds (row.withSizeKeepingCentre (row.getWidth(), 24));
     }
 
     // Where it is in the track, across the bottom of the header, if the rest still fits above it
@@ -787,6 +847,32 @@ private:
 
         for (auto* b : { &previousButton, &playButton, &nextButton })
             b->setVisible (! notAllowed);
+
+        updateVolume();
+    }
+
+    // As the app last said, or as set from elsewhere, e.g. a MIDI pedal; not while it's dragged.
+    // Dimmed until an app says what it is, e.g. neither is open
+    void updateVolume()
+    {
+        const auto volume = music.getNowPlaying().volume;
+        const bool notAllowed = music.getProblem().containsIgnoreCase ("allow");
+        const bool shows = ! notAllowed && ! volumeSlider.getBounds().isEmpty();
+
+        if (volumeSlider.isVisible() != shows)
+        {
+            volumeSlider.setVisible (shows);
+            repaint (speakerArea);
+        }
+
+        if (volumeSlider.isEnabled() != (volume >= 0))
+        {
+            volumeSlider.setEnabled (volume >= 0);
+            repaint (speakerArea);
+        }
+
+        if (volume >= 0 && ! volumeSlider.isMouseButtonDown() && juce::roundToInt (volumeSlider.getValue()) != volume)
+            volumeSlider.setValue (volume, juce::dontSendNotification);
     }
 
     void runSearch()
@@ -892,6 +978,8 @@ private:
 
     MusicNode& music;
     GlyphButton previousButton, playButton, nextButton;
+    juce::Slider volumeSlider;
+    juce::Rectangle<int> speakerArea;
     juce::TextEditor searchBox, linkBox;
     juce::TextButton searchTab, playlistsTab, allowButton, catalogueButton;
     juce::Label emptyLabel;
@@ -934,6 +1022,17 @@ MusicNode::MusicNode()
     add ("playPause", "Play/Pause", playPauseParam);
     add ("next",      "Next Track", nextParam);
     add ("previous",  "Previous Track", previousParam);
+
+    // Not saved: it's the app's, and follows it
+    InternalParameter::Options volumeOptions;
+    volumeOptions.label = "%";
+    volumeOptions.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    volumeOptions.textToValue = [] (const juce::String& t) { return (float) t.getIntValue(); };
+    auto volume = std::make_unique<InternalParameter> ("volume", "Volume", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f),
+                                                       100.0f, std::move (volumeOptions));
+    volumeParam = volume.get();
+    addHostedParameter (std::move (volume));
+    volumeParam->addListener (this);
 }
 
 MusicNode::~MusicNode()
@@ -958,7 +1057,7 @@ MusicNode::~MusicNode()
         worker = nullptr;
     }
 
-    for (auto* p : { playPauseParam, nextParam, previousParam })
+    for (auto* p : { playPauseParam, nextParam, previousParam, volumeParam })
         p->removeListener (this);
 }
 
@@ -1088,6 +1187,46 @@ void MusicNode::seek (double seconds)
     positionReadAtMs = juce::Time::getMillisecondCounterHiRes();
 }
 
+void MusicNode::setVolume (int volume)
+{
+    volume = juce::jlimit (0, 100, volume);
+
+    {
+        const juce::ScopedLock sl (lock);
+        nowPlaying.volume = volume;
+    }
+
+    volumeSetAtMs = juce::Time::getMillisecondCounterHiRes();
+    volumeParam->setValue (volumeParam->getRange().convertTo0to1 ((float) volume)); // in step, without telling its listeners again
+    volumeSend->wanted = volume;
+    sendChangeMessage();
+
+    // One script at a time: one already waiting reads the latest value as it runs
+    if (! volumeSend->queued)
+        sendVolume();
+}
+
+void MusicNode::sendVolume()
+{
+    volumeSend->queued = true;
+    const auto script = controlScript ("set sound volume to {volume}", "set sound volume to {volume}");
+
+    getWorker().add ([script, send = volumeSend]
+    {
+        const auto volume = send->wanted.load();
+        Worker::runScript (script.replace ("{volume}", juce::String (volume)));
+        return juce::String (volume);
+    },
+    [this, weak = std::weak_ptr<bool> (alive), send = volumeSend] (const juce::String& sent)
+    {
+        send->queued = false;
+
+        // Moved again while it was being sent: the latest, once more
+        if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive && sent.getIntValue() != send->wanted.load())
+            sendVolume();
+    });
+}
+
 void MusicNode::playTrack (const juce::String& id)
 {
     runControl ("tell application \"Music\" to play (first track of library playlist 1 whose persistent ID is " + quoted (id) + ")");
@@ -1203,19 +1342,25 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
         NowPlaying n;
         const auto lines = juce::StringArray::fromLines (output);
 
-        // Only what the script reports: not an error, e.g. the app not answering
-        if (lines.size() < 7 || lines[0] == "stopped" || lines[0].startsWith ("error"))
+        // Only what the script reports: not an error, e.g. the app not answering. Stopped, only
+        // its volume
+        if (lines.size() < 2 || lines[0].startsWith ("error") || ! lines[1].containsOnly ("0123456789"))
+            return n;
+
+        n.volume = juce::jlimit (0, 100, lines[1].getIntValue());
+
+        if (lines.size() < 8 || lines[0] == "stopped")
             return n;
 
         n.app = app;
         n.isPlaying = lines[0] == "playing";
-        n.title = lines[1];
-        n.artist = lines[2];
-        n.album = lines[3];
-        n.duration = lines[4].getIntValue() / 10.0;
-        n.position = lines[5].getIntValue() / 10.0;
-        n.trackID = lines[6];
-        n.artworkURL = lines.size() > 7 ? lines[7] : juce::String();
+        n.title = lines[2];
+        n.artist = lines[3];
+        n.album = lines[4];
+        n.duration = lines[5].getIntValue() / 10.0;
+        n.position = lines[6].getIntValue() / 10.0;
+        n.trackID = lines[7];
+        n.artworkURL = lines.size() > 8 ? lines[8] : juce::String();
         return n;
     };
 
@@ -1233,6 +1378,14 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
     auto chosen = fromMusic.isPlaying ? fromMusic : fromSpotify.isPlaying ? fromSpotify
                 : fromMusic.app != App::none ? fromMusic : fromSpotify;
 
+    // Neither has a track: the volume of the one a control goes to, as controlScript() picks it
+    if (chosen.app == App::none)
+        chosen.volume = fromSpotify.volume >= 0 && fromMusic.volume < 0 ? fromSpotify.volume : fromMusic.volume;
+
+    // Not while one's being sent, or just after: an answer asked before then has the old volume,
+    // and would move the slider back
+    const bool keepVolume = volumeSend->queued || juce::Time::getMillisecondCounterHiRes() - volumeSetAtMs < 1500.0;
+
     // Not while the other app can be controlled and has something to control
     juce::String newProblem;
 
@@ -1249,10 +1402,16 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
         if (! newTrack)
             chosen.artwork = nowPlaying.artwork;
 
+        if (keepVolume)
+            chosen.volume = nowPlaying.volume;
+
         nowPlaying = chosen;
         positionReadAtMs = juce::Time::getMillisecondCounterHiRes();
         problem = newProblem;
     }
+
+    if (chosen.volume >= 0 && ! keepVolume)
+        volumeParam->setValue (volumeParam->getRange().convertTo0to1 ((float) chosen.volume));
 
     // Its artwork, once per track
     if (newTrack && chosen.app != App::none)
@@ -1336,6 +1495,14 @@ return "ok"
 
 void MusicNode::parameterValueChanged (int index, float newValue)
 {
+    // Any thread, e.g. MIDI's: set on the message thread
+    if (index == volumeParam->getParameterIndex())
+    {
+        volumeMoved = juce::roundToInt (volumeParam->getRange().convertFrom0to1 (newValue));
+        triggerAsyncUpdate();
+        return;
+    }
+
     if (newValue < 0.5f)
         return;
 
@@ -1355,6 +1522,9 @@ void MusicNode::handleAsyncUpdate()
     for (auto n = pressedPlayPause.exchange (0); n > 0; --n)   playPause();
     for (auto n = pressedNext.exchange (0); n > 0; --n)        next();
     for (auto n = pressedPrevious.exchange (0); n > 0; --n)    previous();
+
+    if (const auto volume = volumeMoved.exchange (-1); volume >= 0)
+        setVolume (volume);
 }
 
 juce::AudioProcessorEditor* MusicNode::createEditor()
@@ -1365,7 +1535,7 @@ juce::AudioProcessorEditor* MusicNode::createEditor()
 void MusicNode::fillInPluginDescription (juce::PluginDescription& description) const
 {
     description.name = getName();
-    description.descriptiveName = "Controls Music or Spotify apps: playback and search";
+    description.descriptiveName = "Controls Music or Spotify apps: playback, volume and search";
     description.pluginFormatName = "Internal";
     description.category = "Plugins";
     description.fileOrIdentifier = getName();
