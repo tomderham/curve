@@ -499,8 +499,9 @@ namespace CompactView
     struct Saved
     {
         std::string id, name;
+        std::string label {};  // The name it's shown by, if it's been given one; else its own
 
-        bool operator== (const Saved& other) const    { return id == other.id && name == other.name; }
+        bool operator== (const Saved& other) const    { return id == other.id && name == other.name && label == other.label; }
     };
 
     namespace detail
@@ -561,7 +562,7 @@ namespace CompactView
         }
     }
 
-    /** "id|name;id|name", with %, | and ; escaped. */
+    /** "id|name;id|name|label", with %, | and ; escaped; a label only if it's been given one. */
     inline std::string encode (const std::vector<Saved>& list)
     {
         std::string out;
@@ -572,6 +573,9 @@ namespace CompactView
                 out += ';';
 
             out += detail::escape (s.id) + '|' + detail::escape (s.name);
+
+            if (! s.label.empty())
+                out += '|' + detail::escape (s.label);
         }
 
         return out;
@@ -596,7 +600,10 @@ namespace CompactView
                 const auto bar = item.find ('|');
                 Saved s;
                 s.id = detail::unescape (item.substr (0, bar));
-                s.name = bar == std::string::npos ? std::string() : detail::unescape (item.substr (bar + 1));
+                const auto rest = bar == std::string::npos ? std::string() : item.substr (bar + 1);
+                const auto labelBar = rest.find ('|');
+                s.name = detail::unescape (rest.substr (0, labelBar));
+                s.label = labelBar == std::string::npos ? std::string() : detail::unescape (rest.substr (labelBar + 1));
 
                 if (! s.id.empty() || ! s.name.empty())
                     list.push_back (s);

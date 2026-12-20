@@ -7,7 +7,7 @@ Curve에는 다음 플러그인이 포함되어 있습니다. 프리셋에 플�
 Meter, Tuner, Audio Recorder, Looper, Player, Metronome, Music Remote의 창을 무대용 레이아웃에 맞추는 등의 이유로 작게 줄이면, 연주에 쓰는 컨트롤은 남기고 작아질수록 옵션을 생략합니다. 창을 키우면 다시 나타납니다.
 
 
-Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch와 이펙트(BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo, Tremolo)의 창은 크기를 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 플러그인 이름 아래에 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume과 이펙트는 그 전에 먼저 페달 본래의 노브처럼 연주에 쓰는 컨트롤만 표시합니다. A/B Switch, Delay, Gain, Pan, Stereo Utility에는 풋스위치가 없으며, 컨트롤을 읽을 수 있는 크기까지만 작아집니다.
+Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch와 이펙트(BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo, Tremolo)의 창은 크기를 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다. 창의 제목 막대에는 Rodent 같은 모델 이름이 표시되며, 잠긴 창의 제목 막대가 아무것도 표시하지 않도록(Nothing) 설정된 경우에는 이름이 풋스위치 위나 Live Controls 또는 Custom Controls 위에 표시됩니다. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume과 이펙트는 그 전에 먼저 페달 본래의 노브처럼 연주에 쓰는 컨트롤만 표시합니다. A/B Switch, Delay, Gain, Pan, Stereo Utility에는 풋스위치가 없으며, 컨트롤을 읽을 수 있는 크기까지만 작아집니다.
 
 제목 막대의 초록색 버튼을 누르면 이 창들은 모든 컨트롤이 보이는 크기가 되고, 다시 누르면 이전 크기로 돌아갑니다.
 
@@ -37,7 +37,7 @@ Custom Controls는 직접 고른 컨트롤을 최대 8개까지 풋스위치 옆
 
 페이지는 버튼이나 트랙패드 쓸어넘기기로 넘기며, Curve가 활성 앱일 때는 화살표 키, Page Up과 Page Down, 또는 대부분의 Bluetooth 페이지 넘김 페달이 보내는 스페이스 바로도 넘길 수 있습니다. [MIDI Learn](midi-control.md)으로 Next Page와 Previous Page를 컨트롤러에 매핑할 수도 있습니다. Two Pages를 클릭하면 두 페이지를 나란히 표시합니다.
 
-파일과 페이지는 프리셋과 함께 저장됩니다. Vary by Scene으로 설정하면 [장면](presets.md)마다 다른 페이지를 지정할 수 있습니다. 프리셋의 플러그인 창이 제목 막대를 숨긴 채 [잠겨](editor.md) 있으면 악보만 표시합니다. Open...은 문서 폴더, 또는 Preferences의 Files 탭에서 선택한 폴더에서 시작합니다.
+파일과 페이지는 프리셋과 함께 저장됩니다. Vary by Scene으로 설정하면 [장면](presets.md)마다 다른 페이지를 지정할 수 있습니다. 프리셋의 플러그인 창이 [잠겨](editor.md) 있으면 악보만 표시합니다. Open...은 문서 폴더, 또는 Preferences의 Files 탭에서 선택한 폴더에서 시작합니다.
 
 ### Music Remote
 

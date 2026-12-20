@@ -199,7 +199,7 @@ public:
         return nil;
     }
 
-    // As WindowArrangement::setTitleBarHidden does for a locked window in Curve. Changing whether
+    // As WindowArrangement::setTitleBar() once did for a locked window in Curve. Changing whether
     // a window is titled makes AppKit detach and re-attach the window's views, the plug-in's included
     void setTitleBarHidden (bool shouldHide)
     {
@@ -223,6 +223,7 @@ public:
         reattach     Recreate the window's peer, which moves the view to a new window
         lock         Lock it as Curve does, with WindowArrangement's own code
         lock-toggle  Lock it, unlock it, and lock it again
+        lock-name    As lock-toggle, the title bar showing only the window's name
     */
     void applyWindowChange (const juce::String& mode)
     {
@@ -241,28 +242,81 @@ public:
             addToDesktop (getDesktopWindowStyleFlags());
             setVisible (true);
         }
-        else if (mode == "lock" || mode == "lock-toggle")
+        else if (mode == "lock" || mode == "lock-toggle" || mode == "lock-name")
         {
             // As PluginWindow::applyLock, for an editor that can be resized from its edges or not
-            const auto lock = [this] (bool isLocked, bool editorIsResizable)
+            const auto lock = [this, &mode] (bool isLocked, bool editorIsResizable)
             {
+                using TitleBar = WindowArrangement::TitleBar;
                 WindowArrangement::setMovable (*this, ! isLocked);
                 WindowArrangement::setResizableByEdges (*this, ! isLocked && editorIsResizable);
-                WindowArrangement::setTitleBarHidden (*this, isLocked);
+                WindowArrangement::setTitleBar (*this, ! isLocked ? TitleBar::full : mode == "lock-name" ? TitleBar::nameOnly : TitleBar::hidden);
             };
 
             const auto before = getScreenBounds();
+
+            if (NSWindow* window = getNSWindow())
+                logLine ("INFO unlocked_before title_field=" + describeTitleField (titleBarOf (window)));
+
             lock (true, isResizable());
 
             // Unlocked as if it could be resized, so that switches too, whatever the editor reports
-            if (mode == "lock-toggle")
+            if (mode == "lock-toggle" || mode == "lock-name")
             {
                 lock (false, true);
+
+                // Unlocked, no name of Curve's own drawing is left over the title bar, and AppKit's
+                // title is where it was before (see WindowArrangement's showLockedTitle())
+                if (NSWindow* window = getNSWindow())
+                {
+                    [[[window contentView] superview] layoutSubtreeIfNeeded];
+                    [window displayIfNeeded];
+                    logLine ("INFO unlocked locked_titles=" + juce::String (countLockedTitles ([[window contentView] superview]))
+                             + " title_field=" + describeTitleField (titleBarOf (window)));
+                }
+
                 lock (true, true);
             }
 
             describeLockedWindow (before);
         }
+    }
+
+    // Where AppKit's own title is, and its font, so one left out of place after unlocking shows
+    static juce::String describeTitleField (NSView* view)
+    {
+        if ([view isKindOfClass: [NSTextField class]] && ! [view isHidden])
+        {
+            NSTextField* field = (NSTextField*) view;
+            const NSRect r = [view convertRect: [view bounds] toView: nil];
+            return juce::String::formatted ("%.0f,%.0f,%.0fx%.0f", r.origin.x, r.origin.y, r.size.width, r.size.height)
+                   + " font=" + juce::String ([[[field font] fontName] UTF8String]) + "/" + juce::String ([[field font] pointSize]);
+        }
+
+        for (NSView* child in [view subviews])
+            if (const auto found = describeTitleField (child); found.isNotEmpty())
+                return found;
+
+        return {};
+    }
+
+    static NSView* titleBarOf (NSWindow* window)
+    {
+        for (NSView* view in [[[window contentView] superview] subviews])
+            if ([NSStringFromClass ([view class]) isEqualToString: @"NSTitlebarContainerView"])
+                return view;
+
+        return nil;
+    }
+
+    static int countLockedTitles (NSView* view)
+    {
+        int count = [NSStringFromClass ([view class]) isEqualToString: @"CurveLockedTitleView"] ? 1 : 0;
+
+        for (NSView* child in [view subviews])
+            count += countLockedTitles (child);
+
+        return count;
     }
 
     // Where the content went, and what a click in the title bar's place would reach
@@ -453,7 +507,7 @@ TestConfig parseArgs (const juce::StringArray& args)
         else if (a == "--window-change")
         {
             cfg.windowChange = nextVal();
-            if (! juce::StringArray { "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle" }.contains (cfg.windowChange))
+            if (! juce::StringArray { "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle", "lock-name" }.contains (cfg.windowChange))
                 cfg.badArgument = "--window-change " + cfg.windowChange;
         }
         else if (a == "--audio-thread")

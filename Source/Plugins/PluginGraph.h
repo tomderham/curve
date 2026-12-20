@@ -276,7 +276,7 @@ public:
 
     // Whether this graph's windows are locked: the lock is the preset's, so a master's never are
     bool arePluginWindowsLocked() const;
-    void setPluginWindowTitleBarsHiddenWhenLocked (bool shouldHide);
+    void setPluginWindowLockedTitle (PluginWindow::LockedTitle);
     void setPluginWindowBackdropShownWhenLocked (bool shouldShow);
 
     // Puts the backdrop behind the plug-in windows while they're locked, if that's set, covering them

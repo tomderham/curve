@@ -402,6 +402,33 @@ private:
         return {};
     }
 
+    /** Its name for its window's title: the circuit, and what it is where the circuit's name is
+        only letters, e.g. "Rodent", but "TS Overdrive". */
+    static juce::String shortName (Model model, int circuit)
+    {
+        const auto named = [circuit, model] (const juce::StringArray& names, const juce::StringArray& alone)
+        {
+            const auto name = names[circuit];
+
+            if (name.isEmpty())
+                return modelName (model);
+
+            return alone.contains (name) ? name : name + " " + modelName (model);
+        };
+
+        switch (model)
+        {
+            case Model::overdrive:   return named (overdriveCircuitNames(), { "Transparent", "Clean Blend" });
+            case Model::distortion:  return named (distortionCircuitNames(), { "Rodent", "Shred" });
+            case Model::fuzz:        return named (fuzzCircuitNames(), {});
+            case Model::boost:       return named (boostCircuitNames(), {});
+            case Model::tape:
+            case Model::transformer:
+            case Model::tube:        break;
+        }
+        return modelName (model);
+    }
+
     /** The pedal circuit's knobs in its order (none for Tape, Transformer and Tube). */
     std::vector<std::pair<juce::Slider*, juce::Label*>> pedalKnobs() const
     {
@@ -475,7 +502,7 @@ private:
         const int circuit = node.getCircuit (model);
         const auto colour = circuitColour (model, circuit);
         setAccent (colour);
-        setCompactName (modelName (model));
+        setCompactName (shortName (model, circuit));
 
         for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider,
                               &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider, &driveSlider, &blendSlider })

@@ -188,6 +188,7 @@ public:
         setUsingNativeTitleBar (true);
 
         setSize (400, 300);
+        givenName = getName();
 
         // A plug-in with a compact view opens in it (see switchView())
         hasTwoViews = type == Type::normal && hasCompactView (*node);
@@ -211,6 +212,7 @@ public:
                          : ui->getLocalBounds());
             setContentOwned (ui, true);
             editorIsResizable = ui->isResizable();
+            connectEditorName();
 
             // With two views, resizable whichever it shows, as JUCE makes the window again to change
             // that (see isPinned())
@@ -446,6 +448,17 @@ public:
 
     bool hasTitleBar() const    { return ! (isLocked() && areTitleBarsHiddenWhenLocked()); }
 
+    /** Its title bar's height as macOS draws it, which differs between versions of macOS; the
+        standard one while it has none. */
+    int getTitleBarHeightNow() const
+    {
+        if (auto* peer = getPeer())
+            if (const auto frame = peer->getFrameSizeIfPresent(); frame && frame->getTop() > 0)
+                return frame->getTop();
+
+        return titleBarHeight;
+    }
+
     /** A plug-in's own window, or its generic one: what's laid out for a scene, and locked with it.
         Its other windows, e.g. Configure I/O, are tools, opened for a moment, so they're neither
         locked in place nor without a title bar. */
@@ -529,14 +542,36 @@ public:
         setName (editingCrop ? uncroppedName + croppingSuffix() : uncroppedName);
     }
 
-    /** Names the window, as its node is named, keeping the cropping hint while it's cropped. */
+    /** Names the window, as its node is named, keeping the cropping hint while it's cropped. One
+        of Curve's own effects that isn't renamed says which of its models it is, e.g. its circuit. */
     void setBaseName (const String& name)
     {
+        givenName = name;
+        updateName();
+    }
+
+    /** As setBaseName() last named it, or its effect's model now. */
+    void updateName()
+    {
+        auto name = givenName;
+
+        if (node != nullptr && node->properties["customNodeName"].toString().isEmpty())
+            if (auto* own = dynamic_cast<Curve::ScalingEditor*> (getContentComponent()); own != nullptr && own->getShortName().isNotEmpty())
+                name = own->getShortName();
+
         if (editingCrop)
             uncroppedName = name;
 
+        if (auto* own = dynamic_cast<Curve::ScalingEditor*> (getContentComponent()))
+            own->setShownName (name);
+
         if (const auto title = editingCrop ? name + croppingSuffix() : name; getName() != title)
+        {
             setName (title);
+
+            // A locked one's name, which Curve draws
+            keepTitleBarAsLocked();
+        }
     }
 
     /** Shows the whole plug-in again, where it is on the screen. */
@@ -643,6 +678,10 @@ public:
 
     void closeButtonPressed() override
     {
+        // Not locked, e.g. from Command-W, as there's no button to close it by then
+        if (isLocked())
+            return;
+
         // Before this is deleted with the window
         const auto notify = onClosed;
         activeWindowList.removeObject (this);
@@ -868,6 +907,10 @@ public:
         returned, as switching deletes the editor that's showing. */
     bool zoomRequested() override
     {
+        // Not from a double-click on a locked window's name
+        if (isLocked())
+            return true;
+
         if (zoomsFromView())
         {
             MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
@@ -939,6 +982,7 @@ public:
                                       : ui->getLocalBounds());
             setContentOwned (ui, true);
             editorIsResizable = ui->isResizable();
+            connectEditorName();
 
             if (resizesToSaved)
                 setBoundsConstrained (getBounds().withSize (savedWidth, savedHeight));
@@ -990,25 +1034,30 @@ public:
         place on stage. Each scene has its own, saved with it (see PluginGraph::setPluginWindowPositionsLocked()) */
     static bool arePositionsLocked()    { return WindowLock::locked.load(); }
 
-    /** Whether locked windows also hide their title bars, for a clean layout on stage */
-    static bool areTitleBarsHiddenWhenLocked()
+    /** What a locked window's title bar shows: only the window's name, so a layout looks as it
+        did while it was arranged, and each window says what it is; or nothing, only the plug-ins. */
+    enum class LockedTitle { name = 0, nothing = 1 };
+
+    static LockedTitle getLockedTitle()
     {
         if (auto* settings = getAppProperties().getUserSettings())
-            return settings->getBoolValue (hideTitleBarsSetting, true);
+            return settings->getIntValue (lockedTitleSetting, 0) == (int) LockedTitle::nothing ? LockedTitle::nothing : LockedTitle::name;
 
-        return true;
+        return LockedTitle::name;
     }
 
-    static void setTitleBarsHiddenWhenLocked (bool shouldHide)
+    static void setLockedTitle (LockedTitle title)
     {
         if (auto* settings = getAppProperties().getUserSettings())
         {
-            settings->setValue (hideTitleBarsSetting, shouldHide);
+            settings->setValue (lockedTitleSetting, (int) title);
             settings->saveIfNeeded();
         }
     }
 
-    static constexpr const char* hideTitleBarsSetting = "pluginWindowTitleBarsHiddenWhenLocked";
+    static bool areTitleBarsHiddenWhenLocked()  { return getLockedTitle() == LockedTitle::nothing; }
+
+    static constexpr const char* lockedTitleSetting = "pluginWindowLockedTitle";
 
     /** Whether locked windows have a backdrop behind them (see PluginGraph::updateBackdrop()) */
     static bool isBackdropShownWhenLocked()
@@ -1030,8 +1079,9 @@ public:
 
     static constexpr const char* backdropSetting = "pluginWindowBackdropWhenLocked";
 
-    /** Locked, the window can't be dragged or resized from its edges, and hides its title bar if
-        that's set. A plug-in can still resize itself, e.g. from its own size menu. */
+    /** Locked, the window can't be dragged or resized from its edges, and its title bar shows only
+        its name, or nothing, as that's set. A plug-in can still resize itself, e.g. from its own
+        size menu. */
     void applyLock (bool shouldLock)
     {
         if (! isLockable())
@@ -1045,15 +1095,16 @@ public:
         WindowArrangement::setMovable (*this, ! shouldLock);
         WindowArrangement::setResizableByEdges (*this, ! shouldLock && (editorIsResizable || editingCrop || isPinned()));
         WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
-        WindowArrangement::setTitleBarHidden (*this, shouldLock && areTitleBarsHiddenWhenLocked());
+        WindowArrangement::setTitleBar (*this, getTitleBarStyle (shouldLock));
+        showNameInEditor();
 
         // AppKit can make the title bar's views again once the style's changed, e.g. of the key
         // window, which the one last dragged is: hidden again then, too
-        if (shouldLock && areTitleBarsHiddenWhenLocked())
+        if (shouldLock)
             MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
             {
                 if (safeThis != nullptr)
-                    safeThis->keepTitleBarHidden();
+                    safeThis->keepTitleBarAsLocked();
             });
     }
 
@@ -1061,13 +1112,37 @@ public:
     void activeWindowStatusChanged() override
     {
         DocumentWindow::activeWindowStatusChanged();
-        keepTitleBarHidden();
+        keepTitleBarAsLocked();
     }
 
-    void keepTitleBarHidden()
+    void keepTitleBarAsLocked()
     {
-        if (isLocked() && areTitleBarsHiddenWhenLocked())
-            WindowArrangement::setTitleBarHidden (*this, true);
+        if (isLocked())
+            WindowArrangement::setTitleBar (*this, getTitleBarStyle (true));
+    }
+
+    static WindowArrangement::TitleBar getTitleBarStyle (bool locked)
+    {
+        using TitleBar = WindowArrangement::TitleBar;
+        return ! locked ? TitleBar::full : areTitleBarsHiddenWhenLocked() ? TitleBar::hidden : TitleBar::nameOnly;
+    }
+
+    /** Named, as its editor's model changes, and named in its editor if the title bar doesn't. */
+    void connectEditorName()
+    {
+        if (auto* own = dynamic_cast<Curve::ScalingEditor*> (getContentComponent()))
+            own->onNameChanged = [this] { updateName(); };
+
+        showNameInEditor();
+        updateName();
+    }
+
+    /** One of Curve's own effects names itself over its footswitch, when it shows only that, unless
+        the title bar says what it is. */
+    void showNameInEditor()
+    {
+        if (auto* own = dynamic_cast<Curve::ScalingEditor*> (getContentComponent()))
+            own->setNamedByWindow (hasTitleBar());
     }
 
     /** The node properties, saved in presets as node attributes, that say how its window of this
@@ -1516,6 +1591,7 @@ private:
     bool isFitting = false;          // Resized to follow the editor, or to a crop, not by its edges
     Rectangle<int> lastBounds;       // Before a resize, to keep the plug-in where it was while cropping
     String uncroppedName;
+    String givenName;   // From setBaseName(): its node's name
 
     static String croppingSuffix()  { return String::fromUTF8 (" \u2014 Cropping: drag the window\u2019s edges"); }
 
@@ -1604,7 +1680,9 @@ private:
 
     // Dropped after a drag: lined up with the preset's other windows, or the display's edges, if
     // it's within a few points of lining up (see Curve::WindowPlacement::snap()). After a resize,
-    // the edges it was resized by are, if the plug-in can be that size (see snapResizedEdges())
+    // the edges it was resized by are, if the plug-in can be that size (see snapResizedEdges()).
+    // With their title bars, as locked windows show their names in them, so a layout locks as it
+    // was arranged; without, as locked windows show nothing there
     void dropped()
     {
         if (node == nullptr)
@@ -1612,7 +1690,9 @@ private:
 
         using Curve::WindowPlacement::Rect;
         const auto titleBar = hasTitleBar() ? titleBarHeight : 0;
-        const Rect content { getX(), getY(), getWidth(), getHeight() };
+        const int bar = getTitleBarHeightNow();
+        const int above = areTitleBarsHiddenWhenLocked() ? 0 : bar;
+        const Rect content { getX(), getY() - above, getWidth(), getHeight() + above };
 
         const bool wasResized = getWidth() != boundsWhenDragged.getWidth() || getHeight() != boundsWhenDragged.getHeight();
 
@@ -1624,21 +1704,24 @@ private:
 
         for (auto* w : activeWindowList)
             if (w != this && w->isLockable() && w->isVisible() && ! w->isMinimised())
-                others.push_back ({ w->getX(), w->getY(), w->getWidth(), w->getHeight() });
+            {
+                const int otherAbove = above > 0 ? w->getTitleBarHeightNow() : 0;
+                others.push_back ({ w->getX(), w->getY() - otherAbove, w->getWidth(), w->getHeight() + otherAbove });
+            }
 
         const auto displays = WindowArrangement::getDisplays();
-        const auto* display = Curve::WindowPlacement::findDisplayFor (displays, { content.x, content.y - titleBar, content.w, content.h + titleBar });
+        const auto* display = Curve::WindowPlacement::findDisplayFor (displays, { content.x, content.y + above - titleBar, content.w, content.h - above + titleBar });
 
         if (display == nullptr)
             return;
 
         if (wasResized)
         {
-            snapResizedEdges (content, others, *display);
+            snapResizedEdges (content, others, *display, above, bar);
             return;
         }
 
-        const auto offset = Curve::WindowPlacement::snap (content, others, *display, titleBarHeight);
+        const auto offset = Curve::WindowPlacement::snap (content, others, *display, bar - above);
 
         if (offset.x == 0 && offset.y == 0)
             return;
@@ -1655,14 +1738,14 @@ private:
     // some sizes, e.g. steps, or a fixed shape, and it's left as it was unless they line up exactly
     void snapResizedEdges (const Curve::WindowPlacement::Rect& content,
                            const std::vector<Curve::WindowPlacement::Rect>& others,
-                           const Curve::WindowPlacement::Display& display)
+                           const Curve::WindowPlacement::Display& display, int above, int bar)
     {
         const auto before = boundsWhenDragged;
         const Curve::WindowPlacement::Edges edges { getX() != before.getX(), getY() != before.getY(),
                                                     getRight() != before.getRight(), getBottom() != before.getBottom() };
 
-        const auto target = Curve::WindowPlacement::snapEdges (content, edges, others, display, titleBarHeight);
-        const Rectangle<int> wanted (target.x, target.y, target.w, target.h);
+        const auto target = Curve::WindowPlacement::snapEdges (content, edges, others, display, bar - above);
+        const Rectangle<int> wanted (target.x, target.y + above, target.w, target.h - above);
         const auto current = getBounds();
 
         if (wanted == current)

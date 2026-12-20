@@ -566,7 +566,7 @@ private:
         const auto source = node.getSource();
         const auto colour = modelColour (model);
         setAccent (colour);
-        setCompactName (modelName (model));
+        setCompactName (modelName (model).replace ("Envelope Filter", "Filter"));
         const int numLive = (int) liveKnobs().size();
         setBaseSizes (baseSizeFor (model), narrowSizeFor (model), liveWideSize (numLive), liveNarrowSize (numLive));
 

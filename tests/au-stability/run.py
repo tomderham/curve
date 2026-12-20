@@ -451,11 +451,11 @@ def main() -> int:
     parser.add_argument("--release-before-dispose", action="store_true",
                         help="Call releaseResources() before disposing the AU, which Curve's graph doesn't")
     parser.add_argument("--window-change", default="",
-                        choices=["", "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle"],
+                        choices=["", "hide-after", "hide-before", "toggle", "reattach", "lock", "lock-toggle", "lock-name"],
                         help="Change the editor's window as it opens: hide-after hides the title bar as Curve "
                              "does for a locked window, hide-before creates the window without one, toggle hides "
-                             "then shows it, reattach recreates the window, lock and lock-toggle lock the window "
-                             "with Curve's own WindowArrangement code")
+                             "then shows it, reattach recreates the window, lock, lock-toggle and lock-name (only the name in "
+                             "the title bar) lock the window with Curve's own WindowArrangement code")
     parser.add_argument("--seed", type=int, default=None,
                         help="Seed for the order runs are shuffled into (default: random)")
     parser.add_argument("--timeout", "-t", type=float, default=120.0,

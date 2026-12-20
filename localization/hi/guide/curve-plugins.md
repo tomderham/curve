@@ -7,7 +7,7 @@ Curve में ये प्लग-इन शामिल हैं। कि�
 Meter, Tuner, Audio Recorder, Looper, Player, Metronome या Music Remote की विंडो छोटी करें, उदाहरण के लिए किसी स्टेज लेआउट में फ़िट करने के लिए, तो वह बजाने वाले कंट्रोल रखती है, और छोटी होने के साथ विकल्प हटाती जाती है। उन्हें वापस पाने के लिए उसे बड़ा करें।
 
 
-Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch और इफ़ेक्ट्स (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo और Tremolo) की विंडो का आकार बदला जा सकता है, और उनके कंट्रोल उसी के हिसाब से बड़े या छोटे हो जाते हैं। जिनमें फ़ुटस्विच है, वे काफ़ी छोटी करने पर प्लग-इन के नाम के नीचे सिर्फ़ फ़ुटस्विच दिखाती हैं, उदाहरण के लिए किसी स्टेज लेआउट से उसे चालू-बंद करने के लिए। Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume और इफ़ेक्ट्स पहले सिर्फ़ वे कंट्रोल दिखाते हैं जो बजाते समय काम आते हैं, जैसे किसी पेडल के अपने नॉब। A/B Switch, Delay, Gain, Pan और Stereo Utility में फ़ुटस्विच नहीं है, और वे उतनी ही छोटी होती हैं जितने में उनके कंट्रोल पढ़े जा सकें।
+Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch और इफ़ेक्ट्स (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo और Tremolo) की विंडो का आकार बदला जा सकता है, और उनके कंट्रोल उसी के हिसाब से बड़े या छोटे हो जाते हैं। जिनमें फ़ुटस्विच है, वे काफ़ी छोटी करने पर सिर्फ़ फ़ुटस्विच दिखाती हैं, उदाहरण के लिए किसी स्टेज लेआउट से उसे चालू-बंद करने के लिए। विंडो का टाइटल बार बताता है कि कौन-सा मॉडल है, जैसे Rodent; अगर लॉक की गई विंडो के टाइटल बार कुछ नहीं दिखाते (Nothing), तो नाम फ़ुटस्विच के ऊपर, या Live Controls या Custom Controls के ऊपर दिखता है। Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume और इफ़ेक्ट्स पहले सिर्फ़ वे कंट्रोल दिखाते हैं जो बजाते समय काम आते हैं, जैसे किसी पेडल के अपने नॉब। A/B Switch, Delay, Gain, Pan और Stereo Utility में फ़ुटस्विच नहीं है, और वे उतनी ही छोटी होती हैं जितने में उनके कंट्रोल पढ़े जा सकें।
 
 टाइटल बार का हरा बटन इनमें से किसी भी विंडो को ऐसे आकार में ले जाता है जिसमें उसके सभी कंट्रोल दिखते हैं, और फिर वापस पहले के आकार में।
 
@@ -37,7 +37,7 @@ Custom Controls फ़ुटस्विच के साथ आपके चु
 
 पन्ने इसके बटन से, ट्रैकपैड स्वाइप से, या जब Curve सक्रिय ऐप हो तब ऐरो कीज़, Page Up और Page Down, या Space बार से पलटें, जो ज़्यादातर Bluetooth पेज-टर्नर पैडल भेजते हैं। आप [MIDI Learn](midi-control.md) से Next Page और Previous Page को किसी कंट्रोलर पर भी मैप कर सकते हैं। दो पन्ने अगल-बगल दिखाने के लिए Two Pages पर क्लिक करें।
 
-फ़ाइल और पन्ना प्रीसेट के साथ सेव होते हैं। हर [सीन](presets.md) को उसका अपना पन्ना देने के लिए इसे Vary by Scene पर सेट करें। जब प्रीसेट की प्लग-इन विंडो टाइटल बार छिपाकर [लॉक](editor.md) होती हैं, तो यह सिर्फ़ स्कोर दिखाता है। Open... आपके Documents फ़ोल्डर में शुरू होता है, या Preferences के Files टैब में चुने गए फ़ोल्डर में।
+फ़ाइल और पन्ना प्रीसेट के साथ सेव होते हैं। हर [सीन](presets.md) को उसका अपना पन्ना देने के लिए इसे Vary by Scene पर सेट करें। जब प्रीसेट की प्लग-इन विंडो [लॉक](editor.md) होती हैं, तो यह सिर्फ़ स्कोर दिखाता है। Open... आपके Documents फ़ोल्डर में शुरू होता है, या Preferences के Files टैब में चुने गए फ़ोल्डर में।
 
 ### Music Remote
 

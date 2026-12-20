@@ -255,7 +255,103 @@ static NSView* getTitleBarContainer (NSWindow* window)
     return nil;
 }
 
-void setTitleBarHidden (juce::Component& component, bool shouldHide)
+} // namespace WindowArrangement
+
+/*  A locked window's name, over its title bar: centered, light and bold on a dark bar, in Curve's
+    colours, so the name stands out and the layout looks of a piece. It takes the clicks there, so
+    a double-click doesn't zoom or minimise the window. */
+@interface CurveLockedTitleView : NSView
+@end
+
+@implementation CurveLockedTitleView
+
+- (BOOL) isOpaque                   { return YES; }
+- (BOOL) mouseDownCanMoveWindow     { return NO; }
+- (void) mouseDown: (NSEvent*) event { juce::ignoreUnused (event); }
+
+- (void) drawRect: (NSRect) dirtyRect
+{
+    juce::ignoreUnused (dirtyRect);
+    const NSRect bounds = [self bounds];
+
+    [[NSColor colorWithSRGBRed: 0x17 / 255.0 green: 0x18 / 255.0 blue: 0x1b / 255.0 alpha: 1.0] setFill];
+    NSRectFill (bounds);
+
+    // Its edge against the plug-in, as Curve's panels have
+    [[NSColor colorWithSRGBRed: 0x47 / 255.0 green: 0x48 / 255.0 blue: 0x4f / 255.0 alpha: 1.0] setFill];
+    NSRectFill (NSMakeRect (0, [self isFlipped] ? NSMaxY (bounds) - 1 : 0, NSWidth (bounds), 1));
+
+    NSMutableParagraphStyle* paragraph = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    [paragraph setAlignment: NSTextAlignmentCenter];
+    [paragraph setLineBreakMode: NSLineBreakByTruncatingTail];
+
+    NSDictionary* attributes = @{ NSFontAttributeName: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold],
+                                  NSForegroundColorAttributeName: [NSColor colorWithSRGBRed: 0xf4 / 255.0 green: 0xf4 / 255.0 blue: 0xf7 / 255.0 alpha: 1.0],
+                                  NSParagraphStyleAttributeName: paragraph };
+
+    NSString* title = [[self window] title];
+
+    if (title == nil)
+        return;
+
+    const CGFloat height = [title sizeWithAttributes: attributes].height;
+    [title drawInRect: NSMakeRect (8, NSMidY (bounds) - height / 2, NSWidth (bounds) - 16, height) withAttributes: attributes];
+}
+
+@end
+
+namespace WindowArrangement
+{
+
+static CurveLockedTitleView* findLockedTitle (NSView* frameView)
+{
+    for (NSView* view in [frameView subviews])
+        if ([view isKindOfClass: [CurveLockedTitleView class]])
+            return (CurveLockedTitleView*) view;
+
+    return nil;
+}
+
+// Over the title bar, in front of AppKit's own views there, which it may have made again. In the
+// title bar's container: a view of the window's frame itself makes AppKit lay the title bar out
+// as it once did, which it then keeps doing once the window's unlocked, the title off its left end
+static void showLockedTitle (NSWindow* window, bool shouldShow)
+{
+    NSView* container = getTitleBarContainer (window);
+
+    if (container == nil)
+        return;
+
+    CurveLockedTitleView* title = findLockedTitle (container);
+
+    if (! shouldShow)
+    {
+        [title removeFromSuperview];
+        return;
+    }
+
+    if (title == nil)
+    {
+        title = [[[CurveLockedTitleView alloc] initWithFrame: [container bounds]] autorelease];
+        [title setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+    }
+    else
+    {
+        [title setFrame: [container bounds]];
+    }
+
+    if ([[container subviews] lastObject] != title)
+    {
+        [title retain];
+        [title removeFromSuperview];
+        [container addSubview: title positioned: NSWindowAbove relativeTo: nil];
+        [title release];
+    }
+
+    [title setNeedsDisplay: YES];
+}
+
+void setTitleBar (juce::Component& component, TitleBar style)
 {
     NSWindow* window = getWindow (component);
 
@@ -264,36 +360,46 @@ void setTitleBarHidden (juce::Component& component, bool shouldHide)
 
     const auto mask = [window styleMask];
     const bool isHidden = (mask & NSWindowStyleMaskFullSizeContentView) != 0;
+    const bool shouldHide = style == TitleBar::hidden;
+    const bool hasButtons = style == TitleBar::full;
+    const auto buttons = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
 
-    // Already hidden, its title bar's views may have been made again since, e.g. by AppKit as the
-    // window became or stopped being the key window, so they're hidden again
-    if (isHidden == shouldHide)
+    if (isHidden != shouldHide)
     {
-        if (shouldHide)
-            [getTitleBarContainer (window) setHidden: YES];
+        // The window stays titled. Making it untitled, or titled again, rebuilds its views, which
+        // takes a plug-in's view out of the window and back, and some plug-ins' views are then
+        // over-released when closed. Instead the content covers the title bar, which is emptied
+        // and hidden, so clicks there reach the plug-in and don't drag or zoom the window.
+        // The frame changes by the title bar's height, so the content stays put
+        const NSRect content = [window contentRectForFrameRect: [window frame]];
 
-        return;
+        [window setStyleMask: shouldHide ? ((mask | NSWindowStyleMaskFullSizeContentView) & ~buttons)
+                                         : ((mask & ~NSWindowStyleMaskFullSizeContentView) | buttons)];
+        [window setTitlebarAppearsTransparent: shouldHide];
+        [window setTitleVisibility: shouldHide ? NSWindowTitleHidden : NSWindowTitleVisible];
+        [window setFrame: [window frameRectForContentRect: content] display: YES];
+
+        // Without the title bar's, a shadow sets it apart from the windows beside it
+        [window setHasShadow: YES];
+        [window invalidateShadow];
+    }
+    else if (! shouldHide && (mask & buttons) != buttons)
+    {
+        // Closable and minimisable with a title bar, the name only too: taking them away from a
+        // titled window that keeps its title bar, then giving them back, leaves AppKit laying the
+        // title bar out as it once did, the title pushed off its left end. The name only covers
+        // the buttons instead (see showLockedTitle()), and PluginWindow doesn't close while locked
+        [window setStyleMask: mask | buttons];
     }
 
-    // The window stays titled. Making it untitled, or titled again, rebuilds its views, which takes
-    // a plug-in's view out of the window and back, and some plug-ins' views are then over-released
-    // when closed. Instead the content covers the title bar, which is emptied and hidden, so clicks
-    // there reach the plug-in and don't drag or zoom the window.
-    // The frame changes by the title bar's height, so the content stays put
-    const NSRect content = [window contentRectForFrameRect: [window frame]];
-
-    [window setStyleMask: shouldHide ? ((mask | NSWindowStyleMaskFullSizeContentView) & ~(NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable))
-                                     : ((mask & ~NSWindowStyleMaskFullSizeContentView) | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable)];
-    [window setTitlebarAppearsTransparent: shouldHide];
-    [window setTitleVisibility: shouldHide ? NSWindowTitleHidden : NSWindowTitleVisible];
-
-    // Found after the style changes, which can make the frame's views again
+    // Found after the style changes, which can make the frame's views again, as AppKit also does
+    // e.g. as the window becomes or stops being the key window, so they're hidden again then too
     [getTitleBarContainer (window) setHidden: shouldHide];
-    [window setFrame: [window frameRectForContentRect: content] display: YES];
 
-    // Without the title bar's, a shadow sets it apart from the windows beside it
-    [window setHasShadow: YES];
-    [window invalidateShadow];
+    for (const auto kind : { NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton })
+        [[window standardWindowButton: kind] setHidden: ! hasButtons];
+
+    showLockedTitle (window, style == TitleBar::nameOnly);
 }
 
 void setResizableByEdges (juce::Component& component, bool canResize)

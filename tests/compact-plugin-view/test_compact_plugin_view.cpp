@@ -193,6 +193,11 @@ int main()
         const std::vector<Saved> list { { "1220066903", "A4" }, { "", "Lane A - Pan" }, { "x|y;z%", "na|me;%" } };
         check ("saved controls come back as they were", decode (encode (list)) == list);
         check ("the separators are escaped", encode ({ { "a|b", "c;d" } }) == "a%7Cb|c%3Bd");
+
+        const std::vector<Saved> labelled { { "12", "Gain", "Drive" }, { "13", "Level" }, { "14", "Mix", "Wet|Dry;%" } };
+        check ("a name it's shown by comes back, after its own", decode (encode (labelled)) == labelled
+                                                                  && encode ({ { "12", "Gain", "Drive" } }) == "12|Gain|Drive");
+        check ("one saved before names could be given has none", decode ("12|Gain")[0].label.empty());
         check ("nothing saved is nothing", decode ("").empty() && encode ({}).empty());
         check ("empty and malformed items are skipped", decode (";;12|Gain;|;%zz|N").size() == 2
                                                          && decode (";;12|Gain;|;%zz|N")[1].id == "%zz");

@@ -51,10 +51,14 @@ namespace WindowArrangement
     /** Whether the window can be dragged by its title bar. It can still be moved from code. */
     void setMovable (juce::Component&, bool canMove);
 
-    /** Hides the window's title bar, or shows it again, keeping its content where it is. Hidden,
-        the window can't be dragged, closed or minimised from it, so is for a locked layout.
-        Called again while hidden, it hides any of the title bar's views AppKit has made again. */
-    void setTitleBarHidden (juce::Component&, bool shouldHide);
+    /** What a window's title bar shows: all of it; only the window's name, without its buttons,
+        so it can't be closed, minimised or zoomed from it; or nothing, the content covering it. */
+    enum class TitleBar { full, nameOnly, hidden };
+
+    /** Sets what the window's title bar shows, keeping its content where it is. The name only, or
+        nothing, is for a locked layout. Called again with the same, it hides any of the title
+        bar's views AppKit has made again. */
+    void setTitleBar (juce::Component&, TitleBar);
 
     /** Whether the window's edges can be dragged to resize it. Unlike JUCE's setResizable(), it
         doesn't make the window again, which takes a plug-in's view out of it and back (some

@@ -6,7 +6,7 @@ Point at a control in one of their windows to see what it does, whether or not t
 
 Make the window of the Meter, Tuner, Audio Recorder, Looper, Player, Metronome or Music Remote smaller, for example to fit a stage layout, and it keeps the controls you play with, and leaves out options as it gets smaller. Make it bigger to get them back.
 
-The windows of Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch and the effects (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo and Tremolo) can be resized, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, under the plug-in's name, for example to switch it from a stage layout. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume and the effects first show only the controls you play with, such as a pedal's own knobs. A/B Switch, Delay, Gain, Pan and Stereo Utility have no footswitch, and go only as small as their controls stay readable.
+The windows of Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch and the effects (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo and Tremolo) can be resized, and their controls grow or shrink to fit. Those with a footswitch, made small enough, show only the footswitch, for example to switch it from a stage layout. The window's title bar says which model it is, such as Rodent; if locked windows' title bars are set to show nothing, the name shows above the footswitch, or above the Live Controls or Custom Controls, instead. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume and the effects first show only the controls you play with, such as a pedal's own knobs. A/B Switch, Delay, Gain, Pan and Stereo Utility have no footswitch, and go only as small as their controls stay readable.
 
 The green button in the title bar takes any of these windows to a size that shows all its controls, and back again.
 
@@ -36,7 +36,7 @@ Shows a PDF or an image of a score, chart or lyrics. It has no audio. Click Open
 
 Turn pages with its buttons, a trackpad swipe, or, while Curve is the active app, the arrow keys, Page Up and Page Down, or the Space bar, which is what most Bluetooth page-turner pedals send. You can also map Next Page and Previous Page to a controller with [MIDI Learn](midi-control.md). Click Two Pages to show two pages side by side.
 
-The file and page are saved with the preset. Set it to Vary by Scene to give each [scene](presets.md) its own page. When the preset's plug-in windows are [locked](editor.md) with their title bars hidden, it shows only the score. Open... starts in your Documents folder, or the folder chosen in Preferences, in the Files tab.
+The file and page are saved with the preset. Set it to Vary by Scene to give each [scene](presets.md) its own page. When the preset's plug-in windows are [locked](editor.md), it shows only the score. Open... starts in your Documents folder, or the folder chosen in Preferences, in the Files tab.
 
 ### Music Remote
 

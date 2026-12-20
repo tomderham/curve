@@ -199,8 +199,8 @@ private:
     knobs and the footswitches, at the sizes liveWideSize() and liveNarrowSize() give.
 
     With a bypass switch, too small for the controls to be usable, it shows only the switch,
-    under the name set with setCompactName(). Without one, it can be made as small as the
-    controls stay usable.
+    under the name set with setCompactName(), unless its window's title bar has that (see
+    setNamedByWindow()). Without one, it can be made as small as the controls stay usable.
 
     Where it changes from one to the next is the same whatever the effect's set to: an effect whose
     sizes differ, e.g. by its model, says where with setSwitchingSizes(), for the largest of them.
@@ -324,11 +324,11 @@ public:
             g.fillRect (getLocalBounds().removeFromTop (3));
         }
 
-        if (compact && ! nameArea.isEmpty())
+        if (! nameArea.isEmpty())
         {
             g.setColour (Colours::text);
-            g.setFont (juce::FontOptions ((float) nameArea.getHeight() * 0.75f).withStyle ("Bold"));
-            g.drawFittedText (compactName, nameArea, juce::Justification::centred, 1, 0.8f);
+            g.setFont (juce::FontOptions ((float) nameArea.getHeight() * (compact ? 0.75f : 0.7f)).withStyle ("Bold"));
+            g.drawFittedText (shownName.isNotEmpty() ? shownName : compactName, nameArea, juce::Justification::centred, 1, 0.8f);
         }
 
         g.setColour (Colours::edge);
@@ -381,15 +381,21 @@ public:
         {
             // The switch alone, as large as fits, under the name if there's room for it
             auto area = getLocalBounds().reduced (6).withTrimmedTop (3);
-            nameArea = area.getHeight() >= 110 ? area.removeFromTop (juce::jmax (16, juce::jmin (area.getHeight() / 8, area.getWidth() / 5))) : juce::Rectangle<int>();
+            nameArea = ! namedByWindow && area.getHeight() >= 110 ? area.removeFromTop (juce::jmax (16, juce::jmin (area.getHeight() / 8, area.getWidth() / 5))) : juce::Rectangle<int>();
             bypassSwitch.setBounds (area);
         }
         else
         {
-            nameArea = {};
-            const auto transform = juce::AffineTransform::scale (scale)
-                                       .translated (0.5f * ((float) getWidth() - scale * (float) baseSize.x),
-                                                    0.5f * ((float) getHeight() - scale * (float) baseSize.y));
+            // The live controls, or those chosen, under the name, unless the window's title bar has it
+            auto area = getLocalBounds();
+            nameArea = ! namedByWindow && (reduced || namedAboveControls)
+                           ? area.removeFromTop (juce::jlimit (18, 28, area.getHeight() / 7)).withTrimmedTop (3).reduced (6, 0)
+                           : juce::Rectangle<int>();
+
+            const float fitted = nameArea.isEmpty() ? scale : juce::jmin ((float) area.getWidth() / (float) baseSize.x, (float) area.getHeight() / (float) baseSize.y);
+            const auto transform = juce::AffineTransform::scale (fitted)
+                                       .translated ((float) area.getX() + 0.5f * ((float) area.getWidth() - fitted * (float) baseSize.x),
+                                                    (float) area.getY() + 0.5f * ((float) area.getHeight() - fitted * (float) baseSize.y));
             content.setTransform (transform);
 
             if (hasBypassSwitch)
@@ -397,6 +403,28 @@ public:
         }
 
         repaint();
+    }
+
+    /** The name set with setCompactName(), for the window's title. */
+    const juce::String& getShortName() const noexcept { return compactName; }
+
+    /** Called when the name set with setCompactName() changes. */
+    std::function<void()> onNameChanged;
+
+    /** Whether the window's title bar names the effect, which is otherwise named over the bypass
+        switch when that's all that shows, and over the live controls, or those chosen. */
+    void setNamedByWindow (bool isNamed)
+    {
+        if (std::exchange (namedByWindow, isNamed) != isNamed)
+            resized();
+    }
+
+    /** The name to show for it, e.g. its node's, if that's been renamed; else the one set with
+        setCompactName(). */
+    void setShownName (const juce::String& name)
+    {
+        if (std::exchange (shownName, name) != name)
+            repaint();
     }
 
     /** The full layout at its base size: the narrow one if the window's using it, else the wide. */
@@ -557,11 +585,25 @@ protected:
         repaint();
     }
 
-    /** What the window shows over the bypass switch when it's too small for the controls. */
+    /** Named over its controls, as the live ones are, when the window's title bar doesn't name it:
+        for a view of controls that, like them, doesn't say what it's of. */
+    void nameAboveControls()
+    {
+        namedAboveControls = true;
+    }
+
+    /** The effect's name as it is now, short and saying which model it is, e.g. its circuit: over
+        the bypass switch when that's all that shows, and in Curve, its window's title. */
     void setCompactName (const juce::String& name)
     {
+        if (name == compactName)
+            return;
+
         compactName = name;
-        repaint();
+        resized();
+
+        if (onNameChanged != nullptr)
+            onNameChanged();
     }
 
     juce::Component content;
@@ -723,6 +765,8 @@ private:
     const bool hasBypassSwitch;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
+    bool namedByWindow = false, namedAboveControls = false;
+    juce::String shownName;
     juce::Rectangle<int> nameArea, liveBypassArea, liveKnobsArea;
     std::unique_ptr<EffectPresetBar> topBar;
 

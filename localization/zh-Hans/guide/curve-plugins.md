@@ -7,7 +7,7 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch 以及效果器（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo 和 Tremolo）的窗口可以调整大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volume 和各效果器会先只显示演奏时用到的控件，例如踏板自身的旋钮。A/B Switch、Delay、Gain、Pan 和 Stereo Utility 没有脚踏开关，只能缩小到控件仍可看清的大小。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch 以及效果器（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo 和 Tremolo）的窗口可以调整大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只显示脚踏开关，例如便于在舞台布局中开关它。窗口的标题栏会显示型号，例如 Rodent；如果锁定窗口的标题栏设为不显示任何内容（Nothing），名称则显示在脚踏开关上方，或 Live Controls、Custom Controls 上方。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volume 和各效果器会先只显示演奏时用到的控件，例如踏板自身的旋钮。A/B Switch、Delay、Gain、Pan 和 Stereo Utility 没有脚踏开关，只能缩小到控件仍可看清的大小。
 
 标题栏中的绿色按钮会将这些窗口中的任何一个调整到能显示其全部控件的大小，再按一次则恢复原来的大小。
 
@@ -37,7 +37,7 @@ Custom Controls 会在脚踏开关旁显示你选择的控件，最多八个。�
 
 可以使用它的按钮或触控板轻扫来翻页；当 Curve 是当前活跃的 App 时，也可以使用方向键、Page Up 和 Page Down 或空格键翻页，大多数蓝牙翻页踏板发送的正是这些按键。你还可以通过 [MIDI Learn](midi-control.md) 将 Next Page 和 Previous Page 映射到控制器。点按 Two Pages 可并排显示两页。
 
-文件和页码会随预设一起存储。将它设为 Vary by Scene，即可让每个[场景](presets.md)有自己的页码。当预设的插件窗口被[锁定](editor.md)并隐藏标题栏时，它只显示乐谱。Open... 会从你的“文稿”文件夹开始，或从 Preferences 的 Files 标签页中选择的文件夹开始。
+文件和页码会随预设一起存储。将它设为 Vary by Scene，即可让每个[场景](presets.md)有自己的页码。当预设的插件窗口被[锁定](editor.md)时，它只显示乐谱。Open... 会从你的“文稿”文件夹开始，或从 Preferences 的 Files 标签页中选择的文件夹开始。
 
 ### Music Remote
 

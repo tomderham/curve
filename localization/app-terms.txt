@@ -56,7 +56,6 @@ After a 1-Bar Count-in
 Window Layout Shortcut
 Clear Preset Controls
 Discard and Start New
-Hide their title bars
 Scan for New Plug-ins
 Restore Window Layout
 Save Window Layout to
@@ -134,6 +133,7 @@ Plug-in Formats
 Calibrate Input
 Footswitch Only
 Custom Controls
+Title bars show
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -165,6 +165,7 @@ Vary by Scene
 Digital Delay
 Model Loaders
 Live Controls
+Only the Name
 Audio Output
 Invert Phase
 Liquid Glass
@@ -176,6 +177,7 @@ Undo Tidy Up
 Oversampling
 User Presets
 Analog Delay
+Name Shown
 Native UI
 Temperament
 Sensitivity

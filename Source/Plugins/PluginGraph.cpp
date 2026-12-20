@@ -1091,7 +1091,7 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
             sendChangeMessage();
 
             // As its node is named, so a renamed one matches. Its format is in the node's tooltip
-            window->setName (getNodeDisplayName (node->nodeID));
+            window->setBaseName (getNodeDisplayName (node->nodeID));
             return window;
         }
     }
@@ -1921,9 +1921,9 @@ void PluginGraph::setPluginWindowBackdropShownWhenLocked (bool shouldShow)
     updateBackdropSoon();
 }
 
-void PluginGraph::setPluginWindowTitleBarsHiddenWhenLocked (bool shouldHide)
+void PluginGraph::setPluginWindowLockedTitle (PluginWindow::LockedTitle title)
 {
-    PluginWindow::setTitleBarsHiddenWhenLocked (shouldHide);
+    PluginWindow::setLockedTitle (title);
 
     for (auto* w : activePluginWindows)
         w->applyLock (arePluginWindowsLocked());

@@ -7,7 +7,7 @@ Aponte para um controle em uma das janelas deles para ver o que ele faz, com o e
 Diminua a janela do Meter, Tuner, Audio Recorder, Looper, Player, Metronome ou Music Remote, por exemplo para caber em um layout de palco, e ela mantém os controles que você usa para tocar, deixando de fora opções à medida que fica menor. Aumente-a para que elas voltem.
 
 
-As janelas de Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch e dos efeitos (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo e Tremolo) podem ser redimensionadas, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, abaixo do nome do plug-in, por exemplo para ligá-lo e desligá-lo em um layout de palco. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume e os efeitos mostram antes só os controles que você usa para tocar, como os botões do próprio pedal. A/B Switch, Delay, Gain, Pan e Stereo Utility não têm footswitch, e só diminuem enquanto seus controles continuam legíveis.
+As janelas de Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch e dos efeitos (BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo e Tremolo) podem ser redimensionadas, e os controles crescem ou encolhem para caber. As que têm footswitch, pequenas o bastante, mostram só o footswitch, por exemplo para ligá-lo e desligá-lo em um layout de palco. A barra de título da janela diz qual é o modelo, como Rodent; se as barras de título das janelas bloqueadas não mostram nada (Nothing), o nome aparece acima do footswitch, ou dos Live Controls ou Custom Controls. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume e os efeitos mostram antes só os controles que você usa para tocar, como os botões do próprio pedal. A/B Switch, Delay, Gain, Pan e Stereo Utility não têm footswitch, e só diminuem enquanto seus controles continuam legíveis.
 
 O botão verde da barra de título leva qualquer uma dessas janelas a um tamanho que mostra todos os seus controles, e de volta ao anterior.
 
@@ -37,7 +37,7 @@ Mostra um PDF ou uma imagem de uma partitura, cifra ou letra. Ele não tem áudi
 
 Vire as páginas com os botões dele, deslizando no trackpad ou, enquanto o Curve for o app ativo, com as setas, Page Up e Page Down ou a barra de espaço, que é o que a maioria dos pedais viradores de página Bluetooth envia. Você também pode mapear Next Page e Previous Page para um controlador com o [MIDI Learn](midi-control.md). Clique em Two Pages para mostrar duas páginas lado a lado.
 
-O arquivo e a página são salvos com o preset. Defina-o como Vary by Scene para dar a cada [cena](presets.md) sua própria página. Quando as janelas de plug-in do preset estão [bloqueadas](editor.md) com as barras de título ocultas, ele mostra só a partitura. Open... começa na sua pasta Documentos, ou na pasta escolhida nas Preferences, na aba Files.
+O arquivo e a página são salvos com o preset. Defina-o como Vary by Scene para dar a cada [cena](presets.md) sua própria página. Quando as janelas de plug-in do preset estão [bloqueadas](editor.md), ele mostra só a partitura. Open... começa na sua pasta Documentos, ou na pasta escolhida nas Preferences, na aba Files.
 
 ### Music Remote
 

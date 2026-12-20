@@ -19,7 +19,6 @@
 #include "../UI/CurveFolders.h"
 #include "../UI/ZoomableEditor.h"
 
-juce::PropertiesFile* getUserSettings();
 
 namespace
 {
@@ -30,15 +29,10 @@ namespace
         return viewers;
     }
 
-    // As PluginWindow has it: while the plug-in windows are locked with their title bars hidden,
-    // the viewer shows only the score
+    // While the plug-in windows are locked, the viewer shows only the score
     bool isStageLayout()
     {
-        if (auto* settings = getUserSettings())
-            return WindowLock::locked.load()
-                && settings->getBoolValue ("pluginWindowTitleBarsHiddenWhenLocked", true);
-
-        return false;
+        return WindowLock::locked.load();
     }
 }
 

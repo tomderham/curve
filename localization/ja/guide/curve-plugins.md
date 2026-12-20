@@ -7,7 +7,7 @@ Curveには次のプラグインが含まれています。プリセットにプ
 Meter、Tuner、Audio Recorder、Looper、Player、Metronome、Music Remoteのウインドウは、たとえばステージ用のレイアウトに合わせて小さくすると、演奏に使うコントロールを残し、小さくなるにつれてオプションを省きます。大きくすると元に戻ります。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch、およびエフェクト（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo、Tremolo）のウインドウはサイズを変更でき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volumeと各エフェクトは、その前にまず、ペダル本来のつまみなど、演奏に使うコントロールだけを表示します。A/B Switch、Delay、Gain、Pan、Stereo Utilityにはフットスイッチがなく、コントロールが読める大きさまでしか小さくなりません。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch、およびエフェクト（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo、Tremolo）のウインドウはサイズを変更でき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。ウインドウのタイトルバーにはRodentのようなモデル名が表示されます。ロックされたウインドウのタイトルバーが何も表示しない（Nothing）設定のときは、名前がフットスイッチ、またはLive ControlsやCustom Controlsの上に表示されます。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volumeと各エフェクトは、その前にまず、ペダル本来のつまみなど、演奏に使うコントロールだけを表示します。A/B Switch、Delay、Gain、Pan、Stereo Utilityにはフットスイッチがなく、コントロールが読める大きさまでしか小さくなりません。
 
 タイトルバーの緑色のボタンを押すと、これらのどのウインドウも、すべてのコントロールが表示される大きさになり、もう一度押すと元の大きさに戻ります。
 
@@ -37,7 +37,7 @@ Custom Controlsは、自分で選んだコントロールを最大8つまで、�
 
 ページをめくるには、ボタン、トラックパッドのスワイプ、またはCurveがアクティブなアプリの間は矢印キー、Page Up、Page Down、スペースバーを使います。スペースバーは、ほとんどのBluetooth譜めくりペダルが送るキーです。[MIDI Learn](midi-control.md)でNext PageとPrevious Pageをコントローラに割り当てることもできます。2ページを並べて表示するには、Two Pagesをクリックします。
 
-ファイルとページはプリセットと一緒に保存されます。Vary by Sceneに設定すると、各[シーン](presets.md)に個別のページを持たせられます。プリセットのプラグインウインドウがタイトルバーを隠して[ロック](editor.md)されているときは、楽譜だけが表示されます。Open...は、書類フォルダ、またはPreferencesのFilesタブで選んだフォルダから始まります。
+ファイルとページはプリセットと一緒に保存されます。Vary by Sceneに設定すると、各[シーン](presets.md)に個別のページを持たせられます。プリセットのプラグインウインドウが[ロック](editor.md)されているときは、楽譜だけが表示されます。Open...は、書類フォルダ、またはPreferencesのFilesタブで選んだフォルダから始まります。
 
 ### Music Remote
 

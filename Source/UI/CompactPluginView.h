@@ -68,6 +68,7 @@ public:
           host (std::move (h)),
           effect (dynamic_cast<HasWindowViews*> (&p))
     {
+        nameAboveControls();
         bypassSwitch.setLedColour (ledColour);
         bypassSwitch.onMenu = [this] { showMenu (nullptr); };
         bypassSwitch.onClick = [this]
@@ -553,12 +554,39 @@ private:
         syncFromPlugin();
     }
 
+    /** The name a control's shown by: the one it's been given, if any, else its parameter's. */
+    juce::String shownName (const Control& c, int maximumLength) const
+    {
+        if (c.savedIndex < saved.size() && ! saved[c.savedIndex].label.empty())
+            return juce::String (saved[c.savedIndex].label);
+
+        return c.param->getName (maximumLength);
+    }
+
+    /** Gives a chosen control, as it's saved, a name to be shown by, or with none, back to its own. */
+    void setLabel (const CompactView::Saved& control, const juce::String& label)
+    {
+        const auto text = label.trim().toStdString();
+        const auto found = std::find_if (saved.begin(), saved.end(), [&control] (const CompactView::Saved& s)
+        {
+            return s.id == control.id && s.name == control.name;
+        });
+
+        if (found == saved.end() || found->label == text)
+            return;
+
+        found->label = text;
+        saveChoice();
+        rebuild();
+        syncFromPlugin();
+    }
+
     void makeControl (Control& c)
     {
         auto* param = c.param;
         auto* raw = &c;
 
-        c.name.setText (param->getName (32), juce::dontSendNotification);
+        c.name.setText (shownName (c, 32), juce::dontSendNotification);
         c.name.setFont (juce::FontOptions (11.0f));
         c.name.setJustificationType (juce::Justification::centred);
         c.name.setColour (juce::Label::textColourId, Colours::dimText);
@@ -642,7 +670,7 @@ private:
                 // At the top while held, as a controller's button sends 127 then 0: one gesture,
                 // which MIDI Learn picks up as it does a knob's
                 const auto name = param->getName (128);
-                c.trigger = std::make_unique<LeavesRightClick<TriggerButton>> (name, CompactView::triggerGoesBack (name.toStdString()));
+                c.trigger = std::make_unique<LeavesRightClick<TriggerButton>> (shownName (c, 128), CompactView::triggerGoesBack (name.toStdString()));
                 auto& b = *c.trigger;
                 b.onMenu = menu;
                 b.setTooltip (name);
@@ -886,7 +914,7 @@ private:
             menu.addSeparator();
             menu.addItem ("Move Left", index > 0, false, [this, index] { swapControls (index - 1, index); });
             menu.addItem ("Move Right", index + 1 < controls.size(), false, [this, index] { swapControls (index, index + 1); });
-            menu.addItem ("Remove " + control->param->getName (32).quoted(), [this, savedIndex] { removeSaved (savedIndex); });
+            menu.addItem ("Remove " + shownName (*control, 32).quoted(), [this, savedIndex] { removeSaved (savedIndex); });
         }
 
         menu.addSeparator();
@@ -958,6 +986,13 @@ private:
             count.setColour (juce::Label::textColourId, Colours::dimText);
             addAndMakeVisible (count);
 
+            // Over the column of names the chosen ones are shown by
+            nameHeading.setText ("Name Shown", juce::dontSendNotification);
+            nameHeading.setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
+            nameHeading.setColour (juce::Label::textColourId, Colours::dimText);
+            nameHeading.setTooltip ("Type a name for a chosen control to show it by that, not its own. Leave it empty for its own");
+            addAndMakeVisible (nameHeading);
+
             // Only for a plug-in with programs to choose between
             programs.setButtonText ("Program selector");
             programs.setTooltip ("Shows the plug-in's programs, to choose one or step through them");
@@ -971,7 +1006,10 @@ private:
             programs.setVisible (v.offersPrograms());
 
             refilter();
-            setSize (320, 440);
+            setSize (420, 460);
+
+            // Every click in it, as one outside a name being typed finishes it (see mouseDown())
+            addMouseListener (this, true);
         }
 
         void resized() override
@@ -985,7 +1023,8 @@ private:
             }
 
             search.setBounds (area.removeFromTop (24));
-            area.removeFromTop (6);
+            area.removeFromTop (4);
+            nameHeading.setBounds (area.removeFromTop (16).withTrimmedLeft (nameColumn (area.getWidth())));
             count.setBounds (area.removeFromBottom (18));
             list.setBounds (area);
         }
@@ -1007,8 +1046,113 @@ private:
         juce::ToggleButton programs;
         juce::TextEditor search;
         juce::ListBox list;
-        juce::Label count;
+        juce::Label count, nameHeading;
         std::vector<Row> rows;
+
+        /** Where the column of names starts, across a row this wide. */
+        static int nameColumn (int width)   { return juce::jmax (150, width * 11 / 20); }
+
+        /** A chosen control's row: the name it's shown by, typed in, over the column. Clicks
+            elsewhere in the row go through to the row, to tick or untick it. */
+        class NameCell final : public juce::Component
+        {
+        public:
+            explicit NameCell (Picker& p) : picker (p)
+            {
+                setInterceptsMouseClicks (false, true);
+                editor.setSelectAllWhenFocused (true);
+
+                editor.setFont (juce::FontOptions (13.0f));
+                editor.setColour (juce::TextEditor::backgroundColourId, Colours::control);
+                editor.setColour (juce::TextEditor::textColourId, Colours::text);
+                editor.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+                editor.setColour (juce::TextEditor::focusedOutlineColourId, Colours::accent);
+                editor.setIndents (6, 2);
+                editor.onReturnKey = [this] { commit(); unfocusAllComponents(); };
+                editor.onEscapeKey = [this] { editor.setText (shownLabel, false); unfocusAllComponents(); };
+                editor.onFocusLost = [this] { commit(); };
+                addAndMakeVisible (editor);
+            }
+
+            // Closed while typing, e.g. by a click outside the picker: kept, once the picker's gone
+            ~NameCell() override
+            {
+                if (editor.getText() != shownLabel)
+                    juce::MessageManager::callAsync ([owner = picker.view, which = control, label = editor.getText()]
+                    {
+                        if (owner != nullptr)
+                            owner->setLabel (which, label);
+                    });
+            }
+
+            void show (const CompactView::Saved& which, const juce::String& label, const juce::String& ownName)
+            {
+                control = which;
+                shownLabel = label;
+
+                if (! editor.hasKeyboardFocus (true))
+                    editor.setText (label, false);
+
+                editor.setTextToShowWhenEmpty (ownName, Colours::dimText);
+            }
+
+            void resized() override
+            {
+                editor.setBounds (getLocalBounds().withTrimmedLeft (nameColumn (getWidth())).withTrimmedRight (4).reduced (0, 2));
+            }
+
+        private:
+            void commit()
+            {
+                if (editor.getText() != shownLabel && picker.view != nullptr)
+                {
+                    shownLabel = editor.getText();
+                    picker.view->setLabel (control, shownLabel);
+                }
+            }
+
+            Picker& picker;
+            juce::TextEditor editor;
+            CompactView::Saved control;   // As it's saved, which it's found by again
+            juce::String shownLabel;
+        };
+
+        // A click anywhere else in the picker finishes typing a name, which then shows
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            auto* focused = juce::Component::getCurrentlyFocusedComponent();
+
+            if (focused != nullptr && focused != e.originalComponent && ! focused->isParentOf (e.originalComponent)
+                && dynamic_cast<NameCell*> (focused->getParentComponent()) != nullptr)
+                focused->giveAwayKeyboardFocus();
+        }
+
+        juce::Component* refreshComponentForRow (int row, bool, juce::Component* existing) override
+        {
+            const int chosen = juce::isPositiveAndBelow (row, (int) rows.size()) && rows[(size_t) row].param >= 0
+                                   ? chosenIndex (rows[(size_t) row].param) : -1;
+
+            if (chosen < 0 || view == nullptr)
+            {
+                delete existing;
+                return nullptr;
+            }
+
+            auto* cell = dynamic_cast<NameCell*> (existing);
+
+            if (cell == nullptr)
+            {
+                delete existing;
+                cell = new NameCell (*this);
+            }
+
+            const auto& control = *view->controls[(size_t) chosen];
+            const auto index = control.savedIndex;
+
+            if (index < view->saved.size())
+                cell->show (view->saved[index], juce::String (view->saved[index].label), control.param->getName (64));
+            return cell;
+        }
 
         void refilter()
         {
@@ -1112,7 +1256,7 @@ private:
             const bool used = param != nullptr && view->isInUse (*param);
             g.setColour ((chosen || ! full) && used ? Colours::text : Colours::dimText);
             g.setFont (juce::FontOptions (13.0f));
-            g.drawText (param != nullptr ? param->getName (64) : juce::String(), 28, 0, width - 34, height, juce::Justification::centredLeft, true);
+            g.drawText (param != nullptr ? param->getName (64) : juce::String(), 28, 0, nameColumn (width) - 34, height, juce::Justification::centredLeft, true);
         }
 
         void listBoxItemClicked (int row, const juce::MouseEvent&) override
@@ -1121,7 +1265,7 @@ private:
                 return;
 
             view->toggleChosen (rows[(size_t) row].param);
-            list.repaintRow (row);
+            list.updateContent();
             list.repaint();
             updateCount();
         }

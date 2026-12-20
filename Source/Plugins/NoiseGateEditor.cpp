@@ -713,7 +713,7 @@ private:
         const bool guitar = isGuitar();
         const auto colour = modelColour (node.getModel());
         setAccent (colour);
-        setCompactName (guitar ? "Guitar" : "Studio");
+        setCompactName (guitar ? "Guitar Gate" : "Studio Gate");
 
         for (auto* s : { &thresholdSlider, &decaySlider, &hysteresisSlider, &ratioSlider, &rangeSlider, &kneeSlider, &attackSlider,
                          &holdSlider, &releaseSlider, &keyHighPassSlider, &keyLowPassSlider, &lookaheadSlider })

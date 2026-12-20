@@ -428,7 +428,7 @@ private:
         const auto model = node.getModel();
         const auto colour = modelColour (model);
         setAccent (colour);
-        setCompactName (modelName (model));
+        setCompactName (model == CompressorNode::Model::limiter ? modelName (model) : modelName (model) + " Compressor");
 
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
                               &peakReductionSlider, &gainSlider, &inputSlider, &ceilingSlider, &releaseSlider, &driveSlider })

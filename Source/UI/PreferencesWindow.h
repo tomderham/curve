@@ -215,15 +215,18 @@ private:
                     window.graphHolder->masterGraph->setPluginWindowsOnAllSpaces (newState);
             };
 
-            hideTitleBars.setButtonText ("Hide their title bars");
-            hideTitleBars.onClick = [this]
+            lockedTitleLabel.setText ("Title bars show:", juce::dontSendNotification);
+            lockedTitle.addItem ("Only the Name", 1 + (int) PluginWindow::LockedTitle::name);
+            lockedTitle.addItem ("Nothing", 1 + (int) PluginWindow::LockedTitle::nothing);
+            lockedTitle.setTooltip ("Only the name keeps each window where it was arranged, and says what it is. Nothing shows only the plug-ins");
+            lockedTitle.onChange = [this]
             {
-                const bool newState = hideTitleBars.getToggleState();
+                const auto title = (PluginWindow::LockedTitle) (lockedTitle.getSelectedId() - 1);
 
                 if (window.graphHolder != nullptr && window.graphHolder->graph != nullptr)
-                    window.graphHolder->graph->setPluginWindowTitleBarsHiddenWhenLocked (newState);
+                    window.graphHolder->graph->setPluginWindowLockedTitle (title);
                 else
-                    PluginWindow::setTitleBarsHiddenWhenLocked (newState);
+                    PluginWindow::setLockedTitle (title);
             };
 
             showBackdrop.setButtonText ("Show a backdrop behind them");
@@ -302,7 +305,7 @@ private:
             styleNote (diagnosticsNote);
 
             for (auto* c : std::initializer_list<juce::Component*> { &recordDiagnostics, &showDiagnostics, &diagnosticsNote, &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle,
-                                                                    &pluginWindowsOnAllSpaces, &lockedLabel, &hideTitleBars, &showBackdrop,
+                                                                    &pluginWindowsOnAllSpaces, &lockedLabel, &lockedTitleLabel, &lockedTitle, &showBackdrop,
                                                                     &unsavedLabel, &keepOnQuit, &saveForCrashes, &updatesLabel, &autoCheck, &checkNow })
                 addAndMakeVisible (c);
         }
@@ -314,7 +317,7 @@ private:
             multiCore.setSelectedId (Curve::MultiCore::getMode() == Curve::MultiCore::Mode::off ? 2 : 1, juce::dontSendNotification);
             releaseWhenIdle.setToggleState (IdleReleaseController::isEnabledInSettings(), juce::dontSendNotification);
             pluginWindowsOnAllSpaces.setToggleState (PluginWindow::isShownOnAllSpaces(), juce::dontSendNotification);
-            hideTitleBars.setToggleState (PluginWindow::areTitleBarsHiddenWhenLocked(), juce::dontSendNotification);
+            lockedTitle.setSelectedId (1 + (int) PluginWindow::getLockedTitle(), juce::dontSendNotification);
             showBackdrop.setToggleState (PluginWindow::isBackdropShownWhenLocked(), juce::dontSendNotification);
             keepOnQuit.setToggleState (SessionRecovery::isKeepOnQuitEnabled(), juce::dontSendNotification);
             saveForCrashes.setToggleState (SessionRecovery::isSaveForCrashesEnabled(), juce::dontSendNotification);
@@ -350,7 +353,11 @@ private:
             lockedLabel.setBounds (r.removeFromTop (rowHeight));
 
             // Under the lock, which it goes with
-            hideTitleBars.setBounds (r.removeFromTop (rowHeight).withTrimmedLeft (24));
+            {
+                auto row = r.removeFromTop (rowHeight).withTrimmedLeft (24);
+                lockedTitleLabel.setBounds (row.removeFromLeft (120));
+                lockedTitle.setBounds (row.removeFromLeft (180).reduced (0, 3));
+            }
             showBackdrop.setBounds (r.removeFromTop (rowHeight).withTrimmedLeft (24));
 
             r.removeFromTop (12);
@@ -375,9 +382,9 @@ private:
 
         MainHostWindow& window;
         std::shared_ptr<std::atomic<GitHubUpdater*>> updaterToken;
-        juce::Label dockLabel, multiCoreLabel;
-        juce::ComboBox dockMode, multiCore;
-        juce::ToggleButton openAtLogin, preventSleep, releaseWhenIdle, pluginWindowsOnAllSpaces, hideTitleBars, showBackdrop, autoCheck;
+        juce::Label dockLabel, multiCoreLabel, lockedTitleLabel;
+        juce::ComboBox dockMode, multiCore, lockedTitle;
+        juce::ToggleButton openAtLogin, preventSleep, releaseWhenIdle, pluginWindowsOnAllSpaces, showBackdrop, autoCheck;
         juce::ToggleButton keepOnQuit, saveForCrashes;
         juce::Label lockedLabel, unsavedLabel;
         juce::Label updatesLabel;
