@@ -176,7 +176,7 @@ Undo Tidy Up
 Oversampling
 User Presets
 Analog Delay
-All Controls
+Native UI
 Temperament
 Sensitivity
 About Curve
@@ -286,7 +286,6 @@ Octave Up
 Rename...
 Move Left
 Rise Time
-Native UI
 Loudness
 MIDI I/O
 Settings

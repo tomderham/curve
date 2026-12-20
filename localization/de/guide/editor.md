@@ -121,7 +121,7 @@ Klicke mit der rechten Maustaste auf einen Node, um diese Optionen zu sehen:
 | Keep Plug-in Window on Top | Hält das Fenster des Plug-ins über den Fenstern anderer Apps. Gehört zum Fensterlayout. |
 | Crop Plug-in Window | Zeigt nur einen Teil des Plug-in-Fensters. Ziehe seine Kanten nach innen und wähle dann Done Cropping Plug-in Window. Sobald es zugeschnitten ist, heißt der Eintrag Change Plug-in Window Crop. Siehe oben. |
 | Remove Plug-in Window Crop | Entfernt den Zuschnitt. Wird nur angezeigt, wenn das Fenster zugeschnitten ist. |
-| Plug-in Window Shows | Legt fest, was das Fenster des Plug-ins zeigt. Für Curves eigene Plug-ins mit Fußschalter: All Controls, Live Controls oder Footswitch Only; siehe [Curves eigene Plug-ins](curve-plugins.md). Für andere Plug-ins: Native UI, das eigene Fenster des Plug-ins, oder Custom Controls, nur die Regler, die du live spielst, mit einem Fußschalter; siehe oben. |
+| Plug-in Window Shows | Legt fest, was das Fenster des Plug-ins zeigt. Für Curves eigene Plug-ins mit Fußschalter: Native UI, Live Controls, Custom Controls (die, die du auswählst) oder Footswitch Only; siehe [Curves eigene Plug-ins](curve-plugins.md). Für andere Plug-ins: Native UI, das eigene Fenster des Plug-ins, oder Custom Controls, nur die Regler, die du live spielst, mit einem Fußschalter; siehe oben. |
 | Show in Menu Bar Panel | Führt das Plug-in im [Menüleisten-Panel](menu-bar-panel.md) auf. Standardmäßig an. |
 | Import EQ from AutoEQ... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Wird bei Nodes vom Typ Parametric EQ angezeigt. Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md). |

@@ -121,7 +121,7 @@ Haz clic con el botón derecho en un nodo para ver estas opciones:
 | Keep Plug-in Window on Top | Mantiene la ventana del plug-in por encima de las ventanas de otras apps. Forma parte del diseño de ventanas. |
 | Crop Plug-in Window | Muestra solo parte de la ventana del plug-in. Arrastra sus bordes hacia dentro y luego selecciona Done Cropping Plug-in Window. Una vez recortada, este elemento es Change Plug-in Window Crop. Consulta más arriba. |
 | Remove Plug-in Window Crop | Quita el recorte. Solo aparece si la ventana está recortada. |
-| Plug-in Window Shows | Define qué muestra la ventana del plug-in. En los plug-ins propios de Curve que tienen pedal: All Controls, Live Controls o Footswitch Only; consulta [Plug-ins propios de Curve](curve-plugins.md). En los demás plug-ins: Native UI, la ventana propia del plug-in, o Custom Controls, solo los controles que tocas en directo, con un pedal; consulta más arriba. |
+| Plug-in Window Shows | Define qué muestra la ventana del plug-in. En los plug-ins propios de Curve que tienen pedal: Native UI, Live Controls, Custom Controls (los que elijas) o Footswitch Only; consulta [Plug-ins propios de Curve](curve-plugins.md). En los demás plug-ins: Native UI, la ventana propia del plug-in, o Custom Controls, solo los controles que tocas en directo, con un pedal; consulta más arriba. |
 | Show in Menu Bar Panel | Muestra el plug-in en el [panel de la barra de menús](menu-bar-panel.md). Activado por defecto. |
 | Import EQ from AutoEQ... | Aparece en los nodos Parametric EQ. Consulta [EQ para auriculares y AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Aparece en los nodos Parametric EQ. Consulta [EQ para auriculares y AutoEQ](eq-and-autoeq.md). |

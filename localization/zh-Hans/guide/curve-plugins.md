@@ -11,7 +11,9 @@ Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utili
 
 标题栏中的绿色按钮会将这些窗口中的任何一个调整到能显示其全部控件的大小，再按一次则恢复原来的大小。
 
-若要让窗口在任何大小下都显示相同的内容，请右键点按窗口背景或脚踏开关，或使用其节点菜单中的 Plug-in Window Shows，然后选择 Live Controls（演奏时用到的控件和脚踏开关）或 Footswitch Only。选择 All Controls 后，窗口会重新随大小改变显示内容。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 和 Widener 只有 All Controls 和 Footswitch Only。绿色按钮仍会显示全部控件，再按一次则让窗口恢复原样。此选择会作为窗口布局的一部分存储。在其他 App 中将 Curve 的效果器用作插件时，此选择在窗口关闭前有效。
+若要让窗口在任何大小下都显示相同的内容，请右键点按窗口背景或脚踏开关，或使用其节点菜单中的 Plug-in Window Shows，然后选择 Live Controls（演奏时用到的控件和脚踏开关）、Custom Controls（你选择的控件）或 Footswitch Only。选择 Native UI 后，窗口会重新随大小改变显示内容。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 和 Widener 没有 Live Controls。绿色按钮仍会显示全部控件，再按一次则让窗口恢复原样。此选择会作为窗口布局的一部分存储。在其他 App 中将 Curve 的效果器用作插件时，此选择在窗口关闭前有效，且没有 Custom Controls。
+
+Custom Controls 会在脚踏开关旁显示你选择的控件，最多八个。开始时显示的是演奏时用到的控件。点按它们后面的 + 可选择其他控件；右键点按某个控件可移动或移除它，与[其他插件](editor.md)相同。当前型号不使用的控件会变暗，并保留其位置。IR Loader 可以加入 Next IR 和 Previous IR，NAM Loader 可以加入 Next Model 和 Previous Model。
 
 大多数效果器窗口都像设备的前面板那样布置：主要控件在面板上，更精细的控件和 Curve 自己的控件在面板下方。面板中的窗口显示效果器在当前设置下的作用，由效果器自己计算，设置改变时重新绘制；它不会随你的演奏而动。BBD Modulation 和 Phaser 显示它们的扫频；Envelope Filter 显示滤波器如何跟随两个拨弦音；Compressor 显示这两个音的输入和输出；Tremolo 显示电平随时间的变化；Saturation 和 Drive 显示正弦波的输入和输出；Tape Echo 显示磁带和 Mode 选中的磁头；Reverb 和 Digital Delay 显示一小段噪声爆发之后的声音；Exciter 显示它给粉红噪声添加的成分；Resonator 显示它在粉红噪声中奏响的和弦；Graphic EQ 显示它的频率响应。Noise Gate 的窗口就是它的实时表头，实时读数（例如 Tremolo 当前的速度）也显示在窗口中。
 

@@ -11,7 +11,9 @@ Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Wid
 
 제목 막대의 초록색 버튼을 누르면 이 창들은 모든 컨트롤이 보이는 크기가 되고, 다시 누르면 이전 크기로 돌아갑니다.
 
-창이 크기와 관계없이 항상 같은 것을 표시하게 하려면, 창의 배경이나 풋스위치를 오른쪽 클릭하거나 노드 메뉴의 Plug-in Window Shows를 사용해 Live Controls(연주에 쓰는 컨트롤과 풋스위치) 또는 Footswitch Only를 선택합니다. All Controls를 선택하면 다시 창 크기에 따라 바뀝니다. Clipper, Exciter, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, Widener에는 All Controls와 Footswitch Only만 있습니다. 초록색 버튼은 이때도 모든 컨트롤을 표시하고, 다시 누르면 창을 이전 상태로 되돌립니다. 이 선택은 창 레이아웃의 일부로 저장됩니다. Curve의 이펙트를 플러그인으로 쓰는 다른 앱에서는 창을 닫을 때까지 유지됩니다.
+창이 크기와 관계없이 항상 같은 것을 표시하게 하려면, 창의 배경이나 풋스위치를 오른쪽 클릭하거나 노드 메뉴의 Plug-in Window Shows를 사용해 Live Controls(연주에 쓰는 컨트롤과 풋스위치), Custom Controls(직접 고른 컨트롤) 또는 Footswitch Only를 선택합니다. Native UI를 선택하면 다시 창 크기에 따라 바뀝니다. Clipper, Exciter, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, Widener에는 Live Controls가 없습니다. 초록색 버튼은 이때도 모든 컨트롤을 표시하고, 다시 누르면 창을 이전 상태로 되돌립니다. 이 선택은 창 레이아웃의 일부로 저장됩니다. Curve의 이펙트를 플러그인으로 쓰는 다른 앱에서는 창을 닫을 때까지 유지되며, Custom Controls는 없습니다.
+
+Custom Controls는 직접 고른 컨트롤을 최대 8개까지 풋스위치 옆에 표시합니다. 처음에는 연주에 쓰는 컨트롤이 표시됩니다. 다른 컨트롤을 고르려면 뒤에 있는 +를 클릭하고, 옮기거나 제거하려면 [다른 플러그인](editor.md)처럼 컨트롤을 오른쪽 클릭합니다. 현재 모델이 사용하지 않는 컨트롤은 흐리게 표시되며 자리는 그대로입니다. IR Loader에서는 Next IR과 Previous IR을, NAM Loader에서는 Next Model과 Previous Model을 넣을 수 있습니다.
 
 대부분의 이펙트 창은 장비의 앞면처럼 배치되어 있습니다. 주요 컨트롤은 패널 위에, 세부 컨트롤과 Curve에서 추가한 컨트롤은 그 아래에 있습니다. 패널의 창은 현재 설정에서 이펙트가 하는 일을 보여 주며, 이펙트가 직접 계산하고 설정을 바꾸면 다시 그려지지만 연주에 따라 움직이지는 않습니다. BBD Modulation과 Phaser는 스윕을, Envelope Filter는 필터가 두 번 퉁긴 음을 어떻게 따라가는지를, Compressor는 그 두 음의 입력과 출력을, Tremolo는 시간에 따른 레벨을, Saturation과 Drive는 사인파의 입력과 출력을, Tape Echo는 테이프와 Mode가 고른 헤드를, Reverb와 Digital Delay는 짧은 노이즈 버스트 뒤에 이어지는 소리를, Exciter는 핑크 노이즈에 더하는 성분을, Resonator는 핑크 노이즈 속에서 울리는 화음을, Graphic EQ는 주파수 응답을 보여 줍니다. Noise Gate의 창은 실시간 미터이며, Tremolo의 현재 속도 같은 실시간 표시도 창 안에 나옵니다.
 

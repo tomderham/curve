@@ -121,7 +121,7 @@ PreferencesのGeneralタブでは、ロックされたウインドウのタイ�
 | Keep Plug-in Window on Top | プラグインのウインドウを他のアプリのウインドウより前面に保ちます。 ウインドウレイアウトの一部です。 |
 | Crop Plug-in Window | プラグインのウインドウの一部だけを表示します。端を内側にドラッグしてから、Done Cropping Plug-in Windowを選択します。クロップ後は、この項目はChange Plug-in Window Cropになります。上記を参照してください。 |
 | Remove Plug-in Window Crop | クロップを解除します。ウインドウがクロップされている場合にのみ表示されます。 |
-| Plug-in Window Shows | プラグインのウインドウに表示するものを選びます。フットスイッチのあるCurve独自のプラグインでは、All Controls、Live Controls、Footswitch Onlyから選びます。[Curve独自のプラグイン](curve-plugins.md)を参照してください。ほかのプラグインでは、プラグイン自身のウインドウを表示するNative UIか、ライブで操作するコントロールだけをフットスイッチとともに表示するCustom Controlsを選びます。上記を参照してください。 |
+| Plug-in Window Shows | プラグインのウインドウに表示するものを選びます。フットスイッチのあるCurve独自のプラグインでは、Native UI、Live Controls、Custom Controls（自分で選んだコントロール）、Footswitch Onlyから選びます。[Curve独自のプラグイン](curve-plugins.md)を参照してください。ほかのプラグインでは、プラグイン自身のウインドウを表示するNative UIか、ライブで操作するコントロールだけをフットスイッチとともに表示するCustom Controlsを選びます。上記を参照してください。 |
 | Show in Menu Bar Panel | プラグインを[メニューバーパネル](menu-bar-panel.md)に表示します。デフォルトでオンです。 |
 | Import EQ from AutoEQ... | Parametric EQノードに表示されます。[ヘッドフォンEQとAutoEQ](eq-and-autoeq.md)を参照してください。 |
 | Import EQ from file... | Parametric EQノードに表示されます。[ヘッドフォンEQとAutoEQ](eq-and-autoeq.md)を参照してください。 |

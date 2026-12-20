@@ -201,8 +201,6 @@ public:
 
         if (auto* ui = makeEditor())
         {
-            applySavedView (*ui);
-
             // Against the size it'll be: a resizable editor's saved size is the cropped window's,
             // and it opens at its default size, which may be smaller than the crop allows
             const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
@@ -833,12 +831,20 @@ public:
     static String getViewProp (Type type)   { return "uiView_" + getTypeName (type); }
 
     //==============================================================================
-    /** A hosted plug-in's window can have two views: Curve's compact one, of the parameters played
+    /** Called when a view's chosen from the window's own menu: the graph sets it, as one of them is
+        a window made again (see PluginGraph::setWindowView()). */
+    std::function<void (Curve::WindowView)> onViewChosen;
+
+    //==============================================================================
+    /** A hosted plug-in's window, or one of Curve's own effects', can have two views: Curve's compact one, of the parameters played
         live (see Curve::CompactPluginView), and the plug-in's own. The green title-bar button
         switches between them, as do the compact view's menu and its node's. It opens in the
         compact view, whichever it showed last: the plug-in's own is for a change now and then. */
     static bool canBeCompact (AudioProcessor& processor)
     {
+        if (dynamic_cast<Curve::HasWindowViews*> (&processor) != nullptr)
+            return true;
+
         auto* plugin = dynamic_cast<AudioPluginInstance*> (&processor);
         return plugin != nullptr && plugin->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat;
     }
@@ -924,7 +930,10 @@ public:
 
             const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
             const auto savedHeight = (int) node->properties.getWithDefault (getHeightProp(), 0);
-            const bool resizesToSaved = ui->isResizable() && savedWidth > 0 && savedHeight > 0;
+
+            // One of Curve's own effects shows every control, at the size it opens at, as zooming it does
+            const auto* own = showingCompact ? nullptr : dynamic_cast<Curve::ScalingEditor*> (ui);
+            const bool resizesToSaved = ui->isResizable() && savedWidth > 0 && savedHeight > 0 && (own == nullptr || ! own->hasViews());
 
             clampCrop (resizesToSaved ? Rectangle<int> (savedWidth + crop.getLeftAndRight(), savedHeight + crop.getTopAndBottom())
                                       : ui->getLocalBounds());
@@ -1362,7 +1371,17 @@ private:
         if (type != Type::normal || editor == nullptr || ! editor->hasViews())
             return;
 
-        editor->onViewChosen = [this] (Curve::WindowView v) { setView (v); };
+        editor->onViewChosen = [this] (Curve::WindowView v)
+        {
+            if (onViewChosen != nullptr)
+                onViewChosen (v);
+        };
+        editor->getChosenView = [this, editor] { return hasTwoViews ? Curve::WindowView::custom : editor->getView(); };
+
+        // Zoomed from its custom controls, every control
+        if (hasTwoViews)
+            return;
+
         editor->setView ((Curve::WindowView) (int) node->properties[getViewProp (type)]);
 
         if (editor->getView() != Curve::WindowView::all)
@@ -1424,7 +1443,14 @@ private:
     AudioProcessorEditor* makeEditor()
     {
         if (! showingCompact)
-            return createProcessorEditor (*node->getProcessor(), type);
+        {
+            auto* ui = createProcessorEditor (*node->getProcessor(), type);
+
+            if (ui != nullptr)
+                applySavedView (*ui);
+
+            return ui;
+        }
 
         Curve::CompactPluginView::Host host;
         host.isBypassed = [this] { return node != nullptr && node->isBypassed(); };
@@ -1477,6 +1503,12 @@ private:
                 if (safeThis != nullptr)
                     safeThis->switchView();
             });
+        };
+
+        host.chooseView = [this] (Curve::WindowView v)
+        {
+            if (onViewChosen != nullptr)
+                onViewChosen (v);
         };
 
         return new Curve::CompactPluginView (*node->getProcessor(), std::move (host));

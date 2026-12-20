@@ -1065,6 +1065,16 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                     self->sendChangeMessage();
             };
 
+            // After its menu's returned, as the window may be made again
+            window->onViewChosen = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID] (Curve::WindowView view)
+            {
+                MessageManager::callAsync ([weakSelf, nodeID, view]
+                {
+                    if (auto* self = weakSelf.get())
+                        self->setWindowView (nodeID, view);
+                });
+            };
+
             // Its footswitch, as the node's bypass button
             window->onSetBypassed = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID] (bool shouldBypass)
             {
@@ -1831,6 +1841,9 @@ Curve::WindowView PluginGraph::getWindowView (NodeID nodeID) const
 {
     auto* node = graph.getNodeForId (nodeID);
 
+    if (isWindowCompact (nodeID))
+        return Curve::WindowView::custom;
+
     if (auto* owner = getWindowViewsOf (node))
         return owner->getSupportedView ((int) node->properties[PluginWindow::getViewProp (PluginWindow::Type::normal)]);
 
@@ -1844,10 +1857,25 @@ void PluginGraph::setWindowView (NodeID nodeID, Curve::WindowView view)
     if (getWindowViewsOf (node) == nullptr)
         return;
 
+    // Curve's own controls, in a window made again with them, as a hosted plug-in's compact view is
+    if (view == Curve::WindowView::custom)
+    {
+        node->properties.remove (Identifier (PluginWindow::getViewProp (PluginWindow::Type::normal)));
+        setWindowCompact (nodeID, true);
+    }
+    else
+    {
+        setWindowCompact (nodeID, false);
+    }
+
     // Opened as it was, if it's closed, then changed as an open one is
     if (auto* window = getOrCreateWindowFor (node, PluginWindow::Type::normal))
     {
-        window->setView (view);
+        if (view != Curve::WindowView::custom)
+            window->setView (view);
+        else if (! window->isShowingCompactView())
+            window->switchView();
+
         WindowArrangement::bringToFront ({ window });
     }
 

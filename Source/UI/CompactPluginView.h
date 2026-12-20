@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "CompactPluginViewCore.h"
 #include "../Plugins/ScalingEditor.h"
+#include "EffectControls.h"
 
 namespace Curve
 {
@@ -29,6 +30,10 @@ namespace Curve
     It works only through the plug-in's parameters, so its own editor isn't open meanwhile. Which
     parameters it shows is chosen in its picker (Choose Controls..., from its right-click menu),
     and saved with the node by its host; until then, it chooses (see CompactView::chooseDefaults()).
+
+    One of Curve's own effects can have it too, as one of its window's views (see WindowView). It
+    then has the effect's colour, and dims a control the effect doesn't use with its model as it is,
+    keeping its place (see EffectControls).
 */
 class CompactPluginView final : public ScalingEditor,
                                 private juce::AsyncUpdater,
@@ -53,13 +58,18 @@ public:
 
         /** Switches the window to the plug-in's own editor. */
         std::function<void()> showPluginWindow;
+
+        /** For one of Curve's own effects: sets its window to another view. */
+        std::function<void (WindowView)> chooseView;
     };
 
     CompactPluginView (juce::AudioProcessor& p, Host h)
-        : ScalingEditor (p, emptyWidth, rowHeight + 2 * margin, Bypass::withSwitch),
-          host (std::move (h))
+        : ScalingEditor (p, emptyWidth, rowHeight + 2 * margin, Bypass::withSwitch, false),
+          host (std::move (h)),
+          effect (dynamic_cast<HasWindowViews*> (&p))
     {
         bypassSwitch.setLedColour (ledColour);
+        bypassSwitch.onMenu = [this] { showMenu (nullptr); };
         bypassSwitch.onClick = [this]
         {
             if (host.setBypassed != nullptr)
@@ -263,6 +273,8 @@ private:
     static inline const juce::Colour ledColour { 0xffd8d2c4 };   // Neutral: the plug-in's colour isn't known
 
     Host host;
+    HasWindowViews* const effect;               // One of Curve's own, rather than a hosted plug-in
+    std::vector<int> stepsShown;                // What its controls were last dimmed for
 
     std::vector<CompactView::Saved> saved;
     std::vector<std::unique_ptr<Control>> controls;
@@ -310,8 +322,18 @@ private:
 
         saved.clear();
 
-        for (const auto i : CompactView::chooseDefaults (params, isInstrument (processor)))
-            saved.push_back ({ params[i].id, params[i].name });
+        if (effect != nullptr)
+        {
+            for (const auto& id : EffectControls::getLive (effectName(), stepReader()))
+                for (const auto& p : params)
+                    if (p.id == id)
+                        saved.push_back ({ p.id, p.name });
+        }
+        else
+        {
+            for (const auto i : CompactView::chooseDefaults (params, isInstrument (processor)))
+                saved.push_back ({ params[i].id, params[i].name });
+        }
 
         // Kept, so a later version of the plug-in, or of these defaults, doesn't change it
         saveChoice();
@@ -323,7 +345,77 @@ private:
             host.setChosen (juce::String (CompactView::encode (saved)));
     }
 
-    /** Makes the controls again, for the saved choice as the plug-in's parameters now are. */
+    //==============================================================================
+    std::string effectName() const  { return processor.getName().toStdString(); }
+
+    /** Which step a parameter is at, as EffectControls asks it. */
+    static int currentStep (juce::AudioProcessorParameter& p)
+    {
+        return p.isDiscrete() ? stepOf (p.getValue(), p.getNumSteps()) : (p.getValue() > 0.0f ? 1 : 0);
+    }
+
+    EffectControls::Step stepReader() const
+    {
+        return [this] (const char* id)
+        {
+            for (auto* p : processor.getParameters())
+                if (getParameterId (*p) == id)
+                    return currentStep (*p);
+
+            return 0;
+        };
+    }
+
+    bool isInUse (juce::AudioProcessorParameter& p) const
+    {
+        return effect == nullptr || EffectControls::isInUse (effectName(), getParameterId (p).toStdString(), stepReader());
+    }
+
+    /** The effect's colour, and its controls that it doesn't use now dimmed, when its model or
+        another of its choices has changed. */
+    void updateForModel()
+    {
+        if (effect == nullptr)
+            return;
+
+        std::vector<int> steps;
+
+        for (auto* p : processor.getParameters())
+            steps.push_back (currentStep (*p));
+
+        if (steps == stepsShown)
+            return;
+
+        stepsShown = steps;
+        const auto argb = EffectControls::getColour (effectName(), stepReader());
+        const auto colour = argb != 0 ? juce::Colour (argb) : Colours::accent;
+
+        if (argb != 0)
+            setAccent (colour);
+
+        for (auto& c : controls)
+        {
+            const bool used = isInUse (*c->param);
+
+            if (auto* comp = c->component())
+            {
+                comp->setEnabled (used);
+                comp->setAlpha (used ? 1.0f : 0.35f);
+            }
+
+            c->name.setAlpha (used ? 1.0f : 0.45f);
+
+            if (c->knob != nullptr)
+            {
+                c->knob->setColour (juce::Slider::rotarySliderFillColourId, colour);
+                c->knob->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
+            }
+
+            if (c->toggle != nullptr)
+                c->toggle->setColour (juce::ToggleButton::tickColourId, colour);
+        }
+    }
+
     /** A trigger held while its button goes away is let go, so its gesture ends. */
     void releaseTriggers()
     {
@@ -338,6 +430,7 @@ private:
         }
     }
 
+    /** Makes the controls again, for the saved choice as the plug-in's parameters now are. */
     void rebuild()
     {
         readChoice();
@@ -348,6 +441,7 @@ private:
                 content.removeChildComponent (comp);
 
         controls.clear();
+        stepsShown.clear();
 
         const auto& parameters = processor.getParameters();
         const auto found = CompactView::resolve (saved, describe (processor));
@@ -397,10 +491,11 @@ private:
             readProgramNames();
 
         const auto& names = programNames;
-        programs = CompactView::listedPrograms (names);
+        // Curve's own effects have presets of their own, rather than programs
+        programs = effect != nullptr ? std::vector<size_t>() : CompactView::listedPrograms (names);
 
         const auto chosen = host.getProgramsShown != nullptr ? host.getProgramsShown() : std::optional<bool>();
-        showsPrograms = CompactView::offersPrograms (names)
+        showsPrograms = effect == nullptr && CompactView::offersPrograms (names)
                      && (chosen.has_value() ? *chosen : CompactView::showsProgramsByDefault (names, isInstrument (processor)));
 
         for (auto* c : { (juce::Component*) &programLabel, (juce::Component*) &programButton,
@@ -411,7 +506,7 @@ private:
         programDirty = true;
     }
 
-    bool offersPrograms() const     { return CompactView::offersPrograms (programNames); }
+    bool offersPrograms() const     { return effect == nullptr && CompactView::offersPrograms (programNames); }
 
     void setProgramsShown (bool shouldShow)
     {
@@ -483,7 +578,7 @@ private:
                 s.setRange (0.0, 1.0, 0.0);
                 s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, slotWidth - 4, textHeight);
                 s.setDoubleClickReturnValue (true, (double) param->getDefaultValue());
-                s.textFromValueFunction = [param] (double v) { return withUnit (*param, param->getText ((float) v, 32)); };
+                s.textFromValueFunction = [this, param] (double v) { return withUnit (*param, param->getText ((float) v, 32)); };
                 s.valueFromTextFunction = [param] (const juce::String& t) { return (double) param->getValueForText (t); };
                 s.setTooltip (param->getName (128));
 
@@ -574,8 +669,12 @@ private:
         }
     }
 
-    static juce::String withUnit (juce::AudioProcessorParameter& p, const juce::String& text)
+    // Not for Curve's own effects, whose text has its unit, or one that suits it, e.g. Hz for a rate in %
+    juce::String withUnit (juce::AudioProcessorParameter& p, const juce::String& text) const
     {
+        if (effect != nullptr)
+            return text;
+
         const auto unit = p.getLabel().trim();
         return unit.isEmpty() || text.endsWithIgnoreCase (unit) ? text : text + " " + unit;
     }
@@ -791,6 +890,20 @@ private:
         }
 
         menu.addSeparator();
+
+        if (effect != nullptr)
+        {
+            for (const auto v : effect->getWindowViews())
+                menu.addItem (getWindowViewName (v), true, v == WindowView::custom, [this, v]
+                {
+                    if (v != WindowView::custom && host.chooseView != nullptr)
+                        host.chooseView (v);
+                });
+
+            menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
+            return;
+        }
+
         menu.addItem ("Show Native UI", [this]
         {
             if (host.showPluginWindow != nullptr)
@@ -996,7 +1109,8 @@ private:
             }
 
             auto* param = view->processor.getParameters()[r.param];
-            g.setColour (chosen || ! full ? Colours::text : Colours::dimText);
+            const bool used = param != nullptr && view->isInUse (*param);
+            g.setColour ((chosen || ! full) && used ? Colours::text : Colours::dimText);
             g.setFont (juce::FontOptions (13.0f));
             g.drawText (param != nullptr ? param->getName (64) : juce::String(), 28, 0, width - 34, height, juce::Justification::centredLeft, true);
         }
@@ -1053,6 +1167,8 @@ private:
     /** The controls as the plug-in's parameters now are, and the footswitch as the node is. */
     void syncFromPlugin()
     {
+        updateForModel();
+
         for (auto& cp : controls)
         {
             auto& c = *cp;

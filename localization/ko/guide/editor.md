@@ -121,7 +121,7 @@ Preferences의 General 탭에서 잠긴 창의 제목 막대를 숨길지, 데�
 | Keep Plug-in Window on Top | 플러그인 창을 다른 앱의 창보다 위에 둡니다. 창 레이아웃의 일부입니다. |
 | Crop Plug-in Window | 플러그인 창의 일부만 표시합니다. 가장자리를 안쪽으로 드래그한 다음 Done Cropping Plug-in Window를 선택합니다. 자른 뒤에는 이 항목이 Change Plug-in Window Crop이 됩니다. 위를 참조하십시오. |
 | Remove Plug-in Window Crop | 자른 영역을 없앱니다. 창이 잘려 있을 때만 표시됩니다. |
-| Plug-in Window Shows | 플러그인 창에 표시할 내용을 정합니다. 풋스위치가 있는 Curve 자체 플러그인에서는 All Controls, Live Controls, Footswitch Only 중에서 고릅니다. [Curve 자체 플러그인](curve-plugins.md)을 참조하세요. 다른 플러그인에서는 플러그인 자체의 창인 Native UI, 또는 라이브로 조작하는 컨트롤만 풋스위치와 함께 표시하는 Custom Controls를 고릅니다. 위를 참조하세요. |
+| Plug-in Window Shows | 플러그인 창에 표시할 내용을 정합니다. 풋스위치가 있는 Curve 자체 플러그인에서는 Native UI, Live Controls, Custom Controls(직접 고른 컨트롤), Footswitch Only 중에서 고릅니다. [Curve 자체 플러그인](curve-plugins.md)을 참조하세요. 다른 플러그인에서는 플러그인 자체의 창인 Native UI, 또는 라이브로 조작하는 컨트롤만 풋스위치와 함께 표시하는 Custom Controls를 고릅니다. 위를 참조하세요. |
 | Show in Menu Bar Panel | 플러그인을 [메뉴 막대 패널](menu-bar-panel.md)에 표시합니다. 기본적으로 켜져 있습니다. |
 | Import EQ from AutoEQ... | Parametric EQ 노드에 표시됩니다. [헤드폰 EQ 및 AutoEQ](eq-and-autoeq.md)를 참조하십시오. |
 | Import EQ from file... | Parametric EQ 노드에 표시됩니다. [헤드폰 EQ 및 AutoEQ](eq-and-autoeq.md)를 참조하십시오. |

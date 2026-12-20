@@ -11,7 +11,9 @@ Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utili
 
 タイトルバーの緑色のボタンを押すと、これらのどのウインドウも、すべてのコントロールが表示される大きさになり、もう一度押すと元の大きさに戻ります。
 
-ウインドウの表示内容をサイズに関係なく固定するには、ウインドウの背景かフットスイッチを右クリックするか、ノードのメニューのPlug-in Window Showsを使って、Live Controls（演奏に使うコントロールとフットスイッチ）またはFootswitch Onlyを選択します。All Controlsを選択すると、再びウインドウのサイズに応じて変わるようになります。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、WidenerにあるのはAll ControlsとFootswitch Onlyだけです。緑色のボタンはこの場合もすべてのコントロールを表示し、もう一度押すとウインドウを元の状態に戻します。この選択は、ウインドウレイアウトの一部として保存されます。Curveのエフェクトをプラグインとして使うほかのアプリでは、ウインドウを閉じるまで有効です。
+ウインドウの表示内容をサイズに関係なく固定するには、ウインドウの背景かフットスイッチを右クリックするか、ノードのメニューのPlug-in Window Showsを使って、Live Controls（演奏に使うコントロールとフットスイッチ）、Custom Controls（自分で選んだコントロール）、またはFootswitch Onlyを選択します。Native UIを選択すると、再びウインドウのサイズに応じて変わるようになります。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、WidenerにはLive Controlsがありません。緑色のボタンはこの場合もすべてのコントロールを表示し、もう一度押すとウインドウを元の状態に戻します。この選択は、ウインドウレイアウトの一部として保存されます。Curveのエフェクトをプラグインとして使うほかのアプリでは、ウインドウを閉じるまで有効で、Custom Controlsはありません。
+
+Custom Controlsは、自分で選んだコントロールを最大8つまで、フットスイッチの横に表示します。最初は演奏に使うコントロールが並びます。ほかのものを選ぶには、後ろにある+をクリックします。移動や削除をするには、[ほかのプラグイン](editor.md)と同じように、コントロールを右クリックします。現在のモデルで使わないコントロールは薄く表示され、位置はそのままです。IR LoaderではNext IRとPrevious IR、NAM LoaderではNext ModelとPrevious Modelも選べます。
 
 ほとんどのエフェクトのウインドウは、機材の前面のように並んでいます。主なつまみはパネルの上に、細かい設定と Curve で追加したものはその下にあります。パネルの窓には、今の設定でエフェクトが何をするかが表示されます。これはエフェクト自身が計算したもので、設定を変えると描き直されますが、演奏に合わせて動くことはありません。BBD Modulation と Phaser はスイープを、Envelope Filter は 2 つの弾いた音にフィルターがどう追従するかを、Compressor はその 2 つの音の入力と出力を、Tremolo は時間に沿ったレベルを、Saturation と Drive はサイン波の入力と出力を、Tape Echo はテープと Mode で選んだヘッドを、Reverb と Digital Delay は短いノイズのバーストの後に続く音を、Exciter はピンクノイズに加える成分を、Resonator はピンクノイズの中で鳴らす和音を、Graphic EQ は周波数特性を示します。Noise Gate の窓はライブのメーターで、Tremolo の現在の速さのようなライブの表示も窓の中に出ます。
 

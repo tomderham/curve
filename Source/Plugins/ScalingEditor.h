@@ -218,7 +218,7 @@ class ScalingEditor : public juce::AudioProcessorEditor,
 public:
     enum class Bypass { none, withSwitch };
 
-    ScalingEditor (juce::AudioProcessor& owner, int baseWidth, int baseHeight, Bypass bypass)
+    ScalingEditor (juce::AudioProcessor& owner, int baseWidth, int baseHeight, Bypass bypass, bool offersViews = true)
         : AudioProcessorEditor (owner),
           wideSize (baseWidth, baseHeight),
           baseSize (baseWidth, baseHeight),
@@ -231,7 +231,7 @@ public:
         if (hasBypassSwitch)
             addAndMakeVisible (bypassSwitch);
 
-        viewsOwner = dynamic_cast<HasWindowViews*> (&owner);
+        viewsOwner = offersViews ? dynamic_cast<HasWindowViews*> (&owner) : nullptr;
         jassert (viewsOwner == nullptr || hasBypassSwitch);
 
         if (viewsOwner != nullptr)
@@ -295,14 +295,18 @@ public:
         {
             case WindowView::live:        return reducedWideSize.isOrigin() ? wideSize : reducedWideSize;
             case WindowView::footswitch:  return { 130, 170 };
+            case WindowView::custom:
             case WindowView::all:         break;
         }
         return wideSize;
     }
 
     /** Called when a view's chosen from the window's menu, for its window to set and save. Without
-        it, e.g. in another host, the editor sets it and resizes itself. */
+        it, e.g. in another host, the editor sets it and resizes itself, and has no custom one. */
     std::function<void (WindowView)> onViewChosen;
+
+    /** The view its window's set to, for the menu, if that can be one this editor isn't showing. */
+    std::function<WindowView()> getChosenView;
 
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -568,9 +572,14 @@ private:
     void showViewMenu()
     {
         juce::PopupMenu menu;
+        const auto chosen = getChosenView != nullptr ? getChosenView() : view;
 
         for (const auto v : viewsOwner->getWindowViews())
-            menu.addItem (getWindowViewName (v), true, v == view, [this, v]
+        {
+            if (v == WindowView::custom && onViewChosen == nullptr)
+                continue;
+
+            menu.addItem (getWindowViewName (v), true, v == chosen, [this, v]
             {
                 if (onViewChosen != nullptr)
                 {
@@ -587,6 +596,7 @@ private:
                     setSize (size.x, size.y);
                 }
             });
+        }
 
         menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
     }

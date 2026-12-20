@@ -1250,7 +1250,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                                [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
 
                 // A hosted plug-in's parameters played live, in a window of Curve's own controls
-                if (graph.canWindowBeCompact (pluginID))
+                if (graph.canWindowBeCompact (pluginID) && graph.getWindowViews (pluginID).empty())
                 {
                     const bool isCompact = graph.isWindowCompact (pluginID);
                     PopupMenu viewMenu;

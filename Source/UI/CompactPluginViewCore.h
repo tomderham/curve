@@ -273,7 +273,7 @@ namespace CompactView
         if (w.size() != 2)
             return false;
 
-        const auto isThing = [] (const std::string& word) { return detail::isOneOf (word, { "preset", "program", "patch", "sound", "snapshot" }); };
+        const auto isThing = [] (const std::string& word) { return detail::isOneOf (word, { "preset", "program", "patch", "sound", "snapshot", "ir", "model" }); };
         const auto isStep  = [] (const std::string& word) { return detail::isOneOf (word, { "next", "previous", "prev", "up", "down" }); };
 
         return (isStep (w[0]) && isThing (w[1])) || (isThing (w[0]) && isStep (w[1]));
