@@ -12,6 +12,8 @@
 
 该节点接收的是原本会直接送往输出接口的逐位精确 (bit-perfect) 音频。如果它不在图中，可以从编辑器右键菜单的 Audio I/O 中添加。
 
+节点连接期间，macOS 和其他 App 播放的声音不再直接送往输出接口，而是通过 Curve 听到，因此请将节点一直连接到 Audio Output。如果 macOS 不允许 Curve 录制系统音频或使用麦克风，或者环回无法启动，节点会带有橙色边框，编辑器的状态栏和菜单栏面板也会提示，并附有一个按钮，用于打开“系统设置”中的相应页面。
+
 ## 将所有系统音频发送到 Curve
 
 [Audio Settings](audio-settings.md) 中的 **Force macOS system output to this interface** 默认打开。它让 macOS 的系统输出始终设为 Curve 中选择的接口。如果你想自己选择系统输出，请将其关闭。如果你希望 Curve 跟随你在 macOS 中选择的输出，请改为打开 Use output interface selected in macOS。

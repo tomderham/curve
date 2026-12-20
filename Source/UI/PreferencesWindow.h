@@ -47,6 +47,10 @@ inline bool attemptToEnableLoginItem()
     }
     else
     {
+        // Said first, so it's clear why System Settings opens
+        juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Allow Curve to Open at Login",
+                                                     "macOS needs you to allow Curve to open at login. In System Settings, "
+                                                     "turn Curve on under General > Login Items.");
         LoginItemManager::openSystemSettingsLoginItemsPane();
     }
 
@@ -131,9 +135,8 @@ private:
             {
                 if (openAtLogin.getToggleState())
                 {
-                    if (attemptToEnableLoginItem())
-                        juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Open at Login",
-                                                                     "Curve will now open automatically at login.");
+                    // The tick shows it's on: nothing more to say. If macOS doesn't allow it, it says so
+                    attemptToEnableLoginItem();
                 }
                 else
                 {

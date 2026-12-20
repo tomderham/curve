@@ -942,32 +942,44 @@ public:
       return;
     }
 
-    // Delay so this doesn't stack on the startup-recovery dialog above.
+    askAboutLoginItemWhenFree();
+  }
+
+  // After a moment, and once nothing else is asking, e.g. the startup-recovery dialog above or
+  // Audio Settings, so it doesn't stack on another dialog
+  static void askAboutLoginItemWhenFree() {
     juce::Timer::callAfterDelay(1500, [] {
       auto *userSettings = getUserSettings();
       if (userSettings == nullptr ||
           userSettings->getBoolValue("hasPromptedLoginItem", false))
         return;
 
+      if (isPresetLoadBlocked()) {
+        askAboutLoginItemWhenFree();
+        return;
+      }
+
       juce::Process::makeForegroundProcess(); // as for the recovery box: not hidden behind other apps
 
-      juce::NativeMessageBox::showOkCancelBox(
+      // Turning it on shows in Preferences: nothing more to say once it's done. If macOS doesn't
+      // allow it, attemptToEnableLoginItem() says so
+      auto options = juce::MessageBoxOptions::makeOptionsOkCancel(
           juce::MessageBoxIconType::QuestionIcon, "Open Curve at Login?",
-          "Would you like Curve to open automatically each time you log in? "
-          "You can change this later from the tray menu under Settings.",
-          nullptr, juce::ModalCallbackFunction::create([](int result) {
-            auto *s = getUserSettings();
-            if (s == nullptr)
-              return;
+          "Curve can open automatically each time you log in, so your audio goes through it "
+          "from the start. You can change this later in Preferences..., on the General tab.",
+          "Open at Login", "Not Now");
 
-            if (result == 1 && attemptToEnableLoginItem()) // OK
-              juce::NativeMessageBox::showMessageBoxAsync(
-                  juce::MessageBoxIconType::InfoIcon, "Open at Login",
-                  "Curve will now open automatically at login.");
+      juce::NativeMessageBox::showAsync(options, [](int result) {
+        auto *s = getUserSettings();
+        if (s == nullptr)
+          return;
 
-            s->setValue("hasPromptedLoginItem", true);
-            s->saveIfNeeded();
-          }));
+        if (result == 0) // Open at Login: showAsync() numbers the buttons from 0, in order
+          attemptToEnableLoginItem();
+
+        s->setValue("hasPromptedLoginItem", true);
+        s->saveIfNeeded();
+      });
     });
   }
 

@@ -65,6 +65,10 @@ namespace MenuBarPanelState
 
         juce::String deviceName; // Empty if there's no audio device
         juce::String releasedDeviceName; // The interface Curve let go of while idle, if it has
+
+        // What keeps Curve from hearing what it should, e.g. macOS not allowing it the microphone,
+        // with a button that fixes it (see AudioProblems). Empty if there's nothing
+        juce::String audioProblem, audioProblemDetail, audioProblemFix;
         double sampleRate = 0.0;
         int bufferSize = 0, latencySamples = 0;
 

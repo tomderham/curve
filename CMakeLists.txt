@@ -123,6 +123,7 @@ target_sources(Curve PRIVATE
     Source/UI/LoginItemManager.mm
     Source/UI/MainHostWindow.cpp
     Source/UI/MicrophonePermission.h
+    Source/UI/AudioProblems.h
     Source/UI/MicrophonePermission.mm
     Source/UI/AppReplacement.h
     Source/UI/PresetSaveDialog.cpp

@@ -114,12 +114,36 @@ namespace
 }
 
 //==============================================================================
-PluginChangeWatcher::PluginChangeWatcher (juce::AudioPluginFormatManager& formats, juce::PropertiesFile& props)
+PluginChangeWatcher::PluginChangeWatcher (juce::AudioPluginFormatManager& formats, juce::PropertiesFile& props,
+                                          const juce::KnownPluginList& knownPlugins)
     : formatManager (formats), properties (props)
 {
-    // The first time, what's installed is what the list was scanned from: nothing to ask about
+    // The first time, only what's in the list already counts as seen, with Apple's AUs, which
+    // come with macOS and are always listed: the rest is offered for a first scan, rather than
+    // left unseen until the user finds Scan for New Plug-ins
     if (! properties.containsKey (acknowledgedKey))
-        acknowledgeCurrent();
+    {
+        std::set<std::string> listed;
+
+        for (const auto& desc : knownPlugins.getTypes())
+            if (const auto key = keyFor (desc); key.isNotEmpty())
+                listed.insert (key.toStdString());
+
+        const auto appleSuffix = "," + juce::String::toHexString ((int) 0x6170706c).toStdString(); // 'appl'
+        PluginChangesCore::Snapshot seen;
+
+        for (const auto& [key, value] : takeSnapshot().snapshot)
+        {
+            const bool isApple = key.rfind ("AudioUnit:", 0) == 0 && key.size() > appleSuffix.size()
+                              && key.compare (key.size() - appleSuffix.size(), appleSuffix.size(), appleSuffix) == 0;
+
+            if (isApple || listed.count (key) != 0)
+                seen[key] = value;
+        }
+
+        setAcknowledged (seen);
+        isFirstScanOffer = true;
+    }
 
    #if JUCE_MAC
     {
@@ -383,9 +407,25 @@ void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const Plu
     if ((int) changes.size() > lines.size())
         lines.add ("and " + juce::String ((int) changes.size() - lines.size()) + " more");
 
-    const auto message = "Since Curve last looked, plug-ins have changed: " + parts.joinIntoString (", ") + ".\n\n"
-                         + lines.joinIntoString ("\n") + "\n\n"
-                         + "Update the plug-in list now? Plug-ins are scanned again only where they changed.";
+    auto message = "Since Curve last looked, plug-ins have changed: " + parts.joinIntoString (", ") + ".\n\n"
+                   + lines.joinIntoString ("\n") + "\n\n"
+                   + "Update the plug-in list now? Plug-ins are scanned again only where they changed.";
+
+    auto title = juce::String ("Plug-ins Have Changed"), yes = juce::String ("Update List");
+
+    // Curve's first run, and only plug-ins it hasn't seen yet: a first scan, said as such
+    if (isFirstScanOffer && changes.updated.empty() && changes.removed.empty())
+    {
+        title = "Scan Your Plug-ins?";
+        yes = "Scan Now";
+        message = "Curve found " + juce::String ((int) changes.added.size())
+                + (changes.added.size() == 1 ? " plug-in" : " plug-ins") + " on this Mac that it hasn't scanned yet.\n\n"
+                + lines.joinIntoString ("\n") + "\n\n"
+                + "Scan them now, so you can add them to presets? Each is checked in a separate process, so one "
+                  "that crashes can't stop Curve. You can scan later in Settings > Plug-in Manager.";
+    }
+
+    isFirstScanOffer = false;
 
     // Updated while loaded: Update List says so, to offer a restart once the list is updated
     juce::StringArray needingRestart;
@@ -400,9 +440,9 @@ void PluginChangeWatcher::ask (const PluginChangesCore::Snapshot& now, const Plu
 
     const auto options = juce::MessageBoxOptions()
                              .withIconType (juce::MessageBoxIconType::InfoIcon)
-                             .withTitle ("Plug-ins Have Changed")
+                             .withTitle (title)
                              .withMessage (message)
-                             .withButton ("Update List")
+                             .withButton (yes)
                              .withButton ("Not Now");
 
     juce::NativeMessageBox::showAsync (options, [safeThis = juce::WeakReference<PluginChangeWatcher> (this), now, needingRestart] (int button)

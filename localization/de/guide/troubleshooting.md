@@ -2,6 +2,7 @@
 
 ## Kein Ton oder einige Kanäle sind stumm
 
+- Zeigt die Statusleiste unten im Editor eine Meldung in Orange, klicke darauf. Sie öffnet, was es behebt, zum Beispiel die Seite der Systemeinstellungen, auf der du Curve das Mikrofon oder die Aufnahme von Systemaudio erlaubst. Das Menüleisten-Panel zeigt dieselbe Warnung unter seiner Kopfzeile.
 - Prüfe, ob die Nodes durchgehend bis zu Audio Output verbunden sind.
 - Wenn sich der Node Interface Loopback (In) in einem Preset befindet, du ihn aber nicht verwendest, entferne ihn oder lass seine Pins unverbunden. Siehe [Loopback](loopback.md).
 - Wenn du dein ausgewähltes Interface getrennt hast, bleibt Curve stumm, bis es wieder da ist, statt einen anderen Ausgang zu verwenden. Um ein anderes zu verwenden, wähle es in Audio Settings aus.

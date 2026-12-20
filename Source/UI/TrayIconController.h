@@ -98,6 +98,13 @@ public:
     callbacks.showHelp = [] { HelpBookManager::showHelp(); };
     callbacks.showAbout = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showAboutBox(); };
     callbacks.quit = [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); };
+    callbacks.fixAudioProblem = [safeWindow] {
+      if (auto *w = safeWindow.getComponent())
+        AudioProblems::applyFix(AudioProblems::find(w->getDeviceManager()).fix, [safeWindow] {
+          if (auto *window = safeWindow.getComponent(); window != nullptr && !MenuBarPanelModel::isBusy())
+            window->showAudioSettings();
+        });
+    };
     panel = std::make_unique<MenuBarPanel>(*panelModel, std::move(callbacks));
 
     initGlobalShortcut();

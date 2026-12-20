@@ -2,6 +2,7 @@
 
 ## Il n’y a aucun son, ou certains canaux sont muets
 
+- Si la barre d’état en bas de l’éditeur affiche un message en orange, cliquez dessus. Il ouvre ce qui corrige le problème, par exemple la page de Réglages Système où vous autorisez Curve à utiliser le micro ou à enregistrer l’audio du système. Le panneau de la barre des menus affiche le même avertissement sous son en-tête.
 - Vérifiez que les nœuds sont connectés jusqu’à Audio Output.
 - Si le nœud Interface Loopback (In) se trouve dans un preset mais que vous ne l’utilisez pas, supprimez-le ou laissez ses broches non connectées. Voir [Loopback](loopback.md).
 - Si vous avez débranché l’interface sélectionnée, Curve reste silencieux jusqu’à son retour, au lieu d’utiliser une autre sortie. Pour en utiliser une autre, sélectionnez-la dans Audio Settings.

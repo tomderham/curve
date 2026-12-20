@@ -205,7 +205,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "MIDI Input: MIDI inputs enabled in Audio Settings";
 
     if (name == "Interface Loopback (In)")
-        return "Interface Loopback (In): Captures the audio that macOS and other apps send to the output interface";
+        return "Interface Loopback (In): Captures the audio that macOS and other apps send to the output interface. "
+               "While it's connected, they're no longer heard directly: connect it on to Audio Output to hear them through Curve";
 
     if (name == "Headphone Speaker Emulation")
         return "Headphone Speaker Emulation: Simulates studio monitor speakers (including crossfeed) on headphones";
@@ -754,6 +755,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             g.setColour (Curve::Colours::accent);
             g.drawRoundedRectangle (box, cornerSize, 2.0f);
         }
+        else if (isAffectedByAudioProblem())
+        {
+            // Silent for a reason outside the graph, said in its tooltip and the status bar
+            g.setColour (Curve::Colours::warning);
+            g.drawRoundedRectangle (box, cornerSize, 1.5f);
+        }
         else if (isMuted)
         {
             // Dashed: nothing passes through it
@@ -796,6 +803,51 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     {
         const auto width = graphPinInset - pinSize / 2 - 6;
         return { getWidth() - 4 - width, getHeight() - pinSize, width, pinSize };
+    }
+
+    //==============================================================================
+    // Audio Input and Interface Loopback (In), while something outside the graph silences them,
+    // e.g. macOS not allowing Curve the microphone (see AudioProblems)
+    bool isAffectedByAudioProblem() const
+    {
+        const auto& problem = panel.getAudioProblem();
+
+        if (auto* proc = getProcessor())
+        {
+            const auto name = proc->getName();
+            return (problem.affectsInput && name == "Audio Input")
+                || (problem.affectsLoopback && name == "Interface Loopback (In)");
+        }
+
+        return false;
+    }
+
+    String getAudioProblemNote() const
+    {
+        if (isAffectedByAudioProblem())
+            return panel.getAudioProblem().detail;
+
+        if (auto* proc = getProcessor(); proc != nullptr && proc->getName() == "Interface Loopback (In)"
+                                         && panel.getAudioProblem().loopbackCapturesAllOutputs)
+            return "Capturing what every output plays, mixed to stereo: macOS couldn't tap the output interface alone";
+
+        return {};
+    }
+
+    void applyTooltip()
+    {
+        auto tooltip = baseTooltip;
+
+        if (const auto note = getAudioProblemNote(); note.isNotEmpty())
+            tooltip << "  " << String::fromUTF8 ("\xe2\x80\xa2") << "  " << note;
+
+        setTooltip (tooltip);
+    }
+
+    void audioProblemChanged()
+    {
+        applyTooltip();
+        repaint();
     }
 
     // A few times a second: the load's bar and figure repainted only as what they show changes, and
@@ -1107,7 +1159,8 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         if (f->properties.contains (PluginGraph::hiddenPortsProp))
             tooltip << "  " << String::fromUTF8 ("\xe2\x80\xa2") << "  Some ports hidden in Configure Audio I/O";
 
-        setTooltip (tooltip);
+        baseTooltip = tooltip;
+        applyTooltip();
 
         // Bypass and mappings can change without any change in size
         repaint();
@@ -1666,6 +1719,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     static constexpr float cornerSize = 6.0f;
     std::unique_ptr<NodeBypassButton> bypassButton;
     DrawnState loadDrawn;
+    String baseTooltip; // without the note about an audio problem (see applyTooltip())
     std::unique_ptr<NodeWindowButton> windowButton;
 
 public:
@@ -2954,6 +3008,17 @@ void GraphEditorPanel::undoTidyLayout()
     updateComponents();
 }
 
+void GraphEditorPanel::setAudioProblem (const AudioProblems::Problem& problem)
+{
+    if (problem == audioProblem)
+        return;
+
+    audioProblem = problem;
+
+    for (auto* node : nodes)
+        node->audioProblemChanged();
+}
+
 void GraphEditorPanel::refreshLoads()
 {
     const auto shown = Curve::MultiCore::isLoadShown();
@@ -3135,6 +3200,34 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
     std::function<String()> describeAudio;
     std::function<bool()> isGraphEmpty;
 
+    // What keeps Curve from hearing what it should, shown in place of the audio interface, and
+    // fixed by clicking it (see AudioProblems)
+    std::function<AudioProblems::Problem()> findProblem;
+    std::function<void (const AudioProblems::Problem&)> onProblemChanged;
+    std::function<void (AudioProblems::Fix)> onFix;
+
+    bool isShowingProblem() const
+    {
+        return message.isEmpty() && tip.isEmpty() && ! problem.isEmpty();
+    }
+
+    void mouseMove (const MouseEvent&) override
+    {
+        updateCursor();
+    }
+
+    void mouseUp (const MouseEvent& e) override
+    {
+        if (isShowingProblem() && problem.fix != AudioProblems::Fix::none && ! e.mouseWasDraggedSinceMouseDown() && onFix != nullptr)
+            onFix (problem.fix);
+    }
+
+    void updateCursor()
+    {
+        setMouseCursor (isShowingProblem() && problem.fix != AudioProblems::Fix::none ? MouseCursor::PointingHandCursor
+                                                                                       : MouseCursor::NormalCursor);
+    }
+
     void paint (Graphics& g) override
     {
         g.fillAll (getLookAndFeel().findColour (ResizableWindow::backgroundColourId));
@@ -3153,6 +3246,27 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
         {
             g.setColour (Curve::Colours::link);
             g.drawFittedText (tip, bounds, Justification::centred, 1);
+        }
+        else if (! problem.isEmpty())
+        {
+            // The fix as a link after it, unless the text already says to click
+            const auto fixText = problem.text.containsIgnoreCase ("click") ? String() : AudioProblems::describeFix (problem.fix);
+            const auto font = g.getCurrentFont();
+            const auto textWidth = GlyphArrangement::getStringWidth (font, problem.text);
+
+            g.setColour (Curve::Colours::warning);
+            g.drawFittedText (problem.text, bounds, Justification::centredLeft, 1);
+
+            if (fixText.isNotEmpty())
+            {
+                const auto x = bounds.getX() + roundToInt (textWidth) + 12;
+
+                if (x < bounds.getRight())
+                {
+                    g.setColour (Curve::Colours::link);
+                    g.drawFittedText (fixText, bounds.withLeft (x), Justification::centredLeft, 1);
+                }
+            }
         }
         else
         {
@@ -3190,6 +3304,17 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
                         newTip = ttc->getTooltip();
 
         const auto newAudio = describeAudio != nullptr ? describeAudio() : String();
+        const auto newProblem = findProblem != nullptr ? findProblem() : AudioProblems::Problem();
+
+        if (newProblem != problem)
+        {
+            problem = newProblem;
+
+            if (onProblemChanged != nullptr)
+                onProblemChanged (problem);
+
+            repaint();
+        }
 
         if (newTip != tip || newAudio != audio)
         {
@@ -3197,6 +3322,8 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
             audio = newAudio;
             repaint();
         }
+
+        updateCursor();
 
         if (transientExpiryMs != 0 && Time::currentTimeMillis() >= transientExpiryMs)
         {
@@ -3234,6 +3361,7 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
     }
 
     String tip, message, lastingMessage, transientMessage, audio;
+    AudioProblems::Problem problem;
     int64 transientExpiryMs = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TooltipBar)
@@ -3280,6 +3408,24 @@ void GraphDocumentComponent::init()
 
     statusBar.reset (new TooltipBar());
     addAndMakeVisible (statusBar.get());
+
+    statusBar->findProblem = [this] { return AudioProblems::find (deviceManager); };
+
+    statusBar->onProblemChanged = [this] (const AudioProblems::Problem& problem)
+    {
+        graphPanel->setAudioProblem (problem);
+        masterPanel->setAudioProblem (problem);
+    };
+
+    statusBar->onFix = [this] (AudioProblems::Fix fix)
+    {
+        AudioProblems::applyFix (fix, [safeThis = SafePointer<GraphDocumentComponent> (this)]
+        {
+            if (safeThis != nullptr)
+                if (auto* mainWindow = safeThis->findParentComponentOfClass<MainHostWindow>())
+                    mainWindow->showAudioSettings();
+        });
+    };
 
     statusBar->describeAudio = [this]
     {

@@ -1222,7 +1222,7 @@ MainHostWindow::MainHostWindow()
         [this] { return isLoadingPreset || isPresetLoadScheduled; });
 
     // Asks to update the plug-in list when plug-ins are installed, updated or removed
-    pluginChangeWatcher = std::make_unique<PluginChangeWatcher> (formatManager, *getAppProperties().getUserSettings());
+    pluginChangeWatcher = std::make_unique<PluginChangeWatcher> (formatManager, *getAppProperties().getUserSettings(), knownPluginList);
 
     pluginChangeWatcher->canAskNow = [this]
     {
@@ -1556,7 +1556,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             m.addSubMenu ("MIDI I/O", midiIOMenu);
 
         if (pluginsMenu.getNumItems() > 0)
-            m.addSubMenu ("Curve Plugins", pluginsMenu);
+            m.addSubMenu ("Curve Plug-ins", pluginsMenu);
     }
 
     m.addSeparator();

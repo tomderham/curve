@@ -6,7 +6,7 @@ Para abrir o menu do Curve em vez do painel, como nas versões anteriores, selec
 
 ## Cabeçalho
 
-O cabeçalho mostra a interface de saída e sua taxa de amostragem. Aponte para ele para ver o tamanho do buffer e a latência dos plug-ins. Se o Curve tiver liberado a interface enquanto nada está tocando, ele mostra Released while idle. Consulte [AirPods e troca automática](audio-settings.md).
+O cabeçalho mostra a interface de saída e sua taxa de amostragem. Aponte para ele para ver o tamanho do buffer e a latência dos plug-ins. Se o Curve tiver liberado a interface enquanto nada está tocando, ele mostra Released while idle. Consulte [AirPods e troca automática](audio-settings.md). Se algo impede o Curve de ouvir sua entrada ou o loopback, como o macOS não permitir que ele use o microfone, um aviso abaixo do cabeçalho mostra isso, com um botão que abre o que resolve.
 
 Clique na engrenagem para abrir o menu Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve e Quit Curve.
 
@@ -24,7 +24,7 @@ Enquanto o preset atual tiver um nó Master, uma coluna Master ao lado dos seus 
 
 ## Ferramentas (Tools)
 
-Desativado por padrão. Ative-o na aba Menu Bar das Preferences. Se o preset tiver ferramentas, como o Transport ou o Score Viewer, há um botão para cada uma. Ele fica aceso enquanto a janela da ferramenta está aberta. Clique nele para abrir ou fechar a janela. Para deixar uma de fora, clique com o botão direito no chip dela no editor e desative Show in Menu Bar Panel. Consulte [Curve Plugins](curve-plugins.md).
+Desativado por padrão. Ative-o na aba Menu Bar das Preferences. Se o preset tiver ferramentas, como o Transport ou o Score Viewer, há um botão para cada uma. Ele fica aceso enquanto a janela da ferramenta está aberta. Clique nele para abrir ou fechar a janela. Para deixar uma de fora, clique com o botão direito no chip dela no editor e desative Show in Menu Bar Panel. Consulte [Curve Plug-ins](curve-plugins.md).
 
 ## Plug-ins
 

@@ -6,7 +6,7 @@ Si prefieres que se abra el menú de Curve, como en versiones anteriores, selecc
 
 ## Cabecera
 
-La cabecera muestra la interfaz de salida y su frecuencia de muestreo. Sitúa el puntero sobre ella para ver el tamaño de búfer y la latencia de los plug-ins. Si Curve ha liberado la interfaz mientras no suena nada, indica Released while idle. Consulta [AirPods y cambio automático](audio-settings.md).
+La cabecera muestra la interfaz de salida y su frecuencia de muestreo. Sitúa el puntero sobre ella para ver el tamaño de búfer y la latencia de los plug-ins. Si Curve ha liberado la interfaz mientras no suena nada, indica Released while idle. Consulta [AirPods y cambio automático](audio-settings.md). Si algo impide que Curve oiga su entrada o el loopback, por ejemplo que macOS no le permita usar el micrófono, un aviso bajo la cabecera lo indica, con un botón que abre lo que lo soluciona.
 
 Haz clic en el engranaje para abrir el menú Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve y Quit Curve.
 
@@ -24,7 +24,7 @@ Mientras el preset actual tiene un nodo Master, una columna Master junto a tus p
 
 ## Herramientas (Tools)
 
-Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Si el preset tiene herramientas, como Transport o Score Viewer, hay un botón para cada una. Está iluminado mientras la ventana de la herramienta está abierta. Haz clic en él para abrir o cerrar la ventana. Para excluir una, haz clic con el botón derecho en su chip en el editor y desactiva Show in Menu Bar Panel. Consulta [Curve Plugins](curve-plugins.md).
+Desactivado por defecto. Actívalo en la pestaña Menu Bar de Preferences. Si el preset tiene herramientas, como Transport o Score Viewer, hay un botón para cada una. Está iluminado mientras la ventana de la herramienta está abierta. Haz clic en él para abrir o cerrar la ventana. Para excluir una, haz clic con el botón derecho en su chip en el editor y desactiva Show in Menu Bar Panel. Consulta [Curve Plug-ins](curve-plugins.md).
 
 ## Plug-ins
 

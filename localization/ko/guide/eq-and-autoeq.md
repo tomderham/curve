@@ -6,7 +6,7 @@ Curve는 측정된 헤드폰 프로필로 Parametric EQ를 설정할 수 있으�
 
 인터넷 연결이 필요합니다.
 
-1. 편집기 배경을 오른쪽 클릭하고 Curve Plugins > Parametric EQ (import from AutoEQ...)를 선택합니다.
+1. 편집기 배경을 오른쪽 클릭하고 Curve Plug-ins > Parametric EQ (import from AutoEQ...)를 선택합니다.
 2. 검색 상자에 HD 650이나 AirPods 같은 헤드폰 모델을 입력합니다.
 3. 결과를 선택하면 응답 곡선과 필터를 볼 수 있습니다.
 4. Use this EQ를 클릭합니다. Curve가 해당 설정으로 Parametric EQ 노드를 만듭니다.
@@ -26,7 +26,7 @@ Curve는 측정된 헤드폰 프로필로 Parametric EQ를 설정할 수 있으�
 
 Curve는 AutoEQ, Squig.link, REW의 EQ 곡선을 `.txt`, `.csv`, `.tsv`, `.eq` 파일에서 가져옵니다.
 
-- 새 노드를 만들려면 편집기 배경을 오른쪽 클릭하고 Curve Plugins > Parametric EQ (import from file...)를 선택하거나, 파일을 편집기 창으로 드래그합니다.
+- 새 노드를 만들려면 편집기 배경을 오른쪽 클릭하고 Curve Plug-ins > Parametric EQ (import from file...)를 선택하거나, 파일을 편집기 창으로 드래그합니다.
 - 기존 Parametric EQ 노드를 업데이트하려면 노드를 오른쪽 클릭하고 Import EQ from file...을 선택합니다.
 
 ## EQ 직접 조정

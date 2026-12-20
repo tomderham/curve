@@ -2,6 +2,7 @@
 
 ## Não há som, ou alguns canais estão mudos
 
+- Se a barra de status na parte inferior do editor mostrar uma mensagem em laranja, clique nela. Ela abre o que resolve, por exemplo a página dos Ajustes do Sistema onde você permite que o Curve use o microfone ou grave o áudio do sistema. O painel da barra de menus mostra o mesmo aviso abaixo do cabeçalho.
 - Verifique se os nós estão conectados por todo o caminho até o Audio Output.
 - Se o nó Interface Loopback (In) estiver em um preset mas você não o estiver usando, remova-o ou deixe os pinos dele desconectados. Consulte [Loopback](loopback.md).
 - Se você desconectou a interface selecionada, o Curve fica em silêncio até ela voltar, em vez de usar outra saída. Para usar outra, selecione-a em Audio Settings.

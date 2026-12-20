@@ -112,7 +112,7 @@ public:
     }
 
     // A menu's section headings small and quiet, in capitals, as the menu bar panel's are, so a menu
-    // of several sections, e.g. Curve Plugins, isn't made much taller by them
+    // of several sections, e.g. Curve Plug-ins, isn't made much taller by them
     void getIdealPopupMenuSectionHeaderSizeWithOptions (const juce::String& text, int standardMenuItemHeight,
                                                         int& idealWidth, int& idealHeight,
                                                         const juce::PopupMenu::Options& options) override

@@ -16,6 +16,8 @@ Curve의 메뉴 막대 아이콘을 클릭하면 [메뉴 막대 패널](menu-bar
 
 AUNBandEQ 같은 macOS 내장 플러그인이나 [Curve 자체 플러그인](curve-plugins.md)만 사용하려면 이 단계를 건너뛰십시오.
 
+Curve를 처음 열면 Mac에 이미 있는 플러그인을 스캔하도록 제안합니다. Scan Now를 클릭하십시오. 나중에 스캔하거나 다시 스캔하려면:
+
 1. Settings > Plug-in Manager를 선택합니다.
 2. Scan for New Plug-ins를 클릭합니다. AU, VST3, LV2 플러그인을 스캔하며, 설치된 플러그인이 없는 포맷은 건너뜁니다. 시간이 걸릴 수 있으며, macOS가 플러그인이 사용하는 폴더에 Curve가 접근하도록 허용할지 물을 수 있습니다.
 3. 창을 닫습니다.
@@ -27,7 +29,7 @@ Curve가 실행 중일 때를 포함해 플러그인이 설치, 업데이트 또
 ## 오디오 기기 선택
 
 1. Settings > Audio Settings...를 선택합니다.
-2. 출력 인터페이스를 선택하고, [루프백](loopback.md)을 사용하지 않는다면 입력 인터페이스도 선택합니다.
+2. 출력 인터페이스를 선택하고, [루프백](loopback.md)을 사용하지 않는다면 입력 인터페이스도 선택합니다. 출력 인터페이스가 없는 동안에는 편집기 아래쪽 상태 막대에 No audio interface가 표시됩니다. 클릭하면 Audio Settings가 열립니다.
 3. 원하는 채널과 샘플레이트, 버퍼 크기를 선택합니다.
 4. MIDI를 사용한다면 MIDI 인터페이스를 선택합니다.
 5. 창을 닫습니다.
@@ -49,7 +51,7 @@ Curve가 실행 중일 때를 포함해 플러그인이 설치, 업데이트 또
 
 ## 설정 마무리
 
-- 로그인할 때 Curve를 시작하려면 Settings > Preferences...를 선택하고 Open at Login을 켭니다.
+- Curve를 처음 열면 로그인할 때 열지 묻습니다. 나중에 바꾸려면 Settings > Preferences...를 선택하고 Open at Login을 켜거나 끕니다.
 - 자동 업데이트 확인은 기본적으로 켜져 있습니다. 끄려면 Settings > Preferences...를 선택하고 Auto-Check for App Updates를 끕니다.
 
 ## 다음 단계

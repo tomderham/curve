@@ -19,7 +19,7 @@ Curveは、macOS用の無料で軽量なオーディオプラグインホスト�
 
 ## プラグインとEQ
 
-- [Curve Plugins](curve-plugins.md): Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer、Music Remoteを含む、すべての内蔵プラグインとその機能。
+- [Curve Plug-ins](curve-plugins.md): Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer、Music Remoteを含む、すべての内蔵プラグインとその機能。
 - [ヘッドフォンEQとAutoEQ](eq-and-autoeq.md): ヘッドフォンプロファイルの検索、ファイルからのEQカーブの読み込み。
 
 ## コントロール

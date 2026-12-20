@@ -16,6 +16,8 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 
 如果你只想使用 macOS 的内置插件（例如 AUNBandEQ）或 [Curve 自带的插件](curve-plugins.md)，可以跳过此步骤。
 
+首次打开时，Curve 会提出扫描你的 Mac 上已有的插件：点按 Scan Now。要稍后扫描或再次扫描：
+
 1. 选择 Settings > Plug-in Manager。
 2. 点按 Scan for New Plug-ins。它会扫描 AU、VST3 和 LV2 插件，并跳过未安装任何插件的格式。这可能需要一些时间，macOS 可能会要求你允许 Curve 访问插件使用的文件夹。
 3. 关闭窗口。
@@ -27,7 +29,7 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 ## 选择音频设备
 
 1. 选择 Settings > Audio Settings...
-2. 选择输出接口；除非你使用[环回](loopback.md)，否则还要选择输入接口。
+2. 选择输出接口；除非你使用[环回](loopback.md)，否则还要选择输入接口。在没有输出接口期间，编辑器底部的状态栏会显示 No audio interface：点按它即可打开 Audio Settings。
 3. 选择所需的通道，以及采样率和缓冲区大小。
 4. 如果你使用 MIDI，请选择你的 MIDI 接口。
 5. 关闭窗口。
@@ -49,7 +51,7 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 
 ## 完成设置
 
-- 要在登录时启动 Curve，请选择 Settings > Preferences...，然后打开 Open at Login。
+- 首次打开时，Curve 会询问是否在登录时打开。要以后更改，请选择 Settings > Preferences...，然后打开或关闭 Open at Login。
 - 自动检查更新默认打开。要关闭它，请选择 Settings > Preferences...，然后关闭 Auto-Check for App Updates。
 
 ## 后续步骤

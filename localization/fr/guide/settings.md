@@ -55,7 +55,7 @@ Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 | Impulse Responses | L’endroit où l’IR Loader regarde en premier quand vous ouvrez une IR, et les IR qu’il parcourt tant qu’aucune n’est ouverte. | Documents |
 | NAM Models | L’endroit où le NAM Loader regarde en premier quand vous ouvrez un modèle, et les modèles qu’il parcourt tant qu’aucun n’est ouvert. | Documents |
 
-Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe plus, Curve utilise l’emplacement par défaut. Voir [Curve Plugins](curve-plugins.md).
+Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe plus, Curve utilise l’emplacement par défaut. Voir [Curve Plug-ins](curve-plugins.md).
 
 ### Clavier (Keyboard)
 

@@ -16,6 +16,8 @@ Cliquez sur l’icône de Curve dans la barre des menus pour ouvrir le [panneau 
 
 Ignorez cette étape si vous souhaitez uniquement utiliser les plug-ins intégrés de macOS, comme AUNBandEQ, ou [les plug-ins de Curve](curve-plugins.md).
 
+À sa première ouverture, Curve propose de scanner les plug-ins déjà présents sur votre Mac : cliquez sur Scan Now. Pour scanner plus tard, ou à nouveau :
+
 1. Sélectionnez Settings > Plug-in Manager.
 2. Cliquez sur Scan for New Plug-ins. Curve recherche les plug-ins AU, VST3 et LV2, en ignorant un format dont aucun plug-in n’est installé. Cela peut prendre un certain temps, et macOS peut vous demander d’autoriser Curve à accéder aux dossiers utilisés par les plug-ins.
 3. Fermez la fenêtre.
@@ -27,7 +29,7 @@ Lorsque des plug-ins sont installés, mis à jour ou supprimés, même pendant q
 ## Choisir vos appareils audio
 
 1. Sélectionnez Settings > Audio Settings...
-2. Sélectionnez l’interface de sortie et, sauf si vous utilisez le [loopback](loopback.md), l’interface d’entrée.
+2. Sélectionnez l’interface de sortie et, sauf si vous utilisez le [loopback](loopback.md), l’interface d’entrée. Tant qu’il n’y a pas d’interface de sortie, la barre d’état en bas de l’éditeur indique No audio interface : cliquez dessus pour ouvrir Audio Settings.
 3. Sélectionnez les canaux souhaités, ainsi que la fréquence d’échantillonnage et la taille de la mémoire tampon.
 4. Si vous utilisez le MIDI, sélectionnez vos interfaces MIDI.
 5. Fermez la fenêtre.
@@ -49,7 +51,7 @@ Soyez prudent avec les routages inhabituels. Curve offre une certaine protection
 
 ## Terminer la configuration
 
-- Pour lancer Curve à l’ouverture de session, sélectionnez Settings > Preferences... et activez Open at Login.
+- À sa première ouverture, Curve demande s’il doit s’ouvrir à l’ouverture de session. Pour changer cela plus tard, sélectionnez Settings > Preferences... et activez ou désactivez Open at Login.
 - La recherche automatique de mises à jour est activée par défaut. Pour la désactiver, sélectionnez Settings > Preferences... et désactivez Auto-Check for App Updates.
 
 ## Étapes suivantes

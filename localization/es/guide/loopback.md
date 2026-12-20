@@ -12,6 +12,8 @@ No hace falta software ni drivers adicionales.
 
 El nodo recibe audio bit-perfect que, de otro modo, habría ido directamente a la interfaz de salida. Si no está, añádelo desde Audio I/O en el menú contextual del editor.
 
+Mientras el nodo está conectado, lo que reproducen macOS y otras apps ya no va directamente a la interfaz de salida: lo oyes a través de Curve, así que conecta el nodo hasta Audio Output. Si macOS no permite a Curve grabar el audio del sistema o usar el micrófono, o el loopback no puede iniciarse, el nodo aparece con un contorno naranja, y la barra de estado del editor y el panel de la barra de menús lo indican, con un botón que abre la página correspondiente de Ajustes del Sistema.
+
 ## Enviar todo el audio del sistema a Curve
 
 **Force macOS system output to this interface**, en [Audio Settings](audio-settings.md), está activado por defecto. Mantiene la salida del sistema de macOS en la interfaz seleccionada en Curve. Desactívalo si quieres elegir tú la salida del sistema. Si prefieres que Curve siga la salida que eliges en macOS, activa en su lugar Use output interface selected in macOS.

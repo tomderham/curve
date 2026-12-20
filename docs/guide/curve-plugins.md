@@ -1,6 +1,6 @@
-# Curve Plugins
+# Curve Plug-ins
 
-Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plugins. They're grouped there under the same headings as below, with the tools first.
+Curve includes these plug-ins. To add a plug-in to a preset, right-click the editor background and select Curve Plug-ins. They're grouped there under the same headings as below, with the tools first.
 
 Point at a control in one of their windows to see what it does, whether or not the editor is open.
 
@@ -22,7 +22,7 @@ In the same menu, Save As... saves the current settings as a preset of your own,
 
 ## Tools
 
-Tools have no audio, only a window: the Transport, Score Viewer and Music Remote. They're listed first under Curve Plugins, and in the editor they're shown as chips in a strip at the top, outside the signal flow, rather than as nodes to connect. Double-click a chip, or click its window button, to open its window, and click the button again to close it. Right-click it for the same options as a node. A preset has at most one of each: choosing one it already has, which is ticked in the menu, brings its window to the front. The [menu bar panel](menu-bar-panel.md) can have a button for each, in its Tools section, which is off until you turn it on in Preferences > Menu Bar.
+Tools have no audio, only a window: the Transport, Score Viewer and Music Remote. They're listed first under Curve Plug-ins, and in the editor they're shown as chips in a strip at the top, outside the signal flow, rather than as nodes to connect. Double-click a chip, or click its window button, to open its window, and click the button again to close it. Right-click it for the same options as a node. A preset has at most one of each: choosing one it already has, which is ticked in the menu, brings its window to the front. The [menu bar panel](menu-bar-panel.md) can have a button for each, in its Tools section, which is off until you turn it on in Preferences > Menu Bar.
 
 ### Transport
 

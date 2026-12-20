@@ -55,7 +55,7 @@ See [The menu bar panel](menu-bar-panel.md).
 | Impulse Responses | Where the IR Loader looks first when you open an IR, and the IRs it steps through before one is open. | Documents |
 | NAM Models | Where the NAM Loader looks first when you open a model, and the models it steps through before one is open. | Documents |
 
-Click Choose... to pick a folder. If a chosen folder is no longer there, Curve uses the default. See [Curve Plugins](curve-plugins.md).
+Click Choose... to pick a folder. If a chosen folder is no longer there, Curve uses the default. See [Curve Plug-ins](curve-plugins.md).
 
 ### Keyboard
 

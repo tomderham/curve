@@ -55,7 +55,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Impulse Responses | IR을 열 때 IR Loader가 처음 찾는 위치이자, 아무것도 열려 있지 않을 때 넘겨 보는 IR이 있는 위치입니다. | 문서 |
 | NAM Models | 모델을 열 때 NAM Loader가 처음 찾는 위치이자, 아무것도 열려 있지 않을 때 넘겨 보는 모델이 있는 위치입니다. | 문서 |
 
-폴더를 고르려면 Choose...를 클릭합니다. 선택한 폴더가 더 이상 없으면 Curve는 기본 폴더를 사용합니다. [Curve Plugins](curve-plugins.md)를 참조하십시오.
+폴더를 고르려면 Choose...를 클릭합니다. 선택한 폴더가 더 이상 없으면 Curve는 기본 폴더를 사용합니다. [Curve Plug-ins](curve-plugins.md)를 참조하십시오.
 
 ### 키보드 (Keyboard)
 

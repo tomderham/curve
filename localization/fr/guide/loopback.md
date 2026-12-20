@@ -12,6 +12,8 @@ Aucun logiciel ni pilote supplémentaire n’est nécessaire.
 
 Le nœud reçoit, au bit près, l’audio qui serait sinon allé directement à l’interface de sortie. S’il n’est pas présent, ajoutez-le depuis Audio I/O dans le menu contextuel de l’éditeur.
 
+Tant que le nœud est connecté, ce que lisent macOS et les autres apps ne va plus directement à l’interface de sortie : vous l’entendez à travers Curve, alors connectez le nœud jusqu’à Audio Output. Si macOS n’autorise pas Curve à enregistrer l’audio du système ou à utiliser le micro, ou si le loopback ne peut pas démarrer, le nœud est entouré d’orange, et la barre d’état de l’éditeur et le panneau de la barre des menus l’indiquent, avec un bouton qui ouvre la bonne page de Réglages Système.
+
 ## Envoyer tout l’audio du système vers Curve
 
 **Force macOS system output to this interface** dans [Audio Settings](audio-settings.md) est activé par défaut. Cette option maintient la sortie système de macOS sur l’interface sélectionnée dans Curve. Désactivez-la si vous voulez choisir vous-même la sortie système. Si vous préférez que Curve suive la sortie choisie dans macOS, activez plutôt Use output interface selected in macOS.

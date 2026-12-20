@@ -16,6 +16,8 @@ Clique no ícone do Curve na barra de menus para abrir o [painel da barra de men
 
 Pule esta etapa se você quiser usar apenas os plug-ins integrados do macOS, como o AUNBandEQ, ou [os plug-ins do próprio Curve](curve-plugins.md).
 
+Na primeira vez que é aberto, o Curve oferece escanear os plug-ins que já estão no seu Mac: clique em Scan Now. Para escanear depois, ou de novo:
+
 1. Selecione Settings > Plug-in Manager.
 2. Clique em Scan for New Plug-ins. Ele procura plug-ins AU, VST3 e LV2, pulando um formato que não tenha nenhum instalado. Isso pode demorar um pouco, e o macOS pode pedir que você permita que o Curve acesse pastas usadas por plug-ins.
 3. Feche a janela.
@@ -27,7 +29,7 @@ Quando plug-ins são instalados, atualizados ou removidos, mesmo com o Curve abe
 ## Escolher seus dispositivos de áudio
 
 1. Selecione Settings > Audio Settings...
-2. Selecione a interface de saída e, a menos que esteja usando [loopback](loopback.md), a interface de entrada.
+2. Selecione a interface de saída e, a menos que esteja usando [loopback](loopback.md), a interface de entrada. Enquanto não houver interface de saída, a barra de status na parte inferior do editor mostra No audio interface: clique para abrir o Audio Settings.
 3. Selecione os canais desejados, além da taxa de amostragem e do tamanho do buffer.
 4. Se você usa MIDI, selecione suas interfaces MIDI.
 5. Feche a janela.
@@ -49,7 +51,7 @@ Tenha cuidado com roteamentos incomuns. O Curve tem alguma proteção contra loo
 
 ## Concluir a configuração
 
-- Para iniciar o Curve ao fazer login, selecione Settings > Preferences... e ative Open at Login.
+- Na primeira vez que é aberto, o Curve pergunta se deve abrir ao fazer login. Para mudar isso depois, selecione Settings > Preferences... e ative ou desative Open at Login.
 - As verificações automáticas de atualização vêm ativadas por padrão. Para desativá-las, selecione Settings > Preferences... e desative Auto-Check for App Updates.
 
 ## Próximos passos

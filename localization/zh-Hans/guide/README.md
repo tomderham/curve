@@ -19,7 +19,7 @@ Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单�
 
 ## 插件和 EQ
 
-- [Curve Plugins](curve-plugins.md)：所有内置插件及其功能，包括 Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer 和 Music Remote。
+- [Curve Plug-ins](curve-plugins.md)：所有内置插件及其功能，包括 Audio Recorder、Looper、Player、Metronome、Transport、Score Viewer 和 Music Remote。
 - [耳机 EQ 和 AutoEQ](eq-and-autoeq.md)：查找耳机配置文件，或从文件导入 EQ 曲线。
 
 ## 控制

@@ -1,6 +1,6 @@
-# Curve Plugins
+# Curve Plug-ins
 
-Curve incluye estos plug-ins. Para añadir un plug-in a un preset, haz clic con el botón derecho en el fondo del editor y selecciona Curve Plugins. Ahí aparecen agrupados con los mismos encabezados que abajo, con las herramientas primero.
+Curve incluye estos plug-ins. Para añadir un plug-in a un preset, haz clic con el botón derecho en el fondo del editor y selecciona Curve Plug-ins. Ahí aparecen agrupados con los mismos encabezados que abajo, con las herramientas primero.
 
 Sitúa el puntero sobre un control en una de sus ventanas para ver qué hace, esté o no abierto el editor.
 
@@ -23,7 +23,7 @@ En el mismo menú, Save As... guarda los ajustes actuales como un preset propio,
 
 ## Herramientas (Tools)
 
-Las herramientas no tienen audio, solo una ventana: Transport, Score Viewer y Music Remote. Aparecen primero en Curve Plugins, y en el editor se muestran como chips en una franja en la parte superior, fuera del flujo de la señal, en lugar de como nodos que se conectan. Haz doble clic en un chip, o en su botón de ventana, para abrir su ventana, y vuelve a hacer clic en el botón para cerrarla. Haz clic con el botón derecho para ver las mismas opciones que en un nodo. Un preset tiene como mucho una de cada: si eliges una que ya tiene, marcada en el menú, su ventana pasa al frente. El [panel de la barra de menús](menu-bar-panel.md) puede tener un botón para cada una en su sección Tools, que está desactivada hasta que la actives en Preferences > Menu Bar.
+Las herramientas no tienen audio, solo una ventana: Transport, Score Viewer y Music Remote. Aparecen primero en Curve Plug-ins, y en el editor se muestran como chips en una franja en la parte superior, fuera del flujo de la señal, en lugar de como nodos que se conectan. Haz doble clic en un chip, o en su botón de ventana, para abrir su ventana, y vuelve a hacer clic en el botón para cerrarla. Haz clic con el botón derecho para ver las mismas opciones que en un nodo. Un preset tiene como mucho una de cada: si eliges una que ya tiene, marcada en el menú, su ventana pasa al frente. El [panel de la barra de menús](menu-bar-panel.md) puede tener un botón para cada una en su sección Tools, que está desactivada hasta que la actives en Preferences > Menu Bar.
 
 ### Transport
 

@@ -57,6 +57,16 @@ public:
     static void updateGlobalMuteBehavior();
     static void syncSystemOutputDevice (const juce::String& name);
     static bool isAnyTapActiveInGraph();
+
+    /** For telling the user: whether any node wants the tap, whether making it has kept failing
+        (for a few seconds, so a device switch's brief gap doesn't count), and whether it had to
+        capture every output, in stereo, rather than only the output interface's. Any thread. */
+    struct TapStatus
+    {
+        bool wanted = false, failing = false, capturesAllOutputs = false;
+    };
+
+    static TapStatus getTapStatus();
     static void warmUpTap (const juce::String& targetDevice, double sampleRate, int bufferSize = Curve::AudioConstants::defaultTapBufferSize);
     static bool ensureTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = Curve::AudioConstants::defaultTapBufferSize, bool forceReinit = false);
     // bufferSize 0 skips the buffer size check

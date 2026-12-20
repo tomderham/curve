@@ -1,6 +1,6 @@
-# Curve Plugins
+# Curve Plug-ins
 
-O Curve inclui estes plug-ins. Para adicionar um plug-in a um preset, clique com o botão direito no fundo do editor e selecione Curve Plugins. Lá eles estão agrupados sob os mesmos títulos usados abaixo, com as ferramentas primeiro.
+O Curve inclui estes plug-ins. Para adicionar um plug-in a um preset, clique com o botão direito no fundo do editor e selecione Curve Plug-ins. Lá eles estão agrupados sob os mesmos títulos usados abaixo, com as ferramentas primeiro.
 
 Aponte para um controle em uma das janelas deles para ver o que ele faz, com o editor aberto ou não.
 
@@ -23,7 +23,7 @@ No mesmo menu, Save As... salva os ajustes atuais como um preset seu, e Save, Re
 
 ## Ferramentas (Tools)
 
-As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o Music Remote. Elas aparecem primeiro em Curve Plugins e, no editor, aparecem como chips em uma faixa no topo, fora do fluxo do sinal, em vez de nós a conectar. Clique duas vezes em um chip, ou clique no botão de janela dele, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nele com o botão direito para ter as mesmas opções de um nó. Um preset tem no máximo uma de cada: escolher uma que ele já tem, que fica marcada no menu, traz a janela dela para a frente. O [painel da barra de menus](menu-bar-panel.md) pode ter um botão para cada uma, na seção Tools, que fica desativada até você ativá-la em Preferences > Menu Bar.
+As ferramentas não têm áudio, só uma janela: o Transport, o Score Viewer e o Music Remote. Elas aparecem primeiro em Curve Plug-ins e, no editor, aparecem como chips em uma faixa no topo, fora do fluxo do sinal, em vez de nós a conectar. Clique duas vezes em um chip, ou clique no botão de janela dele, para abrir sua janela, e clique no botão de novo para fechá-la. Clique nele com o botão direito para ter as mesmas opções de um nó. Um preset tem no máximo uma de cada: escolher uma que ele já tem, que fica marcada no menu, traz a janela dela para a frente. O [painel da barra de menus](menu-bar-panel.md) pode ter um botão para cada uma, na seção Tools, que fica desativada até você ativá-la em Preferences > Menu Bar.
 
 ### Transport
 

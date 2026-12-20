@@ -19,7 +19,7 @@ Curve, macOS के लिए एक मुफ़्त और हल्का �
 
 ## प्लग-इन और EQ
 
-- [Curve Plugins](curve-plugins.md): हर बिल्ट-इन प्लग-इन और उसका काम, जिनमें Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer और Music Remote शामिल हैं।
+- [Curve Plug-ins](curve-plugins.md): हर बिल्ट-इन प्लग-इन और उसका काम, जिनमें Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer और Music Remote शामिल हैं।
 - [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md): हेडफ़ोन प्रोफ़ाइल खोजें, या किसी फ़ाइल से EQ कर्व इम्पोर्ट करें।
 
 ## कंट्रोल

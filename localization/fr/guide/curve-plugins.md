@@ -1,6 +1,6 @@
-# Curve Plugins
+# Curve Plug-ins
 
-Curve comprend les plug-ins suivants. Pour ajouter un plug-in à un preset, cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plugins. Ils y sont regroupés sous les mêmes rubriques que ci-dessous, les outils en premier.
+Curve comprend les plug-ins suivants. Pour ajouter un plug-in à un preset, cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plug-ins. Ils y sont regroupés sous les mêmes rubriques que ci-dessous, les outils en premier.
 
 Placez le pointeur sur une commande dans l’une de leurs fenêtres pour voir ce qu’elle fait, que l’éditeur soit ouvert ou non.
 
@@ -23,7 +23,7 @@ Dans le même menu, Save As... enregistre les réglages actuels comme un preset 
 
 ## Outils (Tools)
 
-Les outils n’ont pas d’audio, seulement une fenêtre : Transport, Score Viewer et Music Remote. Ils apparaissent en premier sous Curve Plugins, et dans l’éditeur ils s’affichent sous forme de puces dans une bande en haut, en dehors du flux du signal, plutôt que comme des nœuds à connecter. Double-cliquez sur une puce, ou cliquez sur son bouton de fenêtre, pour ouvrir sa fenêtre, et cliquez de nouveau sur le bouton pour la fermer. Cliquez dessus avec le bouton droit pour obtenir les mêmes options que pour un nœud. Un preset a au plus un exemplaire de chacun : en choisir un qu’il a déjà, coché dans le menu, place sa fenêtre au premier plan. Le [panneau de la barre des menus](menu-bar-panel.md) peut afficher un bouton pour chacun, dans sa section Tools, désactivée tant que vous ne l’activez pas dans Preferences > Menu Bar.
+Les outils n’ont pas d’audio, seulement une fenêtre : Transport, Score Viewer et Music Remote. Ils apparaissent en premier sous Curve Plug-ins, et dans l’éditeur ils s’affichent sous forme de puces dans une bande en haut, en dehors du flux du signal, plutôt que comme des nœuds à connecter. Double-cliquez sur une puce, ou cliquez sur son bouton de fenêtre, pour ouvrir sa fenêtre, et cliquez de nouveau sur le bouton pour la fermer. Cliquez dessus avec le bouton droit pour obtenir les mêmes options que pour un nœud. Un preset a au plus un exemplaire de chacun : en choisir un qu’il a déjà, coché dans le menu, place sa fenêtre au premier plan. Le [panneau de la barre des menus](menu-bar-panel.md) peut afficher un bouton pour chacun, dans sa section Tools, désactivée tant que vous ne l’activez pas dans Preferences > Menu Bar.
 
 ### Transport
 

@@ -12,6 +12,7 @@
 */
 
 #import <AVFoundation/AVFoundation.h>
+#import <AppKit/AppKit.h>
 #include <CoreAudio/CoreAudio.h>
 #include <dlfcn.h>
 #include <mutex>
@@ -122,6 +123,21 @@ namespace MicrophonePermission
         return readsAsUndetermined();
     }
 
+    bool isDenied()
+    {
+        if (auto* preflight = getPreflight())
+            return preflight (CFSTR ("kTCCServiceMicrophone"), nullptr) == 1;
+
+        const auto status = [AVCaptureDevice authorizationStatusForMediaType: AVMediaTypeAudio];
+        return status == AVAuthorizationStatusDenied || status == AVAuthorizationStatusRestricted;
+    }
+
+    void openSettings()
+    {
+        if (NSURL* url = [NSURL URLWithString: @"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"])
+            [[NSWorkspace sharedWorkspace] openURL: url];
+    }
+
     bool askIfUndetermined (std::function<void()> onAnswered)
     {
         if (! isUndetermined())
@@ -202,5 +218,24 @@ namespace MicrophonePermission
             AudioDeviceDestroyIOProcID (deviceID, procID);
 
         return true;
+    }
+}
+
+namespace SystemAudioPermission
+{
+    bool isDenied()
+    {
+        // Only a plain no counts: an older macOS, or one that doesn't answer for this, isn't one
+        if (auto* preflight = MicrophonePermission::getPreflight())
+            return preflight (CFSTR ("kTCCServiceAudioCapture"), nullptr) == 1;
+
+        return false;
+    }
+
+    void openSettings()
+    {
+        // System Audio Recording Only is listed in the Screen & System Audio Recording pane
+        if (NSURL* url = [NSURL URLWithString: @"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"])
+            [[NSWorkspace sharedWorkspace] openURL: url];
     }
 }

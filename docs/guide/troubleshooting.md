@@ -2,6 +2,7 @@
 
 ## There's no sound, or some channels are muted
 
+- If the status bar at the bottom of the editor shows a message in orange, click it. It opens what fixes it, for example the page of System Settings where you allow Curve to use the microphone or record system audio. The menu bar panel shows the same warning below its header.
 - Check that the nodes are connected all the way through to Audio Output.
 - If the Interface Loopback (In) node is in a preset but you aren't using it, remove it or leave its pins unconnected. See [Loopback](loopback.md).
 - If you've unplugged your selected interface, Curve stays silent until it's back, rather than using another output. To use a different one, select it in Audio Settings.

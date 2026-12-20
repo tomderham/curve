@@ -90,6 +90,7 @@ Remove Window Crop
 Save window layout
 Choose Controls...
 Show Log in Finder
+No audio interface
 Temperament's Key
 Learn from a Note
 Custom Strings...
@@ -154,7 +155,7 @@ Master Presets
 File not found
 Previous Model
 Show Native UI
-Curve Plugins
+Curve Plug-ins
 Follow System
 Open at Login
 Parametric EQ
@@ -304,6 +305,7 @@ Clipping
 1 Oct Up
 Interval
 Fifth Up
+Scan Now
 Ceiling
 Sustain
 Limiter

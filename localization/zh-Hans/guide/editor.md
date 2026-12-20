@@ -2,7 +2,7 @@
 
 编辑器以节点图的形式显示你的预设。音频从每个节点的输出（位于节点底部）流向下一个节点的输入（位于节点顶部）。要打开编辑器，请点按[菜单栏面板](menu-bar-panel.md)中的 Show Editor。要关闭编辑器，请点按其关闭按钮或 Hide Editor。无论哪种方式，音频都会继续运行。
 
-编辑器底部的状态栏会显示提示，并描述指针下方的内容。对于插件，还会显示制造商和格式，例如 AudioUnit 或 VST3。状态栏左侧显示输出接口、采样率、缓冲区大小和插件延迟，并在 Mono、Dim、Mute 或 Bypass Effects 打开时，或在 Curve 因没有播放内容而释放了接口时给出提示。
+编辑器底部的状态栏会显示提示，并描述指针下方的内容。对于插件，还会显示制造商和格式，例如 AudioUnit 或 VST3。状态栏左侧显示输出接口、采样率、缓冲区大小和插件延迟，并在 Mono、Dim、Mute 或 Bypass Effects 打开时，或在 Curve 因没有播放内容而释放了接口时给出提示。如果有什么让 Curve 听不到它应听到的声音，状态栏会改为以橙色显示原因：例如没有音频接口，或者 macOS 不允许 Curve 使用麦克风或录制系统音频。点按它即可打开解决问题的地方：Audio Settings，或“系统设置”中允许 Curve 的页面。受影响的 Audio Input 或 Interface Loopback (In) 节点会带有橙色边框，将指针移到节点上即可看到原因。
 
 ## 添加节点
 
@@ -10,14 +10,14 @@
 
 - **Audio I/O：** 音频输入、音频输出和 Interface Loopback (In) 节点。
 - **MIDI I/O：** MIDI 输入和输出节点。
-- **Curve Plugins：** [Curve 的内置插件](curve-plugins.md)。
+- **Curve Plug-ins：** [Curve 的内置插件](curve-plugins.md)。
 - **你扫描到的插件：** 列在这些菜单下方，按制造商排列。
 
 你也可以将插件文件或 [EQ 文件](eq-and-autoeq.md)拖到编辑器窗口上。
 
 ## 工具 (Tools)
 
-Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因此它们不是需要连接的节点。预设的工具以标签的形式显示在顶栏下方的一条区域中。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可打开其菜单。请参阅 [Curve Plugins](curve-plugins.md)。
+Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因此它们不是需要连接的节点。预设的工具以标签的形式显示在顶栏下方的一条区域中。连按某个标签或点按其窗口按钮可打开其窗口，再次点按该按钮可关闭窗口。右键点按标签可打开其菜单。请参阅 [Curve Plug-ins](curve-plugins.md)。
 
 ## 连接节点
 

@@ -16,6 +16,8 @@ Klicke auf Curves Symbol in der Menüleiste, um das [Menüleisten-Panel](menu-ba
 
 Überspringe diesen Schritt, wenn du nur die integrierten Plug-ins von macOS wie AUNBandEQ oder [Curves eigene Plug-ins](curve-plugins.md) verwenden möchtest.
 
+Beim ersten Öffnen bietet Curve an, die Plug-ins zu scannen, die schon auf deinem Mac sind: Klicke auf Scan Now. Um später oder erneut zu scannen:
+
 1. Wähle Settings > Plug-in Manager.
 2. Klicke auf Scan for New Plug-ins. Damit wird nach AU-, VST3- und LV2-Plug-ins gesucht, wobei ein Format übersprungen wird, wenn davon keine installiert sind. Das kann eine Weile dauern, und macOS fragt möglicherweise, ob Curve auf Ordner zugreifen darf, die von Plug-ins verwendet werden.
 3. Schließe das Fenster.
@@ -27,7 +29,7 @@ Wenn Plug-ins installiert, aktualisiert oder entfernt werden, auch während Curv
 ## Audiogeräte auswählen
 
 1. Wähle Settings > Audio Settings...
-2. Wähle das Ausgabe-Interface und, sofern du kein [Loopback](loopback.md) verwendest, das Eingabe-Interface.
+2. Wähle das Ausgabe-Interface und, sofern du kein [Loopback](loopback.md) verwendest, das Eingabe-Interface. Solange es kein Ausgabe-Interface gibt, steht in der Statusleiste unten im Editor No audio interface: Klicke darauf, um Audio Settings zu öffnen.
 3. Wähle die gewünschten Kanäle sowie Samplerate und Puffergröße.
 4. Wenn du MIDI verwendest, wähle deine MIDI-Interfaces aus.
 5. Schließe das Fenster.
@@ -49,7 +51,7 @@ Sei vorsichtig mit ungewöhnlichem Routing. Curve bietet einen gewissen Schutz v
 
 ## Einrichtung abschließen
 
-- Um Curve bei der Anmeldung zu starten, wähle Settings > Preferences... und aktiviere Open at Login.
+- Beim ersten Öffnen fragt Curve, ob es bei der Anmeldung geöffnet werden soll. Um das später zu ändern, wähle Settings > Preferences... und schalte Open at Login ein oder aus.
 - Die automatische Suche nach Updates ist standardmäßig aktiviert. Um sie auszuschalten, wähle Settings > Preferences... und deaktiviere Auto-Check for App Updates.
 
 ## Nächste Schritte

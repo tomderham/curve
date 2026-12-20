@@ -19,7 +19,7 @@ Curve ist ein kostenloser, schlanker Audio-Plug-in-Host für macOS. Er läuft in
 
 ## Plug-ins und EQ
 
-- [Curve Plugins](curve-plugins.md): alle integrierten Plug-ins und was sie tun, darunter Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer und Music Remote.
+- [Curve Plug-ins](curve-plugins.md): alle integrierten Plug-ins und was sie tun, darunter Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer und Music Remote.
 - [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md): ein Kopfhörerprofil finden oder eine EQ-Kurve aus einer Datei importieren.
 
 ## Steuerung

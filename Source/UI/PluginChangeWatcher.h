@@ -69,7 +69,9 @@ class PluginChangeWatcher final : private juce::Timer,
                                   private juce::AsyncUpdater
 {
 public:
-    PluginChangeWatcher (juce::AudioPluginFormatManager&, juce::PropertiesFile&);
+    /** The first time Curve runs, plug-ins already in knownPlugins, and Apple's AUs, count as seen:
+        any others are offered for a first scan, as a newly installed one would be. */
+    PluginChangeWatcher (juce::AudioPluginFormatManager&, juce::PropertiesFile&, const juce::KnownPluginList& knownPlugins);
     ~PluginChangeWatcher() override;
 
     // Asked before asking the user: false puts the question off a little (a preset loading, a
@@ -116,6 +118,10 @@ private:
 
     PluginChangesCore::Snapshot pending;   // seen changed at the last check, to see it's settled
     bool hasPending = false, isAsking = false;
+
+    // Curve's first run: the question offers a first scan of what's installed, rather than
+    // saying plug-ins have changed
+    bool isFirstScanOffer = false;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (PluginChangeWatcher)
     JUCE_DECLARE_NON_COPYABLE (PluginChangeWatcher)

@@ -2,7 +2,7 @@
 
 Der Editor zeigt dein Preset als Graph aus Nodes. Der Ton fließt von den Ausgängen eines Nodes, unten am Node, zu den Eingängen des nächsten Nodes, oben am Node. Um ihn zu öffnen, klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Show Editor. Um ihn zu schließen, klicke auf die Schließen-Taste oder auf Hide Editor. Die Audioverarbeitung läuft in beiden Fällen weiter.
 
-Die Statusleiste unten im Editor gibt Hinweise und beschreibt, was sich gerade unter dem Mauszeiger befindet. Bei einem Plug-in zeigt sie auch Hersteller und Format, zum Beispiel AudioUnit oder VST3. Links zeigt sie Ausgabe-Interface, Samplerate, Puffergröße und Plug-in-Latenz und weist darauf hin, wenn Mono, Dim, Mute oder Bypass Effects aktiv ist oder wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird.
+Die Statusleiste unten im Editor gibt Hinweise und beschreibt, was sich gerade unter dem Mauszeiger befindet. Bei einem Plug-in zeigt sie auch Hersteller und Format, zum Beispiel AudioUnit oder VST3. Links zeigt sie Ausgabe-Interface, Samplerate, Puffergröße und Plug-in-Latenz und weist darauf hin, wenn Mono, Dim, Mute oder Bypass Effects aktiv ist oder wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird. Hält etwas Curve davon ab, zu hören, was es hören soll, steht das dort stattdessen in Orange: zum Beispiel kein Audio-Interface, oder macOS erlaubt Curve das Mikrofon oder die Aufnahme von Systemaudio nicht. Klicke darauf, um zu öffnen, was es behebt: Audio Settings oder die Seite der Systemeinstellungen, auf der du Curve erlaubst. Der betroffene Node Audio Input oder Interface Loopback (In) ist orange umrandet, und wenn du auf ihn zeigst, steht dort, warum.
 
 ## Einen Node hinzufügen
 
@@ -10,14 +10,14 @@ Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle dann
 
 - **Audio I/O:** die Nodes für Audioeingang, Audioausgang und Interface Loopback (In).
 - **MIDI I/O:** die Nodes für MIDI-Eingang und -Ausgang.
-- **Curve Plugins:** [Curves integrierte Plug-ins](curve-plugins.md).
+- **Curve Plug-ins:** [Curves integrierte Plug-ins](curve-plugins.md).
 - **Deine gescannten Plug-ins:** unter diesen Menüs aufgeführt, nach Hersteller geordnet.
 
 Du kannst auch eine Plug-in-Datei oder eine [EQ-Datei](eq-and-autoeq.md) auf das Editorfenster ziehen.
 
 ## Werkzeuge (Tools)
 
-Curves Tools, also Transport, Score Viewer und Music Remote, verarbeiten kein Audio und sind daher keine Nodes, die du verbindest. Die Tools des Presets erscheinen als Chips in einer Leiste unterhalb der oberen Leiste. Doppelklicke auf eines oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für sein Menü. Siehe [Curve Plugins](curve-plugins.md).
+Curves Tools, also Transport, Score Viewer und Music Remote, verarbeiten kein Audio und sind daher keine Nodes, die du verbindest. Die Tools des Presets erscheinen als Chips in einer Leiste unterhalb der oberen Leiste. Doppelklicke auf eines oder klicke auf seine Fenstertaste, um sein Fenster zu öffnen, und klicke erneut auf die Taste, um es zu schließen. Klicke mit der rechten Maustaste darauf für sein Menü. Siehe [Curve Plug-ins](curve-plugins.md).
 
 ## Nodes verbinden
 

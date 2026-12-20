@@ -55,7 +55,7 @@ Consulte [O painel da barra de menus](menu-bar-panel.md).
 | Impulse Responses | Onde o IR Loader procura primeiro quando você abre uma IR, e as IRs que ele percorre enquanto nenhuma está aberta. | Documentos |
 | NAM Models | Onde o NAM Loader procura primeiro quando você abre um modelo, e os modelos que ele percorre enquanto nenhum está aberto. | Documentos |
 
-Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir mais, o Curve usa a padrão. Consulte [Curve Plugins](curve-plugins.md).
+Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir mais, o Curve usa a padrão. Consulte [Curve Plug-ins](curve-plugins.md).
 
 ### Teclado (Keyboard)
 

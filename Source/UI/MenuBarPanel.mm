@@ -2065,6 +2065,10 @@ private:
         };
 
         addFullWidth (makeHeader (state));
+
+        if (state.audioProblem.isNotEmpty())
+            addFullWidth (makeAudioProblem (state));
+
         addFullWidth (makeSeparator());
 
         // The master's presets in a column of their own, beside the presets, only while the preset
@@ -2237,6 +2241,43 @@ private:
         NSButton* gear = makeSymbolButton (@"gearshape", @"Settings", [this] (id sender) { showSettingsMenu ((NSView*) sender); });
 
         return makeRow (@[ title, deviceLabel, makeSpacer(), gear ]);
+    }
+
+    // What keeps Curve from hearing what it should, below the interface it's about, with what fixes it
+    NSView* makeAudioProblem (const MenuBarPanelState::State& state)
+    {
+        NSImage* image = [NSImage imageWithSystemSymbolName: @"exclamationmark.triangle.fill" accessibilityDescription: @"Warning"];
+        NSImageView* icon = [NSImageView imageViewWithImage: image];
+        [icon setContentTintColor: [NSColor systemOrangeColor]];
+        [icon setContentHuggingPriority: NSLayoutPriorityRequired forOrientation: NSLayoutConstraintOrientationHorizontal];
+
+        NSTextField* text = [NSTextField wrappingLabelWithString: toNS (state.audioProblem)];
+        [text setFont: [NSFont systemFontOfSize: 11]];
+        [text setTextColor: [NSColor labelColor]];
+        [text setPreferredMaxLayoutWidth: basePanelWidth - 2 * margin - 28];
+        [text setToolTip: toNS (state.audioProblemDetail)];
+
+        NSStackView* line = makeRow (@[ icon, text ]);
+        [line setAlignment: NSLayoutAttributeTop];
+
+        if (state.audioProblemFix.isEmpty())
+            return line;
+
+        auto* fix = makeButton (toNS (state.audioProblemFix), nil, toNS (state.audioProblemDetail), [this]
+        {
+            close();
+            juce::MessageManager::callAsync (callbacks.fixAudioProblem); // after the panel has closed
+        });
+
+        NSStackView* column = [NSStackView stackViewWithViews: @[ line, makeRow (@[ makeSpacer(), fix ]) ]];
+        [column setOrientation: NSUserInterfaceLayoutOrientationVertical];
+        [column setAlignment: NSLayoutAttributeLeading];
+        [column setSpacing: 4];
+
+        for (NSView* row in [column arrangedSubviews])
+            [[[row widthAnchor] constraintEqualToAnchor: [column widthAnchor]] setActive: YES];
+
+        return column;
     }
 
     void showSettingsMenu (NSView* anchor)

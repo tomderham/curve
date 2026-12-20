@@ -2,7 +2,7 @@
 
 The editor shows your preset as a graph of nodes. Audio flows from each node's outputs, at the bottom of the node, to the inputs of the next node, at the top of the node. To open it, click Show Editor in the [menu bar panel](menu-bar-panel.md). To close it, click its close button or Hide Editor. Audio keeps running either way.
 
-The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3. At the left, it shows the output interface, sample rate, buffer size and plug-in latency, and says when Mono, Dim, Mute or Bypass Effects is on, or when Curve has released the interface while nothing is playing.
+The status bar at the bottom of the editor gives hints, and describes whatever is under the pointer. For a plug-in, that includes its manufacturer and format, such as AudioUnit or VST3. At the left, it shows the output interface, sample rate, buffer size and plug-in latency, and says when Mono, Dim, Mute or Bypass Effects is on, or when Curve has released the interface while nothing is playing. If something keeps Curve from hearing what it should, it says so there in orange instead: for example, no audio interface, or macOS not allowing Curve the microphone or to record system audio. Click it to open what fixes it: Audio Settings, or the page of System Settings to allow Curve. The Audio Input or Interface Loopback (In) node it affects is outlined in orange, and pointing at the node says why.
 
 ## Add a node
 
@@ -10,14 +10,14 @@ Right-click the editor background, then select from:
 
 - **Audio I/O:** audio input, audio output and Interface Loopback (In) nodes.
 - **MIDI I/O:** MIDI input and output nodes.
-- **Curve Plugins:** [Curve's built-in plug-ins](curve-plugins.md).
+- **Curve Plug-ins:** [Curve's built-in plug-ins](curve-plugins.md).
 - **Your scanned plug-ins:** listed below those menus, organized by manufacturer.
 
 You can also drag a plug-in file, or an [EQ file](eq-and-autoeq.md), onto the editor window.
 
 ## Tools
 
-Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so they aren't nodes to connect. The preset's tools are shown as chips in a strip below the top bar. Double-click one, or click its window button, to open its window, and click the button again to close it. Right-click it for its menu. See [Curve Plugins](curve-plugins.md).
+Curve's tools, the Transport, Score Viewer and Music Remote, have no audio, so they aren't nodes to connect. The preset's tools are shown as chips in a strip below the top bar. Double-click one, or click its window button, to open its window, and click the button again to close it. Right-click it for its menu. See [Curve Plug-ins](curve-plugins.md).
 
 ## Connect nodes
 

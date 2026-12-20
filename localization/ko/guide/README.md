@@ -19,7 +19,7 @@ Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메�
 
 ## 플러그인 및 EQ
 
-- [Curve Plugins](curve-plugins.md): Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer, Music Remote를 비롯한 모든 내장 플러그인과 그 기능.
+- [Curve Plug-ins](curve-plugins.md): Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer, Music Remote를 비롯한 모든 내장 플러그인과 그 기능.
 - [헤드폰 EQ 및 AutoEQ](eq-and-autoeq.md): 헤드폰 프로필을 찾거나 파일에서 EQ 곡선을 가져옵니다.
 
 ## 컨트롤

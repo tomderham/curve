@@ -23,6 +23,7 @@
 #include "PresetSlots.h"
 #include "WindowArrangement.h"
 #include "IdleReleaseController.h"
+#include "AudioProblems.h"
 #include "SessionRecovery.h"
 #include "../Plugins/MeterNode.h"
 #include "../Plugins/TunerNode.h"
@@ -133,6 +134,15 @@ public:
         {
             // Closed on purpose: say so, rather than that there's no interface
             state.releasedDeviceName = mainWindow.getDeviceManager().getAudioDeviceSetup().outputDeviceName;
+        }
+
+        // The header says when there's no interface; anything else is said below it
+        if (const auto problem = AudioProblems::find (mainWindow.getDeviceManager());
+            ! problem.isEmpty() && state.deviceName.isNotEmpty())
+        {
+            state.audioProblem = problem.text;
+            state.audioProblemDetail = problem.detail;
+            state.audioProblemFix = AudioProblems::describeFix (problem.fix);
         }
 
         addLive (state, graph);

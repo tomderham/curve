@@ -6,7 +6,7 @@ To open Curve's menu instead, as earlier versions did, select Settings > Prefere
 
 ## Header
 
-The header shows the output interface and its sample rate. Point at it to see the buffer size and plug-in latency. If Curve has released the interface while nothing is playing, it says Released while idle. See [AirPods and automatic switching](audio-settings.md).
+The header shows the output interface and its sample rate. Point at it to see the buffer size and plug-in latency. If Curve has released the interface while nothing is playing, it says Released while idle. See [AirPods and automatic switching](audio-settings.md). If something keeps Curve from hearing its input or the loopback, such as macOS not allowing it the microphone, a warning below the header says so, with a button that opens what fixes it.
 
 Click the gear for the Settings menu: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve and Quit Curve.
 
@@ -24,7 +24,7 @@ While the current preset has a Master node, a Master column beside your presets 
 
 ## Tools
 
-Off by default. Turn it on in the Menu Bar tab of Preferences. If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. To leave one out, right-click its chip in the editor and turn off Show in Menu Bar Panel. See [Curve Plugins](curve-plugins.md).
+Off by default. Turn it on in the Menu Bar tab of Preferences. If the preset has tools, such as the Transport or Score Viewer, there's a button for each. It's lit while the tool's window is open. Click it to open or close the window. To leave one out, right-click its chip in the editor and turn off Show in Menu Bar Panel. See [Curve Plug-ins](curve-plugins.md).
 
 ## Plug-ins
 

@@ -6,7 +6,7 @@
 
 ## 顶部
 
-顶部显示输出接口及其采样率。将指针移到上面可查看缓冲区大小和插件延迟。如果 Curve 在没有播放任何内容时释放了接口，这里会显示 Released while idle。请参阅 [AirPods 和自动切换](audio-settings.md)。
+顶部显示输出接口及其采样率。将指针移到上面可查看缓冲区大小和插件延迟。如果 Curve 在没有播放任何内容时释放了接口，这里会显示 Released while idle。请参阅 [AirPods 和自动切换](audio-settings.md)。如果有什么让 Curve 听不到其输入或环回，例如 macOS 不允许它使用麦克风，顶部下方会显示一条警告，并附有一个按钮，用于打开解决问题的地方。
 
 点按齿轮图标可打开 Settings 菜单：Audio Settings...、Plug-in Manager、Preferences...、Restore Window Layout、Lock Plug-in Windows for This Preset、Curve Help、About Curve 和 Quit Curve。
 
@@ -24,7 +24,7 @@
 
 ## 工具 (Tools)
 
-默认关闭。在 Preferences 的 Menu Bar 标签页中打开。如果预设包含工具（例如 Transport 或 Score Viewer），每个工具都会有一个按钮。工具窗口打开时，按钮会亮起。点按按钮可打开或关闭窗口。要隐藏某个工具，请在编辑器中右键点按它的标签，然后关闭 Show in Menu Bar Panel。请参阅 [Curve Plugins](curve-plugins.md)。
+默认关闭。在 Preferences 的 Menu Bar 标签页中打开。如果预设包含工具（例如 Transport 或 Score Viewer），每个工具都会有一个按钮。工具窗口打开时，按钮会亮起。点按按钮可打开或关闭窗口。要隐藏某个工具，请在编辑器中右键点按它的标签，然后关闭 Show in Menu Bar Panel。请参阅 [Curve Plug-ins](curve-plugins.md)。
 
 ## 插件 (Plug-ins)
 

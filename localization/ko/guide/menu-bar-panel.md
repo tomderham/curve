@@ -6,7 +6,7 @@
 
 ## 헤더
 
-헤더에는 출력 인터페이스와 그 샘플레이트가 표시됩니다. 포인터를 올리면 버퍼 크기와 플러그인 레이턴시를 볼 수 있습니다. 재생 중인 소리가 없어 Curve가 인터페이스를 놓아 주었다면 Released while idle이 표시됩니다. [AirPods 및 자동 전환](audio-settings.md)을 참조하십시오.
+헤더에는 출력 인터페이스와 그 샘플레이트가 표시됩니다. 포인터를 올리면 버퍼 크기와 플러그인 레이턴시를 볼 수 있습니다. 재생 중인 소리가 없어 Curve가 인터페이스를 놓아 주었다면 Released while idle이 표시됩니다. [AirPods 및 자동 전환](audio-settings.md)을 참조하십시오. macOS가 마이크를 허용하지 않는 등 Curve가 입력이나 루프백을 듣지 못하게 하는 문제가 있으면, 헤더 아래에 경고가 표시되고 해결할 수 있는 곳을 여는 버튼이 함께 나타납니다.
 
 톱니바퀴를 클릭하면 Settings 메뉴가 열립니다: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve, Quit Curve.
 
@@ -24,7 +24,7 @@
 
 ## 도구 (Tools)
 
-기본적으로 꺼져 있습니다. Preferences의 Menu Bar 탭에서 켭니다. 프리셋에 Transport나 Score Viewer 같은 도구가 있으면 도구마다 버튼이 있습니다. 도구의 창이 열려 있는 동안 버튼이 켜져 있습니다. 클릭하면 창이 열리거나 닫힙니다. 특정 도구를 빼려면 편집기에서 칩을 오른쪽 클릭하고 Show in Menu Bar Panel을 끕니다. [Curve Plugins](curve-plugins.md)를 참조하십시오.
+기본적으로 꺼져 있습니다. Preferences의 Menu Bar 탭에서 켭니다. 프리셋에 Transport나 Score Viewer 같은 도구가 있으면 도구마다 버튼이 있습니다. 도구의 창이 열려 있는 동안 버튼이 켜져 있습니다. 클릭하면 창이 열리거나 닫힙니다. 특정 도구를 빼려면 편집기에서 칩을 오른쪽 클릭하고 Show in Menu Bar Panel을 끕니다. [Curve Plug-ins](curve-plugins.md)를 참조하십시오.
 
 ## 플러그인 (Plug-ins)
 

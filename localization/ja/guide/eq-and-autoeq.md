@@ -6,7 +6,7 @@ Curveは、測定されたヘッドフォンプロファイルからParametric E
 
 インターネット接続が必要です。
 
-1. エディタの背景を右クリックし、Curve Plugins > Parametric EQ (import from AutoEQ...)を選択します。
+1. エディタの背景を右クリックし、Curve Plug-ins > Parametric EQ (import from AutoEQ...)を選択します。
 2. 検索ボックスに、HD 650やAirPodsなどのヘッドフォンのモデル名を入力します。
 3. 結果を選択すると、その周波数特性カーブとフィルタが表示されます。
 4. Use this EQをクリックします。Curveはその設定でParametric EQノードを作成します。
@@ -26,7 +26,7 @@ Curveは、測定されたヘッドフォンプロファイルからParametric E
 
 Curveは、AutoEQ、Squig.link、REWのEQカーブを、`.txt`、`.csv`、`.tsv`、`.eq`ファイルから読み込みます。
 
-- 新しいノードを作成するには、エディタの背景を右クリックしてCurve Plugins > Parametric EQ (import from file...)を選択するか、ファイルをエディタウインドウにドラッグします。
+- 新しいノードを作成するには、エディタの背景を右クリックしてCurve Plug-ins > Parametric EQ (import from file...)を選択するか、ファイルをエディタウインドウにドラッグします。
 - 既存のParametric EQノードを更新するには、ノードを右クリックしてImport EQ from file...を選択します。
 
 ## EQを手動で調整する

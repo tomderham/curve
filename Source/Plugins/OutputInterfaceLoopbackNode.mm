@@ -321,6 +321,11 @@ static CFStringRef getDeviceUID (AudioObjectID devID)
 
 static std::atomic<int> activeTapCount { 0 };
 
+// How the last attempt to make the tap went, for getTapStatus(): when it began failing (0 while it
+// isn't), and whether it had to capture every output, in stereo
+static std::atomic<juce::uint32> tapFailingSinceMs { 0 };
+static std::atomic<bool> tapCapturesAllOutputs { false };
+
 // The IO buffer size the tap's aggregate device is asked for, to follow Curve's block size
 static int tapBufferSizeFor (int samplesPerBlock)
 {
@@ -721,6 +726,25 @@ struct SharedTapSession {
     {
         const juce::ScopedLock sl (lock);
 
+        heldBack = false;
+        const bool made = initialize (targetDeviceName, sampleRate, samplesPerBlock, forceReinit);
+
+        // A failure from when it began, which a later attempt that fails too doesn't move. Waiting
+        // for macOS to be answered, or not wanted, isn't one
+        if (made || heldBack || activeTapCount.load (std::memory_order_relaxed) <= 0)
+            tapFailingSinceMs.store (0);
+        else if (tapFailingSinceMs.load() == 0)
+            tapFailingSinceMs.store (juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter()));
+
+        return made;
+    }
+
+private:
+    bool heldBack = false; // the last attempt waited, e.g. for the microphone question to be answered
+
+    bool initialize (const juce::String& targetDeviceName, double sampleRate, int samplesPerBlock, bool forceReinit)
+    {
+
         if (activeTapCount.load (std::memory_order_relaxed) <= 0)
         {
             stopAndDestroy();
@@ -751,6 +775,7 @@ struct SharedTapSession {
         if (MicrophonePermission::askIfUndetermined())
         {
             CURVE_AUDIO_LOG ("[SharedTapSession] ensureInitialized: waiting for microphone permission");
+            heldBack = true;
             return false;
         }
 
@@ -758,6 +783,7 @@ struct SharedTapSession {
         if (AppReplacement::holdIfReplaced())
         {
             CURVE_AUDIO_LOG ("[SharedTapSession] ensureInitialized: Curve was replaced on disk, not tapping");
+            heldBack = true;
             return false;
         }
 
@@ -817,6 +843,11 @@ struct SharedTapSession {
                         // Note: Global taps capture system-wide audio across all devices and force a stereo mixdown;
                         // in this fallback scenario, Curve relies on syncSystemOutputDevice to align system audio.
                         tapDesc = [[[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[ @(myProcessObjectID) ]] autorelease];
+                        tapCapturesAllOutputs.store (tapDesc != nil);
+                    }
+                    else
+                    {
+                        tapCapturesAllOutputs.store (false);
                     }
 
                     if (!tapDesc) {
@@ -1009,7 +1040,10 @@ OutputInterfaceLoopbackNode::~OutputInterfaceLoopbackNode()
         juce::MessageManager::callAsync ([]
         {
             if (activeTapCount.load (std::memory_order_relaxed) <= 0)
+            {
                 getSharedTapSession().updateMuteBehavior (false);
+                tapFailingSinceMs.store (0); // nothing wants it: whatever went wrong is over
+            }
 
             VolumeKeyManager::loopbackUsageChanged();
         });
@@ -1065,7 +1099,10 @@ void OutputInterfaceLoopbackNode::setActiveState (bool shouldBeActive)
         juce::MessageManager::callAsync ([]
         {
             if (activeTapCount.load (std::memory_order_relaxed) <= 0)
+            {
                 getSharedTapSession().updateMuteBehavior (false);
+                tapFailingSinceMs.store (0); // nothing wants it: whatever went wrong is over
+            }
         });
     }
 
@@ -1095,6 +1132,20 @@ void OutputInterfaceLoopbackNode::updateGlobalMuteBehavior()
 bool OutputInterfaceLoopbackNode::isAnyTapActiveInGraph()
 {
     return activeTapCount.load (std::memory_order_relaxed) > 0;
+}
+
+OutputInterfaceLoopbackNode::TapStatus OutputInterfaceLoopbackNode::getTapStatus()
+{
+    TapStatus status;
+    status.wanted = activeTapCount.load (std::memory_order_relaxed) > 0;
+
+    if (! status.wanted)
+        return status;
+
+    const auto failingSince = tapFailingSinceMs.load();
+    status.failing = failingSince != 0 && juce::Time::getMillisecondCounter() - failingSince > 3000;
+    status.capturesAllOutputs = ! status.failing && tapCapturesAllOutputs.load();
+    return status;
 }
 
 void OutputInterfaceLoopbackNode::warmUpTap (const juce::String& targetDevice, double sampleRate, int bufferSize)

@@ -33,6 +33,14 @@ namespace MicrophonePermission
         process knows (see above). Any thread. */
     bool isUndetermined();
 
+    /** True if macOS was told no: CoreAudio then gives Curve silence from every input, and the
+        loopback tap, which macOS asks about too, may be silent. Message thread, a few times a
+        second at most. */
+    bool isDenied();
+
+    /** Opens System Settings at Privacy & Security > Microphone. */
+    void openSettings();
+
     /** If it's undetermined, asks macOS (once, however often this is called meanwhile) and returns
         true; onAnswered, if given, is then called on the message thread once it's answered, either
         way. Returns false if there's nothing to ask, without calling onAnswered. Any thread. */
@@ -53,4 +61,15 @@ namespace MicrophonePermission
     /** In that copy, from the start of initialise(): opens the input (macOS asks then, if it
         doesn't know) and closes it, then returns true for the copy to exit. False otherwise. */
     bool runCheckIfAsked (const juce::String& commandLine);
+}
+
+/** Whether Curve may record what other apps play (Privacy & Security > Screen & System Audio
+    Recording), which Interface Loopback (In)'s tap needs: without it, the tap gives silence. */
+namespace SystemAudioPermission
+{
+    /** True if macOS was told no. Message thread, a few times a second at most. */
+    bool isDenied();
+
+    /** Opens System Settings at Privacy & Security > Screen & System Audio Recording. */
+    void openSettings();
 }

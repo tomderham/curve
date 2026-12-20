@@ -32,6 +32,9 @@ public:
     {
         std::function<void()> showAudioSettings, showPluginManager, showPreferences,
                               showHelp, showAbout, quit;
+
+        // Does what fixes the audio problem shown (see AudioProblems)
+        std::function<void()> fixAudioProblem;
     };
 
     MenuBarPanel (MenuBarPanelState::Source&, Callbacks);

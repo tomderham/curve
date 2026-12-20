@@ -6,7 +6,7 @@ Pour ouvrir plutôt le menu de Curve, comme dans les versions précédentes, sé
 
 ## En-tête
 
-L’en-tête affiche l’interface de sortie et sa fréquence d’échantillonnage. Placez le pointeur dessus pour voir la taille de la mémoire tampon et la latence des plug-ins. Si Curve a libéré l’interface pendant que rien n’est lu, il indique Released while idle. Voir [AirPods et bascule automatique](audio-settings.md).
+L’en-tête affiche l’interface de sortie et sa fréquence d’échantillonnage. Placez le pointeur dessus pour voir la taille de la mémoire tampon et la latence des plug-ins. Si Curve a libéré l’interface pendant que rien n’est lu, il indique Released while idle. Voir [AirPods et bascule automatique](audio-settings.md). Si quelque chose empêche Curve d’entendre son entrée ou le loopback, par exemple si macOS ne l’autorise pas à utiliser le micro, un avertissement sous l’en-tête l’indique, avec un bouton qui ouvre ce qui le corrige.
 
 Cliquez sur l’engrenage pour ouvrir le menu Settings : Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve et Quit Curve.
 
@@ -24,7 +24,7 @@ Tant que le preset actuel comporte un nœud Master, une colonne Master à côté
 
 ## Outils (Tools)
 
-Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plugins](curve-plugins.md).
+Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plug-ins](curve-plugins.md).
 ## Plug-ins
 
 Les plug-ins du preset actuel sont listés avec un interrupteur pour activer ou désactiver chacun d’eux, et un bouton pour ouvrir ou fermer sa fenêtre. Les plug-ins contournés et coupés sont estompés, et ceux qui sont coupés l’indiquent. Un plug-in Meter affiche son niveau. Cliquez sur la flèche à côté pour afficher ses mesures, telles que sa fenêtre les présente. Un Tuner affiche la note qu’il entend et un point indiquant son écart. Cliquez sur la flèche à côté pour une aiguille et les cordes, et utilisez son interrupteur pour couper la sortie pendant que vous accordez.

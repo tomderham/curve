@@ -2,6 +2,7 @@
 
 ## No hay sonido o algunos canales están silenciados
 
+- Si la barra de estado en la parte inferior del editor muestra un mensaje en naranja, haz clic en él. Abre lo que lo soluciona, por ejemplo la página de Ajustes del Sistema donde permites a Curve usar el micrófono o grabar el audio del sistema. El panel de la barra de menús muestra el mismo aviso bajo su cabecera.
 - Comprueba que los nodos estén conectados en todo el recorrido hasta Audio Output.
 - Si el nodo Interface Loopback (In) está en un preset pero no lo usas, elimínalo o deja sus pines sin conectar. Consulta [Loopback](loopback.md).
 - Si has desconectado la interfaz seleccionada, Curve permanece en silencio hasta que vuelva, en lugar de usar otra salida. Para usar otra, selecciónala en Audio Settings.

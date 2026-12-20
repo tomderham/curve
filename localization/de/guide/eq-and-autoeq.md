@@ -6,7 +6,7 @@ Curve kann einen Parametric EQ anhand eines gemessenen Kopfhörerprofils einrich
 
 Dafür ist eine Internetverbindung erforderlich.
 
-1. Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plugins > Parametric EQ (import from AutoEQ...).
+1. Klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plug-ins > Parametric EQ (import from AutoEQ...).
 2. Gib im Suchfeld dein Kopfhörermodell ein, zum Beispiel HD 650 oder AirPods.
 3. Wähle ein Ergebnis aus, um seine Frequenzkurve und Filter zu sehen.
 4. Klicke auf Use this EQ. Curve erstellt einen Node Parametric EQ mit diesen Einstellungen.
@@ -26,7 +26,7 @@ Fehlt ein Kopfhörermodell, klicke auf Sync Index, um nach neuen Einträgen in d
 
 Curve importiert EQ-Kurven aus AutoEQ, Squig.link und REW in `.txt`-, `.csv`-, `.tsv`- oder `.eq`-Dateien.
 
-- Um einen neuen Node zu erstellen, klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plugins > Parametric EQ (import from file...), oder ziehe die Datei auf das Editorfenster.
+- Um einen neuen Node zu erstellen, klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plug-ins > Parametric EQ (import from file...), oder ziehe die Datei auf das Editorfenster.
 - Um einen vorhandenen Node Parametric EQ zu aktualisieren, klicke mit der rechten Maustaste darauf und wähle Import EQ from file...
 
 ## Den EQ von Hand anpassen

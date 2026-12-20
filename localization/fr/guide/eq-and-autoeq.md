@@ -6,7 +6,7 @@ Curve peut configurer un Parametric EQ à partir d’un profil de casque mesuré
 
 Cette opération nécessite une connexion Internet.
 
-1. Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plugins > Parametric EQ (import from AutoEQ...).
+1. Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plug-ins > Parametric EQ (import from AutoEQ...).
 2. Dans le champ de recherche, saisissez le modèle de votre casque, par exemple HD 650 ou AirPods.
 3. Sélectionnez un résultat pour voir sa courbe de réponse et ses filtres.
 4. Cliquez sur Use this EQ. Curve crée un nœud Parametric EQ avec ces réglages.
@@ -26,7 +26,7 @@ Si un modèle de casque est absent, cliquez sur Sync Index pour vérifier les aj
 
 Curve importe les courbes d’EQ d’AutoEQ, de Squig.link et de REW, dans des fichiers `.txt`, `.csv`, `.tsv` ou `.eq`.
 
-- Pour créer un nœud, cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plugins > Parametric EQ (import from file...), ou faites glisser le fichier sur la fenêtre de l’éditeur.
+- Pour créer un nœud, cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Curve Plug-ins > Parametric EQ (import from file...), ou faites glisser le fichier sur la fenêtre de l’éditeur.
 - Pour mettre à jour un nœud Parametric EQ existant, cliquez dessus avec le bouton droit et sélectionnez Import EQ from file...
 
 ## Ajuster l’EQ à la main

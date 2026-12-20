@@ -12,6 +12,8 @@
 
 이 노드는 원래 출력 인터페이스로 바로 갔을 오디오를 비트 퍼펙트로 받습니다. 노드가 없으면 편집기의 오른쪽 클릭 메뉴에 있는 Audio I/O에서 추가합니다.
 
+노드가 연결되어 있는 동안 macOS와 다른 앱이 재생하는 소리는 더 이상 출력 인터페이스로 바로 가지 않고 Curve를 통해 들립니다. 따라서 노드를 Audio Output까지 연결하십시오. macOS가 Curve에 시스템 오디오 녹음이나 마이크 사용을 허용하지 않거나 루프백을 시작할 수 없으면, 노드에 주황색 테두리가 생기고 편집기의 상태 막대와 메뉴 막대 패널에 표시되며, 시스템 설정의 해당 페이지를 여는 버튼이 함께 나타납니다.
+
 ## 모든 시스템 오디오를 Curve로 보내기
 
 [Audio Settings](audio-settings.md)의 **Force macOS system output to this interface**는 기본적으로 켜져 있습니다. 이 옵션은 macOS의 시스템 출력을 Curve에서 선택한 인터페이스로 유지합니다. 시스템 출력을 직접 선택하려면 끄십시오. Curve가 macOS에서 선택한 출력을 따르도록 하려면 대신 Use output interface selected in macOS를 켭니다.

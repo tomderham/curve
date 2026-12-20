@@ -6,7 +6,7 @@ Wenn sich stattdessen wie in früheren Versionen Curves Menü öffnen soll, wäh
 
 ## Kopfzeile
 
-Die Kopfzeile zeigt das Ausgabe-Interface und seine Samplerate. Zeige mit der Maus darauf, um Puffergröße und Plug-in-Latenz zu sehen. Wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird, steht dort Released while idle. Siehe [AirPods und automatisches Umschalten](audio-settings.md).
+Die Kopfzeile zeigt das Ausgabe-Interface und seine Samplerate. Zeige mit der Maus darauf, um Puffergröße und Plug-in-Latenz zu sehen. Wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird, steht dort Released while idle. Siehe [AirPods und automatisches Umschalten](audio-settings.md). Hält etwas Curve davon ab, seinen Eingang oder das Loopback zu hören, etwa weil macOS ihm das Mikrofon nicht erlaubt, weist eine Warnung unter der Kopfzeile darauf hin, mit einer Taste, die öffnet, was es behebt.
 
 Klicke auf das Zahnrad für das Menü Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve und Quit Curve.
 
@@ -24,7 +24,7 @@ Solange das aktuelle Preset einen Master-Node hat, listet eine Spalte Master neb
 
 ## Werkzeuge (Tools)
 
-Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein. Wenn das Preset Tools wie Transport oder Score Viewer enthält, gibt es für jedes eine Taste. Sie leuchtet, solange das Fenster des Tools geöffnet ist. Klicke darauf, um das Fenster zu öffnen oder zu schließen. Um ein Tool auszulassen, klicke im Editor mit der rechten Maustaste auf seinen Chip und deaktiviere Show in Menu Bar Panel. Siehe [Curve Plugins](curve-plugins.md).
+Standardmäßig aus. Schalte diesen Bereich im Tab Menu Bar der Preferences ein. Wenn das Preset Tools wie Transport oder Score Viewer enthält, gibt es für jedes eine Taste. Sie leuchtet, solange das Fenster des Tools geöffnet ist. Klicke darauf, um das Fenster zu öffnen oder zu schließen. Um ein Tool auszulassen, klicke im Editor mit der rechten Maustaste auf seinen Chip und deaktiviere Show in Menu Bar Panel. Siehe [Curve Plug-ins](curve-plugins.md).
 
 ## Plug-ins
 

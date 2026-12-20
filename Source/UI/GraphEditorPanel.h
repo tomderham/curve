@@ -54,6 +54,7 @@
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 #include "../AudioConstants.h"
 #include "IdleReleaseController.h"
+#include "AudioProblems.h"
 #include "OutputVolume.h"
 #include "../Plugins/MasterChain.h"
 
@@ -102,6 +103,11 @@ public:
     //==============================================================================
     void updateComponents();
 
+    /** What keeps Curve from hearing what it should, for the nodes it affects to show: Audio Input
+        and Interface Loopback (In). Repaints them only when it changes. */
+    void setAudioProblem (const AudioProblems::Problem&);
+    const AudioProblems::Problem& getAudioProblem() const noexcept  { return audioProblem; }
+
     /** Arranges the nodes by signal flow; the previous layout can be restored. */
     void tidyLayout();
     void undoTidyLayout();
@@ -138,6 +144,7 @@ private:
     // Repaints the nodes while their loads are shown, and once more as they're hidden
     TimedCallback loadRefresh { [this] { refreshLoads(); } };
     bool wasShowingLoad = false;
+    AudioProblems::Problem audioProblem;
     void refreshLoads();
 
     class BurgerButton;

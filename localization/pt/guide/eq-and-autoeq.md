@@ -6,7 +6,7 @@ O Curve pode configurar um Parametric EQ a partir de um perfil de fone de ouvido
 
 Isso requer conexão com a internet.
 
-1. Clique com o botão direito no fundo do editor e selecione Curve Plugins > Parametric EQ (import from AutoEQ...).
+1. Clique com o botão direito no fundo do editor e selecione Curve Plug-ins > Parametric EQ (import from AutoEQ...).
 2. Na caixa de busca, digite o modelo do seu fone, como HD 650 ou AirPods.
 3. Selecione um resultado para ver a curva de resposta e os filtros dele.
 4. Clique em Use this EQ. O Curve cria um nó Parametric EQ com esses ajustes.
@@ -26,7 +26,7 @@ Se faltar algum modelo de fone, clique em Sync Index para buscar adições recen
 
 O Curve importa curvas de EQ do AutoEQ, Squig.link e REW, em arquivos `.txt`, `.csv`, `.tsv` ou `.eq`.
 
-- Para criar um nó novo, clique com o botão direito no fundo do editor e selecione Curve Plugins > Parametric EQ (import from file...), ou arraste o arquivo para a janela do editor.
+- Para criar um nó novo, clique com o botão direito no fundo do editor e selecione Curve Plug-ins > Parametric EQ (import from file...), ou arraste o arquivo para a janela do editor.
 - Para atualizar um nó Parametric EQ existente, clique nele com o botão direito e selecione Import EQ from file...
 
 ## Ajustar o EQ manualmente
