@@ -1358,6 +1358,9 @@ struct MenuBarPanel::Impl : private juce::Timer
             [popover release];
         }
 
+        [anchorWindow orderOut: nil];
+        [anchorWindow release];
+
         [controller release];
         [delegate release];
         [actions release];
@@ -1365,7 +1368,7 @@ struct MenuBarPanel::Impl : private juce::Timer
 
     bool isOpen() const { return popover != nil && [popover isShown]; }
 
-    void toggle (void* statusItemHandle)
+    void toggle (void* statusItemHandle, bool fromClick)
     {
         if (isOpen())
         {
@@ -1380,8 +1383,11 @@ struct MenuBarPanel::Impl : private juce::Timer
         auto* statusItem = (NSStatusItem*) statusItemHandle;
         NSStatusBarButton* button = statusItem != nil ? [statusItem button] : nil;
 
-        if (button == nil)
+        if (button == nil || [button window] == nil)
             return;
+
+        // Before Curve is made active, which can move the icon's window to another display
+        NSScreen* screen = placeAnchor (button, fromClick);
 
         if (popover == nil)
         {
@@ -1413,8 +1419,8 @@ struct MenuBarPanel::Impl : private juce::Timer
             [popover setDelegate: delegate];
         }
 
-        // The screen the menu bar icon is on, which may not be the main one
-        if (NSScreen* screen = [[button window] screen] != nil ? [[button window] screen] : [NSScreen mainScreen])
+        // The screen the panel opens on, which may not be the main one
+        if (screen != nil)
             availableHeight = NSHeight ([screen visibleFrame]) - 24;
 
         // Light or dark, or as macOS is, as set in Preferences
@@ -1439,12 +1445,63 @@ struct MenuBarPanel::Impl : private juce::Timer
         previousKeyWindow = [NSApp isActive] && [NSApp keyWindow] != nil ? [[NSApp keyWindow] windowNumber] : 0;
         [NSApp activateIgnoringOtherApps: YES];
         joinAllSpaces();
-        [popover showRelativeToRect: [button bounds] ofView: button preferredEdge: NSRectEdgeMinY];
+        [anchorWindow orderFrontRegardless];
+        [popover showRelativeToRect: [[anchorWindow contentView] bounds] ofView: (NSView*) [anchorWindow contentView] preferredEdge: NSRectEdgeMinY];
         joinAllSpaces();
+        [[root window] makeKeyWindow];
         [[root window] makeFirstResponder: root];
         watchForClicksOutside();
+        keepKeysWhileActivating();
 
         startTimer (33);
+    }
+
+    /** Puts the window the panel hangs from over the menu bar icon, and returns the screen it's on.
+        The panel doesn't hang from the icon itself: with several displays, each menu bar shows the
+        icon, but it has one window, which macOS moves to the active display's menu bar. Opening the
+        panel makes Curve active, so with Curve's windows on another display the icon's window went
+        there, and took the panel with it */
+    NSScreen* placeAnchor (NSStatusBarButton* button, bool fromClick)
+    {
+        NSRect frame = [[button window] convertRectToScreen: [button convertRect: [button bounds] toView: nil]];
+        NSScreen* screen = [[button window] screen] != nil ? [[button window] screen] : [NSScreen mainScreen];
+
+        // If the icon's window isn't on the display that was clicked, at the pointer in its menu bar
+        if (fromClick)
+        {
+            const NSPoint mouse = [NSEvent mouseLocation];
+
+            for (NSScreen* s in [NSScreen screens])
+            {
+                if (s != screen && NSMouseInRect (mouse, [s frame], NO))
+                {
+                    screen = s;
+                    frame.origin = NSMakePoint (mouse.x - NSWidth (frame) * 0.5, NSMaxY ([s frame]) - NSHeight (frame));
+                    break;
+                }
+            }
+        }
+
+        if (anchorWindow == nil)
+        {
+            anchorWindow = [[NSPanel alloc] initWithContentRect: frame
+                                                      styleMask: NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                                        backing: NSBackingStoreBuffered
+                                                          defer: NO];
+            [anchorWindow setReleasedWhenClosed: NO];
+            [anchorWindow setOpaque: NO];
+            [anchorWindow setBackgroundColor: [NSColor clearColor]];
+            [anchorWindow setHasShadow: NO];
+            [anchorWindow setHidesOnDeactivate: NO];
+            [anchorWindow setIgnoresMouseEvents: YES]; // so clicks reach the icon
+            [anchorWindow setAccessibilityElement: NO];
+            [anchorWindow setLevel: NSStatusWindowLevel];
+            [anchorWindow setCollectionBehavior: NSWindowCollectionBehaviorCanJoinAllSpaces
+                                               | NSWindowCollectionBehaviorFullScreenAuxiliary];
+        }
+
+        [anchorWindow setFrame: frame display: NO];
+        return screen;
     }
 
     void close()
@@ -1469,6 +1526,8 @@ struct MenuBarPanel::Impl : private juce::Timer
             return w != nil && w != [root window] && [w isVisible] && [w isOnActiveSpace] && ! [w isMiniaturized]
                 && [w level] == NSNormalWindowLevel && [w canBecomeKeyWindow];
         };
+
+        stopKeepingKeys();
 
         // First, so macOS doesn't choose another as the panel closes
         if (NSWindow* before = previousKeyWindow != 0 ? [NSApp windowWithWindowNumber: previousKeyWindow] : nil; isHere (before))
@@ -1653,6 +1712,7 @@ private:
     Callbacks callbacks;
 
     NSPopover* popover = nil;
+    NSPanel* anchorWindow = nil;   // Invisible, over the menu bar icon: what the popover hangs from (see placeAnchor())
     NSViewController* controller = nil;
     CurvePanelView* root = nil; // Owned by the controller
     CurvePanelPopoverDelegate* delegate = nil;
@@ -1716,6 +1776,8 @@ private:
 
         localMonitor = [[NSEvent addLocalMonitorForEventsMatchingMask: mask handler: ^NSEvent* (NSEvent* e)
         {
+            stopKeepingKeys(); // A click can open a window that should have them
+
             // Within the panel, and its own menus, which are windows of their own. Not its icon,
             // whose click closes it as Esc does (see toggle()), with the keys handed back
             if ([e window] != [root window] && [e window] != statusButtonWindow
@@ -1732,8 +1794,54 @@ private:
                                                                         usingBlock: ^(NSNotification*) { close(); }] retain];
     }
 
+    /** Keeps the keys in the panel while Curve is being made active. That finishes after the panel has
+        opened, and macOS then gives the keys to the window of Curve's that last had them, e.g. the
+        editor on another display, so Esc and the preset keys did nothing. Only for a moment, and
+        until a click or a key, as a window opened from the panel should have them */
+    void keepKeysWhileActivating()
+    {
+        stopKeepingKeys();
+        keepKeysUntil = juce::Time::getMillisecondCounter() + 1000;
+
+        keyObserver = [[[NSNotificationCenter defaultCenter] addObserverForName: NSWindowDidBecomeKeyNotification
+                                                                         object: nil
+                                                                          queue: nil
+                                                                     usingBlock: ^(NSNotification* note)
+        {
+            NSWindow* window = [note object];
+
+            // Not from an alert, or one of the panel's own menus
+            if (window == [root window] || [window level] != NSNormalWindowLevel || [NSApp modalWindow] != nil)
+                return;
+
+            // Once macOS has finished with the change
+            callAsyncWhileAlive ([this]
+            {
+                if (keyObserver == nil || ! isOpen() || [NSApp modalWindow] != nil)
+                    return;
+
+                if (juce::Time::getMillisecondCounter() > keepKeysUntil)
+                    stopKeepingKeys();
+                else
+                    [[root window] makeKeyWindow];
+            });
+        }] retain];
+    }
+
+    void stopKeepingKeys()
+    {
+        if (keyObserver != nil)
+        {
+            [[NSNotificationCenter defaultCenter] removeObserver: keyObserver];
+            [keyObserver release];
+            keyObserver = nil;
+        }
+    }
+
     void stopWatching()
     {
+        stopKeepingKeys();
+
         if (globalMonitor != nil)  { [NSEvent removeMonitor: globalMonitor]; [globalMonitor release]; globalMonitor = nil; }
         if (localMonitor != nil)   { [NSEvent removeMonitor: localMonitor];  [localMonitor release];  localMonitor = nil; }
 
@@ -1745,7 +1853,8 @@ private:
         }
     }
 
-    id globalMonitor = nil, localMonitor = nil, resignObserver = nil;
+    id globalMonitor = nil, localMonitor = nil, resignObserver = nil, keyObserver = nil;
+    juce::uint32 keepKeysUntil = 0;
 
     void closed()
     {
@@ -1757,6 +1866,7 @@ private:
         meter = nil;
         lastCloseTime = juce::Time::getMillisecondCounter();
         statusButtonWindow = nil;
+        [anchorWindow orderOut: nil];
 
         // Once it's closed: adding or taking away the Dock icon meanwhile would close it
         callAsyncWhileAlive ([] { DockIconManager::setChangesDeferred (false); });
@@ -3084,6 +3194,8 @@ private:
     // The preset keys, as the menu had them: 1-9 and 0, then with Option, then with Shift
     bool handleKey (NSEvent* event)
     {
+        stopKeepingKeys();
+
         static const std::map<unsigned short, int> digits { { kVK_ANSI_1, 0 }, { kVK_ANSI_2, 1 }, { kVK_ANSI_3, 2 },
                                                             { kVK_ANSI_4, 3 }, { kVK_ANSI_5, 4 }, { kVK_ANSI_6, 5 },
                                                             { kVK_ANSI_7, 6 }, { kVK_ANSI_8, 7 }, { kVK_ANSI_9, 8 },
@@ -3129,7 +3241,7 @@ MenuBarPanel::MenuBarPanel (MenuBarPanelState::Source& source, Callbacks callbac
 
 MenuBarPanel::~MenuBarPanel() = default;
 
-void MenuBarPanel::toggle (void* statusItem)    { impl->toggle (statusItem); }
+void MenuBarPanel::toggle (void* statusItem, bool fromClick)    { impl->toggle (statusItem, fromClick); }
 void MenuBarPanel::close()                      { impl->close(); }
 bool MenuBarPanel::isOpen() const               { return impl->isOpen(); }
 

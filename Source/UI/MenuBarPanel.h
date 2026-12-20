@@ -37,8 +37,10 @@ public:
     MenuBarPanel (MenuBarPanelState::Source&, Callbacks);
     ~MenuBarPanel();
 
-    /** Opens the panel below the status item (an NSStatusItem*), or closes it if it's open. */
-    void toggle (void* statusItem);
+    /** Opens the panel below the status item (an NSStatusItem*), or closes it if it's open.
+        With several displays the icon is in each one's menu bar: for a click on it, the panel opens
+        on the display that was clicked. */
+    void toggle (void* statusItem, bool fromClick = false);
     void close();
     bool isOpen() const;
 

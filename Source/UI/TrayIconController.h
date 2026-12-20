@@ -194,7 +194,7 @@ public:
   void mouseDown(const juce::MouseEvent &event) override {
     if (event.mouseWasClicked()) {
       if (opensPanel(event.mods.isPopupMenu()) && !isMenuOpen) {
-        panel->toggle(getNativeHandle());
+        panel->toggle(getNativeHandle(), true);
         return;
       }
 
