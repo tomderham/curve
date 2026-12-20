@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "NoiseGateDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -46,6 +47,7 @@
     parameter. Switching it fades over 15 ms, with the dry signal delayed by the latency.
 */
 class NoiseGateNode : public juce::AudioPluginInstance,
+                      public Curve::HasLiveView,
                       public Curve::HasEffectPresets,
                       private juce::AudioProcessorParameter::Listener,
                       private juce::AsyncUpdater

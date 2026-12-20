@@ -218,6 +218,8 @@ public:
         toggles["synthGate"]->binding->onParameterChanged = [this] { showModel(); };
 
         showModel();
+        setSwitchingSizes (fullSwitchingSize (baseSizeFor (EnvelopeFilterNode::Model::synth), baseSizeFor (EnvelopeFilterNode::Model::wah)),
+                           liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (MeterBallistics::refreshHz);   // its reading of the filter follows the playing, as a meter does
     }
@@ -235,6 +237,15 @@ public:
         are below it. Synth, the widest, also has a narrow layout for tall windows. */
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            std::vector<LiveColumn> columns;
+            for (const auto* id : liveKnobs())
+                columns.push_back ({ { knobs[id]->slider, knobs[id]->label } });
+            layoutLiveControls (columns);
+            return;
+        }
+
         using Model = EnvelopeFilterNode::Model;
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
@@ -524,6 +535,30 @@ private:
         return {};
     }
 
+    /** The reduced layout's knobs: the model's main ones while it follows the playing, otherwise
+        what moves the filter. */
+    std::vector<const char*> liveKnobs() const
+    {
+        using Model = EnvelopeFilterNode::Model;
+        const auto model = node.getModel();
+
+        switch (node.getSource())
+        {
+            case Source::pedal:    return { "position" };
+            case Source::lfo:      return { "lfoRate", model == Model::synth ? "synthLfoDepth" : "lfoDepth" };
+            case Source::envelope: break;
+        }
+
+        switch (model)
+        {
+            case Model::optical: return { "opticalLevel", "opticalRange" };
+            case Model::synth:   return { "synthSensitivity", "synthCutoff", "synthResonance" };
+            case Model::trigger: return { "triggerSensitivity", "triggerDecay", "triggerIntensity", "triggerColor" };
+            case Model::wah:     break;
+        }
+        return { "wahSensitivity" };
+    }
+
     void showModel()
     {
         using Model = EnvelopeFilterNode::Model;
@@ -532,7 +567,8 @@ private:
         const auto colour = modelColour (model);
         setAccent (colour);
         setCompactName (modelName (model));
-        setBaseSizes (baseSizeFor (model), narrowSizeFor (model));
+        const int numLive = (int) liveKnobs().size();
+        setBaseSizes (baseSizeFor (model), narrowSizeFor (model), liveWideSize (numLive), liveNarrowSize (numLive));
 
         for (auto& [id, k] : knobs)
         {

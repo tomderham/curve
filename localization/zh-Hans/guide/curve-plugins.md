@@ -7,7 +7,11 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 以及效果器（BBD Modulation、Drive、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo 和 Tremolo）的窗口可以调成任意大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch 以及效果器（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo 和 Tremolo）的窗口可以调整大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只在插件名称下方显示脚踏开关，例如便于在舞台布局中开关它。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volume 和各效果器会先只显示演奏时用到的控件，例如踏板自身的旋钮。A/B Switch、Delay、Gain、Pan 和 Stereo Utility 没有脚踏开关，只能缩小到控件仍可看清的大小。
+
+标题栏中的绿色按钮会将这些窗口中的任何一个调整到能显示其全部控件的大小，再按一次则恢复原来的大小。
+
+若要让窗口在任何大小下都显示相同的内容，请右键点按窗口背景或脚踏开关，或使用其节点菜单中的 Plug-in Window Shows，然后选择 Live Controls（演奏时用到的控件和脚踏开关）或 Footswitch Only。选择 All Controls 后，窗口会重新随大小改变显示内容。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 和 Widener 只有 All Controls 和 Footswitch Only。绿色按钮仍会显示全部控件，再按一次则让窗口恢复原样。此选择会作为窗口布局的一部分存储。在其他 App 中将 Curve 的效果器用作插件时，此选择在窗口关闭前有效。
 
 大多数效果器窗口都像设备的前面板那样布置：主要控件在面板上，更精细的控件和 Curve 自己的控件在面板下方。面板中的窗口显示效果器在当前设置下的作用，由效果器自己计算，设置改变时重新绘制；它不会随你的演奏而动。BBD Modulation 和 Phaser 显示它们的扫频；Envelope Filter 显示滤波器如何跟随两个拨弦音；Compressor 显示这两个音的输入和输出；Tremolo 显示电平随时间的变化；Saturation 和 Drive 显示正弦波的输入和输出；Tape Echo 显示磁带和 Mode 选中的磁头；Reverb 和 Digital Delay 显示一小段噪声爆发之后的声音；Exciter 显示它给粉红噪声添加的成分；Resonator 显示它在粉红噪声中奏响的和弦；Graphic EQ 显示它的频率响应。Noise Gate 的窗口就是它的实时表头，实时读数（例如 Tremolo 当前的速度）也显示在窗口中。
 

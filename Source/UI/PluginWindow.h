@@ -201,6 +201,8 @@ public:
 
         if (auto* ui = makeEditor())
         {
+            applySavedView (*ui);
+
             // Against the size it'll be: a resizable editor's saved size is the cropped window's,
             // and it opens at its default size, which may be smaller than the crop allows
             const auto savedWidth  = (int) node->properties.getWithDefault (getWidthProp(), 0);
@@ -393,7 +395,8 @@ public:
         if (onBoundsChanged != nullptr)
             onBoundsChanged();
 
-        if (node != nullptr && ! isPlacing && isResizable())
+        // Not while it's zoomed from a view with fewer controls, which is for now: it reopens as it was
+        if (node != nullptr && ! isPlacing && isResizable() && ! isZoomedFromView())
         {
             node->properties.set (getWidthProp(), getWidth());
             node->properties.set (getHeightProp(), getHeight());
@@ -471,6 +474,11 @@ public:
             || (showingCompact && (node->properties[getCompactControlsProp (type)].toString() != controlsWhenShown
                                    || node->properties[getCompactProgramsProp (type)].toString() != programsWhenShown)))
             return false;
+
+        // Set to show something else, or zoomed to show everything for now
+        if (auto* editor = getEditorWithViews())
+            if (editor->isShowingAll() || editor->getView() != getSavedView())
+                return false;
 
         if (editorIsResizable)
         {
@@ -571,11 +579,13 @@ public:
             saveCrop();
 
         rememberBounds();
+        saveView();
 
         if (isResizable())
         {
-            node->properties.set (getWidthProp(), getWidth());
-            node->properties.set (getHeightProp(), getHeight());
+            const auto size = isZoomedFromView() ? boundsBeforeZoom : getBounds();
+            node->properties.set (getWidthProp(), size.getWidth());
+            node->properties.set (getHeightProp(), size.getHeight());
         }
     }
 
@@ -687,7 +697,7 @@ public:
     {
         // Switching views decides its own size (see zoomRequested()). macOS needs only somewhere
         // other than where the window is, which it would take as zoomed already
-        if (hasTwoViews)
+        if (hasTwoViews || zoomsFromView())
             return getBounds().withSize (getWidth() + 1, getHeight() + 1);
 
         const auto full = getZoomedSize();
@@ -714,9 +724,14 @@ public:
             target = getBounds().withSize (full->x, full->y);
         }
 
-        // Kept on its display, below the menu bar
+        return keptOnDisplay (target);
+    }
+
+    /** Moved to be on the display the window's on, below the menu bar. */
+    Rectangle<int> keptOnDisplay (Rectangle<int> target) const
+    {
         if (const auto* display = Desktop::getInstance().getDisplays().getDisplayForRect (getBounds()))
-            target = target.constrainedWithin (display->userBounds.toNearestInt().withTrimmedTop (hasTitleBar() ? titleBarHeight : 0));
+            return target.constrainedWithin (display->userBounds.toNearestInt().withTrimmedTop (hasTitleBar() ? titleBarHeight : 0));
 
         return target;
     }
@@ -740,6 +755,9 @@ public:
         with the node too, for when the window's next opened zoomed. */
     void rememberZoomReturnSize (bool save)
     {
+        if (zoomsFromView())
+            return;
+
         if (const auto full = getZoomedSize(); full.has_value() && (getWidth() != full->x || getHeight() != full->y))
         {
             zoomReturnSize = Point<int> (getWidth(), getHeight());
@@ -755,6 +773,66 @@ public:
     std::optional<Point<int>> zoomReturnSize;    // Since it opened
 
     //==============================================================================
+    /** The window of one of Curve's own effects can be set to show only its live controls, or only its
+        footswitch, at any size (see Curve::ScalingEditor::setView()). Saved with the window's size.
+        Zooming one shows every control, and zooming it again returns it to how it was. */
+    void setView (Curve::WindowView newView)
+    {
+        auto* editor = getEditorWithViews();
+
+        if (editor == nullptr || node == nullptr)
+            return;
+
+        if (editingCrop)
+        {
+            setEditingCrop (false);
+
+            if (onCropEditingFinished != nullptr)
+                onCropEditingFinished();
+        }
+
+        newView = editor->getSupportedView (newView);
+
+        // Back to how it was, if that's the view it was zoomed from
+        if (isZoomedFromView() && newView == editor->getView())
+        {
+            toggleZoomFromView();
+            return;
+        }
+
+        // It keeps its size if it's showing just that already, or the windows are locked in place. A
+        // crop was of what it showed
+        const bool keepsSize = isLocked() || (! isCropped() && editor->getShownView() == newView);
+        const auto size = editor->getViewSize (newView);
+
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            const ScopedValueSetter<bool> fitting (isFitting, true);
+
+            if (isCropped())
+            {
+                crop = {};
+                saveCrop();
+                resized();
+            }
+
+            editor->setView (newView);
+
+            if (! keepsSize)
+                setBounds (keptOnDisplay (getBounds().withSize (size.x, size.y)));
+        }
+
+        lastBounds = getBounds();
+        zoomReturnSize.reset();
+        rememberArrangement();
+
+        if (onArrangementChanged != nullptr)
+            onArrangementChanged();
+    }
+
+    static String getViewProp (Type type)   { return "uiView_" + getTypeName (type); }
+
+    //==============================================================================
     /** A hosted plug-in's window can have two views: Curve's compact one, of the parameters played
         live (see Curve::CompactPluginView), and the plug-in's own. The green title-bar button
         switches between them, as do the compact view's menu and its node's. It opens in the
@@ -765,7 +843,7 @@ public:
         return plugin != nullptr && plugin->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat;
     }
 
-    /** Whether the node's set to have a compact view (Use Compact View in its menu). */
+    /** Whether the node's set to have a compact view (Plug-in Window Shows in its menu). */
     static bool hasCompactView (const AudioProcessorGraph::Node& n)
     {
         return n.getProcessor() != nullptr && canBeCompact (*n.getProcessor()) && (bool) n.properties[getCompactProp (Type::normal)];
@@ -784,6 +862,17 @@ public:
         returned, as switching deletes the editor that's showing. */
     bool zoomRequested() override
     {
+        if (zoomsFromView())
+        {
+            MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+            {
+                if (safeThis != nullptr && safeThis->zoomsFromView())
+                    safeThis->toggleZoomFromView();
+            });
+
+            return true;
+        }
+
         if (! hasTwoViews)
             return false;
 
@@ -1012,7 +1101,8 @@ public:
                             getStackProp (type), getOnTopProp (type),
                             getZoomWidthProp (type), getZoomHeightProp (type),
                             getCompactProp (type), getCompactWidthProp (type), getCompactHeightProp (type),
-                            getCompactControlsProp (type), getCompactProgramsProp (type) };
+                            getCompactControlsProp (type), getCompactProgramsProp (type),
+                            getViewProp (type) };
         props.addArray (getCropProps (type));
         return props;
     }
@@ -1230,6 +1320,101 @@ private:
 
         WindowArrangement::setResizableByEdges (*this, ! isLocked() && (editorIsResizable || editingCrop || isPinned()));
         WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
+    }
+
+    //==============================================================================
+    // What one of Curve's own effects shows (see setView())
+    Rectangle<int> boundsBeforeZoom, boundsWhenZoomed;    // Zoomed from a view with fewer controls
+
+    Curve::ScalingEditor* getEditorWithViews() const
+    {
+        auto* editor = dynamic_cast<Curve::ScalingEditor*> (getContentComponent());
+        return type == Type::normal && editor != nullptr && editor->hasViews() ? editor : nullptr;
+    }
+
+    Curve::WindowView getSavedView() const
+    {
+        if (auto* editor = getEditorWithViews())
+            return editor->getSupportedView ((Curve::WindowView) (int) node->properties[getViewProp (type)]);
+
+        return Curve::WindowView::all;
+    }
+
+    // Nothing, when it shows every control, so a preset that's never used the views is as it was
+    void saveView()
+    {
+        auto* editor = getEditorWithViews();
+
+        if (editor == nullptr)
+            return;
+
+        if (editor->getView() == Curve::WindowView::all)
+            node->properties.remove (getViewProp (type));
+        else
+            node->properties.set (getViewProp (type), (int) editor->getView());
+    }
+
+    // As it opens, at the size that suits the view until it's given its saved one
+    void applySavedView (AudioProcessorEditor& ui)
+    {
+        auto* editor = dynamic_cast<Curve::ScalingEditor*> (&ui);
+
+        if (type != Type::normal || editor == nullptr || ! editor->hasViews())
+            return;
+
+        editor->onViewChosen = [this] (Curve::WindowView v) { setView (v); };
+        editor->setView ((Curve::WindowView) (int) node->properties[getViewProp (type)]);
+
+        if (editor->getView() != Curve::WindowView::all)
+        {
+            const auto size = editor->getViewSize (editor->getView());
+            editor->setSize (size.x, size.y);
+        }
+    }
+
+    // Whether its green button shows every control for now, rather than zooming as it usually does
+    bool zoomsFromView() const
+    {
+        auto* editor = getEditorWithViews();
+        return editor != nullptr && node != nullptr && editor->getView() != Curve::WindowView::all && ! isCropped() && ! editingCrop;
+    }
+
+    bool isZoomedFromView() const
+    {
+        auto* editor = getEditorWithViews();
+        return editor != nullptr && editor->isShowingAll();
+    }
+
+    void toggleZoomFromView()
+    {
+        auto* editor = getEditorWithViews();
+
+        if (editor == nullptr)
+            return;
+
+        const bool shouldShowAll = ! editor->isShowingAll();
+
+        {
+            const ScopedValueSetter<bool> placingNow (isPlacing, true);
+            const ScopedValueSetter<bool> fitting (isFitting, true);
+            editor->setShowingAll (shouldShowAll);
+
+            if (shouldShowAll)
+            {
+                boundsBeforeZoom = getBounds();
+                const auto size = editor->getViewSize (Curve::WindowView::all);
+                setBounds (keptOnDisplay (getBounds().withSize (size.x, size.y)));
+                boundsWhenZoomed = getBounds();
+            }
+            else
+            {
+                // Where it was, unless it's been dragged since
+                const auto topLeft = getPosition() == boundsWhenZoomed.getPosition() ? boundsBeforeZoom.getPosition() : getPosition();
+                setBounds (boundsBeforeZoom.withPosition (topLeft));
+            }
+        }
+
+        lastBounds = getBounds();
     }
 
     // The saved size of the view it's showing

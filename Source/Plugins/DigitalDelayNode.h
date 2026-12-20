@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "DigitalDelayDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -35,6 +36,7 @@
     and switching back on starts with no repeats.
 */
 class DigitalDelayNode : public juce::AudioPluginInstance,
+                         public Curve::HasLiveView,
                          public Curve::HasEffectPresets
 {
 public:

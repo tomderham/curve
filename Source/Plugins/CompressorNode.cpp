@@ -274,6 +274,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        setSwitchingSizes ({ 440, 388 }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -292,6 +293,12 @@ private:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls (liveColumns());
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 96;
@@ -399,6 +406,23 @@ private:
         return Curve::Colours::accent;
     }
 
+    /** The hardware's own knobs, for the reduced layout; the limiter's main two. */
+    std::vector<LiveColumn> liveColumns()
+    {
+        switch (node.getModel())
+        {
+            case CompressorNode::Model::ota:
+                return { { { sensitivitySlider, sensitivityLabel } }, { { outputSlider, outputLabel } } };
+            case CompressorNode::Model::vca:
+                return { { { sustainSlider, sustainLabel } }, { { attackSlider, attackLabel } }, { { toneSlider, toneLabel } }, { { levelSlider, levelLabel } } };
+            case CompressorNode::Model::optical:
+                return { { { peakReductionSlider, peakReductionLabel } }, { { gainSlider, gainLabel } } };
+            case CompressorNode::Model::limiter:
+                return { { { inputSlider, inputLabel } }, { { ceilingSlider, ceilingLabel } } };
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
@@ -432,6 +456,8 @@ private:
         show ({ &inputSlider, &inputLabel, &ceilingSlider, &ceilingLabel, &releaseSlider, &releaseLabel }, model == M::limiter);
         show ({ &driveSlider, &driveLabel }, model == M::ota || model == M::vca);
 
+        const int numLive = (int) liveColumns().size();
+        setBaseSizes ({ 440, 388 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
         requestPicture();
     }

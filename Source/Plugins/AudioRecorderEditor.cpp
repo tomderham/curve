@@ -16,6 +16,7 @@
 #include "DrawnState.h"
 #include "../UI/CurveFolders.h"
 #include "../UI/CurveColours.h"
+#include "../UI/ZoomableEditor.h"
 #include <tuple>
 
 namespace
@@ -35,6 +36,7 @@ namespace
     move to the Trash.
 */
 class AudioRecorderEditor final : public juce::AudioProcessorEditor,
+                                  public Curve::ZoomableEditor,
                                   public juce::DragAndDropContainer,
                                   private juce::Timer
 {
@@ -160,7 +162,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (260, 90, 1200, 900);
-        setSize (500, 440);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (30);
     }
 
@@ -212,6 +214,9 @@ public:
         }
     }
 
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 500, 440 }; }
+
     void resized() override
     {
         isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
@@ -240,10 +245,12 @@ public:
         detailLabel.setBounds (top.removeFromTop (22));
 
         r.removeFromTop (14);
-        waveformArea = r.removeFromTop (60);
+        // Taller, the waveform takes the extra height, so there's no empty space under the rest
+        constexpr int formHeight = 4 * rowHeight + 20, belowWaveform = 14 + formHeight + 16 + 26 + 6 + 40;
+        waveformArea = r.removeFromTop (juce::jmax (60, r.getHeight() - belowWaveform));
 
         r.removeFromTop (14);
-        formArea = r.removeFromTop (4 * rowHeight + 20);
+        formArea = r.removeFromTop (formHeight);
         auto form = formArea.reduced (14, 10);
 
         const auto row = [&form] (juce::Label& label)

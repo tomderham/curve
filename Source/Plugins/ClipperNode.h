@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -27,6 +28,7 @@
     parameter. Switching it fades over 15 ms.
 */
 class ClipperNode : public juce::AudioPluginInstance,
+                    public Curve::HasWindowViews,
                     private juce::AudioProcessorParameter::Listener
 {
 public:

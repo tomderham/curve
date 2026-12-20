@@ -19,6 +19,7 @@
 #include "EffectPresets.h"
 #include "CompressorDsp.h"
 #include "MeterDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -43,6 +44,7 @@
     30 ms.
 */
 class CompressorNode : public juce::AudioPluginInstance,
+                       public Curve::HasLiveView,
                        public Curve::HasEffectPresets
 {
 public:

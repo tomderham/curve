@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "ModulationDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -42,6 +43,7 @@
     vibrato's Rise Time runs again.
 */
 class ModulationNode : public juce::AudioPluginInstance,
+                       public Curve::HasLiveView,
                        public Curve::HasEffectPresets
 {
 public:

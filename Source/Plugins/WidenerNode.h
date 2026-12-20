@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "WidenerDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -39,6 +40,7 @@
     in Studio: bypassed, there's no latency.
 */
 class WidenerNode : public juce::AudioPluginInstance,
+                    public Curve::HasWindowViews,
                     public Curve::HasEffectPresets,
                     private juce::AsyncUpdater
 {

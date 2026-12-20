@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "VolumeDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -31,6 +32,7 @@
     the gain to unity over 15 ms.
 */
 class VolumeNode : public juce::AudioPluginInstance,
+                   public Curve::HasLiveView,
                    public Curve::HasEffectPresets
 {
 public:

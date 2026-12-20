@@ -791,7 +791,7 @@ private:
         }
 
         menu.addSeparator();
-        menu.addItem ("Show Plug-in's Window", [this]
+        menu.addItem ("Show Native UI", [this]
         {
             if (host.showPluginWindow != nullptr)
                 host.showPluginWindow();

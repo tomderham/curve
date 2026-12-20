@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "TremoloDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -38,6 +39,7 @@
     the LFO afresh.
 */
 class TremoloNode : public juce::AudioPluginInstance,
+                    public Curve::HasLiveView,
                     public Curve::HasEffectPresets
 {
 public:

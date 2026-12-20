@@ -16,6 +16,7 @@
 #include "DrawnState.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
+#include "../UI/ZoomableEditor.h"
 
 namespace
 {
@@ -46,6 +47,7 @@ namespace
     Made smaller than the options need, e.g. in a stage layout, it keeps only what's played with.
 */
 class LooperEditor final : public juce::AudioProcessorEditor,
+                           public Curve::ZoomableEditor,
                            private juce::Timer
 {
 public:
@@ -137,7 +139,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (300, 150, 1600, 1100);
-        setSize (520, 500);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (30);
         update();
     }
@@ -238,6 +240,9 @@ public:
         }
     }
 
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 520, 500 }; }
+
     void resized() override
     {
         isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
@@ -263,7 +268,8 @@ public:
         infoArea = top;
 
         r.removeFromTop (14);
-        waveArea = r.removeFromTop (76);
+        // Taller, the loop takes the extra height, so there's no empty space under the rest
+        waveArea = r.removeFromTop (juce::jmax (minWaveHeight, r.getHeight() - belowWave));
 
         r.removeFromTop (14);
         auto buttons = r.removeFromTop (52);
@@ -279,7 +285,7 @@ public:
         mainButton.setBounds (buttons);
 
         r.removeFromTop (16);
-        optionsArea = r.removeFromTop (5 * 32 + 20);
+        optionsArea = r.removeFromTop (optionsHeight);
         auto options = optionsArea.reduced (14, 10);
 
         const auto row = [&options] (juce::Label& label)
@@ -312,7 +318,9 @@ private:
 
     // Below this, what's played with: the light, the loop and the buttons, then as many of the
     // options as there's room for, the most used first. All of them are back in the full layout
-    static constexpr int fullWidth = 460, fullHeight = 470;
+    static constexpr int optionsHeight = 5 * 32 + 20, minWaveHeight = 76;
+    static constexpr int belowWave = 14 + 52 + 16 + optionsHeight + 12 + 28;
+    static constexpr int fullWidth = 460, fullHeight = 2 * 16 + 72 + 14 + minWaveHeight + belowWave;
     bool isCompact = false;
 
     void layOutCompact()

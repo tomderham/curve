@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "ReverbDsp.h"
 #include "EffectPresets.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -34,6 +35,7 @@
     input fading into it (see ReverbDsp).
 */
 class ReverbNode : public juce::AudioPluginInstance,
+                   public Curve::HasLiveView,
                    public Curve::HasEffectPresets
 {
 public:

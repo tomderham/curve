@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "CrossfeedDsp.h"
+#include "WindowViews.h"
 
 #include <atomic>
 
@@ -29,7 +30,8 @@
     It has its own bypass, so its window can have a bypass switch; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms, and switching back on starts the crossfeed afresh.
 */
-class CrossfeedNode : public juce::AudioPluginInstance
+class CrossfeedNode : public juce::AudioPluginInstance,
+                      public Curve::HasWindowViews
 {
 public:
     CrossfeedNode();

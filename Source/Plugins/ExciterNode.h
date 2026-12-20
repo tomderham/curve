@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "ExciterDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -32,6 +33,7 @@
     parameter. Switching it fades what's added over 15 ms.
 */
 class ExciterNode : public juce::AudioPluginInstance,
+                    public Curve::HasWindowViews,
                     public Curve::HasEffectPresets
 {
 public:

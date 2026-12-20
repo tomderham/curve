@@ -124,6 +124,7 @@ public:
         graph.setColour (colour);
 
         setAccent (colour);
+        setBaseSizes ({ baseWidth, 486 }, {}, liveWideSize (2, 2), liveNarrowSize (2, 2));
         openAtBaseSize();
         requestPicture();
         startTimerHz (15);
@@ -142,6 +143,12 @@ private:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls ({ { { decaySlider, decayLabel } }, { { mixSlider, mixLabel } } }, { &freezeSwitch });
+            return;
+        }
+
         titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
 
         // The space and the amount in the top row, the tone and width below, then the switches

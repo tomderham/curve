@@ -16,6 +16,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/OutputMeter.h"
 #include "../UI/TransportControls.h"
+#include "../UI/ZoomableEditor.h"
 
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
@@ -144,7 +145,8 @@ private:
 /*  The tempo and transport, then the output switches, the volume and the level: on one row, or
     on two in a narrower window, so it fits a stage layout either way.
 */
-class TransportEditor final : public juce::AudioProcessorEditor
+class TransportEditor final : public juce::AudioProcessorEditor,
+                              public Curve::ZoomableEditor
 {
 public:
     explicit TransportEditor (TransportNode& n) : AudioProcessorEditor (n)
@@ -161,7 +163,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (160, 52, 1400, 600);
-        setSize (oneRowWidth, 88);
+        setSize (getZoomSize().x, getZoomSize().y);
     }
 
     // So the node makes a new editor next time, rather than reporting this one as still open, which
@@ -175,6 +177,9 @@ public:
     {
         g.fillAll (Curve::Colours::canvas);
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { oneRowWidth, 88 }; }
 
     void resized() override
     {

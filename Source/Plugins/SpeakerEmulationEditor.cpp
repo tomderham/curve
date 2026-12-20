@@ -134,6 +134,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         setCompactName ("Speakers");
+        setSwitchingSizes (fullSwitchingSize (baseSizeFor (true), baseSizeFor (false)));
         openAtBaseSize();
         showModel();
     }

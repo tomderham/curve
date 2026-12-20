@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "TapeEchoDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -35,6 +36,7 @@
     parameter. Switching it fades over 15 ms; switching back on starts with blank tape.
 */
 class TapeEchoNode : public juce::AudioPluginInstance,
+                     public Curve::HasLiveView,
                      public Curve::HasEffectPresets
 {
 public:

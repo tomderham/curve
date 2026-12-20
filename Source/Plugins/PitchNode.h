@@ -19,6 +19,7 @@
 #include "EffectPresets.h"
 #include "PitchHighEngine.h"
 #include "PitchOctave.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -42,6 +43,7 @@
     parallel paths stay lined up.
 */
 class PitchNode : public juce::AudioPluginInstance,
+                  public Curve::HasLiveView,
                   public Curve::HasEffectPresets,
                   private juce::AsyncUpdater
 {

@@ -73,6 +73,7 @@ public:
         modelBinding.onParameterChanged = [this] { showModel(); };
         colorBinding.onParameterChanged = [this] { otaRateSlider.updateText(); };   // the rate shown depends on Color
         showModel();
+        setSwitchingSizes ({ 400, 340 }, liveWideSize (3), liveNarrowSize (3));   // the most columns a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -85,6 +86,29 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            // The pedal's knob, and its switch beside it, if it has one
+            const auto model = node.getModel();
+            std::vector<LiveColumn> columns { { { jfetSpeedSlider, jfetSpeedLabel }, { opticalSpeedSlider, opticalSpeedLabel }, { otaRateSlider, otaRateLabel } } };
+            columns.resize ((size_t) numLiveColumns (model));
+            layoutLiveControls (columns);
+
+            if (model == PhaserNode::Model::optical)
+            {
+                auto area = getLiveColumns (1, 2);
+                intensityLabel.setBounds (area.removeFromTop (16));
+                area = area.withSizeKeepingCentre (4 * 40, 24).translated (0, -10);    // level with the knob, over its value
+                for (auto& b : intensityButtons)
+                    b.setBounds (area.removeFromLeft (40));
+            }
+            else if (model == PhaserNode::Model::ota)
+            {
+                colorButton.setBounds (getLiveColumns (1, 1).withTrimmedTop (16).withSizeKeepingCentre (72, 22).translated (0, -10));
+            }
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 90;
@@ -161,6 +185,12 @@ private:
         }
     }
 
+    /** The reduced layout's columns: the knob, then Optical's Intensity, which takes two, or OTA's Color. */
+    static int numLiveColumns (PhaserNode::Model model)
+    {
+        return model == PhaserNode::Model::optical ? 3 : model == PhaserNode::Model::ota ? 2 : 1;
+    }
+
     /** Each model takes the colour of the pedal it's modeled on. */
     static juce::Colour modelColour (PhaserNode::Model model)
     {
@@ -221,6 +251,8 @@ private:
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
 
+        const int numLive = numLiveColumns (model);
+        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
     }
 

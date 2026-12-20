@@ -14,6 +14,7 @@
 
 #include "MeterNode.h"
 #include "../UI/CurveColours.h"
+#include "../UI/ZoomableEditor.h"
 #include "LevelBars.h"
 
 namespace
@@ -868,6 +869,7 @@ private:
 
 //==============================================================================
 class MeterEditor final : public juce::AudioProcessorEditor,
+                          public Curve::ZoomableEditor,
                           private juce::Timer
 {
 public:
@@ -979,6 +981,9 @@ public:
         g.setFont (fontOf (12.0f, true));
         g.drawText ("No audio", badge, juce::Justification::centred);
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 390, 200 }; }
 
     void resized() override
     {

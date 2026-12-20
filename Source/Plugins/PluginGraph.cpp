@@ -1814,6 +1814,48 @@ void PluginGraph::setWindowCompact (NodeID nodeID, bool shouldBeCompact)
     updateBackdropSoon();
 }
 
+static Curve::HasWindowViews* getWindowViewsOf (const AudioProcessorGraph::Node* node)
+{
+    return node != nullptr ? dynamic_cast<Curve::HasWindowViews*> (node->getProcessor()) : nullptr;
+}
+
+std::vector<Curve::WindowView> PluginGraph::getWindowViews (NodeID nodeID) const
+{
+    if (auto* owner = getWindowViewsOf (graph.getNodeForId (nodeID)))
+        return owner->getWindowViews();
+
+    return {};
+}
+
+Curve::WindowView PluginGraph::getWindowView (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (auto* owner = getWindowViewsOf (node))
+        return owner->getSupportedView ((int) node->properties[PluginWindow::getViewProp (PluginWindow::Type::normal)]);
+
+    return Curve::WindowView::all;
+}
+
+void PluginGraph::setWindowView (NodeID nodeID, Curve::WindowView view)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (getWindowViewsOf (node) == nullptr)
+        return;
+
+    // Opened as it was, if it's closed, then changed as an open one is
+    if (auto* window = getOrCreateWindowFor (node, PluginWindow::Type::normal))
+    {
+        window->setView (view);
+        WindowArrangement::bringToFront ({ window });
+    }
+
+    // Part of the window layout, which isn't a change to the preset
+    sendChangeMessage();
+    updateBackdropSoon();
+}
+
 void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
 {
     if (shouldLock == PluginWindow::arePositionsLocked())

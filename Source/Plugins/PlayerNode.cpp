@@ -17,6 +17,7 @@
 #include "AudioWake.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
+#include "../UI/ZoomableEditor.h"
 
 namespace
 {
@@ -63,6 +64,7 @@ namespace
 
 //==============================================================================
 class PlayerEditor final : public juce::AudioProcessorEditor,
+                           public Curve::ZoomableEditor,
                            public juce::FileDragAndDropTarget,
                            public juce::DragAndDropContainer,
                            public juce::DragAndDropTarget,
@@ -137,7 +139,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (300, 110, 1600, 1400);
-        setSize (480, 460);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (30);
     }
 
@@ -224,6 +226,9 @@ public:
         g.fillRoundedRectangle ((float) list.getX() + 6.0f, (float) juce::jlimit (list.getY(), list.getBottom() - 3, y - 1),
                                 (float) list.getWidth() - 12.0f, 2.5f, 1.25f);
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 480, 460 }; }
 
     void resized() override
     {

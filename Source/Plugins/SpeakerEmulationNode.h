@@ -18,6 +18,7 @@
 #include "ConvolutionDsp.h"
 #include "InternalParameter.h"
 #include "SpeakerEmulationDsp.h"
+#include "WindowViews.h"
 
 #include <atomic>
 #include <memory>
@@ -37,6 +38,7 @@
     parameter. Switching it fades over 15 ms.
 */
 class SpeakerEmulationNode : public juce::AudioPluginInstance,
+                             public Curve::HasWindowViews,
                              private juce::AudioProcessorParameter::Listener,
                              private juce::AsyncUpdater
 {

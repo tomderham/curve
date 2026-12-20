@@ -27,6 +27,7 @@
 #include "../Loops/LoopLibrary.h"
 #include "../UI/CurveColours.h"
 #include "../UI/TransportControls.h"
+#include "../UI/ZoomableEditor.h"
 
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
@@ -1020,6 +1021,7 @@ private:
 
 //==============================================================================
 class LoopPlayerEditor final : public juce::AudioProcessorEditor,
+                               public Curve::ZoomableEditor,
                                public juce::DragAndDropContainer,
                                private juce::Timer,
                                private juce::ChangeListener,
@@ -1233,7 +1235,7 @@ public:
         updatePlayButton();
         setResizable (true, false);
         setResizeLimits (900, 440, 2400, 1600);
-        setSize (1060, 700);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (10);
     }
 
@@ -1264,6 +1266,9 @@ public:
         g.setFont (juce::FontOptions (12.0f).withFeatureEnabled ("tnum"));
         g.drawText (statusText(), statusArea, juce::Justification::centredLeft, true);
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 1060, 700 }; }
 
     void resized() override
     {

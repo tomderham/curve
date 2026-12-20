@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "ConvolutionDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -38,6 +39,7 @@
     nothing of what was playing before.
 */
 class IRLoaderNode final : public juce::AudioPluginInstance,
+                           public Curve::HasWindowViews,
                            public juce::ChangeBroadcaster,
                            private juce::AudioProcessorParameter::Listener,
                            private juce::AsyncUpdater

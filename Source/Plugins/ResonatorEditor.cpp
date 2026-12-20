@@ -80,6 +80,7 @@ public:
 
         setAccent (accent);
         setCompactName ("Resonator");
+        setBaseSizes ({ baseWidth, panelBottom + 8 + 110 + 4 }, {}, liveWideSize (3), liveNarrowSize (3));
         openAtBaseSize();
         showChord();
         requestPicture();
@@ -96,6 +97,12 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls ({ { { transposeSlider, transposeLabel } }, { { decaySlider, decayLabel } }, { { mixSlider, mixLabel } } });
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
 

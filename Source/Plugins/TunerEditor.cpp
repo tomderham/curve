@@ -19,6 +19,7 @@
 #include "DrawnState.h"
 #include "ScalingEditor.h"
 #include "../UI/CurveColours.h"
+#include "../UI/ZoomableEditor.h"
 
 namespace
 {
@@ -638,6 +639,7 @@ public:
 
 //==============================================================================
 class TunerEditor final : public juce::AudioProcessorEditor,
+                          public Curve::ZoomableEditor,
                           private juce::Timer
 {
 public:
@@ -731,6 +733,9 @@ public:
             g.fillRect (getLocalBounds().removeFromTop (3));
         }
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 460, 340 }; }
 
     void resized() override
     {

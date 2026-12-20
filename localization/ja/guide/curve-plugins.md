@@ -7,7 +7,11 @@ Curveには次のプラグインが含まれています。プリセットにプ
 Meter、Tuner、Audio Recorder、Looper、Player、Metronome、Music Remoteのウインドウは、たとえばステージ用のレイアウトに合わせて小さくすると、演奏に使うコントロールを残し、小さくなるにつれてオプションを省きます。大きくすると元に戻ります。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、およびエフェクト（BBD Modulation、Drive、Envelope Filter、Phaser、Pitch、Reverb、Saturation、Tape Echo、Tremolo）のウインドウは好きな大きさにでき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch、およびエフェクト（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo、Tremolo）のウインドウはサイズを変更でき、コントロールもそれに合わせて大きくなったり小さくなったりします。フットスイッチのあるものは、十分に小さくするとプラグイン名の下にフットスイッチだけが表示されるので、たとえばステージ用のレイアウトから切り替えられます。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volumeと各エフェクトは、その前にまず、ペダル本来のつまみなど、演奏に使うコントロールだけを表示します。A/B Switch、Delay、Gain、Pan、Stereo Utilityにはフットスイッチがなく、コントロールが読める大きさまでしか小さくなりません。
+
+タイトルバーの緑色のボタンを押すと、これらのどのウインドウも、すべてのコントロールが表示される大きさになり、もう一度押すと元の大きさに戻ります。
+
+ウインドウの表示内容をサイズに関係なく固定するには、ウインドウの背景かフットスイッチを右クリックするか、ノードのメニューのPlug-in Window Showsを使って、Live Controls（演奏に使うコントロールとフットスイッチ）またはFootswitch Onlyを選択します。All Controlsを選択すると、再びウインドウのサイズに応じて変わるようになります。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、WidenerにあるのはAll ControlsとFootswitch Onlyだけです。緑色のボタンはこの場合もすべてのコントロールを表示し、もう一度押すとウインドウを元の状態に戻します。この選択は、ウインドウレイアウトの一部として保存されます。Curveのエフェクトをプラグインとして使うほかのアプリでは、ウインドウを閉じるまで有効です。
 
 ほとんどのエフェクトのウインドウは、機材の前面のように並んでいます。主なつまみはパネルの上に、細かい設定と Curve で追加したものはその下にあります。パネルの窓には、今の設定でエフェクトが何をするかが表示されます。これはエフェクト自身が計算したもので、設定を変えると描き直されますが、演奏に合わせて動くことはありません。BBD Modulation と Phaser はスイープを、Envelope Filter は 2 つの弾いた音にフィルターがどう追従するかを、Compressor はその 2 つの音の入力と出力を、Tremolo は時間に沿ったレベルを、Saturation と Drive はサイン波の入力と出力を、Tape Echo はテープと Mode で選んだヘッドを、Reverb と Digital Delay は短いノイズのバーストの後に続く音を、Exciter はピンクノイズに加える成分を、Resonator はピンクノイズの中で鳴らす和音を、Graphic EQ は周波数特性を示します。Noise Gate の窓はライブのメーターで、Tremolo の現在の速さのようなライブの表示も窓の中に出ます。
 

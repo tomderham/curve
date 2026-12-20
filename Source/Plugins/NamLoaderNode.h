@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "NamModel.h"
 #include "NamToneStack.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -69,6 +70,7 @@ namespace NamCalibration
     Bypass button; Curve's bypass drives the same parameter, fading over 15 ms.
 */
 class NamLoaderNode final : public juce::AudioPluginInstance,
+                            public Curve::HasLiveView,
                             public juce::ChangeBroadcaster,
                             private juce::AudioProcessorParameter::Listener,
                             private juce::AsyncUpdater

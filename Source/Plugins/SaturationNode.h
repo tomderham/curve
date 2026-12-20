@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "SaturationPedals.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -50,6 +51,7 @@
     bypassing doesn't shift the timing. Switching back on starts the model afresh.
 */
 class SaturationNode : public juce::AudioPluginInstance,
+                       public Curve::HasLiveView,
                        public Curve::HasEffectPresets
 {
 public:

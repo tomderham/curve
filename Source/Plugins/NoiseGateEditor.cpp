@@ -143,7 +143,9 @@ public:
 
         g.setFont (fontOf (10.0f));
         g.setColour (Palette::dimText);
-        for (int db = -96; db <= 0; db += 12)
+        // Fewer numbers where there's no room for them all, e.g. in the reduced layout
+        const int step = scale.getWidth() >= 220.0f ? 12 : scale.getWidth() >= 130.0f ? 24 : 48;
+        for (int db = -96; db <= 0; db += step)
         {
             // The ends' numbers stay inside the meter
             const float tx = juce::jlimit (scale.getX() + 15.0f, scale.getRight() - 15.0f, x (db));
@@ -581,6 +583,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        setSwitchingSizes (baseSizeFor (NoiseGateNode::Model::studio), liveWideSize (3), liveNarrowSize (3));   // the larger model
         openAtBaseSize();
         startTimerHz (timerHz);
     }
@@ -633,6 +636,14 @@ private:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            // The threshold, with the meter beside it to set it by
+            layoutLiveControls ({ { { thresholdSlider, thresholdLabel } }, {}, {} });
+            meter.setBounds (getLiveColumns (1, 2).reduced (4, 14));
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
 
@@ -729,7 +740,7 @@ private:
                 &keyHighPassLabel, &keyLowPassSlider, &keyLowPassLabel, &lookaheadSlider, &lookaheadLabel, &keyListenButton,
                 &linkButton }, ! guitar);
 
-        setBaseSizes (baseSizeFor (node.getModel()));
+        setBaseSizes (baseSizeFor (node.getModel()), {}, liveWideSize (3), liveNarrowSize (3));
         layoutContent();
     }
 

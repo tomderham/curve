@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "PhaserDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -35,6 +36,7 @@
     parameter. Switching it fades over 15 ms, and switching back on starts the model afresh.
 */
 class PhaserNode : public juce::AudioPluginInstance,
+                   public Curve::HasLiveView,
                    public Curve::HasEffectPresets
 {
 public:

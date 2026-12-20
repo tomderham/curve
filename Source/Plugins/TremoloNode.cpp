@@ -65,6 +65,7 @@ public:
         modelBinding.onParameterChanged = [this] { showModel(); };
         syncBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        setSwitchingSizes ({ 400, 340 }, liveWideSize (3), liveNarrowSize (3));   // the most knobs a model has
         openAtBaseSize();
         timerCallback();
         startTimerHz (15);
@@ -78,6 +79,12 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls (liveColumns());
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         const int segmentWidth = 90;
@@ -181,6 +188,21 @@ private:
         return {};
     }
 
+    /** The hardware's own knobs, for the reduced layout, the note value in the rate's place. */
+    std::vector<LiveColumn> liveColumns()
+    {
+        switch (node.getModel())
+        {
+            case TremoloNode::Model::vca:
+                return { { { rateSlider, rateLabel }, { divisionSlider, divisionLabel } }, { { waveSlider, waveLabel } }, { { depthSlider, depthLabel } } };
+            case TremoloNode::Model::optical:
+                return { { { opticalSpeedSlider, opticalSpeedLabel }, { divisionSlider, divisionLabel } }, { { opticalIntensitySlider, opticalIntensityLabel } } };
+            case TremoloNode::Model::harmonic:
+                return { { { harmonicSpeedSlider, harmonicSpeedLabel }, { divisionSlider, divisionLabel } }, { { harmonicIntensitySlider, harmonicIntensityLabel } } };
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
@@ -216,7 +238,9 @@ private:
         show (isOptical,              { &opticalIntensitySlider, &opticalIntensityLabel });
         show (isHarmonic,             { &harmonicIntensitySlider, &harmonicIntensityLabel, &driveSlider, &driveLabel });
 
-        layoutContent();   // Sync's note value takes the rate knob's place, which differs by model
+        // Laid out again: Sync's note value takes the rate knob's place, which differs by model
+        const int numLive = (int) liveColumns().size();
+        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
         requestPicture();
     }

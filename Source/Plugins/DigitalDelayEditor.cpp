@@ -95,6 +95,7 @@ public:
 
         setAccent (accent);
         setCompactName ("Digital Delay");
+        setBaseSizes ({ baseWidth, 402 }, {}, liveWideSize (3, 2), liveNarrowSize (3, 2));
         openAtBaseSize();
         showControls();
         requestPicture();
@@ -111,6 +112,15 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls ({ { { timeSlider, timeLabel }, { divisionSlider, divisionLabel } },
+                                  { { feedbackSlider, feedbackLabel } },
+                                  { { mixSlider, mixLabel } } },
+                                { &holdSwitch });
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
 

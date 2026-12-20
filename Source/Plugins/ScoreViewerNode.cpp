@@ -17,6 +17,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/WindowLock.h"
 #include "../UI/CurveFolders.h"
+#include "../UI/ZoomableEditor.h"
 
 juce::PropertiesFile* getUserSettings();
 
@@ -43,6 +44,7 @@ namespace
 
 //==============================================================================
 class ScoreViewerEditor final : public juce::AudioProcessorEditor,
+                                public Curve::ZoomableEditor,
                                 public juce::FileDragAndDropTarget,
                                 private juce::ChangeListener,
                                 private juce::Timer
@@ -100,7 +102,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (240, 200, 4000, 4000);
-        setSize (520, 700);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimer (500);
     }
 
@@ -144,6 +146,9 @@ public:
             g.drawFittedText (message, getLocalBounds().withTrimmedTop (toolbarHeight()).reduced (20), juce::Justification::centred, 4);
         }
     }
+
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 520, 700 }; }
 
     void resized() override
     {

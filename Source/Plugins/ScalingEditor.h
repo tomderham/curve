@@ -18,6 +18,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/ZoomableEditor.h"
 #include "EffectPresetBar.h"
+#include "WindowViews.h"
 
 namespace Curve
 {
@@ -56,13 +57,30 @@ public:
         repaint();
     }
 
+    /** Called for a right-click, which then doesn't press it. */
+    std::function<void()> onMenu;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (isForMenu (e))
+            onMenu();
+        else
+            juce::Button::mouseDown (e);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override    { if (! isForMenu (e)) juce::Button::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override      { if (! isForMenu (e)) juce::Button::mouseUp (e); }
+
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
         const bool on = litWhenToggled ? getToggleState() : ! getToggleState();
         auto area = getLocalBounds().toFloat().reduced (2.0f);
 
-        // The state below, where there's room for it
-        const float captionHeight = area.getHeight() >= 60.0f ? juce::jlimit (11.0f, 18.0f, area.getHeight() * 0.15f) : 0.0f;
+        // The state below, where there's room for it, as large as the switch is, and close to it in a
+        // tall space
+        const bool showsCaption = area.getHeight() >= 60.0f;
+        area = area.withSizeKeepingCentre (area.getWidth(), juce::jmin (area.getHeight(), 1.85f * area.getWidth()));
+        const float captionHeight = showsCaption ? juce::jmax (11.0f, juce::jmin (area.getHeight() * 0.15f, area.getWidth() * 0.24f)) : 0.0f;
         const auto caption = area.removeFromBottom (captionHeight);
 
         // Room for the LED's glow, the LED, a gap, then the switch, centred in what's left
@@ -81,11 +99,13 @@ public:
         {
             g.setColour (on ? Colours::text : Colours::dimText);
             g.setFont (juce::FontOptions (captionHeight * 0.78f));
-            g.drawText (on ? captionLit : captionUnlit, caption, juce::Justification::centred);
+            g.drawFittedText (on ? captionLit : captionUnlit, caption.toNearestInt(), juce::Justification::centred, 1, 0.8f);
         }
     }
 
 private:
+    bool isForMenu (const juce::MouseEvent& e) const { return onMenu != nullptr && e.mods.isPopupMenu(); }
+
     void drawLed (juce::Graphics& g, juce::Rectangle<float> r, bool lit) const
     {
         const auto centre = r.getCentre();
@@ -175,11 +195,18 @@ private:
     It may also offer a reduced layout, with only the controls played live, e.g. a knob or two
     beside the bypass switch, again wide and optionally narrow: once the window is too small for
     the full layout to be usable, it uses the reduced one. layoutContent() asks isReduced(), and
-    shows only those controls.
+    shows only those controls; layoutLiveControls() lays them out as most effects do, a row of
+    knobs and the footswitches, at the sizes liveWideSize() and liveNarrowSize() give.
 
     With a bypass switch, too small for the controls to be usable, it shows only the switch,
     under the name set with setCompactName(). Without one, it can be made as small as the
     controls stay usable.
+
+    Where it changes from one to the next is the same whatever the effect's set to: an effect whose
+    sizes differ, e.g. by its model, says where with setSwitchingSizes(), for the largest of them.
+
+    An effect that's a HasWindowViews can be set to show only its live controls or only its switch,
+    at any size (see setView()), from a menu on its window, or its node's.
 
     A subclass adds its controls to `content`, and lays them out in layoutContent(), in base
     coordinates. With a bypass switch, it says where the switch goes in getBypassArea() and binds
@@ -204,12 +231,83 @@ public:
         if (hasBypassSwitch)
             addAndMakeVisible (bypassSwitch);
 
+        viewsOwner = dynamic_cast<HasWindowViews*> (&owner);
+        jassert (viewsOwner == nullptr || hasBypassSwitch);
+
+        if (viewsOwner != nullptr)
+        {
+            bypassSwitch.onMenu = [this] { showViewMenu(); };
+            content.addMouseListener (&labelClicks, true);
+        }
+
         compactName = owner.getName();
 
         // Presets and help, either side of the title
         auto* withPresets = dynamic_cast<HasEffectPresets*> (&owner);
         topBar = std::make_unique<EffectPresetBar> (withPresets != nullptr ? &withPresets->getEffectPresets() : nullptr, owner.getName());
         content.addAndMakeVisible (*topBar);
+    }
+
+    ~ScalingEditor() override
+    {
+        content.removeMouseListener (&labelClicks);
+    }
+
+    /** Whether the window can be set to show less (see HasWindowViews). */
+    bool hasViews() const noexcept { return viewsOwner != nullptr; }
+
+    /** What the window's set to show. */
+    WindowView getView() const noexcept { return view; }
+
+    /** Sets what the window shows; the window keeps its size. */
+    void setView (WindowView newView)
+    {
+        view = getSupportedView (newView);
+        showingAll = false;
+        resized();
+    }
+
+    /** Shows every control for now, e.g. while the window's zoomed, whatever it's set to show. */
+    void setShowingAll (bool shouldShowAll)
+    {
+        showingAll = shouldShowAll;
+        resized();
+    }
+
+    bool isShowingAll() const noexcept { return showingAll; }
+
+    /** The view, if this window has it, else every control. */
+    WindowView getSupportedView (WindowView v) const
+    {
+        return viewsOwner != nullptr ? viewsOwner->getSupportedView ((int) v) : WindowView::all;
+    }
+
+    /** What it shows at the size it is. */
+    WindowView getShownView() const noexcept
+    {
+        return compact ? WindowView::footswitch : reduced ? WindowView::live : WindowView::all;
+    }
+
+    /** The size that suits a view. */
+    juce::Point<int> getViewSize (WindowView v) const
+    {
+        switch (v)
+        {
+            case WindowView::live:        return reducedWideSize.isOrigin() ? wideSize : reducedWideSize;
+            case WindowView::footswitch:  return { 130, 170 };
+            case WindowView::all:         break;
+        }
+        return wideSize;
+    }
+
+    /** Called when a view's chosen from the window's menu, for its window to set and save. Without
+        it, e.g. in another host, the editor sets it and resizes itself. */
+    std::function<void (WindowView)> onViewChosen;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (viewsOwner != nullptr && e.mods.isPopupMenu())
+            showViewMenu();
     }
 
     void paint (juce::Graphics& g) override
@@ -241,14 +339,17 @@ public:
         const auto scaleFor = [this] (juce::Point<int> size) { return juce::jmin ((float) getWidth() / (float) size.x, (float) getHeight() / (float) size.y); };
         const auto prefersNarrow = [&] (juce::Point<int> wide, juce::Point<int> narrowBase) { return ! narrowBase.isOrigin() && scaleFor (narrowBase) > scaleFor (wide); };
 
-        // The full layout while it's usable, then the reduced one, if there is one
-        bool useNarrow = prefersNarrow (wideSize, narrowSize);
-        bool useReduced = false;
-        if (! reducedWideSize.isOrigin() && scaleFor (useNarrow ? narrowSize : wideSize) < smallestScale)
+        const auto isUsable = [&] (juce::Point<int> wide, juce::Point<int> narrowBase)
         {
-            useReduced = true;
-            useNarrow = prefersNarrow (reducedWideSize, reducedNarrowSize);
-        }
+            return scaleFor (wide) >= smallestScale || (! narrowBase.isOrigin() && scaleFor (narrowBase) >= smallestScale);
+        };
+
+        // The full layout while it's usable, then the reduced one, if there is one; or the one it's set to
+        const auto wanted = showingAll ? WindowView::all : view;
+        const bool fullIsUsable = switchingSizes.has_value() ? isUsable (switchingSizes->full, {}) : isUsable (wideSize, narrowSize);
+        const bool useReduced = ! reducedWideSize.isOrigin()
+                                && (wanted == WindowView::live || (wanted == WindowView::all && ! fullIsUsable));
+        const bool useNarrow = useReduced ? prefersNarrow (reducedWideSize, reducedNarrowSize) : prefersNarrow (wideSize, narrowSize);
 
         if (useNarrow != narrow || useReduced != reduced || layoutPending)
         {
@@ -264,15 +365,20 @@ public:
         }
 
         const float scale = scaleFor (baseSize);
-        compact = hasBypassSwitch && scale < smallestScale;
+        compact = hasBypassSwitch && wanted != WindowView::live;
+
+        if (compact && wanted == WindowView::all)
+            compact = ! (! useReduced ? fullIsUsable
+                                      : switchingSizes.has_value() ? isUsable (switchingSizes->liveWide, switchingSizes->liveNarrow)
+                                                                   : isUsable (reducedWideSize, reducedNarrowSize));
         content.setVisible (! compact);
 
         if (compact)
         {
-            // The switch alone, under the name if there's room for it
+            // The switch alone, as large as fits, under the name if there's room for it
             auto area = getLocalBounds().reduced (6).withTrimmedTop (3);
-            nameArea = area.getHeight() >= 110 ? area.removeFromTop (juce::jlimit (16, 26, area.getHeight() / 8)) : juce::Rectangle<int>();
-            bypassSwitch.setBounds (area.withSizeKeepingCentre (juce::jmin (area.getWidth(), 160), juce::jmin (area.getHeight(), 220)));
+            nameArea = area.getHeight() >= 110 ? area.removeFromTop (juce::jmax (16, juce::jmin (area.getHeight() / 8, area.getWidth() / 5))) : juce::Rectangle<int>();
+            bypassSwitch.setBounds (area);
         }
         else
         {
@@ -283,7 +389,7 @@ public:
             content.setTransform (transform);
 
             if (hasBypassSwitch)
-                bypassSwitch.setBounds (getBypassArea().toFloat().transformedBy (transform).getSmallestIntegerContainer());
+                bypassSwitch.setBounds ((reduced && ! liveBypassArea.isEmpty() ? liveBypassArea : getBypassArea()).toFloat().transformedBy (transform).getSmallestIntegerContainer());
         }
 
         repaint();
@@ -323,11 +429,101 @@ protected:
         resized();
     }
 
+    /** For an effect whose sizes differ, e.g. by its model: the sizes by which the window changes
+        from the full layout to the reduced one, and from that to the switch alone, so it changes at
+        the same size whatever the effect's set to. Each is as large as any the effect gives
+        setBaseSizes(), except that a window at the smallest full size must still show the full
+        layout (see fullSwitchingSize()). Only a wide full size: a narrow full layout doesn't keep the window from
+        changing. Call before openAtBaseSize(). */
+    void setSwitchingSizes (juce::Point<int> full, juce::Point<int> liveWide = {}, juce::Point<int> liveNarrow = {})
+    {
+        switchingSizes = SwitchingSizes { full, liveWide, liveNarrow };
+    }
+
+    /** The full size for setSwitchingSizes(), of an effect whose largest layout is much larger than
+        its smallest: no more than leaves the smallest one's window, at its own size, showing it. The
+        largest can then be a little smaller than usual before the window changes. */
+    static juce::Point<int> fullSwitchingSize (juce::Point<int> largestFull, juce::Point<int> smallestFull)
+    {
+        return { juce::jmin (largestFull.x, (int) ((float) smallestFull.x / smallestScale)),
+                 juce::jmin (largestFull.y, (int) ((float) smallestFull.y / smallestScale)) };
+    }
+
     /** Whether layoutContent() is laying out the narrow layout. */
     bool isNarrow() const noexcept { return narrow; }
 
     /** Whether layoutContent() is laying out the reduced layout. */
     bool isReduced() const noexcept { return reduced; }
+
+    /** A knob played live, with its label. */
+    struct LiveKnob
+    {
+        juce::Slider& slider;
+        juce::Label& label;
+    };
+
+    /** A place in the row of live knobs: one, or several of which only one shows at a time, e.g.
+        a time and its note value. An empty one keeps the place for something else, e.g. a switch,
+        which goes in getLiveColumns() once the rest is laid out. */
+    using LiveColumn = std::vector<LiveKnob>;
+
+    /** The reduced layout's size, for setBaseSizes(): the knobs, then the footswitches, the bypass
+        switch among them, in one row. */
+    static juce::Point<int> liveWideSize (int numKnobs, int numSwitches = 1)
+    {
+        return { 2 * liveMargin + numKnobs * liveKnobWidth + liveGap + liveSwitchesWidth (numSwitches), 2 * liveMargin + liveSwitchHeight };
+    }
+
+    /** As liveWideSize(), with the footswitches below the knobs. */
+    static juce::Point<int> liveNarrowSize (int numKnobs, int numSwitches = 1)
+    {
+        return { 2 * liveMargin + juce::jmax (numKnobs * liveKnobWidth, liveSwitchesWidth (numSwitches)),
+                 2 * liveMargin + liveKnobHeight + liveGap + liveSwitchHeight };
+    }
+
+    /** Lays out the reduced layout: these knobs, any footswitches of the effect's own, then the
+        bypass switch. Every other control is given no size, rather than hidden, so the editor can
+        go on showing and hiding its controls as its settings change. The full layout must place
+        them all again. */
+    void layoutLiveControls (const std::vector<LiveColumn>& columns, const std::vector<juce::Component*>& footswitches = {})
+    {
+        for (auto* child : content.getChildren())
+            child->setBounds ({});
+
+        const int numSwitches = (int) footswitches.size() + 1;
+        const int knobsWidth = (int) columns.size() * liveKnobWidth;
+        int x = narrow ? (content.getWidth() - knobsWidth) / 2 : liveMargin;
+        const int knobsTop = narrow ? liveMargin : liveMargin + (liveSwitchHeight - liveKnobHeight) / 2;
+        liveKnobsArea = { x, knobsTop, knobsWidth, liveKnobHeight };
+
+        for (const auto& column : columns)
+        {
+            for (const auto& knob : column)
+            {
+                knob.label.setBounds (x, knobsTop, liveKnobWidth, 16);
+                knob.slider.setBounds (x + 4, knobsTop + 16, liveKnobWidth - 8, liveKnobHeight - 16);
+            }
+            x += liveKnobWidth;
+        }
+
+        x = narrow ? (content.getWidth() - liveSwitchesWidth (numSwitches)) / 2 : x + liveGap;
+        const int switchesTop = narrow ? liveMargin + liveKnobHeight + liveGap : liveMargin;
+
+        for (auto* footswitch : footswitches)
+        {
+            footswitch->setBounds (x, switchesTop, liveSwitchWidth, liveSwitchHeight);
+            x += liveSwitchWidth + liveGap;
+        }
+
+        liveBypassArea = { x, switchesTop, liveSwitchWidth, liveSwitchHeight };
+    }
+
+    /** Where some of the live knobs' columns are, after layoutLiveControls(): a caption's 16 points at
+        the top, then a knob's height. */
+    juce::Rectangle<int> getLiveColumns (int first, int count) const
+    {
+        return liveKnobsArea.withX (liveKnobsArea.getX() + first * liveKnobWidth).withWidth (count * liveKnobWidth);
+    }
 
     /** Whether the window has a title row along the top, for the presets and help either side of
         it. One whose controls fill the top says not, and has neither. */
@@ -344,8 +540,9 @@ protected:
         isOpen = true;
         setResizable (true, false);
 
+        // Not baseSize: setting the limits gives it their smallest size first, which changes the layout
         applyResizeLimits();
-        setSize (baseSize.x, baseSize.y);
+        setSize (wideSize.x, wideSize.y);
     }
 
     /** The colour of the strip along the top and of the bypass switch's LED. Without one, there's no strip. */
@@ -367,6 +564,95 @@ protected:
     BypassSwitch bypassSwitch;
 
 private:
+    /** What can be shown in the window, ticked as it's set. */
+    void showViewMenu()
+    {
+        juce::PopupMenu menu;
+
+        for (const auto v : viewsOwner->getWindowViews())
+            menu.addItem (getWindowViewName (v), true, v == view, [this, v]
+            {
+                if (onViewChosen != nullptr)
+                {
+                    onViewChosen (v);
+                    return;
+                }
+
+                const bool isShown = v == getShownView();
+                setView (v);
+
+                if (! isShown)
+                {
+                    const auto size = getViewSize (v);
+                    setSize (size.x, size.y);
+                }
+            });
+
+        menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
+    }
+
+    /** A right-click on a label, which would otherwise take it from the window. The value under a
+        knob is the knob's. */
+    struct LabelClicks final : public juce::MouseListener
+    {
+        explicit LabelClicks (ScalingEditor& e) : editor (e) {}
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && dynamic_cast<juce::Label*> (e.originalComponent) != nullptr
+                && e.originalComponent->getParentComponent() == &editor.content)
+                editor.showViewMenu();
+        }
+
+        ScalingEditor& editor;
+    };
+
+    /** Set to show its live controls, it can't be dragged to a size they can't be read at. Any
+        other change of size is left alone: if the effect then has more of them, they shrink to fit. */
+    struct Limits final : public juce::ComponentBoundsConstrainer
+    {
+        explicit Limits (ScalingEditor& e) : editor (e) {}
+
+        void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& previous, const juce::Rectangle<int>& screen,
+                          bool top, bool left, bool bottom, bool right) override
+        {
+            juce::ComponentBoundsConstrainer::checkBounds (bounds, previous, screen, top, left, bottom, right);
+
+            if (editor.view != WindowView::live || editor.showingAll
+                || ! juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+                return;
+
+            const auto size = editor.getReadableLiveSize ({ bounds.getWidth(), bounds.getHeight() });
+
+            if (left && ! right)
+                bounds.setLeft (bounds.getRight() - size.x);
+            if (top && ! bottom)
+                bounds.setTop (bounds.getBottom() - size.y);
+
+            bounds.setSize (size.x, size.y);
+        }
+
+        ScalingEditor& editor;
+    };
+
+    /** The size, or if neither layout of the live controls can be read at it, the nearest larger
+        one the layout that's in use can be. */
+    juce::Point<int> getReadableLiveSize (juce::Point<int> size) const
+    {
+        const auto smallest = [] (juce::Point<int> base)
+        {
+            return juce::Point<int> ((int) std::ceil (smallestScale * (float) base.x), (int) std::ceil (smallestScale * (float) base.y));
+        };
+        const auto wideLimit = smallest (reducedWideSize), narrowLimit = smallest (reducedNarrowSize);
+        const bool hasNarrow = ! reducedNarrowSize.isOrigin();
+
+        if ((size.x >= wideLimit.x && size.y >= wideLimit.y) || (hasNarrow && size.x >= narrowLimit.x && size.y >= narrowLimit.y))
+            return size;
+
+        const auto limit = hasNarrow && narrow ? narrowLimit : wideLimit;
+        return { juce::jmax (size.x, limit.x), juce::jmax (size.y, limit.y) };
+    }
+
     /** The presets and help in the title row, over the controls; not in a reduced layout, which
         has only the controls played live. Narrow where there's no room beside the title for the
         preset's name. */
@@ -387,7 +673,7 @@ private:
         largest.y = juce::jmax (largest.y, wideSize.y, narrowSize.y);
         if (hasBypassSwitch)
         {
-            setResizeLimits (minimumWidth, minimumHeight, 3 * largest.x, 3 * largest.y);
+            limits.setSizeLimits (minimumWidth, minimumHeight, 3 * largest.x, 3 * largest.y);
         }
         else
         {
@@ -401,9 +687,21 @@ private:
                     smallestHeight = juce::jmin (smallestHeight, size.y);
                 }
             }
-            setResizeLimits (juce::roundToInt (smallestScale * (float) smallestWidth), juce::roundToInt (smallestScale * (float) smallestHeight),
-                             3 * largest.x, 3 * largest.y);
+            limits.setSizeLimits (juce::roundToInt (smallestScale * (float) smallestWidth), juce::roundToInt (smallestScale * (float) smallestHeight),
+                                  3 * largest.x, 3 * largest.y);
         }
+
+        // As setResizeLimits() does, which is only for JUCE's own constrainer
+        setConstrainer (&limits);
+        setBoundsConstrained (getBounds());
+    }
+
+    static constexpr int liveMargin = 10, liveGap = 8, liveKnobWidth = 84, liveKnobHeight = 96,
+                         liveSwitchWidth = 86, liveSwitchHeight = 110;
+
+    static constexpr int liveSwitchesWidth (int numSwitches)
+    {
+        return numSwitches * liveSwitchWidth + (numSwitches - 1) * liveGap;
     }
 
     // Below this, the controls' text is too small to read
@@ -415,8 +713,17 @@ private:
     const bool hasBypassSwitch;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
-    juce::Rectangle<int> nameArea;
+    juce::Rectangle<int> nameArea, liveBypassArea, liveKnobsArea;
     std::unique_ptr<EffectPresetBar> topBar;
+
+    struct SwitchingSizes { juce::Point<int> full, liveWide, liveNarrow; };
+    std::optional<SwitchingSizes> switchingSizes;
+
+    HasWindowViews* viewsOwner = nullptr;
+    WindowView view = WindowView::all;
+    bool showingAll = false;
+    LabelClicks labelClicks { *this };
+    Limits limits { *this };
     bool isOpen = false, compact = false, narrow = false, reduced = false, layoutPending = false;
 };
 

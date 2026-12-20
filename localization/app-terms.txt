@@ -61,7 +61,6 @@ Scan for New Plug-ins
 Restore Window Layout
 Save Window Layout to
 Multi-Core Processing
-Show Plug-in's Window
 Show Program Selector
 Check for Updates...
 Global Menu Shortcut
@@ -70,6 +69,7 @@ Menu Bar Panel Shows
 Show Plug-in Windows
 Move to Applications
 Show Processing Load
+Plug-in Window Shows
 Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O
@@ -118,7 +118,6 @@ Recording failed
 (not normalized)
 Bus from Presets
 Octave and Fifth
-Use Compact View
 Program selector
 Plug-in Manager
 Record Shortcut
@@ -133,6 +132,8 @@ Previous Master
 Factory Presets
 Plug-in Formats
 Calibrate Input
+Footswitch Only
+Custom Controls
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -152,6 +153,7 @@ Lookahead Time
 Master Presets
 File not found
 Previous Model
+Show Native UI
 Curve Plugins
 Follow System
 Open at Login
@@ -162,6 +164,7 @@ Vary by Scene
 2nd to 3rd Up
 Digital Delay
 Model Loaders
+Live Controls
 Audio Output
 Invert Phase
 Liquid Glass
@@ -173,6 +176,7 @@ Undo Tidy Up
 Oversampling
 User Presets
 Analog Delay
+All Controls
 Temperament
 Sensitivity
 About Curve
@@ -282,6 +286,7 @@ Octave Up
 Rename...
 Move Left
 Rise Time
+Native UI
 Loudness
 MIDI I/O
 Settings

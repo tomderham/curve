@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "ResonatorDsp.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -32,6 +33,7 @@
     and switching back on starts with nothing ringing.
 */
 class ResonatorNode : public juce::AudioPluginInstance,
+                      public Curve::HasLiveView,
                       public Curve::HasEffectPresets
 {
 public:

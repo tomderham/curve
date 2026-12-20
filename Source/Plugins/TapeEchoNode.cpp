@@ -250,6 +250,7 @@ public:
             slider->setLookAndFeel (&knobLook);
         longBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
         showSync();
+        setBaseSizes ({ baseWidth, 370 }, {}, liveWideSize (3), liveNarrowSize (3));
         openAtBaseSize();
         timerCallback();
         startTimerHz (15);
@@ -263,6 +264,14 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls ({ { { repeatRateSlider, repeatRateLabel }, { divisionSlider, divisionLabel } },
+                                  { { intensitySlider, intensityLabel } },
+                                  { { echoSlider, echoLabel } } });
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
 
@@ -473,7 +482,7 @@ TapeEchoNode::TapeEchoNode()
         options.valueToText = [this] (float v)
         {
             const double ratio = TapeEchoDsp::shortestRatio (modeParam != nullptr ? modeParam->getIndex() : 0) * longFactor();
-            return juce::String (1000.0 * ratio * TapeEchoDsp::repeatRateDelay (v / 100.0), 0) + " ms";
+            return juce::String (juce::roundToInt (1000.0 * ratio * TapeEchoDsp::repeatRateDelay (v / 100.0))) + " ms";
         };
         options.textToValue = [this] (const juce::String& text)
         {

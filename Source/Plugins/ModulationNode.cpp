@@ -85,6 +85,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
+        setSwitchingSizes ({ 400, 340 }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -100,6 +101,12 @@ private:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            layoutLiveControls (liveColumns());
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         // Each model's tab as wide as its name, the room left shared out, so every name is at the
@@ -240,6 +247,25 @@ private:
         return {};
     }
 
+    /** The pedal's own knobs, for the reduced layout. */
+    std::vector<LiveColumn> liveColumns()
+    {
+        switch (node.getModel())
+        {
+            case ModulationNode::Model::flanger:
+                return { { { manualSlider, manualLabel } }, { { depthSlider, depthLabel } }, { { rateSlider, rateLabel } }, { { resonanceSlider, resonanceLabel } } };
+            case ModulationNode::Model::chorus:
+                return { { { chorusRateSlider, chorusRateLabel } }, { { chorusDepthSlider, chorusDepthLabel } } };
+            case ModulationNode::Model::delay:
+                return { { { repeatRateSlider, repeatRateLabel } }, { { echoSlider, echoLabel } }, { { intensitySlider, intensityLabel } } };
+            case ModulationNode::Model::vibrato:
+                return { { { vibratoRateSlider, vibratoRateLabel } }, { { vibratoDepthSlider, vibratoDepthLabel } }, { { riseTimeSlider, riseTimeLabel } } };
+            case ModulationNode::Model::bassChorus:
+                return { { { bassLevelSlider, bassLevelLabel } }, { { lowFilterSlider, lowFilterLabel } }, { { bassRateSlider, bassRateLabel } }, { { bassDepthSlider, bassDepthLabel } } };
+        }
+        return {};
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
@@ -285,6 +311,8 @@ private:
         for (auto* c : std::initializer_list<juce::Component*> { &driveSlider, &driveLabel, &noiseSlider, &noiseLabel })
             c->setVisible (true);
 
+        const int numLive = (int) liveColumns().size();
+        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
     }
 

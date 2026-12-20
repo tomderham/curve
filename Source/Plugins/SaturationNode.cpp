@@ -143,6 +143,7 @@ public:
             binding->onParameterChanged = [this] { showModel(); };
 
         showModel();
+        setSwitchingSizes (baseSizeFor (node.getKind()), liveWideSize (isDrive() ? 5 : 3), liveNarrowSize (isDrive() ? 5 : 3));   // the most knobs a pedal has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -158,6 +159,15 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            std::vector<LiveColumn> columns;
+            for (auto [slider, label] : liveKnobs())
+                columns.push_back ({ { *slider, *label } });
+            layoutLiveControls (columns);
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         placeRow (modelButtons(), 46, isDrive() ? 96 : 110);
@@ -438,6 +448,27 @@ private:
         return {};
     }
 
+    /** The knobs of the reduced layout: a pedal's own, or a studio model's main one with Drive and Blend. */
+    std::vector<std::pair<juce::Slider*, juce::Label*>> liveKnobs()
+    {
+        const auto with = [this] (juce::Slider& slider, juce::Label& label)
+        {
+            return std::vector<std::pair<juce::Slider*, juce::Label*>> { { &slider, &label }, { &driveSlider, &driveLabel }, { &blendSlider, &blendLabel } };
+        };
+
+        switch (node.getModel())
+        {
+            case Model::tape:        return with (saturationSlider, saturationLabel);
+            case Model::transformer: return with (coreSizeSlider, coreSizeLabel);
+            case Model::tube:        return with (characterSlider, characterLabel);
+            case Model::overdrive:
+            case Model::distortion:
+            case Model::fuzz:
+            case Model::boost:       break;
+        }
+        return pedalKnobs();
+    }
+
     void showModel()
     {
         const auto model = node.getModel();
@@ -531,9 +562,10 @@ private:
         blendSlider.setVisible (true);
         blendLabel.setVisible (true);
 
-        // The circuit's knobs differ in number and order: lay them out again (resized() only does
-        // when the window's layout changes)
-        layoutContent();
+        // The circuit's knobs differ in number and order: lay them out again, in the full layout
+        // or the reduced one, whose size they set
+        const int numLive = (int) liveKnobs().size();
+        setBaseSizes (baseSizeFor (node.getKind()), {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
         requestPicture();
     }

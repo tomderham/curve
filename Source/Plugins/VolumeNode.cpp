@@ -73,6 +73,7 @@ public:
 
         setAccent (accentColour);
         setCompactName ("Volume");
+        setSwitchingSizes ({ baseWidth, baseHeight }, liveWideSize (2), liveNarrowSize (2));   // Swell's
         openAtBaseSize();
         showMode();
     }
@@ -84,6 +85,15 @@ public:
 
     void layoutContent() override
     {
+        if (isReduced())
+        {
+            if (isSwell())
+                layoutLiveControls ({ { { riseSlider, riseLabel } }, { { sensitivitySlider, sensitivityLabel } } });
+            else
+                layoutLiveControls ({ { { positionSlider, positionLabel } } });
+            return;
+        }
+
         const int width = content.getWidth();
         titleLabel.setBounds (10, 10, width - 20, 20);
         modeButtons[0].setBounds (14, 38, 64, 24);
@@ -155,16 +165,21 @@ private:
         content.addAndMakeVisible (label);
     }
 
+    bool isSwell() const { return node.getModeParameter().getIndex() == VolumeDsp::swell; }
+
     /** Min Volume is the pedal's; Rise and Sensitivity the swell's. */
     void showMode()
     {
-        const bool swell = node.getModeParameter().getIndex() == VolumeDsp::swell;
+        const bool swell = isSwell();
         for (auto* c : { (juce::Component*) &riseSlider, (juce::Component*) &riseLabel,
                          (juce::Component*) &sensitivitySlider, (juce::Component*) &sensitivityLabel })
             c->setEnabled (swell);
         minVolumeSlider.setEnabled (! swell);
         minVolumeLabel.setEnabled (! swell);
         meter.setTooltip (swell ? "The gain now: watch each note swell in" : "The gain now");
+
+        const int numLive = swell ? 2 : 1;
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
     }
 
     VolumeNode& node;

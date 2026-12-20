@@ -186,6 +186,7 @@ public:
         settingBinding->onParameterChanged = [this] { showModel(); };
 
         showModel();
+        setSwitchingSizes ({ 590, 360 }, { 430, 234 });   // as wide and as high as any model
         openAtBaseSize();
         startTimerHz (20);
     }

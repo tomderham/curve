@@ -263,6 +263,13 @@ public:
     bool isWindowCompact (NodeID) const;
     bool canWindowBeCompact (NodeID) const;
 
+    // What the window of one of Curve's own effects shows (see PluginWindow::setView()): the views it
+    // has, none if it has no choice, and the one it's set to. Setting it opens the window. Part of the
+    // window layout, as its size is
+    std::vector<Curve::WindowView> getWindowViews (NodeID) const;
+    Curve::WindowView getWindowView (NodeID) const;
+    void setWindowView (NodeID, Curve::WindowView);
+
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
     // its own, saved with it as its window layout is, so changing it is a change to the preset
     void setPluginWindowPositionsLocked (bool shouldLock);

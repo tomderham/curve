@@ -14,6 +14,7 @@
 #include "MetronomeNode.h"
 #include "../UI/CurveColours.h"
 #include "../UI/TransportControls.h"
+#include "../UI/ZoomableEditor.h"
 #include <tuple>
 
 PluginGraph* getCurrentPluginGraph();
@@ -26,6 +27,7 @@ namespace
     stop it here, and the options, which a small window leaves out.
 */
 class MetronomeEditor final : public juce::AudioProcessorEditor,
+                              public Curve::ZoomableEditor,
                               private juce::Timer
 {
 public:
@@ -68,7 +70,7 @@ public:
 
         setResizable (true, false);
         setResizeLimits (240, 100, 1200, 600);
-        setSize (380, 230);
+        setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (30);
     }
 
@@ -108,6 +110,9 @@ public:
         g.drawText (describeState(), hintArea, juce::Justification::centred, true);
     }
 
+    // Zoomed, and as it first opens: every control showing, at its normal size
+    juce::Point<int> getZoomSize() const override   { return { 380, 230 }; }
+
     void resized() override
     {
         auto r = getLocalBounds().reduced (12, 10);
@@ -142,7 +147,8 @@ public:
         }
 
         hintArea = r.removeFromBottom (18);
-        beatsArea = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), 36));
+        // Larger as the window's taller, with some space around them
+        beatsArea = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), juce::jmax (36, r.getHeight() - 26)));
     }
 
 private:

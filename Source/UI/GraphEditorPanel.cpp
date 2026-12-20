@@ -1251,10 +1251,25 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
                 // A hosted plug-in's parameters played live, in a window of Curve's own controls
                 if (graph.canWindowBeCompact (pluginID))
-                    menu->addItem ("Use Compact View", true, graph.isWindowCompact (pluginID), [this]
-                    {
-                        graph.setWindowCompact (pluginID, ! graph.isWindowCompact (pluginID));
-                    });
+                {
+                    const bool isCompact = graph.isWindowCompact (pluginID);
+                    PopupMenu viewMenu;
+                    viewMenu.addItem ("Native UI", true, ! isCompact, [this] { graph.setWindowCompact (pluginID, false); });
+                    viewMenu.addItem ("Custom Controls", true, isCompact, [this] { graph.setWindowCompact (pluginID, true); });
+                    menu->addSubMenu ("Plug-in Window Shows", viewMenu);
+                }
+
+                // As right-clicking the window of one of Curve's own effects offers
+                if (const auto views = graph.getWindowViews (pluginID); ! views.empty())
+                {
+                    PopupMenu viewMenu;
+
+                    for (const auto view : views)
+                        viewMenu.addItem (Curve::getWindowViewName (view), true, view == graph.getWindowView (pluginID),
+                                          [this, view] { graph.setWindowView (pluginID, view); });
+
+                    menu->addSubMenu ("Plug-in Window Shows", viewMenu);
+                }
 
                 if (cropped)
                     menu->addItem ("Remove Plug-in Window Crop", [this] { graph.removeWindowCrop (pluginID); });
