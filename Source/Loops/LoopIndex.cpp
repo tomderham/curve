@@ -398,11 +398,22 @@ AnalysisWriter::AnalysisWriter (const juce::File& file)
 
     sqlite3_busy_timeout (db, 2000);
     int version = -1;
+    bool isKnown = false;
 
     {
         SqlStatement v (db, "PRAGMA user_version");
-        if (v.step())
+        isKnown = v.step();
+
+        if (isKnown)
             version = (int) v.integer (0);
+    }
+
+    // Couldn't be read, e.g. busy: left alone, as it may hold the user's fixes
+    if (! isKnown)
+    {
+        sqlite3_close (db);
+        db = nullptr;
+        return;
     }
 
     // Another version's: started again

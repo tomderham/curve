@@ -121,6 +121,37 @@ struct MidiMapping
 };
 
 //==============================================================================
+/** Tells the presses of the controls that step something, e.g. to the next preset, from the rest of
+    what they send, so a knob or fader steps once per movement rather than on every value.
+
+    A button sends 0 on its release, after which it can be pressed again. One that sends only
+    presses sends the same value each time, so that counts as a press too, unless it comes straight
+    after the last, or the control has sent other values since it was at 0, as a knob's do. */
+class StepPresses
+{
+public:
+    /** Whether this value from the control is a press to step on. */
+    bool isPress (const MidiTrigger&, int controlValue, uint32 nowMs);
+
+    /** The control's at 0, whatever it's mapped to. */
+    void release (const MidiMessage&);
+    void clear()    { held.clear(); }
+
+    static constexpr uint32 shortestRepeatMs = 80;
+
+private:
+    struct Held
+    {
+        MidiTrigger trigger;
+        int value = 0;
+        uint32 lastMs = 0;
+        bool moved = false;     // has sent other values since it was at 0
+    };
+
+    std::vector<Held> held;
+};
+
+//==============================================================================
 /** A list of mappings in which each target appears at most once. A trigger can control several
     targets, e.g. one knob for the level of whichever instrument a scene unmutes. */
 class MidiMappingSet

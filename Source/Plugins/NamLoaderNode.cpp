@@ -237,13 +237,14 @@ private:
                 info.hostRate = model->hostRate();
                 info.latency = model->latency();
             }
-        }
 
-        if (job.rate > 0.0)
-        {
-            if (model == nullptr)
-                owner.expecting.store (false);   // nothing's coming: the input passes through
-            owner.offer (std::move (model));
+            // With the lock, so a job asked for meanwhile, which expects its own model, isn't undone
+            if (job.rate > 0.0)
+            {
+                if (model == nullptr)
+                    owner.expecting.store (false);   // nothing's coming: the input passes through
+                owner.offer (std::move (model));
+            }
         }
 
         owner.triggerAsyncUpdate();
@@ -525,6 +526,9 @@ void NamLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto& o : modelOutput)
         o.assign ((size_t) preparedBlock, 0.0);
     dryBuffer.setSize (2, preparedBlock);
+    dryRing.setSize (2, juce::nextPowerOfTwo (preparedBlock + maxDryDelay));
+    dryRing.clear();
+    dryWritten = 0;
 
     for (auto& t : toneStacks)
         t.prepare (preparedRate);
@@ -584,6 +588,33 @@ void NamLoaderNode::reset()
         t.reset();
     for (auto& d : dcBlockers)
         d.reset();
+}
+
+void NamLoaderNode::pushDry (const float* left, const float* right, int frames) noexcept
+{
+    const int mask = dryRing.getNumSamples() - 1;
+    auto* l = dryRing.getWritePointer (0);
+    auto* r = dryRing.getWritePointer (1);
+    for (int i = 0; i < frames; ++i)
+    {
+        l[(dryWritten + i) & mask] = left[i];
+        r[(dryWritten + i) & mask] = right[i];
+    }
+    dryWritten = (dryWritten + frames) & mask;
+}
+
+/** The frames pushed last, as late as the model's are. */
+void NamLoaderNode::readDry (float* left, float* right, int frames) const noexcept
+{
+    const int mask = dryRing.getNumSamples() - 1;
+    const int from = dryWritten - frames - juce::jlimit (0, maxDryDelay, playingLatency.load());
+    const auto* l = dryRing.getReadPointer (0);
+    const auto* r = dryRing.getReadPointer (1);
+    for (int i = 0; i < frames; ++i)
+    {
+        left[i] = l[(from + i) & mask];
+        right[i] = r[(from + i) & mask];
+    }
 }
 
 void NamLoaderNode::processChunk (float* left, float* right, int numInputs, int frames)
@@ -647,7 +678,7 @@ void NamLoaderNode::processChunk (float* left, float* right, int numInputs, int 
     {
         g += inStep;
         const double x = numInputs == 1 ? (double) left[i] : 0.5 * ((double) left[i] + (double) right[i]);
-        modelInput[(size_t) i] = g * x;
+        modelInput[(size_t) i] = std::isfinite (x) ? g * x : 0.0;   // one that isn't a number would stay in the filters for good
     }
     inGain = inTarget;
 
@@ -700,14 +731,20 @@ void NamLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     const int numInputs = getTotalNumInputChannels() == 1 ? 1 : 2;
     const bool bypassed = bypassParam->isOn();
 
-    // Bypassed and faded out: the input passes through, and nothing runs. A new model is taken
+    // Bypassed and faded out: the input passes through (late by the latency), and nothing runs. A new model is taken
     // at once, as nothing's heard of the change
     if (bypassed && bypassMix >= 1.0f)
     {
         if (hasOffer.load())
             takeOffer();
-        if (numInputs == 1)
-            buffer.copyFrom (1, 0, buffer, 0, 0, numSamples);
+        for (int start = 0; start < numSamples; start += chunk)
+        {
+            const int length = juce::jmin (chunk, numSamples - start);
+            auto* left = buffer.getWritePointer (0, start);
+            auto* right = buffer.getWritePointer (1, start);
+            pushDry (left, numInputs == 1 ? left : right, length);
+            readDry (left, right, length);
+        }
         return;
     }
 
@@ -734,11 +771,9 @@ void NamLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         auto* left = buffer.getWritePointer (0, start);
         auto* right = buffer.getWritePointer (1, start);
 
+        pushDry (left, numInputs == 1 ? left : right, length);
         if (fadingBypass)
-        {
-            dryBuffer.copyFrom (0, 0, buffer, 0, start, length);
-            dryBuffer.copyFrom (1, 0, buffer, numInputs == 1 ? 0 : 1, start, length);
-        }
+            readDry (dryBuffer.getWritePointer (0), dryBuffer.getWritePointer (1), length);
 
         processChunk (left, right, numInputs, length);
 

@@ -33,7 +33,9 @@ done
 echo
 echo "Built:"
 for dir in "${ARTEFACTS[@]}"; do
-    ls -d "$dir"/AU/*.component "$dir"/VST3/*.vst3 2>/dev/null | sed 's/^/  /'
+    for bundle in "$dir"/AU/*.component "$dir"/VST3/*.vst3; do
+        [ ! -e "$bundle" ] || echo "  $bundle"
+    done
 done
 
 [ "$INSTALL" = 1 ] || exit 0

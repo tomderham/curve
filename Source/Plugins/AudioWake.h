@@ -33,12 +33,12 @@ inline std::function<void()>& handler()
 
 inline void request()
 {
-    if (handler() == nullptr)
-        return;
+    // The handler's only looked at on the message thread, which sets it, and clears it as Curve quits
+    const auto run = [] { if (handler() != nullptr) handler()(); };
 
     if (juce::MessageManager::existsAndIsCurrentThread())
-        handler()();
+        run();
     else
-        juce::MessageManager::callAsync ([] { if (handler() != nullptr) handler()(); });
+        juce::MessageManager::callAsync (run);
 }
 }

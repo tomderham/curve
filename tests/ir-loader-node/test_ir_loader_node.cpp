@@ -8,6 +8,7 @@
 */
 
 #include "../../Source/Plugins/IRLoaderNode.h"
+#include <limits>
 #include <cmath>
 #include <cstdio>
 
@@ -277,6 +278,33 @@ int main()
         node.waitUntilLoaded (5000);
         const auto out = impulseResponse (node, 256, false);
         check ("both sides from it", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-4f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-4f);
+    }
+
+    std::printf ("Files asked for in quick succession, and samples that aren't numbers\n");
+    {
+        IRLoaderNode node;
+        node.getAutoLevelParameter().set (0.0f);
+        node.prepareToPlay (48000.0, 64);
+        for (int i = 0; i < 200; ++i)
+        {
+            node.setFile (folder.getChildFile ("not there.wav"));
+            if (i % 3 == 0)
+                juce::Thread::sleep (1);
+            node.setFile (folder.getChildFile ("b.wav"));
+        }
+        node.waitUntilLoaded (5000);
+        check ("the last one asked for is loaded", node.getInfo().status == IRLoaderNode::Info::Status::loaded);
+
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> buffer (2, 64);
+        buffer.clear();
+        buffer.setSample (0, 3, std::numeric_limits<float>::quiet_NaN());
+        buffer.setSample (1, 4, std::numeric_limits<float>::infinity());
+        node.getLowCutParameter().set (100.0f);
+        node.processBlock (buffer, midi);
+        node.getLowCutParameter().set (20.0f);
+        const auto out = impulseResponse (node, 256);
+        check ("plays on after a NaN and an infinity", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-3f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-3f);
     }
 
     folder.deleteRecursively();

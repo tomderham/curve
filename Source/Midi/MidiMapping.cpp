@@ -343,6 +343,38 @@ bool MidiMappingSet::removeForNode (AudioProcessorGraph::NodeID nodeID)
     return mappings.size() != oldSize;
 }
 
+//==============================================================================
+bool StepPresses::isPress (const MidiTrigger& trigger, int controlValue, uint32 nowMs)
+{
+    const auto it = std::find_if (held.begin(), held.end(), [&] (const Held& h) { return h.trigger == trigger; });
+
+    if (! MidiMapping::isPress (controlValue))
+    {
+        if (it != held.end())
+            held.erase (it);
+
+        return false;
+    }
+
+    if (it == held.end())
+    {
+        held.push_back ({ trigger, controlValue, nowMs, false });
+        return true;
+    }
+
+    it->moved = it->moved || controlValue != it->value;
+    const bool pressedAgain = ! it->moved && nowMs - it->lastMs >= shortestRepeatMs;
+    it->value = controlValue;
+    it->lastMs = nowMs;
+    return pressedAgain;
+}
+
+void StepPresses::release (const MidiMessage& message)
+{
+    held.erase (std::remove_if (held.begin(), held.end(), [&] (const Held& h) { return h.trigger.matches (message); }), held.end());
+}
+
+//==============================================================================
 const MidiMapping* MidiMappingSet::findFor (const MidiMappingTarget& target) const
 {
     for (auto& m : mappings)

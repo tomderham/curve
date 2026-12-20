@@ -15,12 +15,11 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include <optional>
 #include "UI/CurveLookAndFeel.h"
 
 //==============================================================================
 /** Curve's look, as the default for this plug-in's windows, menus and tooltips, while any of
-    its windows has been opened. Each plug-in has its own copy of JUCE, so this changes nothing
+    its windows is open. Each plug-in has its own copy of JUCE, so this changes nothing
     for other plug-ins in the host.
 */
 struct CurveFxLook
@@ -50,18 +49,22 @@ class CurveFxProcessor final : public Node
 public:
     juce::AudioProcessorEditor* createEditor() override
     {
-        // Created here, on the message thread, rather than with the processor, which some
-        // hosts make on another thread. Shared by the instances of this plug-in open in the host.
-        if (! look.has_value())
-            look.emplace();
+        // Kept by the window, which is made and deleted on the message thread, rather than by the
+        // processor, which some hosts make or delete on another. Shared by this plug-in's windows
+        // open in the host. Made first, so the window's made with the look
+        juce::ReferenceCountedObjectPtr<Shared> shared (new Shared());
+        auto* editor = Node::createEditor();
 
-        if (! tooltips.has_value())
-            tooltips.emplace();
+        if (editor != nullptr)
+            editor->getProperties().set ("curveFxShared", juce::var (shared.get()));
 
-        return Node::createEditor();
+        return editor;
     }
 
 private:
-    std::optional<juce::SharedResourcePointer<CurveFxLook>> look;          // before the tooltips, which use it
-    std::optional<juce::SharedResourcePointer<juce::TooltipWindow>> tooltips;
+    struct Shared final : public juce::ReferenceCountedObject
+    {
+        juce::SharedResourcePointer<CurveFxLook> look;          // before the tooltips, which use it
+        juce::SharedResourcePointer<juce::TooltipWindow> tooltips;
+    };
 };

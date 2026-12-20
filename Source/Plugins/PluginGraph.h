@@ -266,6 +266,9 @@ public:
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
     // its own, saved with it as its window layout is, so changing it is a change to the preset
     void setPluginWindowPositionsLocked (bool shouldLock);
+
+    // Whether this graph's windows are locked: the lock is the preset's, so a master's never are
+    bool arePluginWindowsLocked() const;
     void setPluginWindowTitleBarsHiddenWhenLocked (bool shouldHide);
     void setPluginWindowBackdropShownWhenLocked (bool shouldShow);
 

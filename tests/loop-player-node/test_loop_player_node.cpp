@@ -470,6 +470,24 @@ int main()
     restored.waitUntilRendered (5000);
     check ("state: its slots rendered", restored.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready
                                         && restored.getSlotStatus (3).state == LoopPlayerNode::SlotState::ready);
+
+    // Loaded over the same loops with another song key and kicks' note: those that follow render again
+    {
+        restored.setSlotFollow (4, true);
+        restored.waitUntilRendered (5000);
+        juce::MemoryBlock own;
+        restored.getStateInformation (own);
+        const auto keyed = restored.getSlotStatus (7).semitones, kicks = restored.getSlotStatus (4).semitones;
+        restored.setSongKey (10, false);
+        restored.setKickTarget (5);
+        restored.waitUntilRendered (5000);
+        const bool moved = std::abs (restored.getSlotStatus (7).semitones - keyed) > 0.5 && std::abs (restored.getSlotStatus (4).semitones - kicks) > 0.5;
+        restored.setStateInformation (own.getData(), (int) own.getSize());
+        restored.waitUntilRendered (5000);
+        check ("state: the same loops, at its song key and kicks' note", moved && std::abs (restored.getSlotStatus (7).semitones - keyed) < 1.0e-6
+                                                                          && std::abs (restored.getSlotStatus (4).semitones - kicks) < 1.0e-6);
+    }
+
     check ("state: doesn't start playing", peakOf (play (restored, nullptr, 20)) == 0.0f && ! restored.isActive());
 
     // Saved while playing: it plays again with the Transport

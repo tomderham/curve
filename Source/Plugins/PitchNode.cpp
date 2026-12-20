@@ -13,6 +13,7 @@
 */
 
 #include "PitchNode.h"
+#include "FiniteInput.h"
 
 namespace
 {
@@ -362,6 +363,7 @@ void PitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     if (numSamples == 0 || numChannels == 0)
         return;
 
+    replaceNonFiniteSamples (buffer, numChannels);
     feedMatch (buffer, numChannels, numSamples);
 
     // A switch of quality, engine, model or bypass starts with a dip

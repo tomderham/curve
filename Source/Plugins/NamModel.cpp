@@ -40,6 +40,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <mutex>
 #include <variant>
 #include <vector>
 
@@ -71,6 +72,20 @@ namespace NamDsp
         // A Lanczos filter of 12, as Gateway's
         template <int Outputs>
         using Resampler = dsp::ResamplingContainer<double, 1, 12, Outputs>;
+
+        // The first resampler of each kind fills its tables, without a lock: done here once, before
+        // any other's made, as they are on several threads (each node's loader, and the message thread)
+        void fillResamplerTables()
+        {
+            static std::once_flag filled;
+            std::call_once (filled, []
+            {
+                Resampler<1> one (48000.0);
+                one.Reset (44100.0, 64);
+                Resampler<2> two (48000.0);
+                two.Reset (44100.0, 64);
+            });
+        }
     }
 
     struct Model::Impl
@@ -177,6 +192,8 @@ namespace NamDsp
 
             if (impl->resampling)
             {
+                fillResamplerTables();
+
                 if (info.outputs == 1)
                 {
                     auto r = std::make_unique<Resampler<1>> (impl->modelRate);
@@ -234,6 +251,7 @@ namespace NamDsp
         if (! (hostRate > 0.0) || ! (modelRate > 0.0) || std::abs (hostRate - modelRate) <= 0.5)
             return 0;
 
+        fillResamplerTables();
         Resampler<1> r (modelRate);
         r.Reset (hostRate, 512);
         return r.GetLatency();

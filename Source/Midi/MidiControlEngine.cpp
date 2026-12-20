@@ -316,9 +316,8 @@ void MidiControlEngine::handleAsyncUpdate()
         if (presetLoaded)
         {
             if (p.message.isController() && ! MidiMapping::isPress (MidiMapping::getControlValue (p.message)))
-                heldPresetStepControls.erase (std::remove_if (heldPresetStepControls.begin(), heldPresetStepControls.end(),
-                                                              [&p] (const MidiTrigger& held) { return held.matches (p.message); }),
-                                              heldPresetStepControls.end());
+                stepPresses.release (p.message);
+
             continue;
         }
 
@@ -420,25 +419,9 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
         case MidiMappingTarget::Kind::outputDim:
         case MidiMappingTarget::Kind::outputMute:
         {
-            if (m.trigger.type == MidiTrigger::Type::controller)
-            {
-                const auto held = std::find (heldPresetStepControls.begin(), heldPresetStepControls.end(), m.trigger);
-
-                if (! pressed)
-                {
-                    if (held != heldPresetStepControls.end())
-                        heldPresetStepControls.erase (held);
-                    return;
-                }
-
-                // Only the first value since it was at 0, so turning a knob doesn't step through every preset
-                if (held != heldPresetStepControls.end())
-                    return;
-
-                heldPresetStepControls.push_back (m.trigger);
-            }
-
-            if (! pressed)
+            // Not every value of a knob, or turning it would step through every preset
+            if (m.trigger.type == MidiTrigger::Type::controller ? ! stepPresses.isPress (m.trigger, controlValue, Time::getMillisecondCounter())
+                                                                : ! pressed)
                 return;
 
             if (m.target.kind == MidiMappingTarget::Kind::pluginWindows)
@@ -650,7 +633,7 @@ void MidiControlEngine::setLearning (bool shouldLearn)
     lastLearned.reset();
 
     // A preset button's release goes to learning meanwhile, so it mustn't stay held
-    heldPresetStepControls.clear();
+    stepPresses.clear();
 
     updateCapturing();
     updateWatchers();
@@ -798,7 +781,7 @@ void MidiControlEngine::handleLearnMessage (const MidiMessage& message)
 void MidiControlEngine::learnPresetStep (bool next, std::function<void (const MidiTrigger&)> onLearned)
 {
     presetStepTarget = MidiMappingTarget::forPresetStep (next);
-    heldPresetStepControls.clear();
+    stepPresses.clear();
     onPresetStepLearned = std::move (onLearned);
     updateCapturing();
 }
@@ -811,7 +794,7 @@ void MidiControlEngine::learnPluginWindowsControl (std::function<void (const Mid
 void MidiControlEngine::learnGlobalControl (const MidiMappingTarget& target, std::function<void (const MidiTrigger&)> onLearned)
 {
     presetStepTarget = target;
-    heldPresetStepControls.clear();
+    stepPresses.clear();
     onPresetStepLearned = std::move (onLearned);
     updateCapturing();
 }
@@ -879,7 +862,7 @@ void MidiControlEngine::clearGlobalMapping (const MidiMappingTarget& target)
 void MidiControlEngine::clearGlobalMappings()
 {
     globalMappings.clear();
-    heldPresetStepControls.clear();
+    stepPresses.clear();
     saveGlobalMappings();
     rebuildTable();
 }

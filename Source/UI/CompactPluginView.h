@@ -606,6 +606,10 @@ private:
             if (safeThis == nullptr || result <= 0)
                 return;
 
+            // The plug-in may have made its parameters again while the menu was open
+            if (! safeThis->processor.getParameters().contains (param) || param->getNumSteps() != n)
+                return;
+
             param->beginChangeGesture();
             param->setValueNotifyingHost (stepValue (result - 1, n));
             param->endChangeGesture();

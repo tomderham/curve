@@ -190,6 +190,12 @@ int main()
         feed (*meter, rate, 1000.0, -30.0, 5.0);
         check ("integrated restarts on start", meter->getIntegratedLufs(), -30.0, 0.1);
 
+        // Stopped and started with no audio between
+        meter->setMeasuring (false);
+        meter->setMeasuring (true);
+        feed (*meter, rate, 1000.0, -40.0, 5.0);
+        check ("integrated restarts on start, with no audio between", meter->getIntegratedLufs(), -40.0, 0.1);
+
         // VU ballistics: 99% of the final reading 300 ms after a step
         meter = makeMeter (rate);
         feed (*meter, rate, 1000.0, -18.0, 0.3);

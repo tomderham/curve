@@ -249,6 +249,7 @@ public:
         smoothing = 1.0 - std::exp (-1.0 / (0.02 * rate));
         activeStep = 1.0 / (0.015 * rate);
         channels.assign ((size_t) std::max (1, numChannels), Channel {});
+        halfBandCoefficients();   // made here, rather than on the audio thread's first block
         reset();
     }
 

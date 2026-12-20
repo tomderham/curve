@@ -61,6 +61,9 @@ constexpr double pi = 3.14159265358979323846;
 /** 0 dBFS at the input, in volts peak; Drive multiplies it. */
 constexpr double voltsAtFullScale = 0.5;
 
+/** An input sample: one that isn't a number would stay in the circuits for good. */
+inline double finiteOrZero (float x) noexcept { return std::isfinite (x) ? (double) x : 0.0; }
+
 //==============================================================================
 /** An output that runs out of swing: linear up to 85% of its limit, then a smooth knee into it.
     Limits are measured from the bias, upward and downward. */
@@ -237,7 +240,7 @@ public:
             for (int ch = 0; ch < used; ++ch)
             {
                 auto& s = channels[(size_t) ch];
-                const double in = (double) data[ch][n] * inputVolts;
+                const double in = finiteOrZero (data[ch][n]) * inputVolts;
                 const double dry = opAmp (s.inputHighPass.process (in, inputHighPass));   // U1a
 
                 // Stage 1, and stage 2's + input, which the feedback doesn't reach
@@ -528,7 +531,7 @@ public:
             for (int ch = 0; ch < used; ++ch)
             {
                 auto& s = channels[(size_t) ch];
-                const double in = (double) data[ch][n] * inputVolts;
+                const double in = finiteOrZero (data[ch][n]) * inputVolts;
                 const double dry = opAmp (bufferGain * s.inputHighPass.process (in, inputHighPass));   // A-4
 
                 std::array<double, numStages + 1> x;     // x[i] is stage i's input; x[10] the last output
@@ -917,7 +920,7 @@ public:
             for (int ch = 0; ch < used; ++ch)
             {
                 auto& s = channels[(size_t) ch];
-                const double in = (double) data[ch][n] * inputVolts;
+                const double in = finiteOrZero (data[ch][n]) * inputVolts;
 
                 // Node A = p + q * V_T, from the input through 100k and the Color branch's capacitor
                 const double rr = feedbackR + 1.0 / colorG;

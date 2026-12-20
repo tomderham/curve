@@ -211,6 +211,32 @@ static void testSavedAndRead()
     check ("only a follow mode counts as guessed", pickedBack.has_value() && ! pickedBack->modeGuessed);
 }
 
+static void testStepPresses()
+{
+    const MidiTrigger cc { MidiTrigger::Type::controller, 1, 20 }, other { MidiTrigger::Type::controller, 1, 21 };
+
+    StepPresses momentary;
+    check ("steps: a press", momentary.isPress (cc, 127, 1000));
+    check ("steps: not its release", ! momentary.isPress (cc, 0, 1200));
+    check ("steps: pressed again at once after a release", momentary.isPress (cc, 127, 1210));
+
+    StepPresses pressOnly;
+    check ("steps: a button that sends only presses", pressOnly.isPress (cc, 127, 1000));
+    check ("steps: pressed again", pressOnly.isPress (cc, 127, 1500));
+    check ("steps: and again", pressOnly.isPress (cc, 127, 2000));
+    check ("steps: not a repeat straight after", ! pressOnly.isPress (cc, 127, 2020));
+    check ("steps: another control has its own", pressOnly.isPress (other, 127, 2030));
+
+    StepPresses knob;
+    check ("steps: a knob's first value", knob.isPress (cc, 10, 1000));
+    check ("steps: not the rest as it turns", ! knob.isPress (cc, 11, 1200) && ! knob.isPress (cc, 12, 1400));
+    check ("steps: nor a value sent twice on the way", ! knob.isPress (cc, 12, 1600) && ! knob.isPress (cc, 127, 1800) && ! knob.isPress (cc, 127, 2000));
+    knob.release (MidiMessage::controllerEvent (1, 20, 0));
+    check ("steps: once more, from 0", knob.isPress (cc, 5, 2200));
+    knob.clear();
+    check ("steps: and once cleared", knob.isPress (cc, 6, 2210));
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -220,6 +246,7 @@ int main()
     testTargets();
     testSets();
     testSavedAndRead();
+    testStepPresses();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

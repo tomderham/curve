@@ -229,14 +229,20 @@ private:
         if (newerJobWaiting())
             return;
 
-        if (job.rate > 0.0)
-        {
-            owner.player.offer (ConvolutionDsp::makeEngine (resampled, job.rate, job.inputs, job.length));
-            owner.player.setExpecting (true);
-        }
+        auto engine = job.rate > 0.0 ? ConvolutionDsp::makeEngine (resampled, job.rate, job.inputs, job.length) : nullptr;
 
         {
+            // Looked at again, and all of it with the lock, so a job asked for meanwhile isn't undone
             const juce::ScopedLock sl (lock);
+            if (hasPending)
+                return;
+
+            if (engine != nullptr)
+            {
+                owner.player.offer (std::move (engine));
+                owner.player.setExpecting (true);
+            }
+
             info = {};
             info.file = job.file;
             info.status = Info::Status::loaded;
@@ -249,15 +255,20 @@ private:
         owner.triggerAsyncUpdate();
     }
 
-    /** No IR to play: the input passes through. */
+    /** No IR to play: the input passes through. Unless something else has been asked for since. */
     void fail (const Job& job, Info::Status status)
     {
-        owner.player.setExpecting (false);
-        if (job.rate > 0.0)
-            owner.player.offer (ConvolutionDsp::makeEngine ({}, job.rate, job.inputs, 1.0));
+        auto engine = job.rate > 0.0 ? ConvolutionDsp::makeEngine ({}, job.rate, job.inputs, 1.0) : nullptr;
 
         {
             const juce::ScopedLock sl (lock);
+            if (hasPending)
+                return;
+
+            owner.player.setExpecting (false);
+            if (engine != nullptr)
+                owner.player.offer (std::move (engine));
+
             info = {};
             info.file = job.file;
             info.status = status;

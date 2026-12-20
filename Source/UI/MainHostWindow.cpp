@@ -2036,6 +2036,7 @@ void MainHostWindow::restoreUnsavedMasterChanges (const juce::XmlElement& kept, 
         replaceMaster ([this, &master, &kept, &masterPreset]
         {
             master.setRestorePluginWindowsOnLoad (false);
+            master.setPresetWindowsDeferred (true);
             master.restoreUnsavedChanges (kept, masterPreset);
             graphHolder->propagateDeviceSettingsToNodes();
         });
@@ -2219,6 +2220,7 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
     {
         if (master.getFile() == file)
         {
+            master.setPresetWindowsDeferred (false);
             master.openPresetPluginWindows();
 
             // The Master node's label, and the menu bar panel
@@ -2234,6 +2236,7 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
     replaceMaster ([this, &master, file]
     {
         master.setRestorePluginWindowsOnLoad (false);
+        master.setPresetWindowsDeferred (false);
 
         if (auto result = master.loadFrom (file, true); result.wasOk())
             graphHolder->propagateDeviceSettingsToNodes();
@@ -2290,7 +2293,8 @@ void MainHostWindow::newMasterPreset()
 
     auto& master = *graphHolder->masterGraph;
 
-    if (master.hasOnlyDefaultNodes() || ! master.hasChangedSinceSaved())
+    // Settings changed inside a plug-in don't mark it as changed, so always ask, as newPreset() does
+    if (master.hasOnlyDefaultNodes())
     {
         start();
         return;
@@ -2301,7 +2305,10 @@ void MainHostWindow::newMasterPreset()
     auto options = MessageBoxOptions()
                        .withIconType (MessageBoxIconType::WarningIcon)
                        .withTitle ("Start a New Master Preset?")
-                       .withMessage ("The master's changes since it was last saved will be lost.")
+                       .withMessage (master.getFile().existsAsFile()
+                                         ? "Anything changed since \"" + master.getFile().getFileNameWithoutExtension()
+                                             + "\" was last saved, including settings inside plug-ins, will be lost."
+                                         : String ("The master hasn't been saved as a preset and will be lost."))
                        .withButton ("Discard and Start New")
                        .withButton ("Cancel")
                        .withAssociatedComponent ((isOnDesktop() && isVisible()) ? this : nullptr);

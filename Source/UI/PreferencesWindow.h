@@ -209,6 +209,10 @@ private:
                     window.graphHolder->graph->setPluginWindowsOnAllSpaces (newState);
                 else
                     PluginWindow::setShownOnAllSpaces (newState);
+
+                // The master's windows aren't locked, so the two below are only the preset's
+                if (window.graphHolder != nullptr && window.graphHolder->masterGraph != nullptr)
+                    window.graphHolder->masterGraph->setPluginWindowsOnAllSpaces (newState);
             };
 
             hideTitleBars.setButtonText ("Hide their title bars");

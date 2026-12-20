@@ -91,6 +91,8 @@ public:
             if (! aliveToken->load (std::memory_order_acquire))
                 return;
 
+            isAsleep = ! isWake;
+
             if (isWake)
             {
                 consecutiveEnforceFailures = 0;
@@ -99,7 +101,13 @@ public:
                 wakeRecoveryStartTimeMs = juce::Time::getMillisecondCounter();
                 setSuspended (false);
                 SystemSleepManager::applyCurrentSetting();
-                doResilience();
+
+                // Wanted back from an idle release as the Mac went to sleep: now
+                if (std::exchange (idleExitHeld, false))
+                    exitIdleRelease();
+                else
+                    doResilience();
+
                 // Schedule wake recovery checks to allow USB/Thunderbolt/Bluetooth peripherals time to enumerate
                 startTimer (timerWakeRecovery, 350);
                 startTimer (timerDebouncedResilience, 200);
@@ -299,6 +307,14 @@ public:
     {
         if (! isIdleReleased)
             return;
+
+        // Not while going to sleep, e.g. as the microphone question's answered: on wake. Not
+        // isSuspended, which Audio Settings and loading a preset set too, with nothing to reopen it after
+        if (isAsleep)
+        {
+            idleExitHeld = true;
+            return;
+        }
 
         // Stays released until macOS's microphone question is answered, then reopens
         if (holdForMicrophonePermission())
@@ -861,7 +877,8 @@ private:
     bool isSuspended = false;
     bool isIdleReleased = false;
     bool isWaitingForMicrophone = false; // see holdForMicrophonePermission()
-    bool idleExitHeld = false;           // exitIdleRelease() waits for the answer
+    bool isAsleep = false;               // from just before the Mac sleeps until it wakes
+    bool idleExitHeld = false;           // exitIdleRelease() waits for the answer, or for the Mac to wake
     bool microphoneConfirmed = true;     // false after wake or an idle release, until checked
     bool microphoneStatusRead = false;   // see holdForMicrophonePermission()
     bool wokeFromSleepFlag = false;

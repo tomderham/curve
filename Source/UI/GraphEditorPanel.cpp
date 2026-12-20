@@ -1246,7 +1246,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 const auto editing = graph.isEditingWindowCrop (pluginID);
                 const auto cropped = graph.isWindowCropped (pluginID);
                 menu->addItem (editing ? "Done Cropping Plug-in Window" : cropped ? "Change Plug-in Window Crop" : "Crop Plug-in Window",
-                               editing || (! PluginWindow::arePositionsLocked() && graph.canCropWindow (pluginID)), false,
+                               editing || (! graph.arePluginWindowsLocked() && graph.canCropWindow (pluginID)), false,
                                [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
 
                 // A hosted plug-in's parameters played live, in a window of Curve's own controls
@@ -3715,8 +3715,11 @@ bool GraphDocumentComponent::ensureMasterLoaded (const File& chosen)
 
     hasLoadedMaster = true;
 
-    // Not running yet, so nothing to fade. A preset that loads becomes the one chosen last
+    // Not running yet, so nothing to fade. A preset that loads becomes the one chosen last. Its windows
+    // stay closed, those of plug-ins that finish loading later too, unless it was chosen (see
+    // MainHostWindow::loadMasterPreset())
     masterGraph->setRestorePluginWindowsOnLoad (false);
+    masterGraph->setPresetWindowsDeferred (true);
 
     for (const auto& file : { chosen, masterGraph->getLastDocumentOpened() })
     {
@@ -3739,6 +3742,7 @@ bool GraphDocumentComponent::restoreMasterUnsavedChanges (const XmlElement& kept
 
     // Not running yet, so nothing to fade, as in ensureMasterLoaded()
     masterGraph->setRestorePluginWindowsOnLoad (false);
+    masterGraph->setPresetWindowsDeferred (true);
     masterGraph->restoreUnsavedChanges (kept, preset);
     propagateDeviceSettingsToNodes();
     return true;
@@ -4108,7 +4112,7 @@ void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
     if (source == &deviceManager)
         passDeviceToWorkers();
 
-    if (source == &graph->graph)
+    if (graph != nullptr && source == &graph->graph)
     {
         if (auto* idle = getIdleReleaseController())
             idle->graphChanged();

@@ -34,7 +34,7 @@ LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening, bool detect) 
         {
             if (auto* r = findRoot (rootFolder); r != nullptr && r->generation == generation)
             {
-                r->index = std::move (index);
+                r->index = withTempoFactors (*r, std::move (index));
                 sendChangeMessage();
             }
         };
@@ -98,6 +98,25 @@ LoopLibrary::Root* LoopLibrary::findRoot (const juce::File& f)
             return r.get();
 
     return nullptr;
+}
+
+// An index with the user's fixes on it: it may have been read, or copied, before they were made
+std::shared_ptr<const LoopIndex> LoopLibrary::withTempoFactors (const Root& r, std::shared_ptr<const LoopIndex> index)
+{
+    if (index == nullptr || r.tempoFactors.empty())
+        return index;
+
+    auto copy = std::make_shared<LoopIndex> (*index);
+
+    for (const auto& [path, factor] : r.tempoFactors)
+    {
+        const auto& known = copy->getAnalysis();
+        auto analysis = known.count (path) > 0 ? known.at (path) : LoopIndex::Analysis {};
+        analysis.tempoFactor = factor;
+        copy->setAnalysis (path, analysis);
+    }
+
+    return copy;
 }
 
 bool LoopLibrary::addRoot (const juce::File& f)
@@ -209,10 +228,11 @@ void LoopLibrary::setTempoFactor (const juce::File& rootFolder, const std::strin
     analysis.tempoFactor = factor;
     copy->setAnalysis (relativePath, analysis);
     r->index = copy;
+    r->tempoFactors[relativePath] = factor;
 
     if (detector != nullptr)
     {
-        detector->setTempoFactor (rootFolder, relativePath, factor);
+        detector->setTempoFactor (rootFolder, relativePath, analysis);
     }
     else
     {
@@ -257,10 +277,8 @@ void LoopLibrary::startScan (size_t i)
 
             // An offline root's scan, or one that failed part way, has nothing new: the index loaded stays
             const bool nothingNew = result != nullptr && (result->offline || result->failed);
-            if (! nothingNew)
-                r->index = copy;
-            else if (r->index == nullptr)
-                r->index = copy;
+            if (! nothingNew || r->index == nullptr)
+                r->index = withTempoFactors (*r, copy);
 
             if (result != nullptr)
             {

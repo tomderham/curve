@@ -53,10 +53,11 @@ LoopDetector::~LoopDetector()
     }
     wake.notify_all();
 
-    // The jobs running finish (Curve's own analysis of a file, which is bounded); those waiting
-    // aren't started. The thread then sees it's to stop, as the system's analysis does
-    pool->removeAllJobs (true, 15000);
+    // The thread first, so it adds no more jobs: it sees it's to stop, as the system's analysis
+    // does, without waiting for the jobs running. Those then finish (Curve's own analysis of a file,
+    // which is bounded), and any waiting aren't started
     stopThread (15000);
+    pool->removeAllJobs (true, 15000);
 }
 
 void LoopDetector::setIndex (const juce::File& root, std::shared_ptr<const LoopIndex> index, int generation)
@@ -79,11 +80,11 @@ void LoopDetector::removeRoot (const juce::File& root)
     wake.notify_all();
 }
 
-void LoopDetector::setTempoFactor (const juce::File& root, const std::string& relativePath, double factor)
+void LoopDetector::setTempoFactor (const juce::File& root, const std::string& relativePath, const LoopIndex::Analysis& analysis)
 {
     {
         const std::lock_guard<std::mutex> l (lock);
-        fixes.push_back ({ root, relativePath, factor });
+        fixes.push_back ({ root, relativePath, analysis });
     }
 
     wake.notify_all();
@@ -177,11 +178,17 @@ void LoopDetector::take()
     {
         auto* work = workFor (f.root);
 
-        if (work == nullptr || work->index == nullptr)
+        // No index of it yet: only saved. The library puts the fix on the index the scan gives
+        if (work == nullptr)
+        {
+            if (std::find (gone.begin(), gone.end(), f.root) == gone.end())
+                AnalysisWriter (LoopIndex (f.root).getAnalysisFile (indexFolder)).write (f.path, f.analysis);
+
             continue;
+        }
 
         auto analysis = work->index->getAnalysis().count (f.path) > 0 ? work->index->getAnalysis().at (f.path) : LoopIndex::Analysis {};
-        analysis.tempoFactor = f.factor;
+        analysis.tempoFactor = f.analysis.tempoFactor;
         work->found[f.path] = analysis;
         work->index->setAnalysis (f.path, analysis);
         work->writer->write (f.path, analysis);
@@ -457,8 +464,8 @@ LoopIndex::Analysis LoopDetector::analyze (const juce::File& file, const LoopInd
 
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0
-        || (double) reader->lengthInSamples / reader->sampleRate > longestSeconds)
+    if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate > 0)
+        || reader->sampleRate > maxFileRate || (double) reader->lengthInSamples / reader->sampleRate > longestSeconds)
         return result;
 
     const auto rate = reader->sampleRate;

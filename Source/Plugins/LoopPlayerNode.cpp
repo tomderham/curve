@@ -154,7 +154,9 @@ private:
     {
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels == 0)
+        // A rate no real file has (a damaged header) would ask for more memory than there is
+        if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate > 0.0)
+            || reader->sampleRate > maxFileRate || reader->numChannels == 0)
             return false;
 
         // Too long to play as a loop: known from the header, before reading any of it
@@ -1469,9 +1471,16 @@ void LoopPlayerNode::slotsFromXml (const juce::XmlElement& set)
         slot.sync = r.sync;
         slot.speed = r.speed;
 
+        // Or it follows the song's key or the kicks' note, which changed
+        const bool shiftChanged = [&]
+        {
+            const std::lock_guard<std::mutex> lock (jobsLock);
+            return std::abs (jobs[(size_t) i].semitones - getEffectiveSemitones (i)) > 1.0e-6;
+        }();
+
         if (r.loop != slot.loop || r.loop.isEmpty() != slot.loop.isEmpty())
             setSlot (i, r.loop);
-        else if (pitchChanged && ! slot.loop.isEmpty())
+        else if ((pitchChanged || shiftChanged) && ! slot.loop.isEmpty())
             requestRender (i);
     }
 }

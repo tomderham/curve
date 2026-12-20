@@ -176,12 +176,12 @@ public:
         numTypes
     };
 
-    PluginWindow (AudioProcessorGraph::Node* n, Type t, OwnedArray<PluginWindow>& windowList, KeyListener* keyListener)
+    PluginWindow (AudioProcessorGraph::Node* n, Type t, OwnedArray<PluginWindow>& windowList, KeyListener* keyListener, bool canLock)
         : DocumentWindow (n->getProcessor()->getName(),
                           LookAndFeel::getDefaultLookAndFeel().findColour (ResizableWindow::backgroundColourId),
                           DocumentWindow::minimiseButton | DocumentWindow::closeButton),
           activeWindowList (windowList),
-          node (n), type (t)
+          node (n), type (t), followsLock (canLock)
     {
         // As Curve's other windows. A title bar JUCE draws, over the plug-in's own view, could be
         // left partly drawn when a plug-in sized itself as its window opened
@@ -241,7 +241,7 @@ public:
 
         // Locked before it's shown: shown with a title bar it was placed without, near the top of
         // a display macOS would move it down to fit the title bar, and that place was remembered
-        if (arePositionsLocked())
+        if (isLocked())
             applyLock (true);
 
         setVisible (true);
@@ -443,12 +443,15 @@ public:
         rememberBounds();
     }
 
-    bool hasTitleBar() const    { return ! (isLockable() && arePositionsLocked() && areTitleBarsHiddenWhenLocked()); }
+    bool hasTitleBar() const    { return ! (isLocked() && areTitleBarsHiddenWhenLocked()); }
 
     /** A plug-in's own window, or its generic one: what's laid out for a scene, and locked with it.
         Its other windows, e.g. Configure I/O, are tools, opened for a moment, so they're neither
         locked in place nor without a title bar. */
     bool isLockable() const     { return isLaidOut (type); }
+
+    /** Whether it's locked now. The lock is the preset's, so a master preset's windows never are. */
+    bool isLocked() const       { return followsLock && isLockable() && arePositionsLocked(); }
 
     /** The window types a preset's window layout has: a plug-in's own window and its generic one. */
     static bool isLaidOut (Type t)  { return t == Type::normal || t == Type::generic; }
@@ -931,24 +934,24 @@ public:
 
     /** Locked, the window can't be dragged or resized from its edges, and hides its title bar if
         that's set. A plug-in can still resize itself, e.g. from its own size menu. */
-    void applyLock (bool isLocked)
+    void applyLock (bool shouldLock)
     {
         if (! isLockable())
             return;
 
-        if (isLocked)
+        if (shouldLock)
             setEditingCrop (false);
 
         // Its own placing: the frame moves by the title bar's height, but the content doesn't
         const ScopedValueSetter<bool> placingNow (isPlacing, true);
-        WindowArrangement::setMovable (*this, ! isLocked);
-        WindowArrangement::setResizableByEdges (*this, ! isLocked && (editorIsResizable || editingCrop || isPinned()));
+        WindowArrangement::setMovable (*this, ! shouldLock);
+        WindowArrangement::setResizableByEdges (*this, ! shouldLock && (editorIsResizable || editingCrop || isPinned()));
         WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
-        WindowArrangement::setTitleBarHidden (*this, isLocked && areTitleBarsHiddenWhenLocked());
+        WindowArrangement::setTitleBarHidden (*this, shouldLock && areTitleBarsHiddenWhenLocked());
 
         // AppKit can make the title bar's views again once the style's changed, e.g. of the key
         // window, which the one last dragged is: hidden again then, too
-        if (isLocked && areTitleBarsHiddenWhenLocked())
+        if (shouldLock && areTitleBarsHiddenWhenLocked())
             MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
             {
                 if (safeThis != nullptr)
@@ -965,7 +968,7 @@ public:
 
     void keepTitleBarHidden()
     {
-        if (isLockable() && arePositionsLocked() && areTitleBarsHiddenWhenLocked())
+        if (isLocked() && areTitleBarsHiddenWhenLocked())
             WindowArrangement::setTitleBarHidden (*this, true);
     }
 
@@ -1056,6 +1059,7 @@ public:
     OwnedArray<PluginWindow>& activeWindowList;
     const AudioProcessorGraph::Node::Ptr node;
     const Type type;
+    const bool followsLock;     // a preset's window, which its lock locks
 
     BorderSize<int> getBorderThickness() const override
     {
@@ -1224,8 +1228,7 @@ private:
         if (! hasTwoViews)
             return;
 
-        const bool locked = isLockable() && arePositionsLocked();
-        WindowArrangement::setResizableByEdges (*this, ! locked && (editorIsResizable || editingCrop || isPinned()));
+        WindowArrangement::setResizableByEdges (*this, ! isLocked() && (editorIsResizable || editingCrop || isPinned()));
         WindowArrangement::setContentSizeFixed (*this, isPinned() && ! editingCrop);
     }
 

@@ -202,6 +202,15 @@ private:
     std::vector<double> modelInput;
     std::array<std::vector<double>, 2> modelOutput;
     juce::AudioBuffer<float> dryBuffer;
+
+    // The input, for the bypass, which is delayed as the model's resampling is, so it stays lined up
+    // with parallel paths. The longest delay is far more than any rates give
+    static constexpr int maxDryDelay = 4096;
+    juce::AudioBuffer<float> dryRing;
+    int dryWritten = 0;
+    void pushDry (const float* left, const float* right, int frames) noexcept;
+    void readDry (float* left, float* right, int frames) const noexcept;
+
     float bypassMix = 0.0f;        // 0 processing, 1 passing the input through
 
     std::unique_ptr<Loader> loader;   // after what it hands models to: goes first

@@ -13,6 +13,7 @@
 */
 
 #include "WidenerNode.h"
+#include "FiniteInput.h"
 
 const juce::StringArray WidenerNode::modelNames { "Double", "Micro-Pitch", "Spread", "Width" };
 const juce::StringArray WidenerNode::sourceNames { "Guitar", "Vocal" };
@@ -300,6 +301,7 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         return;
 
     const bool monoInput = getTotalNumInputChannels() == 1;
+    replaceNonFiniteSamples (buffer, monoInput ? 1 : 2);
     const int model = juce::jlimit (0, models - 1, modelParam->getIndex());
     const bool bypassed = bypassParam->isOn();
 

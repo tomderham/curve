@@ -19,6 +19,7 @@
 #include "LoopIndex.h"
 #include "LoopDetector.h"
 
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -56,6 +57,7 @@ public:
         int filesSeen = 0;                           // by the scan going on
         ScanSummary summary;                         // the last scan's
         int generation = 0;                          // of its index, from scans
+        std::map<std::string, double> tempoFactors;  // the user's fixes since opening, which an index read before them lacks
 
         bool isOnline() const { return folder.isDirectory(); }
     };
@@ -119,6 +121,7 @@ private:
     void saveSettings() const;
     void startScan (size_t index);
     Root* findRoot (const juce::File&);
+    static std::shared_ptr<const LoopIndex> withTempoFactors (const Root&, std::shared_ptr<const LoopIndex>);
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (LoopLibrary)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoopLibrary)

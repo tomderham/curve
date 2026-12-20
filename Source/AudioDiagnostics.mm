@@ -669,6 +669,7 @@ struct AudioDiagnostics::Impl final
             std::fclose (file);
 
         file = nullptr;
+        fileBytes = 0;
     }
 
     void writeHeader()
@@ -698,6 +699,10 @@ struct AudioDiagnostics::Impl final
     void write (const juce::String& text, juce::Time when = juce::Time::getCurrentTime())
     {
         const juce::ScopedLock sl (fileLock);
+
+        // Stopped meanwhile, by another thread
+        if (file == nullptr)
+            return;
 
         if (fileBytes > maxFileBytes)
         {

@@ -6,6 +6,7 @@
 */
 
 #include "../../Source/Plugins/WidenerNode.h"
+#include <limits>
 #include <cmath>
 #include <cstdio>
 
@@ -278,6 +279,36 @@ int main()
         node.getModelParameter().set ((float) WidenerNode::spreadModel);
         run (20);
         check ("Spread, with Quality at Studio: no latency", node.getLatencySamples() == 0);
+    }
+
+    std::printf ("Samples that aren't numbers\n");
+    for (int model = 0; model < 4; ++model)
+    {
+        WidenerNode node;
+        node.getModelParameter().set ((float) model);
+        node.prepareToPlay (sr, block);
+        juce::AudioBuffer<float> buffer (2, block);
+        bool finite = true;
+        double level = 0.0;
+        for (int b = 0; b < 200; ++b)
+        {
+            for (int n = 0; n < block; ++n)
+                for (int ch = 0; ch < 2; ++ch)
+                    buffer.setSample (ch, n, pluck ((long long) b * block + n, sr));
+            if (b == 5)
+            {
+                buffer.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+                buffer.setSample (1, 20, std::numeric_limits<float>::infinity());
+            }
+            node.processBlock (buffer, midi);
+            if (b >= 100)
+            {
+                const double r = rms (buffer, 0, 0, block);
+                finite = finite && std::isfinite (r);
+                level = juce::jmax (level, r);
+            }
+        }
+        check ("plays on after a NaN and an infinity", finite && level > 0.01);
     }
 
     std::printf (failures == 0 ? "\nAll Widener node tests passed.\n" : "\n%d FAILED\n", failures);

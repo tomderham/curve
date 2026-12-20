@@ -133,9 +133,9 @@ private:
     std::function<void (const MidiTrigger&)> onPresetStepLearned;
     std::atomic<bool> capturing { false };
 
-    // CC controls mapped to next/previous preset that are held, so a knob or fader steps once
-    // per movement rather than on every value (message thread)
-    std::vector<MidiTrigger> heldPresetStepControls;
+    // Which values of the CC controls mapped to next/previous preset and the like are presses, so a
+    // knob or fader steps once per movement rather than on every value (message thread)
+    StepPresses stepPresses;
 
     // The last value of each CC, by channel and number, -1 before any (message thread). A button
     // sending a press after a press sends no release, so it can't be followed, only toggled.

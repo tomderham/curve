@@ -9,6 +9,7 @@
 */
 
 #include "../../Source/Plugins/PitchNode.h"
+#include <limits>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -455,6 +456,35 @@ static void testGraphFollowsLatency()
     graph.releaseResources();
 }
 
+/** A sample that isn't a number, or is infinite, e.g. from another plug-in, doesn't silence it for good. */
+static void testNotNumbers()
+{
+    for (int model = 0; model < 2; ++model)
+    {
+        Rig rig;
+        if (model == 1)
+            rig.node.parameter ("model").set (2.0f);
+        else
+            rig.node.parameter ("semitones").set (-5.0f);
+
+        const auto out = rig.run (2.0, [] (int64_t t)
+        {
+            if (t == 5000) return std::numeric_limits<float>::quiet_NaN();
+            if (t == 6000) return std::numeric_limits<float>::infinity();
+            return 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 110.0 * (double) t / rate);
+        });
+        double peak = 0.0;
+        bool finite = true;
+        for (size_t i = out.size() / 2; i < out.size(); ++i)
+        {
+            finite = finite && std::isfinite (out[i]);
+            peak = juce::jmax (peak, (double) std::abs (out[i]));
+        }
+        checkRange (model == 1 ? "Octave: plays on after a NaN and an infinity, peak" : "Shift: plays on after a NaN and an infinity, peak",
+                    finite ? peak : -1.0, 0.05, 2.0);
+    }
+}
+
 int main()
 {
     juce::MessageManager::getInstance()->setCurrentThreadAsMessageThread();
@@ -467,6 +497,7 @@ int main()
     testOctave();
     testMatch();
     testState();
+    testNotNumbers();
     testGraphFollowsLatency();
 
     juce::MessageManager::deleteInstance();

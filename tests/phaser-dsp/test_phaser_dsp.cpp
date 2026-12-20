@@ -12,6 +12,7 @@
 #include <random>
 #include <vector>
 #include <memory>
+#include <limits>
 #include <type_traits>
 
 using namespace PhaserDsp;
@@ -597,6 +598,29 @@ int main()
         tc.rate = 0.6;
         tc.color = true;
         compare ("OTA", std::make_unique<Ota>(), tc);
+    }
+
+    // A sample that isn't a number, or is infinite, doesn't stay in the circuits
+    {
+        const auto recovers = [&] (const char* name, auto model)
+        {
+            model->prepare (48000.0, 1);
+            auto input = sine (440.0, 0.3, 0.5, 48000.0);
+            input[100] = std::numeric_limits<float>::quiet_NaN();
+            input[200] = std::numeric_limits<float>::infinity();
+            const auto out = run (*model, input);
+            bool finite = true;
+            double peak = 0.0;
+            for (size_t i = out.size() / 2; i < out.size(); ++i)
+            {
+                finite = finite && std::isfinite (out[i]);
+                peak = std::max (peak, (double) std::abs (out[i]));
+            }
+            checkRange (name, finite ? peak : -1.0, 0.01, 10.0);
+        };
+        recovers ("JFET plays on after a NaN and an infinity (peak)", std::make_unique<Jfet>());
+        recovers ("Optical plays on after a NaN and an infinity (peak)", std::make_unique<Optical>());
+        recovers ("OTA plays on after a NaN and an infinity (peak)", std::make_unique<Ota>());
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All phaser tests passed" : "Some phaser tests FAILED");

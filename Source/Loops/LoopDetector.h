@@ -54,8 +54,9 @@ public:
 
     void removeRoot (const juce::File& root);
 
-    /** Saves the user's fix to a loop's tempo: 2, 0.5, or 1 for none. */
-    void setTempoFactor (const juce::File& root, const std::string& relativePath, double factor);
+    /** Saves the user's fix to a loop's tempo: its analysis, with a tempoFactor of 2, 0.5, or 1 for
+        none. Also for a root it has no index of yet, e.g. one still being scanned, or offline. */
+    void setTempoFactor (const juce::File& root, const std::string& relativePath, const LoopIndex::Analysis&);
 
     /** Called on the message thread with a root's index with what's been found since. */
     std::function<void (const juce::File& root, std::shared_ptr<const LoopIndex>, int generation)> onUpdated;
@@ -87,6 +88,10 @@ public:
     static bool wantsSystem (const LoopIndex::Entry&);
 
 private:
+    // The highest sample rate a file is read at: one no real file has (a damaged header) would ask
+    // for more memory than there is
+    static constexpr double maxFileRate = 768000.0;
+
     struct RootWork
     {
         juce::File root;
@@ -120,7 +125,7 @@ private:
     {
         juce::File root;
         std::string path;
-        double factor = 1.0;
+        LoopIndex::Analysis analysis;   // as the library knows it
     };
 
     void run() override;

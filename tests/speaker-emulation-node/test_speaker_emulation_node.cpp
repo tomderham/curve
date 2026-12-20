@@ -10,6 +10,7 @@
 #include "../../Source/Plugins/SpeakerEmulationNode.h"
 #include <cmath>
 #include <cstdio>
+#include <thread>
 
 juce::AudioProcessorEditor* SpeakerEmulationNode::createEditor() { return nullptr; }
 juce::PropertiesFile* getUserSettings() { return nullptr; }
@@ -221,6 +222,17 @@ int main()
             n.getMonitorsParameter().set (0.0f);
             const bool stays = std::abs (n.getDistanceParameter().get() - 1.75f) < 0.01f;
             check ("Monitors: Distance follows the kind's default, until it's set", follows && stays);
+
+            // Changed on another thread, e.g. a host's audio thread: it follows on the message thread
+            {
+                SpeakerEmulationNode other;
+                const float was = other.getDistanceParameter().get();
+                std::thread ([&other] { other.getMonitorsParameter().set (3.0f); }).join();
+                const bool waits = juce::exactlyEqual (other.getDistanceParameter().get(), was);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+                check ("Monitors: changed on another thread, Distance follows on the message thread",
+                       waits && std::abs (other.getDistanceParameter().get() - (float) defaultDistanceMeters[3]) < 0.01f);
+            }
 
             n.getDistanceParameter().set ((float) defaultDistanceMeters[0]);
             juce::XmlElement preset ("SPEAKER_EMULATION_SETTINGS");

@@ -1320,6 +1320,7 @@ private:
             for (auto& b : blooms)
                 b.clear();
             bloomLength = bloomLengthTarget;
+            bloomGain = bloomGainTarget;
             bloomRunning = true;
         }
         if (bloomRunning)

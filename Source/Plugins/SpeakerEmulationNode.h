@@ -37,7 +37,8 @@
     parameter. Switching it fades over 15 ms.
 */
 class SpeakerEmulationNode : public juce::AudioPluginInstance,
-                             private juce::AudioProcessorParameter::Listener
+                             private juce::AudioProcessorParameter::Listener,
+                             private juce::AsyncUpdater
 {
 public:
     SpeakerEmulationNode();
@@ -138,7 +139,12 @@ private:
     InternalParameter* consoleParam = nullptr;
     InternalParameter* roomEqParam = nullptr;
     std::atomic<int> lastMonitors { 0 };
-    bool loadingState = false;   // a preset's own Distance stays
+    std::atomic<bool> loadingState { false };   // a preset's own Distance stays
+
+    // Monitors can change on any thread, e.g. a host's audio thread: Distance follows on the message thread
+    static constexpr int noMonitors = -1;
+    std::atomic<int> monitorsToFollowFrom { noMonitors };   // the kind before the change
+    void handleAsyncUpdate() override;
 
     ConvolutionDsp::Player player;
     std::mutex buildLock;

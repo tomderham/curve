@@ -241,6 +241,7 @@ public:
 
     /** Longer files aren't played: they aren't loops, and would take a lot of memory. */
     static constexpr double longestSeconds = 120.0;
+    static constexpr double maxFileRate = 768000.0;   // the highest sample rate a file is read at
 
 private:
     //==============================================================================

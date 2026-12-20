@@ -199,6 +199,7 @@ SpeakerEmulationNode::SpeakerEmulationNode()
 SpeakerEmulationNode::~SpeakerEmulationNode()
 {
     monitorsParam->removeListener (this);
+    cancelPendingUpdate();
     builder.reset();   // before the player it hands responses to
 }
 
@@ -233,6 +234,11 @@ double SpeakerEmulationNode::getTailLengthSeconds() const
 void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settings& settings)
 {
     const std::lock_guard<std::mutex> lock (buildLock);
+
+    // Prepared for another rate while this waited: responses for this one wouldn't play
+    if (std::abs (rate - preparedRate.load()) >= 0.01)
+        return;
+
     if (std::abs (rate - builtRate) < 0.01 && settings == builtSettings)
         return;
 
@@ -289,6 +295,21 @@ void SpeakerEmulationNode::parameterValueChanged (int, float)
     const int now = monitorsParam->getIndex(), before = lastMonitors.exchange (now);
     if (now == before || loadingState)
         return;
+
+    int none = noMonitors;
+    monitorsToFollowFrom.compare_exchange_strong (none, before);   // of several changes, the first
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        handleAsyncUpdate();
+    else
+        triggerAsyncUpdate();
+}
+
+void SpeakerEmulationNode::handleAsyncUpdate()
+{
+    const int before = monitorsToFollowFrom.exchange (noMonitors), now = monitorsParam->getIndex();
+    if (before == noMonitors || before == now)
+        return;
     using SpeakerEmulationDsp::defaultDistanceMeters, SpeakerEmulationDsp::numMonitors;
     if (std::abs (distanceParam->get() - (float) defaultDistanceMeters[juce::jlimit (0, numMonitors - 1, before)]) < 0.01f)
         distanceParam->set ((float) defaultDistanceMeters[juce::jlimit (0, numMonitors - 1, now)]);
@@ -296,7 +317,12 @@ void SpeakerEmulationNode::parameterValueChanged (int, float)
 
 void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInBytes)
 {
-    const juce::ScopedValueSetter<bool> loading (loadingState, true);
+    loadingState = true;
+    const juce::ScopeGuard loaded { [this]
+    {
+        monitorsToFollowFrom = noMonitors;
+        loadingState = false;
+    } };
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName ("SPEAKER_EMULATION_SETTINGS"))
         {
@@ -348,8 +374,8 @@ void SpeakerEmulationNode::prepareToPlay (double sampleRate, int samplesPerBlock
     player.prepare (sampleRate, 2, maxBlock);   // keeps what's playing, if it's for this rate
 
     // Here, so there's a room from the start; changes are made by the builder (a few tens of ms)
+    preparedRate = sampleRate;   // first, so the builder makes none for the last rate after these
     build (sampleRate, currentSettings());
-    preparedRate = sampleRate;
     if (! builder->isThreadRunning())
         builder->startThread (juce::Thread::Priority::normal);
 

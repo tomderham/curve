@@ -95,25 +95,23 @@ public:
             clearPublishedLevels();
             clearPublishedLoudness();
             clearOvers();
+
+            // Asked for here, rather than by audio noticing a gap, as none may be processed in it
+            if (! measuring.load (std::memory_order_relaxed))
+                restartRequested.store (true, std::memory_order_relaxed);
         }
 
-        measuring.store (shouldMeasure, std::memory_order_relaxed);
+        measuring.store (shouldMeasure, std::memory_order_release);
     }
 
     /** Audio thread only. */
     void process (const float* const* data, int numChannels, int numSamples) noexcept
     {
-        if (! measuring.load (std::memory_order_relaxed))
-        {
-            wasMeasuring = false;
+        if (! measuring.load (std::memory_order_acquire))
             return;
-        }
 
-        if (! wasMeasuring)
-        {
-            wasMeasuring = true;
+        if (restartRequested.exchange (false, std::memory_order_relaxed))
             restart();
-        }
 
         blocksProcessed.fetch_add (1, std::memory_order_relaxed);
         numChannels = std::min (numChannels, maxChannels);
@@ -538,7 +536,6 @@ private:
     Biquad shelf, highPass;
     float vuCoefficient = 1.0f, rmsCoefficient = 1.0f, meanProduct = 0.0f;
     std::array<std::array<float, truePeakTaps>, truePeakPhases> truePeakFilters {};
-    bool wasMeasuring = false;
     int samplesPer100Ms = 4800;
 
     std::array<ChannelState, maxChannels> channels {};
@@ -557,6 +554,6 @@ private:
     std::array<std::atomic<bool>, maxChannels> overFlags {};
     std::atomic<float> correlation { 0.0f };
     std::atomic<float> momentary { noLoudness }, shortTerm { noLoudness }, integrated { noLoudness };
-    std::atomic<bool> measuring { false }, resetRequested { false };
+    std::atomic<bool> measuring { false }, restartRequested { false }, resetRequested { false };
     std::atomic<std::uint32_t> blocksProcessed { 0 };
 };

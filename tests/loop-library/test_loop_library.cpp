@@ -1488,6 +1488,43 @@ void testDetection()
                library.getRoots()[0]->index->getAnalysisFile (folder).existsAsFile());
     }
 
+    {
+        // Fixed as soon as it shows, while it's still being scanned: the scan's index was read before
+        Loops::LoopLibrary library (folder, true, true);
+        library.setUseSystemAnalysis (false);
+        waitFor ([&] { return infoOf (library, "Pack/groove.wav") != nullptr; }, 30.0);
+        library.setTempoFactor (root, "Pack/groove.wav", 0.5);
+        library.rescan (root);
+        waitFor ([&] { return ! library.isScanning(); }, 30.0);
+        waitFor ([] { return false; }, 0.5);
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        check ("fix: during a scan, still shown after it", groove != nullptr && std::abs (groove->tempo.value - 47.5) < 0.01);
+    }
+
+    const auto away = base.getChildFile ("Away");
+
+    {
+        Loops::LoopLibrary library (folder, false, true);
+        library.setUseSystemAnalysis (false);
+        check ("fix: the folder goes offline", root.moveFileTo (away));
+        library.rescanAll();
+        waitFor ([&] { return ! library.isScanning(); }, 30.0);
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        check ("fix: during a scan, saved", groove != nullptr && std::abs (groove->tempo.value - 47.5) < 0.01);
+        library.setTempoFactor (root, "Pack/groove.wav", 2.0);
+        waitFor ([] { return false; }, 0.5);
+    }
+
+    {
+        Loops::LoopLibrary library (folder, true, true);
+        library.setUseSystemAnalysis (false);
+        waitFor ([&] { return ! library.isScanning(); }, 30.0);
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        check ("fix: of an offline folder's loop, saved", groove != nullptr && std::abs (groove->tempo.value - 190.0) < 0.01
+                                                              && groove->tempo.source == Source::detected);
+    }
+
+    check ("fix: the folder's back", away.moveFileTo (root));
     check ("detection: the loop folder is untouched", snapshot (root) == before);
     base.deleteRecursively();
 }

@@ -11,6 +11,7 @@
 
 #include "../../Source/Plugins/NamLoaderNode.h"
 #include "../../Source/Plugins/FileTree.h"
+#include <limits>
 #include <cmath>
 #include <cstdio>
 
@@ -267,6 +268,16 @@ int main (int argc, char** argv)
         const auto expected = reference (lstm, input, 1.0, 1.0);
         const auto out = run (node, input, 64, 48000.0, 0.5, false);
         check ("plays it, on both sides", peak (expected) > 1.0e-3f && maxDifference (out, 0, expected) < 1.0e-5f && maxDifference (out, 1, expected) < 1.0e-5f);
+
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> bad (2, 64);
+        bad.clear();
+        bad.setSample (0, 5, std::numeric_limits<float>::quiet_NaN());
+        bad.setSample (0, 9, std::numeric_limits<float>::infinity());
+        node.processBlock (bad, midi);
+        const auto after = run (node, input, 64, 48000.0, 0.5, false);
+        const double level = rms (after.getReadPointer (0), after.getNumSamples());
+        check ("plays on after a NaN and an infinity", std::isfinite (level) && level > 1.0e-3);
     }
 
     std::printf ("A stereo input\n");
@@ -309,6 +320,15 @@ int main (int argc, char** argv)
         check ("plays it, about as loud as at 48 kHz", a > 0.9 * b && a < 1.1 * b);
         pump();
         check ("still 27 samples once it's playing", node.getLatencySamples() == 27);
+
+        // Bypassed, as late as it says, so it stays lined up with parallel paths
+        node.getBypassParam().set (1.0f);
+        const auto bypassed = run (node, in441, 128, 44100.0);
+        bool late = true;
+        for (int i = 0; i < bypassed.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                late = late && juce::exactlyEqual (bypassed.getSample (ch, i), i < 27 ? 0.0f : in441[(size_t) (i - 27)]);
+        check ("bypassed: the input, 27 samples late", late);
     }
 
     std::printf ("Missing and unreadable files\n");

@@ -878,7 +878,8 @@ private:
                 float x = dry[(size_t) c][(size_t) k];
                 if (inputs == 1 && ! monoInput)
                     x = 0.5f * (dry[0][(size_t) k] + dry[1][(size_t) k]);
-                delay[(size_t) c][(size_t) writePos] = x;
+                // One that isn't a number would stay in the filters for good
+                delay[(size_t) c][(size_t) writePos] = std::isfinite (x) ? x : 0.0f;
             }
 
             for (int c = 0; c < inputs; ++c)

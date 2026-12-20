@@ -120,6 +120,13 @@ public:
         repaintIfChanged();
     }
 
+    /** Before it's shown again, so it doesn't start from what it showed last. */
+    void reset()
+    {
+        bars.reset();
+        correlation = 0.0f;
+    }
+
     void paint (juce::Graphics& g) override
     {
         auto area = getLocalBounds().toFloat();
@@ -246,6 +253,15 @@ public:
         }
 
         repaintIfChanged();
+    }
+
+    /** Before it's shown again, so it doesn't start from what it showed last. */
+    void reset()
+    {
+        vu.fill (noReading);
+        needle.fill (0.0f);
+        for (auto& r : vuReadouts)
+            r.reset();
     }
 
     void paint (juce::Graphics& g) override
@@ -566,6 +582,20 @@ public:
     explicit SpectrumView (MeterNode& nodeIn) : node (nodeIn)
     {
         setInterceptsMouseClicks (false, false);
+        reset();
+    }
+
+    /** Before it's shown again, so it doesn't start from what it showed last, or what was left to read. */
+    void reset()
+    {
+        readFifo();
+
+        for (auto& channel : history)
+            channel.fill (0.0f);
+
+        for (auto& curve : targetDb)
+            curve.fill (floorDb);
+
         for (auto& curve : smoothedDb)
             curve.fill (floorDb);
 
@@ -584,7 +614,7 @@ public:
 
         if (hadNewSamples && hasAudio)
             analyse();
-        else
+        else if (! hasAudio)    // with a large buffer, some refreshes have nothing new: as it was
             for (auto& curve : targetDb)
                 curve.fill (floorDb);
 
@@ -711,7 +741,11 @@ private:
         for (size_t ch = 0; ch < history.size(); ++ch)
         {
             for (int i = 0; i < fftSize; ++i)
-                fftData[(size_t) i] = history[ch][(size_t) ((writeIndex + i) % fftSize)];
+            {
+                // One that isn't a number would stay in the smoothing for good
+                const auto sample = history[ch][(size_t) ((writeIndex + i) % fftSize)];
+                fftData[(size_t) i] = std::isfinite (sample) ? juce::jlimit (-1.0e6f, 1.0e6f, sample) : 0.0f;
+            }
 
             window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
             juce::FloatVectorOperations::clear (fftData.data() + fftSize, fftSize);
@@ -1046,6 +1080,13 @@ private:
 
     void showMode (MeterNode::Mode mode)
     {
+        if (mode != meterNode.getMode())
+        {
+            if (mode == MeterNode::Mode::levels)    levelsView.reset();
+            if (mode == MeterNode::Mode::vu)        vuView.reset();
+            if (mode == MeterNode::Mode::spectrum)  spectrumView.reset();
+        }
+
         meterNode.setMode (mode);
 
         levelsView.setVisible (mode == MeterNode::Mode::levels);

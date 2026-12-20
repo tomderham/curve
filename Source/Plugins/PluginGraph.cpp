@@ -1032,7 +1032,8 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
             auto* window = activePluginWindows.add (new PluginWindow (node,
                                                                       type,
                                                                       activePluginWindows,
-                                                                      getCommandManager().getKeyMappings()));
+                                                                      getCommandManager().getKeyMappings(),
+                                                                      ! isMaster()));
             window->setAlwaysOnTop (pluginWindowsFloating || window->isKeptOnTop());
 
             window->onClosed = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -1500,7 +1501,7 @@ void PluginGraph::updateBackdrop()
     // again if they're hidden
     DockIconManager::setPluginWindowsOpen (this, ! activePluginWindows.isEmpty());
 
-    if (! PluginWindow::arePositionsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
+    if (! arePluginWindowsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
     {
         backdrop.hide();
         return;
@@ -1702,7 +1703,7 @@ void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
     auto* node = graph.getNodeForId (nodeID);
 
     // Locked, its edges can't be dragged, and a compact view is Curve's own: the menus don't offer it
-    if (node == nullptr || (shouldEdit && (PluginWindow::arePositionsLocked() || ! canCropWindow (nodeID))))
+    if (node == nullptr || (shouldEdit && (arePluginWindowsLocked() || ! canCropWindow (nodeID))))
         return;
 
     // Shown, if it's hidden or minimised, to be cropped
@@ -1824,6 +1825,11 @@ void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
     changed();
 }
 
+bool PluginGraph::arePluginWindowsLocked() const
+{
+    return ! isMaster() && PluginWindow::arePositionsLocked();
+}
+
 void PluginGraph::applyWindowLock (bool shouldLock)
 {
     // The preset's, which the master's graph neither saves nor sets
@@ -1850,7 +1856,7 @@ void PluginGraph::setPluginWindowTitleBarsHiddenWhenLocked (bool shouldHide)
     PluginWindow::setTitleBarsHiddenWhenLocked (shouldHide);
 
     for (auto* w : activePluginWindows)
-        w->applyLock (PluginWindow::arePositionsLocked());
+        w->applyLock (arePluginWindowsLocked());
 
     updateBackdropSoon();
 }
@@ -2843,7 +2849,7 @@ std::unique_ptr<XmlElement> PluginGraph::createXml (bool includeStates, bool wit
     if (const auto sig = graph.transport.getTimeSignature(); sig != HostTransport::TimeSignature {})
         xml->setAttribute (Curve::Scenes::timeSignatureAttribute, sig.describe());
 
-    if (! isMaster() && PluginWindow::arePositionsLocked())
+    if (arePluginWindowsLocked())
         xml->setAttribute (Curve::Scenes::windowsLockedAttribute, true);
 
     if (editorSize.x > 0 && editorSize.y > 0)
