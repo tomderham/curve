@@ -3770,7 +3770,8 @@ void GraphDocumentComponent::updateMasterWanted()
     if (isInPresetTransition || graph == nullptr || masterGraph == nullptr)
         return;
 
-    const bool wanted = graph->hasMasterNode();
+    // A Master node turned off stops it, as a preset without one does
+    const bool wanted = graph->sendsToMaster();
 
     if (wanted == graphPlayer.getMasterChain().isWanted())
         return;

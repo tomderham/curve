@@ -389,8 +389,9 @@ public:
       if (isCurrent)
         activePresetItemId = itemId;
 
+      // Not under an open dialog, as from the menu bar panel
       auto action = [safeWindow, file] {
-        if (auto* w = safeWindow.getComponent())
+        if (auto* w = safeWindow.getComponent(); w != nullptr && !MenuBarPanelModel::isBusy())
           w->loadPreset(file);
       };
       item.setAction(action);
@@ -400,9 +401,10 @@ public:
         const auto bank = static_cast<GlobalShortcutManager::ModifierBank>(PresetSlots::getKeyBank(slot));
         const char keyChar = PresetSlots::getKeyChar(slot);
 
-        item.shortcutKeyDescription = PresetSlots::describeKey(slot);
-
+        // Shown only where the keys work: the caller takes them while the menu is open. The
+        // editor's menu doesn't, so it shows none
         if (outLocalActions != nullptr) {
+          item.shortcutKeyDescription = PresetSlots::describeKey(slot);
           GlobalShortcutManager::LocalShortcutKey key { bank, keyChar };
           (*outLocalActions)[key] = action;
         }
@@ -664,7 +666,7 @@ public:
 
       for (const auto &file : PluginGraph::getMasterPresetFiles())
         menu.addItem(file.getFileNameWithoutExtension(), true, file == current, [safeWindow, file] {
-          if (auto *w = safeWindow.getComponent())
+          if (auto *w = safeWindow.getComponent(); w != nullptr && !MenuBarPanelModel::isBusy())
             w->loadMasterPreset(file);
         });
 

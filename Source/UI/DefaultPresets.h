@@ -120,6 +120,23 @@ namespace DefaultPresets
             saveXml (*xml);
     }
 
+    /** Drops assignments to a preset deleted in Curve: those interfaces keep the loaded preset. */
+    inline void presetRemoved (const juce::File& file)
+    {
+        auto xml = loadXml();
+        juce::Array<juce::XmlElement*> stale;
+
+        for (auto* e : xml->getChildWithTagNameIterator ("INTERFACE"))
+            if (e->getStringAttribute ("preset") == file.getFileName())
+                stale.add (e);
+
+        for (auto* e : stale)
+            xml->removeChildElement (e, true);
+
+        if (! stale.isEmpty())
+            saveXml (*xml);
+    }
+
     /** Off by default: launch keeps the preset used last. On: launch loads the default for
         the interface macOS is using, if it has one. */
     inline bool shouldLoadAtLaunch()

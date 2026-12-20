@@ -107,6 +107,9 @@ public:
     AudioProcessorGraph::Node* findMasterBusNode() const;
     bool hasMasterNode() const      { return ! isMaster() && findMasterBusNode() != nullptr; }
 
+    /** A Master node that isn't turned off: the master's wanted, and heard, only then. */
+    bool sendsToMaster() const;
+
     /** Sets the Master or From Preset node to the bus's channel count, after the setting changes,
         and drops connections to channels it no longer has. */
     void applyMasterBusWidth();

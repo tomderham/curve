@@ -1005,6 +1005,7 @@ void PresetSaveDialog::promptMoveToTrash (const juce::File& file)
         {
             if (file.moveToTrash())
             {
+                DefaultPresets::presetRemoved (file);
                 PresetSlots::presetRemoved (file);
 
                 if (safeThis->graph.getFile() == file)

@@ -65,6 +65,13 @@
 
 constexpr const char* scanModeKey = "pluginScanMode";
 
+// A dialog open, or the prompt about unsaved changes kept from before, which JUCE doesn't count as
+// modal: a preset loaded under it would replace what it's working on
+static bool isWaitingOnDialog()
+{
+    return Component::getNumCurrentlyModalComponents() > 0 || SessionRecovery::isAsking();
+}
+
 //==============================================================================
 class Superprocess final : private ChildProcessCoordinator
 {
@@ -243,7 +250,9 @@ private:
     void handleChange()
     {
         if (auto* file = getAppProperties().getUserSettings())
-            scanInProcess = (file->getIntValue (scanModeKey) == 0);
+            // Out of process unless set otherwise, also before Plug-in Manager is first opened,
+            // e.g. a plug-in dropped on the editor
+            scanInProcess = (file->getIntValue (scanModeKey, 1) == 0);
     }
 
     void changeListenerCallback (ChangeBroadcaster*) override
@@ -254,7 +263,7 @@ private:
     std::mutex scanMutex;
     std::unique_ptr<Superprocess> superprocess;
 
-    std::atomic<bool> scanInProcess { true };
+    std::atomic<bool> scanInProcess { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CustomPluginScanner)
 };
@@ -1121,7 +1130,8 @@ MainHostWindow::MainHostWindow()
 
     graphHolder->midiEngine->onStepMasterPreset = [safeThis = SafePointer<MainHostWindow> (this)] (int delta)
     {
-        if (safeThis != nullptr)
+        // As MIDI's preset loads: not under an open dialog (see MidiControlEngine::loadPreset())
+        if (safeThis != nullptr && ! isWaitingOnDialog())
             safeThis->stepMasterPreset (delta);
     };
 
@@ -2116,8 +2126,9 @@ void MainHostWindow::newPreset()
         // Buttons are numbered 1, 2, then 0 for the last
         if (result == 1)
         {
+            // Started once it's saved, and not if the save is cancelled
             if (auto* w = safeThis.getComponent())
-                w->saveAsPreset();
+                w->saveAsPreset (startNewPreset);
         }
         else if (result == 2)
         {
@@ -2416,6 +2427,8 @@ void MainHostWindow::showMasterMenu (juce::Component* target)
     // Said plainly, as the master's edited but not heard without one
     if (graphHolder->graph != nullptr && ! graphHolder->graph->hasMasterNode())
         menu.addItem ("Not heard: the preset has no Master node", false, false, nullptr);
+    else if (graphHolder->graph != nullptr && ! graphHolder->graph->sendsToMaster())
+        menu.addItem ("Not heard: the preset's Master node is turned off", false, false, nullptr);
 
     menu.addSeparator();
     menu.addItem ("New Master Preset", [safeThis] { if (safeThis != nullptr) safeThis->newMasterPreset(); });
@@ -2434,7 +2447,7 @@ void MainHostWindow::showMasterMenu (juce::Component* target)
     for (const auto& file : files)
         menu.addItem (file.getFileNameWithoutExtension(), true, file == current, [safeThis, file]
         {
-            if (safeThis != nullptr)
+            if (safeThis != nullptr && ! isWaitingOnDialog())
                 safeThis->loadMasterPreset (file);
         });
 
@@ -2463,7 +2476,7 @@ void MainHostWindow::showMasterMenu (juce::Component* target)
     menu.showMenuAsync (PopupMenu::Options().withTargetComponent (target));
 }
 
-void MainHostWindow::saveAsPreset()
+void MainHostWindow::saveAsPreset (std::function<void()> afterSaving)
 {
     if (graphHolder == nullptr || graphHolder->graph == nullptr)
         return;
@@ -2484,13 +2497,20 @@ void MainHostWindow::saveAsPreset()
 
     auto* w = o.launchAsync();
     juce::Component::SafePointer<juce::DialogWindow> safeWindow (w);
-    dialogComp->setCloseCallback ([safeWindow]
+    const auto savedBefore = graphHolder->graph->getSaveGeneration();
+    dialogComp->setCloseCallback ([safeWindow, safeThis = SafePointer<MainHostWindow> (this), savedBefore, afterSaving]
     {
         if (safeWindow != nullptr)
         {
             safeWindow->exitModalState (0);
             safeWindow->setVisible (false);
         }
+
+        // Only if it closed by saving: it closes the same way when cancelled
+        if (afterSaving != nullptr)
+            if (auto* mw = safeThis.getComponent(); mw != nullptr && mw->graphHolder != nullptr && mw->graphHolder->graph != nullptr
+                                                     && mw->graphHolder->graph->getSaveGeneration() != savedBefore)
+                juce::MessageManager::callAsync (afterSaving);
     });
 }
 

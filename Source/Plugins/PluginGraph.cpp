@@ -887,6 +887,15 @@ AudioProcessorGraph::Node* PluginGraph::findMasterBusNode() const
     return nullptr;
 }
 
+bool PluginGraph::sendsToMaster() const
+{
+    if (isMaster())
+        return false;
+
+    auto* node = findMasterBusNode();
+    return node != nullptr && ! (bool) node->properties[mutedProp];
+}
+
 void PluginGraph::applyMasterBusWidth()
 {
     auto* node = findMasterBusNode();
@@ -3443,8 +3452,11 @@ void PluginGraph::applyMute (AudioProcessorGraph::Node& node, bool shouldBeMuted
         node.properties.set (mutedProp, true);
         node.setOutputMuted (true);
 
-        // The graph's I/O nodes pass straight to the device as they're processed, so stop at once
-        const bool ringsOut = dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (processor) == nullptr;
+        // The graph's I/O nodes pass straight to the device as they're processed, so stop at once.
+        // So does the Master node: it has no outputs to mute, and sends to the master as it's
+        // processed. Stopped, it sends nothing, and the master stops too (see sendsToMaster())
+        const bool ringsOut = dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (processor) == nullptr
+                           && ! isMasterBusNode (*processor);
 
         if (ringsOut && ! processor->isSuspended())
         {

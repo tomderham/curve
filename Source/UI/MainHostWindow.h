@@ -136,7 +136,8 @@ public:
     void showNow();
     void hideWindow();
     void showAudioSettings();
-    void saveAsPreset();
+    // afterSaving, if given, runs once the dialog has saved the preset, not if it's cancelled
+    void saveAsPreset (std::function<void()> afterSaving = nullptr);
     void showPluginListWindow();
     void showMidiMappingsWindow();
     void loadPreset (juce::File);
