@@ -72,7 +72,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 
 - **Program Change Selects Preset：** 默认关闭。程序变更按字母顺序选择预设：程序 1 载入第一个预设，2 载入第二个，依此类推。编号与大多数控制器显示的一致，从 1 开始。MIDI 本身发送的值要小 1，因此显示 0 到 127 的控制器用 0 选择第一个预设。
 - **Program Numbers...：** 为预设指定专属编号，这样添加或重命名预设时编号不会改变。其他预设会使用剩下的编号。
-- **Next Preset Control** 和 **Previous Preset Control：** 点按其中一项旁边的 MIDI Learn...，然后按下控制器上你想使用的按钮。
+- **Next Preset Control** 和 **Previous Preset Control：** 点按其中一项旁边的 MIDI Learn...，然后按下控制器上你想使用的按钮。它们按[菜单栏面板](menu-bar-panel.md)列出的顺序切换预设，每组场景放在一起。
 - **Clear Preset Controls：** 移除这两个按钮分配。
 
 如果已载入的预设本身映射了同一个控件，则使用预设的映射。当 Save As Preset... 或 Audio Settings 等窗口打开时，预设不会因 MIDI 而切换。

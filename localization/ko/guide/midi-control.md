@@ -72,7 +72,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 
 - **Program Change Selects Preset:** 기본적으로 꺼져 있습니다. 프로그램 체인지가 알파벳순으로 프리셋을 선택합니다. 프로그램 1은 첫 번째 프리셋을, 2는 두 번째 프리셋을 불러오는 식입니다. 번호는 대부분의 컨트롤러가 표시하는 대로 1부터 시작합니다. MIDI 자체는 하나 작은 값을 보내므로, 0~127로 표시하는 컨트롤러는 0으로 첫 번째 프리셋을 선택합니다.
 - **Program Numbers...:** 프리셋에 고정 번호를 주어, 프리셋을 추가하거나 이름을 바꿔도 번호가 바뀌지 않게 합니다. 다른 프리셋은 남은 번호를 사용합니다.
-- **Next Preset Control** 및 **Previous Preset Control:** 옆의 MIDI Learn...을 클릭한 다음 컨트롤러에서 사용할 버튼을 누릅니다.
+- **Next Preset Control** 및 **Previous Preset Control:** 옆의 MIDI Learn...을 클릭한 다음 컨트롤러에서 사용할 버튼을 누릅니다. 프리셋은 [메뉴 막대 패널](menu-bar-panel.md)에 표시되는 순서대로, 장면 그룹별로 모아서 전환됩니다.
 - **Clear Preset Controls:** 두 버튼 할당을 모두 제거합니다.
 
 불러온 프리셋이 같은 컨트롤을 자체적으로 매핑하고 있으면 프리셋의 매핑이 대신 사용됩니다. Save As Preset...이나 Audio Settings 같은 창이 열려 있는 동안에는 MIDI로 프리셋이 바뀌지 않습니다.

@@ -72,7 +72,7 @@ Selecione Settings > Preferences..., depois a aba MIDI. Estes ajustes se aplicam
 
 - **Program Change Selects Preset:** desativado por padrão. Os program changes selecionam presets em ordem alfabética: o programa 1 carrega o primeiro preset, o 2 o segundo, e assim por diante. Os números são os que a maioria dos controladores mostra, a partir de 1. O próprio MIDI envia um a menos, então um controlador que mostra de 0 a 127 seleciona o primeiro preset com 0.
 - **Program Numbers...:** dá a um preset um número próprio, para que ele não mude quando presets forem adicionados ou renomeados. Os outros presets ficam com os números que sobrarem.
-- **Next Preset Control** e **Previous Preset Control:** clique em MIDI Learn... ao lado de um deles e pressione o botão do controlador que deseja usar.
+- **Next Preset Control** e **Previous Preset Control:** clique em MIDI Learn... ao lado de um deles e pressione o botão do controlador que deseja usar. Eles percorrem os presets na ordem em que aparecem no [painel da barra de menus](menu-bar-panel.md), com cada grupo de cenas reunido.
 - **Clear Preset Controls:** remove essas duas atribuições de botão.
 
 Se o preset carregado mapear ele mesmo o mesmo controle, o mapeamento do preset é usado. Os presets não mudam por MIDI enquanto uma janela como Save As Preset... ou Audio Settings estiver aberta.

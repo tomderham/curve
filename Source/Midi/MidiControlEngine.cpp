@@ -581,9 +581,28 @@ void MidiControlEngine::applyMapping (const MidiMapping& m, int controlValue)
     }
 }
 
-void MidiControlEngine::stepPreset (int delta)
+// As the menu bar panel and Curve's menus list them: each scene group's scenes together, where its
+// first comes, so Next and Previous step down the list as it's seen. Program numbers stay
+// alphabetical, as assigned, so a controller's buttons keep their presets
+static Array<File> getPresetFilesInOrderShown()
 {
     const auto files = PluginGraph::getPresetFiles();
+    std::vector<std::string> groups;
+
+    for (const auto& file : files)
+        groups.push_back (PluginGraph::readSceneGroup (file).toStdString());
+
+    Array<File> shown;
+
+    for (const auto i : PresetSlotsCore::groupedOrder (groups))
+        shown.add (files[(int) i]);
+
+    return shown;
+}
+
+void MidiControlEngine::stepPreset (int delta)
+{
+    const auto files = getPresetFilesInOrderShown();
 
     if (files.isEmpty())
         return;

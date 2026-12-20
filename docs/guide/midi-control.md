@@ -72,7 +72,7 @@ Select Settings > Preferences..., then the MIDI tab. These settings apply to all
 
 - **Program Change Selects Preset:** off by default. Program changes select presets in alphabetical order: program 1 loads the first preset, 2 the second, and so on. Numbers are as most controllers show them, from 1. MIDI itself sends one less, so a controller that shows 0 to 127 selects the first preset with 0.
 - **Program Numbers...:** gives a preset a number of its own, so it doesn't change when presets are added or renamed. The other presets take the numbers that are left.
-- **Next Preset Control** and **Previous Preset Control:** click MIDI Learn... next to one, then press the button on your controller that you want to use.
+- **Next Preset Control** and **Previous Preset Control:** click MIDI Learn... next to one, then press the button on your controller that you want to use. They step through the presets in the order the [menu bar panel](menu-bar-panel.md) lists them, with each group of scenes together.
 - **Clear Preset Controls:** removes both of those button assignments.
 
 If the loaded preset maps the same control itself, the preset's mapping is used instead. Presets don't change from MIDI while a window such as Save As Preset... or Audio Settings is open.
