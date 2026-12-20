@@ -790,6 +790,14 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             paintLoad (g, box);
     }
 
+    // Where the load's figure goes: below the box's bottom-right corner, right of the last output
+    // pin, clear of the name and the badges
+    Rectangle<int> getLoadFigureArea() const
+    {
+        const auto width = graphPinInset - pinSize / 2 - 6;
+        return { getWidth() - 4 - width, getHeight() - pinSize, width, pinSize };
+    }
+
     // A few times a second: the load's bar and figure repainted only as what they show changes, and
     // once more as they're turned off
     void refreshLoad (bool shown)
@@ -805,7 +813,6 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             loadDrawn.add (load.average < 0.25f ? 0 : load.average < 0.5f ? 1 : 2);
             loadDrawn.add (roundToInt (width * jlimit (0.0f, 1.0f, load.average)));
             loadDrawn.add (roundToInt (width * jlimit (0.0f, 1.0f, load.peak)));
-            loadDrawn.add (node->runsOnRenderingThread());
         }
         else
         {
@@ -813,11 +820,14 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         }
 
         if (loadDrawn.changed())
-            repaint (box.withTop (box.getBottom() - 16));
+        {
+            repaint (box.withTop (box.getBottom() - 4));
+            repaint (getLoadFigureArea());
+        }
     }
 
     // While asked for, for diagnosing: the node's load, as a bar along its bottom edge and a figure,
-    // its share of the block's time. Kept on the device's thread, it says so
+    // its share of the block's time
     void paintLoad (Graphics& g, Rectangle<float> box)
     {
         auto node = graph.graph.getNodeForId (pluginID);
@@ -846,12 +856,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                                           track.getY(), 2.0f, track.getHeight()));
         }
 
-        const auto percent = load.average < 0.0095f ? String ("<1%") : String (roundToInt (100.0f * load.average)) + "%";
+        const auto figure = load.average < 0.0095f ? String ("<1%") : String (roundToInt (100.0f * load.average)) + "%";
+
         g.setColour (findColour (TextEditor::textColourId).withAlpha (0.6f));
         g.setFont (FontOptions (9.5f));
-        g.drawText (percent + (node->runsOnRenderingThread() ? String::fromUTF8 (" \xc2\xb7 1 core") : String()),
-                    box.withTrimmedBottom (4.0f).withTrimmedRight (6.0f).toNearestInt(),
-                    Justification::bottomRight, false);
+        g.drawText (figure, getLoadFigureArea().withTrimmedRight (3).withTrimmedTop (2),
+                    Justification::topRight, true);
     }
 
     // A tool: its name on a chip, with its kind's colour at the left, as a node's box has it, and its
