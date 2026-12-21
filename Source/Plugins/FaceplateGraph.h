@@ -70,10 +70,12 @@ public:
     juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
 
     /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale;
-        marks, if any, at the times (in seconds) of what moves it, such as notes played. */
+        marks, if any, at the times (in seconds) of what moves it, such as notes played, each with
+        its name, if given, above it in the caption's row. */
     void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption,
-                   std::vector<double> newMarks = {})
+                   std::vector<double> newMarks = {}, juce::StringArray newMarkNames = {})
     {
+        markNames = std::move (newMarkNames);
         envelope.clear();
         levels.clear();
         cycle = spectrum = pitch = false;
@@ -255,6 +257,13 @@ private:
             juce::Path notch;
             notch.addTriangle (x - 3.0f, plot.getY() - 3.0f, x + 3.0f, plot.getY() - 3.0f, x, plot.getY() + 1.0f);
             g.fillPath (notch);
+        }
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        for (int i = 0; i < juce::jmin (markNames.size(), (int) marks.size()); ++i)
+        {
+            const float x = plot.getX() + plot.getWidth() * (float) (marks[(size_t) i] / seconds);
+            g.drawText (markNames[i], juce::Rectangle<float> (x - 3.0f, area.getY() - 11.0f, 100.0f, 11.0f),
+                        juce::Justification::centredLeft, false);
         }
 
         juce::Path trace;
@@ -560,6 +569,7 @@ private:
     std::vector<double> values, marks;
     std::vector<float> envelope;
     std::vector<Level> levels;
+    juce::StringArray markNames;
     double dimSeconds = 0.0;
     bool decibels = false, cycle = false, spectrum = false, pitch = false;
     juce::Range<float> spectrumRange { -24.0f, 12.0f };

@@ -196,12 +196,17 @@ public:
         makeGroup (triggerSupplyGroup, "triggerSupply", "Supply", { "9 V", "12 V" }, 8,
                                         { "9 volts: clips sooner, especially at high Color", "12 volts: more headroom, less distortion" });
 
-        readout.setFont (juce::FontOptions (10.0f));
-        readout.setJustificationType (juce::Justification::centredRight);
-        readout.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        readout.setBorderSize ({});
-        readout.setTooltip ("The filter's frequency now");
-        content.addAndMakeVisible (readout);
+        // Three labels, so the words and "Hz" stay put as the number between them changes
+        for (auto* label : { &readoutCaption, &readout, &readoutUnit })
+        {
+            label->setFont (juce::FontOptions (10.0f));
+            label->setJustificationType (juce::Justification::centredRight);
+            label->setColour (juce::Label::textColourId, Curve::Colours::dimText);
+            label->setBorderSize ({});
+            label->setMinimumHorizontalScale (1.0f);
+            label->setTooltip ("The filter's frequency now");
+            content.addAndMakeVisible (*label);
+        }
 
         content.addAndMakeVisible (graph);
         graph.toBack();
@@ -268,13 +273,16 @@ public:
         layoutSource();
 
         // The filter now, and the trigger's light, over the plot
-        auto readoutArea = graph.getPlotArea().removeFromTop (12).removeFromRight (120);
-        readout.setBounds (readoutArea);
-        const int textWidth = juce::GlyphArrangement::getStringWidthInt (readout.getFont(), readout.getText());
-        triggerLed.setBounds (readoutArea.getRight() - textWidth - 14, readoutArea.getY() + 1, 10, 10);
+        auto readoutArea = graph.getPlotArea().removeFromTop (12);
+        const auto widthOf = [this] (const juce::String& text) { return juce::GlyphArrangement::getStringWidthInt (readout.getFont(), text) + 2; };
+        readoutUnit.setBounds (readoutArea.removeFromRight (widthOf (" Hz")));
+        readout.setBounds (readoutArea.removeFromRight (widthOf ("00000")));
+        readoutCaption.setBounds (readoutArea.removeFromRight (widthOf (readoutCaptionText)));
+        triggerLed.setBounds (readoutArea.getRight() - 14, readoutArea.getY() + 1, 10, 10);
     }
 
 private:
+    static constexpr const char* readoutCaptionText = "Current filter center:";
     static constexpr int slotWidth = 100, sourceSlotWidth = 80, sourceKnobHeight = 72;
     static constexpr int switchesTop = 240, panelBottom = 284;
     static constexpr int sourceTop = panelBottom + Curve::Faceplate::Layout::belowGap, sourceKnobsTop = sourceTop + 26;
@@ -514,26 +522,21 @@ private:
         shownKey = pictureKey();
         const auto model = node.getModel();
         const auto source = node.getSource();
-        juce::String caption;
+        // The notes are marked where they're what moves the filter
         std::vector<double> marks;
-        if (source == Source::pedal)
-            caption = model == Model::wah ? "The wah's peak, set by Position (the treadle)" : "The filter, set by Position";
-        else if (source == Source::lfo)
-            caption = "The filter, moved by the LFO";
-        else if (model == Model::trigger && node.parameter ("triggerMode").getIndex() == 0)
-            caption = "The filter, set by Intensity (the trigger is off)";
-        else
+        juce::StringArray markNames;
+        const bool triggerOff = model == Model::trigger && node.parameter ("triggerMode").getIndex() == 0;
+        if (source == Source::envelope && ! triggerOff)
         {
-            caption = "The filter as two notes are picked, the second 12 dB softer";
             marks.assign (PreviewNotes::onsets.begin(), PreviewNotes::onsets.end());
+            for (const auto db : { PreviewNotes::firstDb, PreviewNotes::secondDb })
+                markNames.add (juce::String (juce::roundToInt (db)) + " dBFS note");
         }
-        if (model == Model::synth && source != Source::lfo && node.parameter ("synthLfoDepth").get() > 0.0f && node.parameter ("lfoTarget").getIndex() != 0)
-            caption << ", and the LFO";
 
-        worker.request ([this, model, caption, marks]
+        worker.request ([this, model, marks, markNames]
         {
             auto worked = node.previewFilterHz (Curve::Faceplate::GraphPanel::seconds, 400);
-            return std::function<void()> ([this, model, caption, marks, hz = std::move (worked)]
+            return std::function<void()> ([this, model, marks, markNames, hz = std::move (worked)]
             {
                 // The range shown: what it covers, at least an octave and a half
                 double low = 1.0e9, high = 0.0;
@@ -550,7 +553,7 @@ private:
                     low = centre / std::sqrt (minimum);
                     high = centre * std::sqrt (minimum);
                 }
-                graph.setTrace (std::move (hz), { low, high }, Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), caption, marks);
+                graph.setTrace (std::move (hz), { low, high }, Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), {}, marks, markNames);
             });
         });
     }
@@ -561,13 +564,10 @@ private:
             requestPicture();
 
         const double hz = node.getFilterHz();
-        const auto text = hz > 0.0 ? "Now " + hzText (hz) : juce::String();   // nothing to show before it's prepared
-        if (readout.getText() != text)
-        {
-            readout.setText (text, juce::dontSendNotification);
-            const int textWidth = juce::GlyphArrangement::getStringWidthInt (readout.getFont(), text);
-            triggerLed.setTopLeftPosition (readout.getRight() - textWidth - 14, triggerLed.getY());
-        }
+        const bool known = hz > 0.0;   // nothing to show before it's prepared
+        readoutCaption.setText (known ? readoutCaptionText : "", juce::dontSendNotification);
+        readout.setText (known ? juce::String (juce::roundToInt (hz)) : juce::String(), juce::dontSendNotification);
+        readoutUnit.setText (known ? "Hz" : "", juce::dontSendNotification);
 
         if (triggerLed.lit != node.isTriggered())
         {
@@ -597,7 +597,7 @@ private:
     Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal }, studioLook { Curve::Faceplate::KnobLook::Kind::studio };
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> shownKey;
-    juce::Label titleLabel, readout;
+    juce::Label titleLabel, readoutCaption, readout, readoutUnit;
     Led triggerLed;
     Group modelGroup, sourceGroup, lfoTargetGroup;
     Group triggerRangeGroup, triggerFilterGroup, triggerModeGroup, triggerDirectionGroup, triggerSupplyGroup;
