@@ -27,7 +27,7 @@ Curveは、測定されたヘッドフォンプロファイルからParametric E
 Curveは、AutoEQ、Squig.link、REWのEQカーブを、`.txt`、`.csv`、`.tsv`、`.eq`ファイルから読み込みます。
 
 - 新しいノードを作成するには、エディタの背景を右クリックしてCurve Plug-ins > Parametric EQ (import from file...)を選択するか、ファイルをエディタウインドウにドラッグします。
-- 既存のParametric EQノードを更新するには、ノードを右クリックしてImport EQ from file...を選択します。
+- 既存のParametric EQノードを更新するには、ノードを右クリックしてImport EQ from file...を選択します。ファイルをそのウインドウにドラッグすることもできます。
 
 ## EQを手動で調整する
 

@@ -42,6 +42,7 @@ namespace Curve
     switch its band off. The list shows width as Q and as octaves, and either can be typed.
 */
 class BandEqGraphView final : public juce::AudioProcessorEditor,
+                              public juce::FileDragAndDropTarget,
                               private juce::AsyncUpdater,
                               private juce::AudioProcessorListener,
                               private juce::Timer
@@ -56,6 +57,9 @@ public:
 
     /** Called when a spectrum's chosen from the view's menu, to keep it with the window's settings. */
     std::function<void()> onSpectrumChosen;
+
+    /** Called when an EQ file's dropped on the view, to import it into this EQ. */
+    std::function<void (const juce::File&)> onFileDropped;
 
     /** The node is the EQ's, for its spectrum; without one, there's none. */
     BandEqGraphView (juce::AudioProcessor& p, juce::AudioProcessorGraph::Node::Ptr eqNode)
@@ -127,6 +131,34 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (Colours::canvas);
+    }
+
+    // An outline while a file that can be dropped is over the view
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (fileOver)
+        {
+            g.setColour (findColour (juce::TextEditor::focusedOutlineColourId));
+            g.drawRect (getLocalBounds(), 2);
+        }
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return onFileDropped != nullptr && files.size() == 1
+                && juce::File (files[0]).hasFileExtension ("txt;csv;tsv;eq");
+    }
+
+    void fileDragEnter (const juce::StringArray&, int, int) override   { setFileOver (true); }
+    void fileDragExit (const juce::StringArray&) override              { setFileOver (false); }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        setFileOver (false);
+        endGestures();
+
+        if (onFileDropped != nullptr)
+            onFileDropped (juce::File (files[0]));
     }
 
     void resized() override
@@ -1046,6 +1078,12 @@ private:
         select (-1);
     }
 
+    void setFileOver (bool isOver)
+    {
+        fileOver = isOver;
+        repaint();
+    }
+
     void select (int band)
     {
         if (std::exchange (selected, band) == band)
@@ -1299,6 +1337,7 @@ private:
     std::vector<Band> bands;
     float globalGainDb = 0.0f;
     int selected = -1;
+    bool fileOver = false;
     juce::String message;    // Why a double-click added nothing
 
     std::vector<double> responseHz, responseDb;

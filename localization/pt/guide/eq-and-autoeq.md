@@ -27,7 +27,7 @@ Se faltar algum modelo de fone, clique em Sync Index para buscar adições recen
 O Curve importa curvas de EQ do AutoEQ, Squig.link e REW, em arquivos `.txt`, `.csv`, `.tsv` ou `.eq`.
 
 - Para criar um nó novo, clique com o botão direito no fundo do editor e selecione Curve Plug-ins > Parametric EQ (import from file...), ou arraste o arquivo para a janela do editor.
-- Para atualizar um nó Parametric EQ existente, clique nele com o botão direito e selecione Import EQ from file...
+- Para atualizar um nó Parametric EQ existente, clique nele com o botão direito e selecione Import EQ from file... Você também pode arrastar o arquivo para a janela dele.
 
 ## Ajustar o EQ manualmente
 

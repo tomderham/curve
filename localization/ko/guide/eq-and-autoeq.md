@@ -27,7 +27,7 @@ Curve는 측정된 헤드폰 프로필로 Parametric EQ를 설정할 수 있으�
 Curve는 AutoEQ, Squig.link, REW의 EQ 곡선을 `.txt`, `.csv`, `.tsv`, `.eq` 파일에서 가져옵니다.
 
 - 새 노드를 만들려면 편집기 배경을 오른쪽 클릭하고 Curve Plug-ins > Parametric EQ (import from file...)를 선택하거나, 파일을 편집기 창으로 드래그합니다.
-- 기존 Parametric EQ 노드를 업데이트하려면 노드를 오른쪽 클릭하고 Import EQ from file...을 선택합니다.
+- 기존 Parametric EQ 노드를 업데이트하려면 노드를 오른쪽 클릭하고 Import EQ from file...을 선택합니다. 파일을 해당 창으로 드래그해도 됩니다.
 
 ## EQ 직접 조정
 

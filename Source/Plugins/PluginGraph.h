@@ -129,6 +129,9 @@ public:
         whatever holds the master graph. */
     static inline std::function<String()> describeMaster;
 
+    /** Imports an EQ file dropped on a Parametric EQ's window into that node. Set by the main window. */
+    static inline std::function<void (PluginGraph&, AudioProcessorGraph::NodeID, const File&)> importEqFile;
+
     //==============================================================================
     using NodeID = AudioProcessorGraph::NodeID;
 

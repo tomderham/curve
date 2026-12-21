@@ -1084,6 +1084,12 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                 });
             };
 
+            window->onEqFileDropped = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID] (const File& file)
+            {
+                if (auto* self = weakSelf.get(); self != nullptr && importEqFile != nullptr)
+                    importEqFile (*self, nodeID, file);
+            };
+
             // Its footswitch, as the node's bypass button
             window->onSetBypassed = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID] (bool shouldBypass)
             {

@@ -179,6 +179,7 @@ public:
     void applyCalibrationProfileAtLocation (const CalibrationProfile& profile, juce::Point<int> pos);
     void importCalibrationFileForCreation (juce::Point<int> pos);
     void importCalibrationFileForNode (juce::AudioProcessorGraph::Node* node);
+    void importCalibrationFile (PluginGraph&, juce::AudioProcessorGraph::NodeID, const juce::File&);
     juce::AudioDeviceManager& getDeviceManager() { return deviceManager; }
     void showAboutBox();
     void showUpdateBanner (const juce::String& version, const juce::String& downloadUrl);

@@ -27,7 +27,7 @@ If a headphone model is missing, click Sync Index to check for recent additions 
 Curve imports EQ curves from AutoEQ, Squig.link and REW, in `.txt`, `.csv`, `.tsv` or `.eq` files.
 
 - To create a new node, right-click the editor background and select Curve Plug-ins > Parametric EQ (import from file...), or drag the file onto the editor window.
-- To update an existing Parametric EQ node, right-click it and select Import EQ from file...
+- To update an existing Parametric EQ node, right-click it and select Import EQ from file... You can also drag the file onto its window.
 
 ## Adjust the EQ by hand
 

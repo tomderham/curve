@@ -27,7 +27,7 @@ Si falta un modelo de auriculares, haz clic en Sync Index para comprobar si hay 
 Curve importa curvas de EQ de AutoEQ, Squig.link y REW, en archivos `.txt`, `.csv`, `.tsv` o `.eq`.
 
 - Para crear un nodo nuevo, haz clic con el botón derecho en el fondo del editor y selecciona Curve Plug-ins > Parametric EQ (import from file...), o arrastra el archivo a la ventana del editor.
-- Para actualizar un nodo Parametric EQ existente, haz clic con el botón derecho en él y selecciona Import EQ from file...
+- Para actualizar un nodo Parametric EQ existente, haz clic con el botón derecho en él y selecciona Import EQ from file... También puedes arrastrar el archivo a su ventana.
 
 ## Ajustar el EQ a mano
 

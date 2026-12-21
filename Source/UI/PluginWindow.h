@@ -1026,6 +1026,9 @@ public:
     /** Called when its compact view's footswitch is pressed: the node's bypass, which the graph sets. */
     std::function<void (bool)> onSetBypassed;
 
+    /** Called when an EQ file's dropped on the Parametric EQ's graph. */
+    std::function<void (const File&)> onEqFileDropped;
+
     /** Called when its compact view's choice of controls changes, which is part of the window layout. */
     std::function<void()> onArrangementChanged;
 
@@ -1594,6 +1597,12 @@ private:
 
                 if (onArrangementChanged != nullptr)
                     onArrangementChanged();
+            };
+
+            graphView->onFileDropped = [this] (const File& file)
+            {
+                if (onEqFileDropped != nullptr)
+                    onEqFileDropped (file);
             };
 
             // From the view's own menu: after it's returned, as switching deletes the view

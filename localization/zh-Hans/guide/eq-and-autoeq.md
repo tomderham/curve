@@ -27,7 +27,7 @@ Curve 可以根据测量得到的耳机配置文件设置 Parametric EQ，因此
 Curve 可以导入来自 AutoEQ、Squig.link 和 REW 的 EQ 曲线，支持 `.txt`、`.csv`、`.tsv` 或 `.eq` 文件。
 
 - 要创建新节点，请右键点按编辑器背景并选择 Curve Plug-ins > Parametric EQ (import from file...)，或将文件拖到编辑器窗口上。
-- 要更新现有的 Parametric EQ 节点，请右键点按该节点并选择 Import EQ from file...
+- 要更新现有的 Parametric EQ 节点，请右键点按该节点并选择 Import EQ from file...也可以将文件拖到它的窗口上。
 
 ## 手动调整 EQ
 

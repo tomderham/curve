@@ -1095,6 +1095,11 @@ MainHostWindow::MainHostWindow()
                       LookAndFeel::getDefaultLookAndFeel().findColour (ResizableWindow::backgroundColourId),
                       DocumentWindow::allButtons)
 {
+    PluginGraph::importEqFile = [this] (PluginGraph& g, AudioProcessorGraph::NodeID nodeID, const File& file)
+    {
+        importCalibrationFile (g, nodeID, file);
+    };
+
     addDefaultFormatsToManager (formatManager);
     formatManager.addFormat (std::make_unique<InternalPluginFormat>());
 
@@ -1296,6 +1301,7 @@ MainHostWindow::MainHostWindow()
 
 MainHostWindow::~MainHostWindow()
 {
+    PluginGraph::importEqFile = nullptr;
     sessionRecovery = nullptr;
     pluginListWindow = nullptr;
     pluginChangeWatcher = nullptr;
@@ -2894,6 +2900,15 @@ void MainHostWindow::applyCalibrationProfileAtLocation (const CalibrationProfile
     }
 }
 
+static void showInvalidCalibrationFile()
+{
+    juce::NativeMessageBox::showMessageBoxAsync (
+        juce::MessageBoxIconType::WarningIcon,
+        "Invalid Calibration File",
+        "No EQ filters were found in this file. A frequency response or target curve has to be "
+        "turned into filters first, e.g. with AutoEQ on squig.link.");
+}
+
 void MainHostWindow::importCalibrationFileForCreation (Point<int> pos)
 {
     auto chooser = std::make_shared<juce::FileChooser> (
@@ -2916,10 +2931,7 @@ void MainHostWindow::importCalibrationFileForCreation (Point<int> pos)
             }
             else
             {
-                juce::NativeMessageBox::showMessageBoxAsync (
-                    juce::MessageBoxIconType::WarningIcon,
-                    "Invalid Calibration File",
-                    "Could not parse parametric EQ filters or frequency response measurement points from this file.");
+                showInvalidCalibrationFile();
             }
         }
     });
@@ -2943,31 +2955,34 @@ void MainHostWindow::importCalibrationFileForNode (juce::AudioProcessorGraph::No
     chooser->launchAsync (flags, [safeThis, chooser, nodeId, targetGraph] (const juce::FileChooser& fc)
     {
         auto file = fc.getResult();
-        if (file.existsAsFile() && safeThis != nullptr && safeThis->graphHolder != nullptr && targetGraph != nullptr)
-        {
-            auto profile = AutoEQDataManager::parseCalibrationFile (file);
-            if (profile.has_value())
-            {
-                auto& pluginGraph = *targetGraph;
-                if (auto* targetNode = pluginGraph.graph.getNodeForId (nodeId))
-                {
-                    safeThis->graphHolder->startPresetTransition();
-                    AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), *profile);
-                    if (profile->name.isNotEmpty())
-                        targetNode->properties.set ("customNodeName", profile->name);
-                    pluginGraph.changed();
-                    safeThis->graphHolder->endPresetTransition();
-                }
-            }
-            else
-            {
-                juce::NativeMessageBox::showMessageBoxAsync (
-                    juce::MessageBoxIconType::WarningIcon,
-                    "Invalid Calibration File",
-                    "Could not parse parametric EQ filters or frequency response measurement points from this file.");
-            }
-        }
+        if (file.existsAsFile() && safeThis != nullptr && targetGraph != nullptr)
+            safeThis->importCalibrationFile (*targetGraph, nodeId, file);
     });
+}
+
+void MainHostWindow::importCalibrationFile (PluginGraph& targetGraph, juce::AudioProcessorGraph::NodeID nodeId,
+                                            const juce::File& file)
+{
+    if (graphHolder == nullptr)
+        return;
+
+    auto profile = AutoEQDataManager::parseCalibrationFile (file);
+
+    if (! profile.has_value())
+    {
+        showInvalidCalibrationFile();
+        return;
+    }
+
+    if (auto* targetNode = targetGraph.graph.getNodeForId (nodeId))
+    {
+        graphHolder->startPresetTransition();
+        AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), *profile);
+        if (profile->name.isNotEmpty())
+            targetNode->properties.set ("customNodeName", profile->name);
+        targetGraph.changed();
+        graphHolder->endPresetTransition();
+    }
 }
 
 void MainHostWindow::showMidiMappingsWindow()
