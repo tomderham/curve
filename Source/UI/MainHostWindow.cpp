@@ -2018,6 +2018,7 @@ void MainHostWindow::openPresetPluginWindows (bool afterSettling)
     if (! afterSettling)
     {
         graphHolder->graph->openPresetPluginWindows();
+        graphHolder->openMasterWindowsIfDue();
         return;
     }
 
@@ -2031,6 +2032,7 @@ void MainHostWindow::openPresetPluginWindows (bool afterSettling)
         {
             safeThis->graphHolder->graph->setPresetWindowsDeferred (false);
             safeThis->graphHolder->graph->openPresetPluginWindows();
+            safeThis->graphHolder->openMasterWindowsIfDue();
         }
     });
 }
@@ -2319,6 +2321,15 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
 
     auto& master = *graphHolder->masterGraph;
 
+    // Not loaded, as nothing uses it: only remembered, as the one to load once a preset sends to
+    // the master, so a heavy master isn't loaded to sit unheard
+    if (! graphHolder->isMasterLoaded() && ! graphHolder->isShowingMaster()
+        && graphHolder->graph != nullptr && ! graphHolder->graph->hasMasterNode())
+    {
+        master.setLastDocumentOpened (file);
+        return;
+    }
+
     // Asked for before the master's first needed: the one chosen now, not the last one first
     if (graphHolder->ensureMasterLoaded (file))
     {
@@ -2370,7 +2381,9 @@ void MainHostWindow::stepMasterPreset (int delta)
     if (files.isEmpty())
         return;
 
-    const auto current = files.indexOf (graphHolder->masterGraph->getFile());
+    // Not loaded: from the one that would load
+    auto& master = *graphHolder->masterGraph;
+    const auto current = files.indexOf (graphHolder->isMasterLoaded() ? master.getFile() : master.getLastDocumentOpened());
     const auto next = current < 0 ? (delta > 0 ? 0 : files.size() - 1)
                                   : (current + delta + files.size()) % files.size();
 

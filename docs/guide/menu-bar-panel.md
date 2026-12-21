@@ -30,6 +30,8 @@ Off by default. Turn it on in the Menu Bar tab of Preferences. If the preset has
 
 The current preset's plug-ins are listed with a switch to turn each one on or off, and a button to open or close its window. Bypassed and muted plug-ins are dimmed, and muted ones say so. A Meter plug-in shows its level. Click the arrow beside it to show its readings, as its window shows them. A Tuner shows the note it hears, and a dot for how far off it is. Click the arrow beside it for a needle and the strings, and use its switch to mute the output while you tune.
 
+While the preset has a Master node, plug-ins in the [master](master.md) can be listed too, under a Master heading after the preset's. They're left out unless you ask: right-click a plug-in's node in the master's editor and select Show in Menu Bar Panel. Bypass Effects doesn't bypass them.
+
 Right-click a plug-in for more options: open or close its window, Keep Window on Top, Crop Window, and Change Window Crop and Remove Window Crop once it's cropped (see [Plug-in windows](editor.md)), Bypass, Mute, or Hide from Menu Bar Panel. To show a hidden plug-in again, right-click its node in the editor and select Show in Menu Bar Panel.
 
 Click Bypass Effects to bypass all the effects in the preset at once, to compare with and without them. Audio sources, such as instruments, the Player and the Looper, keep running, as do Meters and Tuners. Click Turn Effects On to turn them back on. This doesn't change the preset.

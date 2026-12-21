@@ -38,7 +38,7 @@ En el editor del máster, haz clic en el icono de menú de arriba a la izquierda
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: cuántos canales tienen el nodo Master y From Preset. Es igual para todos los presets, estéreo por defecto. Al cambiarlo se eliminan las conexiones a canales que ya no existen.
 
-Curve recuerda el último preset de máster que elegiste y lo carga cuando se necesita por primera vez.
+Curve recuerda el último preset de máster que elegiste y lo carga cuando se necesita. Cuando cambias a un preset sin nodo Master, los plug-ins del máster se descargan, para que un máster pesado, por ejemplo uno con un instrumento, no ocupe memoria mientras nada suena a través de él. Los cambios sin guardar del máster se descartan, igual que los de un preset cuando cambias a otro. Al cambiar entre presets que tienen ambos un nodo Master, el máster sigue como está.
 
 ## Cambiar de preset de máster
 
@@ -51,6 +51,7 @@ También puedes recorrer los presets de máster desde un controlador MIDI. Consu
 - El máster sigue el tempo y el transporte del preset. No tiene los suyos propios.
 - El MIDI de tus controladores llega a la entrada MIDI del máster además de a la del preset. Las asignaciones MIDI y MIDI Learn son solo para los nodos del preset.
 - Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
+- El máster tiene su propia disposición de ventanas: abre las ventanas de sus plug-ins y elige Save Window Layout en el editor del máster. Sus ventanas se abren cuando eliges el preset de máster y cuando cambias de un preset sin nodo Master a uno con él. Se cierran cuando cambias a un preset sin nodo Master.
 - Un preset de máster no tiene nodo Audio Input: haz entrar ese sonido a través del preset.
 - Un preset de máster puede tener un nodo [Interface Loopback (In)](loopback.md), desde Audio I/O en el menú contextual. Por ejemplo, puede enviar lo que reproduce tu Mac directamente a la corrección de tus altavoces, mientras usas los presets para instrumentos. Solo funciona mientras el preset tiene un nodo Master: con otros presets, el audio de tu Mac va directamente a la interfaz, sin la corrección, a menos que el preset tenga su propio nodo Interface Loopback (In) conectado. Si el preset también tiene un nodo Interface Loopback (In) conectado, se oyen los dos, así que el sonido se duplica si ambos llegan a las mismas salidas.
 - Los presets de máster no tienen escenas.

@@ -124,7 +124,7 @@ Curve के पुराने वर्ज़न से सेव किए �
 | Crop Plug-in Window | प्लग-इन की विंडो का सिर्फ़ एक हिस्सा दिखाता है। उसके किनारों को अंदर ड्रैग करें, फिर Done Cropping Plug-in Window चुनें। क्रॉप होने के बाद, यह Change Plug-in Window Crop बन जाता है। ऊपर देखें। |
 | Remove Plug-in Window Crop | क्रॉप हटाता है। सिर्फ़ तभी दिखता है जब विंडो क्रॉप हो। |
 | Plug-in Window Shows | तय करता है कि प्लग-इन की विंडो क्या दिखाए। Curve के अपने उन प्लग-इन के लिए जिनमें फ़ुटस्विच है: Native UI, Live Controls, Custom Controls (आपके चुने कंट्रोल) या Footswitch Only; [Curve के अपने प्लग-इन](curve-plugins.md) देखें। बाकी प्लग-इन के लिए: Native UI, यानी प्लग-इन की अपनी विंडो, या Custom Controls, यानी सिर्फ़ वे कंट्रोल जिन्हें आप लाइव बजाते हैं, एक फ़ुटस्विच के साथ; ऊपर देखें। Parametric EQ के लिए Custom Controls की जगह EQ Graph है; [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md) देखें। |
-| Show in Menu Bar Panel | प्लग-इन को [मेनू बार पैनल](menu-bar-panel.md) की सूची में दिखाता है। डिफ़ॉल्ट रूप से चालू। |
+| Show in Menu Bar Panel | प्लग-इन को [मेनू बार पैनल](menu-bar-panel.md) की सूची में दिखाता है। डिफ़ॉल्ट रूप से चालू, और मास्टर के प्लग-इन के लिए बंद। |
 | Import EQ from AutoEQ... | Parametric EQ नोड पर दिखता है। [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md) देखें। |
 | Import EQ from file... | Parametric EQ नोड पर दिखता है। [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md) देखें। |
 | Configure Audio I/O | प्लग-इन के चैनल लेआउट बदलता है, और उसके पिन बंद करता या छिपाता है। नीचे देखें। |

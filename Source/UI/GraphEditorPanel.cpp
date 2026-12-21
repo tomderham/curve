@@ -1211,7 +1211,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     bool isShownInPanel() const
     {
         if (auto node = graph.graph.getNodeForId (pluginID))
-            return ! node->properties[PluginGraph::hiddenFromPanelProp];
+            return graph.isShownInPanel (*node);
 
         return false;
     }
@@ -1346,14 +1346,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 menu->addItem ("Show in Menu Bar Panel", true, isShownInPanel(), [this]
                 {
                     if (auto* node = graph.graph.getNodeForId (pluginID))
-                    {
-                        if (isShownInPanel())
-                            node->properties.set (PluginGraph::hiddenFromPanelProp, true);
-                        else
-                            node->properties.remove (PluginGraph::hiddenFromPanelProp);
-
-                        graph.changed();
-                    }
+                        graph.setShownInPanel (*node, ! isShownInPanel());
                 });
 
             // For a plug-in that crackles or crashes when it runs beside other plug-ins: not for
@@ -4203,6 +4196,11 @@ void GraphDocumentComponent::showMaster (bool shouldShow)
     masterPanel->setVisible (shouldShow);
     resized();
 
+    // Back to a preset with no Master node: nothing uses it now. Kept while it has unsaved changes,
+    // which only a preset switch drops
+    if (! shouldShow && masterGraph != nullptr && ! masterGraph->hasChangedSinceSaved())
+        unloadMasterIfUnused();
+
     if (auto* shown = getEditedPanel())
     {
         shown->updateComponents();
@@ -4253,7 +4251,7 @@ bool GraphDocumentComponent::restoreMasterUnsavedChanges (const XmlElement& kept
     return true;
 }
 
-void GraphDocumentComponent::updateMasterWanted()
+void GraphDocumentComponent::updateMasterWanted (bool atPresetSwitch)
 {
     // Through a preset switch, as it was: the preset's faded out, and the master keeps running
     // unless the next one doesn't send to it, which is known once it's loaded
@@ -4264,11 +4262,25 @@ void GraphDocumentComponent::updateMasterWanted()
     const bool wanted = graph->sendsToMaster();
 
     if (wanted == graphPlayer.getMasterChain().isWanted())
+    {
+        // A preset without a Master node after one whose was turned off: stopped already
+        if (atPresetSwitch)
+            unloadMasterIfUnused();
+
         return;
+    }
 
     if (wanted)
     {
-        ensureMasterLoaded();
+        // Loaded now, its windows open as its layout has them: with the preset's after a switch,
+        // at once for a Master node added by hand. One that ran already keeps its windows as they are
+        if (ensureMasterLoaded())
+        {
+            masterWindowsDue = true;
+
+            if (! atPresetSwitch)
+                openMasterWindowsIfDue();
+        }
 
         // Stopped, its graph was left as it was, mid-sound: a reverb's tail would carry on from
         // there as it starts again, perhaps loud and from another preset. Cleared first, while
@@ -4280,8 +4292,41 @@ void GraphDocumentComponent::updateMasterWanted()
     graphPlayer.getMasterChain().setWanted (wanted);
     midiEngine->setMasterPassThrough (wanted ? &graphPlayer.getMasterMidiMessageCollector() : nullptr);
 
+    // A preset with no Master node: unloaded. A Master node turned off or removed by hand only
+    // stops it, so turning it on again or undoing is instant
+    if (! wanted && atPresetSwitch)
+        unloadMasterIfUnused();
+
     // The Master node's label, and the menu bar panel's Master column
     graph->sendChangeMessage();
+}
+
+void GraphDocumentComponent::unloadMasterIfUnused()
+{
+    if (! hasLoadedMaster || masterGraph == nullptr || graph == nullptr || graph->hasMasterNode() || isShowingMaster())
+        return;
+
+    // Stopped just now: it fades out first, as its tails would otherwise cut off
+    for (int i = 0; i < 8 && ! graphPlayer.getMasterChain().isFadedOut(); ++i)
+        Thread::sleep (5);
+
+    // Back as it was when Curve opened: the master preset chosen last loads again once it's
+    // needed (ensureMasterLoaded()). Its windows close with its plug-ins
+    hasLoadedMaster = false;
+    masterWindowsDue = false;
+
+    masterGraph->graph.suspendProcessing (true);
+    masterGraph->newDocument();
+    masterGraph->graph.suspendProcessing (false);
+}
+
+void GraphDocumentComponent::openMasterWindowsIfDue()
+{
+    if (! std::exchange (masterWindowsDue, false) || masterGraph == nullptr || ! hasLoadedMaster)
+        return;
+
+    masterGraph->setPresetWindowsDeferred (false);
+    masterGraph->openPresetPluginWindows();
 }
 
 void GraphDocumentComponent::startMasterTransition()

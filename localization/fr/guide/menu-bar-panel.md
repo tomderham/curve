@@ -29,6 +29,8 @@ Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si
 
 Les plug-ins du preset actuel sont listés avec un interrupteur pour activer ou désactiver chacun d’eux, et un bouton pour ouvrir ou fermer sa fenêtre. Les plug-ins contournés et coupés sont estompés, et ceux qui sont coupés l’indiquent. Un plug-in Meter affiche son niveau. Cliquez sur la flèche à côté pour afficher ses mesures, telles que sa fenêtre les présente. Un Tuner affiche la note qu’il entend et un point indiquant son écart. Cliquez sur la flèche à côté pour une aiguille et les cordes, et utilisez son interrupteur pour couper la sortie pendant que vous accordez.
 
+Tant que le preset a un node Master, les plug-ins du [master](master.md) peuvent aussi être listés, sous un titre Master après ceux du preset. Ils n’apparaissent que si vous le demandez : dans l’éditeur du master, cliquez avec le bouton droit sur le node d’un plug-in et choisissez Show in Menu Bar Panel. Bypass Effects ne les contourne pas.
+
 Cliquez avec le bouton droit sur un plug-in pour d’autres options : ouvrir ou fermer sa fenêtre, Keep Window on Top, Crop Window, puis Change Window Crop et Remove Window Crop une fois la fenêtre recadrée (voir [Fenêtres des plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Pour afficher à nouveau un plug-in masqué, cliquez avec le bouton droit sur son nœud dans l’éditeur et sélectionnez Show in Menu Bar Panel.
 
 Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, continuent de fonctionner, de même que les Meters et les Tuners. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.

@@ -2498,8 +2498,9 @@ private:
 
         std::vector<juce::uint32> bypassable;
 
+        // The preset's: Bypass Effects is the preset's, and the master's plug-ins keep going
         for (const auto& p : state.plugins)
-            if (p.canBypass)
+            if (p.canBypass && ! p.isInMaster)
                 bypassable.push_back (p.id);
 
         if (! bypassable.empty())
@@ -2508,7 +2509,7 @@ private:
 
             // On while comparing, or while every one is bypassed or muted however that happened
             const bool allOff = std::all_of (state.plugins.begin(), state.plugins.end(),
-                                             [] (const auto& p) { return ! p.canBypass || p.isBypassed || p.isMuted; });
+                                             [] (const auto& p) { return p.isInMaster || ! p.canBypass || p.isBypassed || p.isMuted; });
             const bool on = state.isBypassingAll || allOff;
 
             CurvePanelToggle* bypassAll = [[[CurvePanelToggle alloc] init] autorelease];
@@ -2551,11 +2552,27 @@ private:
                 detailsHeight += p.isMeter ? [CurvePanelMeterDetail heightFor: (MenuBarPanelState::MeterReading::Mode) p.meterMode]
                                : p.isTuner ? [CurvePanelTunerDetail heightWithStrings: p.tunerHasStrings] : 0;
 
-        const CGFloat contentHeight = (CGFloat) state.plugins.size() * pitch - pluginRowGap + 2 * cardPadding + detailsHeight;
+        // The master's after the preset's, under a heading of their own
+        const bool hasMasterPlugins = std::any_of (state.plugins.begin(), state.plugins.end(), [] (const auto& p) { return p.isInMaster; });
+        const CGFloat masterHeadingHeight = 20;
+
+        const CGFloat contentHeight = (CGFloat) state.plugins.size() * pitch - pluginRowGap + 2 * cardPadding + detailsHeight
+                                    + (hasMasterPlugins ? masterHeadingHeight + pluginRowGap : 0);
+        bool shownMasterHeading = false;
 
         for (const auto& plugin : state.plugins)
         {
             const auto nodeID = plugin.id;
+
+            if (plugin.isInMaster && ! std::exchange (shownMasterHeading, true))
+            {
+                NSTextField* heading = makeSectionHeader (@"Master");
+                [heading setToolTip: @"Plug-ins in the master, shown with Show in Menu Bar Panel in the master's editor"];
+                NSStackView* headingRow = makeRow (@[ heading, makeSpacer() ]);
+                [headingRow setEdgeInsets: NSEdgeInsetsMake (6, 12, 0, 10)];
+                [[[headingRow heightAnchor] constraintEqualToConstant: masterHeadingHeight] setActive: YES];
+                [rows addObject: headingRow];
+            }
             const bool active = ! plugin.isBypassed && ! plugin.isMuted;
 
             juce::String text = plugin.label;

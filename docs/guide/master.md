@@ -38,7 +38,7 @@ In the master's editor, click the menu icon at the top left for:
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: how many channels the Master node and From Preset have. It's the same for every preset, stereo by default. Changing it removes connections to channels that no longer exist.
 
-Curve remembers the master preset you chose last, and loads it when it's first needed.
+Curve remembers the master preset you chose last, and loads it when it's needed. When you switch to a preset without a Master node, the master's plug-ins are unloaded, so a heavy master, such as one with an instrument, doesn't use memory while nothing plays through it. Unsaved changes to the master are discarded, as they are for a preset when you switch to another. Switching between presets that both have a Master node keeps the master as it is.
 
 ## Switch master presets
 
@@ -51,6 +51,7 @@ You can also step through master presets from a MIDI controller. See [MIDI contr
 - The master follows the preset's tempo and transport. It doesn't have its own.
 - MIDI from your controllers reaches the master's MIDI input as well as the preset's. MIDI mappings and MIDI Learn are for the preset's nodes only.
 - Show/Hide Plug-in Windows, Restore Window Layout and locking plug-in windows act on the preset's windows, not the master's.
+- The master has a window layout of its own: open its plug-in windows, then choose Save Window Layout in the master's editor. Its windows open when you choose the master preset, and when you switch to a preset with a Master node from one without. They close when you switch to a preset without a Master node.
 - A master preset has no Audio Input node: bring that sound in through the preset.
 - A master preset can have an [Interface Loopback (In)](loopback.md) node, from Audio I/O in the right-click menu. For example, it can send what your Mac plays straight to your speaker correction, while you use presets for instruments. It works only while the preset has a Master node: with other presets, your Mac's audio goes straight to the interface, without the correction, unless the preset has a connected Interface Loopback (In) node of its own. If the preset has a connected Interface Loopback (In) node too, both are heard, so the sound is doubled if both reach the same outputs.
 - Master presets have no scenes.

@@ -77,6 +77,7 @@ public:
             if (auto* master = getMasterGraph())
             {
                 master->addChangeListener (this);
+                master->graph.addChangeListener (this);
                 listenedMaster = master;
             }
 
@@ -94,6 +95,7 @@ public:
             if (listenedMaster != nullptr)
             {
                 listenedMaster->removeChangeListener (this);
+                listenedMaster->graph.removeChangeListener (this);
                 listenedMaster = nullptr;
             }
 
@@ -115,6 +117,11 @@ public:
             // Only a saved preset can have changes; a new graph counts as changed from the start
             state.isPresetModified = graph->getFile().existsAsFile() && graph->hasChangedSinceSaved();
             addPlugins (state, *graph);
+
+            // The master's plug-ins asked for, while the preset sends to the master
+            if (auto* master = getMasterGraph(); master != nullptr && graph->hasMasterNode()
+                    && mainWindow.graphHolder != nullptr && mainWindow.graphHolder->isMasterLoaded())
+                addPlugins (state, *master);
             state.latencySamples = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->getTotalLatencySamples()
                                                                      : graph->graph.getLatencySamples();
             state.numPluginWindows = graph->getNumPluginWindows();
@@ -259,10 +266,10 @@ public:
         if (! metering)
             return reading;
 
-        auto* graph = getGraph();
-        pruneMeasured (graph);
+        pruneMeasured();
 
-        auto node = graph != nullptr ? graph->graph.getNodeForId (NodeID { id }) : nullptr;
+        auto [graph, nodeID] = resolve (id);
+        auto node = graph != nullptr ? graph->graph.getNodeForId (nodeID) : nullptr;
         auto* meter = node != nullptr ? dynamic_cast<MeterNode*> (node->getProcessor()) : nullptr;
 
         if (meter == nullptr)
@@ -324,14 +331,14 @@ public:
 
     void setBypassed (juce::uint32 id, bool shouldBypass) override
     {
-        if (auto* graph = getGraph())
-            graph->setNodeBypassed (NodeID (id), shouldBypass);
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            graph->setNodeBypassed (nodeID, shouldBypass);
     }
 
     void setMuted (juce::uint32 id, bool shouldMute) override
     {
-        if (auto* graph = getGraph())
-            graph->setNodeMuted (NodeID (id), shouldMute);
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            graph->setNodeMuted (nodeID, shouldMute);
     }
 
     // A Tuner, likewise, listens only while something shows it
@@ -342,10 +349,10 @@ public:
         if (! metering)
             return reading;
 
-        auto* graph = getGraph();
-        pruneMeasured (graph);
+        pruneMeasured();
 
-        auto node = graph != nullptr ? graph->graph.getNodeForId (NodeID { id }) : nullptr;
+        auto [graph, nodeID] = resolve (id);
+        auto node = graph != nullptr ? graph->graph.getNodeForId (nodeID) : nullptr;
         auto* tuner = node != nullptr ? dynamic_cast<TunerNode*> (node->getProcessor()) : nullptr;
 
         if (tuner == nullptr)
@@ -383,17 +390,17 @@ public:
 
     void setTunerMuted (juce::uint32 id, bool shouldMute) override
     {
-        if (auto* graph = getGraph())
-            if (auto node = graph->graph.getNodeForId (NodeID (id)))
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            if (auto node = graph->graph.getNodeForId (nodeID))
                 if (auto* tuner = dynamic_cast<TunerNode*> (node->getProcessor()))
                     tuner->getMuteParameter().set (shouldMute);
     }
 
     void toggleEditor (juce::uint32 id) override
     {
-        if (auto* graph = getGraph())
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
         {
-            if (auto node = graph->graph.getNodeForId (NodeID (id)))
+            if (auto node = graph->graph.getNodeForId (nodeID))
             {
                 // Showing: closed. Hidden with the others, or minimised: shown again
                 if (graph->isWindowShowing (*node, PluginWindow::Type::normal))
@@ -410,14 +417,9 @@ public:
     // Shown again from the node's menu in the graph editor, Show in Menu Bar Panel
     void hideFromPanel (juce::uint32 id) override
     {
-        if (auto* graph = getGraph())
-        {
-            if (auto node = graph->graph.getNodeForId (NodeID (id)))
-            {
-                node->properties.set (PluginGraph::hiddenFromPanelProp, true);
-                graph->changed();
-            }
-        }
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            if (auto node = graph->graph.getNodeForId (nodeID))
+                graph->setShownInPanel (*node, false);
     }
 
     void setVolume (int steps, bool muted) override  { VolumeKeyManager::setVolume (steps, muted); }
@@ -425,21 +427,21 @@ public:
 
     void setWindowKeptOnTop (juce::uint32 id, bool shouldKeepOnTop) override
     {
-        if (auto* graph = getGraph())
-            graph->setWindowKeptOnTop (NodeID (id), shouldKeepOnTop);
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            graph->setWindowKeptOnTop (nodeID, shouldKeepOnTop);
     }
 
     // In front without taking the keys, which would close the panel (see PluginGraph)
     void setWindowCropEditing (juce::uint32 id, bool shouldEdit) override
     {
-        if (auto* graph = getGraph())
-            graph->setWindowCropEditing (NodeID (id), shouldEdit);
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            graph->setWindowCropEditing (nodeID, shouldEdit);
     }
 
     void removeWindowCrop (juce::uint32 id) override
     {
-        if (auto* graph = getGraph())
-            graph->removeWindowCrop (NodeID (id));
+        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
+            graph->removeWindowCrop (nodeID);
     }
 
     void setPluginWindowPositionsLocked (bool shouldLock) override
@@ -450,14 +452,15 @@ public:
 
     void setMetering (bool shouldMeter) override    { OutputMeter::setEnabled (shouldMeter); }
 
-    // Meters no longer in the graph, deleted or left behind by a preset switch, which holding on to
-    // would keep alive until the panel closes
-    void pruneMeasured (PluginGraph* graph)
+    // Meters no longer in either graph, deleted or left behind by a preset switch, which holding on
+    // to would keep alive until the panel closes
+    void pruneMeasured()
     {
-        measured.erase (std::remove_if (measured.begin(), measured.end(), [graph] (const auto& node)
+        measured.erase (std::remove_if (measured.begin(), measured.end(), [this] (const auto& node)
         {
-            if (graph != nullptr && graph->graph.getNodeForId (node->nodeID) == node.get())
-                return false;
+            for (auto* graph : { getGraph(), getMasterGraph() })
+                if (graph != nullptr && graph->graph.getNodeForId (node->nodeID) == node.get())
+                    return false;
 
             stopMeasuring (*node);
             return true;
@@ -556,6 +559,18 @@ private:
         return mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->masterGraph.get() : nullptr;
     }
 
+    // The panel's ID for a plug-in: its node's, with the top bit set for the master's, as the two
+    // graphs number their nodes separately
+    static constexpr juce::uint32 masterIdBit = 0x80000000u;
+
+    std::pair<PluginGraph*, NodeID> resolve (juce::uint32 id) const
+    {
+        if ((id & masterIdBit) != 0)
+            return { getMasterGraph(), NodeID (id & ~masterIdBit) };
+
+        return { getGraph(), NodeID (id) };
+    }
+
     void addPresets (State& state, PluginGraph* graph) const
     {
         // Sorted alphabetically, matching MIDI program change numbers
@@ -639,7 +654,8 @@ private:
                 continue;
 
             Plugin plugin;
-            plugin.id = node->nodeID.uid;
+            plugin.isInMaster = graph.isMaster();
+            plugin.id = node->nodeID.uid | (plugin.isInMaster ? masterIdBit : 0u);
             plugin.canBypass = PluginGraph::canBeBypassed (*processor);
             plugin.isBypassed = node->isBypassed();
             plugin.isMuted = graph.isNodeMuted (node->nodeID);
@@ -671,7 +687,7 @@ private:
             // Curve's tools have a row of their own, not a place among the plug-ins
             if (PluginGraph::isTool (*processor))
             {
-                if (! node->properties[PluginGraph::hiddenFromPanelProp] && plugin.hasEditor)
+                if (graph.isShownInPanel (*node) && plugin.hasEditor)
                 {
                     plugin.label = graph.getNodeDisplayName (node->nodeID);
                     plugin.toolName = processor->getName();
@@ -681,7 +697,7 @@ private:
                 continue;
             }
 
-            const bool listed = ! isIO && ! node->properties[PluginGraph::hiddenFromPanelProp]
+            const bool listed = ! isIO && graph.isShownInPanel (*node)
                              && (plugin.canBypass || plugin.canTurnOff || plugin.hasEditor);
 
             nodes.push_back ({ node->nodeID.uid,
@@ -690,7 +706,7 @@ private:
                                (double) node->properties.getWithDefault ("x", 0.5),
                                (double) node->properties.getWithDefault ("y", 0.5) });
 
-            plugins[node->nodeID.uid] = plugin;
+            plugins[node->nodeID.uid] = plugin;   // by the node's own ID, as PanelPlugins lists them
         }
 
         std::vector<Curve::PanelPlugins::Edge> edges;

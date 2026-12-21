@@ -38,7 +38,7 @@ Master 节点会显示已载入的母线预设，例如 Master: Headphones。
 - **Show Master Presets in Finder**。
 - **Bus from Presets**：Master 节点和 From Preset 的声道数。所有预设都相同，默认为立体声。更改它会移除到已不存在的声道的连接。
 
-Curve 会记住你上次选择的母线预设，并在首次需要时载入它。
+Curve 会记住你上次选择的母线预设，并在需要时载入它。切换到没有 Master 节点的预设时，母线的插件会被卸载，这样较重的母线（例如带有乐器的母线）在没有声音经过时不会占用内存。母线未保存的更改会被丢弃，就像切换到另一个预设时预设的更改一样。在都带有 Master 节点的预设之间切换时，母线保持不变。
 
 ## 切换母线预设
 
@@ -51,6 +51,7 @@ Curve 会记住你上次选择的母线预设，并在首次需要时载入它�
 - 母线跟随预设的速度和走带控制，没有自己的速度和走带控制。
 - 来自控制器的 MIDI 会同时到达预设和母线的 MIDI 输入。MIDI 映射和 MIDI Learn 仅适用于预设的节点。
 - Show/Hide Plug-in Windows、Restore Window Layout 和锁定插件窗口作用于预设的窗口，而不是母线的窗口。
+- 母线有自己的窗口布局：打开它的插件窗口，然后在母线的编辑器中选择 Save Window Layout。选择该母线预设时，以及从没有 Master 节点的预设切换到有 Master 节点的预设时，它的窗口会打开。切换到没有 Master 节点的预设时，它们会关闭。
 - 母线预设没有 Audio Input 节点：请通过预设引入这类声音。
 - 母线预设可以包含 [Interface Loopback (In)](loopback.md) 节点，可从右键菜单的 Audio I/O 中添加。例如，它可以把 Mac 播放的声音直接送入扬声器校正，而预设则用于乐器。只有当预设包含 Master 节点时它才起作用：使用其他预设时，Mac 的音频会直接送往音频接口，不经过校正，除非该预设自身有已连接的 Interface Loopback (In) 节点。如果预设中也有已连接的 Interface Loopback (In) 节点，两者都会被听到，因此当两者到达相同的输出时，声音会叠加。
 - 母线预设没有场景。

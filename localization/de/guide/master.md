@@ -38,7 +38,7 @@ Klicke im Editor des Masters oben links auf das Menüsymbol für:
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: wie viele Kanäle der Master-Node und From Preset haben. Das gilt für jedes Preset gleich, standardmäßig Stereo. Eine Änderung entfernt Verbindungen zu Kanälen, die es nicht mehr gibt.
 
-Curve merkt sich das zuletzt gewählte Master-Preset und lädt es, sobald es zum ersten Mal gebraucht wird.
+Curve merkt sich das zuletzt gewählte Master-Preset und lädt es, sobald es gebraucht wird. Wenn du zu einem Preset ohne Master-Node wechselst, werden die Plug-ins des Masters entladen, damit ein aufwendiger Master, etwa einer mit einem Instrument, keinen Speicher belegt, während nichts durch ihn spielt. Nicht gesicherte Änderungen am Master gehen dabei verloren, wie bei einem Preset, wenn du zu einem anderen wechselst. Beim Wechsel zwischen Presets, die beide einen Master-Node haben, bleibt der Master, wie er ist.
 
 ## Master-Presets wechseln
 
@@ -51,6 +51,7 @@ Du kannst Master-Presets auch mit einem MIDI-Controller durchschalten. Siehe [MI
 - Der Master folgt dem Tempo und dem Transport des Presets. Er hat keine eigenen.
 - MIDI von deinen Controllern erreicht den MIDI-Eingang des Masters ebenso wie den des Presets. MIDI-Zuweisungen und MIDI Learn gelten nur für die Nodes des Presets.
 - Show/Hide Plug-in Windows, Restore Window Layout und das Sperren von Plug-in-Fenstern wirken auf die Fenster des Presets, nicht auf die des Masters.
+- Der Master hat ein eigenes Fensterlayout: Öffne seine Plug-in-Fenster und wähle dann Save Window Layout im Editor des Masters. Seine Fenster öffnen sich, wenn du das Master-Preset wählst und wenn du von einem Preset ohne Master-Node zu einem mit Master-Node wechselst. Sie schließen sich, wenn du zu einem Preset ohne Master-Node wechselst.
 - Ein Master-Preset hat keinen Node Audio Input: Hole diesen Klang über das Preset herein.
 - Ein Master-Preset kann einen Node [Interface Loopback (In)](loopback.md) haben, über Audio I/O im Rechtsklickmenü. So kann es zum Beispiel das, was dein Mac abspielt, direkt an deine Lautsprecherkorrektur senden, während du Presets für Instrumente verwendest. Er funktioniert nur, solange das Preset einen Master-Node hat: Bei anderen Presets geht der Ton deines Mac ohne die Korrektur direkt an das Interface, es sei denn, das Preset hat selbst einen verbundenen Node Interface Loopback (In). Hat auch das Preset einen verbundenen Node Interface Loopback (In), sind beide zu hören, der Klang ist also doppelt vorhanden, wenn beide dieselben Ausgänge erreichen.
 - Master-Presets haben keine Szenen.

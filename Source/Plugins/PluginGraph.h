@@ -295,6 +295,32 @@ public:
     // Left out of the menu bar panel's plug-in list. Shared by a preset's scenes, as its graph is
     static inline const Identifier hiddenFromPanelProp { "hiddenFromPanel" };
 
+    // The master's plug-ins are listed only when asked for, as most are set and left, e.g. speaker
+    // correction, and would crowd out the preset's
+    static inline const Identifier shownInPanelProp { "shownInPanel" };
+
+    /** Whether the menu bar panel lists a node: the preset's unless hidden, the master's if shown. */
+    bool isShownInPanel (const AudioProcessorGraph::Node& node) const
+    {
+        return isMaster() ? (bool) node.properties[shownInPanelProp] : ! node.properties[hiddenFromPanelProp];
+    }
+
+    void setShownInPanel (AudioProcessorGraph::Node& node, bool shouldShow)
+    {
+        if (isMaster())
+        {
+            if (shouldShow) node.properties.set (shownInPanelProp, true);
+            else            node.properties.remove (shownInPanelProp);
+        }
+        else
+        {
+            if (shouldShow) node.properties.remove (hiddenFromPanelProp);
+            else            node.properties.set (hiddenFromPanelProp, true);
+        }
+
+        changed();
+    }
+
     // Bypassed by Curve rather than by the plug-in's own bypass, which some plug-ins report but
     // don't act on. Only for plug-ins that have their own: the others are always bypassed by Curve
     static inline const Identifier usesCurveBypassProp { "curveBypass" };

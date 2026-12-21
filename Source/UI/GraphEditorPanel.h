@@ -607,8 +607,16 @@ public:
 
     /** Whether the master runs: while the preset has a Master node. Held through a preset switch,
         so a master the next preset also sends to isn't interrupted. */
-    void updateMasterWanted();
+    void updateMasterWanted (bool atPresetSwitch = false);
     bool isMasterWanted()  { return graphPlayer.getMasterChain().isWanted(); }
+
+    /** Whether the master's plug-ins are loaded. They're unloaded when a preset without a Master
+        node is switched to, so a heavy master doesn't hold memory while nothing uses it. */
+    bool isMasterLoaded() const  { return hasLoadedMaster; }
+
+    /** The master's saved window layout, if it was loaded by the last preset switch: opened with
+        the preset's windows (see MainHostWindow::openPresetPluginWindows()). */
+    void openMasterWindowsIfDue();
 
     /** The first time it's called: loads 'chosen', or if that can't be, the master preset chosen last.
         True if it did so now. */
@@ -641,7 +649,7 @@ public:
     const AudioGraphWorkers* getGraphWorkers() const  { return graphWorkers.get(); }
 
     void startPresetTransition() { isInPresetTransition = true; graphPlayer.startFadeOut(); }
-    void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted(); graphPlayer.startFadeIn(); }
+    void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted (true); graphPlayer.startFadeIn(); }
     void holdOutputUntilFadeIn() { graphPlayer.holdSilentUntilFadeIn(); }
     void fadeInOutput()          { graphPlayer.startFadeIn(); }
     bool isTransitionFadedOut() const { return graphPlayer.isFullyFadedOut(); }
@@ -659,7 +667,12 @@ private:
     MidiKeyboardState keyState;
     bool isInPresetTransition = false;
     bool hasLoadedMaster = false;
+    bool masterWindowsDue = false;
     MidiOutput* midiOutput = nullptr;
+
+    // Unloads the master if nothing uses it: the preset has no Master node and it isn't shown.
+    // Unsaved changes to it are lost, as a preset's are when another is loaded
+    void unloadMasterIfUnused();
 
     class UpdateBannerComponent;
     std::unique_ptr<UpdateBannerComponent> updateBanner;

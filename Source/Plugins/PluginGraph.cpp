@@ -446,7 +446,7 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
     NamedValueSet kept;
 
     for (const auto& prop : { Identifier ("x"), Identifier ("y"), Identifier (freePositionProp),
-                              Identifier (hiddenFromPanelProp), Identifier (varyBySceneProp) })
+                              Identifier (hiddenFromPanelProp), Identifier (shownInPanelProp), Identifier (varyBySceneProp) })
         if (old->properties.contains (prop))
             kept.set (prop, old->properties[prop]);
 
@@ -2518,6 +2518,9 @@ static XmlElement* createNodeXml (AudioProcessorGraph::Node* const node, bool in
         if (node->properties[PluginGraph::hiddenFromPanelProp])
             e->setAttribute (PluginGraph::hiddenFromPanelProp, true);
 
+        if (node->properties[PluginGraph::shownInPanelProp])
+            e->setAttribute (PluginGraph::shownInPanelProp, true);
+
         if (node->properties[PluginGraph::varyBySceneProp])
             e->setAttribute (PluginGraph::varyBySceneProp, true);
 
@@ -2860,6 +2863,9 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
 
         if (xml.getBoolAttribute (hiddenFromPanelProp))
             node->properties.set (hiddenFromPanelProp, true);
+
+        if (xml.getBoolAttribute (shownInPanelProp))
+            node->properties.set (shownInPanelProp, true);
 
         if (xml.getBoolAttribute (varyBySceneProp))
             node->properties.set (varyBySceneProp, true);

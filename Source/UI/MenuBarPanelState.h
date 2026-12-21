@@ -47,6 +47,7 @@ namespace MenuBarPanelState
         bool tunerHasStrings = false; // An instrument picked, whose strings it shows
         bool tunerHasOutput = true;   // Inline, so its footswitch has something to mute; not as a branch
         juce::String toolName; // For one of Curve's tools, which it is, whatever it's been renamed
+        bool isInMaster = false; // The master's, listed after the preset's under a Master heading
     };
 
     struct State

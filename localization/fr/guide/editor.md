@@ -124,7 +124,7 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 | Crop Plug-in Window | N’affiche qu’une partie de la fenêtre du plug-in. Faites glisser ses bords vers l’intérieur, puis sélectionnez Done Cropping Plug-in Window. Une fois la fenêtre recadrée, l’élément devient Change Plug-in Window Crop. Voir ci-dessus. |
 | Remove Plug-in Window Crop | Supprime le recadrage. Affiché uniquement si la fenêtre est recadrée. |
 | Plug-in Window Shows | Définit ce que montre la fenêtre du plug-in. Pour les plug-ins propres à Curve qui ont un footswitch : Native UI, Live Controls, Custom Controls (celles de votre choix) ou Footswitch Only ; voir [Les plug-ins de Curve](curve-plugins.md). Pour les autres plug-ins : Native UI, la fenêtre propre du plug-in, ou Custom Controls, seulement les commandes jouées en direct, avec un footswitch ; voir ci-dessus. Pour le Parametric EQ, EQ Graph remplace Custom Controls ; voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
-| Show in Menu Bar Panel | Liste le plug-in dans le [panneau de la barre des menus](menu-bar-panel.md). Activé par défaut. |
+| Show in Menu Bar Panel | Liste le plug-in dans le [panneau de la barre des menus](menu-bar-panel.md). Activé par défaut, désactivé pour les plug-ins du master. |
 | Import EQ from AutoEQ... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Affiché sur les nœuds Parametric EQ. Voir [EQ de casque et AutoEQ](eq-and-autoeq.md). |
 | Configure Audio I/O | Modifie les dispositions de canaux d’un plug-in, et désactive ou masque ses broches. Voir ci-dessous. |
