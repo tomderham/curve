@@ -1,5 +1,5 @@
 /*  The Tuner's audio: it passes the input through unchanged, mutes it, and plays its reference
-    tone at about the level of the playing, never louder than -24 dBFS RMS, and only while
+    tone at about the level of the playing, never louder than -20 dBFS RMS, and only while
     something shows the tuner. The tone isn't saved with a preset.
 
     Built against Curve's own TunerNode.cpp (see run.sh). The pitch detection itself is tested in
@@ -126,22 +126,22 @@ static void testToneLevel()
         return r;
     };
 
-    // Played quietly: the tone comes down to about a sustained note's level, 6 dB under it
-    checkRange ("Tone, playing at -40 dBFS: its level (dBFS RMS)", toneFor (-40.0, 6.0).rmsDb, -47.0, -45.0);
+    // Played quietly: the tone comes down to about a sustained note's level, 2 dB under its loudest moment
+    checkRange ("Tone, playing at -40 dBFS: its level (dBFS RMS)", toneFor (-40.0, 6.0).rmsDb, -43.0, -41.0);
 
-    // Played very quietly, or not at all: no quieter than -50, no louder than it started
-    checkRange ("Tone, playing at -75 dBFS, as silence: its level (dBFS RMS)", toneFor (-75.0, 2.0).rmsDb, -41.0, -39.0);
-    checkRange ("Tone, playing at -60 dBFS: its level (dBFS RMS)", toneFor (-60.0, 8.0).rmsDb, -51.0, -49.0);
+    // Played very quietly, or not at all: no quieter than -46, no louder than it started
+    checkRange ("Tone, playing at -75 dBFS, as silence: its level (dBFS RMS)", toneFor (-75.0, 2.0).rmsDb, -37.0, -35.0);
+    checkRange ("Tone, playing at -60 dBFS: its level (dBFS RMS)", toneFor (-60.0, 8.0).rmsDb, -47.0, -45.0);
 
-    // Played loud: never over -24 dBFS RMS, -21 peak, however long
+    // Played loud: never over -20 dBFS RMS, -17 peak, however long
     const auto loud = toneFor (-3.0, 15.0);
-    checkRange ("Tone, playing at -3 dBFS: its level (dBFS RMS)", loud.rmsDb, -25.0, -23.5);
-    checkRange ("Tone, playing at -3 dBFS: its peak (dBFS)", loud.peakDb, -240.0, -20.9);
+    checkRange ("Tone, playing at -3 dBFS: its level (dBFS RMS)", loud.rmsDb, -21.0, -19.5);
+    checkRange ("Tone, playing at -3 dBFS: its peak (dBFS)", loud.peakDb, -240.0, -16.9);
 
-    // Asked for before anything's played, it starts at -40 and rises toward the playing gently,
+    // Asked for before anything's played, it starts at -36 and rises toward the playing gently,
     // 2 dB a second
-    checkRange ("Tone, from the start at -3 dBFS: the first second (dBFS RMS)", toneFor (-3.0, 1.0, 0.0).rmsDb, -42.0, -37.0);
-    checkRange ("Tone, from the start at -3 dBFS: the third second (dBFS RMS)", toneFor (-3.0, 3.0, 0.0).rmsDb, -37.0, -33.0);
+    checkRange ("Tone, from the start at -3 dBFS: the first second (dBFS RMS)", toneFor (-3.0, 1.0, 0.0).rmsDb, -38.0, -33.0);
+    checkRange ("Tone, from the start at -3 dBFS: the third second (dBFS RMS)", toneFor (-3.0, 3.0, 0.0).rmsDb, -33.0, -29.0);
 }
 
 static void testToneOnlyWhileShown()
@@ -192,7 +192,7 @@ static void testHiddenPausesReading()
     check ("Shown: it reads", shown.measuring && shown.reading.isShown());
     checkRange ("Shown: the E2 it reads (Hz)", shown.reading.hz, 81.9, 82.9);
 
-    // Its window covered: no reading, but the tone goes on, still rising 2 dB a second from -40
+    // Its window covered: no reading, but the tone goes on, still rising 2 dB a second from -36
     // toward the playing's level
     rig.tuner.hideMeasurer();
     const auto hidden = snapshotAfter (rig.tuner, 50);
@@ -200,7 +200,7 @@ static void testHiddenPausesReading()
 
     rig.set (rig.tuner.getMuteParameter(), true);
     rig.set (rig.tuner.getToneParameter(), true);
-    checkRange ("Can't be seen, tone on: the tone (dBFS RMS)", rig.play (3.0, -20.0).rmsDb, -35.0, -30.0);
+    checkRange ("Can't be seen, tone on: the tone (dBFS RMS)", rig.play (3.0, -20.0).rmsDb, -31.0, -26.0);
     check ("Can't be seen: Tone stays on", rig.tuner.getToneParameter().isOn());
 
     // Seen again: it reads afresh
