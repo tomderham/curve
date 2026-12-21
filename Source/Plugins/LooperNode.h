@@ -37,6 +37,10 @@
     - Stop while recording closes the loop and plays it, as the main control does
     - Older Layers fades what's there each time round while overdubbing, so a loop can keep changing
     - Fade Out lets the loop die away over a few seconds when stopped, rather than stopping dead
+    - A loop saved as a file, or any audio file, can be loaded back in place of the loop
+    - Bypassed, it's off, as a pedal switched off: a take or overdub is closed, the loop stops and
+      is kept, what comes in passes through, and presses are ignored until it's on again. It has
+      its own bypass, so its window can have a footswitch; Curve's bypass drives the same parameter
 
     The loop is made and changed on the audio thread, which takes requests from the others through
     an atomic. Undo keeps a copy of the loop from before each overdub, made on the message thread
@@ -64,6 +68,9 @@ public:
     bool canRedo() const noexcept                   { return hasUndo.load() && undone.load(); }
     bool isFadingOut() const noexcept               { return fadingOut.load (std::memory_order_relaxed); }
     bool isPlayingOnce() const noexcept             { return playingOnce.load (std::memory_order_relaxed); }
+
+    /** How many times an overdub has been undone or redone, so its window can say which it did. */
+    int getUndoCount() const noexcept               { return undoCount.load (std::memory_order_relaxed); }
 
     /** Whether the first take is being, or was, recorded at half speed: a loop sample is two of time. */
     bool isRecordedAtHalfSpeed() const noexcept     { return recordHalf.load (std::memory_order_relaxed); }
@@ -104,12 +111,24 @@ public:
     InternalParameter& getReverseParameter() noexcept   { return *reverseParam; }
     InternalParameter& getHalfSpeedParameter() noexcept { return *halfSpeedParam; }
     InternalParameter& getPlayOnceParameter() noexcept  { return *playOnceParam; }
+    InternalParameter& getBypassParam() noexcept        { return *bypassParam; }
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+    bool isLooperBypassed() const noexcept              { return bypassParam->isOn(); }
 
     /** The loop's loudness along it, for its window: one peak per column. */
     void getOverview (std::vector<float>& peaks, int numColumns) const;
 
     /** Writes the loop to a 24-bit WAV file. False if there's no loop, or it couldn't. */
     bool saveLoop (const juce::File&);
+
+    enum class LoadResult { loaded, shortened, unreadable, notReady };
+
+    /** Reads an audio file as the loop, in place of what's there: stopped, ready to play, at the
+        Looper's sample rate. Longer than a loop can be, its start. Not while bypassed. */
+    LoadResult loadLoop (const juce::File&);
+
+    /** Whether loadLoop() can read files of this kind, going by its extension. */
+    static bool canLoad (const juce::File&);
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -140,7 +159,7 @@ public:
 
 private:
     // What the message thread asks the audio thread to do
-    enum Request : int { none = 0, record, closeLoop, overdub, endOverdub, stop, play, undo, clear, cancel, playOnce };
+    enum Request : int { none = 0, record, closeLoop, overdub, endOverdub, stop, play, undo, clear, cancel, playOnce, load };
 
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
@@ -163,6 +182,7 @@ private:
     void addClicks (juce::AudioBuffer<float>&, int start, int num);
     void startFade (double seconds);
     void startOnce();
+    void switchOff (double samplesPerBar);
     void jumpToStart();
 
     InternalParameter* loopParam = nullptr;
@@ -174,6 +194,7 @@ private:
     InternalParameter* reverseParam = nullptr;
     InternalParameter* halfSpeedParam = nullptr;
     InternalParameter* playOnceParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
 
     // Two copies: the one played, and the one from before the last overdub, for undo
     juce::AudioBuffer<float> loops[2];
@@ -182,7 +203,7 @@ private:
 
     std::atomic<int> state { (int) State::empty };
     std::atomic<int> loopLength { 0 }, position { 0 }, recordedLength { 0 }, targetLength { 0 };
-    std::atomic<int> layers { 0 }, bars { 0 }, countInBeat { 0 };
+    std::atomic<int> layers { 0 }, bars { 0 }, countInBeat { 0 }, undoCount { 0 };
     std::atomic<int> pendingRequest { none };
     std::atomic<int> pressedLoop { 0 }, pressedStop { 0 }, pressedUndo { 0 }, pressedClear { 0 }, pressedOnce { 0 };
     std::atomic<double> tempo { 120.0 };
@@ -199,7 +220,13 @@ private:
     bool restartAfterFade = false;          // Play Once as it plays: down, then from the start
     float halfSum[2] = {};                  // Recording at half speed: the first of each two samples
     bool halfPending = false;
+    bool wasBypassed = false;               // As of the last block, to act once when it's bypassed
     juce::uint32 waitingSince = 0;          // Message thread: presses waiting for the audio thread since
+
+    // A file read to be the loop, waiting to be put in the copy not played (message thread), then
+    // how long it is, for the audio thread as it swaps to it
+    std::unique_ptr<juce::AudioBuffer<float>> loadedLoop;
+    std::atomic<int> loadedLength { 0 };
 
     // Overdubbing: what came in while it played this sample of that loop, added once it's moved on.
     // At half speed each sample plays twice, and added on the first, it'd be heard again on the second

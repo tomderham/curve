@@ -57,6 +57,22 @@ public:
         repaint();
     }
 
+    /** For a momentary switch, e.g. a looper's, whose LED shows a state rather than whether it's on:
+        it acts as it's pressed, never stays down, and its caption, which may change, stays as
+        readable with the LED out. The LED lights while it's toggled on, set with setToggleState(). */
+    void setMomentary (const juce::String& caption)
+    {
+        if (! momentary || caption != captionLit)
+        {
+            momentary = true;
+            litWhenToggled = true;
+            captionLit = captionUnlit = caption;
+            setClickingTogglesState (false);
+            setTriggeredOnMouseDown (true);
+            repaint();
+        }
+    }
+
     /** Called for a right-click, which then doesn't press it. */
     std::function<void()> onMenu;
 
@@ -97,7 +113,7 @@ public:
 
         if (captionHeight > 0.0f)
         {
-            g.setColour (on ? Colours::text : Colours::dimText);
+            g.setColour (on || momentary ? Colours::text : Colours::dimText);
             g.setFont (juce::FontOptions (captionHeight * 0.78f));
             g.drawFittedText (on ? captionLit : captionUnlit, caption.toNearestInt(), juce::Justification::centred, 1, 0.8f);
         }
@@ -178,7 +194,7 @@ private:
     }
 
     juce::Colour led { Colours::accent };
-    bool litWhenToggled = false;
+    bool litWhenToggled = false, momentary = false;
     juce::String captionLit { "On" }, captionUnlit { "Bypassed" };
 };
 

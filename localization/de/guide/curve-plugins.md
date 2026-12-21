@@ -288,20 +288,30 @@ Aufnahmen werden auf deinem Schreibtisch gespeichert oder in dem Ordner, der in 
 
 ### Looper
 
-Loopt, was hereinkommt, wie ein Looper-Pedal. Stereo. Weise seine Tasten mit [MIDI Learn](midi-control.md) Fußschaltern zu, um ihn freihändig zu spielen.
+Loopt, was hereinkommt, wie ein Looper-Pedal. Stereo. Weise seine Fußschalter mit [MIDI Learn](midi-control.md) echten Fußschaltern zu, um ihn freihändig zu spielen.
 
-- **Die Haupttaste** übernimmt der Reihe nach: aufnehmen, den Loop schließen und abspielen, ein Overdub aufnehmen und wieder abspielen. Sie zeigt, was sie als Nächstes tut.
-- **Stop** stoppt den Loop. Während der Aufnahme schließt es den Loop und spielt ihn ab, wie die Haupttaste. Einem Controller zugewiesen, spielt es einen gestoppten Loop auch wieder ab. **Undo** macht das letzte Overdub rückgängig, und Redo stellt es wieder her. **Clear** löscht den Loop.
-- **Once** spielt den Loop einmal von vorn und hält dann an. Drücke es erneut, während er spielt, um ihn neu zu starten, für Stotter-Effekte und wiederholte Phrasen. Während der Aufnahme schließt es den Loop und spielt ihn einmal ab. Ein Overdub, während er spielt, lässt den Loop wieder durchlaufen.
-- **Start:** ob die erste Aufnahme sofort beginnt (Immediately), nach einem eintaktigen Einzähler im Tempo und in der Taktart des Presets (After a 1-Bar Count-in) oder wenn Ton hereinkommt (When Sound Starts).
-- **Sync to Tempo:** rundet den ersten Loop auf eine ganze Anzahl Takte im [Tempo und in der Taktart](editor.md) des Presets.
+Sein Fenster ist wie ein Pedal aufgebaut: ein Display, das zeigt, was der Looper gerade tut, und den Loop mit der Stelle, an der er spielt; Regler; und eine Reihe Fußschalter, die schon beim Drücken auslösen, nicht erst beim Loslassen.
+
+- **Der Hauptfußschalter** übernimmt der Reihe nach: aufnehmen, den Loop schließen und abspielen, ein Overdub aufnehmen und wieder abspielen. Sein Name sagt, was er als Nächstes tut, und sein Licht zeigt, was der Loop tut: rot bei der Aufnahme, gelb beim Overdub, grün beim Abspielen, blinkend, während er auf die Aufnahme wartet.
+- Während er aufnimmt oder ein Overdub aufnimmt, zeigt das Display REC. Beim Overdub schattiert es außerdem den Teil des Loops, über den bisher aufgenommen wurde.
+- **Play Once** spielt den Loop einmal von vorn und hält dann an. Drücke ihn erneut, während er spielt, um ihn neu zu starten, für Stotter-Effekte und wiederholte Phrasen. Während der Aufnahme schließt er den Loop und spielt ihn einmal ab. Ein Overdub, während er spielt, lässt den Loop wieder durchlaufen.
+- **Stop** stoppt den Loop. Während der Aufnahme schließt er den Loop und spielt ihn ab, wie der Hauptfußschalter. Einem Controller zugewiesen, spielt er einen gestoppten Loop auch wieder ab.
+- **Undo** nimmt das letzte Overdub aus dem Loop, und **Redo** stellt es wieder her. Das Display sagt, was davon geschehen ist, denn der Loop kann gleich aussehen.
+- **Clear** löscht den Loop.
+- **On** schaltet den Looper ein und aus, wie Curves Bypass. Im Bypass schließt er eine laufende Aufnahme oder ein Overdub ab, stoppt den Loop und behält ihn, und lässt durch, was hereinkommt. Seine anderen Fußschalter tun nichts, bis er wieder an ist.
 - **Loop Volume:** wie laut der Loop spielt.
 - **Older Layers:** wie viel vom Vorhandenen jedes Overdub behält, von 100 % abwärts. Niedrigere Werte lassen ältere Schichten ausklingen.
-- **Reverse** und **Half Speed:** spielen den Loop rückwärts oder mit halber Geschwindigkeit, eine Oktave tiefer. Ist Half Speed an, während du den ersten Loop aufnimmst, nimmt er mit halber Geschwindigkeit auf: Der Loop kann doppelt so lang sein, spielt so, wie du gespielt hast, und mit Half Speed aus doppelt so schnell, eine Oktave höher.
+- **Reverse** und **Half Speed:** spielen den Loop rückwärts oder mit halber Geschwindigkeit, eine Oktave tiefer. Ist Half Speed an, während du den ersten Loop aufnimmst, nimmt er mit halber Geschwindigkeit auf: Der Loop kann doppelt so lang sein, spielt so, wie du gespielt hast, und mit Half Speed aus doppelt so schnell, eine Oktave höher. Wie bei einem verlangsamten Band und bei Looper-Pedalen bleibt die Tonhöhe mit Half Speed nicht erhalten.
+
+Unter dem Panel:
+
+- **Start:** ob die erste Aufnahme sofort beginnt (Immediately), nach einem eintaktigen Einzähler im Tempo und in der Taktart des Presets (After a 1-Bar Count-in) oder wenn Ton hereinkommt (When Sound Starts).
+- **Sync to Tempo:** rundet den ersten Loop auf eine ganze Anzahl Takte im [Tempo und in der Taktart](editor.md) des Presets.
 - **Fade Out on Stop:** Stop blendet den Loop über 3 Sekunden aus. Drücke erneut Stop, um sofort anzuhalten.
 - **Save as File...:** speichert den Loop als 24-Bit-WAV-Datei. Loops werden nicht mit Presets gespeichert.
+- **Load File...:** lädt eine Audiodatei, etwa einen gespeicherten Loop, als Loop anstelle des vorhandenen. Du kannst die Datei auch auf das Fenster ziehen. Ist schon ein Loop da, fragt er vorher nach. Der geladene Loop ist gestoppt und bereit zum Abspielen. Von einer längeren Datei werden nur die ersten 60 Sekunden geladen.
 
-In einem kleineren Fenster behält der Looper die Bedienelemente, mit denen du spielst, und zeigt so viele seiner Optionen, wie hineinpassen, beginnend mit Loop Volume und Start.
+In einem kleineren Fenster behält der Looper das Display und die Fußschalter, dann die Regler, und lässt weg, was unter dem Panel liegt.
 
 Ein Loop kann bis zu 60 Sekunden lang sein, mit halber Geschwindigkeit aufgenommen 120 Sekunden.
 

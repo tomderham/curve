@@ -124,6 +124,7 @@ Program selector
 Custom Notes...
 Plug-in Manager
 Record Shortcut
+Load File...
 Save as File...
 Turn Effects On
 Use legacy menu
@@ -294,6 +295,7 @@ Octave Up
 Rename...
 Move Left
 Rise Time
+Play Once
 EQ Graph
 Loudness
 MIDI I/O

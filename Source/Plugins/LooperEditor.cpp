@@ -12,8 +12,11 @@
 ==============================================================================
 */
 
+
 #include "LooperNode.h"
 #include "DrawnState.h"
+#include "Faceplate.h"
+#include "ScalingEditor.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 #include "../UI/ZoomableEditor.h"
@@ -39,15 +42,20 @@ namespace
     }
 
     const juce::String dot = juce::String::fromUTF8 ("  \xc2\xb7  ");
+    const juce::Colour accentColour = Curve::Colours::accent;
 }
 
 //==============================================================================
-/*  The looper's window: a light for what it's doing, the loop with where it's playing, the main
-    button, labelled with what it does next, Stop, Undo and Clear, and the options as a card.
-    Made smaller than the options need, e.g. in a stage layout, it keeps only what's played with.
+/*  The looper's window, as a looper pedal: on its panel, a screen with what it's doing and the
+    loop, with where it's playing; knobs for its level and how long layers last, and Reverse and
+    Half Speed; then its footswitches: the main one, labelled with what it does next, its light
+    in the colour of what it's doing, then Play Once, Stop, Undo, Clear and its own bypass.
+    The options are below the panel. An audio file dropped on it is loaded as the loop. Made smaller, e.g. in a stage layout, it keeps the
+    footswitches and the screen, then the knobs, and leaves out the options.
 */
 class LooperEditor final : public juce::AudioProcessorEditor,
                            public Curve::ZoomableEditor,
+                           public juce::FileDragAndDropTarget,
                            private juce::Timer
 {
 public:
@@ -64,44 +72,68 @@ public:
             };
         };
 
-        mainButton.onClick = press (looper.getLoopParameter());
-        mainButton.setTooltip ("Record, play, overdub and play again, in turn (MIDI-learnable)");
-        addAndMakeVisible (mainButton);
-
-        const auto setUp = [&] (juce::TextButton& b, InternalParameter& p, const char* tip)
+        const auto setUp = [&] (Curve::BypassSwitch& b, InternalParameter& p, const char* caption, const char* tip)
         {
+            b.setMomentary (caption);
             b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
             b.onClick = press (p);
             addAndMakeVisible (b);
         };
 
-        setUp (stopButton,  looper.getStopParameter(),  "Stop the loop. While recording, close the loop and play it. Press again while it fades out to stop at once");
-        setUp (onceButton,  looper.getPlayOnceParameter(), "Play the loop once from the start, then stop. Press again as it plays to start it over");
-        setUp (undoButton,  looper.getUndoParameter(),  "Undo or redo the last overdub");
-        setUp (clearButton, looper.getClearParameter(), "Clear the loop");
+        setUp (mainSwitch,  looper.getLoopParameter(),     "Record", "Records, closes the loop and plays it, overdubs, and plays again, in turn. "
+                                                                      "Its name says what it does next; its light shows what the loop's doing");
+        setUp (onceSwitch,  looper.getPlayOnceParameter(), "Play Once", "Plays the loop once from the start, then stops. Press again as it plays to start it over");
+        setUp (stopSwitch,  looper.getStopParameter(),     "Stop", "Stops the loop. While recording, closes the loop and plays it. Press again while it fades out to stop at once");
+        setUp (undoSwitch,  looper.getUndoParameter(),     "Undo", "Undo takes the last overdub out of the loop; Redo puts it back");
+        setUp (clearSwitch, looper.getClearParameter(),    "Clear", "Clears the loop");
 
-        stopButton.setButtonText ("Stop");
-        onceButton.setButtonText ("Once");
-        clearButton.setButtonText ("Clear");
+        bypassSwitch.setLedColour (accentColour);
+        bypassSwitch.setTooltip ("Switches the Looper on and off. Off, it stops and keeps the loop, passes the input through, "
+                                 "and its other footswitches do nothing (MIDI-learnable)");
+        addAndMakeVisible (bypassSwitch);
 
-        // The options
-        const auto setUpSlider = [this] (juce::Slider& s, juce::Label& l, const char* text, const char* tip)
+        // The knobs, as a pedal's
+        const auto setUpKnob = [this] (juce::Slider& s, juce::Label& l, const char* text, double defaultValue, const char* tip)
         {
-            s.setSliderStyle (juce::Slider::LinearHorizontal);
-            s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, 22);
+            s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 16);
             s.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+            s.setColour (juce::Slider::rotarySliderFillColourId, accentColour);
+            s.setColour (juce::Slider::thumbColourId, accentColour.brighter (0.3f));
+            s.setDoubleClickReturnValue (true, defaultValue);
+            s.setLookAndFeel (&knobLook);
             s.setTooltip (tip);
             addAndMakeVisible (s);
-            setUpLabel (l, text);
+
+            l.setText (text, juce::dontSendNotification);
+            l.setFont (juce::FontOptions (11.0f));
+            l.setJustificationType (juce::Justification::centred);
+            l.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+            addAndMakeVisible (l);
         };
 
-        setUpSlider (levelSlider, levelLabel, "Loop Volume", "Loop playback volume");
-        setUpSlider (feedbackSlider, feedbackLabel, "Older Layers",
-                     "How much of the earlier layers each overdub keeps. Lower values fade them out");
+        setUpKnob (levelSlider, levelLabel, "Loop Volume", 1.0, "How loud the loop plays");
+        setUpKnob (feedbackSlider, feedbackLabel, "Older Layers", 1.0,
+                   "How much of the earlier layers each overdub keeps. Lower values fade them out");
         levelBinding = std::make_unique<InternalSliderBinding> (looper.getLevelParameter(), levelSlider);
         feedbackBinding = std::make_unique<InternalSliderBinding> (looper.getFeedbackParameter(), feedbackSlider);
 
-        setUpLabel (startLabel, "Start");
+        reverseButton.setButtonText ("Reverse");
+        reverseButton.setTooltip ("Play the loop in reverse (MIDI-learnable)");
+        halfSpeedButton.setButtonText ("Half Speed");
+        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower, as a tape slowed down. On while the first loop is recorded, "
+                                    "it records at half speed: twice as long, and an octave higher at full speed (MIDI-learnable)");
+        reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
+        halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
+        bypassBinding = std::make_unique<InternalButtonBinding> (looper.getBypassParam(), bypassSwitch);
+
+        // The options, below the panel
+        startLabel.setText ("Start", juce::dontSendNotification);
+        startLabel.setFont (juce::FontOptions (13.0f));
+        startLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        startLabel.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (startLabel);
+
         startBox.addItemList ({ "Immediately", "After a 1-Bar Count-in", "When Sound Starts" }, 1);
         startBox.setSelectedItemIndex ((int) looper.getStart(), juce::dontSendNotification);
         startBox.setTooltip ("When the first recording starts: immediately, after a one-bar count-in, or when sound comes in");
@@ -118,14 +150,6 @@ public:
         fadeButton.setToggleState (looper.isFadingOnStop(), juce::dontSendNotification);
         fadeButton.onClick = [this] { looper.setFadingOnStop (fadeButton.getToggleState()); };
 
-        reverseButton.setButtonText ("Reverse");
-        reverseButton.setTooltip ("Play the loop in reverse (MIDI-learnable)");
-        halfSpeedButton.setButtonText ("Half Speed");
-        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower. On while the first loop is recorded, it records at half speed: "
-                                    "twice as long, and an octave higher at full speed (MIDI-learnable)");
-        reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
-        halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
-
         for (auto* b : { &syncButton, &fadeButton })
             b->setClickingTogglesState (true);
 
@@ -136,6 +160,13 @@ public:
         saveButton.setTooltip ("Export the loop as a 24-bit WAV file. Loops aren't saved with presets");
         saveButton.onClick = [this] { save(); };
         addAndMakeVisible (saveButton);
+
+        loadButton.setButtonText ("Load File...");
+        loadButton.setTooltip ("Load an audio file as the loop, in place of the one there. You can also drop a file on the window");
+        loadButton.onClick = [this] { chooseFileToLoad(); };
+        addAndMakeVisible (loadButton);
+
+        shownUndoCount = looper.getUndoCount();
 
         setResizable (true, false);
         setResizeLimits (300, 150, 1600, 1100);
@@ -151,63 +182,103 @@ public:
         feedbackBinding.reset();
         reverseBinding.reset();
         halfSpeedBinding.reset();
+        bypassBinding.reset();
+
+        for (auto* s : { &levelSlider, &feedbackSlider })
+            s->setLookAndFeel (nullptr);
+
         looper.editorBeingDeleted (this);
     }
 
     void paint (juce::Graphics& g) override
     {
         g.fillAll (Curve::Colours::canvas);
+        Curve::Faceplate::drawPanel (g, panelArea.toFloat(), Curve::Faceplate::panelColour (accentColour));
+        Curve::Faceplate::drawWell (g, screenArea.toFloat());
+
+        // A file over it, to be dropped
+        if (dropHover)
+        {
+            g.setColour (accentColour);
+            g.drawRoundedRectangle (screenArea.toFloat().reduced (1.5f), 5.0f, 2.0f);
+        }
 
         const auto s = looper.getState();
-        const auto colour = getStateColour (s);
-        const bool aboutToRecord = s == State::waiting || s == State::countIn;
+        const bool off = looper.isLooperBypassed();
+        const auto colour = off ? Curve::Colours::dimText : getStateColour (s);
         const auto pulse = 0.5f + 0.5f * std::sin ((float) juce::Time::getMillisecondCounter() * 0.008f);
 
-        // The state, as a looper pedal's light, pulsing while it waits to record
-        const auto light = lightArea.toFloat().reduced (2.0f);
-        const auto lightSize = light.getHeight();
-        g.setColour (colour.withAlpha (s == State::empty ? 0.12f : aboutToRecord ? 0.1f + 0.25f * pulse : 0.22f));
-        g.fillEllipse (light);
-        g.setColour (colour.withAlpha (aboutToRecord ? 0.5f + 0.5f * pulse : 1.0f));
-        g.drawEllipse (light.reduced (1.5f), 3.0f);
-
-        if (s == State::countIn)
+        // What it's doing, and the loop's length, at the top of the screen
         {
-            g.setFont (juce::FontOptions (juce::jmin (34.0f, lightSize * 0.48f), juce::Font::bold));
-            g.drawText (juce::String (looper.getCountInBeat()), light, juce::Justification::centred);
-        }
-        else
-        {
-            static const char* names[] = { "EMPTY", "WAIT", "COUNT", "REC", "PLAY", "DUB", "STOP" };
-            g.setFont (juce::FontOptions (juce::jmin (14.0f, lightSize * 0.24f), juce::Font::bold));
-            g.drawText (s == State::playing && looper.isPlayingOnce() ? "ONCE" : names[(int) s], light, juce::Justification::centred);
+            auto info = statusArea;
+            const bool twoLines = info.getHeight() >= 38;
+
+            // Recording, said as a recorder does, top right: the first take, or an overdub
+            if (! off && (s == State::recording || s == State::overdubbing))
+            {
+                auto badge = info.removeFromRight (52).removeFromTop (twoLines ? info.getHeight() / 2 : info.getHeight()).toFloat();
+                const auto dotSize = 9.0f;
+                g.setColour (Curve::Colours::danger.withAlpha (0.45f + 0.55f * pulse));
+                g.fillEllipse (badge.removeFromLeft (dotSize + 4.0f).withSizeKeepingCentre (dotSize, dotSize));
+                g.setColour (Curve::Colours::danger);
+                g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+                g.drawText ("REC", badge.reduced (2.0f, 0.0f), juce::Justification::centredLeft);
+            }
+
+            g.setColour (s == State::empty && ! off ? Curve::Colours::text : colour);
+            g.setFont (juce::FontOptions (twoLines ? 17.0f : 15.0f, juce::Font::bold));
+
+            if (twoLines)
+            {
+                g.drawText (getTitle(), info.removeFromTop (info.getHeight() / 2), juce::Justification::bottomLeft, true);
+                g.setColour (Curve::Colours::dimText);
+                g.setFont (juce::FontOptions (13.0f).withFeatureEnabled ("tnum"));
+                g.drawText (getDetail(), info.withTrimmedTop (3), juce::Justification::topLeft, true);
+            }
+            else
+            {
+                const auto title = getTitle();
+                const auto font = juce::FontOptions (15.0f, juce::Font::bold);
+                const auto titleWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, title)) + 12;
+                g.drawText (title, info.removeFromLeft (titleWidth), juce::Justification::centredLeft, true);
+                g.setColour (Curve::Colours::dimText);
+                g.setFont (juce::FontOptions (12.0f).withFeatureEnabled ("tnum"));
+                g.drawText (getDetail(), info, juce::Justification::centredLeft, true);
+            }
         }
 
-        // What it's doing, and the loop's length, beside the light
-        auto info = infoArea;
-        g.setColour (s == State::empty ? Curve::Colours::text : colour);
-        g.setFont (juce::FontOptions (isCompact ? 16.0f : 19.0f, juce::Font::bold));
-        g.drawText (getTitle(), info.removeFromTop (info.getHeight() / 2), juce::Justification::bottomLeft, true);
-
-        g.setColour (Curve::Colours::dimText);
-        g.setFont (juce::FontOptions (13.0f).withFeatureEnabled ("tnum"));
-        g.drawText (getDetail(), info.withTrimmedTop (5), juce::Justification::topLeft, true);
+        if (waveArea.getHeight() < 12)
+            return;
 
         // The loop, with where it's playing
-        const auto wave = waveArea.toFloat();
+        const auto inner = waveArea.toFloat();
+        const auto length = looper.getLoopLength();
 
-        if (waveArea.getHeight() >= 12)
+        // Overdubbing: what it's recorded over so far this time, behind the loop
+        if (! off && s == State::overdubbing && length > 0 && dubTravel > 0)
         {
-        g.setColour (Curve::Colours::surface);
-        g.fillRoundedRectangle (wave, 8.0f);
+            g.setColour (Curve::Colours::warning.withAlpha (0.16f));
+            const auto toX = [&] (double sample) { return inner.getX() + inner.getWidth() * (float) (sample / length); };
+            const auto travel = juce::jmin ((double) length, dubTravel);
+            const bool backwards = looper.getReverseParameter().isOn();
+            auto from = backwards ? dubStart - travel : dubStart;
 
-        const auto inner = wave.reduced (6.0f);
+            if (from < 0.0)
+                from += length;
+
+            const auto to = from + travel;
+            const auto fillSpan = [&] (double a, double b) { g.fillRect (juce::Rectangle<float>::leftTopRightBottom (toX (a), inner.getY(), toX (b), inner.getBottom())); };
+            fillSpan (from, juce::jmin (to, (double) length));
+
+            if (to > length)
+                fillSpan (0.0, to - length);
+        }
 
         if (! overview.empty())
         {
             const auto mid = inner.getCentreY();
             const auto w = inner.getWidth() / (float) overview.size();
-            g.setColour (colour.withAlpha (0.75f));
+            g.setColour (colour.withAlpha (off ? 0.35f : 0.8f));
 
             for (size_t i = 0; i < overview.size(); ++i)
                 if (overview[i] > 0.0f)
@@ -217,267 +288,164 @@ public:
                 }
         }
 
-        if (const auto length = looper.getLoopLength(); length > 0 && s != State::recording)
+        if (length > 0 && s != State::recording && ! off)
         {
+            // The playhead; overdubbing, it's the recording head, wider and in the overdub's colour
             const auto x = inner.getX() + inner.getWidth() * (float) looper.getPosition() / (float) length;
-            g.setColour (juce::Colours::white.withAlpha (s == State::stopped ? 0.4f : 1.0f));
-            g.fillRoundedRectangle (x - 1.0f, wave.getY() + 3.0f, 2.0f, wave.getHeight() - 6.0f, 1.0f);
-        }
-        else if (aboutToRecord && waveArea.getHeight() >= 24)
-        {
-            g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
-            g.setFont (juce::FontOptions (13.0f));
-            g.drawText (s == State::waiting ? "Play to begin recording" : "Recording starts after the count-in",
-                        wave.toNearestInt(), juce::Justification::centred);
-        }
+            const bool dubbing = s == State::overdubbing;
+            const auto headWidth = dubbing ? 3.0f : 2.0f;
+            g.setColour (dubbing ? Curve::Colours::warning : juce::Colours::white.withAlpha (s == State::stopped ? 0.4f : 1.0f));
+            g.fillRoundedRectangle (x - headWidth * 0.5f, inner.getY() - 2.0f, headWidth, inner.getHeight() + 4.0f, 1.0f);
         }
 
-        // The options, as a card: those there's room for, in a small window
-        if (! optionsArea.isEmpty())
+        // A word in the middle of the screen, when there's no loop to show, or something changed
+        // that the loop doesn't show
+        juce::String message;
+        bool big = false;
+
+        if (dropHover)
+            message = "Drop to load it as the loop";
+        else if (s == State::countIn && ! off)
         {
-            g.setColour (Curve::Colours::surface);
-            g.fillRoundedRectangle (optionsArea.toFloat(), 8.0f);
+            message = juce::String (looper.getCountInBeat());
+            big = true;
+        }
+        else if (flashUntil > juce::Time::getMillisecondCounter())
+            message = flash;
+        else if (off)
+            message = length > 0 ? "The loop is kept" : "";
+        else if (s == State::waiting)
+            message = "Play to begin recording";
+        else if (s == State::empty)
+            message = "Press Record to record a loop, or drop an audio file here";
+
+        if (message.isNotEmpty() && waveArea.getHeight() >= 24)
+        {
+            const auto font = big ? juce::FontOptions (juce::jmin (40.0f, inner.getHeight() * 0.8f), juce::Font::bold) : juce::FontOptions (13.0f);
+            const auto textWidth = juce::GlyphArrangement::getStringWidth (font, message) + 24.0f;
+            const auto pill = inner.withSizeKeepingCentre (juce::jmin (inner.getWidth(), textWidth), big ? inner.getHeight() : 24.0f);
+
+            // Over the loop, on a backing so it reads
+            if (! big && (! overview.empty() || length > 0))
+            {
+                g.setColour (juce::Colour (0xff131418).withAlpha (0.85f));
+                g.fillRoundedRectangle (pill, 12.0f);
+            }
+
+            g.setColour (big ? Curve::Colours::danger : Curve::Colours::dimText.brighter (0.2f));
+            g.setFont (font);
+            g.drawText (message, pill, juce::Justification::centred, true);
         }
     }
 
     // Zoomed, and as it first opens: every control showing, at its normal size
-    juce::Point<int> getZoomSize() const override   { return { 520, 500 }; }
+    juce::Point<int> getZoomSize() const override   { return { 540, fullHeight + 14 }; }
 
     void resized() override
     {
-        isCompact = getWidth() < fullWidth || getHeight() < fullHeight;
+        const auto width = getWidth(), height = getHeight();
 
-        for (auto* c : std::initializer_list<juce::Component*> { &levelSlider, &feedbackSlider, &levelLabel, &feedbackLabel, &startLabel,
-                                                                &startBox, &syncButton, &fadeButton, &reverseButton, &halfSpeedButton,
-                                                                &saveButton })
-            c->setVisible (! isCompact);
+        // What fits: the footswitches and the screen always; then the knobs; then the options
+        const bool small = width < fullWidth || height < fullHeight;
+        const bool showsOptions = ! small;
+        const auto m = small ? 6 : margin;
+        const auto pad = small ? 8 : panelPadding;
+        panelArea = juce::Rectangle<int>::leftTopRightBottom (m, m, width - m, showsOptions ? height - belowPanel : height - m);
+        auto r = panelArea.reduced (pad);
 
-        mainButton.isCompact = isCompact;
+        // Room for the screen, with the loop at its smallest, the knobs and the footswitches
+        const bool showsKnobs = width >= minKnobsWidth
+                                 && r.getHeight() >= 12 + statusHeight + 8 + minWaveHeight + gap + knobsHeight + gap + minSwitchHeight;
 
-        if (isCompact)
+        for (auto* c : std::initializer_list<juce::Component*> { &startLabel, &startBox, &syncButton, &fadeButton, &saveButton, &loadButton })
+            c->setVisible (showsOptions);
+
+        for (auto* c : std::initializer_list<juce::Component*> { &levelSlider, &feedbackSlider, &levelLabel, &feedbackLabel,
+                                                                &reverseButton, &halfSpeedButton })
+            c->setVisible (showsKnobs);
+
+        // From the bottom: the footswitches, as tall as they're made to be, less if it's small
+        const auto spare = r.getHeight() - minStatusHeight - gap - (showsKnobs ? knobsHeight + gap : 0);
+        const auto switchHeight = juce::jlimit (juce::jmin (minSwitchHeight, r.getHeight()), switchesHeight, spare - minWaveHeight - gap);
+        layOutSwitches (r.removeFromBottom (switchHeight));
+        r.removeFromBottom (gap);
+
+        if (showsKnobs)
         {
-            layOutCompact();
-            return;
+            layOutKnobs (r.removeFromBottom (knobsHeight));
+            r.removeFromBottom (gap);
         }
 
-        auto r = getLocalBounds().reduced (18, 16);
+        // The screen takes the rest: what it's doing on top, then the loop, if there's room
+        screenArea = r;
+        auto screen = r.reduced (10, 6);
+        const bool showsWave = screen.getHeight() >= statusHeight + 4 + minWaveHeight / 2;
+        statusArea = screen.removeFromTop (showsWave ? statusHeight : screen.getHeight());
+        waveArea = showsWave ? screen.withTrimmedTop (4).withTrimmedBottom (4) : juce::Rectangle<int>();
 
-        auto top = r.removeFromTop (72);
-        lightArea = top.removeFromLeft (72);
-        top.removeFromLeft (16);
-        infoArea = top;
-
-        r.removeFromTop (14);
-        // Taller, the loop takes the extra height, so there's no empty space under the rest
-        waveArea = r.removeFromTop (juce::jmax (minWaveHeight, r.getHeight() - belowWave));
-
-        r.removeFromTop (14);
-        auto buttons = r.removeFromTop (52);
-        const auto small = (buttons.getWidth() - 12 * 4) / 7;
-        clearButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (12);
-        undoButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (12);
-        stopButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (12);
-        onceButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (12);
-        mainButton.setBounds (buttons);
-
-        r.removeFromTop (16);
-        optionsArea = r.removeFromTop (optionsHeight);
-        auto options = optionsArea.reduced (14, 10);
-
-        const auto row = [&options] (juce::Label& label)
+        if (showsOptions)
         {
-            auto line = options.removeFromTop (32);
-            label.setBounds (line.removeFromLeft (labelWidth));
-            line.removeFromLeft (10);
-            return line.withSizeKeepingCentre (line.getWidth(), 26);
-        };
+            auto below = juce::Rectangle<int> (margin + 6, panelArea.getBottom() + 10, width - 2 * margin - 12, belowPanel - 10 - 10);
+            // The loop's file, in and out, at the right
+            auto first = below.removeFromTop (28);
+            loadButton.setBounds (first.removeFromRight (120));
+            startLabel.setBounds (first.removeFromLeft (42));
+            first.removeFromLeft (8);
+            startBox.setBounds (first.removeFromLeft (juce::jmin (210, first.getWidth() - 8)));
 
-        levelSlider.setBounds (row (levelLabel));
-        feedbackSlider.setBounds (row (feedbackLabel));
-        startBox.setBounds (row (startLabel).withWidth (230));
-
-        for (auto pair : { std::pair { &syncButton, &fadeButton }, { &reverseButton, &halfSpeedButton } })
-        {
-            auto line = options.removeFromTop (32).withTrimmedLeft (labelWidth + 10);
-            // Half the row each: taken before it's used, as the call after it would see the row halved
-            const auto left = line.removeFromLeft (line.getWidth() / 2);
-            pair.first->setBounds (left.withSizeKeepingCentre (left.getWidth(), 26));
-            pair.second->setBounds (line.withSizeKeepingCentre (line.getWidth(), 26));
+            below.removeFromTop (6);
+            auto second = below.removeFromTop (28);
+            saveButton.setBounds (second.removeFromRight (120));
+            second.removeFromLeft (50);
+            syncButton.setBounds (second.removeFromLeft (140));
+            fadeButton.setBounds (second.removeFromLeft (juce::jmin (160, second.getWidth())));
         }
-
-        r.removeFromTop (12);
-        saveButton.setBounds (r.removeFromTop (28).removeFromRight (130));
     }
 
 private:
-    static constexpr int labelWidth = 92, compactLabelWidth = 84;
+    static constexpr int margin = 8, panelPadding = 10, gap = 8;
+    static constexpr int statusHeight = 44, minStatusHeight = 24, minWaveHeight = 40;
+    static constexpr int knobsHeight = Curve::Faceplate::Layout::labelHeight + 70, minKnobsWidth = 380;
+    static constexpr int switchesHeight = 104, minSwitchHeight = 64;
+    static constexpr int belowPanel = 10 + 28 + 6 + 28 + 10;
+    static constexpr int fullWidth = 480;
+    static constexpr int fullHeight = margin + 2 * panelPadding + 12 + statusHeight + 8 + 70 + gap + knobsHeight + gap + switchesHeight + belowPanel;
 
-    // Below this, what's played with: the light, the loop and the buttons, then as many of the
-    // options as there's room for, the most used first. All of them are back in the full layout
-    static constexpr int optionsHeight = 5 * 32 + 20, minWaveHeight = 76;
-    static constexpr int belowWave = 14 + 52 + 16 + optionsHeight + 12 + 28;
-    static constexpr int fullWidth = 460, fullHeight = 2 * 16 + 72 + 14 + minWaveHeight + belowWave;
-    bool isCompact = false;
-
-    void layOutCompact()
+    void layOutSwitches (juce::Rectangle<int> row)
     {
-        auto r = getLocalBounds().reduced (12, 10);
+        // The looper's five, evenly spaced, then its bypass a little apart, as on a pedal
+        const auto apart = juce::jmin (16, row.getWidth() / 30);
+        const auto slot = (row.getWidth() - apart) / 6;
+        const auto width = juce::jmin (slot, 86);
+        int i = 0;
 
-        // A row is a label and its control, or one or two switches: two side by side if there's room
-        struct Row { juce::Label* label; juce::Component* first; juce::Component* second; };
-        const auto rowWidth = r.getWidth() - 20;
-        const bool pairsFit = (rowWidth - compactLabelWidth - 8) / 2 >= 130;
-
-        std::vector<Row> rows { { &levelLabel, &levelSlider, nullptr }, { &startLabel, &startBox, nullptr } };
-
-        for (auto pair : { std::pair<juce::Component*, juce::Component*> { &reverseButton, &halfSpeedButton },
-                           { &syncButton, &fadeButton } })
+        for (auto* sw : { &mainSwitch, &onceSwitch, &stopSwitch, &undoSwitch, &clearSwitch, &bypassSwitch })
         {
-            if (pairsFit)
-            {
-                rows.push_back ({ nullptr, pair.first, pair.second });
-            }
-            else
-            {
-                rows.push_back ({ nullptr, pair.first, nullptr });
-                rows.push_back ({ nullptr, pair.second, nullptr });
-            }
+            const auto x = row.getX() + i * slot + (i == 5 ? apart : 0);
+            sw->setBounds (juce::Rectangle<int> (x, row.getY(), slot, row.getHeight()).withSizeKeepingCentre (width, row.getHeight()));
+            ++i;
         }
-
-        rows.push_back ({ &feedbackLabel, &feedbackSlider, nullptr });
-        rows.push_back ({ nullptr, &saveButton, nullptr });
-
-        // What's played with first, at a comfortable size; the options in what's left
-        constexpr int rowHeight = 30, essentials = 48 + 6 + 60 + 8 + 44 + 8;
-        const auto spare = r.getHeight() - essentials - 12;
-        const auto shown = spare >= rowHeight ? juce::jmin ((int) rows.size(), spare / rowHeight) : 0;
-
-        if (shown > 0)
-        {
-            optionsArea = r.removeFromBottom (shown * rowHeight + 12);
-            r.removeFromBottom (8);
-            auto options = optionsArea.reduced (10, 6);
-
-            for (int i = 0; i < shown; ++i)
-            {
-                const auto& row = rows[(size_t) i];
-                // Switches line up with the controls, after the labels' column
-                auto line = options.removeFromTop (rowHeight);
-                const auto labelArea = line.removeFromLeft (compactLabelWidth);
-                line.removeFromLeft (8);
-
-                if (row.label != nullptr)
-                {
-                    row.label->setBounds (labelArea);
-                    row.label->setVisible (true);
-                }
-
-                const auto control = line.withSizeKeepingCentre (line.getWidth(), 24);
-
-                if (row.first == &saveButton)
-                {
-                    saveButton.setBounds (control.withTrimmedLeft (juce::jmax (0, control.getWidth() - 130)));
-                }
-                else if (row.second != nullptr)
-                {
-                    auto left = control;
-                    const auto right = left.removeFromRight (left.getWidth() / 2);
-                    row.first->setBounds (left);
-                    row.second->setBounds (right);
-                    row.second->setVisible (true);
-                }
-                else
-                {
-                    row.first->setBounds (row.first == &startBox ? control.withWidth (juce::jmin (control.getWidth(), 230)) : control);
-                }
-
-                row.first->setVisible (true);
-            }
-        }
-        else
-        {
-            optionsArea = {};
-        }
-
-        auto buttons = r.removeFromBottom (juce::jlimit (36, 52, r.getHeight() / 3));
-        r.removeFromBottom (8);
-
-        auto top = r.removeFromTop (juce::jlimit (32, 56, r.getHeight() / 2));
-        lightArea = top.removeFromLeft (top.getHeight());
-        top.removeFromLeft (10);
-        infoArea = top;
-
-        r.removeFromTop (6);
-        waveArea = r;
-
-        const auto gap = 8;
-        const auto small = juce::jmax (44, (buttons.getWidth() - gap * 4) / 6);
-        clearButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (gap);
-        undoButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (gap);
-        stopButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (gap);
-        onceButton.setBounds (buttons.removeFromRight (small));
-        buttons.removeFromRight (gap);
-        mainButton.setBounds (buttons);
     }
 
-    //==============================================================================
-    // The main control, as big as a footswitch, labelled with what it does next, in the colour of
-    // what it'll be doing
-    struct MainButton final : public juce::Button
+    void layOutKnobs (juce::Rectangle<int> row)
     {
-        MainButton() : Button ("Loop") {}
-        juce::String title, hint;
-        juce::Colour colour;
-        bool isCompact = false;
+        using namespace Curve::Faceplate;
+        constexpr int slotWidth = 92;
+        Layout::placeKnob (levelSlider, levelLabel, row.getX(), row.getY(), slotWidth, row.getHeight() - Layout::labelHeight);
+        Layout::placeKnob (feedbackSlider, feedbackLabel, row.getX() + slotWidth, row.getY(), slotWidth, row.getHeight() - Layout::labelHeight);
 
-        void paintButton (juce::Graphics& g, bool highlighted, bool down) override
-        {
-            const auto r = getLocalBounds().toFloat().reduced (0.5f);
-            g.setColour (colour.withMultipliedSaturation (0.85f).withMultipliedBrightness (down ? 0.75f : highlighted ? 0.95f : 0.85f));
-            g.fillRoundedRectangle (r, 8.0f);
-
-            auto text = getLocalBounds().reduced (isCompact ? 10 : 14, 6);
-            g.setColour (juce::Colours::white);
-
-            // Too short for the hint: the title alone, in the middle
-            if (getHeight() < 44)
-            {
-                g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
-                g.drawText (title, text, juce::Justification::centredLeft, true);
-                return;
-            }
-
-            g.setFont (juce::FontOptions (isCompact ? 15.0f : 17.0f, juce::Font::bold));
-            g.drawText (title, text.removeFromTop (text.getHeight() * 11 / 20), juce::Justification::bottomLeft, true);
-            g.setColour (juce::Colours::white.withAlpha (0.8f));
-            g.setFont (juce::FontOptions (12.0f));
-            g.drawText (hint, text, juce::Justification::topLeft, true);
-        }
-    };
-
-    static void setUpLabelStyle (juce::Label& l)
-    {
-        l.setFont (juce::FontOptions (13.0f));
-        l.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        l.setJustificationType (juce::Justification::centredRight);
-    }
-
-    void setUpLabel (juce::Label& l, const char* text)
-    {
-        l.setText (text, juce::dontSendNotification);
-        setUpLabelStyle (l);
-        addAndMakeVisible (l);
+        // Reverse and Half Speed, played with as the knobs are, to their right
+        auto toggles = row.withTrimmedLeft (2 * slotWidth + 16).withSizeKeepingCentre (juce::jmin (140, row.getWidth() - 2 * slotWidth - 16), 56);
+        reverseButton.setBounds (toggles.removeFromTop (26));
+        toggles.removeFromTop (4);
+        halfSpeedButton.setBounds (toggles.removeFromTop (26));
     }
 
     juce::String getTitle() const
     {
+        if (looper.isLooperBypassed())
+            return "Bypassed";
+
         switch (looper.getState())
         {
             case State::empty:       return "Ready to loop";
@@ -501,6 +469,9 @@ private:
 
         if (looper.getTimeSignature() != "4/4")
             tempo << ", " << looper.getTimeSignature();
+
+        if (looper.isLooperBypassed())
+            return looper.getLoopLength() > 0 ? "Switch it on to play the loop" : "Switch it on to record";
 
         if (s == State::empty || s == State::waiting || s == State::countIn)
         {
@@ -529,84 +500,131 @@ private:
             detail << dot << looper.getLayers() << (looper.getLayers() == 1 ? " layer" : " layers");
 
         if (looper.getReverseParameter().isOn())   detail << dot << "Reverse";
-        if (looper.getHalfSpeedParameter().isOn()) detail << dot << "Half Speed";
+        if (halfPlayed)                            detail << dot << "Half Speed";
 
         return detail;
     }
 
     void timerCallback() override
     {
+        const auto s = looper.getState();
+        const auto length = looper.getLoopLength();
+        const auto now = juce::Time::getMillisecondCounter();
+
         // Not while the layout leaves the loop out, in a small window
         if (waveArea.getHeight() >= 12)
-            looper.getOverview (overview, juce::jmax (1, (waveArea.getWidth() - 12) / 3));
+            looper.getOverview (overview, juce::jmax (1, waveArea.getWidth() / 3));
         else
             overview.clear();
+
+        // Overdubbing: how far it's gone round since it started, to show what it's recorded over
+        if (s == State::overdubbing && length > 0)
+        {
+            const auto position = looper.getPosition();
+
+            if (! wasDubbing)
+            {
+                dubStart = position;
+                dubTravel = 0.0;
+            }
+            else
+            {
+                auto moved = looper.getReverseParameter().isOn() ? lastPosition - position : position - lastPosition;
+
+                if (moved < 0)
+                    moved += length;
+
+                dubTravel = juce::jmin ((double) length, dubTravel + moved);
+            }
+
+            lastPosition = position;
+        }
+
+        wasDubbing = s == State::overdubbing;
+
+        // Undone or redone: said for a moment, as the loop may not look any different
+        if (const auto count = looper.getUndoCount(); count != shownUndoCount)
+        {
+            shownUndoCount = count;
+            flash = looper.canRedo() ? "Last overdub undone: Redo puts it back" : "Overdub put back: Undo takes it out again";
+            flashUntil = now + 2500;
+        }
 
         update();
 
         // Each part only when what it shows has changed, e.g. only the loop as it plays
-        const auto s = looper.getState();
-        const bool aboutToRecord = s == State::waiting || s == State::countIn;
+        const bool off = looper.isLooperBypassed();
+        const bool recording = ! off && (s == State::recording || s == State::overdubbing);
 
-        headerDrawn.add ((int) s);
-        headerDrawn.add (aboutToRecord ? (int) (juce::Time::getMillisecondCounter() / 16) : 0);   // the light pulses
-        headerDrawn.add (s == State::countIn ? looper.getCountInBeat() : 0);
-        headerDrawn.add (s == State::playing && looper.isPlayingOnce());
-        headerDrawn.add ((long long) (getTitle() + "\n" + getDetail()).hashCode64());
+        statusDrawn.add ((int) s);
+        statusDrawn.add (off);
+        statusDrawn.add (recording ? (int) (now / 16) : 0);   // the REC light pulses
+        statusDrawn.add ((long long) (getTitle() + "\n" + getDetail()).hashCode64());
 
-        if (headerDrawn.changed())
-            repaint (lightArea.getUnion (infoArea));
+        if (statusDrawn.changed())
+            repaint (statusArea);
 
         waveDrawn.add ((int) s);
+        waveDrawn.add (off);
+        waveDrawn.add (dropHover);
+        waveDrawn.add (s == State::countIn ? looper.getCountInBeat() : 0);
+        waveDrawn.add (flashUntil > now);
+        waveDrawn.add ((long long) flash.hashCode64());
 
         for (const auto peak : overview)
             waveDrawn.add ((double) peak, 0.002);
 
-        const auto length = looper.getLoopLength();
         waveDrawn.add (length > 0 ? (double) looper.getPosition() / (double) length * waveArea.getWidth() : -1.0, 0.25);
+        waveDrawn.add (s == State::overdubbing && length > 0 ? dubTravel / length * waveArea.getWidth() : 0.0, 0.5);
 
         if (waveDrawn.changed())
-            repaint (waveArea);
+            repaint (waveArea.expanded (2, 3));
     }
 
     void update()
     {
         const auto s = looper.getState();
         const bool hasLoop = looper.getLoopLength() > 0;
+        const bool off = looper.isLooperBypassed();
         const auto start = looper.getStart();
+        const bool blink = (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
 
-        // What the main button does next, and the colour of what it'll be doing
+        // The main footswitch: named for what it does next, its light in the colour of what the loop's
+        // doing, blinking while it waits to record
+        juce::String caption;
+        bool lit = true;
+
         switch (s)
         {
-            case State::empty:
-                mainButton.title = "Record";
-                mainButton.hint = start == LooperNode::Start::countIn ? "after a 1-bar count-in"
-                                : start == LooperNode::Start::onSound ? "when sound starts" : "the first loop";
-                mainButton.colour = Curve::Colours::danger;
-                break;
+            case State::empty:       caption = "Record";  lit = false; break;
             case State::waiting:
-            case State::countIn:     mainButton.title = "Cancel";  mainButton.hint = "cancel the recording"; mainButton.colour = Curve::Colours::control.brighter (0.3f); break;
-            case State::recording:   mainButton.title = "Play";    mainButton.hint = "close the loop and play"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
-            case State::playing:     mainButton.title = "Overdub"; mainButton.hint = "layer over the loop"; mainButton.colour = Curve::Colours::warning.darker (0.35f); break;
-            case State::overdubbing: mainButton.title = "Play";    mainButton.hint = "finish the overdub"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
-            case State::stopped:     mainButton.title = "Play";    mainButton.hint = "play from the start"; mainButton.colour = Curve::Colours::success.darker (0.3f); break;
+            case State::countIn:     caption = "Cancel";  lit = blink; break;
+            case State::recording:   caption = "Play";    break;
+            case State::playing:     caption = "Overdub"; break;
+            case State::overdubbing: caption = "Play";    break;
+            case State::stopped:     caption = "Play";    lit = false; break;
         }
 
-        // Only when it changes
-        if (mainButton.title != shownMainTitle || mainButton.hint != shownMainHint || mainButton.colour != shownMainColour)
-        {
-            shownMainTitle = mainButton.title;
-            shownMainHint = mainButton.hint;
-            shownMainColour = mainButton.colour;
-            mainButton.repaint();
-        }
+        mainSwitch.setMomentary (caption);
+        mainSwitch.setLedColour (getStateColour (s));
+        mainSwitch.setToggleState (lit && ! off, juce::dontSendNotification);
+        mainSwitch.setTooltip (getMainTip (s, start) + " (MIDI-learnable)");
 
-        stopButton.setEnabled (s == State::playing || s == State::overdubbing || s == State::recording);
-        onceButton.setEnabled (s == State::recording || (hasLoop && (s == State::playing || s == State::overdubbing || s == State::stopped)));
-        undoButton.setButtonText (looper.canRedo() ? "Redo" : "Undo");
-        undoButton.setEnabled (looper.canUndo() || looper.canRedo() || s == State::overdubbing);
-        clearButton.setEnabled (s != State::empty);
+        // Play Once lit while it plays once; Stop, while fading out, stops at once
+        onceSwitch.setLedColour (Curve::Colours::success);
+        onceSwitch.setToggleState (! off && s == State::playing && looper.isPlayingOnce(), juce::dontSendNotification);
+        stopSwitch.setMomentary (s == State::playing && looper.isFadingOut() ? "Stop Now" : "Stop");
+        undoSwitch.setMomentary (looper.canRedo() ? "Redo" : "Undo");
+
+        // Off, the footswitches do nothing, so they look it
+        setUsable (mainSwitch, ! off);
+        setUsable (stopSwitch, ! off && (s == State::playing || s == State::overdubbing || s == State::recording));
+        setUsable (onceSwitch, ! off && (s == State::recording || (hasLoop && (s == State::playing || s == State::overdubbing || s == State::stopped))));
+        setUsable (undoSwitch, ! off && (looper.canUndo() || looper.canRedo() || s == State::overdubbing));
+        setUsable (clearSwitch, ! off && s != State::empty);
+
         saveButton.setEnabled (hasLoop);
+        loadButton.setEnabled (! off);
         startBox.setEnabled (s == State::empty);
 
         if (syncButton.getToggleState() != looper.isSyncedToTempo())
@@ -617,6 +635,124 @@ private:
 
         if (startBox.getSelectedItemIndex() != (int) start)
             startBox.setSelectedItemIndex ((int) start, juce::dontSendNotification);
+    }
+
+    static juce::String getMainTip (State s, LooperNode::Start start)
+    {
+        switch (s)
+        {
+            case State::empty:       return start == LooperNode::Start::countIn ? "Records the first loop, after a 1-bar count-in"
+                                          : start == LooperNode::Start::onSound ? "Records the first loop when sound starts" : "Records the first loop";
+            case State::waiting:
+            case State::countIn:     return "Cancels the recording";
+            case State::recording:   return "Closes the loop and plays it";
+            case State::playing:     return "Overdubs: records over the loop as it plays";
+            case State::overdubbing: return "Finishes the overdub, and plays on";
+            case State::stopped:     return "Plays the loop from the start";
+        }
+
+        return {};
+    }
+
+    static void setUsable (juce::Component& c, bool usable)
+    {
+        if (c.isEnabled() != usable)
+        {
+            c.setEnabled (usable);
+            c.setAlpha (usable ? 1.0f : 0.35f);
+        }
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return files.size() == 1 && LooperNode::canLoad (juce::File (files[0]));
+    }
+
+    void fileDragEnter (const juce::StringArray&, int, int) override    { setDropHover (true); }
+    void fileDragExit (const juce::StringArray&) override               { setDropHover (false); }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        setDropHover (false);
+        load (juce::File (files[0]));
+    }
+
+    void setDropHover (bool hovering)
+    {
+        if (dropHover != hovering)
+        {
+            dropHover = hovering;
+            repaint (screenArea);
+        }
+    }
+
+    void chooseFileToLoad()
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+
+        chooser = std::make_unique<juce::FileChooser> ("Load Loop", CurveFolders::get (CurveFolders::Kind::recordings), formats.getWildcardForAllFormats());
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safeThis = SafePointer<LooperEditor> (this)] (const juce::FileChooser& fc)
+                              {
+                                  if (safeThis != nullptr && fc.getResult() != juce::File())
+                                      safeThis->load (fc.getResult());
+                              });
+    }
+
+    // In place of the loop there, once that's agreed to: it can't be undone
+    void load (const juce::File& file)
+    {
+        if (looper.isLooperBypassed())
+        {
+            showFlash ("Switch the Looper on to load a loop");
+            return;
+        }
+
+        if (looper.getLoopLength() <= 0 && looper.getState() != State::recording)
+        {
+            loadNow (file);
+            return;
+        }
+
+        auto options = juce::MessageBoxOptions::makeOptionsOkCancel (juce::MessageBoxIconType::QuestionIcon, "Replace the Loop?",
+                                                                    "Loading \"" + file.getFileName() + "\" replaces the loop that's there. "
+                                                                    "Save it as a file first to keep it.",
+                                                                    "Replace", "Cancel", this);
+        juce::NativeMessageBox::showAsync (options, [safeThis = SafePointer<LooperEditor> (this), file] (int result)
+        {
+            if (safeThis != nullptr && result == 1)
+                safeThis->loadNow (file);
+        });
+    }
+
+    void loadNow (const juce::File& file)
+    {
+        switch (looper.loadLoop (file))
+        {
+            case LooperNode::LoadResult::loaded:
+                showFlash ("Loaded " + file.getFileNameWithoutExtension());
+                break;
+
+            case LooperNode::LoadResult::shortened:
+                showFlash ("Loaded the first " + juce::String (LooperNode::maxSeconds) + " seconds of " + file.getFileNameWithoutExtension());
+                break;
+
+            case LooperNode::LoadResult::notReady:
+                showFlash ("Switch the Looper on to load a loop");
+                break;
+
+            case LooperNode::LoadResult::unreadable:
+                juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't Load the Loop",
+                                                             "\"" + file.getFileName() + "\" couldn't be read as audio, or is too short to loop.");
+                break;
+        }
+    }
+
+    void showFlash (const juce::String& text)
+    {
+        flash = text;
+        flashUntil = juce::Time::getMillisecondCounter() + 2500;
     }
 
     void save()
@@ -641,20 +777,29 @@ private:
     }
 
     LooperNode& looper;
-    MainButton mainButton;
-    juce::TextButton onceButton, stopButton, undoButton, clearButton, saveButton;
+    Curve::Faceplate::KnobLook knobLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
+    Curve::BypassSwitch mainSwitch, onceSwitch, stopSwitch, undoSwitch, clearSwitch, bypassSwitch;
+    juce::TextButton saveButton, loadButton;
     juce::Slider levelSlider, feedbackSlider;
     juce::Label levelLabel, feedbackLabel, startLabel;
     juce::ComboBox startBox;
     juce::ToggleButton syncButton, fadeButton, reverseButton, halfSpeedButton;
     std::unique_ptr<InternalSliderBinding> levelBinding, feedbackBinding;
-    std::unique_ptr<InternalButtonBinding> reverseBinding, halfSpeedBinding;
+    std::unique_ptr<InternalButtonBinding> reverseBinding, halfSpeedBinding, bypassBinding;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> lightArea, infoArea, waveArea, optionsArea;
+    juce::Rectangle<int> panelArea, screenArea, statusArea, waveArea;
     std::vector<float> overview;
-    DrawnState headerDrawn, waveDrawn;
-    juce::String shownMainTitle, shownMainHint;
-    juce::Colour shownMainColour;
+    DrawnState statusDrawn, waveDrawn;
+
+    // Overdubbing: where it started, and how far round it's gone since, in the loop's samples
+    bool wasDubbing = false;
+    int dubStart = 0, lastPosition = 0;
+    double dubTravel = 0.0;
+
+    int shownUndoCount = 0;
+    bool dropHover = false;
+    juce::String flash;
+    juce::uint32 flashUntil = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LooperEditor)
 };

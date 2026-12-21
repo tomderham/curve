@@ -288,20 +288,30 @@ Las grabaciones se guardan en tu Escritorio, o en la carpeta elegida en la pesta
 
 ### Looper
 
-Hace loops con lo que entra, como un pedal de loop. Estéreo. Asigna sus botones a pedales con [MIDI Learn](midi-control.md) para usarlo sin manos.
+Hace loops con lo que entra, como un pedal de loop. Estéreo. Asigna sus pedales a pedales reales con [MIDI Learn](midi-control.md) para usarlo sin manos.
 
-- **El botón principal** graba, cierra el loop y lo reproduce, superpone grabaciones sobre él y lo vuelve a reproducir, por turnos. Muestra lo que hará a continuación.
-- **Stop** detiene el loop. Mientras graba, cierra el loop y lo reproduce, como el botón principal. Asignado a un controlador, también vuelve a reproducir un loop detenido. **Undo** deshace la última superposición, y Redo la recupera. **Clear** borra el loop.
-- **Once** reproduce el loop una vez desde el principio y luego se detiene. Púlsalo de nuevo mientras suena para empezarlo otra vez, para tartamudeos y frases repetidas. Mientras graba, cierra el loop y lo reproduce una vez. Una superposición mientras suena hace que el loop vuelva a repetirse.
-- **Start:** si la primera grabación empieza al momento (Immediately), tras una cuenta atrás de un compás al tempo y compás del preset (After a 1-Bar Count-in), o cuando entra sonido (When Sound Starts).
-- **Sync to Tempo:** redondea el primer loop a un número entero de compases según el [tempo y el compás](editor.md) del preset.
+Su ventana está dispuesta como un pedal: una pantalla que muestra lo que hace Looper y el loop, con el punto donde suena; perillas; y una fila de pedales, que actúan al pisarlos, no al soltarlos.
+
+- **El pedal principal** graba, cierra el loop y lo reproduce, superpone grabaciones sobre él y lo vuelve a reproducir, por turnos. Su nombre dice lo que hará a continuación, y su luz muestra lo que hace el loop: roja al grabar, amarilla al superponer, verde al reproducir, y parpadea mientras espera para grabar.
+- Mientras graba o superpone, la pantalla muestra REC. Al superponer, también sombrea la parte del loop grabada encima hasta el momento.
+- **Play Once** reproduce el loop una vez desde el principio y luego se detiene. Púlsalo de nuevo mientras suena para empezarlo otra vez, para tartamudeos y frases repetidas. Mientras graba, cierra el loop y lo reproduce una vez. Una superposición mientras suena hace que el loop vuelva a repetirse.
+- **Stop** detiene el loop. Mientras graba, cierra el loop y lo reproduce, como el pedal principal. Asignado a un controlador, también vuelve a reproducir un loop detenido.
+- **Undo** quita del loop la última superposición, y **Redo** la recupera. La pantalla dice cuál de las dos hizo, ya que el loop puede verse igual.
+- **Clear** borra el loop.
+- **On** enciende y apaga Looper, como el bypass de Curve. En bypass, cierra una toma o superposición en curso, detiene el loop y lo conserva, y deja pasar lo que entra. Sus demás pedales no hacen nada hasta que vuelva a estar encendido.
 - **Loop Volume:** el volumen al que suena el loop.
 - **Older Layers:** cuánto de lo que ya hay conserva cada superposición, desde el 100% hacia abajo. Los valores más bajos hacen que las capas antiguas se desvanezcan.
-- **Reverse** y **Half Speed:** reproducen el loop al revés, o a media velocidad, una octava más grave. Con Half Speed activado mientras grabas el primer loop, graba a media velocidad: el loop puede durar el doble, suena como lo tocaste, y al desactivar Half Speed suena el doble de rápido, una octava más agudo.
+- **Reverse** y **Half Speed:** reproducen el loop al revés, o a media velocidad, una octava más grave. Con Half Speed activado mientras grabas el primer loop, graba a media velocidad: el loop puede durar el doble, suena como lo tocaste, y al desactivar Half Speed suena el doble de rápido, una octava más agudo. Como una cinta más lenta, y como en los pedales de loop, Half Speed no conserva la afinación.
+
+Debajo del panel:
+
+- **Start:** si la primera grabación empieza al momento (Immediately), tras una cuenta atrás de un compás al tempo y compás del preset (After a 1-Bar Count-in), o cuando entra sonido (When Sound Starts).
+- **Sync to Tempo:** redondea el primer loop a un número entero de compases según el [tempo y el compás](editor.md) del preset.
 - **Fade Out on Stop:** Stop hace un fundido de salida del loop en 3 segundos. Pulsa Stop otra vez para parar al momento.
 - **Save as File...:** guarda el loop como archivo WAV de 24 bits. Los loops no se guardan con los presets.
+- **Load File...:** carga un archivo de audio, por ejemplo un loop que guardaste, como el loop, en lugar del que hay. También puedes soltar el archivo sobre la ventana. Si ya hay un loop, pregunta antes. El loop cargado queda detenido, listo para reproducir. De un archivo más largo solo se cargan los primeros 60 segundos.
 
-En una ventana más pequeña, Looper conserva los controles que usas al tocar y muestra tantas opciones como quepan, empezando por Loop Volume y Start.
+En una ventana más pequeña, Looper conserva la pantalla y los pedales, luego las perillas, y deja fuera lo que está debajo del panel.
 
 Un loop puede durar hasta 60 segundos, o 120 segundos grabado a media velocidad.
 

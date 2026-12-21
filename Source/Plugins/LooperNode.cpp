@@ -61,6 +61,11 @@ LooperNode::LooperNode()
     addHostedParameter (std::move (halfSpeedP));
 
     add ("playOnce", "Play Once", playOnceParam);
+
+    // After the others, so their indices, and the MIDI mapped to them, stay as they were
+    auto bypassP = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypassP.get();
+    addHostedParameter (std::move (bypassP));
 }
 
 LooperNode::~LooperNode()
@@ -95,7 +100,7 @@ void LooperNode::prepareToPlay (double sampleRate, int)
         fadeGain = 1.0f;
         fadeStep = fadeInStep = 0.0f;
         fadingOut = playingOnce = recordHalf = false;
-        restartAfterFade = halfPending = false;
+        restartAfterFade = halfPending = wasBypassed = false;
         dubIndex = -1;
         pendingRequest.store (none);
     }
@@ -136,6 +141,19 @@ void LooperNode::handleAsyncUpdate()
 // On the message thread
 void LooperNode::takePresses()
 {
+    // Off, as a pedal switched off: presses do nothing, rather than act once it's on again
+    if (bypassParam->isOn())
+    {
+        loadedLoop.reset();
+
+        for (auto* presses : { &pressedLoop, &pressedStop, &pressedUndo, &pressedClear, &pressedOnce })
+            presses->store (0);
+
+        stopTimer();
+        waitingSince = 0;
+        return;
+    }
+
     // One press per request, so none overwrites another before the audio thread has it, and each is
     // taken in the state the last left it in. If the audio thread hasn't taken the last yet, e.g.
     // between blocks, it's tried again in a moment
@@ -152,7 +170,21 @@ void LooperNode::takePresses()
 
         const auto s = getState();
 
-        if (take (pressedClear))
+        if (loadedLoop != nullptr)
+        {
+            // Into the copy that isn't played: the audio thread only swaps copies when asked, and
+            // nothing's waiting for it to
+            const auto length = loadedLoop->getNumSamples();
+            auto& into = loops[1 - active.load()];
+
+            for (int ch = 0; ch < into.getNumChannels(); ++ch)
+                into.copyFrom (ch, 0, *loadedLoop, juce::jmin (ch, loadedLoop->getNumChannels() - 1), 0, length);
+
+            loadedLoop.reset();
+            loadedLength = length;
+            request (load);
+        }
+        else if (take (pressedClear))
         {
             request (clear);
         }
@@ -206,7 +238,7 @@ void LooperNode::takePresses()
     // Waiting for the audio thread to take the last: tried again in a moment, unless there's
     // nothing more to take. Less often after a while, e.g. with the audio stopped, when it could
     // be a long wait
-    if (pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0
+    if (loadedLoop == nullptr && pressedLoop.load() <= 0 && pressedStop.load() <= 0 && pressedUndo.load() <= 0 && pressedClear.load() <= 0
         && pressedOnce.load() <= 0)
     {
         stopTimer();
@@ -484,6 +516,7 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
                 active = 1 - active.load();
                 undone = ! undone.load();
                 layers += undone.load() ? -1 : 1;
+                ++undoCount;
             }
             break;
 
@@ -504,6 +537,23 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
             startOnce();
             break;
 
+        case load:
+            // The file, put in the other copy: played from now, stopped, with nothing to undo
+            dubIndex = -1;
+            active = 1 - active.load();
+            loopLength = loadedLength.load();
+            recordedLength = targetLength = position = bars = countInBeat = 0;
+            layers = 1;
+            hasUndo = undone = false;
+            playingOnce = recordHalf = false;
+            restartAfterFade = false;
+            readPosition = 0.0;
+            fadeGain = 1.0f;
+            fadeStep = fadeInStep = 0.0f;
+            fadingOut = false;
+            state = (int) State::stopped;
+            break;
+
         case clear:
             dubIndex = -1;
             playingOnce = false;
@@ -518,6 +568,39 @@ void LooperNode::handleRequest (Request r, double samplesPerBar)
             break;
 
         case none:
+            break;
+    }
+}
+
+// Bypassed: a take or overdub is closed and kept, and the loop stops, quickly faded so it doesn't
+// click. Then only what comes in passes through
+void LooperNode::switchOff (double samplesPerBar)
+{
+    switch (getState())
+    {
+        case State::waiting:
+        case State::countIn:
+            countInBeat = 0;
+            state = (int) State::empty;
+            break;
+
+        case State::recording:
+            finishRecording (true, samplesPerBar);
+            break;
+
+        case State::overdubbing:
+            ++layers;
+            state = (int) State::playing;
+            [[fallthrough]];
+
+        case State::playing:
+            playingOnce = false;
+            restartAfterFade = false;
+            startFade (0.01);
+            break;
+
+        case State::empty:
+        case State::stopped:
             break;
     }
 }
@@ -810,7 +893,25 @@ void LooperNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     beatUnit.store (sig.denominator, std::memory_order_relaxed);
     const auto samplesPerBar = currentSampleRate * 60.0 / bpm * (sig.numerator * 4.0 / sig.denominator);
 
-    handleRequest ((Request) pendingRequest.exchange (none, std::memory_order_acq_rel), samplesPerBar);
+    // Taken once it's been acted on, not before: until then the message thread leaves the copies
+    // alone, e.g. one an undo is about to swap to
+    const auto request = (Request) pendingRequest.load (std::memory_order_acquire);
+    const bool bypassed = bypassParam->isOn();
+
+    if (bypassed)
+    {
+        if (! wasBypassed)
+            switchOff (samplesPerBar);
+    }
+    else
+    {
+        handleRequest (request, samplesPerBar);
+    }
+
+    if (request != none)
+        pendingRequest.store (none, std::memory_order_release);
+
+    wasBypassed = bypassed;
     level.setTargetValue (levelParam->get());
 
     const auto numSamples = buffer.getNumSamples();
@@ -947,6 +1048,81 @@ bool LooperNode::saveLoop (const juce::File& file)
     return temp.overwriteTargetFileWithTemporary();
 }
 
+bool LooperNode::canLoad (const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    return file.existsAsFile() && formats.findFormatForFileExtension (file.getFileExtension()) != nullptr;
+}
+
+// Message thread
+LooperNode::LoadResult LooperNode::loadLoop (const juce::File& file)
+{
+    const auto maxLength = getMaxLength();
+
+    if (maxLength <= 0 || bypassParam->isOn())
+        return LoadResult::notReady;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels <= 0)
+        return LoadResult::unreadable;
+
+    // As much of it as makes the longest loop, at the Looper's rate
+    const auto ratio = reader->sampleRate / currentSampleRate;
+    const auto fileLength = (juce::int64) reader->lengthInSamples;
+    const auto wanted = (juce::int64) std::ceil ((double) maxLength * ratio) + 16;
+    const auto toRead = (int) juce::jmin (fileLength, wanted);
+    const auto length = juce::jmin (maxLength, (int) std::floor ((double) toRead / ratio));
+
+    if (length < (int) (currentSampleRate * 0.1))
+        return LoadResult::unreadable;
+
+    juce::AudioBuffer<float> source (2, toRead + 16);
+    source.clear();
+
+    if (! reader->read (&source, 0, toRead, 0, true, reader->numChannels > 1))
+        return LoadResult::unreadable;
+
+    // Mono, on both sides
+    if (reader->numChannels == 1)
+        source.copyFrom (1, 0, source, 0, 0, toRead);
+
+    auto loop = std::make_unique<juce::AudioBuffer<float>> (2, length);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        if (juce::approximatelyEqual (ratio, 1.0))
+        {
+            loop->copyFrom (ch, 0, source, ch, 0, length);
+        }
+        else
+        {
+            juce::WindowedSincInterpolator interpolator;
+            interpolator.process (ratio, source.getReadPointer (ch), loop->getWritePointer (ch), length);
+        }
+    }
+
+    // Its ends faded over a few milliseconds, as a recorded loop's are, so it doesn't click each time round
+    const auto fade = juce::jmin (length / 4, (int) (0.004 * currentSampleRate));
+
+    if (fade >= 2)
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            loop->applyGainRamp (ch, 0, fade, 0.0f, 1.0f);
+            loop->applyGainRamp (ch, length - fade, fade, 1.0f, 0.0f);
+        }
+
+    const bool shortened = (double) fileLength / ratio > (double) maxLength + 1.0;
+
+    // Taken with the presses, once the audio thread has the last of them
+    loadedLoop = std::move (loop);
+    takePresses();
+    return shortened ? LoadResult::shortened : LoadResult::loaded;
+}
+
 void LooperNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("LOOPER");
@@ -957,6 +1133,7 @@ void LooperNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("feedback", (double) feedbackParam->get());
     xml.setAttribute ("reverse", reverseParam->isOn());
     xml.setAttribute ("halfSpeed", halfSpeedParam->isOn());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -971,6 +1148,7 @@ void LooperNode::setStateInformation (const void* data, int sizeInBytes)
         feedbackParam->setValueNotifyingHost ((float) xml->getDoubleAttribute ("feedback", 1.0));
         reverseParam->setValueNotifyingHost (xml->getBoolAttribute ("reverse") ? 1.0f : 0.0f);
         halfSpeedParam->setValueNotifyingHost (xml->getBoolAttribute ("halfSpeed") ? 1.0f : 0.0f);
+        bypassParam->setValueNotifyingHost (xml->getBoolAttribute ("bypass") ? 1.0f : 0.0f);
     }
 }
 

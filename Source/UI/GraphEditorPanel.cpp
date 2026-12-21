@@ -56,6 +56,7 @@
 #include "MultiCoreProcessing.h"
 #include "../Plugins/DrawnState.h"
 #include "../Plugins/InternalPlugins.h"
+#include "../Plugins/LooperNode.h"
 #include "../Plugins/MeterNode.h"
 #include "../Plugins/NodeBuses.h"
 #include "MainHostWindow.h"
@@ -1407,8 +1408,10 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             menu->addItem ("Configure Audio I/O", [this] { showWindow (PluginWindow::Type::audioIO); });
 
         // Rarely needed, so with the other ways of making a plug-in fit: for one with a bypass of its
-        // own, which the button uses, that doesn't act on it
-        if (auto* own = getProcessor(); own != nullptr && PluginGraph::canBeBypassed (*own) && PluginGraph::hasOwnBypass (*own))
+        // own, which the button uses, that doesn't act on it. Not the Looper's, which must run to
+        // switch off: bypassed by Curve, it would stop where it was, with presses waiting
+        if (auto* own = getProcessor(); own != nullptr && PluginGraph::canBeBypassed (*own) && PluginGraph::hasOwnBypass (*own)
+                                        && dynamic_cast<LooperNode*> (own) == nullptr)
             menu->addItem ("Use Curve's Bypass", true, graph.doesNodeUseCurveBypass (pluginID), [this]
             {
                 graph.setNodeUsesCurveBypass (pluginID, ! graph.doesNodeUseCurveBypass (pluginID));

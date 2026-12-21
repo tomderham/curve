@@ -289,20 +289,30 @@ Recordings are saved to your Desktop, or to the folder chosen in Preferences, in
 
 ### Looper
 
-Loops what comes in, like a looper pedal. Stereo. Map its buttons to footswitches with [MIDI Learn](midi-control.md) to play it hands-free.
+Loops what comes in, like a looper pedal. Stereo. Map its footswitches to real ones with [MIDI Learn](midi-control.md) to play it hands-free.
 
-- **The main button** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. It shows what it does next.
-- **Stop** stops the loop. While recording, it closes the loop and plays it, as the main button does. Mapped to a controller, it also plays a stopped loop again. **Undo** undoes the last overdub, and Redo puts it back. **Clear** clears the loop.
-- **Once** plays the loop once from the start, then stops. Press it again as it plays to start it over, for stutters and repeated phrases. While recording, it closes the loop and plays it once. Overdubbing as it plays sets the loop going round again.
-- **Start:** whether the first recording starts at once (Immediately), after a one-bar count-in at the preset's tempo and time signature (After a 1-Bar Count-in), or when sound comes in (When Sound Starts).
-- **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo and time signature](editor.md).
+Its window is laid out as a pedal: a screen that shows what the Looper is doing and the loop, with where it's playing; knobs; and a row of footswitches, which act as you press them, not as you let go.
+
+- **The main footswitch** records, closes the loop and plays it, overdubs onto it, and plays it again, in turn. Its name says what it does next, and its light shows what the loop is doing: red while recording, yellow while overdubbing, green while playing, blinking while it waits to record.
+- While it records or overdubs, the screen says REC. Overdubbing, it also shades the part of the loop recorded over so far.
+- **Play Once** plays the loop once from the start, then stops. Press it again as it plays to start it over, for stutters and repeated phrases. While recording, it closes the loop and plays it once. Overdubbing as it plays sets the loop going round again.
+- **Stop** stops the loop. While recording, it closes the loop and plays it, as the main footswitch does. Mapped to a controller, it also plays a stopped loop again.
+- **Undo** takes the last overdub out of the loop, and **Redo** puts it back. The screen says which it did, as the loop may look the same.
+- **Clear** clears the loop.
+- **On** switches the Looper on and off, as Curve's bypass does. Bypassed, it closes a take or overdub, stops and keeps the loop, and passes what comes in through. Its other footswitches do nothing until it's on again.
 - **Loop Volume:** how loud the loop plays.
 - **Older Layers:** how much of what's already there each overdub keeps, from 100% down. Lower values let older layers fade away.
-- **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down. With Half Speed on as you record the first loop, it records at half speed: the loop can be twice as long, plays back as you played it, and turning Half Speed off plays it twice as fast, an octave up.
+- **Reverse** and **Half Speed:** play the loop backwards, or at half speed, an octave down, as a tape slowed down. Half Speed doesn't keep the pitch, as on looper pedals. With Half Speed on as you record the first loop, it records at half speed: the loop can be twice as long, plays back as you played it, and turning Half Speed off plays it twice as fast, an octave up.
+
+Below the panel:
+
+- **Start:** whether the first recording starts at once (Immediately), after a one-bar count-in at the preset's tempo and time signature (After a 1-Bar Count-in), or when sound comes in (When Sound Starts).
+- **Sync to Tempo:** rounds the first loop to a whole number of bars at the preset's [tempo and time signature](editor.md).
 - **Fade Out on Stop:** Stop fades the loop out over 3 seconds. Press Stop again to stop at once.
 - **Save as File...:** saves the loop as a 24-bit WAV file. Loops aren't saved with presets.
+- **Load File...:** loads an audio file, for example a loop you saved, as the loop, in place of the one there. You can also drop the file on the window. If there's a loop already, it asks first. The loaded loop is stopped, ready to play. Only the first 60 seconds of a longer file are loaded.
 
-In a smaller window, the Looper keeps the controls you play with, and shows as many of its options as fit, starting with Loop Volume and Start.
+In a smaller window, the Looper keeps the screen and the footswitches, then the knobs, and leaves out what's below the panel.
 
 A loop can be up to 60 seconds long, or 120 seconds recorded at half speed.
 

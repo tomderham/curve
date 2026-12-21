@@ -525,6 +525,128 @@ static void testState()
                && std::abs (b.getLevelParameter().get() - 0.5f) < 1.0e-6f && b.getReverseParameter().isOn());
 }
 
+static void testBypass()
+{
+    Rig rig (120.0);
+    auto& bypass = rig.looper.getBypassParam();
+
+    // Bypassed while overdubbing: the overdub is kept, the loop stops, what comes in passes through
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int) { return 0.2f; });
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int) { return 0.1f; });
+
+    bypass.setValueNotifyingHost (1.0f);
+    rig.silence (blockSize);
+    check ("bypassed while overdubbing, it keeps the overdub and stops",
+           rig.looper.getState() == State::stopped && rig.looper.getLayers() == 2 && rig.looper.getLoopLength() > 0);
+
+    rig.out.clear();
+    rig.process (4800, [] (int) { return 0.3f; });
+    check ("bypassed, what comes in passes through alone", std::abs (rig.out[2400] - 0.3f) < 1.0e-6f);
+
+    // Presses while bypassed do nothing, then or once it's on again
+    rig.press (rig.looper.getLoopParameter());
+    rig.press (rig.looper.getClearParameter());
+    rig.silence (blockSize);
+    bypass.setValueNotifyingHost (0.0f);
+    rig.silence (blockSize * 4);
+    check ("presses while bypassed are ignored", rig.looper.getState() == State::stopped && rig.looper.getLoopLength() > 0);
+
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+    rig.out.clear();
+    rig.silence (24000);
+    check ("on again, it plays the loop it kept", rig.looper.getState() == State::playing && std::abs (rig.out[12000] - 0.3f) < 0.02f);
+
+    // Bypassed while recording: the take is closed, stopped
+    rig.press (rig.looper.getClearParameter());
+    rig.silence (blockSize);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (24000, [] (int) { return 0.2f; });
+    bypass.setValueNotifyingHost (1.0f);
+    rig.silence (blockSize);
+    check ("bypassed while recording, the take is kept, stopped",
+           rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - 24000) <= blockSize);
+
+    juce::MemoryBlock state;
+    rig.looper.getStateInformation (state);
+    LooperNode other;
+    other.setStateInformation (state.getData(), (int) state.getSize());
+    check ("bypass is kept with the rest of its settings", other.isLooperBypassed());
+}
+
+// A file of a steady level, at a rate, on one channel or two
+static juce::File writeTone (const juce::TemporaryFile& temp, double fileRate, int channels, double seconds, float level)
+{
+    const auto file = temp.getFile();
+    std::unique_ptr<juce::OutputStream> stream (file.createOutputStream().release());
+    auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (fileRate)
+                                                                      .withNumChannels (channels).withBitsPerSample (24));
+    juce::AudioBuffer<float> tone (channels, (int) (fileRate * seconds));
+
+    for (int ch = 0; ch < channels; ++ch)
+        juce::FloatVectorOperations::fill (tone.getWritePointer (ch), level, tone.getNumSamples());
+
+    writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+    return file;
+}
+
+static void testLoad()
+{
+    Rig rig (120.0);
+
+    // A loop saved, cleared, and loaded back is the loop again, stopped, ready to play
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (48000, [] (int) { return 0.2f; });
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+    const auto length = rig.looper.getLoopLength();
+
+    const juce::TemporaryFile saved (".wav");
+    rig.looper.saveLoop (saved.getFile());
+    rig.press (rig.looper.getClearParameter());
+    rig.silence (blockSize);
+
+    const auto result = rig.looper.loadLoop (saved.getFile());
+    rig.silence (blockSize);
+    check ("a saved loop loads back, stopped, as long as it was",
+           result == LooperNode::LoadResult::loaded && rig.looper.getState() == State::stopped && rig.looper.getLoopLength() == length);
+
+    rig.press (rig.looper.getLoopParameter());
+    rig.out.clear();
+    rig.silence (24000);
+    check ("and plays as it did", std::abs (rig.out[12000] - 0.2f) < 0.01f && rig.looper.getState() == State::playing);
+
+    // Loaded as it plays: in place of the loop, and nothing to undo
+    const juce::TemporaryFile other (".wav");
+    rig.looper.loadLoop (writeTone (other, 44100.0, 1, 2.0, 0.5f));
+    rig.silence (blockSize);
+    check ("a file at another rate, mono, is the loop at the Looper's rate",
+           rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - 96000) <= 2 && ! rig.looper.canUndo());
+
+    rig.press (rig.looper.getLoopParameter());
+    rig.out.clear();
+    rig.silence (24000);
+    check ("on both sides", std::abs (rig.out[12000] - 0.5f) < 0.01f && std::abs (rig.buffer.getSample (1, 100) - 0.5f) < 0.01f);
+
+    const juce::TemporaryFile longer (".wav");
+    check ("longer than a loop can be, its start",
+           rig.looper.loadLoop (writeTone (longer, 48000.0, 2, LooperNode::maxSeconds + 5.0, 0.1f)) == LooperNode::LoadResult::shortened);
+    rig.silence (blockSize);
+    check ("as long as a loop can be", rig.looper.getLoopLength() == rig.looper.getMaxLength());
+
+    const juce::TemporaryFile notAudio (".wav");
+    notAudio.getFile().replaceWithText ("not audio");
+    check ("not audio, it says so and keeps the loop",
+           rig.looper.loadLoop (notAudio.getFile()) == LooperNode::LoadResult::unreadable && rig.looper.getLoopLength() == rig.looper.getMaxLength());
+
+    rig.looper.getBypassParam().setValueNotifyingHost (1.0f);
+    check ("not while bypassed", rig.looper.loadLoop (saved.getFile()) == LooperNode::LoadResult::notReady);
+}
+
 int main()
 {
     juce::MessageManager::getInstance()->setCurrentThreadAsMessageThread();
@@ -537,6 +659,8 @@ int main()
     testPlayOnce();
     testHalfSpeedRecording();
     testState();
+    testBypass();
+    testLoad();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();
