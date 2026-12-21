@@ -61,6 +61,7 @@ Los mensajes MIDI asignados no se pasan a los plug-ins a través del nodo MIDI I
 Haz clic en el icono de menú de la parte superior izquierda de la ventana del editor y selecciona MIDI Mappings for Current Preset... para ver las asignaciones del preset cargado. La ventana puede quedarse abierta mientras usas MIDI Learn o cambias de preset. Para cada asignación puedes ajustar:
 
 - **Mode:** Range, en el que un potenciómetro o fader fija el valor; Toggle, en el que cada pulsación cambia entre dos valores; o Follow, en el que el destino sigue a un botón y está activado mientras se mantiene pulsado o enclavado.
+- **Input:** los valores que envía un mando, fader o pedal de un extremo a otro de su recorrido, 0–127 si no lo cambias. Si un pedal de expresión no llega a 0 o 127, de modo que el parámetro nunca alcanza del todo From o To, haz clic en Learn, mueve el pedal de un extremo al otro y haz clic en Done. O escribe los dos valores, por ejemplo 5–120. Input solo se aplica al modo Range.
 - **From y To:** los valores entre los que se mueve un potenciómetro o fader. Un rango más estrecho da pasos más finos, por ejemplo de -20 dB a +6 dB en un nodo Gain. En Toggle y Follow, son los valores de desactivado y activado. Escribe un valor en las unidades del parámetro, o un porcentaje como 25%.
 - **Invert:** invierte el control.
 

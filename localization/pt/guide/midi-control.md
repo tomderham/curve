@@ -61,6 +61,7 @@ As mensagens MIDI mapeadas não são repassadas aos plug-ins pelo nó MIDI Input
 Clique no ícone de menu no canto superior esquerdo da janela do editor e selecione MIDI Mappings for Current Preset... para ver os mapeamentos do preset carregado. A janela pode ficar aberta enquanto você usa o MIDI Learn ou alterna presets. Para cada mapeamento, você pode definir:
 
 - **Mode:** Range, em que um botão giratório ou fader define o valor; Toggle, em que cada toque alterna entre dois valores; ou Follow, em que o destino segue um botão, ativo enquanto ele estiver pressionado ou travado.
+- **Input:** os valores que um botão, fader ou pedal envia de uma ponta à outra do seu curso, 0–127 se você não mudar. Se um pedal de expressão não chega a 0 ou 127, de modo que o parâmetro nunca alcança totalmente From ou To, clique em Learn, mova o pedal de uma ponta à outra e clique em Done. Ou digite os dois valores, por exemplo 5–120. Input vale apenas para o modo Range.
 - **From e To:** os valores entre os quais um botão giratório ou fader se move. Uma faixa mais estreita dá passos mais finos, por exemplo de -20 dB a +6 dB em um nó Gain. Para Toggle e Follow, são os valores de desligado e ligado. Digite um valor na unidade do parâmetro ou uma porcentagem como 25%.
 - **Invert:** inverte o controle.
 

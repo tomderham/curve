@@ -183,7 +183,9 @@ int MidiMapping::getControlValue (const MidiMessage& m)
 
 float MidiMapping::scale (int controlValue) const
 {
-    auto proportion = jlimit (0.0f, 1.0f, (float) controlValue / 127.0f);
+    const auto low = jlimit (0, 126, jmin (inputLow, inputHigh));
+    const auto high = jlimit (low + 1, 127, jmax (inputLow, inputHigh));
+    auto proportion = jlimit (0.0f, 1.0f, (float) (controlValue - low) / (float) (high - low));
 
     if (invert)
         proportion = 1.0f - proportion;
@@ -273,6 +275,8 @@ std::unique_ptr<XmlElement> MidiMapping::toXml() const
     if (minValue != 0.0f)   e->setAttribute ("min", minValue);
     if (maxValue != 1.0f)   e->setAttribute ("max", maxValue);
     if (invert)             e->setAttribute ("invert", true);
+    if (inputLow != 0)      e->setAttribute ("inLow", inputLow);
+    if (inputHigh != 127)   e->setAttribute ("inHigh", inputHigh);
     if (modeGuessed)        e->setAttribute ("modeGuessed", true);
 
     return e;
@@ -308,6 +312,8 @@ std::optional<MidiMapping> MidiMapping::fromXml (const XmlElement& e)
     m.minValue = (float) e.getDoubleAttribute ("min", 0.0);
     m.maxValue = (float) e.getDoubleAttribute ("max", 1.0);
     m.invert = e.getBoolAttribute ("invert");
+    m.inputLow = jlimit (0, 126, e.getIntAttribute ("inLow", 0));
+    m.inputHigh = jlimit (m.inputLow + 1, 127, e.getIntAttribute ("inHigh", 127));
     m.modeGuessed = m.mode == Mode::follow && e.getBoolAttribute ("modeGuessed");
 
     return m;

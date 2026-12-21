@@ -61,6 +61,7 @@ Zugewiesene MIDI-Nachrichten werden nicht über den Node MIDI Input an Plug-ins 
 Klicke auf das Menüsymbol oben links im Editorfenster und wähle MIDI Mappings for Current Preset..., um die Zuweisungen des geladenen Presets zu sehen. Das Fenster kann geöffnet bleiben, während du MIDI Learn verwendest oder Presets wechselst. Für jede Zuweisung kannst du Folgendes einstellen:
 
 - **Mode:** Range, bei dem ein Regler oder Fader den Wert setzt; Toggle, bei dem jeder Druck zwischen zwei Werten wechselt; oder Follow, bei dem das Ziel einer Taste folgt und eingeschaltet ist, solange sie gedrückt oder eingerastet ist.
+- **Input:** die Werte, die ein Regler, Fader oder Pedal von einem Ende seines Wegs bis zum anderen sendet, 0–127, wenn du nichts änderst. Erreicht ein Expression-Pedal 0 oder 127 nicht, sodass der Parameter From oder To nie ganz erreicht, klicke auf Learn, bewege das Pedal ganz von einem Ende zum anderen und klicke auf Done. Oder gib die beiden Werte ein, zum Beispiel 5–120. Input gibt es nur im Modus Range.
 - **From und To:** die Werte, zwischen denen sich ein Regler oder Fader bewegt. Ein engerer Bereich ergibt feinere Schritte, zum Beispiel -20 dB bis +6 dB bei einem Gain-Node. Bei Toggle und Follow sind es der Aus- und der Ein-Wert. Gib einen Wert in der Einheit des Parameters ein oder einen Prozentwert wie 25%.
 - **Invert:** kehrt die Steuerung um.
 

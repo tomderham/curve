@@ -61,6 +61,7 @@ Mapped MIDI messages aren't passed on to plug-ins through the MIDI Input node. A
 Click the menu icon at the top left of the editor window and select MIDI Mappings for Current Preset... to see the loaded preset's mappings. The window can stay open while you use MIDI Learn or switch presets. For each mapping you can set:
 
 - **Mode:** Range, where a knob or fader sets the value; Toggle, where each press switches between two values; or Follow, where the target follows a button, on while it's held or latched.
+- **Input:** the values a knob, fader or pedal sends from one end of its travel to the other, 0–127 unless you change it. If an expression pedal can't reach 0 or 127, so the parameter never quite gets to From or To, click Learn, move the pedal all the way from one end to the other and click Done. Or type the two values, such as 5–120. Input is only for Range mode.
 - **From and To:** the values a knob or fader moves between. A narrower range gives finer steps, for example -20 dB to +6 dB on a Gain node. For Toggle and Follow, they're the off and on values. Type a value in the parameter's units, or a percentage such as 25%.
 - **Invert:** reverses the control.
 

@@ -102,6 +102,13 @@ struct MidiMapping
     float maxValue = 1.0f;
     bool invert = false;
 
+    /** The CC values that count as the bottom and top of the control's travel, for a pedal or
+        fader that can't reach 0 or 127: inputLow and below give From, inputHigh and above give To. */
+    int inputLow = 0;
+    int inputHigh = 127;
+
+    bool hasFullInputRange() const  { return inputLow == 0 && inputHigh == 127; }
+
     /** Set when MIDI Learn guessed a CC button latches, until a mode is picked: a button that turns
         out to send only presses switches it to toggle. */
     bool modeGuessed = false;

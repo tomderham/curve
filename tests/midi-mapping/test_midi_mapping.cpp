@@ -73,6 +73,16 @@ static void testValuesAndModes()
     m.invert = true;
     check ("inverted, the top of the control is the bottom of the range", std::abs (m.scale (127) - 0.25f) < 1.0e-6f);
 
+    MidiMapping pedal;
+    pedal.inputLow = 10;
+    pedal.inputHigh = 110;
+    check ("a pedal's lowest value is the bottom of the range", juce::approximatelyEqual (pedal.scale (10), 0.0f));
+    check ("and its highest the top", juce::approximatelyEqual (pedal.scale (110), 1.0f));
+    check ("halfway along its travel is halfway", std::abs (pedal.scale (60) - 0.5f) < 1.0e-6f);
+    check ("values past either end are held at it", juce::approximatelyEqual (pedal.scale (0), 0.0f) && juce::approximatelyEqual (pedal.scale (127), 1.0f));
+    pedal.invert = true;
+    check ("inverted, a pedal's highest value is the bottom", juce::approximatelyEqual (pedal.scale (110), 0.0f));
+
     const MidiTrigger cc { Type::controller, 1, 1 }, note { Type::note, 1, 60 };
     const MidiMappingTarget parameter = [] { MidiMappingTarget t; t.kind = Kind::parameter; return t; }();
 
@@ -161,6 +171,8 @@ static void testSavedAndRead()
     level.minValue = 0.2f;
     level.maxValue = 0.9f;
     level.invert = true;
+    level.inputLow = 4;
+    level.inputHigh = 119;
     set.assign (level);
     set.assign (make ({ Type::note, 0, 36 }, MidiMappingTarget::forBypass (NodeID (12))));
     set.assign (make ({ Type::programChange, 1, 9 }, MidiMappingTarget::forGlobal (Kind::outputDim)));
@@ -178,6 +190,7 @@ static void testSavedAndRead()
         const auto& a = set.getMappings()[i];
         const auto& b = read.getMappings()[i];
         same = a.trigger == b.trigger && a.target == b.target && a.mode == b.mode && a.invert == b.invert
+            && a.inputLow == b.inputLow && a.inputHigh == b.inputHigh
             && std::abs (a.minValue - b.minValue) < 1.0e-6f && std::abs (a.maxValue - b.maxValue) < 1.0e-6f
             && a.target.nodeID == b.target.nodeID;
     }
@@ -195,6 +208,7 @@ static void testSavedAndRead()
     const auto noMode = juce::parseXML (R"(<MAPPING type="cc" channel="1" number="5" target="bypass" node="4"/>)");
     const auto m = MidiMapping::fromXml (*noMode);
     check ("one saved without a mode gets the default for its kind", m.has_value() && m->mode == MidiMapping::Mode::follow);
+    check ("and the full input range", m.has_value() && m->hasFullInputRange());
     check ("and its mode counts as picked, so a press-only button won't change it", m.has_value() && ! m->modeGuessed);
 
     MidiMapping guessed;

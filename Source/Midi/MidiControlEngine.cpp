@@ -327,6 +327,8 @@ void MidiControlEngine::handleAsyncUpdate()
             continue;
         }
 
+        listeners.call ([&p] (Listener& l) { l.mappedMessageReceived (p.message); });
+
         bool matched = false;
         const bool repeatedPress = isRepeatedPress (p.message);
 

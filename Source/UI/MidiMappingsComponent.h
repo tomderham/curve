@@ -15,22 +15,28 @@
 
 #include <JuceHeader.h>
 #include "../Plugins/PluginGraph.h"
+#include "../Midi/MidiControlEngine.h"
 
 //==============================================================================
 /** The MIDI Mappings window, from the editor menu's MIDI Mappings for Current Preset...: the loaded preset's mappings, with each
-    one's mode, the range a control covers (in the parameter's own units, e.g. dB), and invert.
+    one's mode, the values a knob or pedal sends from the bottom of its travel to the top (typed,
+    or learned by moving it), the range it covers (in the parameter's own units, e.g. dB), and invert.
 
     Editing a mapping assigns it again, which marks the preset changed and updates the MIDI engine,
     as MIDI Learn does. It follows the loaded preset, and mappings made with MIDI Learn while it's
     open appear straight away.
 */
 class MidiMappingsComponent final : public juce::Component,
-                                    private juce::Timer
+                                    private juce::Timer,
+                                    private MidiControlEngine::Listener
 {
 public:
-    explicit MidiMappingsComponent (PluginGraph& g) : graph (g)
+    MidiMappingsComponent (PluginGraph& g, MidiControlEngine* e) : graph (g), engine (e)
     {
-        for (auto* header : { &controlHeader, &targetHeader, &modeHeader, &minHeader, &maxHeader, &invertHeader })
+        if (engine != nullptr)
+            engine->addListener (this);
+
+        for (auto* header : { &controlHeader, &targetHeader, &modeHeader, &inputHeader, &minHeader, &maxHeader, &invertHeader })
         {
             header->setFont (juce::FontOptions (12.0f).withStyle ("Bold"));
             header->setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.6f));
@@ -40,6 +46,7 @@ public:
         controlHeader.setText ("Control", juce::dontSendNotification);
         targetHeader.setText ("Controls", juce::dontSendNotification);
         modeHeader.setText ("Mode", juce::dontSendNotification);
+        inputHeader.setText ("Input", juce::dontSendNotification);
         minHeader.setText ("From", juce::dontSendNotification);
         maxHeader.setText ("To", juce::dontSendNotification);
         invertHeader.setText ("Invert", juce::dontSendNotification);
@@ -52,7 +59,8 @@ public:
 
         footer.setText ("A knob or fader moves its parameter between From and To. For toggles and buttons, they're "
                         "the off and on values. Type a value in the parameter's units, or a percentage such as 25%. "
-                        "Mappings are saved with the preset.",
+                        "Input is the values the control sends from the bottom of its travel to the top: for a pedal "
+                        "that can't reach 0 or 127, click Learn and move it all the way. Mappings are saved with the preset.",
                         juce::dontSendNotification);
         footer.setFont (juce::FontOptions (12.0f));
         footer.setJustificationType (juce::Justification::topLeft);
@@ -64,17 +72,24 @@ public:
         addAndMakeVisible (viewport);
 
         rebuild();
-        setSize (760, 360);
+        setSize (880, 380);
         startTimer (250);
+    }
+
+    ~MidiMappingsComponent() override
+    {
+        if (engine != nullptr)
+            engine->removeListener (this);
     }
 
     void resized() override
     {
         auto r = getLocalBounds().reduced (16, 12);
-        footer.setBounds (r.removeFromBottom (36));
+        footer.setBounds (r.removeFromBottom (52));
         r.removeFromBottom (8);
 
-        layOutColumns (r.removeFromTop (20), controlHeader, targetHeader, modeHeader, minHeader, maxHeader, invertHeader, nullptr);
+        layOutColumns (r.removeFromTop (20), controlHeader, targetHeader, modeHeader, inputHeader, nullptr,
+                       minHeader, maxHeader, invertHeader, nullptr);
         r.removeFromTop (4);
 
         viewport.setBounds (r);
@@ -87,7 +102,7 @@ public:
         {
             auto& row = *rows[i];
             layOutColumns ({ 0, (int) i * rowHeight, width, rowHeight }, row.control, row.target, row.mode,
-                           row.minValue, row.maxValue, row.invert, &row.remove);
+                           row.inputRange, &row.learnInput, row.minValue, row.maxValue, row.invert, &row.remove);
         }
     }
 
@@ -98,20 +113,31 @@ private:
     struct Row
     {
         MidiMapping mapping;
-        juce::Label control, target, minValue, maxValue;
+        juce::Label control, target, inputRange, minValue, maxValue;
         juce::ComboBox mode;
+        juce::TextButton learnInput { "Learn" };
         juce::ToggleButton invert;
         juce::TextButton remove { juce::String::fromUTF8 ("\xc3\x97") };
     };
 
     PluginGraph& graph;
-    juce::Label controlHeader, targetHeader, modeHeader, minHeader, maxHeader, invertHeader, emptyLabel, footer;
+    MidiControlEngine* engine;
+    juce::Label controlHeader, targetHeader, modeHeader, inputHeader, minHeader, maxHeader, invertHeader, emptyLabel, footer;
     juce::Viewport viewport;
     juce::Component rowsHolder;
     std::vector<std::unique_ptr<Row>> rows;
     juce::String shownMappings;
 
+    // The row whose control's input range is being learned, and the lowest and highest values it
+    // has sent since Learn was clicked (-1 before any)
+    Row* learning = nullptr;
+    int lowestSeen = -1, highestSeen = -1;
+
+    // Less than this is taken for a control that wasn't moved through its travel
+    static constexpr int shortestLearnedRange = 8;
+
     static void layOutColumns (juce::Rectangle<int> r, juce::Component& control, juce::Component& target, juce::Component& mode,
+                               juce::Component& input, juce::Component* learnInput,
                                juce::Component& minValue, juce::Component& maxValue, juce::Component& invert, juce::Component* remove)
     {
         r = r.reduced (0, 3);
@@ -123,6 +149,10 @@ private:
         invert.setBounds (r.removeFromRight (56));
         maxValue.setBounds (r.removeFromRight (96).reduced (2, 0));
         minValue.setBounds (r.removeFromRight (96).reduced (2, 0));
+        auto inputArea = r.removeFromRight (120).reduced (2, 0);
+        if (learnInput != nullptr)
+            learnInput->setBounds (inputArea.removeFromRight (52));
+        input.setBounds (inputArea);
         mode.setBounds (r.removeFromRight (100).reduced (2, 0));
         target.setBounds (r);
     }
@@ -147,14 +177,20 @@ private:
     {
         // Catches up when its window is shown again
         if (! isShowing())
+        {
+            stopLearningInput (false);
             return;
+        }
 
         const auto current = describeMappings();
         if (current == shownMappings)
             return;
 
+        if (learning != nullptr)
+            return;
+
         for (auto& row : rows)
-            if (row->minValue.isBeingEdited() || row->maxValue.isBeingEdited())
+            if (row->minValue.isBeingEdited() || row->maxValue.isBeingEdited() || row->inputRange.isBeingEdited())
                 return;
 
         rebuild();
@@ -209,6 +245,7 @@ private:
     void rebuild()
     {
         shownMappings = describeMappings();
+        learning = nullptr;
         rows.clear();
 
         for (const auto& m : graph.getMidiMappings().getMappings())
@@ -280,6 +317,40 @@ private:
             };
         }
 
+        r->inputRange.setEditable (true);
+        r->inputRange.setJustificationType (juce::Justification::centred);
+        r->inputRange.setTooltip ("The values the control sends at the bottom and top of its travel, e.g. 5" + juce::String::fromUTF8 ("\xe2\x80\x93")
+                                  + "120 for a pedal that can't reach 0 or 127. Type them, or click Learn and move it all the way");
+        showInputRange (*r);
+        r->inputRange.onTextChange = [this, r]
+        {
+            if (const auto range = parseInputRange (r->inputRange.getText()); range.has_value() && hasInputRange (r->mapping))
+            {
+                auto updated = r->mapping;
+                updated.inputLow = range->first;
+                updated.inputHigh = range->second;
+                assign (*r, updated);
+            }
+
+            showInputRange (*r);
+        };
+
+        r->learnInput.setTooltip ("Click, then move the pedal or knob from one end of its travel to the other, then click Done");
+        r->learnInput.onClick = [this, r]
+        {
+            if (learning == r)
+            {
+                stopLearningInput (true);
+                return;
+            }
+
+            stopLearningInput (false);
+            learning = r;
+            lowestSeen = highestSeen = -1;
+            r->learnInput.setButtonText ("Done");
+            r->inputRange.setText ("Move it", juce::dontSendNotification);
+        };
+
         r->invert.setToggleState (m.invert, juce::dontSendNotification);
         r->invert.setTooltip ("Reverses the control (From at the top of its travel, or when pressed)");
         r->invert.onClick = [this, r]
@@ -299,7 +370,7 @@ private:
         updateEnablement (*r, isParameter);
 
         for (juce::Component* c : { (juce::Component*) &r->control, (juce::Component*) &r->target, (juce::Component*) &r->mode,
-                                    (juce::Component*) &r->minValue, (juce::Component*) &r->maxValue,
+                                    (juce::Component*) &r->inputRange, (juce::Component*) &r->learnInput, (juce::Component*) &r->minValue, (juce::Component*) &r->maxValue,
                                     (juce::Component*) &r->invert, (juce::Component*) &r->remove })
             rowsHolder.addAndMakeVisible (c);
 
@@ -307,11 +378,103 @@ private:
     }
 
     // Invert has no effect on a toggle, or on a bypass toggled by each press
-    static void updateEnablement (Row& r, bool isParameter)
+    void updateEnablement (Row& r, bool isParameter)
     {
         r.invert.setEnabled (r.mapping.mode != MidiMapping::Mode::toggle && r.mapping.target.kind != MidiMappingTarget::Kind::tapTempo);
         r.minValue.setEnabled (isParameter);
         r.maxValue.setEnabled (isParameter);
+
+        const bool hasInput = hasInputRange (r.mapping);
+
+        if (! hasInput && learning == &r)
+            stopLearningInput (false);
+
+        r.inputRange.setEditable (hasInput);
+        r.inputRange.setEnabled (hasInput);
+        r.inputRange.setColour (juce::Label::outlineColourId, juce::Colours::white.withAlpha (hasInput ? 0.2f : 0.0f));
+        r.learnInput.setEnabled (hasInput && engine != nullptr);
+
+        if (learning != &r)
+            showInputRange (r);
+    }
+
+    // Only a CC sweeping a range has values in between; a note or program change is on or off
+    bool hasInputRange (const MidiMapping& m) const
+    {
+        return m.trigger.type == MidiTrigger::Type::controller && m.mode == MidiMapping::Mode::absolute && hasRange (m);
+    }
+
+    void showInputRange (Row& r)
+    {
+        r.inputRange.setText (hasInputRange (r.mapping) ? juce::String (r.mapping.inputLow) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (r.mapping.inputHigh)
+                                                        : juce::String::fromUTF8 ("\xe2\x80\x94"),
+                              juce::dontSendNotification);
+    }
+
+    // Two numbers, in either order, e.g. "5-120" or "5 120"
+    static std::optional<std::pair<int, int>> parseInputRange (const juce::String& text)
+    {
+        std::vector<int> numbers;
+        bool inNumber = false;
+
+        for (auto c : text)
+        {
+            if (juce::CharacterFunctions::isDigit (c))
+            {
+                if (! inNumber)
+                    numbers.push_back (0);
+
+                numbers.back() = juce::jmin (1000, numbers.back() * 10 + (int) (c - '0'));
+                inNumber = true;
+            }
+            else
+            {
+                inNumber = false;
+            }
+        }
+
+        if (numbers.size() != 2)
+            return std::nullopt;
+
+        const auto a = juce::jlimit (0, 127, numbers[0]), b = juce::jlimit (0, 127, numbers[1]);
+
+        if (a == b)
+            return std::nullopt;
+
+        return std::make_pair (juce::jmin (a, b), juce::jmax (a, b));
+    }
+
+    void mappedMessageReceived (const juce::MidiMessage& message) override
+    {
+        if (learning == nullptr || ! message.isController() || ! learning->mapping.trigger.matches (message))
+            return;
+
+        const auto value = message.getControllerValue();
+        lowestSeen = lowestSeen < 0 ? value : juce::jmin (lowestSeen, value);
+        highestSeen = juce::jmax (highestSeen, value);
+        learning->inputRange.setText (juce::String (lowestSeen) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (highestSeen),
+                                      juce::dontSendNotification);
+    }
+
+    // Keeps what was learned if the control moved far enough, otherwise leaves the range as it was
+    void stopLearningInput (bool keep)
+    {
+        auto* r = std::exchange (learning, nullptr);
+
+        if (r == nullptr)
+            return;
+
+        r->learnInput.setButtonText ("Learn");
+
+        if (keep && lowestSeen >= 0 && highestSeen - lowestSeen >= shortestLearnedRange)
+        {
+            auto updated = r->mapping;
+            updated.inputLow = lowestSeen;
+            updated.inputHigh = highestSeen;
+            assign (*r, updated);
+        }
+
+        showInputRange (*r);
     }
 
     void assign (Row& r, const MidiMapping& updated)
@@ -377,15 +540,15 @@ private:
 class MidiMappingsWindow final : public juce::DocumentWindow
 {
 public:
-    explicit MidiMappingsWindow (PluginGraph& graph)
+    MidiMappingsWindow (PluginGraph& graph, MidiControlEngine* engine)
         : DocumentWindow ("MIDI Mappings",
                           juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId),
                           DocumentWindow::closeButton)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new MidiMappingsComponent (graph), true);
+        setContentOwned (new MidiMappingsComponent (graph, engine), true);
         setResizable (true, false);
-        setResizeLimits (620, 240, 2000, 2000);
+        setResizeLimits (740, 260, 2000, 2000);
         centreWithSize (getWidth(), getHeight());
     }
 

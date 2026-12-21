@@ -85,6 +85,18 @@ public:
     void setProgramChangePresetSelectEnabled (bool);
 
     //==============================================================================
+    /** Hears each message a mapping of the loaded preset gets, e.g. to find the range of values a
+        pedal sends. Called on the message thread. */
+    struct Listener
+    {
+        virtual ~Listener() = default;
+        virtual void mappedMessageReceived (const MidiMessage&) = 0;
+    };
+
+    void addListener (Listener* l)      { listeners.add (l); }
+    void removeListener (Listener* l)   { listeners.remove (l); }
+
+    //==============================================================================
     void handleIncomingMidiMessage (MidiInput*, const MidiMessage&) override;
 
 private:
@@ -142,6 +154,7 @@ private:
     std::vector<int> lastControllerValues = std::vector<int> (16 * 128, -1);
     bool isRepeatedPress (const MidiMessage&);
     std::vector<std::unique_ptr<ParameterWatcher>> watchers;
+    ListenerList<Listener> listeners;
 
     std::shared_ptr<const Table> getTable() const;
     void rebuildTable();

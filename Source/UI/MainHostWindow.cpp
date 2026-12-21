@@ -2963,7 +2963,7 @@ void MainHostWindow::showMidiMappingsWindow()
         return;
 
     if (midiMappingsWindow == nullptr)
-        midiMappingsWindow = std::make_unique<MidiMappingsWindow> (*graphHolder->graph);
+        midiMappingsWindow = std::make_unique<MidiMappingsWindow> (*graphHolder->graph, graphHolder->midiEngine.get());
 
     juce::Process::makeForegroundProcess();
     midiMappingsWindow->setVisible (true);
