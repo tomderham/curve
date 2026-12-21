@@ -668,6 +668,97 @@ static void testFanOut()
 }
 
 //==============================================================================
+// Taps on nodes the workers render, given and taken away while another thread renders: once
+// Node::setTap() returns, what the tap was given can be read without a race, and it can be
+// deleted (both checked under the sanitizers)
+static void testTapsWhileRendering()
+{
+    // Plain counts, not atomics: the thread sanitizer reports reading them after setTap() if
+    // taking the tap away didn't wait for the block that was using it
+    struct CountingTap final : public Graph::NodeTap
+    {
+        int inputs = 0, outputs = 0;
+        void nodeInput (const juce::AudioBuffer<float>&, int, double) noexcept override    { ++inputs; }
+        void nodeOutput (const juce::AudioBuffer<float>&, int, double) noexcept override   { ++outputs; }
+        void nodeInput (const juce::AudioBuffer<double>&, int, double) noexcept override   { ++inputs; }
+        void nodeOutput (const juce::AudioBuffer<double>&, int, double) noexcept override  { ++outputs; }
+    };
+
+    juce::AudioGraphWorkers workers (3);
+
+    Graph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+    const auto in = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    const auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    const auto root = graph.addNode (std::make_unique<TestNode> (NodeSpec {}), {}, Update::none);
+    graph.addConnection ({ { in->nodeID, 0 }, { root->nodeID, 0 } }, Update::none);
+
+    std::vector<Graph::Node::Ptr> branches;
+
+    for (int i = 0; i < 3; ++i)
+    {
+        NodeSpec spec;
+        spec.seed = (uint32_t) i + 2;
+        spec.work = 200;
+        branches.push_back (graph.addNode (std::make_unique<TestNode> (spec), {}, Update::none));
+        graph.addConnection ({ { root->nodeID, 0 }, { branches.back()->nodeID, 0 } }, Update::none);
+        graph.addConnection ({ { branches.back()->nodeID, 0 }, { out->nodeID, i % 2 } }, Update::none);
+    }
+
+    graph.setParallelProcessing (&workers, Mode::always);
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+
+    std::atomic<bool> stop { false };
+
+    std::thread renderer ([&]
+    {
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        juce::MidiBuffer midi;
+
+        while (! stop)
+        {
+            buffer.clear();
+            graph.processBlock (buffer, midi);
+        }
+    });
+
+    auto calls = 0, unmatched = 0;
+
+    for (int i = 0; i < 300; ++i)
+    {
+        std::vector<std::unique_ptr<CountingTap>> taps;
+
+        for (auto& branch : branches)
+        {
+            taps.push_back (std::make_unique<CountingTap>());
+            branch->setTap (taps.back().get());
+        }
+
+        // A sleep, which orders nothing between the threads: waiting on the block count would
+        // order the renderer's writes before the reads below, and hide a missing wait in setTap()
+        std::this_thread::sleep_for (std::chrono::microseconds (100 + 37 * (i % 7)));
+
+        for (size_t b = 0; b < branches.size(); ++b)
+        {
+            branches[b]->setTap (nullptr);
+            calls += taps[b]->inputs;
+            unmatched += taps[b]->inputs != taps[b]->outputs ? 1 : 0;
+        }
+    }
+
+    stop = true;
+    renderer.join();
+
+    graph.setParallelProcessing (nullptr, Mode::off);
+    graph.releaseResources();
+
+    std::printf ("        (taps on nodes rendered by the workers: %d blocks seen)\n", calls);
+    check ("taps on nodes the workers render are called", calls > 0);
+    check ("and once taken away, each has had its output for every input", unmatched == 0);
+}
+
+//==============================================================================
 // The graph changed, and its parallel rendering turned on and off, while another thread renders
 // it: nothing's used after it's gone (checked under the sanitizers)
 static void testRebuildWhileRendering()
@@ -1228,6 +1319,7 @@ int main (int argc, char** argv)
         testAutomatic();
         testOneSlowBlock();
         testFanOut();
+        testTapsWhileRendering();
         testRebuildWhileRendering();
         testChaos (3.0);
         testWorkersComeAndGo();

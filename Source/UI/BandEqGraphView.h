@@ -17,6 +17,8 @@
 #include <JuceHeader.h>
 #include "CurveColours.h"
 #include "../Calibration/AUNBandEQConverter.h"
+#include "../Plugins/DrawnState.h"
+#include "../Plugins/SpectrumTap.h"
 
 namespace Curve
 {
@@ -27,8 +29,13 @@ namespace Curve
 
     It works only through the audio unit's parameters, so it changes what Apple's view and the
     preset have. The curve is the audio unit's own (kAudioUnitProperty_FrequencyResponse), so it's
-    what's heard, for every filter type, with the global gain. Nothing's polled: it's read again
-    when a parameter changes.
+    what's heard, for every filter type, with the global gain. It's read again when a parameter
+    changes, not polled.
+
+    Behind the curve, the spectrum of what goes into the EQ, by default, or of what comes out, or
+    both, on a scale of its own in dBFS on the right. Through the node's tap (see SpectrumTap), at
+    the rate the EQ plays at, which it follows as the device's changes. It's analysed only while
+    shown and the window can be seen: a timer at the meters' rate, stopped with the spectrum off.
 
     On the graph: drag a band's dot to change its frequency and gain; scroll or swipe on it, or
     pinch, to change its width; double-click an empty place to switch on a band there, or a dot to
@@ -36,14 +43,23 @@ namespace Curve
 */
 class BandEqGraphView final : public juce::AudioProcessorEditor,
                               private juce::AsyncUpdater,
-                              private juce::AudioProcessorListener
+                              private juce::AudioProcessorListener,
+                              private juce::Timer
 {
 public:
     /** Switches the window to Apple's view. */
     std::function<void()> showPluginWindow;
 
-    explicit BandEqGraphView (juce::AudioProcessor& p)
-        : juce::AudioProcessorEditor (p)
+    /** What the graph shows behind the response: the spectrum of what goes into the EQ, of what
+        comes out, both, or neither. Input first, as it's the default. */
+    enum class Spectrum { input = 0, off, output, both };
+
+    /** Called when a spectrum's chosen from the view's menu, to keep it with the window's settings. */
+    std::function<void()> onSpectrumChosen;
+
+    /** The node is the EQ's, for its spectrum; without one, there's none. */
+    BandEqGraphView (juce::AudioProcessor& p, juce::AudioProcessorGraph::Node::Ptr eqNode)
+        : juce::AudioProcessorEditor (p), node (std::move (eqNode))
     {
         addAndMakeVisible (graph);
 
@@ -84,6 +100,7 @@ public:
         processor.addListener (this);
         mapParameters();
         refresh();
+        setSpectrum (Spectrum::input);
 
         setResizable (true, false);
         setResizeLimits (minWidth, minHeight, 2400, 1600);
@@ -92,10 +109,20 @@ public:
 
     ~BandEqGraphView() override
     {
+        stopTimer();
         endGestures();
         processor.removeListener (this);
         cancelPendingUpdate();
     }
+
+    void setSpectrum (Spectrum newSpectrum)
+    {
+        spectrum = newSpectrum;
+        updateSpectrumTapping();
+        graph.repaint();
+    }
+
+    Spectrum getSpectrum() const noexcept   { return spectrum; }
 
     void paint (juce::Graphics& g) override
     {
@@ -423,7 +450,7 @@ private:
         {
             auto r = getLocalBounds().reduced (0, 2);
             r.removeFromLeft (columns[0]);
-            on.setBounds (r.removeFromLeft (columns[1]).withSizeKeepingCentre (22, 20));
+            on.setBounds (r.removeFromLeft (columns[1]).withSizeKeepingCentre (switchWidth, 20));
             r.removeFromLeft (gap);
 
             // The type takes what the values leave
@@ -437,8 +464,9 @@ private:
             }
         }
 
-        // The swatch, the On tick box, and each value's width
-        static constexpr int columns[] { 30, 30, 84 };
+        // The swatch, the On switch, and each value's width
+        static constexpr int columns[] { 30, 34, 84 };
+        static constexpr int switchWidth = 28;  // as CurveLookAndFeel draws it, 24 wide and 2 in, with 2 after
         static constexpr int gap = 6;
 
     private:
@@ -493,6 +521,9 @@ private:
             g.drawRoundedRectangle (area.reduced (0.5f), 4.0f, 1.0f);
 
             const auto plot = getPlot();
+
+            // Under the grid, so its labels stay legible
+            paintSpectrum (g, plot);
 
             // The grid: every 6 dB, and each decade's 1, 2 and 5
             g.setFont (juce::FontOptions (10.0f));
@@ -718,10 +749,106 @@ private:
             owner.setWidth (band, owner.bands[(size_t) band].octaves * scale);
         }
 
+        static constexpr float spectrumTopDb = 0.0f, spectrumBottomDb = -90.0f;    // dBFS, the plot's height
+
     private:
         static constexpr float lowHz = 20.0f, highHz = 20000.0f, rangeDb = 24.0f;
 
         juce::Rectangle<float> getPlot() const  { return getLocalBounds().toFloat().reduced (10.0f, 12.0f); }
+
+        float yForDbfs (float dB, juce::Rectangle<float> plot) const
+        {
+            const auto clamped = juce::jlimit (spectrumBottomDb - 4.0f, spectrumTopDb, dB);
+            return plot.getY() + plot.getHeight() * (spectrumTopDb - clamped) / (spectrumTopDb - spectrumBottomDb);
+        }
+
+        // A side's spectrum across the plot, up to its rate's Nyquist
+        juce::Path spectrumCurve (const SpectrumDsp::Analyser& analyser, juce::Rectangle<float> plot) const
+        {
+            const auto nyquist = analyser.getSampleRate() / 2.0;
+            constexpr float step = 2.0f;
+            juce::Path path;
+
+            // One step past the edge, which it's clipped to, so it reaches it at any width
+            for (auto x = plot.getX(); x < plot.getRight() + step; x += step)
+            {
+                const auto from = (double) hzFor (x), to = (double) hzFor (x + step);
+
+                if (from >= nyquist)
+                    break;
+
+                const auto y = yForDbfs (analyser.levelBetween (from, juce::jmin (to, nyquist), SpectrumDsp::Analyser::combined), plot);
+
+                if (juce::exactlyEqual (x, plot.getX()))
+                    path.startNewSubPath (x, y);
+                else
+                    path.lineTo (x, y);
+            }
+
+            return path;
+        }
+
+        // Behind the response, so it reads as the sound the EQ works on, not as its curve. The output
+        // filled when it's shown, the input otherwise; with both, the input as a line over it
+        void paintSpectrum (juce::Graphics& g, juce::Rectangle<float> plot) const
+        {
+            const auto shown = owner.spectrum;
+
+            if (shown == Spectrum::off || owner.node == nullptr)
+                return;
+
+            juce::Graphics::ScopedSaveState clip (g);
+            g.reduceClipRegion (plot.toNearestInt());
+
+            const auto& filled = owner.spectrumSides[showsOutput (shown) ? SpectrumTap::output : SpectrumTap::input];
+            const auto line = spectrumCurve (filled.analyser, plot);
+
+            if (! line.isEmpty())
+            {
+                auto fill = line;
+                fill.lineTo (fill.getCurrentPosition().x, plot.getBottom());
+                fill.lineTo (plot.getX(), plot.getBottom());
+                fill.closeSubPath();
+
+                g.setGradientFill (juce::ColourGradient (Colours::text.withAlpha (0.16f), 0.0f, plot.getY(),
+                                                         Colours::text.withAlpha (0.03f), 0.0f, plot.getBottom(), false));
+                g.fillPath (fill);
+                g.setColour (Colours::text.withAlpha (0.28f));
+                g.strokePath (line, juce::PathStrokeType (1.0f));
+            }
+
+            if (shown == Spectrum::both)
+            {
+                g.setColour (Colours::text.withAlpha (0.5f));
+                g.strokePath (spectrumCurve (owner.spectrumSides[SpectrumTap::input].analyser, plot), juce::PathStrokeType (1.2f));
+            }
+
+            // Its scale, on the right: the gain's is on the left
+            g.setFont (juce::FontOptions (10.0f));
+            g.setColour (Colours::dimText.withAlpha (0.8f));
+
+            for (int dB = -20; dB >= -80; dB -= 20)
+                g.drawText (juce::String (dB), juce::Rectangle<float> (plot.getRight() - 31.0f, yForDbfs ((float) dB, plot) - 12.0f, 28.0f, 11.0f),
+                            juce::Justification::centredRight);
+
+            g.drawText ("dBFS", juce::Rectangle<float> (plot.getRight() - 43.0f, plot.getY() + 2.0f, 40.0f, 11.0f), juce::Justification::centredRight);
+
+            if (shown == Spectrum::both)
+            {
+                // Which is which, beside the scale
+                auto legend = juce::Rectangle<float> (plot.getRight() - 120.0f, plot.getY() + 2.0f, 70.0f, 11.0f);
+                const auto inArea = legend.removeFromLeft (35.0f);
+                g.setColour (Colours::text.withAlpha (0.5f));
+                g.fillRect (inArea.getX(), inArea.getCentreY() - 0.6f, 10.0f, 1.2f);
+                g.setColour (Colours::dimText.withAlpha (0.8f));
+                g.drawText ("In", inArea.withTrimmedLeft (13.0f), juce::Justification::centredLeft);
+
+                g.setColour (Colours::text.withAlpha (0.2f));
+                g.fillRect (legend.getX(), legend.getY() + 2.0f, 10.0f, legend.getHeight() - 4.0f);
+                g.setColour (Colours::dimText.withAlpha (0.8f));
+                g.drawText ("Out", legend.withTrimmedLeft (13.0f), juce::Justification::centredLeft);
+            }
+        }
 
         float xFor (float hz) const
         {
@@ -963,6 +1090,25 @@ private:
             menu.addSeparator();
         }
 
+        if (node != nullptr)
+        {
+            juce::PopupMenu spectra;
+
+            for (const auto& [value, name] : { std::pair { Spectrum::input, "Input" }, std::pair { Spectrum::output, "Output" },
+                                               std::pair { Spectrum::both, "Input and Output" }, std::pair { Spectrum::off, "Off" } })
+            {
+                spectra.addItem (name, true, spectrum == value, [this, choice = value]
+                {
+                    setSpectrum (choice);
+
+                    if (onSpectrumChosen != nullptr)
+                        onSpectrumChosen();
+                });
+            }
+
+            menu.addSubMenu ("Spectrum", spectra);
+        }
+
         menu.addItem ("Show Native UI", [this]
         {
             if (showPluginWindow != nullptr)
@@ -1071,6 +1217,81 @@ private:
     }
 
     //==============================================================================
+    static bool showsInput (Spectrum s)     { return s == Spectrum::input || s == Spectrum::both; }
+    static bool showsOutput (Spectrum s)    { return s == Spectrum::output || s == Spectrum::both; }
+
+    bool canBeSeen() const
+    {
+        const auto* peer = getPeer();
+        return peer != nullptr && isShowing() && ! peer->isOccluded();
+    }
+
+    // Each side's samples are copied only while it's shown and the window can be seen
+    void updateSpectrumTapping()
+    {
+        if (spectrum == Spectrum::off || node == nullptr)
+        {
+            stopTimer();
+            tap.reset();
+        }
+        else
+        {
+            if (tap == nullptr)
+                tap = std::make_unique<SpectrumTap> (node);
+
+            // On whether it can be seen or not, to notice when it can be again
+            if (! isTimerRunning())
+                startTimerHz (MeterBallistics::refreshHz);
+        }
+
+        const auto seen = tap != nullptr && canBeSeen();
+
+        for (const auto side : { SpectrumTap::input, SpectrumTap::output })
+        {
+            auto& s = spectrumSides[(size_t) side];
+            const auto want = seen && (side == SpectrumTap::input ? showsInput (spectrum) : showsOutput (spectrum));
+
+            if (std::exchange (s.wanted, want) == want)
+                continue;
+
+            if (tap != nullptr)
+            {
+                tap->setWanted (side, want);
+                s.analyser.read (tap->getFifo (side));  // drops what was left from before it stopped
+            }
+
+            s.analyser.reset();
+            s.refreshesWithout = quietRefreshes;
+        }
+    }
+
+    void timerCallback() override
+    {
+        updateSpectrumTapping();
+
+        for (const auto side : { SpectrumTap::input, SpectrumTap::output })
+        {
+            auto& s = spectrumSides[(size_t) side];
+
+            if (! s.wanted)
+                continue;
+
+            // No samples for a while: the EQ isn't playing, e.g. it's muted or the device stopped,
+            // so the curve falls rather than holding what it last had
+            const auto hadNew = s.analyser.read (tap->getFifo (side));
+            s.refreshesWithout = hadNew ? 0 : juce::jmin (quietRefreshes, s.refreshesWithout + 1);
+            s.analyser.update (hadNew, s.refreshesWithout < quietRefreshes);
+
+            // Below the plot, all the same: in silence, nothing's drawn again
+            for (const auto dB : s.analyser.curve (SpectrumDsp::Analyser::combined))
+                drawnSpectrum.add (juce::jmax (Graph::spectrumBottomDb - 1.0f, dB), 0.1);
+        }
+
+        if (drawnSpectrum.changed())
+            graph.repaint();
+    }
+
+    //==============================================================================
     static constexpr int margin = 10, rowHeight = 28, headerHeight = 18;
     static constexpr int defaultWidth = 760, defaultHeight = 560, minWidth = 560, minHeight = 380;
     static constexpr size_t numPoints = 400;
@@ -1082,6 +1303,23 @@ private:
 
     std::vector<double> responseHz, responseDb;
     bool hasResponse = false;
+
+    // The spectrum: what goes in, then what comes out
+    struct SpectrumSide
+    {
+        SpectrumDsp::Analyser analyser;
+        bool wanted = false;
+        int refreshesWithout = 0;   // refreshes since samples last came
+    };
+
+    // Half a second: longer than a block, even with a large buffer at a low rate
+    static constexpr int quietRefreshes = MeterBallistics::ticksFor (0.5);
+
+    const juce::AudioProcessorGraph::Node::Ptr node;
+    std::unique_ptr<SpectrumTap> tap;     // while a spectrum's chosen
+    std::array<SpectrumSide, 2> spectrumSides;     // by SpectrumTap::Side
+    DrawnState drawnSpectrum;
+    Spectrum spectrum = Spectrum::input;
 
     std::map<int, juce::AudioProcessorParameter*> parameters;
     std::vector<juce::AudioProcessorParameter*> inGesture;

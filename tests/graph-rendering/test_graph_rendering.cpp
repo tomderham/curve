@@ -4,7 +4,9 @@
 */
 
 #include <JuceHeader.h>
+#include <atomic>
 #include <cstdio>
+#include <thread>
 
 static int failures = 0;
 
@@ -295,6 +297,214 @@ static void testTurnedOffListenerLeavesOthersAlone()
     graph.clear();
 }
 
+// Records what a node tap is given (see AudioProcessorGraph::NodeTap)
+struct RecordingTap final : public juce::AudioProcessorGraph::NodeTap
+{
+    std::atomic<int> inputs { 0 }, outputs { 0 }, inputChannels { -1 }, outputChannels { -1 };
+    std::atomic<float> lastInput { 0.0f }, lastOutput { 0.0f };
+    std::atomic<double> inputRate { 0.0 }, outputRate { 0.0 };
+    std::atomic<bool> removed { false }, calledAfterRemoval { false };
+
+    void nodeInput (const juce::AudioBuffer<float>& audio, int numChannels, double sampleRate) noexcept override     { sawInput (audio, numChannels, sampleRate); }
+    void nodeInput (const juce::AudioBuffer<double>& audio, int numChannels, double sampleRate) noexcept override    { sawInput (audio, numChannels, sampleRate); }
+    void nodeOutput (const juce::AudioBuffer<float>& audio, int numChannels, double sampleRate) noexcept override    { sawOutput (audio, numChannels, sampleRate); }
+    void nodeOutput (const juce::AudioBuffer<double>& audio, int numChannels, double sampleRate) noexcept override   { sawOutput (audio, numChannels, sampleRate); }
+
+    template <typename Sample>
+    void sawInput (const juce::AudioBuffer<Sample>& audio, int numChannels, double sampleRate) noexcept
+    {
+        calledAfterRemoval = calledAfterRemoval || removed;
+        inputChannels = numChannels;
+        inputRate = sampleRate;
+        lastInput = (float) audio.getSample (0, audio.getNumSamples() - 1);
+        ++inputs;
+    }
+
+    template <typename Sample>
+    void sawOutput (const juce::AudioBuffer<Sample>& audio, int numChannels, double sampleRate) noexcept
+    {
+        calledAfterRemoval = calledAfterRemoval || removed;
+        outputChannels = numChannels;
+        outputRate = sampleRate;
+        lastOutput = (float) audio.getSample (0, audio.getNumSamples() - 1);
+        ++outputs;
+    }
+};
+
+// A tap on a node sees what goes in and what comes out, at the rate it's playing, and nothing
+// while the node's muted or suspended
+template <typename Sample>
+static void testNodeTap()
+{
+    constexpr auto isDouble = std::is_same_v<Sample, double>;
+    std::printf ("        (a tap in a graph in %s precision, as %s)\n", isDouble ? "double" : "single", isDouble ? "Curve plays them" : "JUCE does by default");
+
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr int blockSize = 256;
+
+    juce::AudioProcessorGraph graph;
+    graph.setProcessingPrecision (isDouble ? juce::AudioProcessor::doublePrecision : juce::AudioProcessor::singlePrecision);
+    graph.setPlayConfigDetails (2, 2, 48000.0, blockSize);
+
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto node = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { node->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { node->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+    }
+
+    graph.prepareToPlay (48000.0, blockSize);
+    graph.rebuild();
+
+    juce::AudioBuffer<Sample> buffer (2, blockSize);
+    juce::MidiBuffer midi;
+
+    const auto play = [&] (int numBlocks)
+    {
+        for (int b = 0; b < numBlocks; ++b)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), (Sample) 0.5, blockSize);
+
+            midi.clear();
+            graph.processBlock (buffer, midi);
+        }
+    };
+
+    RecordingTap tap;
+    node->setTap (&tap);
+    check ("a node gives back the tap it was given", node->getTap() == &tap);
+
+    play (3);
+    check ("a tap is called once a block for the input and once for the output", tap.inputs == 3 && tap.outputs == 3);
+    check ("it's given the node's input", std::abs (tap.lastInput - 0.5f) < 1.0e-6f);
+    check ("and its output", std::abs (tap.lastOutput - 0.75f) < 1.0e-6f);
+    check ("with its numbers of input and output channels", tap.inputChannels == 2 && tap.outputChannels == 2);
+    check ("and the rate it's playing at", juce::exactlyEqual (tap.inputRate.load(), 48000.0)
+                                               && juce::exactlyEqual (tap.outputRate.load(), 48000.0));
+
+    // Bypassed by the graph, crossfading to what comes in: the tap sees what goes on, every block
+    node->setBypassed (true);
+    auto followed = true;
+
+    for (int b = 0; b < 10; ++b)
+    {
+        play (1);
+        followed = followed && juce::exactlyEqual (tap.lastOutput.load(), (float) buffer.getSample (0, blockSize - 1));
+    }
+
+    check ("bypassed, the tap sees the output as it crossfades, as what goes on", followed);
+    check ("and once it's faded, the input passed through", std::abs (tap.lastOutput - 0.5f) < 1.0e-6f);
+    node->setBypassed (false);
+
+    node->setOutputMuted (true);
+    const auto beforeMuted = tap.inputs.load();
+    play (3);
+    check ("muted, the tap isn't called", tap.inputs == beforeMuted && tap.outputs == beforeMuted);
+    node->setOutputMuted (false);
+
+    node->getProcessor()->suspendProcessing (true);
+    play (3);
+    check ("nor suspended", tap.inputs == beforeMuted && tap.outputs == beforeMuted);
+    node->getProcessor()->suspendProcessing (false);
+
+    // Prepared at another rate: told of it from the first block played at it
+    graph.releaseResources();
+    graph.prepareToPlay (96000.0, blockSize);
+    play (1);
+    check ("prepared at another rate, the tap is given it from the first block",
+           juce::exactlyEqual (tap.inputRate.load(), 96000.0) && juce::exactlyEqual (tap.outputRate.load(), 96000.0));
+
+    // Kept when the graph is rebuilt
+    graph.addConnection ({ { input->nodeID, 0 }, { output->nodeID, 0 } }, Update::sync);
+    const auto beforeRebuilt = tap.inputs.load();
+    play (1);
+    check ("a tap is kept when the graph is rebuilt", tap.inputs == beforeRebuilt + 1);
+
+    node->setTap (nullptr);
+    const auto beforeRemoved = tap.inputs.load();
+    play (2);
+    check ("taken away, it isn't called", tap.inputs == beforeRemoved && node->getTap() == nullptr);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
+// Taps given and taken away while another thread renders: once setTap() returns, the previous
+// one is never called again, so it can be deleted (which the address sanitizer would catch)
+static void testNodeTapWhileRendering()
+{
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr int blockSize = 64;
+
+    juce::AudioProcessorGraph graph;
+    graph.setPlayConfigDetails (2, 2, 48000.0, blockSize);
+
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto node = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { node->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { node->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+    }
+
+    graph.prepareToPlay (48000.0, blockSize);
+    graph.rebuild();
+
+    std::atomic<bool> stop { false };
+    std::atomic<int> blocks { 0 };
+
+    std::thread renderer ([&]
+    {
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        juce::MidiBuffer midi;
+
+        while (! stop)
+        {
+            buffer.clear();
+            midi.clear();
+            graph.processBlock (buffer, midi);
+            ++blocks;
+        }
+    });
+
+    auto calledAfterRemoval = false, everCalled = false;
+
+    for (int i = 0; i < 2000; ++i)
+    {
+        auto tap = std::make_unique<RecordingTap>();
+        node->setTap (tap.get());
+
+        // Long enough, now and then, for a block or two to reach it
+        if (i % 50 == 0)
+            for (const auto start = blocks.load(); blocks < start + 2;)
+                std::this_thread::yield();
+
+        node->setTap (nullptr);
+        tap->removed = true;
+        std::this_thread::yield();
+
+        everCalled = everCalled || tap->inputs > 0;
+        calledAfterRemoval = calledAfterRemoval || tap->calledAfterRemoval;
+    }
+
+    stop = true;
+    renderer.join();
+
+    check ("taps given while rendering are called", everCalled);
+    check ("and once taken away, are never called again, even while deleted", ! calledAfterRemoval);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -351,6 +561,9 @@ int main()
     testHostBypass();
     testListenerHearsItsSource();
     testTurnedOffListenerLeavesOthersAlone();
+    testNodeTap<float>();
+    testNodeTap<double>();
+    testNodeTapWhileRendering();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

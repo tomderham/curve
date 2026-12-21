@@ -589,18 +589,8 @@ public:
     /** Before it's shown again, so it doesn't start from what it showed last, or what was left to read. */
     void reset()
     {
-        readFifo();
-
-        for (auto& channel : history)
-            channel.fill (0.0f);
-
-        for (auto& curve : targetDb)
-            curve.fill (floorDb);
-
-        for (auto& curve : smoothedDb)
-            curve.fill (floorDb);
-
-        heldDb.fill (floorDb);
+        analyser.read (node.getSpectrumFifo());
+        analyser.reset();
     }
 
     void setSplit (bool shouldSplit)
@@ -611,26 +601,7 @@ public:
 
     void update (bool hasAudio)
     {
-        const auto hadNewSamples = readFifo();
-
-        if (hadNewSamples && hasAudio)
-            analyse();
-        else if (! hasAudio)    // with a large buffer, some refreshes have nothing new: as it was
-            for (auto& curve : targetDb)
-                curve.fill (floorDb);
-
-        for (size_t curve = 0; curve < targetDb.size(); ++curve)
-        {
-            for (size_t i = 0; i < numBins; ++i)
-            {
-                const auto rate = targetDb[curve][i] > smoothedDb[curve][i] ? rise : fall;
-                smoothedDb[curve][i] += rate * (targetDb[curve][i] - smoothedDb[curve][i]);
-            }
-        }
-
-        for (size_t i = 0; i < numBins; ++i)
-            heldDb[i] = juce::jmax (smoothedDb[combined][i], heldDb[i] - 8.0f / (float) MeterBallistics::refreshHz);
-
+        analyser.update (analyser.read (node.getSpectrumFifo()), hasAudio);
         repaintIfChanged();
     }
 
@@ -651,10 +622,10 @@ public:
         if (split)
         {
             g.setColour (leftColour);
-            g.strokePath (buildCurve (smoothedDb[0], plot), juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
+            g.strokePath (buildCurve (Curve::left, plot), juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
 
             g.setColour (rightColour);
-            g.strokePath (buildCurve (smoothedDb[1], plot), juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
+            g.strokePath (buildCurve (Curve::right, plot), juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
 
             auto legend = plot.reduced (6.0f, 3.0f).removeFromTop (14.0f);
             g.setFont (fontOf (12.0f, true));
@@ -665,7 +636,7 @@ public:
             return;
         }
 
-        auto curve = buildCurve (smoothedDb[combined], plot);
+        auto curve = buildCurve (Curve::combined, plot);
         const auto line = curve;
 
         curve.lineTo (plot.getRight(), plot.getBottom());
@@ -680,19 +651,16 @@ public:
         g.fillPath (curve);
 
         g.setColour (Palette::text.withAlpha (0.28f));
-        g.strokePath (buildCurve (heldDb, plot), juce::PathStrokeType (1.0f));
+        g.strokePath (buildCurve ({}, plot), juce::PathStrokeType (1.0f));
 
         g.setColour (Palette::teal);
         g.strokePath (line, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
     }
 
 private:
-    static constexpr int fftOrder = 12;
-    static constexpr int fftSize = 1 << fftOrder;
-    static constexpr size_t numBins = (size_t) fftSize / 2 + 1;
-    static constexpr float floorDb = -100.0f, plotMinDb = -90.0f, plotMaxDb = 0.0f;
+    using Curve = SpectrumDsp::Analyser::Curve;
+    static constexpr float plotMinDb = -90.0f, plotMaxDb = 0.0f;
     static constexpr float minFrequency = 20.0f;
-    static constexpr size_t combined = 2;           // after the left and right curves
 
     const juce::Colour leftColour = Palette::teal, rightColour = Palette::amber;
 
@@ -704,66 +672,12 @@ private:
 
     void addDrawn (DrawnState& state) const override
     {
-        for (const auto& curve : smoothedDb)
-            for (const auto db : curve)
+        for (const auto c : { Curve::left, Curve::right, Curve::combined })
+            for (const auto db : analyser.curve (c))
                 state.add (juce::jmax (plotMinDb - 1.0f, db), 0.05);    // below the plot, all the same
 
-        for (const auto db : heldDb)
+        for (const auto db : analyser.held())
             state.add (juce::jmax (plotMinDb - 1.0f, db), 0.05);
-    }
-
-    const float rise = MeterBallistics::easing (0.036), fall = MeterBallistics::easing (0.134);
-
-    bool readFifo()
-    {
-        auto gotAny = false;
-
-        for (;;)
-        {
-            const auto wanted = fftSize - writeIndex;
-            const auto got = node.readSpectrumSamples (history[0].data() + writeIndex, history[1].data() + writeIndex, wanted);
-
-            gotAny = gotAny || got > 0;
-            writeIndex = (writeIndex + got) % fftSize;
-
-            if (got < wanted)
-                return gotAny;
-        }
-    }
-
-    void analyse()
-    {
-        std::array<float, numBins> totalPower {};
-
-        // A Hann window halves the amplitude. Calibrated so a sine at 0 dBFS reads 0 dB.
-        const auto scale = 4.0f / (float) fftSize;
-        const auto toDisplayDb = [] (float power) { return juce::jmax (floorDb, 10.0f * std::log10 (power + 1.0e-12f)); };
-
-        for (size_t ch = 0; ch < history.size(); ++ch)
-        {
-            for (int i = 0; i < fftSize; ++i)
-            {
-                // One that isn't a number would stay in the smoothing for good
-                const auto sample = history[ch][(size_t) ((writeIndex + i) % fftSize)];
-                fftData[(size_t) i] = std::isfinite (sample) ? juce::jlimit (-1.0e6f, 1.0e6f, sample) : 0.0f;
-            }
-
-            window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
-            juce::FloatVectorOperations::clear (fftData.data() + fftSize, fftSize);
-            fft.performFrequencyOnlyForwardTransform (fftData.data(), true);
-
-            for (size_t i = 0; i < numBins; ++i)
-            {
-                const auto power = fftData[i] * fftData[i] * scale * scale;
-
-                targetDb[ch][i] = toDisplayDb (power);
-                totalPower[i] += power;
-            }
-        }
-
-        // Powers add, so that anti-phase content doesn't vanish as a sum of samples would
-        for (size_t i = 0; i < numBins; ++i)
-            targetDb[combined][i] = toDisplayDb (totalPower[i] / 2.0f);
     }
 
     float maxFrequency() const
@@ -781,35 +695,19 @@ private:
         return plot.getY() + (plotMaxDb - db) / (plotMaxDb - plotMinDb) * plot.getHeight();
     }
 
-    // Catmull-Rom between bins, where a pixel is narrower than one
-    float interpolated (const std::array<float, numBins>& bins, float position) const
+    // One curve, or with none the held peak of the combined
+    juce::Path buildCurve (std::optional<Curve> which, juce::Rectangle<float> plot) const
     {
-        const auto i = juce::jlimit (1, (int) numBins - 3, (int) position);
-        const auto t = juce::jlimit (0.0f, 1.0f, position - (float) i);
-        const auto p0 = bins[(size_t) i - 1], p1 = bins[(size_t) i], p2 = bins[(size_t) i + 1], p3 = bins[(size_t) i + 2];
-
-        return p1 + 0.5f * t * (p2 - p0 + t * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3 + t * (3.0f * (p1 - p2) + p3 - p0)));
-    }
-
-    juce::Path buildCurve (const std::array<float, numBins>& bins, juce::Rectangle<float> plot) const
-    {
-        const auto binHz = (float) getSampleRate() / (float) fftSize;
         const auto ratio = maxFrequency() / minFrequency;
         const auto step = 2.0f;
+        const auto hzAt = [&] (float px) { return (double) minFrequency * std::pow ((double) ratio, (double) (px / plot.getWidth())); };
 
         juce::Path path;
 
         for (float x = 0.0f; x <= plot.getWidth(); x += step)
         {
-            const auto binAt = [&] (float px) { return minFrequency * std::pow (ratio, px / plot.getWidth()) / binHz; };
-            const auto first = binAt (x), last = binAt (x + step);
-
-            auto db = interpolated (bins, first);
-
-            // Where a pixel spans several bins, keep the highest so narrow peaks still show
-            for (auto i = (int) std::ceil (first); i <= (int) last && i < (int) numBins; ++i)
-                db = juce::jmax (db, bins[(size_t) i]);
-
+            const auto from = hzAt (x), to = hzAt (x + step);
+            const auto db = which.has_value() ? analyser.levelBetween (from, to, *which) : analyser.heldBetween (from, to);
             const auto y = yFor (juce::jlimit (plotMinDb - 4.0f, plotMaxDb, db), plot);
 
             if (x == 0.0f)
@@ -856,14 +754,7 @@ private:
     }
 
     MeterNode& node;
-    juce::dsp::FFT fft { fftOrder };
-    juce::dsp::WindowingFunction<float> window { (size_t) fftSize, juce::dsp::WindowingFunction<float>::hann, false };
-
-    std::array<std::array<float, (size_t) fftSize>, 2> history {};
-    std::array<float, 2 * (size_t) fftSize> fftData {};
-    std::array<std::array<float, numBins>, 3> targetDb {}, smoothedDb {};
-    std::array<float, numBins> heldDb {};
-    int writeIndex = 0;
+    SpectrumDsp::Analyser analyser;
     bool split = false;
 };
 
@@ -1246,44 +1137,8 @@ void MeterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     dsp.process (data, numChannels, numSamples);
 
     if (spectrumWanted.load (std::memory_order_relaxed))
-        pushSpectrumSamples (data[0], data[numChannels - 1], numSamples);
-}
-
-// If the window has stalled and the FIFO fills, drop samples: it's only a display
-void MeterNode::pushSpectrumSamples (const float* left, const float* right, int numSamples) noexcept
-{
-    const auto scope = spectrumFifo.write (juce::jmin (numSamples, spectrumFifo.getFreeSpace()));
-
-    const auto copy = [&] (int start, int count, int offset)
-    {
-        if (count > 0)
-        {
-            spectrumSamples.copyFrom (0, start, left + offset, count);
-            spectrumSamples.copyFrom (1, start, right + offset, count);
-        }
-    };
-
-    copy (scope.startIndex1, scope.blockSize1, 0);
-    copy (scope.startIndex2, scope.blockSize2, scope.blockSize1);
-}
-
-int MeterNode::readSpectrumSamples (float* left, float* right, int maxSamples) noexcept
-{
-    const auto scope = spectrumFifo.read (juce::jmin (maxSamples, spectrumFifo.getNumReady()));
-
-    const auto copy = [&] (int start, int count, int offset)
-    {
-        if (count > 0)
-        {
-            juce::FloatVectorOperations::copy (left + offset, spectrumSamples.getReadPointer (0, start), count);
-            juce::FloatVectorOperations::copy (right + offset, spectrumSamples.getReadPointer (1, start), count);
-        }
-    };
-
-    copy (scope.startIndex1, scope.blockSize1, 0);
-    copy (scope.startIndex2, scope.blockSize2, scope.blockSize1);
-
-    return scope.blockSize1 + scope.blockSize2;
+        spectrumFifo.push (data[0], data[numChannels - 1], numSamples,      // drops samples if the window stalls
+                           currentSampleRate.load (std::memory_order_relaxed));
 }
 
 juce::AudioProcessorEditor* MeterNode::createEditor()

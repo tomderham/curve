@@ -501,6 +501,9 @@ public:
                 return false;
         }
 
+        if (auto* graphView = dynamic_cast<Curve::BandEqGraphView*> (getContentComponent()))
+            graphView->setSpectrum (getSavedSpectrum());
+
         {
             const ScopedValueSetter<bool> placingNow (isPlacing, true);
             placeAsSaved();
@@ -614,6 +617,7 @@ public:
 
         rememberBounds();
         saveView();
+        saveSpectrum();
 
         if (isResizable())
         {
@@ -869,6 +873,9 @@ public:
     }
 
     static String getViewProp (Type type)   { return "uiView_" + getTypeName (type); }
+
+    // The spectrum Curve's view of Apple's Parametric EQ shows: absent for the default, the input
+    static String getSpectrumProp (Type type)   { return "uiSpectrum_" + getTypeName (type); }
 
     //==============================================================================
     /** Called when a view's chosen from the window's own menu: the graph sets it, as one of them is
@@ -1199,7 +1206,7 @@ public:
                             getZoomWidthProp (type), getZoomHeightProp (type),
                             getCompactProp (type), getCompactWidthProp (type), getCompactHeightProp (type),
                             getCompactControlsProp (type), getCompactProgramsProp (type),
-                            getViewProp (type) };
+                            getViewProp (type), getSpectrumProp (type) };
         props.addArray (getCropProps (type));
         return props;
     }
@@ -1452,6 +1459,26 @@ private:
     }
 
     // Nothing, when it shows every control, so a preset that's never used the views is as it was
+    Curve::BandEqGraphView::Spectrum getSavedSpectrum() const
+    {
+        using Spectrum = Curve::BandEqGraphView::Spectrum;
+        const auto saved = (int) node->properties[getSpectrumProp (type)];
+        return isPositiveAndNotGreaterThan (saved, (int) Spectrum::both) ? (Spectrum) saved : Spectrum::input;
+    }
+
+    void saveSpectrum()
+    {
+        auto* graphView = dynamic_cast<Curve::BandEqGraphView*> (getContentComponent());
+
+        if (graphView == nullptr)
+            return;
+
+        if (graphView->getSpectrum() == Curve::BandEqGraphView::Spectrum::input)
+            node->properties.remove (getSpectrumProp (type));
+        else
+            node->properties.set (getSpectrumProp (type), (int) graphView->getSpectrum());
+    }
+
     void saveView()
     {
         auto* editor = getEditorWithViews();
@@ -1557,7 +1584,17 @@ private:
         // Apple's Parametric EQ: Curve's graph of it, not a row of its controls
         if (AUNBandEQConverter::isAUNBandEQ (node->getProcessor()))
         {
-            auto* graphView = new Curve::BandEqGraphView (*node->getProcessor());
+            auto* graphView = new Curve::BandEqGraphView (*node->getProcessor(), node);
+
+            // Its spectrum, as last chosen for this EQ, kept with the window's other settings
+            graphView->setSpectrum (getSavedSpectrum());
+            graphView->onSpectrumChosen = [this]
+            {
+                saveSpectrum();
+
+                if (onArrangementChanged != nullptr)
+                    onArrangementChanged();
+            };
 
             // From the view's own menu: after it's returned, as switching deletes the view
             graphView->showPluginWindow = [this]

@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "MeterDsp.h"
+#include "SpectrumDsp.h"
 
 //==============================================================================
 /**
@@ -78,21 +79,18 @@ public:
     juce::Point<int> getEditorSize() const noexcept { return editorSize; }
     void setEditorSize (juce::Point<int> newSize) noexcept { editorSize = newSize; }
 
-    // Message thread, by one reader at a time
+    // Message thread, by one reader at a time: the samples, at the rate they were played at
     void setSpectrumWanted (bool shouldCopy) noexcept { spectrumWanted.store (shouldCopy, std::memory_order_relaxed); }
-    int readSpectrumSamples (float* left, float* right, int maxSamples) noexcept;
+    SpectrumDsp::Fifo& getSpectrumFifo() noexcept { return spectrumFifo; }
 
 private:
-    void pushSpectrumSamples (const float* left, const float* right, int numSamples) noexcept;
 
     MeterDsp dsp;
     int measurers = 0;
     std::atomic<double> currentSampleRate { 0.0 };
     std::atomic<bool> spectrumWanted { false };
 
-    static constexpr int spectrumFifoSize = 1 << 16;
-    juce::AbstractFifo spectrumFifo { spectrumFifoSize };
-    juce::AudioBuffer<float> spectrumSamples { 2, spectrumFifoSize };
+    SpectrumDsp::Fifo spectrumFifo;
 
     Mode mode = Mode::levels;
     int vuReferenceDb = -18;
