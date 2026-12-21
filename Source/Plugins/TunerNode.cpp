@@ -207,12 +207,12 @@ void TunerNode::measureLevel (const float* samples, int count)
 
 float TunerNode::toneTargetDb() const noexcept
 {
-    // A sustained note's level, about 6 dB under its loudest moment; with nothing played lately,
+    // About a sustained note's level, 2 dB under its loudest moment; with nothing played lately,
     // where it was
     const float loudest = *std::max_element (windowDb.begin(), windowDb.end());
     if (loudest < -100.0f)
         return toneDb;
-    return juce::jlimit (toneMinDb, toneMaxDb, loudest - 6.0f);
+    return juce::jlimit (toneMinDb, toneMaxDb, loudest - 2.0f);
 }
 
 //==============================================================================

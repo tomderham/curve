@@ -190,7 +190,7 @@ private:
 
     // The tone's level follows the playing, so it's never much louder than the instrument: the
     // loudest 50 ms of the last 10 s, RMS, in dB; silence doesn't count. On the audio thread
-    static constexpr float toneStartDb = -40.0f, toneMinDb = -50.0f, toneMaxDb = -24.0f;
+    static constexpr float toneStartDb = -36.0f, toneMinDb = -46.0f, toneMaxDb = -20.0f;
     static constexpr int levelWindows = 200;        // 10 s of 50 ms windows
     std::array<float, levelWindows> windowDb = [] { std::array<float, levelWindows> a {}; a.fill (-200.0f); return a; }();
     std::atomic<bool> resetLevels { false };       // Set when it starts measuring: what was heard before is stale
@@ -200,7 +200,7 @@ private:
     void measureLevel (const float* samples, int count);
     float toneTargetDb() const noexcept;
 
-    int instrument = chromatic;
+    int instrument = 0;                             // Guitar, Standard
     juce::String customStrings { "E2 A2 D3 G3 B3 E4" };
     int transpose = 0, temperament = 0, root = 0, pinnedString = -1;
     bool chromaticOverride = false;

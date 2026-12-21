@@ -116,7 +116,7 @@ public:
         }
 
         g.setColour (on ? juce::Colours::white : (isHovered ? Palette::text : Palette::dimText));
-        g.setFont (fontOf (11.5f, on));
+        g.setFont (fontOf (11.5f * (float) getHeight() / 24.0f, on));     // 24 high at its normal size
         g.drawFittedText (getButtonText(), text, juce::Justification::centred, 1, 0.8f);
     }
 };
@@ -261,8 +261,7 @@ private:
         const auto& r = reading();
         g.setColour (Palette::dimText.withAlpha (r.isShown() ? 1.0f : 0.6f));
         g.setFont (fontOf (height));
-        const auto text = r.isShown() ? juce::String (r.hz, r.hz < 100.0 ? 3 : 2) + " Hz"
-                        : snapshot.measuring ? juce::String ("Play a note") : juce::String();
+        const auto text = r.isShown() ? juce::String (r.hz, r.hz < 100.0 ? 3 : 2) + " Hz" : juce::String();
         g.drawFittedText (text, area.toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
 
@@ -467,8 +466,7 @@ private:
         g.setFont (fontOf (12.5f));
         g.drawFittedText (juce::String (good ? "The intonation is good on this string."
                                              : cents > 0.0 ? "Sharp: lengthen the string. Move its saddle back, away from the neck."
-                                                           : "Flat: shorten the string. Move its saddle forward, toward the neck.")
-                              + " Fret it again to measure again, or pick another open string.",
+                                                           : "Flat: shorten the string. Move its saddle forward, toward the neck."),
                           area.toNearestInt(), juce::Justification::centredTop, 3, 0.9f);
     }
 
@@ -524,6 +522,7 @@ class StringRow final : public juce::Component
 {
 public:
     std::function<void (int)> onClick;
+    float scale = 1.0f;     // the window's, for its text and marks
 
     void update (const TunerNode::Snapshot& s)
     {
@@ -566,14 +565,14 @@ public:
 
             const int midi = snapshot.stringNotes[(size_t) i];
             auto inner = chip.reduced (4.0f, 3.0f);
-            const auto dotRow = inner.removeFromBottom (juce::jmin (10.0f, inner.getHeight() * 0.3f));
+            const auto dotRow = inner.removeFromBottom (juce::jmin (10.0f * scale, inner.getHeight() * 0.3f));
             g.setColour (current ? Palette::text : Palette::dimText);
-            g.setFont (fontOf (juce::jmin (15.0f, inner.getHeight() * 0.8f), current));
+            g.setFont (fontOf (juce::jmin (15.0f * scale, inner.getHeight() * 0.8f), current));
             g.drawFittedText (letterOf (midi) + juce::String (TunerDsp::noteOctave (midi)), inner.toNearestInt(), juce::Justification::centred, 1, 0.7f);
 
             // Its last steady reading: green in tune, amber not, an empty ring before one
             const double cents = i < (int) snapshot.stringCents.size() ? snapshot.stringCents[(size_t) i] : std::numeric_limits<double>::quiet_NaN();
-            const auto dot = dotRow.withSizeKeepingCentre (7.0f, 7.0f);
+            const auto dot = dotRow.withSizeKeepingCentre (7.0f * scale, 7.0f * scale);
             if (std::isfinite (cents))
             {
                 g.setColour (std::abs (cents) <= TunerDsp::inTuneCents ? Palette::success : Palette::warning);
@@ -609,16 +608,8 @@ public:
         if (area.getWidth() <= 0.0f)
             return {};
         const int i = juce::jlimit (0, count - 1, (int) (((float) p.x - area.getX()) / (area.getWidth() / (float) count)));
-        const double cents = i < (int) snapshot.stringCents.size() ? snapshot.stringCents[(size_t) i] : std::numeric_limits<double>::quiet_NaN();
-        auto tip = "String " + stringOrdinal (i, count);
-        if (std::isfinite (cents))
-        {
-            Reading shown;
-            shown.cents = cents;
-            shown.sigmaCents = 0.1;
-            tip << ": " << centsText (shown) << " when last tuned";
-        }
-        return tip + (snapshot.pinnedString == i ? ". Click to stop measuring against it alone" : ". Click to measure against it alone");
+        return snapshot.pinnedString == i ? "Click again to detect the string automatically"
+                                          : "Click a string to tune; if none is selected, the string is detected automatically";
     }
 
 private:
@@ -647,38 +638,41 @@ public:
         : AudioProcessorEditor (owner), node (owner)
     {
         instrumentButton.showsArrow = true;
-        instrumentButton.setTooltip ("What to tune: any note, or an instrument's strings");
+        instrumentButton.setTooltip ("Select an instrument");
         instrumentButton.onClick = [this] { showInstrumentMenu(); };
-        addAndMakeVisible (instrumentButton);
+        headerBar.addAndMakeVisible (instrumentButton);
 
         referenceButton.showsArrow = true;
         referenceButton.setTooltip ("The pitch of A4 that the notes are tuned to");
         referenceButton.onClick = [this] { showReferenceMenu(); };
-        addAndMakeVisible (referenceButton);
+        headerBar.addAndMakeVisible (referenceButton);
 
         settingsButton.showsArrow = true;
         settingsButton.setTooltip ("Intonation check, temperament, capo and other options");
         settingsButton.onClick = [this] { showSettingsMenu(); };
-        addAndMakeVisible (settingsButton);
+        headerBar.addAndMakeVisible (settingsButton);
 
         muteSwitch.setLitWhenToggled (true, "Muted", "Live");
         muteSwitch.setLedColour (Palette::danger);
         muteSwitch.setTooltip ("Mutes the output while you tune, as a pedal tuner's footswitch does. Map it to a footswitch with MIDI Learn");
         addAndMakeVisible (muteSwitch);
 
-        toneButton.setTooltip ("Plays the note you're tuning to, or the string you've picked, to tune by ear. It plays at about the level you play, and stops when the window closes");
+        toneButton.setTooltip ("Plays the note you're tuning to, or the string you've picked, to tune by ear");
         addAndMakeVisible (toneButton);
 
         startOverButton.setTooltip ("Starts the check again, from the open string");
         startOverButton.onClick = [this] { intonation = {}; intonationCapture.reset(); waitForNewNote = false; };
-        addChildComponent (startOverButton);
+        headerBar.addChildComponent (startOverButton);
         doneButton.setTooltip ("Back to the tuner");
         doneButton.onClick = [this] { setIntonationMode (false); };
-        addChildComponent (doneButton);
+        headerBar.addChildComponent (doneButton);
         intonationTitle.setText ("Intonation Check", juce::dontSendNotification);
         intonationTitle.setFont (fontOf (13.0f, true));
         intonationTitle.setColour (juce::Label::textColourId, Palette::text);
-        addChildComponent (intonationTitle);
+        headerBar.addChildComponent (intonationTitle);
+
+        headerBar.setInterceptsMouseClicks (false, true);
+        addAndMakeVisible (headerBar);
 
         learnBanner.setColour (juce::Label::backgroundColourId, Palette::accent.withAlpha (0.9f));
         learnBanner.setColour (juce::Label::textColourId, juce::Colours::white);
@@ -767,9 +761,24 @@ private:
         toneButton.setVisible (withSwitch && ! intonationMode);
         strings.setVisible (withStrings);
 
+        // The controls around the reading grow and shrink with the window, as the reading does, as
+        // other effects' controls do: their sizes are for the window as it first opens
+        const auto zoom = getZoomSize();
+        const float scale = juce::jlimit (0.8f, 3.0f, juce::jmin ((float) area.getWidth() / (float) zoom.x,
+                                                                  (float) area.getHeight() / (float) zoom.y));
+        const auto px = [scale] (int size) { return juce::roundToInt ((float) size * scale); };
+
+        // The top row is laid out at its normal size and scaled as a whole, as the effects' controls
+        // are: a menu takes its scale from the button it opens from
+        headerBar.setVisible (full);
         if (full)
         {
-            auto header = area.removeFromTop (34).reduced (8, 5);
+            const auto row = area.removeFromTop (px (34));
+            headerBar.setTransform ({});
+            headerBar.setBounds (0, 0, juce::roundToInt ((float) row.getWidth() / scale), 34);
+            headerBar.setTransform (juce::AffineTransform::scale (scale).translated ((float) row.getX(), (float) row.getY()));
+
+            auto header = headerBar.getLocalBounds().reduced (8, 5);
             settingsButton.setBounds (header.removeFromRight (34));
             header.removeFromRight (6);
 
@@ -790,17 +799,19 @@ private:
 
         if (withSwitch)
         {
-            auto column = area.removeFromRight (96).reduced (6, 8);
-            toneButton.setBounds (column.removeFromBottom (24).reduced (6, 0));
-            column.removeFromBottom (8);
-            muteSwitch.setBounds (column.withSizeKeepingCentre (column.getWidth(), juce::jmin (column.getHeight(), 170)));
+            auto column = area.removeFromRight (px (96)).reduced (px (6), px (8));
+            toneButton.setBounds (column.removeFromBottom (px (24)).reduced (px (4), 0));
+            column.removeFromBottom (px (8));
+            muteSwitch.setBounds (column.withSizeKeepingCentre (column.getWidth(), juce::jmin (column.getHeight(), px (170))));
         }
 
+        strings.row.scale = scale;
         if (withStrings)
-            strings.setBounds (area.removeFromBottom (juce::jlimit (40, 56, area.getHeight() / 7)).reduced (4, 2));
+            strings.setBounds (area.removeFromBottom (px (juce::jlimit (40, 56, area.getHeight() / 7))).reduced (px (4), px (2)));
 
         display.setBounds (area.reduced (4));
-        learnBanner.setBounds (getLocalBounds().removeFromTop (30).reduced (6, 3));
+        learnBanner.setFont (fontOf (12.5f * scale, true));
+        learnBanner.setBounds (getLocalBounds().removeFromTop (px (30)).reduced (px (6), px (3)));
     }
 
     void setIntonationMode (bool on)
@@ -946,7 +957,7 @@ private:
         flush();
 
         menu.addSeparator();
-        menu.addItem ("Custom Strings...", true, node.getInstrument() == TunerNode::customInstrument(), [this] { editCustomStrings(); });
+        menu.addItem ("Custom Notes...", true, node.getInstrument() == TunerNode::customInstrument(), [this] { editCustomStrings(); });
         showMenu (menu, instrumentButton);
     }
 
@@ -972,11 +983,11 @@ private:
 
     void editCustomStrings()
     {
-        auto* alert = new juce::AlertWindow ("Custom Strings",
-                                             "The strings' notes, lowest first, separated by spaces. A note can have cents after it, "
-                                             "e.g. G3-2 for 2 cents flat of G3.",
+        auto* alert = new juce::AlertWindow ("Custom Notes",
+                                             "The notes to tune to, lowest first, separated by spaces: an instrument's strings, or any "
+                                             "other notes. A note can have cents after it, e.g. G3-2 for 2 cents flat of G3.",
                                              juce::AlertWindow::QuestionIcon);
-        alert->addTextEditor ("strings", node.getCustomStrings(), "Strings:");
+        alert->addTextEditor ("strings", node.getCustomStrings(), "Notes:");
         alert->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
         alert->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
 
@@ -988,7 +999,7 @@ private:
             if (safeThis->node.setCustomStrings (alert->getTextEditorContents ("strings")))
                 safeThis->setInstrument (TunerNode::customInstrument());
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Custom Strings",
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Custom Notes",
                                                         "Those aren't notes Curve can read. Write each as a letter, an optional # or b, and an "
                                                         "octave, e.g. E2 F#3 Bb1, up to 12 of them.");
         }), true);
@@ -1079,7 +1090,7 @@ private:
         menu.addItem ("Show Window When Muted", node.getTotalNumOutputChannels() > 0, node.getShowsWhenMuted(),
                       [this] { node.setShowsWhenMuted (! node.getShowsWhenMuted()); });
         if (node.getInstrument() == TunerNode::customInstrument())
-            menu.addItem ("Edit Custom Strings...", [this] { editCustomStrings(); });
+            menu.addItem ("Edit Custom Notes...", [this] { editCustomStrings(); });
 
         showMenu (menu, settingsButton);
     }
@@ -1089,8 +1100,9 @@ private:
     TunerNode::Snapshot snapshot;
 
     PillButton instrumentButton { "Chromatic" }, referenceButton { "A4 440.0 Hz" }, settingsButton { "" };
-    PillButton toneButton { "Tone" }, startOverButton { "Start Over" }, doneButton { "Done" };
+    PillButton toneButton { "Play Tone" }, startOverButton { "Start Over" }, doneButton { "Done" };
     juce::Label intonationTitle;
+    juce::Component headerBar;   // the buttons along the top, scaled with the window, so their menus are too
     Curve::BypassSwitch muteSwitch;
     juce::Label learnBanner;
     Display display;

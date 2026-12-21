@@ -96,7 +96,6 @@ Search Plug-ins...
 Save Master Preset
 Temperament's Key
 Learn from a Note
-Custom Strings...
 Capo or Tune Down
 Audio Settings...
 Save As Preset...
@@ -122,6 +121,7 @@ Recording failed
 Bus from Presets
 Octave and Fifth
 Program selector
+Custom Notes...
 Plug-in Manager
 Record Shortcut
 Save as File...
@@ -183,6 +183,7 @@ User Presets
 Analog Delay
 Preset Keys
 Name Shown
+Play Tone
 Native UI
 Temperament
 Sensitivity
