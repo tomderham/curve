@@ -102,3 +102,7 @@ The project is built using CMake. It is not necessary to use Projucer or Xcode I
     open ./Curve_artefacts/Release/Curve.app
     ```
 
+
+# Use of AI
+
+This project makes extensive use of AI tools, working under the maintainer's direction, to write code, tests and documentation. The maintainer sets the design and behavior of each feature, and reviews and tests every change in the app with real audio hardware before release. The DSP models are based on published circuits, service notes and research papers. The maintainer is responsible for all of the code.
