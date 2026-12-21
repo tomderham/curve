@@ -9,7 +9,7 @@ Un preset stocke un graphe entier : ses plug-ins et leurs réglages, ses connexi
 
 Les modifications ne sont pas enregistrées automatiquement dans le preset. Utilisez Save As Preset... chaque fois que vous souhaitez les conserver. Tant que le preset actuel comporte des modifications non enregistrées, l’en-tête Presets du panneau indique modified. Le titre de l’éditeur indique alors Edited après le nom du preset, avec un point dans son bouton de fermeture. Les modifications faites dans la fenêtre propre d’un plug-in, comme tourner ses boutons, ne sont pas détectées : elles ne marquent donc pas le preset, mais elles sont enregistrées avec lui.
 
-Dans l’éditeur, appuyez sur ⌘S, ou sélectionnez Save dans le menu de l’éditeur, pour enregistrer le preset actuel sous son propre nom sans confirmation. Une [scène](#scenes) ouvre plutôt la fenêtre Save Preset, qui indique quelles autres scènes l’enregistrement met à jour.
+Dans l’éditeur, appuyez sur ⌘S, ou sélectionnez Save dans le menu de l’éditeur, pour enregistrer le preset actuel sous son propre nom sans confirmation. Une [scène](#scènes) ouvre plutôt la fenêtre Save Preset, qui indique quelles autres scènes l’enregistrement met à jour.
 
 Par défaut, si vous quittez Curve avec des modifications non enregistrées, il les conserve et les restaure à la prochaine ouverture, sans modifier le fichier du preset. Charger un autre preset les abandonne. Vous pouvez aussi demander à Curve de les sauvegarder toutes les 5 minutes, pour pouvoir les restaurer après une fermeture inattendue. Voir [Référence des réglages](settings.md).
 

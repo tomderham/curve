@@ -9,7 +9,7 @@ Um preset armazena um grafo inteiro: seus plug-ins e os ajustes deles, conexões
 
 As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified. O título do editor então mostra Edited depois do nome do preset, com um ponto no botão de fechar. Mudanças feitas na janela própria de um plug-in, como girar os knobs dele, não são percebidas, então não marcam o preset, mas são salvas com ele.
 
-No editor, pressione ⌘S, ou selecione Save no menu do editor, para salvar o preset atual com o próprio nome sem perguntar. Uma [cena](#scenes) abre a janela Save Preset em vez disso, que informa quais outras cenas o salvamento atualiza.
+No editor, pressione ⌘S, ou selecione Save no menu do editor, para salvar o preset atual com o próprio nome sem perguntar. Uma [cena](#cenas) abre a janela Save Preset em vez disso, que informa quais outras cenas o salvamento atualiza.
 
 Por padrão, se você sair do Curve com alterações não salvas, ele as mantém e as restaura quando abrir de novo, sem alterar o arquivo do preset. Carregar outro preset as descarta. Você também pode fazer o Curve criar um backup delas a cada 5 minutos, para que possam ser restauradas após um encerramento inesperado. Consulte a [Referência de ajustes](settings.md).
 
