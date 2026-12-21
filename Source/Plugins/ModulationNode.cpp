@@ -107,8 +107,9 @@ private:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (L::title (width));
         // Each model's tab as wide as its name, the room left shared out, so every name is at the
         // same size (an equal width would shrink the longer names to fit)
         const std::array<juce::TextButton*, 5> tabs { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton };
@@ -126,22 +127,17 @@ private:
         for (size_t i = 0; i < tabs.size(); ++i)
         {
             const int w = i + 1 < tabs.size() ? textWidths[i] + padding : width / 2 + tabsWidth / 2 - x;
-            tabs[i]->setBounds (x, 46, w, 22);
+            tabs[i]->setBounds (x, L::tabsTop, w, L::tabsHeight);
             x += w;
         }
 
         // The pedal's panel: the model, the delay's sweep and its controls; Curve's own below it
         sweepPanel.setBounds (content.getLocalBounds());
-        sweepPanel.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        sweepPanel.setAreas (L::panel (width, 238), L::well (width));
         sweepPanel.toBack();
 
         // The pedal's controls in a row on the panel (three centred), then Curve's own below it
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
-        {
-            const int left = 10 + juce::roundToInt (slot * slotWidth);
-            label.setBounds (left, 138, slotWidth, 16);
-            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
-        };
+        const auto place = [] (juce::Slider& slider, juce::Label& label, float slot) { L::placeKnobInSlot (slider, label, slot, slotWidth); };
 
         place (manualSlider, manualLabel, 0);
         place (depthSlider, depthLabel, 1);
@@ -163,17 +159,13 @@ private:
         place (chorusRateSlider, chorusRateLabel, 0.5f);
         place (chorusDepthSlider, chorusDepthLabel, 1.5f);
         const int modeLeft = 10 + juce::roundToInt (2.5f * slotWidth);
-        modeLabel.setBounds (modeLeft, 138, slotWidth, 16);
+        modeLabel.setBounds (modeLeft, L::knobsTop, slotWidth, L::labelHeight);
         const int modeX = modeLeft + slotWidth / 2 - 40;
         modeOneButton.setBounds (modeX, 178, 40, 24);
         modeTwoButton.setBounds (modeX + 40, 178, 40, 24);
 
         // Curve's own: Drive, Noise and the model's addition (Width, Low Filter or Smooth)
-        const auto placeOwn = [&] (juce::Slider& slider, juce::Label& label, int slot)
-        {
-            label.setBounds (10 + slot * slotWidth, 244, slotWidth, 16);
-            slider.setBounds (14 + slot * slotWidth, 260, slotWidth - 8, 60);
-        };
+        const auto placeOwn = [] (juce::Slider& slider, juce::Label& label, int slot) { L::placeKnobInSlot (slider, label, (float) slot, slotWidth, 244, 60); };
         placeOwn (driveSlider, driveLabel, 0);
         placeOwn (noiseSlider, noiseLabel, 1);
         placeOwn (chorusWidthSlider, chorusWidthLabel, 2);

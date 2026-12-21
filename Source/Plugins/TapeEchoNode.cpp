@@ -273,7 +273,7 @@ public:
         }
 
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
         const int segmentWidth = 52;
         int x = width / 2 - (int) modeButtons.size() * segmentWidth / 2;
@@ -293,8 +293,7 @@ public:
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top, int size)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, size);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth, size);
         };
 
         place (inputSlider, inputLabel, 0, 132, 80);

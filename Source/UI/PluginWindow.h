@@ -1298,6 +1298,20 @@ private:
             return editor != nullptr ? editor->getConstrainer() : nullptr;
         }
 
+        // Passed on, so the editor's constrainer knows when the window's being dragged to a size
+        // (JUCE's bordered constrainer doesn't): macOS doesn't tell it the mouse is down on the frame
+        void resizeStart() override
+        {
+            if (auto* wrapped = getWrappedConstrainer())
+                wrapped->resizeStart();
+        }
+
+        void resizeEnd() override
+        {
+            if (auto* wrapped = getWrappedConstrainer())
+                wrapped->resizeEnd();
+        }
+
         void checkBounds (Rectangle<int>& bounds,
                           const Rectangle<int>& previousBounds,
                           const Rectangle<int>& limits,

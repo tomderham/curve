@@ -104,11 +104,11 @@ public:
         }
 
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
         // The unit's panel: the chord, its resonances, the notes, then Decay and Tone
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 78, width - 28, 80 });
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 78, 80));
 
         const int comboWidth = 90;
         int x = width / 2 - comboWidth + 20;
@@ -119,8 +119,7 @@ public:
         const int pitch = (width - 20) / 6;
         const auto spread = [&] (juce::Slider& slider, juce::Label& label, int left, int top)
         {
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
         const auto column = [&] (int c) { return 10 + c * pitch + (pitch - slotWidth) / 2; };
         for (int i = 0; i < ResonatorDsp::voices; ++i)

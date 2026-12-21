@@ -85,27 +85,17 @@ public:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 90;
-        int x = width / 2 - 3 * segmentWidth / 2;
-        for (auto* b : { &vcaButton, &opticalButton, &harmonicButton })
-        {
-            b->setBounds (x, 46, segmentWidth, 22);
-            x += segmentWidth;
-        }
+        titleLabel.setBounds (L::title (width));
+        L::placeTabs ({ &vcaButton, &opticalButton, &harmonicButton }, width, 90);
 
         // The hardware's panel: the model, its level over time and its controls; Curve's own below it
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        graph.setAreas (L::panel (width, panelBottom), L::well (width));
         graph.toBack();
 
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
-        {
-            const int left = 10 + juce::roundToInt (slot * slotWidth);
-            label.setBounds (left, 138, slotWidth, 16);
-            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
-        };
+        const auto place = [] (juce::Slider& slider, juce::Label& label, float slot) { L::placeKnobInSlot (slider, label, slot, slotWidth); };
 
         // The pedal's three knobs, or the amp's two, centred
         place (rateSlider, rateLabel, 0.5f);
@@ -119,15 +109,14 @@ public:
 
         // Curve's own: Sync, and Drive for the harmonic model
         syncButton.setBounds (14, 266, slotWidth, 22);
-        driveLabel.setBounds (10 + slotWidth, 244, slotWidth, 16);
-        driveSlider.setBounds (14 + slotWidth, 260, slotWidth - 8, 60);
+        L::placeKnobInSlot (driveSlider, driveLabel, 1.0f, slotWidth, 244, 60);
 
         // The rate now, over the plot
         rateReadout.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (110));
     }
 
 private:
-    static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int slotWidth = 95, panelBottom = 238;   // four slots across the base width
 
     juce::Rectangle<int> getBypassArea() const override
     {

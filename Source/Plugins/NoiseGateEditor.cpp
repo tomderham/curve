@@ -519,7 +519,7 @@ class NoiseGateEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit NoiseGateEditor (NoiseGateNode& owner)
-        : ScalingEditor (owner, baseSizeFor (owner.getModel()).x, baseSizeFor (owner.getModel()).y, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner),
           meter (owner),
           calibratePanel (owner)
@@ -561,6 +561,17 @@ public:
         calibrateButton.onClick = [this] { calibratePanel.begin(); };
         content.addAndMakeVisible (calibrateButton);
 
+        // Studio's finer controls, in a box that opens from Advanced
+        for (auto [sl, l] : advancedKnobs())
+        {
+            advanced.addAndMakeVisible (*sl);
+            advanced.addAndMakeVisible (*l);
+        }
+        advanced.setSize (2 * advancedMargin + 5 * advancedSlot, 2 * advancedMargin + 16 + 80);
+        advancedButton.setTooltip ("Hysteresis, Knee, the key filters and Lookahead Time");
+        advancedButton.onClick = [this] { showAdvanced(); };
+        content.addChildComponent (advancedButton);
+
         resetButton.setTooltip ("Sets this model's controls back to their defaults");
         resetButton.onClick = [this] { node.resetModelControls(); };
         content.addAndMakeVisible (resetButton);
@@ -583,7 +594,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
-        setSwitchingSizes (baseSizeFor (NoiseGateNode::Model::studio), liveWideSize (3), liveNarrowSize (3));   // the larger model
+        setSwitchingSizes ({ baseWidth, baseHeight }, liveWideSize (3), liveNarrowSize (3));
         openAtBaseSize();
         startTimerHz (timerHz);
     }
@@ -597,12 +608,8 @@ public:
     }
 
 private:
-    static constexpr int switchWidth = 86, panelBottom = 254;
-
-    static juce::Point<int> baseSizeFor (NoiseGateNode::Model model)
-    {
-        return model == NoiseGateNode::Model::guitar ? juce::Point<int> (460, 378) : juce::Point<int> (640, 412);
-    }
+    // One size for both models, so the panel and its meter stay put as the model changes
+    static constexpr int switchWidth = 86, panelBottom = 254, baseWidth = 640, baseHeight = panelBottom + 8 + 110 + 4;
 
     std::array<juce::Slider*, 7> panelKnobs()
     {
@@ -644,63 +651,93 @@ private:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (L::title (width));
 
         // The unit's panel: the model, the meter in its well, the main knobs
-        panel.setBounds (6, 38, width - 12, panelBottom - 38);
-        const juce::Rectangle<int> well { 14, 78, width - 28, 70 };
+        panel.setBounds (L::panel (width, panelBottom));
+        const auto well = L::well (width, 78, 70);
         panel.setWell (well);
         meter.setBounds (well.reduced (8, 5));
-        guitarButton.setBounds (width / 2 - 96, 46, 96, 24);
-        studioButton.setBounds (width / 2, 46, 96, 24);
+        L::placeTabs ({ &guitarButton, &studioButton }, width, 96);
 
+        // A label a little wider than its slot, for "Lookahead Time"
         const auto place = [] (juce::Slider& slider, juce::Label& label, int left, int top, int slotWidth)
         {
-            label.setBounds (left - 6, top, slotWidth + 12, 16);    // a little wider, for "Lookahead Time"
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
+            L::placeKnob (slider, label, left, top, slotWidth);
+            label.setBounds (label.getBounds().expanded (6, 0));
         };
 
-        const int switchLeft = width - 10 - switchWidth;
-        const int below = panelBottom + 8;
+        // The panel's knobs in a row of six slots: Studio's six, or Guitar's two in the middle
+        const int pitch = (width - 20) / 6, knobsTop = 154;
         if (isGuitar())
         {
-            place (thresholdSlider, thresholdLabel, width / 2 - 110, 154, 100);
-            place (decaySlider, decayLabel, width / 2 + 10, 154, 100);
-
-            calibrateButton.setBounds (14, below + 12, 120, 26);
-            resetButton.setBounds (14, below + 46, 120, 24);
-            keyInputButton.setBounds (150, below + 12, 140, 24);
-            lookaheadButton.setBounds (150, below + 42, 140, 24);
-            fallbackLabel.setBounds (14, below + 80, switchLeft - 22, 18);
-            calibratePanel.setBounds (10, 150, switchLeft - 18, 200);
+            place (thresholdSlider, thresholdLabel, 10 + 2 * pitch, knobsTop, pitch);
+            place (decaySlider, decayLabel, 10 + 3 * pitch, knobsTop, pitch);
         }
         else
         {
-            const int pitch = (width - 20) / 6;
             int column = 0;
             for (auto [sl, l] : { std::pair { &thresholdSlider, &thresholdLabel }, { &ratioSlider, &ratioLabel }, { &rangeSlider, &rangeLabel },
                                   { &attackSlider, &attackLabel }, { &holdSlider, &holdLabel }, { &releaseSlider, &releaseLabel } })
-                place (*sl, *l, 10 + pitch * column++, 154, pitch);
-
-            const int slotWidth = 86;
-            int slot = 0;
-            for (auto [sl, l] : { std::pair { &hysteresisSlider, &hysteresisLabel }, { &kneeSlider, &kneeLabel },
-                                  { &keyHighPassSlider, &keyHighPassLabel }, { &keyLowPassSlider, &keyLowPassLabel },
-                                  { &lookaheadSlider, &lookaheadLabel } })
-                place (*sl, *l, 10 + slotWidth * slot++, below, slotWidth);
-            calibrateButton.setBounds (14 + 5 * slotWidth, below + 18, switchLeft - 22 - 5 * slotWidth, 26);
-            resetButton.setBounds (14 + 5 * slotWidth, below + 52, switchLeft - 22 - 5 * slotWidth, 24);
-
-            int x = 14;
-            for (auto* b : { &keyInputButton, &keyListenButton, &lookaheadButton, &linkButton })
-            {
-                b->setBounds (x, below + 104, b == &keyInputButton ? 100 : 96, 24);
-                x += b == &keyInputButton ? 104 : 100;
-            }
-            fallbackLabel.setBounds (14, below + 128, switchLeft - 22, 18);
-            calibratePanel.setBounds (10, 150, width - 20, 200);
+                place (*sl, *l, 10 + pitch * column++, knobsTop, pitch);
         }
+
+        // Below the panel, the same for both models: Calibrate and Reset (and Studio's Advanced), then
+        // the switches, those both models have first
+        const int below = panelBottom + L::belowGap;
+        calibrateButton.setBounds (14, below + 4, 110, 26);
+        resetButton.setBounds (132, below + 4, 90, 26);
+        advancedButton.setBounds (230, below + 4, 110, 26);
+
+        int x = 14;
+        for (auto* b : { &keyInputButton, &lookaheadButton, &keyListenButton, &linkButton })
+        {
+            b->setBounds (x, below + 44, b == &keyInputButton ? 100 : 96, 24);
+            x += b == &keyInputButton ? 104 : 100;
+        }
+        const int switchLeft = width - 10 - switchWidth;
+        fallbackLabel.setBounds (14, below + 74, switchLeft - 22, 18);
+        calibratePanel.setBounds (10, 150, isGuitar() ? switchLeft - 18 : width - 20, 200);
+    }
+
+    /** Studio's finer knobs, in a row in their box. */
+    std::array<std::pair<juce::Slider*, juce::Label*>, 5> advancedKnobs()
+    {
+        return { { { &hysteresisSlider, &hysteresisLabel }, { &kneeSlider, &kneeLabel }, { &keyHighPassSlider, &keyHighPassLabel },
+                   { &keyLowPassSlider, &keyLowPassLabel }, { &lookaheadSlider, &lookaheadLabel } } };
+    }
+
+    static constexpr int advancedSlot = 86, advancedMargin = 10;
+
+    /** Opens the box with Studio's finer knobs under Advanced. The knobs stay the editor's: the box
+        only holds them while it's open. */
+    void showAdvanced()
+    {
+        int slot = 0;
+        for (auto [sl, l] : advancedKnobs())
+        {
+            Curve::Faceplate::Layout::placeKnob (*sl, *l, advancedMargin + advancedSlot * slot++, advancedMargin, advancedSlot);
+            l->setBounds (l->getBounds().expanded (6, 0));   // for "Lookahead Time"
+        }
+
+        struct Holder final : public juce::Component
+        {
+            explicit Holder (juce::Component& c) : held (&c)
+            {
+                setSize (c.getWidth(), c.getHeight());
+                c.setTopLeftPosition (0, 0);
+                addAndMakeVisible (c);
+            }
+            ~Holder() override
+            {
+                if (held != nullptr)
+                    removeChildComponent (held.getComponent());
+            }
+            juce::Component::SafePointer<juce::Component> held;
+        };
+        juce::CallOutBox::launchAsynchronously (std::make_unique<Holder> (advanced), advancedButton.getScreenBounds(), nullptr);
     }
 
     juce::Rectangle<int> getBypassArea() const override
@@ -735,12 +772,11 @@ private:
         };
         show ({ &thresholdSlider, &thresholdLabel, &keyInputButton, &lookaheadButton }, true);
         show ({ &decaySlider, &decayLabel }, guitar);
-        show ({ &hysteresisSlider, &hysteresisLabel, &ratioSlider, &ratioLabel, &rangeSlider, &rangeLabel, &kneeSlider, &kneeLabel,
-                &attackSlider, &attackLabel, &holdSlider, &holdLabel, &releaseSlider, &releaseLabel, &keyHighPassSlider,
-                &keyHighPassLabel, &keyLowPassSlider, &keyLowPassLabel, &lookaheadSlider, &lookaheadLabel, &keyListenButton,
+        show ({ &ratioSlider, &ratioLabel, &rangeSlider, &rangeLabel, &attackSlider, &attackLabel, &holdSlider, &holdLabel,
+                &releaseSlider, &releaseLabel, &advancedButton, &keyListenButton,
                 &linkButton }, ! guitar);
 
-        setBaseSizes (baseSizeFor (node.getModel()), {}, liveWideSize (3), liveNarrowSize (3));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (3), liveNarrowSize (3));
         layoutContent();
     }
 
@@ -770,13 +806,14 @@ private:
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     juce::Label titleLabel;
     juce::TextButton guitarButton { "Guitar" }, studioButton { "Studio" };
-    juce::TextButton calibrateButton { "Calibrate" }, resetButton { "Reset" };
+    juce::TextButton calibrateButton { "Calibrate" }, resetButton { "Reset" }, advancedButton { juce::String::fromUTF8 ("Advanced\xe2\x80\xa6") };
     juce::ToggleButton keyInputButton { "Key Input" }, keyListenButton { "Key Listen" }, lookaheadButton { "Lookahead" }, linkButton { "Link" };
     juce::Slider thresholdSlider, decaySlider, hysteresisSlider, ratioSlider, rangeSlider, kneeSlider, attackSlider, holdSlider,
                  releaseSlider, keyHighPassSlider, keyLowPassSlider, lookaheadSlider;
     juce::Label thresholdLabel, decayLabel, hysteresisLabel, ratioLabel, rangeLabel, kneeLabel, attackLabel, holdLabel,
                 releaseLabel, keyHighPassLabel, keyLowPassLabel, lookaheadLabel;
     juce::Label fallbackLabel;
+    juce::Component advanced;   // after the knobs it holds, so it goes first
     GatePanel panel;
     GateMeter meter;
     CalibratePanel calibratePanel;

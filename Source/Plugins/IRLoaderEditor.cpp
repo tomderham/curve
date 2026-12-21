@@ -18,6 +18,7 @@
 
 #include "IRLoaderNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 #include "FileTree.h"
@@ -177,7 +178,7 @@ class IRLoaderEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit IRLoaderEditor (IRLoaderNode& owner)
-        : ScalingEditor (owner, baseWidth, 376, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, 384, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("IR Loader", juce::dontSendNotification);
@@ -243,29 +244,30 @@ public:
     void layoutContent() override
     {
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
-        previousButton.setBounds (14, 38, 30, 24);
-        nextButton.setBounds (44, 38, 30, 24);
-        openButton.setBounds (width - 14 - 76, 38, 76, 24);
-        fileButton.setBounds (80, 38, openButton.getX() - 6 - 80, 24);
+        // The file's row as far under the title row as other effects' tabs
+        const int rowTop = Curve::Faceplate::Layout::tabsTop;
+        previousButton.setBounds (14, rowTop, 30, 24);
+        nextButton.setBounds (44, rowTop, 30, 24);
+        openButton.setBounds (width - 14 - 76, rowTop, 76, 24);
+        fileButton.setBounds (80, rowTop, openButton.getX() - 6 - 80, 24);
 
-        picture.setBounds (14, 70, width - 28, 86);
+        picture.setBounds (14, rowTop + 32, width - 28, 86);
 
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
-        place (lengthSlider, lengthLabel, 0, 166);
-        place (preDelaySlider, preDelayLabel, 1, 166);
-        place (lowCutSlider, lowCutLabel, 2, 166);
-        place (highCutSlider, highCutLabel, 3, 166);
-        place (widthSlider, widthLabel, 4, 166);
-        place (levelSlider, levelLabel, 5, 166);
-        place (mixSlider, mixLabel, 0, 270);
-        autoLevelButton.setBounds (14 + slotWidth, 306, 2 * slotWidth - 8, 22);
+        place (lengthSlider, lengthLabel, 0, 174);
+        place (preDelaySlider, preDelayLabel, 1, 174);
+        place (lowCutSlider, lowCutLabel, 2, 174);
+        place (highCutSlider, highCutLabel, 3, 174);
+        place (widthSlider, widthLabel, 4, 174);
+        place (levelSlider, levelLabel, 5, 174);
+        place (mixSlider, mixLabel, 0, 278);
+        autoLevelButton.setBounds (14 + slotWidth, 314, 2 * slotWidth - 8, 22);
     }
 
     //==============================================================================
@@ -289,7 +291,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 262, 3 * slotWidth, 108 };
+        return { 10 + 3 * slotWidth, 270, 3 * slotWidth, 108 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)

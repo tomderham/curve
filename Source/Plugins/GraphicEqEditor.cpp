@@ -287,7 +287,7 @@ public:
 
         if (! reduced)
         {
-            titleLabel.setBounds (10, 10, width - 20, 20);
+            titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
             const int segmentWidth = 90;
             // The pedal's panel: the voicing, its response and the sliders; the footswitch beside it
             const int panelRight = 14 + numBands * sliderWidth + 14 + sliderWidth + 8;

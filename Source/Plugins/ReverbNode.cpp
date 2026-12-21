@@ -149,14 +149,13 @@ private:
             return;
         }
 
-        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (content.getWidth()));
 
         // The space and the amount in the top row, the tone and width below, then the switches
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int y)
         {
             const int x = 10 + slot * slotWidth;
-            label.setBounds (x, y, slotWidth, 16);
-            slider.setBounds (x + 4, y + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, x, y, slotWidth);
         };
 
         // The top two rows spread five knobs across the six slots' width
@@ -164,14 +163,13 @@ private:
         {
             const int pitch = (content.getWidth() - 20) / 5;
             const int x = 10 + column * pitch + (pitch - slotWidth) / 2;
-            label.setBounds (x, y, slotWidth, 16);
-            slider.setBounds (x + 4, y + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, x, y, slotWidth);
         };
 
         // The unit's panel: Character, the tail, the space, then Shimmer and Bloom
         const int width = content.getWidth();
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 76, width - 28, 58 });
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width));
 
         const int segment = 96;
         const int characterLeft = width / 2 - 5 * segment / 2;

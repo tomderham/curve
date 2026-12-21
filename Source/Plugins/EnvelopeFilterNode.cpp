@@ -16,6 +16,7 @@
 #include "MeterBallistics.h"
 #include "ScalingEditor.h"
 #include "FaceplateGraph.h"
+#include "ParameterControls.h"
 
 using EnvelopeFilterDsp::Source;
 
@@ -116,11 +117,13 @@ namespace
 
 //==============================================================================
 class EnvelopeFilterEditor final : public Curve::ScalingEditor,
+                                   private Curve::ParameterControls,
                                    private juce::Timer
 {
 public:
     explicit EnvelopeFilterEditor (EnvelopeFilterNode& owner)
-        : ScalingEditor (owner, baseSizeFor (owner.getModel()).x, baseSizeFor (owner.getModel()).y, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
+          ParameterControls (content, [&owner] (const juce::String& id) -> InternalParameter& { return owner.parameter (id); }, 76),
           node (owner)
     {
         titleLabel.setText ("Envelope Filter", juce::dontSendNotification);
@@ -218,8 +221,7 @@ public:
         toggles["synthGate"]->binding->onParameterChanged = [this] { showModel(); };
 
         showModel();
-        setSwitchingSizes (fullSwitchingSize (baseSizeFor (EnvelopeFilterNode::Model::synth), baseSizeFor (EnvelopeFilterNode::Model::wah)),
-                           liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
+        setSwitchingSizes ({ baseWidth, baseHeight }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (MeterBallistics::refreshHz);   // its reading of the filter follows the playing, as a meter does
     }
@@ -232,9 +234,10 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    /** Each model has its own layout. The hardware's panel holds the models' tabs, the picture
-        and the hardware's controls; Curve's own (Source and what goes with it, Optical's Input)
-        are below it. Synth, the widest, also has a narrow layout for tall windows. */
+    /** One size for every model, so the panel, its picture and what's below stay put as the model
+        changes. The hardware's panel holds the models' tabs, the picture, a row of knobs and, for
+        Trigger and Synth, a row of switches; Curve's own controls (Source and what goes with it)
+        are below it, the footswitch at the right. Wah's panel has what moves its treadle. */
     void layoutContent() override
     {
         if (isReduced())
@@ -246,22 +249,23 @@ public:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         using Model = EnvelopeFilterNode::Model;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
-        placeGroup (modelGroup, width / 2 - 160, 46, 320, 22);
-
-        int panelBottom = 0;
-        switch (node.getModel())
-        {
-            case Model::synth:   panelBottom = layoutSynth (width); break;
-            case Model::trigger: panelBottom = layoutTrigger (width); break;
-            case Model::optical: panelBottom = layoutOptical (width); break;
-            case Model::wah:     panelBottom = layoutWah (width); break;
-        }
+        titleLabel.setBounds (L::title (width));
+        placeGroup (modelGroup, width / 2 - 160, L::tabsTop, 320, L::tabsHeight);
 
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 76, width - 28, 58 });
+        graph.setAreas (L::panel (width, panelBottom), L::well (width));
+
+        switch (node.getModel())
+        {
+            case Model::synth:   layoutSynth(); break;
+            case Model::trigger: layoutTrigger(); break;
+            case Model::optical: layoutOptical(); break;
+            case Model::wah:     layoutWah(); break;
+        }
+        layoutSource();
 
         // The filter now, and the trigger's light, over the plot
         auto readoutArea = graph.getPlotArea().removeFromTop (12).removeFromRight (120);
@@ -271,244 +275,115 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 100, sourceSlotWidth = 80, knobsTop = 138;
+    static constexpr int slotWidth = 100, sourceSlotWidth = 80, sourceKnobHeight = 72;
+    static constexpr int switchesTop = 240, panelBottom = 284;
+    static constexpr int sourceTop = panelBottom + Curve::Faceplate::Layout::belowGap, sourceKnobsTop = sourceTop + 26;
+    static constexpr int baseWidth = 620, baseHeight = sourceKnobsTop + 16 + sourceKnobHeight + 6;
 
-    /** Each model's base size, and Synth's narrow one. */
-    static juce::Point<int> baseSizeFor (EnvelopeFilterNode::Model model)
-    {
-        switch (model)
-        {
-            case EnvelopeFilterNode::Model::synth:   return { 620, 484 };
-            case EnvelopeFilterNode::Model::trigger: return { 520, 410 };
-            case EnvelopeFilterNode::Model::optical: return { 480, 366 };
-            case EnvelopeFilterNode::Model::wah:     break;
-        }
-        return { 420, 272 };
-    }
-    static juce::Point<int> narrowSizeFor (EnvelopeFilterNode::Model model)
-    {
-        return model == EnvelopeFilterNode::Model::synth ? juce::Point<int> { 420, 640 } : juce::Point<int>();
-    }
+    /** For a model with only a row of knobs on its panel: that row, lower, in the middle of the
+        room the other models' switches take. */
+    static constexpr int singleRowTop = Curve::Faceplate::Layout::knobsTop
+                                      + (panelBottom - Curve::Faceplate::Layout::knobsTop - 16 - Curve::Faceplate::Layout::knobHeight) / 2;
 
-    void placeRow (std::initializer_list<const char*> ids, int left, int top, int perRow, int slot = slotWidth)
+    /** Knobs side by side across the panel, centred. */
+    void placePanelRow (std::initializer_list<const char*> ids, int top = Curve::Faceplate::Layout::knobsTop)
     {
-        int i = 0;
+        int left = content.getWidth() / 2 - (int) ids.size() * slotWidth / 2;
         for (const auto* id : ids)
         {
-            placeKnob (id, left + (i % perRow) * slot, top + (i / perRow) * 106, slot, 80);
-            ++i;
+            placeKnob (id, left, top, slotWidth);
+            left += slotWidth;
         }
     }
 
-    void sourceKnob (const char* id, int slot, int top) { placeKnob (id, 10 + slot * sourceSlotWidth, top, sourceSlotWidth, 72); }
+    void sourceKnob (const char* id, int slot) { placeKnob (id, 10 + slot * sourceSlotWidth, sourceKnobsTop, sourceSlotWidth, sourceKnobHeight); }
 
-    /** Below the panel: Source, then a row of Curve's knobs (Optical's Input first, if given)
-        with the source's: Position, or the LFO's Rate, Depth and shape; the footswitch at the
-        right. Returns the panel's bottom. */
-    int layoutSource (int width, int panelBottom, const char* firstKnob = nullptr)
+    /** Below the panel: Source, then a row of what moves the filter (Position, or the LFO's Rate,
+        Depth and shape) after Optical's Input, or the Synth's own LFO, with where it goes; the
+        footswitch at the right. */
+    void layoutSource()
     {
-        const int top = panelBottom + 8;
-        sourceLabel().setBounds (10, top, 50, 20);
-        placeGroup (sourceGroup, 60, top, 210, 20);
+        using Model = EnvelopeFilterNode::Model;
+        const int width = content.getWidth();
+        sourceGroup.caption.setBounds (10, sourceTop, 50, 20);
+        placeGroup (sourceGroup, 60, sourceTop, 210, 20);
+        bypassArea = { width - 10 - slotWidth, sourceTop, slotWidth, 112 };
 
-        const int knobTop = top + 26;
+        const auto model = node.getModel();
+        if (model == Model::wah)
+            return;
+
+        if (model == Model::synth)
+        {
+            // Position with Pedal; the LFO's knobs and column at fixed places, whatever the source
+            sourceKnob ("position", 0);
+            sourceKnob ("lfoRate", 1);
+            sourceKnob ("synthLfoDepth", 2);
+            const int column = 10 + 3 * sourceSlotWidth + 6, columnWidth = 140;
+            lfoWaveBox.setBounds (column, sourceKnobsTop, columnWidth, 22);
+            lfoTargetGroup.caption.setBounds (column, sourceKnobsTop + 26, columnWidth, 16);
+            placeGroup (lfoTargetGroup, column, sourceKnobsTop + 42, columnWidth, 20);
+            toggles["lfoInverted"]->button.setBounds (column, sourceKnobsTop + 68, columnWidth, 20);
+            return;
+        }
+
         int slot = 0;
-        if (firstKnob != nullptr)
-            sourceKnob (firstKnob, slot++, knobTop);
-        sourceKnob ("position", slot, knobTop);
-        if (node.getModel() == EnvelopeFilterNode::Model::wah)
-        {
-            sourceKnob ("wahSensitivity", slot, knobTop);
-            sourceKnob ("wahAttack", slot + 1, knobTop);
-            sourceKnob ("wahRelease", slot + 2, knobTop);
-        }
-        if (node.getModel() != EnvelopeFilterNode::Model::synth)
-        {
-            sourceKnob ("lfoRate", slot, knobTop);
-            sourceKnob ("lfoDepth", slot + 1, knobTop);
-            lfoWaveBox.setBounds (10 + (slot + 2) * sourceSlotWidth + 6, knobTop + 34, 110, 22);
-        }
-        bypassArea = { width - 10 - slotWidth, top, slotWidth, 112 };
-        return panelBottom;
+        if (model == Model::optical)
+            sourceKnob ("opticalInput", slot++);
+        sourceKnob ("position", slot);
+        sourceKnob ("lfoRate", slot);
+        sourceKnob ("lfoDepth", slot + 1);
+        lfoWaveBox.setBounds (10 + (slot + 2) * sourceSlotWidth + 6, sourceKnobsTop + 34, 110, 22);
     }
 
-    /** Optical: Level and Range on the panel; Input, Curve's, below. */
-    int layoutOptical (int width)
+    /** Optical: Level and Range. */
+    void layoutOptical()
     {
-        placeRow ({ "opticalLevel", "opticalRange" }, width / 2 - slotWidth, knobsTop, 2);
-        return layoutSource (width, 238, "opticalInput");
+        placePanelRow ({ "opticalLevel", "opticalRange" }, singleRowTop);
     }
 
-    /** Wah: the panel has no knobs, its treadle being Position (or the envelope, or the LFO). */
-    int layoutWah (int width)
+    /** Wah: its treadle is Position, or the envelope, or the LFO: whichever's knobs, on the panel. */
+    void layoutWah()
     {
-        return layoutSource (width, 142);
+        placePanelRow ({ "wahSensitivity", "wahAttack", "wahRelease" }, singleRowTop);
+        placePanelRow ({ "position" }, singleRowTop);
+        const int left = content.getWidth() / 2 - 3 * slotWidth / 2;
+        placeKnob ("lfoRate", left, singleRowTop, slotWidth);
+        placeKnob ("lfoDepth", left + slotWidth, singleRowTop, slotWidth);
+        lfoWaveBox.setBounds (left + 2 * slotWidth + 6, singleRowTop + 44, slotWidth - 4, 22);
     }
 
     /** Trigger: six knobs, then its five switches. */
-    int layoutTrigger (int width)
+    void layoutTrigger()
     {
-        placeRow ({ "triggerSensitivity", "triggerAttack", "triggerDecay", "triggerIntensity", "triggerColor", "triggerBlend" }, 10, knobsTop, 6, 83);
+        placePanelRow ({ "triggerSensitivity", "triggerAttack", "triggerDecay", "triggerIntensity", "triggerColor", "triggerBlend" });
 
-        const int groupsTop = 240;
-        int x = 10;
-        for (auto* g : { &triggerRangeGroup, &triggerFilterGroup, &triggerModeGroup, &triggerDirectionGroup, &triggerSupplyGroup })
+        const auto groups = { &triggerRangeGroup, &triggerFilterGroup, &triggerModeGroup, &triggerDirectionGroup, &triggerSupplyGroup };
+        int x = content.getWidth() / 2 - (int) groups.size() * slotWidth / 2;
+        for (auto* g : groups)
         {
-            g->caption.setBounds (x, groupsTop, slotWidth - 4, 16);
-            placeGroup (*g, x, groupsTop + 16, slotWidth - 4, 20);
+            placeGroupWithCaption (*g, x + 2, switchesTop, slotWidth - 4);
             x += slotWidth;
         }
-        return layoutSource (width, 284);
     }
 
-    /** Synth. Wide, its six knobs in a row, then the LFO's knobs and column and the switches.
-        Narrow, its knobs take two rows of four, then the LFO, then the switches two by two. */
-    int layoutSynth (int width)
+    /** Synth: six knobs, then its switches; its LFO is below the panel, with the other models'. */
+    void layoutSynth()
     {
-        const bool narrow = isNarrow();
-        placeRow ({ "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" }, 10, knobsTop, narrow ? 4 : 6);
+        placePanelRow ({ "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" });
 
-        const int lfoTop = knobsTop + (narrow ? 2 : 1) * 106 - 2;
-        sourceKnob ("lfoRate", 0, lfoTop);
-        sourceKnob ("synthLfoDepth", 1, lfoTop);
-
-        // The LFO's column: its shape, where it goes and the stereo switch
-        const int columnA = 10 + 2 * sourceSlotWidth + 6, columnAWidth = 140;
-        lfoWaveBox.setBounds (columnA, lfoTop + 16, columnAWidth, 22);
-        lfoTargetGroup.caption.setBounds (columnA, lfoTop + 42, columnAWidth, 16);
-        placeGroup (lfoTargetGroup, columnA, lfoTop + 58, columnAWidth, 20);
-        toggles["lfoInverted"]->button.setBounds (columnA, lfoTop + 88, columnAWidth, 20);
-
-        int panelBottom;
-        if (narrow)
+        const int toggleWidth = 130;
+        int x = content.getWidth() / 2 - 2 * toggleWidth + 24;
+        for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
         {
-            const int top = lfoTop + 114;
-            int i = 0;
-            for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
-            {
-                toggles[id]->button.setBounds (14 + (i % 2) * 200, top + (i / 2) * 26, 190, 20);
-                ++i;
-            }
-            panelBottom = top + 54;
+            toggles[id]->button.setBounds (x, switchesTop + 12, toggleWidth - 10, 20);
+            x += toggleWidth;
         }
-        else
-        {
-            const int columnB = columnA + columnAWidth + 12;
-            int y = lfoTop + 6;
-            for (const auto* id : { "synthGate", "synthVca", "synthKey", "synthLinked" })
-            {
-                toggles[id]->button.setBounds (columnB, y, 140, 20);
-                y += 26;
-            }
-            panelBottom = lfoTop + 116;
-        }
-        return layoutSource (width, panelBottom);
     }
 
     juce::Rectangle<int> bypassArea;
 
     juce::Rectangle<int> getBypassArea() const override { return bypassArea; }
-
-    struct Knob
-    {
-        juce::Slider slider;
-        juce::Label label;
-        std::unique_ptr<InternalSliderBinding> binding;
-    };
-
-    struct Toggle
-    {
-        juce::ToggleButton button;
-        std::unique_ptr<InternalButtonBinding> binding;
-    };
-
-    struct Group
-    {
-        juce::Label caption;
-        juce::OwnedArray<juce::TextButton> buttons;
-        std::unique_ptr<InternalChoiceButtonsBinding> binding;
-    };
-
-    void addKnob (const juce::String& id, const juce::String& name, const juce::String& tooltip)
-    {
-        auto k = std::make_unique<Knob>();
-        auto& parameter = node.parameter (id);
-        k->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        k->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 76, 18);
-        k->slider.setTooltip (tooltip);
-        k->binding = std::make_unique<InternalSliderBinding> (parameter, k->slider);
-        k->slider.setDoubleClickReturnValue (true, parameter.getRange().convertFrom0to1 (parameter.getDefaultValue()));
-        content.addChildComponent (k->slider);
-
-        k->label.setText (name, juce::dontSendNotification);
-        k->label.setFont (juce::FontOptions (11.0f));
-        k->label.setJustificationType (juce::Justification::centred);
-        k->label.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        content.addChildComponent (k->label);
-        knobs[id] = std::move (k);
-    }
-
-    void addToggle (const juce::String& id, const juce::String& name, const juce::String& tooltip)
-    {
-        auto t = std::make_unique<Toggle>();
-        t->button.setButtonText (name);
-        t->button.setTooltip (tooltip);
-        t->binding = std::make_unique<InternalButtonBinding> (node.parameter (id), t->button);
-        content.addChildComponent (t->button);
-        toggles[id] = std::move (t);
-    }
-
-    void makeGroup (Group& g, const juce::String& id, const juce::String& caption, const juce::StringArray& names, int radioGroup, const juce::StringArray& tips)
-    {
-        g.caption.setText (caption, juce::dontSendNotification);
-        g.caption.setFont (juce::FontOptions (11.0f));
-        g.caption.setJustificationType (juce::Justification::centred);
-        g.caption.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        content.addChildComponent (g.caption);
-
-        for (int i = 0; i < names.size(); ++i)
-        {
-            auto* b = g.buttons.add (new juce::TextButton (names[i]));
-            int edges = 0;
-            if (i > 0)                 edges |= juce::Button::ConnectedOnLeft;
-            if (i < names.size() - 1)  edges |= juce::Button::ConnectedOnRight;
-            b->setConnectedEdges (edges);
-            b->setTooltip (tips[i]);
-            content.addChildComponent (b);
-        }
-
-        auto& p = node.parameter (id);
-        auto& b = g.buttons;
-        switch (b.size())
-        {
-            case 2:  g.binding = std::make_unique<InternalChoiceButtonsBinding> (p, std::initializer_list<juce::Button*> { b[0], b[1] }, radioGroup); break;
-            case 3:  g.binding = std::make_unique<InternalChoiceButtonsBinding> (p, std::initializer_list<juce::Button*> { b[0], b[1], b[2] }, radioGroup); break;
-            default: g.binding = std::make_unique<InternalChoiceButtonsBinding> (p, std::initializer_list<juce::Button*> { b[0], b[1], b[2], b[3] }, radioGroup); break;
-        }
-    }
-
-    juce::Label& sourceLabel() { return sourceGroup.caption; }
-
-    static void placeGroup (Group& g, int x, int y, int width, int height)
-    {
-        const int each = width / juce::jmax (1, g.buttons.size());
-        for (int i = 0; i < g.buttons.size(); ++i)
-            g.buttons[i]->setBounds (x + i * each, y, each, height);
-    }
-
-    void placeKnob (const juce::String& id, int x, int y, int width, int sliderHeight)
-    {
-        auto& k = *knobs[id];
-        k.label.setBounds (x, y, width, 16);
-        k.slider.setBounds (x + 2, y + 16, width - 4, sliderHeight);
-    }
-
-    static void showGroup (Group& g, bool visible)
-    {
-        g.caption.setVisible (visible && g.caption.getText().isNotEmpty());
-        for (auto* b : g.buttons)
-            b->setVisible (visible);
-    }
 
     /** Each model takes a color from what it's modeled on. */
     static juce::Colour modelColour (EnvelopeFilterNode::Model model)
@@ -568,7 +443,7 @@ private:
         setAccent (colour);
         setCompactName (modelName (model).replace ("Envelope Filter", "Filter"));
         const int numLive = (int) liveKnobs().size();
-        setBaseSizes (baseSizeFor (model), narrowSizeFor (model), liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
 
         for (auto& [id, k] : knobs)
         {
@@ -724,8 +599,6 @@ private:
     std::vector<float> shownKey;
     juce::Label titleLabel, readout;
     Led triggerLed;
-    std::map<juce::String, std::unique_ptr<Knob>> knobs;
-    std::map<juce::String, std::unique_ptr<Toggle>> toggles;
     Group modelGroup, sourceGroup, lfoTargetGroup;
     Group triggerRangeGroup, triggerFilterGroup, triggerModeGroup, triggerDirectionGroup, triggerSupplyGroup;
     juce::ComboBox lfoWaveBox;

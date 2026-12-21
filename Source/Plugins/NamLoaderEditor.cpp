@@ -19,6 +19,7 @@
 
 #include "NamLoaderNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
 #include "FileTree.h"
@@ -248,33 +249,34 @@ public:
             return;
         }
 
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
-        previousButton.setBounds (14, 38, 30, 24);
-        nextButton.setBounds (44, 38, 30, 24);
-        openButton.setBounds (width - 14 - 76, 38, 76, 24);
-        fileButton.setBounds (80, 38, openButton.getX() - 6 - 80, 24);
+        // The file's row as far under the title row as other effects' tabs
+        const int rowTop = Curve::Faceplate::Layout::tabsTop;
+        previousButton.setBounds (14, rowTop, 30, 24);
+        nextButton.setBounds (44, rowTop, 30, 24);
+        openButton.setBounds (width - 14 - 76, rowTop, 76, 24);
+        fileButton.setBounds (80, rowTop, openButton.getX() - 6 - 80, 24);
 
-        infoPanel.setBounds (14, 70, width - 28, 50);
+        infoPanel.setBounds (14, rowTop + 32, width - 28, 50);
 
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
-        place (inputSlider, inputLabel, 0, 130);
-        place (bassSlider, bassLabel, 1, 130);
-        place (middleSlider, middleLabel, 2, 130);
-        place (trebleSlider, trebleLabel, 3, 130);
-        place (outputSlider, outputLabel, 4, 130);
-        place (slimSlider, slimLabel, 5, 130);
+        place (inputSlider, inputLabel, 0, 138);
+        place (bassSlider, bassLabel, 1, 138);
+        place (middleSlider, middleLabel, 2, 138);
+        place (trebleSlider, trebleLabel, 3, 138);
+        place (outputSlider, outputLabel, 4, 138);
+        place (slimSlider, slimLabel, 5, 138);
 
         const int groupWidth = 3 * slotWidth - 16;
-        outputModeLabel.setBounds (14, 240, groupWidth, 16);
-        outputModeBox.setBounds (14, 258, groupWidth, 24);
-        calibrateButton.setBounds (14, 292, groupWidth, 22);
-        levelSlider.setBounds (14, 318, groupWidth, 22);
+        outputModeLabel.setBounds (14, 248, groupWidth, 16);
+        outputModeBox.setBounds (14, 266, groupWidth, 24);
+        calibrateButton.setBounds (14, 300, groupWidth, 22);
+        levelSlider.setBounds (14, 326, groupWidth, 22);
     }
 
     //==============================================================================
@@ -295,14 +297,14 @@ public:
 private:
     static constexpr int slotWidth = 78;   // six slots across the base width
     static constexpr int baseWidth = 20 + 6 * slotWidth;
-    static constexpr int baseHeight = 352;
+    static constexpr int baseHeight = 360;
     static constexpr int reducedWidth = 300, reducedHeight = 150;
 
     juce::Rectangle<int> getBypassArea() const override
     {
         if (isReduced())
             return { 10, 46, reducedWidth - 20, reducedHeight - 54 };
-        return { 10 + 3 * slotWidth, 236, 3 * slotWidth, 108 };
+        return { 10 + 3 * slotWidth, 244, 3 * slotWidth, 108 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)

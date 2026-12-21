@@ -14,6 +14,7 @@
 
 #include "VolumeNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "MeterDisplay.h"
 #include "../UI/CurveColours.h"
 
@@ -95,24 +96,23 @@ public:
         }
 
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
-        modeButtons[0].setBounds (14, 38, 64, 24);
-        modeButtons[1].setBounds (78, 38, 64, 24);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
+        modeButtons[0].setBounds (14, Curve::Faceplate::Layout::tabsTop, 64, 24);   // as far under the title row as other effects' tabs
+        modeButtons[1].setBounds (78, Curve::Faceplate::Layout::tabsTop, 64, 24);
 
         int left = 10;
         for (auto [slider, label] : { std::pair { &positionSlider, &positionLabel }, std::pair { &minVolumeSlider, &minVolumeLabel },
                                       std::pair { &riseSlider, &riseLabel }, std::pair { &sensitivitySlider, &sensitivityLabel } })
         {
-            label->setBounds (left, knobTop, slotWidth, 16);
-            slider->setBounds (left + 4, knobTop + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (*slider, *label, left, knobTop, slotWidth);
             left += slotWidth;
         }
         meter.setBounds (14, knobTop + 108, 4 * slotWidth - 8, 14);
     }
 
 private:
-    static constexpr int slotWidth = 92, knobTop = 72;
-    static constexpr int baseWidth = 10 + 4 * slotWidth + 110, baseHeight = 206;
+    static constexpr int slotWidth = 92, knobTop = 80;
+    static constexpr int baseWidth = 10 + 4 * slotWidth + 110, baseHeight = 214;
 
     /** The gain now, from -60 dB to unity, and where it is. */
     class GainMeter final : public MeterDisplay,

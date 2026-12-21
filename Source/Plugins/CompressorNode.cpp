@@ -299,28 +299,18 @@ private:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 96;
-        int x = width / 2 - 4 * segmentWidth / 2;
-        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton })
-        {
-            b->setBounds (x, 46, segmentWidth, 22);
-            x += segmentWidth;
-        }
+        titleLabel.setBounds (L::title (width));
+        L::placeTabs ({ &otaButton, &vcaButton, &opticalButton, &limiterButton }, width, 96);
 
         // The hardware's panel: the model, its playing in and out, and its controls
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        graph.setAreas (L::panel (width, 238), L::well (width));
 
         // The model's own controls, centred in a row of five slots
         const int slotWidth = (width - 20) / 5;
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, float slot)
-        {
-            const int left = 10 + juce::roundToInt (slot * (float) slotWidth);
-            label.setBounds (left, 138, slotWidth, 16);
-            slider.setBounds (left + 4, 154, slotWidth - 8, 80);
-        };
+        const auto place = [slotWidth] (juce::Slider& slider, juce::Label& label, float slot) { L::placeKnobInSlot (slider, label, slot, slotWidth); };
 
         place (sensitivitySlider, sensitivityLabel, 1.5f);
         place (outputSlider, outputLabel, 2.5f);
@@ -339,8 +329,7 @@ private:
         const int switchLeft = width - 10 - switchWidth;
         linkButton.setBounds (10, 254, 84, 24);
         resetButton.setBounds (10, 286, 84, 24);
-        driveLabel.setBounds (104, 246, slotWidth, 16);
-        driveSlider.setBounds (108, 262, slotWidth - 8, 66);
+        L::placeKnob (driveSlider, driveLabel, 104, 246, slotWidth, 66);
         reductionButton.setBounds (10, 334, 76, 22);
         outputButton.setBounds (10, 356, 76, 22);
         meter.setBounds (96, 332, switchLeft - 8 - 96, 50);

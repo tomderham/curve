@@ -78,10 +78,10 @@ public:
     void layoutContent() override
     {
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 46, width - 28, 96 });
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 46, 96));
 
         const int pitch = (width - 20) / 4;
         int column = 0;
@@ -89,8 +89,7 @@ public:
                                       std::pair { &harmonicsSlider, &harmonicsLabel }, std::pair { &mixSlider, &mixLabel } })
         {
             const int left = 10 + column++ * pitch + (pitch - slotWidth) / 2;
-            label->setBounds (left, knobTop, slotWidth, 16);
-            slider->setBounds (left + 4, knobTop + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (*slider, *label, left, knobTop, slotWidth);
         }
         soloButton.setBounds (20, panelBottom + 44, 80, 24);
     }

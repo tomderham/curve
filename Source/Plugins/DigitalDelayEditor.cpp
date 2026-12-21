@@ -122,7 +122,7 @@ public:
         }
 
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
         // Each button as wide as its text needs, at the buttons' own size
         const auto widthOf = [this] (juce::TextButton& b)
@@ -146,14 +146,13 @@ public:
 
         // The unit's panel: Model and Mode, the repeats, the knobs, then Reverse and Filter Sweep
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom - 38 }, { 14, 78, width - 28, 58 });
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 78, 58));
 
         const int pitch = (width - 20) / 6;
         const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int top)
         {
             const int left = 10 + column * pitch + (pitch - slotWidth) / 2;
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
         spread (timeSlider, timeLabel, 0, 140);
         spread (divisionSlider, divisionLabel, 0, 140);
@@ -172,8 +171,7 @@ public:
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, below, slotWidth, 16);
-            slider.setBounds (left + 4, below + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, below, slotWidth);
         };
         place (lowCutSlider, lowCutLabel, 0);
         place (highCutSlider, highCutLabel, 1);

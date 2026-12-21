@@ -665,13 +665,27 @@ private:
     {
         explicit Limits (ScalingEditor& e) : editor (e) {}
 
+        void resizeStart() override { resizing = true; dragStart.reset(); }
+        void resizeEnd() override   { resizing = false; dragStart.reset(); }
+
         void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& previous, const juce::Rectangle<int>& screen,
                           bool top, bool left, bool bottom, bool right) override
         {
+            const auto asked = bounds;   // where the mouse asks for, before the limits
             juce::ComponentBoundsConstrainer::checkBounds (bounds, previous, screen, top, left, bottom, right);
 
-            if (editor.view != WindowView::live || editor.showingAll
-                || ! juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+            // Only while it's being dragged: by the window's edges (macOS doesn't tell JUCE that the
+            // mouse is down there, but does say when the resize starts and ends) or by its corner
+            if (! resizing && ! juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+            {
+                dragStart.reset();
+                return;
+            }
+
+            if (keepFullLayoutShape (bounds, asked, previous, top, left, bottom, right))
+                return;
+
+            if (editor.view != WindowView::live || editor.showingAll)
                 return;
 
             const auto size = editor.getReadableLiveSize ({ bounds.getWidth(), bounds.getHeight() });
@@ -684,7 +698,123 @@ private:
             bounds.setSize (size.x, size.y);
         }
 
+        /** Dragged while it's set to show the full layout, the window keeps the layout's shape,
+            so it doesn't fill out with empty space either side or above and below. The size goes
+            by where the mouse is alone, not by the window's size at the step before: macOS asks
+            for the size the drag started at plus how far the mouse has moved, whatever size the
+            window was given since, so going by the window's size would make it flip between
+            following the mouse's width and its height.
+            Shrunk until the full layout is too small to read, the window changes to the reduced
+            layout or the switch alone, whose shapes are free; near there it moves gradually
+            from the full layout's shape to the mouse's size, so that it doesn't jump on the way
+            in or out. An editor with a narrow full layout, reached by making the window narrower,
+            keeps the shape only from its base size up, so it can still be reached. Returns
+            whether it set the size. */
+        bool keepFullLayoutShape (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& asked, const juce::Rectangle<int>& previous,
+                                  bool top, bool left, bool bottom, bool right)
+        {
+            const auto wanted = editor.showingAll ? WindowView::all : editor.view;
+            const auto base = editor.wideSize.toFloat();
+            if (! editor.isOpen || wanted != WindowView::all || base.x <= 0.0f || base.y <= 0.0f)
+                return false;
+
+            // The name over the controls, when shown, takes a strip of the height (see resized())
+            const bool named = ! editor.namedByWindow && editor.namedAboveControls;
+            const auto nameStrip = [named] (int height) { return named ? juce::jlimit (18, 28, height / 7) : 0; };
+            const auto controlsSize = [&] (const juce::Rectangle<int>& r)
+            {
+                return juce::Point<float> ((float) r.getWidth(), (float) (r.getHeight() - nameStrip (r.getHeight())));
+            };
+
+            // Where this drag started: a step whose window isn't the size given at the step before
+            // (or the size before that, when asked twice in one step) starts a new one
+            if (! dragStart.has_value() || (previous != lastGiven && previous != lastPrevious))
+            {
+                dragStart = previous;
+                draggedWidth = draggedHeight = false;
+                following = Following::nothing;
+                lastAsked = controlsSize (previous);
+                lastScale = juce::jmin (lastAsked.x / base.x, lastAsked.y / base.y);
+            }
+            lastPrevious = previous;
+            lastGiven = bounds;
+
+            // Which sizes the mouse has moved. macOS takes a corner's first step along one side for
+            // an edge, so a corner is known once the mouse has moved both ways
+            const auto start = *dragStart;
+            draggedWidth = draggedWidth || left || right || asked.getWidth() != start.getWidth();
+            draggedHeight = draggedHeight || top || bottom || asked.getHeight() != start.getHeight();
+            if (! draggedWidth && ! draggedHeight)
+                return false;
+
+            // From where the mouse was when it started to move the way it does: an edge moves with
+            // the mouse; a corner by how far the mouse moves along the layout's shape, so it follows
+            // the mouse whichever way it goes, and doesn't flip between its width and its height
+            const auto now = draggedWidth && draggedHeight ? Following::corner : (draggedWidth ? Following::width : Following::height);
+            if (now != following)
+            {
+                following = now;
+                fromAsked = lastAsked;
+                fromScale = lastScale;
+            }
+            const auto askedSize = controlsSize (asked);
+            const auto moved = askedSize - fromAsked;
+            float scale = fromScale + (following == Following::width    ? moved.x / base.x
+                                       : following == Following::height ? moved.y / base.y
+                                                                        : (moved.x * base.x + moved.y * base.y) / (base.x * base.x + base.y * base.y));
+            lastAsked = askedSize;
+            lastScale = scale;
+
+            // Within the sizes allowed
+            const float largestWidth = (float) getMaximumWidth(), largestHeight = (float) getMaximumHeight();
+            scale = juce::jmin (scale, largestWidth / base.x, (largestHeight - (float) nameStrip ((int) largestHeight)) / base.y);
+            scale = juce::jmax (scale, (float) getMinimumWidth() / base.x, (float) getMinimumHeight() / base.y);
+
+            // The scale the full layout stops being shown at, if it does, and how far above it the
+            // window takes to come fully into shape
+            const bool hasNarrowLayout = ! editor.narrowSize.isOrigin();
+            const bool fullAtAnySize = editor.reducedWideSize.isOrigin() && ! editor.hasBypassSwitch;
+            float lowest = 1.0f;
+            if (fullAtAnySize)
+                lowest = 0.0f;
+            else if (! hasNarrowLayout)
+            {
+                const auto full = (editor.switchingSizes.has_value() ? editor.switchingSizes->full : editor.wideSize).toFloat();
+                lowest = smallestScale / juce::jmin (base.x / full.x, base.y / full.y);
+            }
+            const float towardsShape = fullAtAnySize ? 1.0f : juce::jlimit (0.0f, 1.0f, (scale - lowest) / (0.25f * lowest));
+            if (towardsShape <= 0.0f)
+                return false;
+
+            const int shapeWidth = juce::roundToInt (scale * base.x);
+            int shapeHeight = juce::roundToInt (scale * base.y);
+            shapeHeight += nameStrip (shapeHeight + nameStrip (shapeHeight));
+
+            // The free size is the mouse's, within the limits
+            const auto mix = [towardsShape] (int free, int shaped) { return juce::roundToInt ((float) free + towardsShape * (float) (shaped - free)); };
+            const int width = juce::jlimit (getMinimumWidth(), getMaximumWidth(), mix (bounds.getWidth(), shapeWidth));
+            const int height = juce::jlimit (getMinimumHeight(), getMaximumHeight(), mix (bounds.getHeight(), shapeHeight));
+
+            // From the edges that stay put: those the mouse isn't moving
+            const bool fromRight = asked.getX() != start.getX() ? asked.getRight() == start.getRight() : (left && ! right);
+            const bool fromBottom = asked.getY() != start.getY() ? asked.getBottom() == start.getBottom() : (top && ! bottom);
+            bounds = fromRight ? bounds.withLeft (start.getRight() - width).withRight (start.getRight())
+                               : bounds.withX (start.getX()).withWidth (width);
+            bounds = fromBottom ? bounds.withTop (start.getBottom() - height).withBottom (start.getBottom())
+                                : bounds.withY (start.getY()).withHeight (height);
+            lastGiven = bounds;
+            return true;
+        }
+
         ScalingEditor& editor;
+        bool resizing = false;
+        std::optional<juce::Rectangle<int>> dragStart;
+        juce::Rectangle<int> lastGiven, lastPrevious;
+        bool draggedWidth = false, draggedHeight = false;
+        enum class Following { nothing, width, height, corner };
+        Following following = Following::nothing;
+        juce::Point<float> lastAsked, fromAsked;
+        float lastScale = 1.0f, fromScale = 1.0f;
     };
 
     /** The size, or if neither layout of the live controls can be read at it, the nearest larger

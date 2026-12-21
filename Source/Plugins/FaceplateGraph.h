@@ -76,7 +76,7 @@ public:
     {
         envelope.clear();
         levels.clear();
-        cycle = spectrum = false;
+        cycle = spectrum = pitch = false;
         marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
@@ -91,7 +91,7 @@ public:
     {
         values.clear();
         levels.clear();
-        cycle = spectrum = false;
+        cycle = spectrum = pitch = false;
         envelope = std::move (newPeaks);
         dimSeconds = dimUntil;
         colour = newColour;
@@ -113,7 +113,7 @@ public:
     {
         values.clear();
         envelope.clear();
-        cycle = spectrum = false;
+        cycle = spectrum = pitch = false;
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
@@ -144,6 +144,16 @@ public:
         marks = std::move (newMarks);
     }
 
+    /** Pitches in semitones (0 = the note played) over the window's seconds, in equal slices, on a
+        linear scale that holds all of them: lines as for setLevels, e.g. a shifted voice, with the
+        note played dim under it; marks, if any, at times (in seconds) such as a footswitch pressed. */
+    void setPitches (std::vector<Level> newLines, juce::Colour newColour, juce::String newCaption, std::vector<double> newMarks = {})
+    {
+        setLevels (std::move (newLines), newColour, std::move (newCaption));
+        pitch = true;
+        marks = std::move (newMarks);
+    }
+
     /** Just the panel, with an empty window, until the picture is worked out. */
     void setColour (juce::Colour newColour)
     {
@@ -165,6 +175,8 @@ public:
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
         if (spectrum)
             drawSpectrum (g, area, plot.withTrimmedBottom (9.0f));
+        else if (pitch)
+            drawPitches (g, area, plot);
         else if (cycle)
             drawCycle (g, area, plot);
         else if (! levels.empty())
@@ -310,6 +322,69 @@ private:
             g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
+        drawKey (g, area);
+    }
+
+    void drawPitches (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        // From an octave below the lowest to an octave above the highest, within a little room
+        float low = 0.0f, high = 0.0f;
+        for (const auto& l : levels)
+            for (auto v : l.values)
+            {
+                low = std::min (low, v);
+                high = std::max (high, v);
+            }
+        low = std::floor (low / 12.0f) * 12.0f - 2.0f;
+        high = std::ceil (high / 12.0f) * 12.0f + 2.0f;
+        if (high - low < 16.0f)
+        {
+            low -= 2.0f;
+            high += 2.0f;
+        }
+        const auto yFor = [&] (float st) { return plot.getBottom() - plot.getHeight() * (st - low) / (high - low); };
+
+        // Lines at the octaves, as many as fit
+        float lastY = 1.0e9f;
+        for (float st = std::ceil (low / 12.0f) * 12.0f; st <= high; st += 12.0f)
+        {
+            const float y = yFor (st);
+            if (lastY - y < 13.0f)
+                continue;
+            lastY = y;
+            drawGridLine (g, area, plot, y, st == 0.0f ? juce::String ("0 st")
+                                                       : (st > 0.0f ? "+" : juce::String::fromUTF8 ("\xe2\x88\x92")) + juce::String (std::abs ((int) st)) + " st");
+        }
+        drawSeconds (g, plot);
+
+        for (auto at : marks)
+        {
+            const float x = (float) juce::roundToInt (plot.getX() + plot.getWidth() * (float) (at / seconds)) + 0.5f;
+            const float dashes[] = { 2.0f, 2.0f };
+            g.setColour (Colours::dimText.withAlpha (0.45f));
+            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
+        }
+
+        for (auto k : dimFirst())
+        {
+            const auto& l = levels[k];
+            if (l.values.empty())
+                continue;
+            juce::Path line;
+            for (size_t i = 0; i < l.values.size(); ++i)
+            {
+                const juce::Point<float> p { plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) l.values.size(), yFor (l.values[i]) };
+                if (i == 0)
+                    line.startNewSubPath (p);
+                else
+                    line.lineTo (p);
+            }
+            const auto shade = shadeFor (k);
+            g.setColour (shade.withAlpha (0.25f));
+            g.strokePath (line, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (shade);
+            g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
         drawKey (g, area);
     }
 
@@ -486,7 +561,7 @@ private:
     std::vector<float> envelope;
     std::vector<Level> levels;
     double dimSeconds = 0.0;
-    bool decibels = false, cycle = false, spectrum = false;
+    bool decibels = false, cycle = false, spectrum = false, pitch = false;
     juce::Range<float> spectrumRange { -24.0f, 12.0f };
     juce::Range<double> range;
     Scale scale;

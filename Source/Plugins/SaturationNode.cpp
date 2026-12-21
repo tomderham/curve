@@ -169,7 +169,7 @@ public:
         }
 
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
         placeRow (modelButtons(), 46, isDrive() ? 96 : 110);
         placeRow (asList (overdriveButtons), 72, 96);
         placeRow (asList (distortionButtons), 72, 96);
@@ -178,14 +178,13 @@ public:
 
         // The hardware's panel: the model and circuit, a cycle in and out, the controls and switches
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, panelBottom() - 38 }, { 14, isDrive() ? 102 : 76, width - 28, 58 });
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom()), Curve::Faceplate::Layout::well (width, isDrive() ? 102 : 76, 58));
 
         // The model's own controls in a row, then Drive below, with any switches beside it and
         // Bypass at the end
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int left, int slot)
         {
-            label.setBounds (left, knobTop(), slot, 16);
-            slider.setBounds (left + 4, knobTop() + 16, slot - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop(), slot);
         };
 
         // Tape's, Transformer's and Tube's controls in four slots, centered

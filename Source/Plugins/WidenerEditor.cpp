@@ -18,6 +18,7 @@
 
 #include "WidenerNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 #include "../UI/CurveColours.h"
 
 //==============================================================================
@@ -26,7 +27,7 @@ class WidenerEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit WidenerEditor (WidenerNode& owner)
-        : ScalingEditor (owner, baseWidth, 228, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, 236, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Widener", juce::dontSendNotification);
@@ -106,7 +107,7 @@ public:
     void layoutContent() override
     {
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
         // Each button as wide as its text needs, at the buttons' own size
         const auto widthOf = [this] (juce::TextButton& b)
@@ -124,18 +125,17 @@ public:
                 x += w;
             }
         };
-        row (modelButtons, 14, 38, false);
-        row (sourceButtons, 14, 70, false);
+        row (modelButtons, 14, Curve::Faceplate::Layout::tabsTop, false);   // as far under the title row as other effects' tabs
+        row (sourceButtons, 14, 78, false);
         int qualityWidth = 0;
         for (auto& b : qualityButtons) qualityWidth += widthOf (b);
-        row (qualityButtons, (width - qualityWidth) / 2, 70, false);
-        row (layoutButtons, width - 14, 70, true);
+        row (qualityButtons, (width - qualityWidth) / 2, 78, false);
+        row (layoutButtons, width - 14, 78, true);
 
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, knobTop, slotWidth, 16);
-            slider.setBounds (left + 4, knobTop + 16, slotWidth - 8, 80);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop, slotWidth);
         };
 
         place (tightnessSlider, tightnessLabel, 0);
@@ -155,13 +155,13 @@ public:
         place (widthSlider, widthLabel, 0);
         place (widthBassMonoSlider, widthBassMonoLabel, 1);
         guardButton.setBounds (14 + 2 * slotWidth, knobTop + 46, slotWidth, 22);
-        monoNote.setBounds (14, 70, width - 28, 24);
+        monoNote.setBounds (14, 78, width - 28, 24);
     }
 
 private:
     static constexpr int slotWidth = 78;   // seven slots across the base width
     static constexpr int baseWidth = 20 + 7 * slotWidth;
-    static constexpr int knobTop = 108;
+    static constexpr int knobTop = 116;
     const juce::Colour accent { 0xffc79a5b };   // a warm amber
 
     juce::Rectangle<int> getBypassArea() const override

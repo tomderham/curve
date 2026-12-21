@@ -205,4 +205,50 @@ private:
 
     Kind kind;
 };
+
+//==============================================================================
+/** Where things go in an effect's window, in base coordinates, so that every effect, and every
+    model of one, puts them in the same places: the title row (the presets and help either side of
+    the title), then the hardware's panel, with the model's tabs, its well and its row of knobs,
+    then Curve's own controls below the panel, the footswitch at the right. An effect whose models
+    differ keeps one size for all of them, so switching models moves only what differs. */
+namespace Layout
+{
+    constexpr int titleTop = 10, panelTop = 38, tabsTop = 46, tabsHeight = 22, wellTop = 76, wellHeight = 58,
+                  knobsTop = 138, labelHeight = 16, knobHeight = 80, belowGap = 8;
+
+    inline juce::Rectangle<int> title (int width) { return { 10, titleTop, width - 20, 20 }; }
+
+    /** The hardware's panel, from under the title row to bottom. */
+    inline juce::Rectangle<int> panel (int width, int bottom) { return { 6, panelTop, width - 12, bottom - panelTop }; }
+
+    /** The panel's well, for its graph or meter. */
+    inline juce::Rectangle<int> well (int width, int top = wellTop, int height = wellHeight) { return { 14, top, width - 28, height }; }
+
+    /** Tabs side by side, e.g. the models, each segmentWidth wide, centred across the width. */
+    inline void placeTabs (std::initializer_list<juce::Component*> tabs, int width, int segmentWidth, int top = tabsTop)
+    {
+        int x = width / 2 - (int) tabs.size() * segmentWidth / 2;
+        for (auto* t : tabs)
+        {
+            t->setBounds (x, top, segmentWidth, tabsHeight);
+            x += segmentWidth;
+        }
+    }
+
+    /** A knob with its name over it, in a slot slotWidth wide. */
+    inline void placeKnob (juce::Component& knob, juce::Component& label, int left, int top, int slotWidth, int height = knobHeight)
+    {
+        label.setBounds (left, top, slotWidth, labelHeight);
+        knob.setBounds (left + 4, top + labelHeight, slotWidth - 8, height);
+    }
+
+    /** A knob in a row of slots slotWidth wide from x 10: slot counts from 0, and a half places it
+        between two, e.g. to centre three knobs in four slots. */
+    inline void placeKnobInSlot (juce::Component& knob, juce::Component& label, float slot, int slotWidth,
+                                 int top = knobsTop, int height = knobHeight)
+    {
+        placeKnob (knob, label, 10 + juce::roundToInt (slot * (float) slotWidth), top, slotWidth, height);
+    }
+} // namespace Layout
 } // namespace Curve::Faceplate

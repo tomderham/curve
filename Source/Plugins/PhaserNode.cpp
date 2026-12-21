@@ -109,27 +109,20 @@ public:
             return;
         }
 
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (10, 10, width - 20, 20);
-        const int segmentWidth = 90;
-        int x = width / 2 - 3 * segmentWidth / 2;
-        for (auto* b : { &jfetButton, &opticalButton, &otaButton })
-        {
-            b->setBounds (x, 46, segmentWidth, 22);
-            x += segmentWidth;
-        }
+        titleLabel.setBounds (L::title (width));
+        L::placeTabs ({ &jfetButton, &opticalButton, &otaButton }, width, 90);
 
         // The pedal's panel: the model, the stages' sweep and its controls; Curve's own below it
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas ({ 6, 38, width - 12, 200 }, { 14, 76, width - 28, 58 });
+        graph.setAreas (L::panel (width, 238), L::well (width));
         graph.toBack();
 
         // The pedal's knob, and its switches beside it
-        const int knobLeft = 10 + juce::roundToInt (0.75f * slotWidth);
-        for (auto* l : { &jfetSpeedLabel, &opticalSpeedLabel, &otaRateLabel })
-            l->setBounds (knobLeft, 138, slotWidth, 16);
-        for (auto* k : { &jfetSpeedSlider, &opticalSpeedSlider, &otaRateSlider })
-            k->setBounds (knobLeft + 4, 154, slotWidth - 8, 80);
+        L::placeKnobInSlot (jfetSpeedSlider, jfetSpeedLabel, 0.75f, slotWidth);
+        L::placeKnobInSlot (opticalSpeedSlider, opticalSpeedLabel, 0.75f, slotWidth);
+        L::placeKnobInSlot (otaRateSlider, otaRateLabel, 0.75f, slotWidth);
 
         const int switchesCentre = 10 + juce::roundToInt (2.5f * slotWidth);
         feedbackButton.setBounds (switchesCentre - 50, 180, 110, 20);
@@ -139,8 +132,7 @@ public:
             intensityButtons[i].setBounds (switchesCentre - 80 + 40 * i, 178, 40, 24);
 
         // Curve's own
-        driveLabel.setBounds (10, 244, slotWidth, 16);
-        driveSlider.setBounds (14, 260, slotWidth - 8, 60);
+        L::placeKnobInSlot (driveSlider, driveLabel, 0.0f, slotWidth, 244, 60);
 
         // The corner now, over the sweep's plot
         sweepLabel.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (150));

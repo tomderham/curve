@@ -14,6 +14,7 @@
 
 #include "SpeakerEmulationNode.h"
 #include "ScalingEditor.h"
+#include "Faceplate.h"
 
 //==============================================================================
 /*  The Speaker Emulation's window: Classic or Natural, then the model's knobs. Classic: Ambience,
@@ -26,7 +27,7 @@ class SpeakerEmulationEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit SpeakerEmulationEditor (SpeakerEmulationNode& owner)
-        : ScalingEditor (owner, baseSizeFor (isNatural (owner)).x, baseSizeFor (isNatural (owner)).y, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Speaker Emulation", juce::dontSendNotification);
@@ -134,7 +135,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         setCompactName ("Speakers");
-        setSwitchingSizes (fullSwitchingSize (baseSizeFor (true), baseSizeFor (false)));
+        setSwitchingSizes ({ baseWidth, baseHeight });
         openAtBaseSize();
         showModel();
     }
@@ -146,35 +147,34 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 100, knobTop = 72, rowHeight = 128;
+    // One size for both models, Natural's, so switching doesn't rescale the window's controls
+    static constexpr int slotWidth = 100, knobTop = 80, rowHeight = 128;
+    static constexpr int baseWidth = 10 + 6 * slotWidth + 110, baseHeight = knobTop + 2 * rowHeight;
+
+    // Classic's three knobs, larger, in the middle of the room Natural's two rows take
+    static constexpr int classicSlot = 140, classicKnob = 130;
 
     static bool isNatural (SpeakerEmulationNode& n) { return n.getModelParameter().getIndex() == 1; }
 
-    static juce::Point<int> baseSizeFor (bool natural)
-    {
-        return natural ? juce::Point<int> (10 + 6 * slotWidth + 110, knobTop + 2 * rowHeight)
-                       : juce::Point<int> (10 + 3 * slotWidth + 110, knobTop + rowHeight + 4);
-    }
-
     void layoutContent() override
     {
-        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
-        modelButtons[0].setBounds (14, 38, 72, 24);
-        modelButtons[1].setBounds (86, 38, 72, 24);
-        updatingLabel.setBounds (166, 42, 90, 16);
+        titleLabel.setBounds (Curve::Faceplate::Layout::title (content.getWidth()));
+        const int rowTop = Curve::Faceplate::Layout::tabsTop;   // as far under the title row as other effects' tabs
+        modelButtons[0].setBounds (14, rowTop, 72, 24);
+        modelButtons[1].setBounds (86, rowTop, 72, 24);
+        updatingLabel.setBounds (166, rowTop + 4, 90, 16);
 
         const auto place = [] (juce::Slider& slider, juce::Label& label, int slot, int top)
         {
             const int left = 10 + slot * slotWidth;
-            label.setBounds (left, top, slotWidth, 16);
-            slider.setBounds (left + 4, top + 16, slotWidth - 8, 100);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth, 100);
         };
 
         if (natural)
         {
             roomLabel.setBounds (14, knobTop - 4, 60, 14);
-            finishLabel.setBounds (10 + 3 * slotWidth, 41, 54, 16);
-            finishBox.setBounds (10 + 3 * slotWidth + 60, 38, slotWidth + 30, 22);
+            finishLabel.setBounds (10 + 3 * slotWidth, rowTop + 3, 54, 16);
+            finishBox.setBounds (10 + 3 * slotWidth + 60, rowTop, slotWidth + 30, 22);
             speakersLabel.setBounds (14, knobTop + rowHeight - 4, 80, 14);
             listenerLabel.setBounds (14 + 3 * slotWidth, knobTop + rowHeight - 4, 80, 14);
             place (widthSlider, widthLabel, 0, knobTop + 8);
@@ -194,15 +194,21 @@ private:
         }
         else
         {
-            place (ambienceSlider, ambienceLabel, 0, knobTop);
-            place (sizeSlider, sizeLabel, 1, knobTop);
-            place (dampingSlider, dampingLabel, 2, knobTop);
+            const int left = 10 + (6 * slotWidth - 3 * classicSlot) / 2;
+            const int classicTop = knobTop + (2 * rowHeight - 16 - classicKnob) / 2;
+            int x = left;
+            for (auto [slider, label] : { std::pair { &ambienceSlider, &ambienceLabel }, std::pair { &sizeSlider, &sizeLabel },
+                                          std::pair { &dampingSlider, &dampingLabel } })
+            {
+                Curve::Faceplate::Layout::placeKnob (*slider, *label, x, classicTop, classicSlot, classicKnob);
+                x += classicSlot;
+            }
         }
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + (natural ? 6 : 3) * slotWidth + 10, knobTop - 34, 90, 130 };
+        return { 10 + 6 * slotWidth + 10, knobTop - 34, 90, 130 };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -220,7 +226,7 @@ private:
         content.addAndMakeVisible (label);
     }
 
-    /** Each model's knobs, at its own size. */
+    /** Each model's knobs. */
     void showModel()
     {
         natural = isNatural (node);
@@ -235,7 +241,7 @@ private:
                                                                 &roomLabel, &speakersLabel, &listenerLabel })
             c->setVisible (natural);
 
-        setBaseSizes (baseSizeFor (natural));
+        setBaseSizes ({ baseWidth, baseHeight });
         layoutContent();
     }
 
