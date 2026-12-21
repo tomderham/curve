@@ -1,6 +1,8 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "AUNBandEQConverter.h"
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AudioUnit.h>
@@ -289,5 +291,149 @@ namespace AUNBandEQConverter
         proc->updateHostDisplay (juce::AudioProcessor::ChangeDetails().withParameterInfoChanged (true).withNonParameterStateChanged (true));
         return true;
     }
-}
 
+    //==============================================================================
+    static AudioUnit getAudioUnit (juce::AudioProcessor* proc)
+    {
+        if (auto* plugin = dynamic_cast<juce::AudioPluginInstance*> (proc))
+            if (auto* client = plugin->getAudioUnitClient())
+                return client->getAudioUnitHandle();
+
+        return nullptr;
+    }
+
+    int getNumberOfBands (juce::AudioProcessor* proc)
+    {
+        if (auto* audioUnit = getAudioUnit (proc))
+        {
+            UInt32 bands = 0, size = sizeof (bands);
+
+            if (AudioUnitGetProperty (audioUnit, kProp_NumberOfBands, kAudioUnitScope_Global, 0, &bands, &size) == noErr)
+                return (int) juce::jmin (bands, kDefaultMaxBands);
+        }
+
+        return 0;
+    }
+
+    int getMaxNumberOfBands (juce::AudioProcessor* proc)
+    {
+        if (auto* audioUnit = getAudioUnit (proc))
+        {
+            UInt32 bands = 0, size = sizeof (bands);
+
+            if (AudioUnitGetProperty (audioUnit, kProp_MaxNumberOfBands, kAudioUnitScope_Global, 0, &bands, &size) == noErr && bands > 0)
+                return (int) juce::jmin (bands, kDefaultMaxBands);
+
+            return (int) kDefaultMaxBands;
+        }
+
+        return 0;
+    }
+
+    bool setNumberOfBands (juce::AudioProcessor* proc, int numBands)
+    {
+        auto* audioUnit = getAudioUnit (proc);
+
+        if (audioUnit == nullptr || numBands < 1 || numBands > getMaxNumberOfBands (proc))
+            return false;
+
+        UInt32 bands = (UInt32) numBands;
+
+        if (AudioUnitSetProperty (audioUnit, kProp_NumberOfBands, kAudioUnitScope_Global, 0, &bands, sizeof (bands)) != noErr)
+            return false;
+
+        AudioUnitEvent event;
+        event.mEventType = kAudioUnitEvent_PropertyChange;
+        event.mArgument.mProperty.mAudioUnit = audioUnit;
+        event.mArgument.mProperty.mPropertyID = kProp_NumberOfBands;
+        event.mArgument.mProperty.mScope = kAudioUnitScope_Global;
+        event.mArgument.mProperty.mElement = 0;
+        AUEventListenerNotify (nullptr, nullptr, &event);
+
+        return getNumberOfBands (proc) == numBands;
+    }
+
+    std::optional<float> getParameterValue (juce::AudioProcessor* proc, int parameterId)
+    {
+        if (auto* audioUnit = getAudioUnit (proc))
+        {
+            AudioUnitParameterValue value {};
+
+            if (AudioUnitGetParameter (audioUnit, (AudioUnitParameterID) parameterId, kAudioUnitScope_Global, 0, &value) == noErr)
+                return value;
+        }
+
+        return {};
+    }
+
+    std::optional<juce::Range<float>> getParameterRange (juce::AudioProcessor* proc, int parameterId)
+    {
+        if (auto* audioUnit = getAudioUnit (proc))
+        {
+            AudioUnitParameterInfo info {};
+            UInt32 size = sizeof (info);
+
+            if (AudioUnitGetProperty (audioUnit, kAudioUnitProperty_ParameterInfo, kAudioUnitScope_Global,
+                                      (AudioUnitElement) parameterId, &info, &size) == noErr)
+            {
+                if ((info.flags & kAudioUnitParameterFlag_CFNameRelease) != 0 && info.cfNameString != nullptr)
+                    CFRelease (info.cfNameString);
+
+                if (info.maxValue > info.minValue)
+                    return juce::Range<float> (info.minValue, info.maxValue);
+            }
+        }
+
+        return {};
+    }
+
+    void setParameterValue (juce::AudioProcessor* proc, int parameterId, float value)
+    {
+        auto* audioUnit = getAudioUnit (proc);
+
+        if (audioUnit == nullptr)
+            return;
+
+        AudioUnitSetParameter (audioUnit, (AudioUnitParameterID) parameterId, kAudioUnitScope_Global, 0, value, 0);
+
+        AudioUnitEvent event;
+        event.mEventType = kAudioUnitEvent_ParameterValueChange;
+        event.mArgument.mParameter.mAudioUnit = audioUnit;
+        event.mArgument.mParameter.mParameterID = (AudioUnitParameterID) parameterId;
+        event.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+        event.mArgument.mParameter.mElement = 0;
+        AUEventListenerNotify (nullptr, nullptr, &event);
+    }
+
+    bool getFrequencyResponse (juce::AudioProcessor* proc, const std::vector<double>& frequenciesHz, std::vector<double>& responseDb)
+    {
+        auto* audioUnit = getAudioUnit (proc);
+
+        if (audioUnit == nullptr || frequenciesHz.empty() || frequenciesHz.size() > kNumberOfResponseFrequencies)
+            return false;
+
+        // Always this many bins, or it answers nothing (every bin at -200 dB). Fewer frequencies end
+        // at a bin marked with a negative one, as Apple's header says
+        std::vector<AudioUnitFrequencyResponseBin> bins (kNumberOfResponseFrequencies);
+
+        for (size_t i = 0; i < bins.size(); ++i)
+        {
+            bins[i].mFrequency = i < frequenciesHz.size() ? frequenciesHz[i] : -1.0;
+            bins[i].mMagnitude = 0.0;
+        }
+
+        UInt32 size = (UInt32) (bins.size() * sizeof (AudioUnitFrequencyResponseBin));
+
+        if (AudioUnitGetProperty (audioUnit, kAudioUnitProperty_FrequencyResponse, kAudioUnitScope_Global, 0, bins.data(), &size) != noErr)
+            return false;
+
+        // In dB already, not a linear gain
+        responseDb.resize (frequenciesHz.size());
+
+        for (size_t i = 0; i < frequenciesHz.size(); ++i)
+            responseDb[i] = bins[i].mMagnitude;
+
+        // Not worked out: every bin at its floor
+        return std::any_of (responseDb.begin(), responseDb.end(), [] (double dB) { return dB > -199.0; });
+    }
+}

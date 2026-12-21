@@ -123,7 +123,7 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Keep Plug-in Window on Top | 让插件窗口保持在其他 App 的窗口之上。 属于窗口布局的一部分。 |
 | Crop Plug-in Window | 只显示插件窗口的一部分。向内拖动窗口边缘，然后选择 Done Cropping Plug-in Window。裁剪后，此项变为 Change Plug-in Window Crop。请参阅上文。 |
 | Remove Plug-in Window Crop | 移除裁剪。仅在窗口已裁剪时显示。 |
-| Plug-in Window Shows | 设置插件窗口显示的内容。对于 Curve 自带的、有脚踏开关的插件：Native UI、Live Controls、Custom Controls（你选择的控件）或 Footswitch Only；请参阅 [Curve 自带的插件](curve-plugins.md)。对于其他插件：Native UI，即插件自己的窗口；或 Custom Controls，只显示你现场使用的控件，并带有脚踏开关；请参阅上文。 |
+| Plug-in Window Shows | 设置插件窗口显示的内容。对于 Curve 自带的、有脚踏开关的插件：Native UI、Live Controls、Custom Controls（你选择的控件）或 Footswitch Only；请参阅 [Curve 自带的插件](curve-plugins.md)。对于其他插件：Native UI，即插件自己的窗口；或 Custom Controls，只显示你现场使用的控件，并带有脚踏开关；请参阅上文。对于 Parametric EQ，EQ Graph 取代 Custom Controls；请参阅 [耳机 EQ 与 AutoEQ](eq-and-autoeq.md)。 |
 | Show in Menu Bar Panel | 在[菜单栏面板](menu-bar-panel.md)中列出该插件。默认打开。 |
 | Import EQ from AutoEQ... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |
 | Import EQ from file... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |

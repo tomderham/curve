@@ -293,6 +293,7 @@ Octave Up
 Rename...
 Move Left
 Rise Time
+EQ Graph
 Loudness
 MIDI I/O
 Settings

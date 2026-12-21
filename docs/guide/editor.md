@@ -125,7 +125,7 @@ Right-click a node for these options:
 | Keep Plug-in Window on Top | Keeps the plug-in's window above other apps' windows. Part of the window layout. |
 | Crop Plug-in Window | Shows only part of the plug-in's window. Drag its edges in, then select Done Cropping Plug-in Window. Once it's cropped, this is Change Plug-in Window Crop. See above. |
 | Remove Plug-in Window Crop | Removes the crop. Shown only if the window is cropped. |
-| Plug-in Window Shows | Sets what the plug-in's window shows. For Curve's own plug-ins with a footswitch: Native UI, Live Controls, Custom Controls (the ones you choose) or Footswitch Only; see [Curve's own plug-ins](curve-plugins.md). For other plug-ins: Native UI, the plug-in's own window, or Custom Controls, only the controls you play live, with a footswitch; see above. |
+| Plug-in Window Shows | Sets what the plug-in's window shows. For Curve's own plug-ins with a footswitch: Native UI, Live Controls, Custom Controls (the ones you choose) or Footswitch Only; see [Curve's own plug-ins](curve-plugins.md). For other plug-ins: Native UI, the plug-in's own window, or Custom Controls, only the controls you play live, with a footswitch; see above. For the Parametric EQ, EQ Graph takes the place of Custom Controls; see [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Show in Menu Bar Panel | Lists the plug-in in the [menu bar panel](menu-bar-panel.md). On by default. |
 | Import EQ from AutoEQ... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Shown on Parametric EQ nodes. See [Headphone EQ and AutoEQ](eq-and-autoeq.md). |

@@ -1814,10 +1814,11 @@ void PluginGraph::setWindowCompact (NodeID nodeID, bool shouldBeCompact)
 
     const auto prop = PluginWindow::getCompactProp (PluginWindow::Type::normal);
 
-    if (shouldBeCompact)
-        node->properties.set (prop, true);
-    else
+    // Saved only when it isn't the plug-in's default, so a preset without it has the default
+    if (shouldBeCompact == PluginWindow::isCompactByDefault (*node->getProcessor()))
         node->properties.remove (prop);
+    else
+        node->properties.set (prop, shouldBeCompact);
 
     // Opened again with the view it now has, where it was: a window can't gain or lose one as it is
     if (auto* window = findOpenWindowFor (nodeID))

@@ -31,4 +31,13 @@ Curve imports EQ curves from AutoEQ, Squig.link and REW, in `.txt`, `.csv`, `.ts
 
 ## Adjust the EQ by hand
 
-Double-click the Parametric EQ node to open its window.
+Double-click the Parametric EQ node to open its window. It shows the EQ as a graph. To have Apple's own window instead, right-click the node and select Plug-in Window Shows, then Native UI.
+
+- The graph shows the EQ's response, as Apple's EQ works it out, with a numbered dot for each band that's on.
+- Drag a dot to change its band's frequency and gain. Hold Shift for finer changes.
+- Scroll or swipe up on a dot to narrow its band, or down to widen it. You can also pinch.
+- Double-click an empty place to switch on a band there. Double-click a dot to switch its band off.
+- Right-click a dot to change its band's filter type.
+- The list below the graph shows every band, with its width both as Q and in octaves. Drag a value up or down to change it, or double-click it to type a new one.
+
+To see Apple's window again, click the window's green title-bar button, or right-click the graph and select Show Native UI. Click the green button again to go back to the graph.

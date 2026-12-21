@@ -1318,7 +1318,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                     const bool isCompact = graph.isWindowCompact (pluginID);
                     PopupMenu viewMenu;
                     viewMenu.addItem ("Native UI", true, ! isCompact, [this] { graph.setWindowCompact (pluginID, false); });
-                    viewMenu.addItem ("Custom Controls", true, isCompact, [this] { graph.setWindowCompact (pluginID, true); });
+                    // Apple's Parametric EQ: Curve's graph of it in place of chosen controls
+                    viewMenu.addItem (AUNBandEQConverter::isAUNBandEQ (proc) ? "EQ Graph" : "Custom Controls", true, isCompact,
+                                      [this] { graph.setWindowCompact (pluginID, true); });
                     menu->addSubMenu ("Plug-in Window Shows", viewMenu);
                 }
 

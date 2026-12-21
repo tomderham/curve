@@ -52,6 +52,7 @@
 #include "WindowLock.h"
 #include "ZoomableEditor.h"
 #include "CompactPluginView.h"
+#include "BandEqGraphView.h"
 #include "../AudioConstants.h"
 
 class PluginGraph;
@@ -888,10 +889,22 @@ public:
         return plugin != nullptr && plugin->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat;
     }
 
+    /** Whether a plug-in's window shows Curve's view until it's set not to: Apple's Parametric EQ,
+        whose graph (see Curve::BandEqGraphView) is more use than Apple's own view. Presets saved
+        before then have it too, as only a choice that isn't the plug-in's default is saved. */
+    static bool isCompactByDefault (AudioProcessor& processor)
+    {
+        return AUNBandEQConverter::isAUNBandEQ (&processor);
+    }
+
     /** Whether the node's set to have a compact view (Plug-in Window Shows in its menu). */
     static bool hasCompactView (const AudioProcessorGraph::Node& n)
     {
-        return n.getProcessor() != nullptr && canBeCompact (*n.getProcessor()) && (bool) n.properties[getCompactProp (Type::normal)];
+        if (n.getProcessor() == nullptr || ! canBeCompact (*n.getProcessor()))
+            return false;
+
+        const Identifier prop (getCompactProp (Type::normal));
+        return n.properties.contains (prop) ? (bool) n.properties[prop] : isCompactByDefault (*n.getProcessor());
     }
 
     bool isShowingCompactView() const   { return showingCompact; }
@@ -1525,6 +1538,24 @@ private:
                 applySavedView (*ui);
 
             return ui;
+        }
+
+        // Apple's Parametric EQ: Curve's graph of it, not a row of its controls
+        if (AUNBandEQConverter::isAUNBandEQ (node->getProcessor()))
+        {
+            auto* graphView = new Curve::BandEqGraphView (*node->getProcessor());
+
+            // From the view's own menu: after it's returned, as switching deletes the view
+            graphView->showPluginWindow = [this]
+            {
+                MessageManager::callAsync ([safeThis = SafePointer<PluginWindow> (this)]
+                {
+                    if (safeThis != nullptr)
+                        safeThis->switchView();
+                });
+            };
+
+            return graphView;
         }
 
         Curve::CompactPluginView::Host host;

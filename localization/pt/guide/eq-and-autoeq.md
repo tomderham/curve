@@ -31,4 +31,13 @@ O Curve importa curvas de EQ do AutoEQ, Squig.link e REW, em arquivos `.txt`, `.
 
 ## Ajustar o EQ manualmente
 
-Clique duas vezes no nó Parametric EQ para abrir a janela dele.
+Clique duas vezes no nó Parametric EQ para abrir a janela dele. Ela mostra o EQ como um gráfico. Para ter a janela da própria Apple, clique com o botão direito no nó e selecione Plug-in Window Shows e depois Native UI.
+
+- O gráfico mostra a resposta do EQ, como o EQ da Apple a calcula, com um ponto numerado para cada banda ligada.
+- Arraste um ponto para mudar a frequência e o ganho da banda dele. Segure Shift para ajustes mais finos.
+- Role ou deslize para cima sobre um ponto para estreitar a banda dele, ou para baixo para alargá-la. Você também pode fazer o gesto de pinça.
+- Clique duas vezes num lugar vazio para ligar uma banda ali. Clique duas vezes num ponto para desligar a banda dele.
+- Clique com o botão direito num ponto para mudar o tipo de filtro da banda dele.
+- A lista abaixo do gráfico mostra todas as bandas, com a largura tanto em Q quanto em oitavas. Arraste um valor para cima ou para baixo para mudá-lo, ou clique duas vezes nele para digitar um novo.
+
+Para ver a janela da Apple de novo, clique no botão verde da barra de título da janela, ou clique com o botão direito no gráfico e selecione Show Native UI. Clique no botão verde de novo para voltar ao gráfico.

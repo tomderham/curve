@@ -123,7 +123,7 @@ Clique com o botão direito em um nó para estas opções:
 | Keep Plug-in Window on Top | Mantém a janela do plug-in acima das janelas de outros apps. Faz parte do layout de janelas. |
 | Crop Plug-in Window | Mostra só parte da janela do plug-in. Arraste as bordas para dentro e selecione Done Cropping Plug-in Window. Depois de recortada, o item passa a ser Change Plug-in Window Crop. Veja acima. |
 | Remove Plug-in Window Crop | Remove o recorte. Só aparece se a janela estiver recortada. |
-| Plug-in Window Shows | Define o que a janela do plug-in mostra. Nos plug-ins do próprio Curve que têm footswitch: Native UI, Live Controls, Custom Controls (os que você escolher) ou Footswitch Only; veja [Plug-ins do próprio Curve](curve-plugins.md). Nos outros plug-ins: Native UI, a janela do próprio plug-in, ou Custom Controls, só os controles que você toca ao vivo, com um footswitch; veja acima. |
+| Plug-in Window Shows | Define o que a janela do plug-in mostra. Nos plug-ins do próprio Curve que têm footswitch: Native UI, Live Controls, Custom Controls (os que você escolher) ou Footswitch Only; veja [Plug-ins do próprio Curve](curve-plugins.md). Nos outros plug-ins: Native UI, a janela do próprio plug-in, ou Custom Controls, só os controles que você toca ao vivo, com um footswitch; veja acima. No Parametric EQ, EQ Graph fica no lugar de Custom Controls; veja [EQ de fones e AutoEQ](eq-and-autoeq.md). |
 | Show in Menu Bar Panel | Lista o plug-in no [painel da barra de menus](menu-bar-panel.md). Ativado por padrão. |
 | Import EQ from AutoEQ... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |

@@ -31,4 +31,13 @@ Curve importe les courbes d’EQ d’AutoEQ, de Squig.link et de REW, dans des f
 
 ## Ajuster l’EQ à la main
 
-Double-cliquez sur le nœud Parametric EQ pour ouvrir sa fenêtre.
+Double-cliquez sur le nœud Parametric EQ pour ouvrir sa fenêtre. Elle montre l’EQ sous forme de graphique. Pour avoir plutôt la fenêtre d’Apple, faites un clic droit sur le nœud et choisissez Plug-in Window Shows, puis Native UI.
+
+- Le graphique montre la réponse de l’EQ, telle que l’EQ d’Apple la calcule, avec un point numéroté pour chaque bande activée.
+- Faites glisser un point pour changer la fréquence et le gain de sa bande. Maintenez Maj pour des réglages plus fins.
+- Faites défiler ou balayez vers le haut sur un point pour resserrer sa bande, ou vers le bas pour l’élargir. Vous pouvez aussi pincer.
+- Double-cliquez sur un endroit vide pour y activer une bande. Double-cliquez sur un point pour désactiver sa bande.
+- Faites un clic droit sur un point pour changer le type de filtre de sa bande.
+- La liste sous le graphique montre toutes les bandes, avec leur largeur à la fois en Q et en octaves. Faites glisser une valeur vers le haut ou le bas pour la changer, ou double-cliquez dessus pour en saisir une nouvelle.
+
+Pour revoir la fenêtre d’Apple, cliquez sur le bouton vert de la barre de titre de la fenêtre, ou faites un clic droit sur le graphique et choisissez Show Native UI. Cliquez de nouveau sur le bouton vert pour revenir au graphique.
