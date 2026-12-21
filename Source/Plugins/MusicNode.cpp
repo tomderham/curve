@@ -1145,8 +1145,14 @@ juce::String MusicNode::controlScript (const juce::String& musicCommand, const j
 {
     const auto app = getNowPlaying().app;
 
+    // As blocks, so a command can be more than one line, e.g. the volume's, which reads it back
+    const auto tell = [] (const char* name, const juce::String& command)
+    {
+        return "tell application \"" + juce::String (name) + "\"\n" + command + "\nend tell";
+    };
+
     if (app == App::spotify)
-        return "tell application \"Spotify\" to " + spotifyCommand;
+        return tell ("Spotify", spotifyCommand);
 
     // Not known, as the window, which watches what's playing, hasn't been open, e.g. a footswitch
     // mapped to it: the app that's playing, or else that's open, rather than always Music
@@ -1158,13 +1164,13 @@ if application "Spotify" is running then
     if spotifyPlaying or application "Music" is not running then set target to "Spotify"
 end if
 if target is "Spotify" then
-    tell application "Spotify" to )" + spotifyCommand + R"(
+)" + tell ("Spotify", spotifyCommand) + R"(
 else
-    tell application "Music" to )" + musicCommand + R"(
+)" + tell ("Music", musicCommand) + R"(
 end if
 )";
 
-    return "tell application \"Music\" to " + musicCommand;
+    return tell ("Music", musicCommand);
 }
 
 // What's playing asked again once it's done, if the window's open, as not every change is announced
@@ -1206,24 +1212,53 @@ void MusicNode::setVolume (int volume)
         sendVolume();
 }
 
+// The app's answer is the volume it has once it's set, so a value that didn't take, or a script
+// that failed, e.g. an app that was busy, is sent again, rather than the app keeping the one before
 void MusicNode::sendVolume()
 {
     volumeSend->queued = true;
-    const auto script = controlScript ("set sound volume to {volume}", "set sound volume to {volume}");
+    const auto command = juce::String ("set sound volume to {volume}\nreturn sound volume");
+    const auto script = controlScript (command, command);
 
     getWorker().add ([script, send = volumeSend]
     {
         const auto volume = send->wanted.load();
-        Worker::runScript (script.replace ("{volume}", juce::String (volume)));
-        return juce::String (volume);
+        const auto answer = Worker::runScript (script.replace ("{volume}", juce::String (volume)));
+        // Within one: Spotify can answer one less than it was set to
+        const bool took = answer.isNotEmpty() && answer.containsOnly ("0123456789") && std::abs (answer.getIntValue() - volume) <= 1;
+        return juce::String (volume) + (took ? "" : " not set");
     },
-    [this, weak = std::weak_ptr<bool> (alive), send = volumeSend] (const juce::String& sent)
+    [this, weak = std::weak_ptr<bool> (alive), send = volumeSend] (const juce::String& result)
     {
-        send->queued = false;
+        if (auto isAlive = weak.lock(); isAlive == nullptr || ! *isAlive)
+            return;
+
+        const auto sent = result.getIntValue();
+        const bool took = ! result.endsWith ("not set");
 
         // Moved again while it was being sent: the latest, once more
-        if (auto isAlive = weak.lock(); isAlive != nullptr && *isAlive && sent.getIntValue() != send->wanted.load())
+        if (sent != send->wanted.load())
+        {
+            send->retries = 0;
             sendVolume();
+            return;
+        }
+
+        // Didn't take: again, a little later, a few times
+        if (! took && send->retries < 3)
+        {
+            ++send->retries;
+            volumeSetAtMs = juce::Time::getMillisecondCounterHiRes();
+            juce::Timer::callAfterDelay (250, [this, weak]
+            {
+                if (auto stillAlive = weak.lock(); stillAlive != nullptr && *stillAlive)
+                    sendVolume();
+            });
+            return;
+        }
+
+        send->retries = 0;
+        send->queued = false;
     });
 }
 
@@ -1402,7 +1437,9 @@ void MusicNode::updateNowPlaying (const juce::String& musicOutput, const juce::S
         if (! newTrack)
             chosen.artwork = nowPlaying.artwork;
 
-        if (keepVolume)
+        // Nor when the app didn't answer this time, e.g. it was busy, which would dim the slider
+        // until the next answer
+        if (keepVolume || (chosen.volume < 0 && (musicOutput.startsWith ("error") || spotifyOutput.startsWith ("error"))))
             chosen.volume = nowPlaying.volume;
 
         nowPlaying = chosen;

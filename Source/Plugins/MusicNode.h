@@ -148,7 +148,8 @@ private:
     struct VolumeSend
     {
         std::atomic<int> wanted { -1 };
-        bool queued = false;            // message thread
+        bool queued = false;            // message thread, until it's taken or been tried again
+        int retries = 0;                // message thread: sent again as it didn't take
     };
     std::shared_ptr<VolumeSend> volumeSend = std::make_shared<VolumeSend>();
     double volumeSetAtMs = 0.0;         // an app's answer from before then may have the old volume

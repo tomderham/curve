@@ -16,7 +16,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/OutputMeter.h"
 #include "../UI/TransportControls.h"
-#include "../UI/ZoomableEditor.h"
+#include "ScalingEditor.h"
 
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
@@ -124,7 +124,7 @@ public:
     {
         const auto r = getLocalBounds().toFloat();
         g.setColour (Curve::Colours::text);
-        g.setFont (juce::FontOptions (juce::jlimit (13.0f, 26.0f, r.getHeight() * 0.65f)).withStyle ("Bold"));
+        g.setFont (juce::FontOptions (13.5f).withStyle ("Bold"));
         g.drawText (name, r, juce::Justification::centredLeft, true);
     }
 
@@ -142,116 +142,85 @@ private:
 };
 
 //==============================================================================
-/*  The tempo and transport, then the output switches, the volume and the level: on one row, or
-    on two in a narrower window, so it fits a stage layout either way.
+/*  The preset's name over the tempo and transport, then the output switches, the volume and the
+    level: on one row, or on two in a narrower window, at the sizes the editor's top bar has them,
+    scaled to the window, which keeps its shape as it's dragged larger, as the effects' windows do.
 */
-class TransportEditor final : public juce::AudioProcessorEditor,
-                              public Curve::ZoomableEditor
+class TransportEditor final : public Curve::ScalingEditor
 {
 public:
-    explicit TransportEditor (TransportNode& n) : AudioProcessorEditor (n)
+    explicit TransportEditor (TransportNode& n)
+        : ScalingEditor (n, oneRowSize.x, oneRowSize.y, Bypass::none),
+          node (n)
     {
         if (auto* graph = getCurrentPluginGraph())
         {
             transport = std::make_unique<CurveControls::TransportStrip> (*graph, [] { return getCurrentMidiEngine(); });
-            addAndMakeVisible (*transport);
+            content.addAndMakeVisible (*transport);
         }
 
-        addAndMakeVisible (presetName);
-        addAndMakeVisible (output);
-        addAndMakeVisible (level);
+        content.addAndMakeVisible (presetName);
+        content.addAndMakeVisible (output);
+        content.addAndMakeVisible (level);
 
-        setResizable (true, false);
-        setResizeLimits (160, 52, 1400, 600);
-        setSize (getZoomSize().x, getZoomSize().y);
+        setBaseSizes (oneRowSize, twoRowSize);
+        openAtBaseSize();
     }
 
     // So the node makes a new editor next time, rather than reporting this one as still open, which
     // left the window it opened next with JUCE's empty generic editor
     ~TransportEditor() override
     {
-        processor.editorBeingDeleted (this);
+        node.editorBeingDeleted (this);
     }
 
-    void paint (juce::Graphics& g) override
+    // The window's title bar names it, and the preset's name is across the top
+    bool hasTitleRow() const override { return false; }
+
+    void layoutContent() override
     {
-        g.fillAll (Curve::Colours::canvas);
-    }
+        auto r = content.getLocalBounds().reduced (padding, 10);
 
-    // Zoomed, and as it first opens: every control showing, at its normal size
-    juce::Point<int> getZoomSize() const override   { return { oneRowWidth, 88 }; }
-
-    void resized() override
-    {
-        auto r = getLocalBounds().reduced (padding, 10);
-
-        // The preset's name across the top, if there's room for it above a row of controls, e.g.
-        // not in a window sized before it was there
-        const auto nameHeight = juce::jlimit (20, 40, r.getHeight() / 4);
-        presetName.setVisible (r.getHeight() >= nameHeight + nameGap + 30);
-
-        if (presetName.isVisible())
-        {
-            presetName.setBounds (r.removeFromTop (nameHeight));
-            r.removeFromTop (nameGap);
-        }
+        presetName.setBounds (r.removeFromTop (nameHeight));
+        r.removeFromTop (gap);
 
         // The level down the right, the height of the rows
         level.setBounds (r.removeFromRight (levelWidth));
-        r.removeFromRight (12);
+        r.removeFromRight (levelGap);
 
-        const auto stack = [this] (bool shouldStack)
+        if (transport != nullptr)
+            transport->setStacked (false);
+
+        output.setStacked (false);
+
+        if (isNarrow())
         {
             if (transport != nullptr)
-                transport->setStacked (shouldStack);
+                transport->setBounds (r.removeFromTop (rowHeight));
 
-            output.setStacked (shouldStack);
-        };
-
-        // One row if it's wide enough, unless it's tall enough for two larger ones
-        if (getWidth() >= oneRowWidth && r.getHeight() < 2 * 34 + 6)
-        {
-            stack (false);
-            const auto row = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), 34));
-
-            if (transport != nullptr)
-                transport->setBounds (row.withWidth (transportWidth));
-
-            output.setBounds (row.withTrimmedLeft (transportWidth + 16));
+            r.removeFromTop (gap);
+            output.setBounds (r.removeFromTop (rowHeight));
             return;
         }
 
-        // Too narrow for the output's switches and volume side by side, and tall enough: four rows,
-        // the transport's two above the output's
-        const bool narrow = r.getWidth() < 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth
-                         && r.getHeight() >= 4 * 24 + 3 * 6;
-        const auto rows = narrow ? 4 : 2;
-        stack (narrow);
-
-        // Rows as tall as there's room for, up to a limit, larger as they're taller, and as wide as
-        // the window, centred down it if it's taller still
-        const auto gap = juce::jlimit (6, 14, r.getHeight() / (6 * rows));
-        const auto rowHeight = juce::jmin (maxRowHeight, (r.getHeight() - (rows - 1) * gap) / rows);
-        r = r.withSizeKeepingCentre (r.getWidth(), rows * rowHeight + (rows - 1) * gap);
-        level.setBounds (level.getBounds().withY (r.getY()).withHeight (r.getHeight()));
-
-        const auto stripHeight = (rows / 2) * rowHeight + (rows / 2 - 1) * gap;
-        auto top = r.removeFromTop (stripHeight);
-        r.removeFromTop (gap);
-
         if (transport != nullptr)
-            transport->setBounds (narrow || rowHeight > 34 ? top : top.withWidth (juce::jmin (top.getWidth(), transportWidth)));
+            transport->setBounds (r.removeFromLeft (transportWidth));
 
-        output.setBounds (r.removeFromTop (stripHeight));
+        r.removeFromLeft (16);
+        output.setBounds (r);
     }
 
 private:
-    static constexpr int maxRowHeight = 60, nameGap = 6;
-    static constexpr int padding = 12, transportWidth = 220 + CurveControls::TransportStrip::signatureWidth + 6, levelWidth = 12;
-    static constexpr int oneRowWidth = 2 * padding + transportWidth + 16
-                                     + 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth + 70
-                                     + 12 + levelWidth;
+    static constexpr int padding = 12, nameHeight = 18, gap = 6, rowHeight = 24, levelWidth = 10, levelGap = 10;
+    static constexpr int transportWidth = 170 + CurveControls::TransportStrip::signatureWidth + 6;
+    static constexpr int outputWidth = 3 * CurveControls::OutputStrip::switchWidth + 8 + CurveControls::OutputStrip::volumeWidth + 40;
 
+    static constexpr juce::Point<int> oneRowSize { 2 * padding + transportWidth + 16 + outputWidth + levelGap + levelWidth,
+                                                   2 * 10 + nameHeight + gap + rowHeight };
+    static constexpr juce::Point<int> twoRowSize { 2 * padding + outputWidth + levelGap + levelWidth,
+                                                   2 * 10 + nameHeight + gap + 2 * rowHeight + gap };
+
+    TransportNode& node;
     std::unique_ptr<CurveControls::TransportStrip> transport;
     PresetName presetName;
     CurveControls::OutputStrip output;

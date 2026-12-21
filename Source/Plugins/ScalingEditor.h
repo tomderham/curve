@@ -708,13 +708,14 @@ private:
             layout or the switch alone, whose shapes are free; near there it moves gradually
             from the full layout's shape to the mouse's size, so that it doesn't jump on the way
             in or out. An editor with a narrow full layout, reached by making the window narrower,
-            keeps the shape only from its base size up, so it can still be reached. Returns
-            whether it set the size. */
+            keeps the shape of the layout it's using, and only from its base size up, so the other
+            can still be reached. Returns whether it set the size. */
         bool keepFullLayoutShape (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& asked, const juce::Rectangle<int>& previous,
                                   bool top, bool left, bool bottom, bool right)
         {
             const auto wanted = editor.showingAll ? WindowView::all : editor.view;
-            const auto base = editor.wideSize.toFloat();
+            // The shape of the full layout in use: the narrow one's, if the window's using that
+            const auto base = (editor.narrow && ! editor.reduced && ! editor.narrowSize.isOrigin() ? editor.narrowSize : editor.wideSize).toFloat();
             if (! editor.isOpen || wanted != WindowView::all || base.x <= 0.0f || base.y <= 0.0f)
                 return false;
 
@@ -735,9 +736,18 @@ private:
                 following = Following::nothing;
                 lastAsked = controlsSize (previous);
                 lastScale = juce::jmin (lastAsked.x / base.x, lastAsked.y / base.y);
+                lastBase = base;
             }
             lastPrevious = previous;
             lastGiven = bounds;
+
+            // Changed layout during the drag, e.g. from wide to narrow: on from here, at its own shape
+            if (base != lastBase)
+            {
+                lastBase = base;
+                following = Following::nothing;
+                lastScale = juce::jmin (lastAsked.x / base.x, lastAsked.y / base.y);
+            }
 
             // Which sizes the mouse has moved. macOS takes a corner's first step along one side for
             // an edge, so a corner is known once the mouse has moved both ways
@@ -773,7 +783,7 @@ private:
             // The scale the full layout stops being shown at, if it does, and how far above it the
             // window takes to come fully into shape
             const bool hasNarrowLayout = ! editor.narrowSize.isOrigin();
-            const bool fullAtAnySize = editor.reducedWideSize.isOrigin() && ! editor.hasBypassSwitch;
+            const bool fullAtAnySize = editor.reducedWideSize.isOrigin() && ! editor.hasBypassSwitch && ! hasNarrowLayout;
             float lowest = 1.0f;
             if (fullAtAnySize)
                 lowest = 0.0f;
@@ -813,7 +823,7 @@ private:
         bool draggedWidth = false, draggedHeight = false;
         enum class Following { nothing, width, height, corner };
         Following following = Following::nothing;
-        juce::Point<float> lastAsked, fromAsked;
+        juce::Point<float> lastAsked, fromAsked, lastBase;
         float lastScale = 1.0f, fromScale = 1.0f;
     };
 

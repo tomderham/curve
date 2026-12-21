@@ -27,7 +27,7 @@ Las herramientas no tienen audio, solo una ventana: Transport, Score Viewer y Mu
 
 ### Transport
 
-El tempo, el compás, Tap y Play/Stop del preset, junto con Mono, Dim, Mute, el volumen y el nivel de salida, en una ventana propia. Es la barra superior del editor y las secciones Tempo y de salida del [panel de la barra de menús](menu-bar-panel.md), para una disposición de directo en la que no quieres tener el editor abierto. No tiene audio. En la parte superior aparece el nombre del preset cargado. Una ventana de Transport de antes de este cambio muestra el nombre en cuanto la haces más alta. En una ventana estrecha, pone los controles de salida en una segunda fila, y en una estrecha y alta usa cuatro filas. Sus controles crecen para llenar una ventana más alta.
+El tempo, el compás, Tap y Play/Stop del preset, junto con Mono, Dim, Mute, el volumen y el nivel de salida, en una ventana propia. Es la barra superior del editor y las secciones Tempo y de salida del [panel de la barra de menús](menu-bar-panel.md), para una disposición de directo en la que no quieres tener el editor abierto. No tiene audio. En la parte superior aparece el nombre del preset cargado. En una ventana estrecha, pone los controles de salida en una segunda fila. Sus controles se escalan con la ventana, que mantiene su forma al agrandarla.
 
 El tempo y el compás son los del preset, y los controles de salida son los de Curve, así que son los mismos dondequiera que los cambies. Su ventana se abre con el preset y se queda donde la pongas, como las ventanas de otros plug-ins.
 
