@@ -38,6 +38,7 @@ Doppelklicke auf den Node Parametric EQ, um sein Fenster zu öffnen. Es zeigt de
 - Scrolle oder wische auf einem Punkt nach oben, um sein Band schmaler zu machen, oder nach unten, um es breiter zu machen. Du kannst auch die Finger zusammen- oder auseinanderziehen.
 - Doppelklicke auf eine leere Stelle, um dort ein Band einzuschalten. Doppelklicke auf einen Punkt, um sein Band auszuschalten.
 - Klicke mit der rechten Maustaste auf einen Punkt, um den Filtertyp seines Bands zu ändern.
+- Hinter dem Frequenzgang siehst du in Echtzeit das Spektrum des Klangs, der in den EQ hineingeht, mit seiner Skala in dBFS rechts. Um den Klang am Ausgang, beides oder nichts davon zu sehen, klicke mit der rechten Maustaste auf die Grafik und wähle Spectrum und dann Output, Input and Output oder Off. Die Auswahl wird mit dem Preset gespeichert.
 - Die Liste unter der Grafik zeigt jedes Band, mit seiner Breite sowohl als Q als auch in Oktaven. Ziehe einen Wert nach oben oder unten, um ihn zu ändern, oder doppelklicke darauf, um einen neuen einzugeben.
 
 Um wieder Apples Fenster zu sehen, klicke auf den grünen Knopf in der Titelleiste des Fensters, oder klicke mit der rechten Maustaste auf die Grafik und wähle Show Native UI. Klicke erneut auf den grünen Knopf, um zur Grafik zurückzukehren.

@@ -38,6 +38,7 @@ Double-click the Parametric EQ node to open its window. It shows the EQ as a gra
 - Scroll or swipe up on a dot to narrow its band, or down to widen it. You can also pinch.
 - Double-click an empty place to switch on a band there. Double-click a dot to switch its band off.
 - Right-click a dot to change its band's filter type.
+- Behind the response is a live spectrum of the sound going into the EQ, with its scale in dBFS on the right. To show the sound coming out, both or neither, right-click the graph and select Spectrum, then Output, Input and Output, or Off. The choice is saved with the preset.
 - The list below the graph shows every band, with its width both as Q and in octaves. Drag a value up or down to change it, or double-click it to type a new one.
 
 To see Apple's window again, click the window's green title-bar button, or right-click the graph and select Show Native UI. Click the green button again to go back to the graph.

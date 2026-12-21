@@ -38,6 +38,7 @@ Double-cliquez sur le nœud Parametric EQ pour ouvrir sa fenêtre. Elle montre l
 - Faites défiler ou balayez vers le haut sur un point pour resserrer sa bande, ou vers le bas pour l’élargir. Vous pouvez aussi pincer.
 - Double-cliquez sur un endroit vide pour y activer une bande. Double-cliquez sur un point pour désactiver sa bande.
 - Faites un clic droit sur un point pour changer le type de filtre de sa bande.
+- Derrière la réponse s’affiche en temps réel le spectre du son qui entre dans l’EQ, avec son échelle en dBFS à droite. Pour voir le son qui en sort, les deux ou aucun, faites un clic droit sur le graphique et choisissez Spectrum, puis Output, Input and Output ou Off. Ce choix est enregistré avec le preset.
 - La liste sous le graphique montre toutes les bandes, avec leur largeur à la fois en Q et en octaves. Faites glisser une valeur vers le haut ou le bas pour la changer, ou double-cliquez dessus pour en saisir une nouvelle.
 
 Pour revoir la fenêtre d’Apple, cliquez sur le bouton vert de la barre de titre de la fenêtre, ou faites un clic droit sur le graphique et choisissez Show Native UI. Cliquez de nouveau sur le bouton vert pour revenir au graphique.

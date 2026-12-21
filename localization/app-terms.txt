@@ -121,6 +121,7 @@ Recording failed
 Bus from Presets
 Octave and Fifth
 Program selector
+Input and Output
 Custom Notes...
 Plug-in Manager
 Record Shortcut

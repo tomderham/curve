@@ -578,11 +578,15 @@ private:
                     if (hz < lowHz || hz > highHz)
                         continue;
 
+                    // 20k is at the right edge, so its label goes to the left of its line
+                    const bool atEdge = xFor (hz) + 31.0f > plot.getRight();
+
                     g.setColour (Colours::edge.withAlpha (step == 1.0f ? 0.45f : 0.22f));
                     g.fillRect (xFor (hz) - 0.5f, plot.getY(), 1.0f, plot.getHeight());
                     g.setColour (Colours::dimText.withAlpha (0.8f));
                     g.drawText (hz >= 1000.0f ? juce::String ((int) (hz / 1000.0f)) + "k" : juce::String ((int) hz),
-                                juce::Rectangle<float> (xFor (hz) + 3.0f, plot.getBottom() - 12.0f, 28.0f, 11.0f), juce::Justification::centredLeft);
+                                juce::Rectangle<float> (atEdge ? xFor (hz) - 31.0f : xFor (hz) + 3.0f, plot.getBottom() - 12.0f, 28.0f, 11.0f),
+                                atEdge ? juce::Justification::centredRight : juce::Justification::centredLeft);
                 }
             }
 
