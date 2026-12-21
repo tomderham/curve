@@ -50,8 +50,8 @@ public:
             rootBox.addItem (ResonatorNode::noteName (root), root - lowestRoot + 1);
         for (size_t i = 0; i < ResonatorDsp::chords().size(); ++i)
             chordBox.addItem (ResonatorDsp::chords()[i].name, (int) i + 1);
-        rootBox.setTooltip ("The chord's root: picking one sets the five notes");
-        chordBox.setTooltip ("Sets the five notes to a chord on the root. Turn a Note afterwards and it shows Custom");
+        rootBox.setTooltip ("Root note of the chord");
+        chordBox.setTooltip ("Set all five notes to a chord");
         rootBox.onChange = [this] { applyChord(); };
         chordBox.onChange = [this] { applyChord(); };
         content.addAndMakeVisible (rootBox);
@@ -61,15 +61,15 @@ public:
         {
             const auto defaultNote = ResonatorDsp::Controls {}.notes[(size_t) i];
             setUpKnob (noteSliders[(size_t) i], noteLabels[(size_t) i], "Note " + juce::String (i + 1), defaultNote,
-                       "The note this resonator rings at, from C1 to C6 (C4 is middle C)");
+                       "Note this resonator rings at");
             noteBindings[(size_t) i] = std::make_unique<InternalSliderBinding> (node.getNoteParameter (i), noteSliders[(size_t) i]);
         }
 
-        setUpKnob (transposeSlider, transposeLabel, "Transpose", 0.0, "Moves every note up or down, by up to an octave: map it to a controller for a key change");
-        setUpKnob (decaySlider, decayLabel, "Decay", 3.0, "How long each note rings: the time it takes to fall by 60 dB");
-        setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "From dark, where the upper harmonics die away at once and the notes ring almost pure, to bright, where every harmonic rings");
-        setUpKnob (spreadSlider, spreadLabel, "Spread", 60.0, "Spreads the five notes across the stereo field, from all in the center to out to the sides");
-        setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "The dry sound against the resonators, from dry to all resonators");
+        setUpKnob (transposeSlider, transposeLabel, "Transpose", 0.0, "Move all five notes, by up to an octave");
+        setUpKnob (decaySlider, decayLabel, "Decay", 3.0, "How long the notes ring");
+        setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "Higher is brighter");
+        setUpKnob (spreadSlider, spreadLabel, "Spread", 60.0, "How far the notes spread across the stereo field");
+        setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "Balance of dry sound and resonators");
 
         for (auto* k : panelKnobs())
             k->setLookAndFeel (&studioLook);

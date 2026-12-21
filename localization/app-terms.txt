@@ -3,7 +3,9 @@
 # scripts/check_translations.py enforces that. Longest first, so that a label inside a longer
 # label isn't counted twice.
 Save backup every 5 minutes and restore on re-open after unexpected quit
+Use the system's music analysis for tempos and keys names don't give
 When macOS Can't Control the Interface's Volume
+Use Logic Pro's loop analysis where it has one
 'Scan for new or updated AudioUnit plug-ins'
 Default Presets for each output interface...
 Save when Curve quits and restore on re-open
@@ -125,6 +127,7 @@ Input and Output
 Custom Notes...
 Plug-in Manager
 Record Shortcut
+Add Folder...
 Load File...
 Save as File...
 Turn Effects On
@@ -184,7 +187,9 @@ Oversampling
 User Presets
 Analog Delay
 Preset Keys
+Loop Player
 Name Shown
+Rescan All
 Play Tone
 Native UI
 Temperament
@@ -329,7 +334,6 @@ Trigger
 Cut Off
 Contour
 Quality
-Treadle
 Setting
 Harmony
 Latency
@@ -348,6 +352,7 @@ Enabled
 More...
 Tremolo
 Keys...
+Folders
 Volume
 Chorus
 Smooth
@@ -384,6 +389,7 @@ Source
 Filter
 Middle
 Edited
+Launch
 Color
 Tuner
 Depth
@@ -415,6 +421,7 @@ Drive
 Boost
 Regen
 Bloom
+Slots
 Done
 Rate
 Sync

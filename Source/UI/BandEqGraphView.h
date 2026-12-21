@@ -18,6 +18,7 @@
 #include "CurveColours.h"
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/DrawnState.h"
+#include "../Plugins/MidiLearnable.h"
 #include "../Plugins/SpectrumTap.h"
 
 namespace Curve
@@ -72,7 +73,7 @@ public:
         globalLabel.setColour (juce::Label::textColourId, Colours::dimText);
         addAndMakeVisible (globalLabel);
 
-        globalGain.setTooltip ("The gain after every band, as Apple's view has it: drag up or down, or double-click to type");
+        globalGain.setTooltip ("Gain after every band. Drag, or double-click to type");
         globalGain.getText = [this] { return formatGain (globalGainDb); };
         globalGain.onDragStart = [this] { beginGesture ({ AUNBandEQConverter::globalGainParam }); };
         globalGain.onDragEnd = [this] { endGestures(); };
@@ -85,6 +86,7 @@ public:
             if (const auto v = parseNumber (t))
                 setParameter (AUNBandEQConverter::globalGainParam, *v);
         };
+        MidiLearnable::mark (globalGain);
         addAndMakeVisible (globalGain);
 
         hint.setText ("Double-click to add a band. Drag a dot to move it; scroll, swipe or pinch on it to change its width",
@@ -378,33 +380,35 @@ private:
     public:
         Row (BandEqGraphView& o, int b) : owner (o), band (b)
         {
-            on.setTooltip ("Whether the band is on");
-            on.onClick = [this] { owner.setParameter (AUNBandEQConverter::bypassBandParam + band, on.getToggleState() ? 0.0f : 1.0f); };
+            on.setTooltip ("Turn this band on or off");
+            on.onClick = [this] { owner.setWithGesture (AUNBandEQConverter::bypassBandParam + band, on.getToggleState() ? 0.0f : 1.0f); };
+            MidiLearnable::mark (on);
             addAndMakeVisible (on);
 
             type.addItemList (typeNames(), 1);
-            type.setTooltip ("The band's filter type");
+            type.setTooltip ("Filter type");
             type.onChange = [this]
             {
                 if (type.getSelectedItemIndex() >= 0)
-                    owner.setParameter (AUNBandEQConverter::filterTypeParam + band, (float) type.getSelectedItemIndex());
+                    owner.setWithGesture (AUNBandEQConverter::filterTypeParam + band, (float) type.getSelectedItemIndex());
             };
+            MidiLearnable::mark (type);
             addAndMakeVisible (type);
 
             hz.getText = [this] { return formatHz (owner.bands[(size_t) band].hz); };
-            hz.setTooltip ("Frequency: drag up or down, or double-click to type, e.g. 1.2k");
+            hz.setTooltip ("Frequency. Drag, or double-click to type");
             hz.onDrag = [this] (float dy, bool fine) { owner.setParameter (AUNBandEQConverter::frequencyParam + band,
                                                                            owner.bands[(size_t) band].hz * std::pow (2.0f, -dy / (fine ? 160.0f : 40.0f))); };
             hz.onTextEntered = [this] (const juce::String& t) { if (auto v = parseNumber (t)) owner.setParameter (AUNBandEQConverter::frequencyParam + band, *v); };
 
             gain.getText = [this] { return formatGain (owner.bands[(size_t) band].gainDb); };
-            gain.setTooltip ("Gain: drag up or down, or double-click to type");
+            gain.setTooltip ("Gain. Drag, or double-click to type");
             gain.onDrag = [this] (float dy, bool fine) { owner.setParameter (AUNBandEQConverter::gainParam + band,
                                                                              owner.bands[(size_t) band].gainDb - dy * (fine ? 0.025f : 0.1f)); };
             gain.onTextEntered = [this] (const juce::String& t) { if (auto v = parseNumber (t)) owner.setParameter (AUNBandEQConverter::gainParam + band, *v); };
 
             q.getText = [this] { return formatQ (owner.bands[(size_t) band].octaves); };
-            q.setTooltip ("Q: higher is narrower. Drag up or down, or double-click to type");
+            q.setTooltip ("Q; higher is narrower. Drag, or double-click to type");
             q.onDrag = [this] (float dy, bool fine) { owner.setWidth (band, owner.bands[(size_t) band].octaves * std::pow (2.0f, dy / (fine ? 320.0f : 80.0f))); };
             q.onTextEntered = [this] (const juce::String& t)
             {
@@ -413,13 +417,14 @@ private:
             };
 
             octaves.getText = [this] { return juce::String (owner.bands[(size_t) band].octaves, 2); };
-            octaves.setTooltip ("Width in octaves: drag up or down, or double-click to type");
+            octaves.setTooltip ("Width in octaves. Drag, or double-click to type");
             octaves.onDrag = [this] (float dy, bool fine) { owner.setWidth (band, owner.bands[(size_t) band].octaves * std::pow (2.0f, -dy / (fine ? 320.0f : 80.0f))); };
             octaves.onTextEntered = [this] (const juce::String& t) { if (auto v = parseNumber (t)) owner.setWidth (band, *v); };
 
             for (auto* f : { &hz, &gain, &q, &octaves })
             {
                 f->onClick = [this] { owner.select (band); };
+                MidiLearnable::mark (*f);
                 addAndMakeVisible (f);
             }
 
@@ -1038,6 +1043,14 @@ private:
             p->endChangeGesture();
 
         inGesture.clear();
+    }
+
+    // For a click, with a gesture, so MIDI Learn picks it up
+    void setWithGesture (int id, float value)
+    {
+        beginGesture ({ id });
+        setParameter (id, value);
+        endGestures();
     }
 
     /** Switches on the first band that's off, here, as a bell a half-octave wide, as Apple's are. */

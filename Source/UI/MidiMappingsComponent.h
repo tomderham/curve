@@ -278,8 +278,8 @@ private:
         r->mode.addItem ("Toggle", toggleId);
         r->mode.addItem ("Follow", followId);
         r->mode.setTooltip (m.target.kind == MidiMappingTarget::Kind::tapTempo
-                              ? "Toggle: taps on each press (for momentary buttons). Follow: taps on each change (for latching buttons)"
-                              : "Range: knob or fader sets the value. Toggle: each press switches between From and To. Follow: To while the button is held or on, From when released or off");
+                              ? "Toggle: for momentary buttons. Follow: for latching buttons"
+                              : "Range: knob or fader. Toggle: each press switches From and To. Follow: To while on, From while off");
         r->mode.setSelectedId (m.mode == MidiMapping::Mode::absolute ? rangeId
                              : m.mode == MidiMapping::Mode::toggle   ? toggleId : followId,
                                juce::dontSendNotification);
@@ -319,8 +319,7 @@ private:
 
         r->inputRange.setEditable (true);
         r->inputRange.setJustificationType (juce::Justification::centred);
-        r->inputRange.setTooltip ("The values the control sends at the bottom and top of its travel, e.g. 5" + juce::String::fromUTF8 ("\xe2\x80\x93")
-                                  + "120 for a pedal that can't reach 0 or 127. Type them, or click Learn and move it all the way");
+        r->inputRange.setTooltip ("Lowest and highest values the control sends. Type them, or click Learn");
         showInputRange (*r);
         r->inputRange.onTextChange = [this, r]
         {
@@ -335,7 +334,7 @@ private:
             showInputRange (*r);
         };
 
-        r->learnInput.setTooltip ("Click, then move the pedal or knob from one end of its travel to the other, then click Done");
+        r->learnInput.setTooltip ("Click, move the control through its full travel, then click Done");
         r->learnInput.onClick = [this, r]
         {
             if (learning == r)
@@ -352,7 +351,7 @@ private:
         };
 
         r->invert.setToggleState (m.invert, juce::dontSendNotification);
-        r->invert.setTooltip ("Reverses the control (From at the top of its travel, or when pressed)");
+        r->invert.setTooltip ("Reverse the control");
         r->invert.onClick = [this, r]
         {
             auto updated = r->mapping;

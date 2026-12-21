@@ -33,7 +33,7 @@ public:
         addAndMakeVisible (intro);
 
         loadAtLaunchToggle.setButtonText ("Also load at launch");
-        loadAtLaunchToggle.setTooltip ("At launch, loads the current interface's default preset instead of the last-used preset");
+        loadAtLaunchToggle.setTooltip ("Load the interface's default preset at launch, not the last-used one");
         loadAtLaunchToggle.setToggleState (DefaultPresets::shouldLoadAtLaunch(), juce::dontSendNotification);
         loadAtLaunchToggle.onClick = [this] { DefaultPresets::setLoadAtLaunch (loadAtLaunchToggle.getToggleState()); };
         addAndMakeVisible (loadAtLaunchToggle);

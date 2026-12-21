@@ -206,41 +206,40 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "MIDI Input: MIDI inputs enabled in Audio Settings";
 
     if (name == "Interface Loopback (In)")
-        return "Interface Loopback (In): Captures the audio that macOS and other apps send to the output interface. "
-               "While it's connected, they're no longer heard directly: connect it on to Audio Output to hear them through Curve";
+        return "Interface Loopback (In): Audio from macOS and other apps. Connect it on to Audio Output to hear them";
 
     if (name == "Headphone Speaker Emulation")
-        return "Headphone Speaker Emulation: Simulates studio monitor speakers (including crossfeed) on headphones";
+        return "Headphone Speaker Emulation: Studio monitors in a room, on headphones";
 
     if (name == "Headphone Crossfeed")
-        return "Headphone Crossfeed: Blends the left and right channels, for more natural stereo on headphones";
+        return "Headphone Crossfeed: More natural stereo on headphones";
 
     if (name == "Gain")
         return "Gain: Volume trim (-96 dB to +24 dB) and mute";
 
     if (name == "Volume")
-        return "Volume: A volume pedal for an expression pedal, or an automatic swell that fades each note in";
+        return "Volume: Volume pedal, or a swell that fades each note in";
 
     if (name == "Invert Phase")
         return "Invert Phase: Inverts the polarity of each channel";
 
     if (name == "A/B Switch")
-        return "A/B Switch: Plays one of its inputs, A (pins 1-2) or B (pins 3-4), and C and D if added, to compare plug-ins or settings fed the same sound; or sends its input to one of its outputs";
+        return "A/B Switch: Switches between inputs, or between outputs";
 
     if (name == "Clipper")
-        return "Clipper: Hard clips each channel at a ceiling (-50 to 0 dBFS), with no latency";
+        return "Clipper: Hard clips at a ceiling, with no latency";
 
     if (name == "Meter")
         return "Meter: Shows RMS and true peak levels, VU, LUFS loudness or the frequency spectrum";
 
     if (name == "Pan")
-        return "Pan: Positions a mono input in stereo (selectable pan law), or balances a stereo input";
+        return "Pan: Positions a mono input in stereo, or balances a stereo input";
 
     if (name == "Stereo Utility")
-        return "Stereo Utility: Swaps L/R, mixes to mono, keeps the left or right only, and sets stereo width (0-200%)";
+        return "Stereo Utility: Swaps or mixes left and right, and sets stereo width";
 
     if (name == "Widener")
-        return "Widener: A natural double take of a guitar or vocal, mono-safe stereo from a mono sound, or stereo width with a guard";
+        return "Widener: Doubles a part, makes mono stereo, or widens stereo";
 
     if (name == "Mid/Side Encoder")
         return "Mid/Side Encoder: Encodes L/R into Mid (pin 1) and Side (pin 2), to process them separately (pair it with a decoder)";
@@ -249,83 +248,83 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Mid/Side Decoder: Decodes Mid (pin 1) and Side (pin 2) back to L/R";
 
     if (name == "Delay")
-        return "Delay: Delays each channel by whole samples, up to 2 seconds";
+        return "Delay: Delays each channel, by up to 2 seconds";
 
     if (name == "BBD Modulation")
-        return "BBD Modulation: A flanger, a stereo chorus, an analog delay, a vibrato and a bass chorus, each modeled on a classic 1980s BBD pedal";
+        return "BBD Modulation: Flanger, stereo chorus, analog delay, vibrato and bass chorus";
 
     if (name == "Phaser")
-        return "Phaser: Three phasers, each modeled on a classic 1970s pedal: JFET, optical and OTA";
+        return "Phaser: JFET, optical and OTA phasers";
 
     if (name == "Reverb")
-        return "Reverb: A smooth stereo reverb, from a small room to a large hall, with Freeze";
+        return "Reverb: Rooms, halls, plate and ambient, with shimmer and Freeze";
 
     if (name == "Digital Delay")
-        return "Digital Delay: A 1980s rack digital delay, 12-bit or 16-bit, or a clean one; mono, stereo, ping-pong or multi-tap, with Hold";
+        return "Digital Delay: Vintage or clean delay, with ping-pong, multi-tap and Hold";
 
     if (name == "Exciter")
-        return "Exciter: Adds harmonics made from the highs, under the dry signal, for brightness and presence";
+        return "Exciter: Adds harmonics, for brightness and presence";
     if (name == "Graphic EQ")
-        return "Graphic EQ: A seven-band graphic EQ pedal, for guitar or bass, with its response drawn as you set it";
+        return "Graphic EQ: Seven-band EQ for guitar or bass";
 
     if (name == "IR Loader")
-        return "IR Loader: Plays your own impulse responses: a guitar cabinet and its microphone, a room, a hall, or any other IR file";
+        return "IR Loader: Plays impulse responses, such as cabinets and rooms";
     if (name == "NAM Loader")
-        return "NAM Loader: Plays Neural Amp Modeler models: amps, pedals and amps with their cabs, captured by the community";
+        return "NAM Loader: Plays Neural Amp Modeler captures of amps and pedals";
 
     if (name == "Resonator")
-        return "Resonator: Five tuned resonators that ring at the notes of a chord as you play into them, as late-1980s rack effects had";
+        return "Resonator: Rings a chord as you play into it";
 
     if (name == "Noise Gate")
-        return "Noise Gate: Cuts the noise between notes; a simple guitar gate with calibration, and a full gate and expander";
+        return "Noise Gate: Cuts the noise between notes";
 
     if (name == "Compressor")
-        return "Compressor: Two classic compressor pedals, an optical levelling amplifier and a limiter";
+        return "Compressor: OTA, VCA and optical compressors, and a limiter";
 
     if (name == "Tuner")
-        return "Tuner: A tuner for guitar, bass and other instruments, with a needle, a strobe and an intonation check";
+        return "Tuner: Needle and strobe tuner, with an intonation check";
 
     if (name == "Saturation")
-        return "Saturation: Tape, transformer and tube, to warm and thicken a mix, a bus or an instrument";
+        return "Saturation: Tape, transformer and tube";
 
     if (name == "Drive")
-        return "Drive: Overdrive, distortion, fuzz and boost pedals, each with circuits modeled on classic pedals";
+        return "Drive: Overdrive, distortion, fuzz and boost";
 
     if (name == "Envelope Filter")
-        return "Envelope Filter: Auto-wahs, optical, synth-style and triggered, and an inductor wah for an expression pedal";
+        return "Envelope Filter: Auto-wahs, and a wah for an expression pedal";
 
     if (name == "Pitch")
-        return "Pitch: Shifts pitch to transpose or to tune to a backing track, bends it with a treadle, with harmonies and detune, or adds octaves below, as an analog octave pedal does";
+        return "Pitch: Transposes, bends, harmonizes or adds octaves below";
 
     if (name == "Tape Echo")
-        return "Tape Echo: A classic 1970s tape echo, with three playback heads, its wow and flutter and its runaway repeats";
+        return "Tape Echo: Echo with three playback heads";
 
     if (name == "Tremolo")
-        return "Tremolo: A classic 1990s tremolo pedal and two 1960s amp tremolos, optical and harmonic, with tempo sync";
+        return "Tremolo: VCA, optical and harmonic tremolos";
 
     if (name == "Audio Recorder")
-        return "Audio Recorder: Records what comes in to WAV, AIFF or FLAC (folder set in Preferences > Files)";
+        return "Audio Recorder: Records its input to WAV, AIFF or FLAC";
 
     if (name == "Looper")
-        return "Looper: Records, plays back and overdubs loops (MIDI-learnable)";
+        return "Looper: Records, plays and overdubs loops";
 
     if (name == "Player")
-        return "Player: Plays audio files from a playlist (MIDI-learnable)";
+        return "Player: Plays audio files from a playlist";
 
     if (name == "Loop Player")
-        return "Loop Player: Finds loops in your loop folders by tempo, key and kind, and plays them";
+        return "Loop Player: Finds and plays loops by tempo, key and kind";
 
     if (name == "Metronome")
         return "Metronome: A tempo-synced click (connect it to Audio Output to hear it)";
 
     if (name == "Music Remote")
-        return "Music Remote: Controls the Music or Spotify app: playback and search";
+        return "Music Remote: Controls Music or Spotify";
 
     if (name == "Transport")
-        return "Transport: The preset's tempo and transport, and Curve's output controls, in a window";
+        return "Transport: Tempo, transport and output controls";
 
     if (name == "Score Viewer")
-        return "Score Viewer: Shows a PDF or image, such as a score, chart or lyrics, with pages turned by MIDI or a page turner";
+        return "Score Viewer: Shows a PDF or image, such as a score or lyrics";
 
     return name;
 }
@@ -830,7 +829,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
         if (auto* proc = getProcessor(); proc != nullptr && proc->getName() == "Interface Loopback (In)"
                                          && panel.getAudioProblem().loopbackCapturesAllOutputs)
-            return "Capturing what every output plays, mixed to stereo: macOS couldn't tap the output interface alone";
+            return "Capturing every output, mixed to stereo, as macOS couldn't capture this interface alone";
 
         return {};
     }
@@ -2372,7 +2371,7 @@ public:
         // The preset's window layout, with a dot while the windows are other than it has them
         layoutButton.isOn = [] { return false; };
         layoutButton.drawGlyph = [this] (Graphics& gr, Rectangle<float> r, Colour c) { drawLayout (gr, r, c, showsChanged); };
-        layoutButton.setTooltip ("Window layout: restore or save which plug-in windows are open, and where");
+        layoutButton.setTooltip ("Restore or save the plug-in window layout");
         layoutButton.onClick = [this] { showLayoutMenu(); };
         addAndMakeVisible (layoutButton);
         startTimer (500);
@@ -2380,7 +2379,7 @@ public:
         lockButton.isOn = [] { return PluginWindow::arePositionsLocked(); };
         lockButton.drawGlyph = [] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, PluginWindow::arePositionsLocked()); };
 
-        lockButton.setTooltip ("Lock this preset's plug-in windows in place (setting saved with preset)");
+        lockButton.setTooltip ("Lock this preset's plug-in windows in place");
         lockButton.onClick = [this]
         {
             graph.setPluginWindowPositionsLocked (! PluginWindow::arePositionsLocked());
@@ -2418,8 +2417,8 @@ private:
         if (changed != showsChanged)
         {
             showsChanged = changed;
-            layoutButton.setTooltip (changed ? "Window layout: the windows differ from the preset's layout"
-                                             : "Window layout: restore or save which plug-in windows are open, and where");
+            layoutButton.setTooltip (changed ? "Plug-in windows differ from the saved layout"
+                                             : "Restore or save the plug-in window layout");
             layoutButton.repaint();
         }
     }
@@ -2589,7 +2588,7 @@ GraphEditorPanel::GraphEditorPanel (PluginGraph& g)  : graph (g)
     addAndMakeVisible (burgerButton.get());
 
     addButton = std::make_unique<AddButton>();
-    addButton->setTooltip ("Add a plug-in: search the list of plug-ins");
+    addButton->setTooltip ("Add a plug-in");
     addButton->onClick = [this] { showPluginPicker (addButton->getScreenBounds(), std::nullopt); };
     addAndMakeVisible (addButton.get());
 
@@ -3628,7 +3627,7 @@ struct GraphDocumentComponent::TooltipBar final : public Component,
                 // Other windows show their own, beside the pointer
                 if (underMouse->getTopLevelComponent() == getTopLevelComponent())
                     if (! (underMouse->isMouseButtonDown() || underMouse->isCurrentlyBlockedByAnotherModalComponent()))
-                        newTip = ttc->getTooltip();
+                        newTip = MidiLearnable::describe (*underMouse, ttc->getTooltip());
 
         const auto newAudio = describeAudio != nullptr ? describeAudio() : String();
         const auto newProblem = findProblem != nullptr ? findProblem() : AudioProblems::Problem();

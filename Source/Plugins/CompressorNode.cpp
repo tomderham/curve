@@ -48,8 +48,8 @@ public:
         node.getOutputMeter().setMeasuring (shouldShow && isSeen());
         bars.reset();
         reductionReadout.reset();
-        setTooltip (shouldShow ? "The output level: RMS, true peak, and a line at the held true peak"
-                               : "How much the gain is being turned down");
+        setTooltip (shouldShow ? "Output level: RMS, true peak and held peak"
+                               : "Gain reduction");
         repaint();
     }
 
@@ -214,33 +214,33 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &otaButton, &vcaButton, &opticalButton, &limiterButton });
-        otaButton.setTooltip ("A 1970s compressor pedal built around an OTA: squashed, with a click on the attack");
-        vcaButton.setTooltip ("A 1980s compressor pedal built around a VCA: smooth, with lots of sustain");
-        opticalButton.setTooltip ("A solid-state levelling amplifier with an optical cell: gentle, with a slow, smooth release");
-        limiterButton.setTooltip ("A clean limiter: peaks never pass the ceiling");
+        otaButton.setTooltip ("Squashed, with a click on the attack");
+        vcaButton.setTooltip ("Smooth, with lots of sustain");
+        opticalButton.setTooltip ("Gentle, with a slow, smooth release");
+        limiterButton.setTooltip ("Peaks never pass the ceiling");
 
-        setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity", node.getSensitivityParameter(), "How much quiet notes are brought up: the most gain it has");
+        setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity", node.getSensitivityParameter(), "How much quiet notes are brought up");
         setUpKnob (outputSlider, outputLabel, "Output", node.getOutputParameter(), "The output level");
-        setUpKnob (sustainSlider, sustainLabel, "Sustain", node.getSustainParameter(), "How much quiet notes are brought up: the most gain it has");
-        setUpKnob (attackSlider, attackLabel, "Attack", node.getAttackParameter(), "Higher recovers faster between notes, so more of each note's attack comes through");
+        setUpKnob (sustainSlider, sustainLabel, "Sustain", node.getSustainParameter(), "How much quiet notes are brought up");
+        setUpKnob (attackSlider, attackLabel, "Attack", node.getAttackParameter(), "Higher lets more of each note's attack through");
         setUpKnob (toneSlider, toneLabel, "Tone", node.getToneParameter(), "Treble cut or boost");
         setUpKnob (levelSlider, levelLabel, "Level", node.getLevelParameter(), "The output level");
         setUpKnob (peakReductionSlider, peakReductionLabel, "Peak Reduction", node.getPeakReductionParameter(), "How much it compresses");
-        setUpKnob (gainSlider, gainLabel, "Gain", node.getGainParameter(), "Makeup gain, after the compression");
-        setUpKnob (inputSlider, inputLabel, "Input", node.getInputParameter(), "Gain into the limiter: higher limits more and sounds louder");
-        setUpKnob (ceilingSlider, ceilingLabel, "Ceiling", node.getCeilingParameter(), "The highest the output goes, in true-peak dB");
-        setUpKnob (releaseSlider, releaseLabel, "Release", node.getReleaseParameter(), "How fast the gain recovers after brief peaks; longer limiting recovers more slowly");
-        setUpKnob (driveSlider, driveLabel, "Drive", node.getDriveParameter(), "How hard the signal drives the pedal");
+        setUpKnob (gainSlider, gainLabel, "Gain", node.getGainParameter(), "Output level, after compression");
+        setUpKnob (inputSlider, inputLabel, "Input", node.getInputParameter(), "Higher limits more and sounds louder");
+        setUpKnob (ceilingSlider, ceilingLabel, "Ceiling", node.getCeilingParameter(), "Highest output level, in true-peak dB");
+        setUpKnob (releaseSlider, releaseLabel, "Release", node.getReleaseParameter(), "How fast the gain recovers after peaks");
+        setUpKnob (driveSlider, driveLabel, "Drive", node.getDriveParameter(), "Higher compresses sooner and adds grit");
 
-        limitButton.setTooltip ("Off: a gentle compression curve. On: a higher ratio in deep compression");
+        limitButton.setTooltip ("Use a higher ratio, for firmer compression");
         content.addChildComponent (limitButton);
 
-        linkButton.setTooltip ("All channels share one detector, so the stereo image holds");
+        linkButton.setTooltip ("Compress all channels together, to keep the stereo image steady");
         content.addAndMakeVisible (linkButton);
 
         content.addAndMakeVisible (meter);
 
-        reductionButton.setTooltip ("Show how much the gain is being turned down");
+        reductionButton.setTooltip ("Show the gain reduction");
         outputButton.setTooltip ("Show the output level");
         reductionButton.setConnectedEdges (juce::Button::ConnectedOnBottom);
         outputButton.setConnectedEdges (juce::Button::ConnectedOnTop);
@@ -258,7 +258,7 @@ public:
         reductionButton.onClick = [this] { if (reductionButton.getToggleState()) meter.setShowsOutput (false); };
         outputButton.onClick = [this] { if (outputButton.getToggleState()) meter.setShowsOutput (true); };
 
-        resetButton.setTooltip ("Sets this model's controls back to their defaults");
+        resetButton.setTooltip ("Reset this model's controls to their defaults");
         resetButton.onClick = [this] { node.resetModelControls(); };
         content.addAndMakeVisible (resetButton);
 

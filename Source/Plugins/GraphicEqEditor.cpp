@@ -93,8 +93,7 @@ class ResponseView final : public juce::Component,
 public:
     ResponseView()
     {
-        setTooltip ("The EQ's response: how much each frequency is boosted or cut, with the bands and Level as set. "
-                    "Neighboring bands add up, and a band narrows as its slider goes further, as on the pedal");
+        setTooltip ("Combined response of the bands and Level");
     }
 
     void setControls (const GraphicEqDsp::Controls& c, double sampleRate, juce::Colour newColour)
@@ -228,8 +227,8 @@ public:
             content.addAndMakeVisible (b);
             ++i;
         }
-        guitarButton.setTooltip ("Seven bands from 100 Hz to 6.4 kHz, for guitar. Modeled on the circuit of a classic graphic EQ pedal");
-        bassButton.setTooltip ("Seven bands from 62 Hz to 4 kHz, for bass. Modeled on the circuit of the same pedal's bass version");
+        guitarButton.setTooltip ("Seven bands for guitar, 100 Hz to 6.4 kHz");
+        bassButton.setTooltip ("Seven bands for bass, 62 Hz to 4 kHz");
 
         content.addAndMakeVisible (panel);
         panel.toBack();
@@ -243,13 +242,12 @@ public:
                 auto& fader = faders[(size_t) v][(size_t) k];
                 const juce::String label (GraphicEqDsp::bandNames (voicing)[(size_t) k].label);
                 setUpFader (fader.slider, fader.label, label,
-                            "Boosts or cuts around " + (label.endsWithChar ('k') ? label.dropLastCharacters (1) + " kHz" : label + " Hz")
-                                + ", by up to 15 dB. The further it goes, the narrower the band");
+                            "Boost or cut around " + (label.endsWithChar ('k') ? label.dropLastCharacters (1) + " kHz" : label + " Hz"));
                 fader.binding = std::make_unique<InternalSliderBinding> (node.getBandParameter (voicing, k), fader.slider);
                 showShortText (fader.slider);
             }
             auto& level = levels[(size_t) v];
-            setUpFader (level.slider, level.label, "Level", "The output level, from -15 to +15 dB");
+            setUpFader (level.slider, level.label, "Level", "Output level");
             level.binding = std::make_unique<InternalSliderBinding> (node.getLevelParameter (voicing), level.slider);
             showShortText (level.slider);
         }

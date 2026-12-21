@@ -159,6 +159,19 @@ public:
     void next()                                     { step (1); }
     void previous()                                 { step (-1); }
 
+    /** What a click on a slot, or its Play Slot parameter, does: stops it if it's playing or about
+        to, otherwise plays it. */
+    void playOrStopSlot (int index);
+
+    /** What the window's Play button, or the Stop/Play parameter, does: stops whatever is playing
+        or about to; otherwise plays the loop chosen in the browser, or the selected slot if none
+        is chosen or its file is gone. */
+    void playOrStop();
+
+    /** The loop chosen in the browser, kept with the preset, so it plays without the window. */
+    void setChosenLoop (const Loop& loop)           { chosenLoop = loop; }
+    const Loop& getChosenLoop() const               { return chosenLoop; }
+
     /** Plays a loop from the browser (on the launch setting), stretched to the Transport's tempo
         once it's rendered. False if it isn't there. */
     bool audition (const Loop&);
@@ -197,6 +210,12 @@ public:
 
     InternalParameter& getLevelParameter() noexcept { return *levelParam; }
     InternalParameter& getSlotParameter() noexcept  { return *slotParam; }
+
+    /** Each acts when it's set on, then goes back off. */
+    InternalParameter& getNextParameter() noexcept      { return *nextParam; }
+    InternalParameter& getPreviousParameter() noexcept  { return *previousParam; }
+    InternalParameter& getStopPlayParameter() noexcept  { return *stopParam; }
+    InternalParameter& getPlaySlotParameter (int index) { return *playSlotParams[(size_t) index]; }
 
     /** The semitones, speed and sync of the slot the window's controls act on, for MIDI. */
     InternalParameter& getPitchParameter() noexcept { return *pitchParam; }
@@ -367,6 +386,9 @@ private:
     InternalParameter* pitchParam = nullptr;
     InternalParameter* speedParam = nullptr;
     InternalParameter* syncParam = nullptr;
+    std::array<InternalParameter*, (size_t) numSlots> playSlotParams {};
+    std::array<std::atomic<int>, (size_t) numSlots> pressedSlots {};
+    Loop chosenLoop;
     std::atomic<bool> speedMoved { false }, syncMoved { false };
     int lastLaunched = auditionSlot;
     std::atomic<int> pressedNext { 0 }, pressedPrevious { 0 }, pressedStop { 0 }, chosenSlot { -1 };

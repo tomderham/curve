@@ -788,9 +788,9 @@ public:
 
         levelsButton.setTooltip ("RMS, true peak and stereo correlation");
         vuButton.setTooltip ("VU needle meters");
-        loudnessButton.setTooltip ("Loudness in LUFS (ITU-R BS.1770 / EBU R128)");
+        loudnessButton.setTooltip ("Loudness, in LUFS");
         spectrumButton.setTooltip ("Frequency spectrum");
-        clipButton.setTooltip ("Lights when a sample goes over 0 dBFS. Click to reset");
+        clipButton.setTooltip ("Lights above 0 dBFS. Click to reset");
 
         clipButton.onClick = [this]
         {
@@ -799,7 +799,7 @@ public:
         };
         addAndMakeVisible (clipButton);
 
-        vuReferenceButton.setTooltip ("The sine level that reads 0 VU");
+        vuReferenceButton.setTooltip ("Level that reads 0 VU");
         vuReferenceButton.onClick = [this] { showVuReferenceMenu(); };
         addChildComponent (vuReferenceButton);
 

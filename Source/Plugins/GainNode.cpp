@@ -26,11 +26,11 @@ public:
         gainSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         gainSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         gainSlider.setDoubleClickReturnValue (true, 0.0);
-        gainSlider.setTooltip ("Gain (double-click for 0 dB)");
+        gainSlider.setTooltip ("Volume trim");
         content.addAndMakeVisible (gainSlider);
 
         muteButton.setButtonText ("Mute");
-        muteButton.setTooltip ("Mute the output (MIDI-learnable)");
+        muteButton.setTooltip ("Mute the output");
         muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::red.darker (0.2f));
         content.addAndMakeVisible (muteButton);
 

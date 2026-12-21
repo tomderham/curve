@@ -106,6 +106,7 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Audio Recorder | Inicio y parada de grabación, y Auto (iniciar con sonido) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse y Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous y Level |
+| Loop Player | Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync y Level |
 | Metronome | Volume, Accent y Clicks |
 | Music Remote | Play/Pause, Next Track y Previous Track |
 | Score Viewer | Next Page y Previous Page |

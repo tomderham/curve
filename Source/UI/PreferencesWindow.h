@@ -163,7 +163,7 @@ private:
             dockMode.addItem ("Never", 1);
             dockMode.addItem ("While a Window Is Open", 2);
             dockMode.addItem ("Always", 3);
-            dockMode.setTooltip ("While the editor or a plug-in window is open, Curve has an icon in the Dock, which brings its windows to the front");
+            dockMode.setTooltip ("When Curve has an icon in the Dock");
             dockMode.onChange = [this]
             {
                 DockIconManager::setMode ((DockIconManager::Mode) (dockMode.getSelectedId() - 1));
@@ -184,8 +184,7 @@ private:
             multiCoreLabel.setText ("Multi-Core Processing:", juce::dontSendNotification);
             multiCore.addItem ("Automatic", 1);
             multiCore.addItem ("Off", 2);
-            multiCore.setTooltip ("When a preset is heavy, plug-ins on separate branches, such as instruments with "
-                                  "effects of their own, are processed at the same time on other cores");
+            multiCore.setTooltip ("Spread heavy presets across several cores");
             multiCore.onChange = [this]
             {
                 // Testing's "always" is kept until another choice is made here
@@ -221,7 +220,7 @@ private:
             lockedTitleLabel.setText ("Title bars show:", juce::dontSendNotification);
             lockedTitle.addItem ("Only the Name", 1 + (int) PluginWindow::LockedTitle::name);
             lockedTitle.addItem ("Nothing", 1 + (int) PluginWindow::LockedTitle::nothing);
-            lockedTitle.setTooltip ("Only the name keeps each window where it was arranged, and says what it is. Nothing shows only the plug-ins");
+            lockedTitle.setTooltip ("What locked windows' title bars show");
             lockedTitle.onChange = [this]
             {
                 const auto title = (PluginWindow::LockedTitle) (lockedTitle.getSelectedId() - 1);
@@ -249,7 +248,7 @@ private:
             unsavedLabel.setText ("Unsaved changes to current preset:", juce::dontSendNotification);
 
             keepOnQuit.setButtonText ("Save when Curve quits and restore on re-open");
-            keepOnQuit.setTooltip ("Restores unsaved changes when Curve re-opens (discarded if another preset is loaded)");
+            keepOnQuit.setTooltip ("Unsaved changes are discarded if you load another preset");
             keepOnQuit.onClick = [this]
             {
                 SessionRecovery::setKeepOnQuitEnabled (keepOnQuit.getToggleState());
@@ -293,7 +292,7 @@ private:
             };
 
             recordDiagnostics.setButtonText ("Record audio diagnostics for 24 hours");
-            recordDiagnostics.setTooltip ("Logs how the audio is running, to help find what's behind clicks, dropouts or latency");
+            recordDiagnostics.setTooltip ("Helps find the cause of clicks, dropouts or latency");
             recordDiagnostics.onClick = [this]
             {
                 AudioDiagnostics::getInstance().setRecording (recordDiagnostics.getToggleState());
@@ -518,7 +517,7 @@ private:
             background.addItem ("Frosted (same as macOS menus)", 1);
             background.addItem ("Liquid Glass", 2);
             background.addItem ("Solid", 3);
-            background.setTooltip ("Frosted matches the system's menu bar panels. Liquid Glass follows its setting in System Settings > Appearance");
+            background.setTooltip ("Liquid Glass follows its setting in System Settings > Appearance");
             background.onChange = [this] { MenuBarPanel::setBackground ((MenuBarPanel::Background) (background.getSelectedId() - 1)); };
 
             appearanceLabel.setText ("Panel Appearance:", juce::dontSendNotification);
@@ -634,7 +633,7 @@ private:
             // panel: here for the legacy menu too
             presetKeysLabel.setText ("Preset Keys:", juce::dontSendNotification);
             presetKeys.setButtonText ("Keys...");
-            presetKeys.setTooltip ("Sets which key selects each preset while the menu bar panel or Curve's menu is open");
+            presetKeys.setTooltip ("Choose the key that selects each preset in the panel or menu");
             presetKeys.onClick = []
             {
                 juce::DialogWindow::LaunchOptions options;

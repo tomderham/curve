@@ -608,8 +608,8 @@ public:
         if (area.getWidth() <= 0.0f)
             return {};
         const int i = juce::jlimit (0, count - 1, (int) (((float) p.x - area.getX()) / (area.getWidth() / (float) count)));
-        return snapshot.pinnedString == i ? "Click again to detect the string automatically"
-                                          : "Click a string to tune; if none is selected, the string is detected automatically";
+        return snapshot.pinnedString == i ? "Click again to detect strings automatically"
+                                          : "Click to tune only this string";
     }
 
 private:
@@ -643,24 +643,25 @@ public:
         headerBar.addAndMakeVisible (instrumentButton);
 
         referenceButton.showsArrow = true;
-        referenceButton.setTooltip ("The pitch of A4 that the notes are tuned to");
+        referenceButton.setTooltip ("Reference pitch of A4");
         referenceButton.onClick = [this] { showReferenceMenu(); };
+        MidiLearnable::mark (referenceButton);
         headerBar.addAndMakeVisible (referenceButton);
 
         settingsButton.showsArrow = true;
-        settingsButton.setTooltip ("Intonation check, temperament, capo and other options");
+        settingsButton.setTooltip ("Intonation, temperament, capo and other options");
         settingsButton.onClick = [this] { showSettingsMenu(); };
         headerBar.addAndMakeVisible (settingsButton);
 
         muteSwitch.setLitWhenToggled (true, "Muted", "Live");
         muteSwitch.setLedColour (Palette::danger);
-        muteSwitch.setTooltip ("Mutes the output while you tune, as a pedal tuner's footswitch does. Map it to a footswitch with MIDI Learn");
+        muteSwitch.setTooltip ("Mute the output while you tune. Map a footswitch with MIDI Learn");
         addAndMakeVisible (muteSwitch);
 
-        toneButton.setTooltip ("Plays the note you're tuning to, or the string you've picked, to tune by ear");
+        toneButton.setTooltip ("Play the note you're tuning to, to tune by ear");
         addAndMakeVisible (toneButton);
 
-        startOverButton.setTooltip ("Starts the check again, from the open string");
+        startOverButton.setTooltip ("Start again from the open string");
         startOverButton.onClick = [this] { intonation = {}; intonationCapture.reset(); waitForNewNote = false; };
         headerBar.addChildComponent (startOverButton);
         doneButton.setTooltip ("Back to the tuner");

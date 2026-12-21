@@ -101,7 +101,7 @@ public:
 
         const auto menu = [this] { showMenu (nullptr); };
         programButton.onMenu = previousProgram.onMenu = nextProgram.onMenu = menu;
-        programButton.setTooltip ("The plug-in's program: click to choose another");
+        programButton.setTooltip ("Choose a program");
         programButton.onClick = [this] { showPrograms(); };
         previousProgram.setTooltip ("The previous program");
         previousProgram.onClick = [this] { stepProgram (-1); };
@@ -609,6 +609,7 @@ private:
                 s.textFromValueFunction = [this, param] (double v) { return withUnit (*param, param->getText ((float) v, 32)); };
                 s.valueFromTextFunction = [param] (const juce::String& t) { return (double) param->getValueForText (t); };
                 s.setTooltip (param->getName (128));
+                MidiLearnable::mark (s);
 
                 s.onDragStart = [raw] { raw->dragging = true;  raw->param->beginChangeGesture(); };
                 s.onDragEnd   = [raw] { raw->dragging = false; raw->param->endChangeGesture(); };
@@ -639,6 +640,7 @@ private:
                 auto& t = *c.toggle;
                 t.onMenu = menu;
                 t.setTooltip (param->getName (128));
+                MidiLearnable::mark (t);
                 t.onClick = [raw]
                 {
                     if (raw->updating)
@@ -660,6 +662,7 @@ private:
                 auto& b = *c.steps;
                 b.onMenu = menu;
                 b.setTooltip (param->getName (128));
+                MidiLearnable::mark (b);
                 b.onClick = [this, raw] { showSteps (*raw); };
                 content.addAndMakeVisible (b);
                 break;
@@ -674,6 +677,7 @@ private:
                 auto& b = *c.trigger;
                 b.onMenu = menu;
                 b.setTooltip (name);
+                MidiLearnable::mark (b);
                 b.onStateChange = [raw]
                 {
                     const bool down = raw->trigger->isDown();
@@ -990,12 +994,12 @@ private:
             nameHeading.setText ("Name Shown", juce::dontSendNotification);
             nameHeading.setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
             nameHeading.setColour (juce::Label::textColourId, Colours::dimText);
-            nameHeading.setTooltip ("Type a name for a chosen control to show it by that, not its own. Leave it empty for its own");
+            nameHeading.setTooltip ("Name to show instead of the control's own");
             addAndMakeVisible (nameHeading);
 
             // Only for a plug-in with programs to choose between
             programs.setButtonText ("Program selector");
-            programs.setTooltip ("Shows the plug-in's programs, to choose one or step through them");
+            programs.setTooltip ("Show the plug-in's program selector");
             programs.setToggleState (v.showsPrograms, juce::dontSendNotification);
             programs.onClick = [this]
             {

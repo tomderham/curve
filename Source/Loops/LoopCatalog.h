@@ -83,8 +83,8 @@ inline const char* sourceName (Source s)
         case Source::acidChunk:      return "acid chunk";
         case Source::appleLoopChunk: return "Apple Loop chunk";
         case Source::length:         return "length";
-        case Source::dawFile:        return "DAW beat grid";
-        case Source::dawDatabase:    return "DAW analysis";
+        case Source::dawFile:        return "Logic beat grid";
+        case Source::dawDatabase:    return "Logic analysis";
         case Source::systemAnalysis: return "system analysis";
         case Source::detected:       return "detected";
         case Source::none:           break;

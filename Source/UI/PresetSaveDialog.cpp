@@ -160,8 +160,7 @@ PresetSaveDialog::PresetSaveDialog (PluginGraph& g)
     separateToggle.setToggleState (true, juce::dontSendNotification);
 
     layoutToggle.setButtonText ("Save window layout");
-    layoutToggle.setTooltip ("Saves which plug-in windows are open, and where, as the preset's window layout. "
-                             "Unticked, the preset keeps the layout it has.");
+    layoutToggle.setTooltip ("Save which plug-in windows are open, and where. Off keeps the saved layout");
     layoutToggle.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
     layoutToggle.onClick = [this] { layoutToggleChosen = true; };
     addAndMakeVisible (layoutToggle);

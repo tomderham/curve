@@ -30,16 +30,16 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much reverb, from dry to all reverb. Set 100% when the reverb is on a branch of its own");
-        setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 10.0, "A gap before the reverb starts, to keep the attack of notes clear");
-        setUpKnob (sizeSlider, sizeLabel, "Size", 50.0, "How big the space is, from a small room to a large hall");
-        setUpKnob (decaySlider, decayLabel, "Decay", 2.0, "How long the reverb takes to die away (RT60, through the mids)");
-        setUpKnob (modulationSlider, modulationLabel, "Modulation", 30.0, "Slow movement in the tail, which smooths out metallic ringing. Lower it for a steadier pitch on held notes");
-        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 100.0, "Takes the lows out of what goes into the reverb, to keep it from getting muddy");
-        setUpKnob (highCutSlider, highCutLabel, "High Cut", 12000.0, "Takes the highs out of what goes into the reverb, for a darker sound");
-        setUpKnob (lowDecaySlider, lowDecayLabel, "Low Decay", 60.0, "How long the lows (below about 200 Hz) ring, as a share of Decay. Lower keeps the bass tight");
-        setUpKnob (highDecaySlider, highDecayLabel, "High Decay", 50.0, "How long the highs (above about 4 kHz) ring, as a share of Decay. Lower gives a darker tail");
-        setUpKnob (widthSlider, widthLabel, "Width", 100.0, "The stereo width of the reverb, from mono to full");
+        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "Balance of dry sound and reverb. Use 100% on a parallel branch");
+        setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 10.0, "Gap before the reverb starts, to keep attacks clear");
+        setUpKnob (sizeSlider, sizeLabel, "Size", 50.0, "Size of the space");
+        setUpKnob (decaySlider, decayLabel, "Decay", 2.0, "How long the reverb lasts");
+        setUpKnob (modulationSlider, modulationLabel, "Modulation", 30.0, "Movement in the tail. Lower it if held notes waver");
+        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 100.0, "Cuts lows going into the reverb, to avoid muddiness");
+        setUpKnob (highCutSlider, highCutLabel, "High Cut", 12000.0, "Cuts highs going into the reverb, for a darker sound");
+        setUpKnob (lowDecaySlider, lowDecayLabel, "Low Decay", 60.0, "How long the lows ring, relative to Decay");
+        setUpKnob (highDecaySlider, highDecayLabel, "High Decay", 50.0, "How long the highs ring, relative to Decay");
+        setUpKnob (widthSlider, widthLabel, "Width", 100.0, "Stereo width of the reverb");
 
         characterLabel.setText ("Character", juce::dontSendNotification);
         characterLabel.setFont (juce::FontOptions (11.0f));
@@ -48,12 +48,11 @@ public:
         content.addAndMakeVisible (characterLabel);
 
         const std::array<const char*, 5> characterTips {
-            "Today's reverb: smooth and full-range",
-            "A late-1980s 16-bit rack reverb: a sparser tail whose echoes stay apart longer, a 15 kHz band, and 16-bit grain at the very end",
-            "An early-1980s budget reverb: Vintage's tail through 10-bit converters at 20 kHz, with a 7 kHz band, some aliasing and a gritty noise that follows the level",
-            "A studio steel plate of the late 1950s: dense from the start, with no separate echoes, bright, and darker as it fades",
-            "A vast ambient wash: the sound arrives sparse and swells in over about a third of a second, with three times the movement in the tail. "
-            "Made for long Decay times"
+            "Smooth and full-range",
+            "Sparser, grainier tail",
+            "Dark and gritty, with some noise",
+            "Dense and bright, darkening as it fades",
+            "Slow-building ambient wash; suits long Decay times"
         };
         for (size_t i = 0; i < characterButtons.size(); ++i)
         {
@@ -73,9 +72,7 @@ public:
         setUpHeading (bloomHeading, "Bloom");
         for (size_t i = 0; i < ReverbNode::shimmerNames.size(); ++i)
             shimmerBox.addItem (ReverbNode::shimmerNames[i], (int) i + 1);
-        shimmerBox.setTooltip ("Off; Input shifts what goes into the reverb, so it holds your note and the shifted note together; "
-                               "Regen shifts the reverb's own sound and feeds it back in, so the tail climbs another interval on each pass; "
-                               "Both does the two together");
+        shimmerBox.setTooltip ("Input shifts what goes in; Regen shifts the tail, climbing with each pass");
         content.addAndMakeVisible (shimmerBox);
         shimmerBinding = std::make_unique<InternalComboBoxBinding> (node.getShimmerParameter(), shimmerBox);
 
@@ -91,23 +88,23 @@ public:
             interval2Box.addItem (ReverbNode::intervalNames[i], (int) i + 2);
         }
         intervalBox.setTooltip ("How far Shimmer shifts the pitch");
-        interval2Box.setTooltip ("A second interval, shifted alongside the first, each at half the level");
+        interval2Box.setTooltip ("Adds a second interval beside the first");
         content.addAndMakeVisible (intervalBox);
         content.addAndMakeVisible (interval2Box);
         intervalBinding = std::make_unique<InternalComboBoxBinding> (node.getIntervalParameter(), intervalBox);
         interval2Binding = std::make_unique<InternalComboBoxBinding> (node.getInterval2Parameter(), interval2Box);
 
-        setUpKnob (shimmerAmountSlider, shimmerAmountLabel, "Amount", 50.0, "How strong Shimmer is. Input: how much of what goes into the reverb is shifted. Regen: how much of the shifted reverb is fed back in, so how high and how long the tail climbs");
+        setUpKnob (shimmerAmountSlider, shimmerAmountLabel, "Amount", 50.0, "How strong the shimmer is");
         setUpKnob (bloomSlider, bloomLabel, "Time", ReverbNode::bloomOff,
-                   "Makes the reverb swell in rather than arrive at once: the time it takes to reach its peak. Turn it right down for Off");
-        setUpKnob (bloomFeedbackSlider, bloomFeedbackLabel, "Feedback", 0.0, "Feeds Bloom back on itself, for a longer tail with thinner lows. At full it rings for about 45 s");
+                   "How long the reverb takes to swell in. Off at minimum");
+        setUpKnob (bloomFeedbackSlider, bloomFeedbackLabel, "Feedback", 0.0, "Higher gives a longer tail with thinner lows");
 
         shimmerBinding->onParameterChanged = [this] { showStages(); };
         bloomBinding.onParameterChanged = [this] { showStages(); };
         showStages();
 
         // Freeze is played, not set: a footswitch of its own, lit while the reverb is held
-        freezeSwitch.setTooltip ("Holds the reverb as it is, for as long as it's on, and lets nothing new in");
+        freezeSwitch.setTooltip ("Hold the current reverb and shut out new input");
         freezeSwitch.setLitWhenToggled (true, "Frozen", "Freeze");
         freezeSwitch.setLedColour (juce::Colour (0xffbfe3ff));
         content.addAndMakeVisible (freezeSwitch);
@@ -261,9 +258,9 @@ private:
         const bool plate = node.getCharacterParameter().getIndex() == ReverbDsp::plate;
         sizeSlider.setEnabled (! plate);
         modulationSlider.setEnabled (! plate);
-        sizeSlider.setTooltip (plate ? "Off for Plate: a plate is one size" : "How big the space is, from a small room to a large hall");
-        modulationSlider.setTooltip (plate ? "Off for Plate: a plate doesn't move"
-                                           : "Slow movement in the tail, which smooths out metallic ringing. Lower it for a steadier pitch on held notes");
+        sizeSlider.setTooltip (plate ? "Not used by Plate" : "Size of the space");
+        modulationSlider.setTooltip (plate ? "Not used by Plate"
+                                           : "Movement in the tail. Lower it if held notes waver");
         sizeLabel.setEnabled (! plate);
         modulationLabel.setEnabled (! plate);
     }

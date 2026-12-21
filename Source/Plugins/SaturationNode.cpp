@@ -45,13 +45,13 @@ public:
         else
             modelBinding = std::make_unique<InternalChoiceButtonsBinding> (node.getModelParameter(),
                                                                            std::initializer_list<juce::Button*> { models[0], models[1], models[2] }, 1);
-        tapeButton.setTooltip ("Magnetic tape");
-        transformerButton.setTooltip ("An audio transformer, saturating on the lows");
-        tubeButton.setTooltip ("A tube preamp stage");
-        overdriveButton.setTooltip ("Overdrive pedals: soft clipping over the clean sound");
-        distortionButton.setTooltip ("Distortion pedals: hard clipping, diodes to ground");
-        fuzzButton.setTooltip ("Fuzz pedals: two transistors driven into clipping, behind a guitar pickup");
-        boostButton.setTooltip ("Boost pedals: more level into the amp, clean or treble-heavy, at the pedal's own gain");
+        tapeButton.setTooltip ("Rounds off and compresses peaks");
+        transformerButton.setTooltip ("Saturates the lows first, thickening the bass");
+        tubeButton.setTooltip ("Warm, thick saturation");
+        overdriveButton.setTooltip ("Soft clipping");
+        distortionButton.setTooltip ("Hard clipping");
+        fuzzButton.setTooltip ("Heavy, buzzing clipping");
+        boostButton.setTooltip ("Raises the level, to push an amp harder");
 
         const auto o = overdriveCircuitNames(), d = distortionCircuitNames(), f = fuzzCircuitNames(), b = boostCircuitNames();
         for (int i = 0; i < 5; ++i) overdriveButtons[i].setButtonText (o[i]);
@@ -60,37 +60,37 @@ public:
         for (int i = 0; i < 3; ++i) boostButtons[i].setButtonText (b[i]);
 
         setUpSegments (overdriveButtons, false);
-        overdriveButtons[0].setTooltip ("An op-amp with diodes in its feedback, and a mid hump");
-        overdriveButtons[1].setTooltip ("Asymmetric diodes: even harmonics too, and a tighter bass");
-        overdriveButtons[2].setTooltip ("A transparent overdrive: a flatter response, with bass and treble controls");
-        overdriveButtons[3].setTooltip ("Discrete op-amps: a diode-clipped Normal path and a hotter, mid-heavy Turbo path");
-        overdriveButtons[4].setTooltip ("Germanium diodes, with the clean signal blended back in");
+        overdriveButtons[0].setTooltip ("Mid-forward overdrive");
+        overdriveButtons[1].setTooltip ("Tighter bass and more gain");
+        overdriveButtons[2].setTooltip ("Flatter response, with Bass and Treble controls");
+        overdriveButtons[3].setTooltip ("Smooth and warm, or more gain and mids with Turbo");
+        overdriveButtons[4].setTooltip ("Blends in the clean signal, less as Gain goes up");
         setUpSegments (distortionButtons, false);
-        distortionButtons[0].setTooltip ("A slow op-amp, its diodes to ground, and a low-pass Filter");
-        distortionButtons[1].setTooltip ("A transistor booster and an op-amp stage, with a mid-scooped tone");
-        distortionButtons[2].setTooltip ("Two op-amp stages into red LEDs, with a three-band tone stack");
-        distortionButtons[3].setTooltip ("Two op-amp stages into silicon diodes, with a mid Contour control");
+        distortionButtons[0].setTooltip ("Thick, buzzing distortion");
+        distortionButtons[1].setTooltip ("Distortion with scooped mids");
+        distortionButtons[2].setTooltip ("Loud, open distortion with Bass, Mid and Treble");
+        distortionButtons[3].setTooltip ("High-gain distortion with a mid-scooping Contour");
         setUpSegments (fuzzButtons, false);
-        fuzzButtons[0].setTooltip ("Germanium transistors: a soft, warm fuzz that cleans up as you pick lighter");
-        fuzzButtons[1].setTooltip ("Two silicon stages, the second always clipping: a buzzy, mid-heavy fuzz");
+        fuzzButtons[0].setTooltip ("Soft, warm fuzz that cleans up as you pick lighter");
+        fuzzButtons[1].setTooltip ("Buzzy, mid-heavy fuzz");
         setUpSegments (boostButtons, false);
-        boostButtons[0].setTooltip ("A germanium treble booster, behind a guitar pickup: a bright, upper-mid boost that breaks up when pushed");
-        boostButtons[1].setTooltip ("An op-amp clean boost: flat, up to 26 dB");
-        boostButtons[2].setTooltip ("A JFET boost: a little fuller and warmer than flat, with Bright and +Boost switches");
+        boostButtons[0].setTooltip ("Bright, upper-mid boost; breaks up when pushed");
+        boostButtons[1].setTooltip ("Flat, clean boost, up to 26 dB");
+        boostButtons[2].setTooltip ("Slightly fuller, warmer boost");
 
         setUpKnob (saturationSlider, saturationLabel, "Saturation", 50.0, "Higher saturates sooner");
         setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Higher is cleaner");
-        setUpKnob (coreSizeSlider, coreSizeLabel, "Core Size", 50.0, "A smaller core saturates sooner");
+        setUpKnob (coreSizeSlider, coreSizeLabel, "Core Size", 50.0, "Lower saturates sooner");
         setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher saturates sooner and more softly");
-        setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "The pedal's gain: higher clips harder");
+        setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "Higher clips harder");
         setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "Higher is brighter");
         setUpKnob (bassSlider, bassLabel, "Bass", 50.0, "Higher has more bass");
         setUpKnob (midSlider, midLabel, "Mid", 50.0, "Higher has more mids");
         setUpKnob (trebleSlider, trebleLabel, "Treble", 50.0, "Higher is brighter");
         setUpKnob (contourSlider, contourLabel, "Contour", 50.0, "Higher scoops the mids deeper");
-        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "The pedal's output level; 0 dB keeps it matched");
-        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the model, with the level matched");
-        setUpKnob (blendSlider, blendLabel, "Blend", 100.0, "The saturated sound against your own: 100% is the saturated sound alone; less brings the clean sound back under it");
+        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Output level; 0 dB keeps it matched");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher saturates more, at a matched level");
+        setUpKnob (blendSlider, blendLabel, "Blend", 100.0, "Balance of clean and saturated sound; 100% is saturated only");
 
         setUpCaption (speedLabel, "Speed (ips)");
         setUpSegments ({ &speedButtons[0], &speedButtons[1], &speedButtons[2] }, false);
@@ -100,25 +100,25 @@ public:
 
         setUpCaption (clipLabel, "Clip");
         setUpSegments ({ &clipButtons[0], &clipButtons[1], &clipButtons[2] }, false);
-        clipButtons[0].setTooltip ("One diode each way: clips soonest, the most compressed");
-        clipButtons[1].setTooltip ("Two diodes each way: more headroom, more open");
-        clipButtons[2].setTooltip ("One diode one way and two the other: even harmonics too");
+        clipButtons[0].setTooltip ("Clips soonest, most compressed");
+        clipButtons[1].setTooltip ("More headroom, more open");
+        clipButtons[2].setTooltip ("Adds even harmonics");
 
         setUpCaption (rangeLabel, "Range");
         setUpSegments ({ &rangeButtons[0], &rangeButtons[1], &rangeButtons[2] }, false);
-        rangeButtons[0].setTooltip ("The input cap alone: the treble only");
-        rangeButtons[1].setTooltip ("A larger input cap: down into the mids");
-        rangeButtons[2].setTooltip ("The largest input cap: more of the lows too");
+        rangeButtons[0].setTooltip ("Boosts the treble only");
+        rangeButtons[1].setTooltip ("Boosts the mids too");
+        rangeButtons[2].setTooltip ("Boosts more of the lows too");
 
         for (auto* toggle : { &brightButton, &extraBoostButton })
             content.addChildComponent (toggle);
-        brightButton.setTooltip ("Opens the low-pass before the output: brighter");
-        extraBoostButton.setTooltip ("Shorts the output's series resistor: about 3 dB more level");
+        brightButton.setTooltip ("Lifts the treble");
+        extraBoostButton.setTooltip ("Adds about 3 dB");
 
         setUpCaption (modeLabel, "Mode");
         setUpSegments ({ &modeButtons[0], &modeButtons[1] }, false);
-        modeButtons[0].setTooltip ("One stage into asymmetric diodes, then a low-pass");
-        modeButtons[1].setTooltip ("Two stages clipping on their own, with a mid hump: more gain");
+        modeButtons[0].setTooltip ("Smooth and warm");
+        modeButtons[1].setTooltip ("More gain, with a mid hump");
 
         oversamplingLabel.setText ("Oversampling", juce::dontSendNotification);
         oversamplingLabel.setFont (juce::FontOptions (10.0f));
@@ -126,8 +126,8 @@ public:
         oversamplingLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (oversamplingLabel);
         setUpSegments ({ &oversamplingButtons[0], &oversamplingButtons[1] });
-        oversamplingButtons[0].setTooltip ("8x oversampling: the least aliasing");
-        oversamplingButtons[1].setTooltip ("4x oversampling: about half the CPU, with more aliasing at high gain");
+        oversamplingButtons[0].setTooltip ("Least aliasing (8x)");
+        oversamplingButtons[1].setTooltip ("About half the CPU, with more aliasing at high gain (4x)");
 
         content.addAndMakeVisible (graph);
         graph.toBack();
@@ -559,13 +559,13 @@ private:
         const bool volume = isFuzz || (model == Model::distortion && circuit != (int) DistortionCircuit::scooped);
         levelLabel.setText (volume ? "Volume" : "Level", juce::dontSendNotification);
         gainLabel.setText (isFuzz ? "Fuzz" : isBoost ? "Boost" : "Gain", juce::dontSendNotification);
-        gainSlider.setTooltip (isBoost ? (circuit == (int) BoostCircuit::treble ? "The output level, as on the pedal: its transistor's gain is fixed"
-                                                                                : "The pedal's gain, and so its level: not matched, as on the pedal")
-                               : ! isFuzz ? "The pedal's gain: higher clips harder"
-                               : circuit == (int) FuzzCircuit::twoStage ? "Blends the first stage into the second, always clipping: higher is darker and fuller"
-                                                                        : "How much of the second transistor's emitter resistor is bypassed: higher is more gain and fuzz");
+        gainSlider.setTooltip (isBoost ? (circuit == (int) BoostCircuit::treble ? "Boost amount; raises the output level"
+                                                                                : "Boost amount; raises the output level")
+                               : ! isFuzz ? "Higher clips harder"
+                               : circuit == (int) FuzzCircuit::twoStage ? "Higher is darker and fuller"
+                                                                        : "Higher adds gain and fuzz");
         toneSlider.setTooltip (model == Model::distortion && circuit == (int) DistortionCircuit::scooped
-                                   ? "Blends a low-pass with a high-pass: higher is brighter, the middle scooped"
+                                   ? "Higher is brighter; mids are scooped in between"
                                    : "Higher is brighter");
 
         const bool transparent = model == Model::overdrive && circuit == (int) OverdriveCircuit::transparent;
@@ -581,8 +581,8 @@ private:
         brightButton.setVisible (jfet);
         extraBoostButton.setVisible (jfet);
 
-        driveSlider.setTooltip (isBoost ? "How hard the signal drives the pedal: Drive's level is matched, the Boost knob's isn't"
-                                        : "How hard the signal drives the model, with the level matched");
+        driveSlider.setTooltip (isBoost ? "Higher breaks up more, at a matched level"
+                                        : "Higher saturates more, at a matched level");
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
         blendSlider.setVisible (true);

@@ -204,8 +204,8 @@ public:
         shownToggle.addListener (this);
         midiShownToggle.addListener (this);
 
-        shownToggle.setTooltip ("Shows this bus's pins in the graph (a hidden bus keeps running)");
-        midiShownToggle.setTooltip ("Shows the MIDI pin in the graph");
+        shownToggle.setTooltip ("Show this bus's pins in the graph. Hidden buses keep running");
+        midiShownToggle.setTooltip ("Show the MIDI pin in the graph");
 
         if (hasMidiPort())
         {

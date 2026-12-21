@@ -47,8 +47,8 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 2> modeTips {
-            "A volume pedal: Position sets the level. Map an expression pedal to it with MIDI Learn",
-            "Each new note fades in from silence over Rise, for violin-like swells without touching the volume knob"
+            "Position sets the level. Map an expression pedal with MIDI Learn",
+            "Each new note fades in from silence"
         };
         for (size_t i = 0; i < modeButtons.size(); ++i)
         {
@@ -62,12 +62,12 @@ public:
         }
 
         setUpKnob (positionSlider, positionLabel, "Position", 100.0,
-                   "The pedal: from the heel at 0% to the toe at 100%, on an audio taper (-12 dB halfway). It sets the level in Swell too");
+                   "Volume: 0% is heel down, 100% toe down. Works in Swell too");
         setUpKnob (minVolumeSlider, minVolumeLabel, "Min Volume", (double) VolumeDsp::minVolumeFloorDb - 1.0,
-                   "The level at the heel: Off for silence, or up to 0 dB, so the pedal moves between two levels");
-        setUpKnob (riseSlider, riseLabel, "Rise", 0.6, "How long each note takes to swell in, from 50 ms to 4 s");
+                   "Level with the pedal at the heel");
+        setUpKnob (riseSlider, riseLabel, "Rise", 0.6, "How long each note takes to fade in");
         setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity",
-                   -45.0, "How soft a note can be and still swell: lower catches softer notes. Notes softer than this stay silent");
+                   -45.0, "Lower catches softer notes; any softer stay silent");
 
         content.addAndMakeVisible (meter);
         modeBinding.onParameterChanged = [this] { showMode(); };
@@ -176,7 +176,7 @@ private:
             c->setEnabled (swell);
         minVolumeSlider.setEnabled (! swell);
         minVolumeLabel.setEnabled (! swell);
-        meter.setTooltip (swell ? "The gain now: watch each note swell in" : "The gain now");
+        meter.setTooltip (swell ? "Current gain" : "The gain now");
 
         const int numLive = swell ? 2 : 1;
         setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));

@@ -21,6 +21,7 @@
 #include "../Midi/MidiControlEngine.h"
 #include "../Midi/MidiMapping.h"
 #include "../Plugins/PluginGraph.h"
+#include "../Plugins/MidiLearnable.h"
 
 /*  The controls for the preset's tempo and transport, and for everything Curve plays, as the
     editor's top bar and the Transport tool's window both have them, and the menu bar panel's
@@ -246,13 +247,14 @@ public:
             if (! learn (MidiMappingTarget::Kind::transport))
                 graph.setTransportPlaying (! transport().isPlaying());
         };
-        playButton.setTooltip ("Start or stop the transport (for host-synced plug-ins and the Metronome)");
+        playButton.setTooltip ("Start or stop the transport");
+        MidiLearnable::mark (playButton);
         addAndMakeVisible (playButton);
 
         tempoLabel.setEditable (true, true, false);
         tempoLabel.setJustificationType (Justification::centred);
         tempoLabel.setColour (Label::outlineColourId, Colours::white.withAlpha (0.2f));
-        tempoLabel.setTooltip ("Preset tempo (for host-synced plug-ins, the Looper and the Metronome)");
+        tempoLabel.setTooltip ("Preset tempo");
         tempoLabel.onTextChange = [this]
         {
             if (const auto bpm = tempoLabel.getText().retainCharacters ("0123456789.").getDoubleValue(); bpm > 0.0)
@@ -261,9 +263,10 @@ public:
             refresh();
         };
         tempoLabel.onLearnClick = [this] { return learn (MidiMappingTarget::Kind::tempo); };
+        MidiLearnable::mark (tempoLabel);
         addAndMakeVisible (tempoLabel);
 
-        signatureButton.setTooltip ("Preset time signature (for host-synced plug-ins, the Looper and the Metronome)");
+        signatureButton.setTooltip ("Preset time signature");
         signatureButton.onClick = [this] { showSignatureMenu(); };
         addAndMakeVisible (signatureButton);
 
@@ -276,6 +279,7 @@ public:
 
             refresh();
         };
+        MidiLearnable::mark (tapButton);
         addAndMakeVisible (tapButton);
 
         refresh();

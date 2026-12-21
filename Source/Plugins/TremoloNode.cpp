@@ -33,28 +33,28 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &vcaButton, &opticalButton, &harmonicButton });
-        vcaButton.setTooltip ("An LFO from a smooth triangle to a chopping square, into a VCA. Modeled on the circuit of a classic 1990s tremolo pedal");
-        opticalButton.setTooltip ("A neon lamp lighting a light-dependent resistor, which pulls the level down. Modeled on the circuit of a classic mid-1960s amp");
-        harmonicButton.setTooltip ("The lows and the highs rising and falling in turn, through a tube. Modeled on the circuit of a classic early-1960s amp");
+        vcaButton.setTooltip ("Smooth throb to hard chop");
+        opticalButton.setTooltip ("Deep, pulsing throb");
+        harmonicButton.setTooltip ("Soft swirl; lows and highs rise and fall in turn");
 
-        setUpKnob (rateSlider, rateLabel, "Rate", 50.0, "LFO speed, from about once a second to 13 times a second");
-        setUpKnob (waveSlider, waveLabel, "Wave", 50.0, "The LFO's shape, from a triangle to a square that chops short gaps into the sound");
+        setUpKnob (rateSlider, rateLabel, "Rate", 50.0, "Tremolo speed");
+        setUpKnob (waveSlider, waveLabel, "Wave", 50.0, "Smooth to choppy");
         setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How far the level dips");
-        setUpKnob (opticalSpeedSlider, opticalSpeedLabel, "Speed", 50.0, "LFO speed, from about 4 to 12 times a second");
-        setUpKnob (opticalIntensitySlider, opticalIntensityLabel, "Intensity", 50.0, "How deep the tremolo goes: how far the light-dependent resistor pulls the level down");
-        setUpKnob (harmonicSpeedSlider, harmonicSpeedLabel, "Speed", 50.0, "LFO speed, from about 3 to 9 times a second");
-        setUpKnob (harmonicIntensitySlider, harmonicIntensityLabel, "Intensity", 50.0, "How far the lows and the highs rise and fall, in turn");
-        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the tube; the level is compensated");
-        setUpKnob (divisionSlider, divisionLabel, "Rate", 6.0, "The LFO's cycle as a note value at the tempo");
+        setUpKnob (opticalSpeedSlider, opticalSpeedLabel, "Speed", 50.0, "Tremolo speed");
+        setUpKnob (opticalIntensitySlider, opticalIntensityLabel, "Intensity", 50.0, "How far the level dips");
+        setUpKnob (harmonicSpeedSlider, harmonicSpeedLabel, "Speed", 50.0, "Tremolo speed");
+        setUpKnob (harmonicIntensitySlider, harmonicIntensityLabel, "Intensity", 50.0, "How far the lows and highs rise and fall");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds warmth and compression, at a matched level");
+        setUpKnob (divisionSlider, divisionLabel, "Rate", 6.0, "Speed, as a note value");
 
-        syncButton.setTooltip ("Follows the tempo: the rate becomes a note value, and while the transport plays, the LFO follows the beat");
+        syncButton.setTooltip ("Follows the tempo: the rate becomes a note value");
         content.addAndMakeVisible (syncButton);
 
         rateReadout.setFont (juce::FontOptions (9.0f));
         rateReadout.setJustificationType (juce::Justification::centredRight);
         rateReadout.setBorderSize ({});
         rateReadout.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
-        rateReadout.setTooltip ("The LFO's rate now");
+        rateReadout.setTooltip ("Current speed");
         content.addAndMakeVisible (rateReadout);
 
         // The hardware's knobs as on a pedal or an amp; Curve's own (Sync's note value, Drive) keep Curve's

@@ -80,7 +80,8 @@ public:
         const auto setUp = [this] (GlyphButton& b, InternalParameter& p, Glyph glyph, const char* tip)
         {
             b.glyph = glyph;
-            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
+            b.setTooltip (tip);
+            MidiLearnable::mark (b);
             b.onClick = [&p]
             {
                 p.beginChangeGesture();
@@ -110,6 +111,7 @@ public:
         levelSlider.onValueChange = [this] { player.getLevelParameter().set ((float) levelSlider.getValue()); };
         levelSlider.onDragEnd = [this] { player.getLevelParameter().endChangeGesture(); };
         levelSlider.setTooltip ("Playback volume");
+        MidiLearnable::mark (levelSlider);
         addAndMakeVisible (levelSlider);
 
         volumeLabel.setText ("Volume", juce::dontSendNotification);

@@ -36,51 +36,48 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpButtons (modelButtons, WidenerNode::modelNames, {
-            "Another take of the part, as if it had been played or sung again, for a double-tracked sound",
-            "The classic studio doubler: two copies a few cents up and down, a little behind, on either side",
-            "Stereo from a mono sound, which sums back to exactly the dry sound in mono",
-            "Stereo width for a stereo input, from mono to twice as wide"
+            "Adds a second take, for a double-tracked sound",
+            "Adds two slightly detuned, delayed copies, left and right",
+            "Makes a mono sound stereo; summed to mono, it's unchanged",
+            "Narrows or widens a stereo input"
         });
         setUpButtons (sourceButtons, WidenerNode::sourceNames, {
-            "For guitar and other plucked or picked parts: the double's timing changes with each pick",
-            "For vocals: the double's timing changes with each syllable, it strays further, and its S sounds are turned down"
+            "For guitar and other plucked parts",
+            "For vocals"
         });
         setUpButtons (qualityButtons, WidenerNode::qualityNames, {
-            "No latency, for playing live: the double always comes a little after the dry sound",
-            "Holds the dry sound back 30 ms (Curve makes up for it), so the double can come before it as well as after, "
-            "as a real second take does: for backing tracks and recording, not for playing live"
+            "No latency, for playing live",
+            "More natural, with 30 ms of latency; for recording and backing tracks"
         });
         setUpButtons (layoutButtons, WidenerNode::layoutNames, {
-            "The dry sound on the left and the double on the right, as two takes panned apart",
-            "The dry sound in the center, with a double on each side"
+            "Dry on the left, double on the right",
+            "Dry in the center, a double on each side"
         });
 
         setUpKnob (tightnessSlider, tightnessLabel, "Tightness", 50.0,
-                   "How closely the double follows the dry sound: from a loose take, whose timing, tuning and level stray further, to a tight, rehearsed one");
-        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "The double's level against the dry sound. Vocal doubles often sit 6 to 10 dB down");
+                   "How closely the double follows the original");
+        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Level of the double");
         setUpKnob (monoFoldSlider, monoFoldLabel, "Mono Fold", 0.0,
-                   "What the mono sum gets. At 0%, each take is on its own side, and in mono they add up like two real takes. "
-                   "At 100%, the double is only in the stereo difference, so in mono you hear exactly the dry sound");
+                   "How much of the double drops out in mono; at 100% only the dry sound is left");
         setUpKnob (doubleBassMonoSlider, doubleBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Keeps everything below this frequency in the center: Off at the bottom");
-        setUpKnob (detuneSlider, detuneLabel, "Detune", 9.0, "How far the left copy is tuned up and the right copy down, in cents (hundredths of a semitone)");
-        setUpKnob (leftDelaySlider, leftDelayLabel, "Delay L", 11.0, "How far the left copy is behind the dry sound");
-        setUpKnob (rightDelaySlider, rightDelayLabel, "Delay R", 17.0, "How far the right copy is behind the dry sound");
-        setUpKnob (microMixSlider, microMixLabel, "Mix", 50.0, "The dry sound against the copies, from dry to copies only");
+                   "Keeps lows below this frequency centered. Off at minimum");
+        setUpKnob (detuneSlider, detuneLabel, "Detune", 9.0, "How far the copies are detuned: left up, right down");
+        setUpKnob (leftDelaySlider, leftDelayLabel, "Delay L", 11.0, "Delay of the left copy");
+        setUpKnob (rightDelaySlider, rightDelayLabel, "Delay R", 17.0, "Delay of the right copy");
+        setUpKnob (microMixSlider, microMixLabel, "Mix", 50.0, "Balance of dry sound and copies");
         setUpKnob (microBassMonoSlider, microBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Keeps everything below this frequency in the center: Off at the bottom");
+                   "Keeps lows below this frequency centered. Off at minimum");
         setUpKnob (amountSlider, amountLabel, "Amount", 70.0,
-                   "How wide: how much of a decorrelated copy goes into the sides. In mono it cancels, so the mono sum is always the dry sound");
+                   "How wide the sound is");
         setUpKnob (spreadBassMonoSlider, spreadBassMonoLabel, "Bass Mono", 150.0,
-                   "Nothing is spread below this frequency, so the bass stays in the center");
+                   "Keeps lows below this frequency centered");
         setUpKnob (widthSlider, widthLabel, "Width", 100.0,
-                   "From 0% (mono) through 100% (unchanged) to 200%. Only the difference between the sides changes, so the mono sum stays the same");
+                   "0% is mono, 100% unchanged, 200% twice as wide");
         setUpKnob (widthBassMonoSlider, widthBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Makes everything below this frequency mono: Off at the bottom");
+                   "Makes lows below this frequency mono. Off at minimum");
 
         guardButton.setColour (juce::ToggleButton::tickColourId, accent);
-        guardButton.setTooltip ("Over 100%, holds the width back wherever the two sides would start to go out of phase with each other, "
-                                "in the lows, mids and highs separately, so the sound doesn't turn hollow and placeless");
+        guardButton.setTooltip ("Limits widening where it would sound hollow");
         content.addAndMakeVisible (guardButton);
 
         monoNote.setText ("Width needs a stereo input: set it with Configure Audio I/O", juce::dontSendNotification);

@@ -133,42 +133,42 @@ public:
 
         // Models and sources
         makeGroup (modelGroup, "model", "", { "Optical", "Synth", "Trigger", "Wah" }, 1,
-                                { "A light-dependent resistor, lit by your playing, tuning a resonant peak. Modeled on the circuit of a classic envelope filter pedal",
-                                  "Your playing's envelope, or a gate, sweeping a 24 dB/oct low-pass that can self-oscillate, with a VCA and an LFO. Styled on a classic 1990s studio envelope filter",
-                                  "Each note fires a sweep, with its own attack and decay, through an optical high-pass, band-pass or low-pass. Styled on a classic 1990s triggered filter pedal",
-                                  "An inductor wah, played with Position. Modeled on the circuit of a classic wah pedal" });
+                                { "Smooth, vocal sweep that follows your playing",
+                                  "Synth-style low-pass, with envelope, gate and LFO",
+                                  "Each note triggers the same sweep, however it fades",
+                                  "Wah pedal" });
         makeGroup (sourceGroup, "source", "Source", { "Envelope", "Pedal", "LFO" }, 2,
                                  { "Your playing moves the filter",
-                                   "Position moves the filter: map an expression pedal to it with MIDI Learn",
+                                   "Position moves the filter. Map an expression pedal with MIDI Learn",
                                    "The LFO moves the filter" });
 
         // The models' knobs
-        addKnob ("opticalLevel", "Level", "How hard you need to play to move the filter: turn it up until soft notes barely move it and hard ones open it fully");
-        addKnob ("opticalInput", "Input", "How hot your signal is into the pedal's circuit. Through an interface a guitar is often far quieter than a pickup into a pedal: turn this up until Level has room either way. The output level stays the same");
-        addKnob ("opticalRange", "Range", "Where the sweep starts: the LED's resting brightness, from dark to dimly lit");
+        addKnob ("opticalLevel", "Level", "Higher opens the filter with softer playing");
+        addKnob ("opticalInput", "Input", "Raise this if Level has to be near maximum. Output level stays the same");
+        addKnob ("opticalRange", "Range", "Where the sweep starts");
 
-        addKnob ("synthSensitivity", "Sensitivity", "How hard your playing drives the envelope follower; in Gate mode, how loud it must be to open the gate");
-        addKnob ("synthAttack", "Attack", "How slowly the envelope may rise: up to 2 s from nothing to full. At 0 it follows your playing");
-        addKnob ("synthRelease", "Release", "How slowly the envelope may fall: up to 5 s from full to nothing. At 0 it follows your playing");
-        addKnob ("synthSweep", "Env Sweep", "How far, and which way, the envelope moves the cutoff: up to 10 octaves up or down");
+        addKnob ("synthSensitivity", "Sensitivity", "How strongly your playing moves the filter; with Gate on, how easily it opens");
+        addKnob ("synthAttack", "Attack", "How slowly the envelope rises; 0 follows your playing");
+        addKnob ("synthRelease", "Release", "How slowly the envelope falls; 0 follows your playing");
+        addKnob ("synthSweep", "Env Sweep", "How far, and which way, the envelope moves the filter");
         addKnob ("synthCutoff", "Cut Off", "The low-pass filter's cutoff with no envelope");
-        addKnob ("synthResonance", "Resonance", "Fatter at low settings, a vocal twang higher up, and near the top the filter oscillates by itself at its cutoff");
+        addKnob ("synthResonance", "Resonance", "Emphasis at the cutoff; self-oscillates near maximum");
 
         addKnob ("triggerSensitivity", "Sensitivity", "How loud a note must be to fire the sweep");
-        addKnob ("triggerAttack", "Attack", "How fast the sweep rises while the note holds the trigger. Too slow with a short Decay, and the sweep barely moves");
-        addKnob ("triggerDecay", "Decay", "How fast the sweep falls back: short for a growl, long to sweep slowly through the harmonics");
-        addKnob ("triggerIntensity", "Intensity", "How far the sweep moves the filter; with the trigger Off, where the filter sits");
-        addKnob ("triggerColor", "Color", "Resonance, up to just short of oscillation");
-        addKnob ("triggerBlend", "Blend", "From the dry sound to all filtered. In between, the filter's phase against the dry sound makes its own sweet spots");
+        addKnob ("triggerAttack", "Attack", "How fast the sweep rises; keep it fast if Decay is short");
+        addKnob ("triggerDecay", "Decay", "How fast the sweep falls back");
+        addKnob ("triggerIntensity", "Intensity", "How far the filter sweeps; with Trigger Off, where it sits");
+        addKnob ("triggerColor", "Color", "Resonance");
+        addKnob ("triggerBlend", "Blend", "Balance of dry and filtered sound");
 
-        addKnob ("wahSensitivity", "Sensitivity", "How hard your playing drives the envelope follower");
-        addKnob ("wahAttack", "Attack", "How slowly the envelope may open the wah");
-        addKnob ("wahRelease", "Release", "How slowly the envelope may close the wah");
+        addKnob ("wahSensitivity", "Sensitivity", "How strongly your playing opens the wah");
+        addKnob ("wahAttack", "Attack", "How slowly the wah opens");
+        addKnob ("wahRelease", "Release", "How slowly the wah closes");
 
-        addKnob ("position", "Position", "The pedal: heel down at 0%, toe down at 100%. Map an expression pedal to it with MIDI Learn");
-        addKnob ("lfoRate", "Rate", "LFO speed, from 0.1 to 100 times a second");
+        addKnob ("position", "Position", "0% is heel down, 100% toe down. Map an expression pedal with MIDI Learn");
+        addKnob ("lfoRate", "Rate", "LFO speed");
         addKnob ("lfoDepth", "Depth", "How far the LFO moves the filter");
-        addKnob ("synthLfoDepth", "LFO Depth", "How far the LFO moves the filter, the level or both. At 0 the LFO is off");
+        addKnob ("synthLfoDepth", "LFO Depth", "How far the LFO moves the filter, level or both; 0 is off");
 
         lfoWaveBox.addItemList ({ "Triangle", "Square", "Ramp Up", "Ramp Down" }, 1);
         lfoWaveBox.setTooltip ("The LFO's shape");
@@ -178,23 +178,23 @@ public:
         makeGroup (lfoTargetGroup, "lfoTarget", "LFO to", { "VCA", "Both", "VCF" }, 3,
                                     { "The LFO moves the level", "The LFO moves the level and the filter", "The LFO moves the filter" });
 
-        addToggle ("synthGate", "Gate", "The follower becomes a gate: full on above Sensitivity's threshold, off below it, shaped by Attack and Release");
-        addToggle ("synthVca", "VCA", "The envelope sets the level too: quiet notes quieter, and silence between notes, like a noise gate");
-        addToggle ("synthKey", "Key Input", "The follower hears the node's Key input instead of its main input: connect another source to the Key pins");
-        addToggle ("synthLinked", "Linked", "One envelope for every channel, from their mix. Off, each channel follows itself");
-        addToggle ("lfoInverted", "Stereo Inverted", "The right channel gets the LFO upside down, for stereo sweeps and auto-panning");
+        addToggle ("synthGate", "Gate", "Opens the filter fully above Sensitivity's threshold, and closes it below");
+        addToggle ("synthVca", "VCA", "The envelope sets the volume too, silencing gaps between notes");
+        addToggle ("synthKey", "Key Input", "Follow the Key pins instead of the main input");
+        addToggle ("synthLinked", "Linked", "Use one envelope for all channels");
+        addToggle ("lfoInverted", "Stereo Inverted", "Invert the LFO on the right, for stereo movement");
 
         makeGroup (triggerRangeGroup, "triggerRange", "Range", { "1", "2", "3", "4" }, 4,
                                        { "Lowest range", "Second range, an octave up", "Third range", "Highest range" });
         makeGroup (triggerFilterGroup, "triggerFilter", "Filter", { "HP", "BP", "LP" }, 5,
-                                        { "High-pass, 12 dB/oct", "Band-pass, 6 dB/oct each side", "Low-pass, 12 dB/oct" });
+                                        { "High-pass", "Band-pass", "Low-pass" });
         makeGroup (triggerModeGroup, "triggerMode", "Trigger", juce::StringArray { "Off", "Full", juce::String::fromUTF8 ("\xc2\xbd") }, 6,
-                                      { "No trigger: a fixed filter, set by Intensity", "Every note can fire the sweep",
-                                        "The trigger ignores the bass below 150 Hz, so high notes fire it more readily" });
+                                      { "Fixed filter, set by Intensity", "Every note can fire the sweep",
+                                        "Ignores bass, so high notes trigger more easily" });
         makeGroup (triggerDirectionGroup, "triggerDirection", "Sweep", { "Up", "Down" }, 7,
                                            { "The sweep moves the filter up", "The sweep moves the filter down" });
         makeGroup (triggerSupplyGroup, "triggerSupply", "Supply", { "9 V", "12 V" }, 8,
-                                        { "9 volts: clips sooner, especially at high Color", "12 volts: more headroom, less distortion" });
+                                        { "Clips sooner, especially at high Color", "More headroom, less distortion" });
 
         // Three labels, so the words and "Hz" stay put as the number between them changes
         for (auto* label : { &readoutCaption, &readout, &readoutUnit })
@@ -204,7 +204,7 @@ public:
             label->setColour (juce::Label::textColourId, Curve::Colours::dimText);
             label->setBorderSize ({});
             label->setMinimumHorizontalScale (1.0f);
-            label->setTooltip ("The filter's frequency now");
+            label->setTooltip ("Current filter frequency");
             content.addAndMakeVisible (*label);
         }
 
@@ -219,7 +219,7 @@ public:
             knobs[id]->slider.setLookAndFeel (&studioLook);
 
         content.addChildComponent (triggerLed);
-        triggerLed.setTooltip ("Lights while the trigger (or gate) is open");
+        triggerLed.setTooltip ("Lit while the trigger or gate is open");
 
         for (auto* binding : { modelGroup.binding.get(), sourceGroup.binding.get() })
             binding->onParameterChanged = [this] { showModel(); };

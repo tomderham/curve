@@ -157,11 +157,13 @@ public:
             p.endChangeGesture();
         };
         previousButton.setButtonText (juce::String::fromUTF8 ("\xe2\x97\x80")); // ◀
-        previousButton.setTooltip ("The previous model in the folder (MIDI-learnable)");
+        previousButton.setTooltip ("Previous model in the folder");
+        MidiLearnable::mark (previousButton);
         previousButton.onClick = [this, press] { press (node.getPreviousParameter()); };
         previousButton.setConnectedEdges (juce::Button::ConnectedOnRight);
         nextButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6")); // ▶
-        nextButton.setTooltip ("The next model in the folder (MIDI-learnable)");
+        nextButton.setTooltip ("Next model in the folder");
+        MidiLearnable::mark (nextButton);
         nextButton.onClick = [this, press] { press (node.getNextParameter()); };
         nextButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
 
@@ -169,7 +171,7 @@ public:
         fileButton.onClick = [this] { showFolderMenu(); };
 
         openButton.setButtonText ("Open...");
-        openButton.setTooltip ("Open a Neural Amp Modeler model (.nam)");
+        openButton.setTooltip ("Open a NAM model (.nam)");
         openButton.onClick = [this] { chooseFile(); };
 
         for (auto* b : { &previousButton, &nextButton, &fileButton, &openButton })
@@ -178,25 +180,23 @@ public:
         infoPanel.onClick = [this] { chooseFile(); };
         content.addAndMakeVisible (infoPanel);
 
-        setUpKnob (inputSlider, inputLabel, "Input", 0.0, "The level into the model: more drives it harder, as a louder guitar would");
-        setUpKnob (bassSlider, bassLabel, "Bass", 5.0, "The lows after the model: flat at 5");
-        setUpKnob (middleSlider, middleLabel, "Middle", 5.0, "The mids after the model: flat at 5");
-        setUpKnob (trebleSlider, trebleLabel, "Treble", 5.0, "The highs after the model: flat at 5");
-        setUpKnob (outputSlider, outputLabel, "Output", 0.0, "The level out, after Output Mode's");
-        setUpKnob (slimSlider, slimLabel, "Slim", 0.0, "For a slimmable model: how much of it plays, from its smallest network (0%, the least CPU) to all of it (100%)");
+        setUpKnob (inputSlider, inputLabel, "Input", 0.0, "Level into the model; higher drives it harder");
+        setUpKnob (bassSlider, bassLabel, "Bass", 5.0, "Bass after the model (flat at 5)");
+        setUpKnob (middleSlider, middleLabel, "Middle", 5.0, "Mids after the model (flat at 5)");
+        setUpKnob (trebleSlider, trebleLabel, "Treble", 5.0, "Treble after the model (flat at 5)");
+        setUpKnob (outputSlider, outputLabel, "Output", 0.0, "Output level");
+        setUpKnob (slimSlider, slimLabel, "Slim", 0.0, "How much of the model runs; lower uses less CPU");
 
         outputModeLabel.setText ("Output Mode", juce::dontSendNotification);
         outputModeLabel.setFont (juce::FontOptions (11.0f));
         outputModeLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (outputModeLabel);
         outputModeBox.addItemList ({ "Raw", "Normalized", "Calibrated" }, 1);
-        outputModeBox.setTooltip ("Raw: as loud as the model makes it. Normalized: each model brought to the same loudness, from what the model says it is. "
-                                  "Calibrated: as loud as the captured gear was, from the model's output level and your interface's (below)");
+        outputModeBox.setTooltip ("Raw: the model's own level. Normalized: the same loudness for every model. Calibrated: the real gear's level");
         content.addAndMakeVisible (outputModeBox);
 
         calibrateButton.setColour (juce::ToggleButton::tickColourId, namAccent);
-        calibrateButton.setTooltip ("For a model that says the level it was captured at: brings your input to that level, so the model is driven as the gear was. "
-                                    "One setting for every NAM Loader");
+        calibrateButton.setTooltip ("Drive models at the level the real gear had. Applies to every NAM Loader");
         calibrateButton.onClick = [this] { NamCalibration::set (calibrateButton.getToggleState(), levelSlider.getValue()); };
         content.addAndMakeVisible (calibrateButton);
 
@@ -205,8 +205,7 @@ public:
         levelSlider.setTextValueSuffix (" dBu");
         levelSlider.setDoubleClickReturnValue (true, NamCalibration::defaultLevel);
         levelSlider.setColour (juce::Slider::trackColourId, namAccent.withAlpha (0.5f));
-        levelSlider.setTooltip ("Your interface's input level at 0 dBFS, in dBu, from its specifications: for Calibrate Input and Calibrated. "
-                                "One setting for every NAM Loader");
+        levelSlider.setTooltip ("Your interface's input level at 0 dBFS, from its specifications. Applies to every NAM Loader");
         levelSlider.onValueChange = [this] { NamCalibration::set (calibrateButton.getToggleState(), levelSlider.getValue()); };
         content.addAndMakeVisible (levelSlider);
 

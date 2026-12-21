@@ -396,6 +396,14 @@ LoopPlayerNode::LoopPlayerNode()
     syncParam = syncP.get();
     addHostedParameter (std::move (syncP));
 
+    // One for each slot, so a pad can play it
+    for (int i = 0; i < numSlots; ++i)
+    {
+        const auto number = juce::String (i + 1);
+        addTrigger (("playSlot" + number).toRawUTF8(), ("Play Slot " + number).toRawUTF8(), playSlotParams[(size_t) i]);
+        playSlotParams[(size_t) i]->addListener (this);
+    }
+
     for (auto* p : { slotParam, nextParam, previousParam, stopParam, pitchParam, speedParam, syncParam })
         p->addListener (this);
 
@@ -413,6 +421,9 @@ LoopPlayerNode::~LoopPlayerNode()
     cancelPendingUpdate();
 
     for (auto* p : { slotParam, nextParam, previousParam, stopParam, pitchParam, speedParam, syncParam })
+        p->removeListener (this);
+
+    for (auto* p : playSlotParams)
         p->removeListener (this);
 
     worker->stop();
@@ -688,6 +699,22 @@ void LoopPlayerNode::stop()
     sendChangeMessage();
 }
 
+void LoopPlayerNode::playOrStopSlot (int index)
+{
+    if (getPlayingSlot() == index || getQueuedSlot() == index)
+        stop();
+    else
+        launch (index);
+}
+
+void LoopPlayerNode::playOrStop()
+{
+    if (isActive())
+        stop();
+    else if (! audition (chosenLoop))
+        launch (getSelectedSlot());
+}
+
 void LoopPlayerNode::step (int delta)
 {
     const auto playing = getPlayingSlot();
@@ -732,7 +759,10 @@ void LoopPlayerNode::stopAudition()
 
 void LoopPlayerNode::setLaunch (Launch l)
 {
+    // With a gesture, so MIDI Learn picks it up
+    launchParam->beginChangeGesture();
     launchParam->setValueNotifyingHost (launchParam->getRange().convertTo0to1 ((float) l));
+    launchParam->endChangeGesture();
 }
 
 void LoopPlayerNode::send (Command command)
@@ -930,7 +960,15 @@ void LoopPlayerNode::parameterValueChanged (int index, float newValue)
         if (index == nextParam->getParameterIndex())          ++pressedNext;
         else if (index == previousParam->getParameterIndex()) ++pressedPrevious;
         else if (index == stopParam->getParameterIndex())     ++pressedStop;
-        else return;
+        else
+        {
+            const auto slot = index - playSlotParams[0]->getParameterIndex();   // added one after another
+
+            if (! juce::isPositiveAndBelow (slot, numSlots))
+                return;
+
+            ++pressedSlots[(size_t) slot];
+        }
     }
 
     // The audio thread takes what it asks, so it needs the interface back if it was released:
@@ -963,6 +1001,9 @@ void LoopPlayerNode::handleAsyncUpdate()
     for (auto* p : { nextParam, previousParam, stopParam })
         p->setValue (0.0f);
 
+    for (auto* p : playSlotParams)
+        p->setValue (0.0f);
+
     if (const auto chosen = chosenSlot.exchange (-1); chosen >= 0)
         launch (chosen);
 
@@ -971,13 +1012,12 @@ void LoopPlayerNode::handleAsyncUpdate()
     for (int n = pressedNext.exchange (0); n > 0; --n)          next();
     for (int n = pressedPrevious.exchange (0); n > 0; --n)      previous();
 
+    for (int i = 0; i < numSlots; ++i)
+        for (int n = pressedSlots[(size_t) i].exchange (0); n > 0; --n)
+            playOrStopSlot (i);
+
     for (int n = pressedStop.exchange (0); n > 0; --n)
-    {
-        if (isActive())
-            stop();
-        else
-            launch (getSelectedSlot());
-    }
+        playOrStop();
 
     update();
 }
@@ -1390,6 +1430,41 @@ void LoopPlayerNode::takeCommands()
 }
 
 //==============================================================================
+// A loop, as an element's attributes
+static void writeLoop (juce::XmlElement& e, const LoopPlayerNode::Loop& loop)
+{
+    e.setAttribute ("root", loop.root);
+    e.setAttribute ("path", loop.path);
+    e.setAttribute ("size", juce::String (loop.size));
+    e.setAttribute ("tempo", loop.tempo);
+    e.setAttribute ("beatsPerBar", loop.beatsPerBar);
+    e.setAttribute ("kind", loop.kind);
+
+    if (loop.keyRoot >= 0)
+    {
+        e.setAttribute ("keyRoot", loop.keyRoot);
+        e.setAttribute ("keyMinor", loop.keyMinor);
+    }
+
+    if (loop.kickNote > 0)
+        e.setAttribute ("kick", loop.kickNote);
+}
+
+static LoopPlayerNode::Loop readLoop (const juce::XmlElement& e)
+{
+    LoopPlayerNode::Loop loop;
+    loop.root = e.getStringAttribute ("root");
+    loop.path = e.getStringAttribute ("path");
+    loop.size = e.getStringAttribute ("size").getLargeIntValue();
+    loop.tempo = e.getDoubleAttribute ("tempo", 0.0);
+    loop.beatsPerBar = e.getIntAttribute ("beatsPerBar", 4);
+    loop.kind = e.getIntAttribute ("kind", 0);
+    loop.keyRoot = e.getIntAttribute ("keyRoot", -1);
+    loop.keyMinor = e.getBoolAttribute ("keyMinor", false);
+    loop.kickNote = e.getDoubleAttribute ("kick", 0.0);
+    return loop;
+}
+
 std::unique_ptr<juce::XmlElement> LoopPlayerNode::slotsToXml() const
 {
     auto set = std::make_unique<juce::XmlElement> ("LOOPSET");
@@ -1409,21 +1484,7 @@ std::unique_ptr<juce::XmlElement> LoopPlayerNode::slotsToXml() const
         if (slot.loop.isEmpty())
             continue;
 
-        e->setAttribute ("root", slot.loop.root);
-        e->setAttribute ("path", slot.loop.path);
-        e->setAttribute ("size", juce::String (slot.loop.size));
-        e->setAttribute ("tempo", slot.loop.tempo);
-        e->setAttribute ("beatsPerBar", slot.loop.beatsPerBar);
-        e->setAttribute ("kind", slot.loop.kind);
-
-        if (slot.loop.keyRoot >= 0)
-        {
-            e->setAttribute ("keyRoot", slot.loop.keyRoot);
-            e->setAttribute ("keyMinor", slot.loop.keyMinor);
-        }
-
-        if (slot.loop.kickNote > 0)
-            e->setAttribute ("kick", slot.loop.kickNote);
+        writeLoop (*e, slot.loop);
     }
 
     return set;
@@ -1447,15 +1508,7 @@ void LoopPlayerNode::slotsFromXml (const juce::XmlElement& set)
         slot.follow = e->getBoolAttribute ("follow", true);
         slot.sync = e->getBoolAttribute ("sync", true);
         slot.speed = (float) juce::jlimit ((double) slowest, (double) fastest, e->getDoubleAttribute ("speed", 1.0));
-        slot.loop.root = e->getStringAttribute ("root");
-        slot.loop.path = e->getStringAttribute ("path");
-        slot.loop.size = e->getStringAttribute ("size").getLargeIntValue();
-        slot.loop.tempo = e->getDoubleAttribute ("tempo", 0.0);
-        slot.loop.beatsPerBar = e->getIntAttribute ("beatsPerBar", 4);
-        slot.loop.kind = e->getIntAttribute ("kind", 0);
-        slot.loop.keyRoot = e->getIntAttribute ("keyRoot", -1);
-        slot.loop.keyMinor = e->getBoolAttribute ("keyMinor", false);
-        slot.loop.kickNote = e->getDoubleAttribute ("kick", 0.0);
+        slot.loop = readLoop (*e);
     }
 
     for (int i = 0; i < numSlots; ++i)
@@ -1509,6 +1562,9 @@ void LoopPlayerNode::getStateInformation (juce::MemoryBlock& destData)
 
     xml.addChildElement (slotsToXml().release());
 
+    if (! chosenLoop.isEmpty())
+        writeLoop (*xml.createNewChildElement ("CHOSEN"), chosenLoop);
+
     if (auto browser = browserState.createXml())
         xml.addChildElement (browser.release());
 
@@ -1542,6 +1598,9 @@ void LoopPlayerNode::setStateInformation (const void* data, int sizeInBytes)
             slotsFromXml (*set);
 
         showControlsOf (getControlSlot());
+
+        auto* chosen = xml->getChildByName ("CHOSEN");
+        chosenLoop = chosen != nullptr ? readLoop (*chosen) : Loop();
 
         // Copied into the tree the window listens to, rather than replacing it
         if (auto* browser = xml->getChildByName ("BROWSER"))

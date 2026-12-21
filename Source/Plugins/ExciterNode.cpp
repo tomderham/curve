@@ -46,12 +46,12 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpKnob (tuneSlider, tuneLabel, "Tune", 3000.0, "Where the band starts: harmonics are made from what's above it");
-        setUpKnob (driveSlider, driveLabel, "Drive", 50.0, "How hard the band drives the shaper: more harmonics, not more level");
-        setUpKnob (harmonicsSlider, harmonicsLabel, "Harmonics", 30.0, "Odd harmonics (crisp, edgy) to even (smooth, an octave up)");
-        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much of the band and its harmonics is added under the dry signal");
+        setUpKnob (tuneSlider, tuneLabel, "Tune", 3000.0, "Adds harmonics to sound above this frequency");
+        setUpKnob (driveSlider, driveLabel, "Drive", 50.0, "Higher adds more harmonics");
+        setUpKnob (harmonicsSlider, harmonicsLabel, "Harmonics", 30.0, "Low is crisp and edgy, high is smooth");
+        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much of the effect is added to the dry sound");
 
-        soloButton.setTooltip ("Plays only what's added, to hear it on its own");
+        soloButton.setTooltip ("Hear only what's added");
         soloButton.setColour (juce::TextButton::buttonOnColourId, accentColour);
         soloButton.setColour (juce::TextButton::textColourOnId, Curve::Colours::canvas);
         content.addAndMakeVisible (soloButton);

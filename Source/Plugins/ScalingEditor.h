@@ -34,7 +34,7 @@ class BypassSwitch final : public juce::Button
 public:
     BypassSwitch() : juce::Button ("Bypass")
     {
-        setTooltip ("Switches the effect on and off. Off passes the input through unchanged");
+        setTooltip ("Turn the effect on or off");
         setClickingTogglesState (true);
     }
 

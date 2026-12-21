@@ -106,6 +106,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Audio Recorder | 録音の開始と停止、Auto(音を検知して開始) |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse、Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous、Level |
+| Loop Player | Stop/Play、Play Slot 1–8、Next Slot、Previous Slot、Launch、Pitch、Speed、Sync、Level |
 | Metronome | Volume、Accent、Clicks |
 | Music Remote | Play/Pause、Next Track、Previous Track |
 | Score Viewer | Next Page、Previous Page |

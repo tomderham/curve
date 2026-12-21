@@ -95,21 +95,21 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         makeGroup (modelGroup, "model", "", { "Shift", "Bend", "Octave" }, 1,
-                   { "Moves the whole signal by semitones and cents: to transpose, or to tune to a backing track",
-                     "Bends the pitch with a treadle, adds a harmony that moves with it, or detunes: an expression-pedal pitch effect",
-                     "One and two octaves below your note, with no latency: an analog octave divider, for single notes" });
+                   { "Transpose or fine-tune the whole signal",
+                     "Bend, harmonize or detune with an expression pedal",
+                     "Add one and two octaves below, for single notes" });
 
         // Shift
-        addKnob ("semitones", "Semitones", "How far to shift, in semitones: up to two octaves either way");
-        addKnob ("cents", "Cents", "Fine tuning, in hundredths of a semitone. Match sets it for you");
+        addKnob ("semitones", "Semitones", "Pitch shift, in semitones");
+        addKnob ("cents", "Cents", "Fine tuning, in cents");
         addKnob ("blend", "Blend", "");
         makeGroup (qualityGroup, "quality", "Quality", { "Live", "High" }, 2,
-                   { "Low latency (5, 10 or 20 ms, as Latency sets), for an instrument you play through it. Copes with chords too; High is cleaner still",
-                     "Best quality, on anything, chords and mixes too, but with about 200 ms of latency: for a backing track, where it isn't heard" });
+                   { "Low latency, for playing live",
+                     "Best quality, with about 200 ms of latency; for backing tracks" });
         makeGroup (delayGroup, "delay", "Latency", { "5 ms", "10 ms", "20 ms" }, 4,
-                   { "The least latency, for playing through it: a little rougher. Not for Classic, which needs at least 10 ms",
-                     "Cleaner: right for guitar",
-                     "For bass: the low strings shift cleanly, and Classic follows notes down to a five-string's low B" });
+                   { "Fastest, but a little rougher. Not for Classic",
+                     "Best for guitar",
+                     "Best for bass" });
 
         // The readouts, over the picture's plot
         for (auto* readout : { &shiftReadout, &bendReadout })
@@ -123,9 +123,7 @@ public:
         content.addAndMakeVisible (graph);
         graph.toBack();
 
-        matchButton.setTooltip ("Listens for up to 20 seconds and sets Cents so this node's input matches the track. "
-                                "With a track on the Key pins, it tunes the input to the track; with nothing there, it measures the input itself "
-                                "(Pitch on the backing track) and tunes it to A4 = 440 Hz. It assumes your instrument is tuned to A4 = 440 Hz");
+        matchButton.setTooltip ("Listen for up to 20 seconds and set Cents to match a track's tuning");
         matchButton.onClick = [this]
         {
             if (node.getMatchStatus().state == PitchNode::MatchStatus::State::listening)
@@ -156,9 +154,7 @@ public:
                 settingBox.addItem (settings[(size_t) i].name, i + 1);
             }
         }
-        settingBox.setTooltip ("Bend: the treadle bends from no shift at the heel to the interval at the toe, with no dry sound. "
-                               "Harmony: your note plus a voice that moves from one interval at the heel to another at the toe. "
-                               "Detune: your note plus a slightly flat copy, for a doubled sound");
+        settingBox.setTooltip ("Bend your note, add a moving harmony, or add a detuned copy");
         content.addChildComponent (settingBox);
         settingBinding = std::make_unique<InternalComboBoxBinding> (node.parameter ("setting"), settingBox);
 
@@ -167,27 +163,28 @@ public:
         addKnob ("oct1", "Oct 1", "One octave below your note");
         addKnob ("oct2", "Oct 2", "Two octaves below your note");
         makeGroup (rangeGroup, "range", "Range", { "Guitar", "Bass" }, 5,
-                   { "Tracks guitar notes",
-                     "Tracks bass notes, down to a five-string's low B: steadier on the low strings" });
+                   { "For guitar",
+                     "For bass, down to a five-string's low B" });
 
         makeGroup (engineGroup, "engine", "Engine", { "Classic", "Chords" }, 3,
-                   { "Tracks single notes, with little latency (10 ms, or 20 ms for bass): the classic sound, glitchy on chords",
-                     "Copes with chords, with 5, 10 or 20 ms of latency, as Latency sets" });
+                   { "For single notes; glitches on chords",
+                     "For chords" });
 
-        addToggle ("momentary", "Momentary", "No treadle: Hold (or a footswitch mapped to Engage) bends to the toe and back, at the Rise and Fall times");
-        addKnob ("rise", "Rise", "How long the bend takes to reach the toe");
-        addKnob ("fall", "Fall", "How long it takes to come back");
+        addToggle ("momentary", "Momentary", "Bend with Hold instead of the expression pedal");
+        addKnob ("rise", "Rise", "How long the bend takes");
+        addKnob ("fall", "Fall", "How long the return takes");
 
         treadle.setSliderStyle (juce::Slider::LinearVertical);
         treadle.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
-        treadle.setTooltip ("The treadle: heel at the bottom, toe at the top. Map an expression pedal to it with MIDI Learn");
+        treadle.setTooltip ("Heel at the bottom, toe at the top. Map an expression pedal with MIDI Learn");
         content.addChildComponent (treadle);
-        treadleCaption.setText ("Treadle", juce::dontSendNotification);
+        treadleCaption.setText ("Pedal", juce::dontSendNotification);
         styleCaption (treadleCaption);
         content.addChildComponent (treadleCaption);
         treadleBinding = std::make_unique<InternalSliderBinding> (node.parameter ("treadle"), treadle);
 
-        holdPad.setTooltip ("Hold to bend to the toe; let go to come back. A footswitch mapped to Engage does the same");
+        holdPad.setTooltip ("Hold to bend; let go to return");
+        MidiLearnable::mark (holdPad);
         content.addChildComponent (holdPad);
 
 
@@ -389,10 +386,9 @@ private:
         const bool hasBlend = isShift || isOctave || ! PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()].dry;
         knobs["blend"]->slider.setEnabled (hasBlend);
         knobs["blend"]->label.setEnabled (hasBlend);
-        knobs["blend"]->slider.setTooltip (isShift ? "How much of the shifted sound against your own: 100% is the shift alone; less brings your note back under it, "
-                                                     "for an octave with the original"
-                                                   : hasBlend ? "How much of the bent voice against your own: 100% is the bend alone; less brings your note back under it"
-                                                              : "Harmony and Detune settings always mix your note and the voice half and half");
+        knobs["blend"]->slider.setTooltip (isShift ? "Balance of your note and the shifted sound"
+                                                   : hasBlend ? "Balance of your note and the bent sound"
+                                                              : "Fixed at half and half for Harmony and Detune");
 
         showControls();
         layoutContent();   // the controls in the panel move with the model
@@ -507,7 +503,7 @@ private:
                 }
                 bent[(size_t) i] = (float) (setting.heel + (setting.toe - setting.heel) * position);
             }
-            caption = momentary ? "Hold pressed, then let go" : "The treadle heel to toe and back";
+            caption = momentary ? "Hold pressed, then let go" : "The pedal heel to toe and back";
             lines.push_back ({ std::move (bent), setting.dry ? "Voice" : "Bent" });
             if (setting.dry || ! fullBlend)
                 lines.push_back ({ constant (0.0), "Your note", true });

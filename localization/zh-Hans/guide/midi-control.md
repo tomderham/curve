@@ -106,6 +106,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Audio Recorder | 录音开始和停止，以及 Auto（有声音时开始） |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse 和 Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous 和 Level |
+| Loop Player | Stop/Play、Play Slot 1–8、Next Slot、Previous Slot、Launch、Pitch、Speed、Sync 和 Level |
 | Metronome | 音量、重音和 Clicks |
 | Music Remote | Play/Pause、Next Track 和 Previous Track |
 | Score Viewer | Next Page 和 Previous Page |

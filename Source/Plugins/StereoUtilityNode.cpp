@@ -35,7 +35,7 @@ public:
         widthSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         widthSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         widthSlider.setDoubleClickReturnValue (true, 100.0);
-        widthSlider.setTooltip ("Stereo width, from 0% (mono) to 200% (double-click for 100%)");
+        widthSlider.setTooltip ("0% is mono, 100% unchanged, 200% twice as wide");
         content.addAndMakeVisible (widthSlider);
 
         modeBinding = std::make_unique<InternalComboBoxBinding> (stereoNode.getModeParameter(), modeBox);

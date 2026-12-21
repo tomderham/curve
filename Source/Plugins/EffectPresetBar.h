@@ -53,7 +53,7 @@ public:
 
             menu.setColour (juce::TextButton::buttonColourId, Colours::control);
             menu.setColour (juce::TextButton::textColourOffId, Colours::text);
-            menu.setTooltip ("Presets: load one, or save these settings as your own");
+            menu.setTooltip ("Load or save a preset");
             menu.onClick = [this] { showMenu(); };
             addAndMakeVisible (menu);
 
@@ -63,7 +63,7 @@ public:
 
         if (EffectHelp::handler() != nullptr)
         {
-            help.setTooltip ("Help for " + name + ": opens its part of the guide");
+            help.setTooltip ("Open the guide for " + name);
             help.onClick = [anchor = EffectHelp::anchorFor (name)]
             {
                 if (auto& h = EffectHelp::handler())
@@ -201,7 +201,7 @@ private:
         menu.setPreset (current, narrow);
         // The whole name, which a narrow window cuts short
         menu.setTooltip ((presets->getCurrentName().isEmpty() ? juce::String ("Presets") : current)
-                         + ": load a preset, or save these settings as your own");
+                         + ": load or save a preset");
     }
 
     /** Every preset, factory then user, as (isUser, name). */

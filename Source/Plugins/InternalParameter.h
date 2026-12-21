@@ -148,6 +148,8 @@ private:
 // The bindings to controls need JUCE's UI, which tests of the nodes' processing build without
 #if JUCE_MODULE_AVAILABLE_juce_gui_basics
 
+#include "MidiLearnable.h"
+
 //==============================================================================
 /**
     Keeps a Slider and an InternalParameter in sync both ways, reporting gestures
@@ -168,6 +170,7 @@ public:
         slider.setValue (parameter.get(), juce::dontSendNotification);
         slider.updateText();
 
+        MidiLearnable::mark (slider);
         slider.addListener (this);
         parameter.addListener (this);
     }
@@ -229,6 +232,7 @@ public:
     InternalButtonBinding (InternalParameter& p, juce::Button& b)
         : parameter (p), button (b)
     {
+        MidiLearnable::mark (button);
         button.setClickingTogglesState (true);
         button.setToggleState (parameter.isOn(), juce::dontSendNotification);
         button.onClick = [this]
@@ -279,6 +283,7 @@ public:
     InternalComboBoxBinding (InternalParameter& p, juce::ComboBox& c)
         : parameter (p), comboBox (c)
     {
+        MidiLearnable::mark (comboBox);
         comboBox.setSelectedId (parameter.getIndex() + 1, juce::dontSendNotification);
         comboBox.onChange = [this]
         {
@@ -341,6 +346,7 @@ public:
         for (size_t i = 0; i < buttons.size(); ++i)
         {
             auto* button = buttons[i];
+            MidiLearnable::mark (*button);
             button->setClickingTogglesState (true);
             button->setRadioGroupId (radioGroupId);
             button->setToggleState ((int) i == parameter.getIndex(), juce::dontSendNotification);

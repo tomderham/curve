@@ -130,7 +130,7 @@ PitchNode::PitchNode()
         options.label = "%";
         options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
         options.textToValue = [] (const juce::String& text) { return juce::jlimit (0.0f, 100.0f, text.trim().getFloatValue()); };
-        treadleParam = add (std::make_unique<InternalParameter> ("treadle", "Treadle", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, options));
+        treadleParam = add (std::make_unique<InternalParameter> ("treadle", "Pedal", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, options));
     }
     engineParam = add (InternalParameter::makeChoice ("engine", "Engine", { "Classic", "Chords" }, 0));
     momentaryParam = add (InternalParameter::makeBool ("momentary", "Momentary", false));

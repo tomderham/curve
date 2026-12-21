@@ -106,6 +106,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse, Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous, Level |
+| Loop Player | Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Level |
 | Metronome | Volume, Accent, Clicks |
 | Music Remote | Play/Pause, Next Track, Previous Track |
 | Score Viewer | Next Page, Previous Page |

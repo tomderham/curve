@@ -33,29 +33,31 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton });
-        for (auto* b : { &flangerButton, &chorusButton, &delayButton, &vibratoButton })
-            b->setTooltip ("Modeled on the circuit of a classic 1980s BBD pedal");
-        bassChorusButton.setTooltip ("Modeled on the circuit of a classic 1980s BBD bass chorus pedal, with the Low Filter of a later one");
+        flangerButton.setTooltip ("Ringing, metallic sweep");
+        chorusButton.setTooltip ("Wide stereo chorus");
+        delayButton.setTooltip ("Echoes that darken as they repeat");
+        vibratoButton.setTooltip ("Wavering pitch, with no dry sound");
+        bassChorusButton.setTooltip ("Chorus that keeps the low end steady");
 
-        setUpKnob (manualSlider, manualLabel, "Manual", 50.0, "The delay when Depth is low");
-        setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
+        setUpKnob (manualSlider, manualLabel, "Manual", 50.0, "Delay time; no effect with Depth at 100%");
+        setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How deep the sweep is");
         setUpKnob (rateSlider, rateLabel, "Rate", 30.0, "LFO speed");
         setUpKnob (resonanceSlider, resonanceLabel, "Res", 30.0, "Feedback; can oscillate by itself near the top");
-        setUpKnob (chorusRateSlider, chorusRateLabel, "Rate", 30.0, "LFO speed, 3 s to 270 ms a sweep");
-        setUpKnob (chorusDepthSlider, chorusDepthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
-        setUpKnob (chorusWidthSlider, chorusWidthLabel, "Width", 100.0, "How far apart left and right are: 100% is the pedal's two outputs, 0% its left output on both sides, as into one amp");
-        setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "The delay, 300 ms to 20 ms");
+        setUpKnob (chorusRateSlider, chorusRateLabel, "Rate", 30.0, "LFO speed");
+        setUpKnob (chorusDepthSlider, chorusDepthLabel, "Depth", 50.0, "How deep the sweep is");
+        setUpKnob (chorusWidthSlider, chorusWidthLabel, "Width", 100.0, "Stereo width; at 0% both sides are the same");
+        setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "Delay time; higher is shorter");
         setUpKnob (echoSlider, echoLabel, "Echo", 50.0, "The level of the echoes");
-        setUpKnob (intensitySlider, intensityLabel, "Intensity", 30.0, "How many repeats; from about 90% they run away");
-        setUpKnob (vibratoRateSlider, vibratoRateLabel, "Rate", 30.0, "LFO speed, 2 to 14 Hz");
+        setUpKnob (intensitySlider, intensityLabel, "Intensity", 30.0, "How many repeats; above about 90% they build up by themselves");
+        setUpKnob (vibratoRateSlider, vibratoRateLabel, "Rate", 30.0, "LFO speed");
         setUpKnob (vibratoDepthSlider, vibratoDepthLabel, "Depth", 50.0, "How far the pitch swings");
-        setUpKnob (riseTimeSlider, riseTimeLabel, "Rise Time", 0.0, "How long the vibrato takes to come up when switched on, up to about 3 s");
-        setUpKnob (bassRateSlider, bassRateLabel, "Rate", 30.0, "LFO speed, 0.3 to 3.6 Hz");
-        setUpKnob (bassDepthSlider, bassDepthLabel, "Depth", 50.0, "How far the LFO sweeps the delay");
-        setUpKnob (bassLevelSlider, bassLevelLabel, "E.Level", 100.0, "The chorus's level against the dry, -16 dB to equal; the circuit takes more lows out of the chorus as it rises");
-        setUpKnob (lowFilterSlider, lowFilterLabel, "Low Filter", 100.0, "Keeps the lows out of the chorus: below 1 kHz at the knob's minimum, down to below 22 Hz, the pedal, at its maximum. Not on the pedal");
-        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the circuit; the level is compensated");
-        setUpKnob (noiseSlider, noiseLabel, "Noise", -40.0, "The delay chip's hiss; 0 dB is the pedal's own level");
+        setUpKnob (riseTimeSlider, riseTimeLabel, "Rise Time", 0.0, "How long the vibrato takes to build when switched on");
+        setUpKnob (bassRateSlider, bassRateLabel, "Rate", 30.0, "LFO speed");
+        setUpKnob (bassDepthSlider, bassDepthLabel, "Depth", 50.0, "How deep the sweep is");
+        setUpKnob (bassLevelSlider, bassLevelLabel, "E.Level", 100.0, "Level of the chorus; higher also thins its lows");
+        setUpKnob (lowFilterSlider, lowFilterLabel, "Low Filter", 100.0, "Lower keeps more of the lows out of the chorus");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds saturation, at a matched level");
+        setUpKnob (noiseSlider, noiseLabel, "Noise", -40.0, "Level of the added hiss");
 
         modeLabel.setText ("Mode", juce::dontSendNotification);
         modeLabel.setFont (juce::FontOptions (11.0f));
@@ -64,17 +66,17 @@ public:
         content.addAndMakeVisible (modeLabel);
 
         setUpSegments ({ &modeOneButton, &modeTwoButton });
-        smoothButton.setTooltip ("Filters out the delay chip's sampling images, a metallic hash at long delays. Not on the pedal");
+        smoothButton.setTooltip ("Removes metallic noise at long delays");
         content.addChildComponent (smoothButton);
 
-        modeOneButton.setTooltip ("Left: dry + chorus. Right: dry - chorus");
-        modeTwoButton.setTooltip ("Left: chorus only. Right: dry");
+        modeOneButton.setTooltip ("Wide stereo chorus");
+        modeTwoButton.setTooltip ("Chorus on the left, dry on the right");
 
         delayLabel.setFont (juce::FontOptions (9.0f));
         delayLabel.setJustificationType (juce::Justification::centredRight);
         delayLabel.setBorderSize ({});
         delayLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
-        delayLabel.setTooltip ("The delay right now");
+        delayLabel.setTooltip ("Current delay time");
         content.addAndMakeVisible (delayLabel);
 
         // The pedal's knobs as on a pedal; Curve's own (Width, Low Filter, Drive, Noise) keep Curve's

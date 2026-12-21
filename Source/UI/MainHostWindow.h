@@ -47,6 +47,7 @@
 #pragma once
 
 #include "../Plugins/PluginGraph.h"
+#include "../Plugins/MidiLearnable.h"
 #include "CurveAudioDeviceManager.h"
 #include "GraphEditorPanel.h"
 #include "../Calibration/OnlineCalibrationModels.h"
@@ -89,7 +90,7 @@ public:
 
     String getTipFor (Component& c) override
     {
-        return c.getTopLevelComponent() != &editor ? TooltipWindow::getTipFor (c) : String();
+        return c.getTopLevelComponent() != &editor ? MidiLearnable::describe (c, TooltipWindow::getTipFor (c)) : String();
     }
 
 private:

@@ -2213,12 +2213,12 @@ private:
         if (state.deviceName.isEmpty() && state.releasedDeviceName.isNotEmpty())
         {
             device = state.releasedDeviceName + " " + juce::String::fromUTF8 ("\xc2\xb7") + " Idle";
-            tooltip = "Released while nothing is playing; Curve takes it back when sound starts (see Preferences)";
+            tooltip = "Curve takes the interface back when sound starts";
         }
         else if (state.deviceName.isEmpty())
         {
             device = "No audio interface";
-            tooltip = "No audio interface selected: choose one in Audio Settings";
+            tooltip = "Choose an audio interface in Audio Settings";
         }
         else
         {
@@ -2531,9 +2531,9 @@ private:
                 else
                     source.setOutputSwitch (S::bypassAll, true);
             };
-            [bypassAll setToolTip: state.isBypassingAll ? @"Turns the bypassed effects back on"
+            [bypassAll setToolTip: state.isBypassingAll ? @"Turn the bypassed effects back on"
                                  : allOff ? @"Turns all plug-ins on"
-                                          : @"Bypasses all effects in the preset. Audio sources such as instrument plug-ins are unaffected"];
+                                          : @"Bypass all effects. Instruments keep playing"];
             [header addObject: bypassAll];
         }
 
@@ -2567,7 +2567,7 @@ private:
             if (plugin.isInMaster && ! std::exchange (shownMasterHeading, true))
             {
                 NSTextField* heading = makeSectionHeader (@"Master");
-                [heading setToolTip: @"Plug-ins in the master, shown with Show in Menu Bar Panel in the master's editor"];
+                [heading setToolTip: @"Plug-ins in the master"];
                 NSStackView* headingRow = makeRow (@[ heading, makeSpacer() ]);
                 [headingRow setEdgeInsets: NSEdgeInsetsMake (6, 12, 0, 10)];
                 [[[headingRow heightAnchor] constraintEqualToConstant: masterHeadingHeight] setActive: YES];
@@ -2628,7 +2628,7 @@ private:
                 {
                     detail = [[[CurvePanelMeterDetail alloc] initWithFrame: NSMakeRect (0, 0, 100, 42)] autorelease];
                     [[[detail heightAnchor] constraintEqualToConstant: [CurvePanelMeterDetail heightFor: (MenuBarPanelState::MeterReading::Mode) plugin.meterMode]] setActive: YES];
-                    [detail setToolTip: @"Readings as shown in this Meter's window (change the mode there)"];
+                    [detail setToolTip: @"Readings from this Meter's window"];
                 }
 
                 pluginMeters.push_back ({ nodeID, level, detail });
@@ -2645,7 +2645,7 @@ private:
                     readout = [[[CurvePanelTunerReadout alloc] initWithFrame: NSMakeRect (0, 0, 86, 16)] autorelease];
                     [[[readout widthAnchor] constraintEqualToConstant: 86] setActive: YES];
                     [[[readout heightAnchor] constraintEqualToConstant: 16] setActive: YES];
-                    [readout setToolTip: @"The note this Tuner hears, and how far off it is"];
+                    [readout setToolTip: @"Note heard, and how far off it is"];
                     [readout setAccessibilityLabel: toNS (plugin.label)];
                     [views addObject: readout];
                 }
@@ -2672,7 +2672,7 @@ private:
                     const CGFloat height = [CurvePanelTunerDetail heightWithStrings: plugin.tunerHasStrings];
                     detail = [[[CurvePanelTunerDetail alloc] initWithFrame: NSMakeRect (0, 0, 100, height)] autorelease];
                     [[[detail heightAnchor] constraintEqualToConstant: height] setActive: YES];
-                    [detail setToolTip: @"The Tuner's reading (pick the instrument and reference in its window)"];
+                    [detail setToolTip: @"Tuner reading"];
                     [detail setAccessibilityLabel: toNS (plugin.label)];
                 }
 
@@ -3065,7 +3065,7 @@ private:
     // The preset's tempo, which a click types, Tap, and the transport's Play/Stop
     NSView* makeTempo (const MenuBarPanelState::State& state)
     {
-        playButton = makeButton (nil, @"play.fill", @"Start the transport (for host-synced plug-ins and the Metronome)", [this]
+        playButton = makeButton (nil, @"play.fill", @"Start the transport", [this]
         {
             source.setTransportPlaying (! source.getState().isTransportPlaying);
             updateTempo (source.getState());
@@ -3090,7 +3090,7 @@ private:
         [tempoField setFocusRingType: NSFocusRingTypeNone];
         [tempoField setTarget: typed];
         [tempoField setAction: @selector (perform:)];
-        [tempoField setToolTip: @"Preset tempo (for host-synced plug-ins, the Looper and the Metronome)"];
+        [tempoField setToolTip: @"Preset tempo"];
         [tempoField setTranslatesAutoresizingMaskIntoConstraints: NO];
 
         CurvePanelWell* tempoWell = [[[CurvePanelWell alloc] init] autorelease];
@@ -3111,7 +3111,7 @@ private:
 
         // A button like the others, with a pop-up's chevrons, whose menu lists the signatures
         signatureButton = makeButton (toNS (state.timeSignature), @"chevron.up.chevron.down",
-                                      @"Preset time signature (for host-synced plug-ins, the Looper and the Metronome)",
+                                      @"Preset time signature",
                                       [this] { showSignatureMenu(); });
         signatureButton->symbolAfter = YES;
 
@@ -3214,7 +3214,7 @@ private:
         [playButton->symbol release];
         playButton->symbol = [(playing ? @"stop.fill" : @"play.fill") retain];
         playButton->isOn = playing;
-        [playButton setToolTip: playing ? @"Stop the transport (for host-synced plug-ins and the Metronome)" : @"Start the transport (for host-synced plug-ins and the Metronome)"];
+        [playButton setToolTip: playing ? @"Stop the transport" : @"Start the transport"];
         [playButton setNeedsDisplay: YES];
     }
 

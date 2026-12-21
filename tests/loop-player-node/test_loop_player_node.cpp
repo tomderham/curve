@@ -436,6 +436,52 @@ int main()
     node.setSlotSpeed (LoopPlayerNode::auditionSlot, 0.75f);
     node.setSlotSync (LoopPlayerNode::auditionSlot, false);
 
+    // From MIDI, or the window's buttons: each slot's own trigger, Next, Previous and Stop/Play
+    {
+        const auto pressed = [&] (InternalParameter& p)
+        {
+            p.setValueNotifyingHost (1.0f);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);   // acts on the message thread
+            play (node, &transport, 10);
+        };
+
+        node.setLaunch (LoopPlayerNode::Launch::now);
+        pressed (node.getPlaySlotParameter (2));
+        check ("Play Slot 3: plays it", node.getPlayingSlot() == 2 && node.getSelectedSlot() == 2);
+        check ("Play Slot 3: goes back off", ! node.getPlaySlotParameter (2).isOn());
+        pressed (node.getPlaySlotParameter (3));
+        node.waitUntilRendered (5000);
+        play (node, &transport, 10);
+        check ("Play Slot 4: takes over", node.getPlayingSlot() == 3);
+        pressed (node.getPlaySlotParameter (3));
+        check ("Play Slot 4 again: stops", ! node.isActive());
+        pressed (node.getPlaySlotParameter (1));
+        check ("Play Slot 2, empty: nothing", ! node.isActive() && node.getSelectedSlot() == 3);
+        pressed (node.getNextParameter());
+        check ("Next Slot: the next one filled", node.getPlayingSlot() == 4);
+        pressed (node.getPreviousParameter());
+        check ("Previous Slot: back", node.getPlayingSlot() == 3);
+        pressed (node.getStopPlayParameter());
+        check ("Stop/Play: stops", ! node.isActive());
+        pressed (node.getStopPlayParameter());
+        check ("Stop/Play, none chosen in the browser: the selected slot", node.getPlayingSlot() == 3);
+        pressed (node.getStopPlayParameter());
+
+        node.setChosenLoop (untimed);
+        pressed (node.getStopPlayParameter());
+        node.waitUntilRendered (5000);
+        play (node, &transport, 10);
+        check ("Stop/Play: the loop chosen in the browser", node.isAuditioning() && node.getAuditionLoop() == untimed);
+        pressed (node.getStopPlayParameter());
+        check ("Stop/Play: stops it", ! node.isActive());
+
+        node.setChosenLoop (missing);
+        pressed (node.getStopPlayParameter());
+        check ("Stop/Play, its file gone: the selected slot", node.getPlayingSlot() == 3);
+        pressed (node.getStopPlayParameter());
+        node.setChosenLoop (untimed);
+    }
+
     // Saved state
     node.getLevelParameter().setValueNotifyingHost (0.25f);
     node.setLaunch (LoopPlayerNode::Launch::beat);
@@ -465,6 +511,7 @@ int main()
     check ("state: pitch and targets", restored.getSlot (4).semitones == -2 && restored.getSlot (4).loop.kickNote == 33.0
                                        && restored.getSlot (7).loop.keyRoot == 9 && restored.getSlot (7).loop.keyMinor
                                        && restored.getSongKeyRoot() == 4 && restored.isSongKeyMinor() && restored.getKickTarget() == 0);
+    check ("state: the loop chosen in the browser", restored.getChosenLoop() == untimed);
     check ("state: the browser's state", restored.getBrowserState()["search"] == "kick");
     check ("state: not the audition", restored.getSlot (LoopPlayerNode::auditionSlot).loop.isEmpty());
     restored.waitUntilRendered (5000);

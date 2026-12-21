@@ -341,7 +341,8 @@ public:
         const auto setUp = [this] (GlyphButton& b, InternalParameter& p, int glyph, const char* tip)
         {
             b.glyph = glyph;
-            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
+            b.setTooltip (tip);
+            MidiLearnable::mark (b);
             b.onClick = [&p]
             {
                 p.beginChangeGesture();
@@ -363,7 +364,8 @@ public:
         volumeSlider.setColour (juce::Slider::trackColourId, juce::Colours::white.withAlpha (0.55f));
         volumeSlider.setColour (juce::Slider::backgroundColourId, juce::Colours::white.withAlpha (0.12f));
         volumeSlider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
-        volumeSlider.setTooltip ("The volume in Music or Spotify, not the Mac's (MIDI-learnable)");
+        volumeSlider.setTooltip ("Volume in Music or Spotify, not the Mac's");
+        MidiLearnable::mark (volumeSlider);
         volumeSlider.setWantsKeyboardFocus (false);
         volumeSlider.onDragStart = [this] { music.getVolumeParameter().beginChangeGesture(); };
         volumeSlider.onDragEnd = [this] { music.getVolumeParameter().endChangeGesture(); };
@@ -406,7 +408,7 @@ public:
 
         // AppleScript reaches only the library, so the catalogue is searched in Music itself
         catalogueButton.setButtonText ("Search Apple Music");
-        catalogueButton.setTooltip ("Search the Apple Music catalogue in the Music app, for songs not in your library. Add them to your library to play them here");
+        catalogueButton.setTooltip ("Search Apple Music in the Music app. Add songs to your library to play them here");
         catalogueButton.onClick = [this]
         {
             juce::URL ("music://music.apple.com/search").withParameter ("term", searchBox.getText().trim()).launchInDefaultBrowser();

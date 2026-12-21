@@ -52,7 +52,7 @@ public:
         addAndMakeVisible (host);
 
         openButton.setButtonText ("Open...");
-        openButton.setTooltip ("Open a PDF or image, such as a score, chart or lyrics");
+        openButton.setTooltip ("Open a PDF or image");
         openButton.onClick = [this] { chooseFile(); };
 
         // As parameters, with a gesture, so MIDI Learn picks them up when they're clicked
@@ -64,11 +64,13 @@ public:
         };
 
         previousButton.setButtonText (juce::String::fromUTF8 ("\xe2\x97\x80")); // ◀
-        previousButton.setTooltip ("Go to the previous page (MIDI-learnable)");
+        previousButton.setTooltip ("Previous page");
+        MidiLearnable::mark (previousButton);
         previousButton.onClick = [this, pressButton] { pressButton (node.getPreviousPageParameter()); };
 
         nextButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6")); // ▶
-        nextButton.setTooltip ("Go to the next page (MIDI-learnable)");
+        nextButton.setTooltip ("Next page");
+        MidiLearnable::mark (nextButton);
         nextButton.onClick = [this, pressButton] { pressButton (node.getNextPageParameter()); };
 
         twoUpButton.setButtonText ("Two Pages");

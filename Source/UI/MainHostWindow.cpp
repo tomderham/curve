@@ -299,7 +299,7 @@ public:
         getOptionsButton().setVisible (false);
 
         scanButton.setButtonText ("Scan for New Plug-ins");
-        scanButton.setTooltip ("Finds new or updated plug-ins, in the formats ticked in More...");
+        scanButton.setTooltip ("Find new or updated plug-ins");
         scanButton.onClick = [this] { scanAllFormats(); };
 
         removeButton.setButtonText ("Remove");

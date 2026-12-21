@@ -33,17 +33,17 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpSegments ({ &jfetButton, &opticalButton, &otaButton });
-        jfetButton.setTooltip ("Four stages swept by JFETs. Modeled on the circuit of a classic 1970s phaser");
-        opticalButton.setTooltip ("Ten stages, six swept by light-dependent resistors. Modeled on the circuit of a classic 1970s phaser");
-        otaButton.setTooltip ("Four stages built around OTAs. Modeled on the circuit of a classic 1970s phaser");
+        jfetButton.setTooltip ("Smooth, vocal sweep");
+        opticalButton.setTooltip ("Rich, liquid sweep");
+        otaButton.setTooltip ("Sweep with a little grit");
 
-        setUpKnob (jfetSpeedSlider, jfetSpeedLabel, "Speed", 50.0, "LFO speed, one sweep every 7 seconds to 8 a second");
-        setUpKnob (opticalSpeedSlider, opticalSpeedLabel, "Speed", 50.0, "LFO speed, one sweep every 10 seconds to 10 a second");
-        setUpKnob (otaRateSlider, otaRateLabel, "Rate", 50.0, "LFO speed, one sweep every 11 seconds to 16 a second; a third slower with Color on");
-        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "How hard the signal drives the circuit; the level is compensated");
+        setUpKnob (jfetSpeedSlider, jfetSpeedLabel, "Speed", 50.0, "LFO speed");
+        setUpKnob (opticalSpeedSlider, opticalSpeedLabel, "Speed", 50.0, "LFO speed");
+        setUpKnob (otaRateSlider, otaRateLabel, "Rate", 50.0, "LFO speed");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds grit, at a matched level");
 
-        feedbackButton.setTooltip ("Feeds the last stage back into the second, as the pedal's later version does, for a stronger sweep");
-        colorButton.setTooltip ("Feeds the output back to the input, for a deep, resonant sweep. Also widens the sweep and slows the LFO");
+        feedbackButton.setTooltip ("Stronger, more pronounced sweep");
+        colorButton.setTooltip ("Deeper, more resonant sweep; also slows the LFO");
         content.addChildComponent (feedbackButton);
         content.addChildComponent (colorButton);
 
@@ -63,7 +63,7 @@ public:
         sweepLabel.setJustificationType (juce::Justification::centredRight);
         sweepLabel.setBorderSize ({});
         sweepLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
-        sweepLabel.setTooltip ("The swept stages' corner frequency right now");
+        sweepLabel.setTooltip ("Current sweep frequency");
         content.addAndMakeVisible (sweepLabel);
 
         // The pedals' knobs as on a pedal; Drive, Curve's own, keeps Curve's

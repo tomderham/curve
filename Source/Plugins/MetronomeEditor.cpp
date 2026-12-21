@@ -59,12 +59,12 @@ public:
 
         setUpLabel (clicksLabel, "Clicks");
         clicksBox.addItemList ({ "Continuous", "Count-in (First Bar Only)" }, 1);
-        clicksBox.setTooltip ("Click on every beat while the transport plays, or only for the first bar, as a count-in (MIDI-learnable)");
+        clicksBox.setTooltip ("Click on every beat, or only for a one-bar count-in");
         addAndMakeVisible (clicksBox);
         clicksBinding = std::make_unique<InternalComboBoxBinding> (metronome.getClicksParameter(), clicksBox);
 
         accentButton.setButtonText ("Accent First Beat");
-        accentButton.setTooltip ("Click higher on the first beat of each bar (MIDI-learnable)");
+        accentButton.setTooltip ("Click higher on the first beat of each bar");
         addAndMakeVisible (accentButton);
         accentBinding = std::make_unique<InternalButtonBinding> (metronome.getAccentParameter(), accentButton);
 

@@ -194,11 +194,13 @@ public:
             p.endChangeGesture();
         };
         previousButton.setButtonText (juce::String::fromUTF8 ("\xe2\x97\x80")); // ◀
-        previousButton.setTooltip ("The previous IR in the folder (MIDI-learnable)");
+        previousButton.setTooltip ("Previous IR in the folder");
+        MidiLearnable::mark (previousButton);
         previousButton.onClick = [this, press] { press (node.getPreviousParameter()); };
         previousButton.setConnectedEdges (juce::Button::ConnectedOnRight);
         nextButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6")); // ▶
-        nextButton.setTooltip ("The next IR in the folder (MIDI-learnable)");
+        nextButton.setTooltip ("Next IR in the folder");
+        MidiLearnable::mark (nextButton);
         nextButton.onClick = [this, press] { press (node.getNextParameter()); };
         nextButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
 
@@ -206,7 +208,7 @@ public:
         fileButton.onClick = [this] { showFolderMenu(); };
 
         openButton.setButtonText ("Open...");
-        openButton.setTooltip ("Open an IR: a WAV, AIFF, FLAC or CAF file, mono, stereo or true stereo (four channels)");
+        openButton.setTooltip ("Open an IR file (WAV, AIFF, FLAC or CAF)");
         openButton.onClick = [this] { chooseFile(); };
 
         for (auto* b : { &previousButton, &nextButton, &fileButton, &openButton })
@@ -215,16 +217,16 @@ public:
         picture.onClick = [this] { chooseFile(); };
         content.addAndMakeVisible (picture);
 
-        setUpKnob (lengthSlider, lengthLabel, "Length", 100.0, "How much of the IR plays, from its start: below 100% the rest is left off, and what's kept fades out over its last fifth. Shortens a reverb, or a cabinet's ring");
-        setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 0.0, "Delays the IR's sound, from 0 to 250 ms: for a reverb, space between the note and the room");
-        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Takes the lows off the IR's sound: Off at the bottom");
-        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Takes the highs off the IR's sound: Off at the top");
-        setUpKnob (widthSlider, widthLabel, "Width", 100.0, "The IR's sound from mono (0%), as the IR has it (100%), to twice as wide (200%)");
-        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "The level of the IR's sound");
-        setUpKnob (mixSlider, mixLabel, "Mix", 100.0, "The input against the IR's sound, from the input alone to the IR's sound alone. Between them, for example, a direct guitar blended with its cabinet");
+        setUpKnob (lengthSlider, lengthLabel, "Length", 100.0, "How much of the IR plays; lower shortens the tail");
+        setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 0.0, "Gap before the IR's sound starts");
+        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the IR's sound. Off at minimum");
+        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Cuts highs from the IR's sound. Off at maximum");
+        setUpKnob (widthSlider, widthLabel, "Width", 100.0, "0% is mono, 100% unchanged, 200% twice as wide");
+        setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Level of the IR's sound");
+        setUpKnob (mixSlider, mixLabel, "Mix", 100.0, "Balance of dry input and IR");
 
         autoLevelButton.setColour (juce::ToggleButton::tickColourId, irAccent);
-        autoLevelButton.setTooltip ("Brings each IR to about the level of its input, so IRs can be compared, and switched, at the same level. Off: as loud as the file makes it");
+        autoLevelButton.setTooltip ("Match each IR's level to the input, to compare IRs fairly");
         content.addAndMakeVisible (autoLevelButton);
 
         node.addChangeListener (this);

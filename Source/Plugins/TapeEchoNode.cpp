@@ -199,27 +199,25 @@ public:
             content.addAndMakeVisible (b);
         }
 
-        setUpKnob (inputSlider, inputLabel, "Input", 100.0 * TapeEchoDsp::defaultInput, "The level into the input amp and onto the tape: the lamp lights at 2 dB over the tape's nominal level");
-        setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "The tape's speed, so the delay: the motor glides to a new speed, and the pitch of the echoes with it");
+        setUpKnob (inputSlider, inputLabel, "Input", 100.0 * TapeEchoDsp::defaultInput, "Level onto the tape; higher saturates the echoes more");
+        setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "Delay time; higher is shorter. Turning it bends the echoes' pitch");
         setUpKnob (divisionSlider, divisionLabel, "Repeat Rate", (double) TapeEchoNode::defaultDivision,
-                   "Head 2's delay as a note value at the tempo: head 1 plays at half of it, head 3 at one and a half; the motor glides to it");
+                   "Head 2's delay as a note value; head 1 is half of it, head 3 one and a half");
         setUpKnob (intensitySlider, intensityLabel, "Intensity", 40.0,
-                   "How much of the playback goes back onto the tape: past about 92% the repeats build up on their own (75% with Darkening at 100%)");
+                   "How many repeats; at high settings they build up by themselves");
         setUpKnob (echoSlider, echoLabel, "Echo", 60.0, "The echoes' level");
-        setUpKnob (bassSlider, bassLabel, "Bass", 50.0, "Cuts or boosts the echoes' lows (flat at 50%)");
-        setUpKnob (trebleSlider, trebleLabel, "Treble", 50.0, "Cuts or boosts the echoes' highs (flat at 50%)");
-        setUpKnob (wearSlider, wearLabel, "Tape Wear", 20.0, "From a well-kept loop to a worn one: more wow and flutter, duller repeats that flicker, a deeper bump at the splice");
+        setUpKnob (bassSlider, bassLabel, "Bass", 50.0, "Cuts or boosts the echoes' lows (flat at 0)");
+        setUpKnob (trebleSlider, trebleLabel, "Treble", 50.0, "Cuts or boosts the echoes' highs (flat at 0)");
+        setUpKnob (wearSlider, wearLabel, "Tape Wear", 20.0, "Higher adds wobble and dulls the echoes");
         setUpKnob (darkeningSlider, darkeningLabel, "Darkening", 100.0 * TapeEchoDsp::defaultDarkening,
-                   "How much each pass round the loop darkens and thins the repeats. 0%: they keep their tone and build up as the tape saturates; "
-                   "100%: the circuit as drawn, with all the tape's losses in the loop. The first echo is the same either way");
-        setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "50% is the hardware: the dry at its level, the echoes at Echo. Lower fades the echoes out, higher fades the dry out");
+                   "How much darker and thinner each repeat gets");
+        setUpKnob (mixSlider, mixLabel, "Mix", 50.0, "Balance of dry sound and echoes");
 
         for (auto* b : { &syncButton, &noiseButton, &longButton })
             content.addAndMakeVisible (b);
-        longButton.setTooltip ("Runs the tape at half speed, as later digital versions of this echo can: every delay doubles, "
-                               "and the echoes are darker, as on slow tape");
-        syncButton.setTooltip ("Follows the tempo: Repeat Rate becomes a note value for head 2, with heads 1 and 3 at half and one and a half of it");
-        noiseButton.setTooltip ("The tape's hiss, which repeats with the echoes");
+        longButton.setTooltip ("Doubles the delay and darkens the echoes");
+        syncButton.setTooltip ("Follows the tempo: Repeat Rate becomes a note value");
+        noiseButton.setTooltip ("Adds tape hiss");
 
         readout.setFont (juce::FontOptions (10.0f));
         readout.setJustificationType (juce::Justification::centred);
@@ -227,7 +225,7 @@ public:
         readout.setTooltip ("The shortest selected head's delay now");
         content.addAndMakeVisible (readout);
 
-        lamp.setTooltip ("Lights when the input drives the tape 2 dB over its nominal level");
+        lamp.setTooltip ("Lights when the input drives the tape above its nominal level");
         content.addAndMakeVisible (lamp);
 
         for (auto* slider : { &inputSlider, &repeatRateSlider, &divisionSlider, &intensitySlider, &echoSlider,
@@ -344,17 +342,16 @@ private:
     {
         const bool synced = node.getSyncParameter().isOn();
         longButton.setEnabled (! synced);   // the note sets the speed
-        longButton.setTooltip (synced ? "Off while Sync is on: the note value sets the tape's speed"
-                                      : "Runs the tape at half speed, as later digital versions of this echo can: every delay doubles, "
-                                        "and the echoes are darker, as on slow tape");
+        longButton.setTooltip (synced ? "Not available with Sync on"
+                                      : "Doubles the delay and darkens the echoes");
         repeatRateSlider.setVisible (! synced);
         repeatRateLabel.setVisible (! synced);
         divisionSlider.setVisible (synced);
         divisionLabel.setVisible (synced);
 
         for (auto& b : modeButtons)
-            b.setTooltip (synced ? "The playback heads that play: their echoes come at half the note (1), on the note (2) and at one and a half (3)"
-                                 : "The playback heads that play: their echoes come at about 1, 2 and 3 times head 1's delay");
+            b.setTooltip (synced ? "Which playback heads are on, at half (1), one (2) and one and a half (3) times the note"
+                                 : "Which playback heads are on; head 1 is the shortest delay, head 3 the longest");
     }
 
     void showHeads()

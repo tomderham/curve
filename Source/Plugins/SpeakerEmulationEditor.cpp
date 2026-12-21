@@ -36,8 +36,8 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 2> modelTips {
-            "A control room's sound, with Size and Damping to change it",
-            "A room you set up: its size, its walls, and where the speakers stand"
+            "A ready-made control room, adjusted with Size and Damping",
+            "A room you set up: size, walls and speakers"
         };
         for (size_t i = 0; i < modelButtons.size(); ++i)
         {
@@ -51,48 +51,39 @@ public:
         }
 
         setUpKnob (ambienceSlider, ambienceLabel, "Ambience", 0.0,
-                   "How loud the room is against the speakers (double-click for 0 dB; all the way down: no room, just the speakers' direct sound)");
+                   "Level of the room sound. At minimum, you hear only the speakers");
         setUpKnob (sizeSlider, sizeLabel, "Size", 100.0,
-                   "The room's times: its reflections come later and it rings longer when bigger (double-click for 100%)");
+                   "Larger rooms reflect later and ring longer");
         setUpKnob (dampingSlider, dampingLabel, "Damping", 0.0,
-                   "Shortens how long the room's treble rings, for a deader, darker room (double-click for 0%)");
+                   "Higher makes the room darker and deader");
 
         const SpeakerEmulationDsp::Settings defaults;
-        const auto meters = [] (double v) { return juce::String (v, 1) + " m)"; };
-        const auto percent = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + "%)"; };
         setUpKnob (widthSlider, widthLabel, "Width", defaults.widthMeters,
-                   "The room from side to side (double-click for " + meters (defaults.widthMeters));
+                   "Room width, side to side");
         setUpKnob (lengthSlider, lengthLabel, "Length", defaults.lengthMeters,
-                   "The room from front to back. With Mains you sit where Distance puts you; with the others, 38% of the way back from the front wall, "
-                   "or further if the speakers need it (double-click for "
-                       + meters (defaults.lengthMeters));
-        setUpKnob (heightSlider, heightLabel, "Height", defaults.heightMeters, "Floor to ceiling (double-click for " + meters (defaults.heightMeters));
+                   "Room length, front to back");
+        setUpKnob (heightSlider, heightLabel, "Height", defaults.heightMeters, "Room height");
         setUpKnob (treatmentSlider, treatmentLabel, "Treatment", 100.0 * defaults.treatment,
-                   "How much the walls absorb: 0% bare and lively, 100% heavily treated and dead (double-click for " + percent (defaults.treatment));
+                   "How much the walls absorb: 0% is lively, 100% dead");
         setUpKnob (reflectionsSlider, reflectionsLabel, "Reflections", 100.0 * defaults.reflections,
-                   "How much of the sound meeting a wall comes back as a clear reflection; the rest the walls scatter into the room's sound "
-                   "(double-click for " + percent (defaults.reflections));
+                   "How clear the wall reflections are; lower scatters them");
         setUpKnob (distanceSlider, distanceLabel, "Distance", defaults.distanceMeters, {});
         setUpKnob (angleSlider, angleLabel, "Angle", defaults.angleDegrees,
-                   "How far to each side the speakers are, from 15 to 60 degrees (double-click for 30)");
+                   "How far to each side the speakers are");
 
         setUpKnob (headSlider, headLabel, "Head", 100.0 * defaults.headSize,
-                   "Your head's width against the measured head's: a wider head puts the sound's arrival at your two ears further apart "
-                   "(double-click for 100%)");
+                   "Raise for a wider head, lower for a narrower one");
         setUpKnob (pinnaSlider, pinnaLabel, "Pinna", 100.0 * defaults.pinnaSize,
-                   "Your outer ears' size against the measured head's: larger ears tune their resonances and notches lower "
-                   "(double-click for 100%)");
+                   "Raise for larger ears, lower for smaller ones");
 
         setUpKnob (roomEqSlider, roomEqLabel, "Room EQ", 100.0 * defaults.roomEq,
-                   "Corrects the room's bass, as a control room's EQ would: a centered sound's bass brought toward the speakers' own, "
-                   "below 250 Hz (double-click for 0%)");
+                   "Evens out the room's bass");
         consoleButton.setColour (juce::ToggleButton::tickColourId, Curve::Colours::accent);
-        consoleButton.setTooltip ("A mixing console in front of you: its top reflects some of the speakers' sound up to your ears, and it stands in the way of what comes off the floor");
+        consoleButton.setTooltip ("Adds the reflections of a mixing console in front of you");
         content.addAndMakeVisible (consoleButton);
 
         monitorsBox.addItemList ({ "Mains", "Midfield", "Coaxial", "Nearfield" }, 1);
-        monitorsBox.setTooltip ("The speakers. Mains: large monitors set into the front wall above the window, narrow and deep. "
-                                "Midfield, Coaxial and Nearfield stand free at ear height, each wider and shallower in the bass");
+        monitorsBox.setTooltip ("Speaker type. Mains are set into the front wall; the others stand free");
         content.addAndMakeVisible (monitorsBox);
         monitorsLabel.setText ("Monitors", juce::dontSendNotification);
         monitorsLabel.setFont (juce::FontOptions (11.0f));
@@ -104,9 +95,7 @@ public:
         showDistanceDefault();
 
         finishBox.addItemList ({ "Panels", "Wood" }, 1);
-        finishBox.setTooltip ("What the room's treatment and floor are made of. Panels: porous panels and carpet, which absorb the treble "
-                              "at least as much as the mids, so the room's sound darkens as it dies away. Wood: slatted wood and a wooden "
-                              "floor, which absorb the mids more than the treble, so the room's sound is brighter and brightens as it dies away");
+        finishBox.setTooltip ("Panels give a darker room, Wood a brighter one");
         content.addAndMakeVisible (finishBox);
         finishLabel.setText ("Finish", juce::dontSendNotification);
         finishLabel.setFont (juce::FontOptions (11.0f));
@@ -129,7 +118,7 @@ public:
         updatingLabel.setText (juce::String::fromUTF8 ("Updating\xe2\x80\xa6"), juce::dontSendNotification);
         updatingLabel.setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
         updatingLabel.setColour (juce::Label::textColourId, Curve::Colours::accent);
-        updatingLabel.setTooltip ("Making the room for the new settings: until it's ready, you hear the settings before");
+        updatingLabel.setTooltip ("You hear the previous settings until the new room is ready");
         content.addChildComponent (updatingLabel);
         startTimerHz (10);
 
@@ -251,9 +240,7 @@ private:
         const int kind = juce::jlimit (0, SpeakerEmulationDsp::numMonitors - 1, node.getMonitorsParameter().getIndex());
         const double d = SpeakerEmulationDsp::defaultDistanceMeters[kind];
         distanceSlider.setDoubleClickReturnValue (true, d);
-        distanceSlider.setTooltip ("How far the speakers are from you. Mains stay in the front wall and you move; the others move, and in a small room "
-                                   "may stop short of this. Each kind starts where it's usually listened to from, and changing the kind moves Distance "
-                                   "with it until you set Distance yourself (double-click for " + juce::String (d, 1) + " m)");
+        distanceSlider.setTooltip ("How far the speakers are from you; a small room may limit it");
     }
 
     void timerCallback() override

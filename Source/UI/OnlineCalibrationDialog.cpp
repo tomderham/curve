@@ -328,7 +328,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
     addAndMakeVisible (subtitleLabel);
 
     refreshButton.setButtonText ("Sync Index");
-    refreshButton.setTooltip ("Checks AutoEQ on GitHub for newly added headphone models");
+    refreshButton.setTooltip ("Check for new headphone models");
     refreshButton.onClick = [this]
     {
         statusLabel.setText ("Syncing online databases...", juce::dontSendNotification);
@@ -397,7 +397,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
 
     autoEqLinkButton.setButtonText ("autoeq.app");
     autoEqLinkButton.setURL (juce::URL ("https://autoeq.app"));
-    autoEqLinkButton.setTooltip ("Opens AutoEQ in the browser, to fine-tune target curves and export EQ curves");
+    autoEqLinkButton.setTooltip ("Open AutoEQ in the browser");
     autoEqLinkButton.setFont (juce::FontOptions (11.0f, juce::Font::underlined), false);
     autoEqLinkButton.setColour (juce::HyperlinkButton::textColourId, Curve::Colours::link);
     autoEqLinkButton.setJustificationType (juce::Justification::centredLeft);
@@ -419,7 +419,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
 
     squigLinkButton.setButtonText ("squig.link");
     squigLinkButton.setURL (juce::URL ("https://squig.link"));
-    squigLinkButton.setTooltip ("Opens Squiglink: crowd-sourced headphone and IEM measurements, with EQ curve export");
+    squigLinkButton.setTooltip ("Open Squiglink in the browser");
     squigLinkButton.setFont (juce::FontOptions (11.0f, juce::Font::underlined), false);
     squigLinkButton.setColour (juce::HyperlinkButton::textColourId, Curve::Colours::link);
     squigLinkButton.setJustificationType (juce::Justification::centredLeft);

@@ -60,7 +60,7 @@ public:
         ceilingSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         ceilingSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
         ceilingSlider.setDoubleClickReturnValue (true, -1.0);
-        ceilingSlider.setTooltip ("Ceiling (double-click for -1 dBFS)");
+        ceilingSlider.setTooltip ("Level that peaks are clipped at");
         content.addAndMakeVisible (ceilingSlider);
 
         content.addAndMakeVisible (clipLight);

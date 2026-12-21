@@ -47,7 +47,7 @@ public:
         delaySlider.setValue (delayNode.getDelaySamples(), juce::dontSendNotification);
         delaySlider.updateText();   // in the unit, now there's a function for it
         delaySlider.setDoubleClickReturnValue (true, 0.0);
-        delaySlider.setTooltip ("Delay, up to 2 seconds (double-click for none)");
+        delaySlider.setTooltip ("Delay time, up to 2 seconds");
         delaySlider.addListener (this);
         content.addAndMakeVisible (delaySlider);
 
@@ -55,7 +55,7 @@ public:
         unitBox.addItem ("Milliseconds", 1 + (int) DelayNode::DisplayUnit::milliseconds);
         unitBox.addItem ("Centimeters", 1 + (int) DelayNode::DisplayUnit::centimeters);
         unitBox.setSelectedId (1 + (int) delayNode.getDisplayUnit(), juce::dontSendNotification);
-        unitBox.setTooltip ("The unit the delay is shown in");
+        unitBox.setTooltip ("Unit for the delay");
         unitBox.addListener (this);
         content.addAndMakeVisible (unitBox);
 

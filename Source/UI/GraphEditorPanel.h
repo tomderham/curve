@@ -48,6 +48,7 @@
 
 #include <JuceHeader.h>
 #include "../Plugins/PluginGraph.h"
+#include "../Plugins/MidiLearnable.h"
 #include "MultiCoreProcessing.h"
 #include "../Midi/MidiControlEngine.h"
 #include "../AudioDiagnostics.h"

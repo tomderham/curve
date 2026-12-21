@@ -31,8 +31,8 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 2> modelTips {
-            "A classic crossfeed, with a strong bass blend",
-            "Speakers at an angle in front of you: the delay between the ears of a real head, set by Angle. A centered sound passes untouched"
+            "Crossfeed with a strong bass blend",
+            "Like speakers in front of you, placed with Angle"
         };
         for (size_t i = 0; i < modelButtons.size(); ++i)
         {
@@ -46,9 +46,9 @@ public:
         }
 
         setUpKnob (amountSlider, amountLabel, "Amount", 100.0,
-                   "How much of each channel is blended into the other (double-click for 100%)");
+                   "How much of each channel is blended into the other");
         setUpKnob (angleSlider, angleLabel, "Angle", 30.0,
-                   "Natural: how far to each side the speakers are, from 15 to 60 degrees; wider puts the sound further out (double-click for 30)");
+                   "Natural only: how far to each side the speakers are");
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         setCompactName ("Crossfeed");

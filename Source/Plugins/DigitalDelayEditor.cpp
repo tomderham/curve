@@ -36,31 +36,31 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 3> modelTips {
-            "An early-1980s rack delay: 12-bit converters behind a compander, on a clock that slows for longer delays, so the repeats darken as Time goes up (a 16 kHz band up to 0.8 s, 6.5 kHz at 2 s) and bend in pitch as you turn it",
-            "A late-1980s rack delay: 16-bit converters at 32 kHz, with a 14 kHz band. Turning Time crossfades to the new delay",
-            "No converters: full-range and noise-free. Turning Time crossfades to the new delay"
+            "Vintage and gritty; longer delays are darker, and turning Time bends the pitch",
+            "Slightly dark repeats; turning Time doesn't bend the pitch",
+            "Full-range, noise-free repeats"
         };
         setUpButtons (modelButtons, DigitalDelayNode::modelNames, { modelTips[0], modelTips[1], modelTips[2] });
 
         const std::array<const char*, 4> modeTips {
-            "The input summed to mono, one delay, on both sides",
-            "Left and right each their own delay; Right sets the right's time, as a share of Time",
-            "The input summed into the left, whose repeat feeds the right, whose repeat feeds back the left: the repeats alternate sides",
-            "One delay heard at Taps points spread evenly across Time, alternately left and right; the last, in the center, feeds back"
+            "The same repeats on both sides",
+            "Separate left and right delays; Right sets the right side's time",
+            "Repeats alternate between left and right",
+            "Several repeats spread evenly across Time; Taps sets how many"
         };
         setUpButtons (modeButtons, DigitalDelayNode::modeNames, { modeTips[0], modeTips[1], modeTips[2], modeTips[3] });
 
-        setUpKnob (timeSlider, timeLabel, "Time", 375.0, "The delay, from 2 ms to 4 s");
-        setUpKnob (divisionSlider, divisionLabel, "Time", (double) DigitalDelayNode::defaultDivision, "The delay, as a note value at the tempo");
+        setUpKnob (timeSlider, timeLabel, "Time", 375.0, "Delay time");
+        setUpKnob (divisionSlider, divisionLabel, "Time", (double) DigitalDelayNode::defaultDivision, "Delay time, as a note value");
         setUpKnob (rightSlider, rightLabel, "Right", 75.0, "Stereo: the right side's delay, as a share of Time");
-        setUpKnob (tapsSlider, tapsLabel, "Taps", 4.0, "Multi-Tap: how many points the delay is heard at, spread evenly across Time");
-        setUpKnob (feedbackSlider, feedbackLabel, "Feedback", 35.0, "How much of each repeat goes back in, for more repeats");
-        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Takes the lows off the repeats, each time round: Off at the bottom");
-        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Takes the highs off the repeats, each time round, so they darken as they go: Off at the top");
-        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Pushes the analog input stage into saturation, with its level made up: the more Drive, the more the repeats saturate and sustain");
-        setUpKnob (rateSlider, rateLabel, "Rate", 0.5, "The modulation's speed");
-        setUpKnob (depthSlider, depthLabel, "Depth", 0.0, "How far the modulation sweeps the delay: a little for a chorus-like shimmer, more for vibrato");
-        setUpKnob (mixSlider, mixLabel, "Mix", 35.0, "The dry sound against the repeats, from dry to all repeats");
+        setUpKnob (tapsSlider, tapsLabel, "Taps", 4.0, "How many repeats across Time");
+        setUpKnob (feedbackSlider, feedbackLabel, "Feedback", 35.0, "Higher gives more repeats");
+        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the repeats. Off at minimum");
+        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Cuts highs from the repeats, more each time. Off at maximum");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher saturates and sustains the repeats more");
+        setUpKnob (rateSlider, rateLabel, "Rate", 0.5, "Modulation speed");
+        setUpKnob (depthSlider, depthLabel, "Depth", 0.0, "How much the repeats waver: low for shimmer, high for vibrato");
+        setUpKnob (mixSlider, mixLabel, "Mix", 35.0, "Balance of dry sound and repeats");
 
         for (auto* b : { &syncButton, &reverseButton, &filterSweepButton })
         {
@@ -68,11 +68,10 @@ public:
             content.addAndMakeVisible (*b);
         }
         syncButton.setTooltip ("Follows the tempo: Time becomes a note value");
-        filterSweepButton.setTooltip ("Rate and Depth sweep a filter over the repeats, around 1 kHz, instead of the delay: a talking, wah-like movement. "
-                                      "At Depth 0 it holds still, for thin, telephone-like repeats");
+        filterSweepButton.setTooltip ("Rate and Depth sweep a filter on the repeats, instead of the delay");
 
         // Hold is played, not set: a footswitch of its own, lit while the repeats are held
-        holdSwitch.setTooltip ("Loops what's in the delay for as long as it's on, without it fading or darkening, and shuts the input out. Time stays as it was until you let go");
+        holdSwitch.setTooltip ("Loop the current repeats and shut out new input");
         holdSwitch.setLitWhenToggled (true, "Held", "Hold");
         holdSwitch.setLedColour (juce::Colour (0xffbfe3ff));
         content.addAndMakeVisible (holdSwitch);
@@ -279,11 +278,11 @@ private:
 
         reverseButton.setEnabled (! multiTap);
         reverseButton.setTooltip (multiTap ? "Not in Multi-Tap"
-                                           : "Plays each stretch of Time backwards. What's fed back is reversed again, so alternate repeats play forwards");
+                                           : "Play the repeats backwards");
 
         const bool sweep = node.getFilterSweepParameter().isOn();
-        depthSlider.setTooltip (sweep ? "How far the filter sweeps, up to two octaves each way"
-                                      : "How far the modulation sweeps the delay: a little for a chorus-like shimmer, more for vibrato");
+        depthSlider.setTooltip (sweep ? "How far the filter sweeps"
+                                      : "How much the repeats waver: low for shimmer, high for vibrato");
         depthSlider.updateText();
         showSynced();
     }

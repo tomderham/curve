@@ -52,8 +52,8 @@ public:
             b.setConnectedEdges (i == 0 ? juce::Button::ConnectedOnRight : juce::Button::ConnectedOnLeft);
             b.setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
             b.setColour (juce::TextButton::textColourOnId, Curve::Colours::text);
-            b.setTooltip (i == 0 ? "Switch between inputs: play one of them, to compare what's fed the same sound"
-                                 : "Switch between outputs: send the input to one of them, the others silent, so effects after them ring out");
+            b.setTooltip (i == 0 ? "Switch between several inputs"
+                                 : "Switch the input between several outputs");
             b.setWantsKeyboardFocus (false);
             b.onClick = [this, mode, &b]
             {
@@ -176,18 +176,17 @@ private:
             const auto pins = juce::String (2 * i + 1) + "-" + juce::String (2 * i + 2);
             const auto keys = " (key " + name + " or " + juce::String (i + 1) + ")";
             buttons[i].setTooltip (outputs ? "Send to " + name + ": output pins " + pins + keys
-                                           : "Listen to " + name + ": what's connected to input pins " + pins + keys);
+                                           : "Listen to " + name + ": input pins " + pins + keys);
         }
         modes[0].setToggleState (! outputs, juce::dontSendNotification);
         modes[1].setToggleState (outputs, juce::dontSendNotification);
         for (size_t i = 0; i < counts.size(); ++i)
         {
             const auto count = juce::String (ABSwitchNode::minChoices + (int) i);
-            counts[i].setTooltip (outputs ? "Route to " + count + " outputs; a new one starts unconnected, and a removed one's connections go"
-                                          : "Compare " + count + " inputs; a new one starts unconnected, and a removed one's connections go");
+            counts[i].setTooltip (outputs ? count + " outputs. Removing one removes its connections"
+                                          : count + " inputs. Removing one removes its connections");
         }
-        hint.setTooltip (outputs ? "A to D, or 1 to 4, choose an output; Space goes back to the one before"
-                                 : "A to D, or 1 to 4, choose an input; Space goes back to the one before");
+        hint.setTooltip ("Press A to D, or 1 to 4, to switch. Space returns to the previous one");
 
         for (size_t i = 0; i < buttons.size(); ++i)
         {

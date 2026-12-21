@@ -75,21 +75,20 @@ public:
         const auto setUp = [&] (Curve::BypassSwitch& b, InternalParameter& p, const char* caption, const char* tip)
         {
             b.setMomentary (caption);
-            b.setTooltip (juce::String (tip) + " (MIDI-learnable)");
+            b.setTooltip (tip);
+            MidiLearnable::mark (b);
             b.onClick = press (p);
             addAndMakeVisible (b);
         };
 
-        setUp (mainSwitch,  looper.getLoopParameter(),     "Record", "Records, closes the loop and plays it, overdubs, and plays again, in turn. "
-                                                                      "Its name says what it does next; its light shows what the loop's doing");
-        setUp (onceSwitch,  looper.getPlayOnceParameter(), "Play Once", "Plays the loop once from the start, then stops. Press again as it plays to start it over");
-        setUp (stopSwitch,  looper.getStopParameter(),     "Stop", "Stops the loop. While recording, closes the loop and plays it. Press again while it fades out to stop at once");
-        setUp (undoSwitch,  looper.getUndoParameter(),     "Undo", "Undo takes the last overdub out of the loop; Redo puts it back");
+        setUp (mainSwitch,  looper.getLoopParameter(),     "Record", "Record, play or overdub, as its name says");
+        setUp (onceSwitch,  looper.getPlayOnceParameter(), "Play Once", "Play the loop once, then stop. Press again to start it over");
+        setUp (stopSwitch,  looper.getStopParameter(),     "Stop", "Stop the loop. While recording, close it and play");
+        setUp (undoSwitch,  looper.getUndoParameter(),     "Undo", "Undo or redo the last overdub");
         setUp (clearSwitch, looper.getClearParameter(),    "Clear", "Clears the loop");
 
         bypassSwitch.setLedColour (accentColour);
-        bypassSwitch.setTooltip ("Switches the Looper on and off. Off, it stops and keeps the loop, passes the input through, "
-                                 "and its other footswitches do nothing (MIDI-learnable)");
+        bypassSwitch.setTooltip ("Turn the Looper on or off. Off keeps the loop and passes the input through");
         addAndMakeVisible (bypassSwitch);
 
         // The knobs, as a pedal's
@@ -114,15 +113,14 @@ public:
 
         setUpKnob (levelSlider, levelLabel, "Loop Volume", 1.0, "How loud the loop plays");
         setUpKnob (feedbackSlider, feedbackLabel, "Older Layers", 1.0,
-                   "How much of the earlier layers each overdub keeps. Lower values fade them out");
+                   "How much of the earlier layers each overdub keeps");
         levelBinding = std::make_unique<InternalSliderBinding> (looper.getLevelParameter(), levelSlider);
         feedbackBinding = std::make_unique<InternalSliderBinding> (looper.getFeedbackParameter(), feedbackSlider);
 
         reverseButton.setButtonText ("Reverse");
-        reverseButton.setTooltip ("Play the loop in reverse (MIDI-learnable)");
+        reverseButton.setTooltip ("Play the loop in reverse");
         halfSpeedButton.setButtonText ("Half Speed");
-        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower, as a tape slowed down. On while the first loop is recorded, "
-                                    "it records at half speed: twice as long, and an octave higher at full speed (MIDI-learnable)");
+        halfSpeedButton.setTooltip ("Play the loop at half speed, an octave lower");
         reverseBinding = std::make_unique<InternalButtonBinding> (looper.getReverseParameter(), reverseButton);
         halfSpeedBinding = std::make_unique<InternalButtonBinding> (looper.getHalfSpeedParameter(), halfSpeedButton);
         bypassBinding = std::make_unique<InternalButtonBinding> (looper.getBypassParam(), bypassSwitch);
@@ -136,17 +134,17 @@ public:
 
         startBox.addItemList ({ "Immediately", "After a 1-Bar Count-in", "When Sound Starts" }, 1);
         startBox.setSelectedItemIndex ((int) looper.getStart(), juce::dontSendNotification);
-        startBox.setTooltip ("When the first recording starts: immediately, after a one-bar count-in, or when sound comes in");
+        startBox.setTooltip ("How the first recording starts");
         startBox.onChange = [this] { looper.setStart ((LooperNode::Start) startBox.getSelectedItemIndex()); update(); };
         addAndMakeVisible (startBox);
 
         syncButton.setButtonText ("Sync to Tempo");
-        syncButton.setTooltip ("Round the first loop to whole bars at the preset's tempo");
+        syncButton.setTooltip ("Round the first loop to whole bars");
         syncButton.setToggleState (looper.isSyncedToTempo(), juce::dontSendNotification);
         syncButton.onClick = [this] { looper.setSyncedToTempo (syncButton.getToggleState()); };
 
         fadeButton.setButtonText ("Fade Out on Stop");
-        fadeButton.setTooltip ("Fade the loop out over 3 seconds on Stop. Press Stop again to stop at once");
+        fadeButton.setTooltip ("Fade out over 3 seconds. Press Stop again to stop at once");
         fadeButton.setToggleState (looper.isFadingOnStop(), juce::dontSendNotification);
         fadeButton.onClick = [this] { looper.setFadingOnStop (fadeButton.getToggleState()); };
 
@@ -157,12 +155,12 @@ public:
             addAndMakeVisible (b);
 
         saveButton.setButtonText ("Save as File...");
-        saveButton.setTooltip ("Export the loop as a 24-bit WAV file. Loops aren't saved with presets");
+        saveButton.setTooltip ("Save the loop as a WAV file. Loops aren't saved with presets");
         saveButton.onClick = [this] { save(); };
         addAndMakeVisible (saveButton);
 
         loadButton.setButtonText ("Load File...");
-        loadButton.setTooltip ("Load an audio file as the loop, in place of the one there. You can also drop a file on the window");
+        loadButton.setTooltip ("Replace the loop with an audio file. You can also drop one here");
         loadButton.onClick = [this] { chooseFileToLoad(); };
         addAndMakeVisible (loadButton);
 
@@ -608,7 +606,7 @@ private:
         mainSwitch.setMomentary (caption);
         mainSwitch.setLedColour (getStateColour (s));
         mainSwitch.setToggleState (lit && ! off, juce::dontSendNotification);
-        mainSwitch.setTooltip (getMainTip (s, start) + " (MIDI-learnable)");
+        mainSwitch.setTooltip (getMainTip (s, start));
 
         // Play Once lit while it plays once; Stop, while fading out, stops at once
         onceSwitch.setLedColour (Curve::Colours::success);

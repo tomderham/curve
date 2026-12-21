@@ -61,7 +61,7 @@ class GateMeter final : public MeterDisplay,
 public:
     explicit GateMeter (NoiseGateNode& owner) : node (owner)
     {
-        setTooltip ("What the gate hears, against where it opens (bright line) and closes (dim line); the shaded part is where it fades a decaying note out");
+        setTooltip ("What the gate hears. It opens at the bright line and closes at the dim one");
     }
 
     void setColour (juce::Colour c) { colour = c; repaint(); }
@@ -536,28 +536,28 @@ public:
             content.addAndMakeVisible (b);
             ++i;
         }
-        guitarButton.setTooltip ("Threshold and Decay; the rest is set for guitar, and a decaying note's tail fades with it");
-        studioButton.setTooltip ("Every control: ratio, range, timing and key filters, for drums, vocals and mixing");
+        guitarButton.setTooltip ("Simple gate for guitar, with just Threshold and Decay");
+        studioButton.setTooltip ("Every control, for drums, vocals and mixing");
 
-        knob (thresholdSlider, thresholdLabel, "Threshold", "threshold", "Where it opens; Calibrate sets it from your noise and your softest playing");
-        knob (decaySlider, decayLabel, "Decay", "decay", "The fastest it closes, as the time to fall 60 dB; a slowly decaying note fades out more gently than this");
+        knob (thresholdSlider, thresholdLabel, "Threshold", "threshold", "Level that opens the gate. Calibrate can set it for you");
+        knob (decaySlider, decayLabel, "Decay", "decay", "How fast the gate closes");
         knob (hysteresisSlider, hysteresisLabel, "Hysteresis", "hysteresis", "How far below the threshold it closes, so it doesn't flutter");
-        knob (ratioSlider, ratioLabel, "Ratio", "ratio", "How steeply it turns down below the threshold: \xe2\x88\x9e:1 is a gate, lower ratios expand and follow a decay");
-        knob (rangeSlider, rangeLabel, "Range", "range", "The most it turns down; -10 to -20 dB sounds natural on drums");
+        knob (ratioSlider, ratioLabel, "Ratio", "ratio", "How steeply it turns down below Threshold; \xe2\x88\x9e:1 is a gate");
+        knob (rangeSlider, rangeLabel, "Range", "range", "The most it turns the sound down");
         knob (kneeSlider, kneeLabel, "Knee", "knee", "Softens the turn at the threshold");
-        knob (attackSlider, attackLabel, "Attack", "attack", "How fast it opens; slower for swells");
-        knob (holdSlider, holdLabel, "Hold", "hold", "How long it stays open after the level falls below where it closes");
-        knob (releaseSlider, releaseLabel, "Release", "release", "How fast it closes, as the time to fall 60 dB");
-        knob (keyHighPassSlider, keyHighPassLabel, "Key HPF", "keyHighPass", "Filters lows out of what the gate listens to, such as hum or a kick's bleed");
-        knob (keyLowPassSlider, keyLowPassLabel, "Key LPF", "keyLowPass", "Filters highs out of what the gate listens to, such as cymbals");
+        knob (attackSlider, attackLabel, "Attack", "attack", "How fast the gate opens");
+        knob (holdSlider, holdLabel, "Hold", "hold", "How long the gate stays open after the level falls");
+        knob (releaseSlider, releaseLabel, "Release", "release", "How fast the gate closes");
+        knob (keyHighPassSlider, keyHighPassLabel, "Key HPF", "keyHighPass", "Makes the gate ignore lows, such as hum or kick bleed");
+        knob (keyLowPassSlider, keyLowPassLabel, "Key LPF", "keyLowPass", "Makes the gate ignore highs, such as cymbals");
         knob (lookaheadSlider, lookaheadLabel, "Lookahead Time", "lookaheadAmount", "How early it opens, with Lookahead on");
 
-        toggle (keyInputButton, "Key Input: the gate listens to its Key pins, so it can go later in the chain (after a drive or amp sim) keyed by the clean instrument");
-        toggle (keyListenButton, "Hear what the gate listens to, through the key filters");
-        toggle (lookaheadButton, "Opens just before each note, so its attack comes through whole; adds 5 ms of latency");
-        toggle (linkButton, "All channels share one detector, so the stereo image holds");
+        toggle (keyInputButton, "Listen to the Key pins instead, such as the clean guitar before a drive");
+        toggle (keyListenButton, "Hear what the gate listens to");
+        toggle (lookaheadButton, "Open just before each note, to keep its attack. Adds 5 ms of latency");
+        toggle (linkButton, "Open and close all channels together");
 
-        calibrateButton.setTooltip ("Measures your noise and your softest playing, and sets the thresholds between them");
+        calibrateButton.setTooltip ("Set the threshold from your noise and softest playing");
         calibrateButton.onClick = [this] { calibratePanel.begin(); };
         content.addAndMakeVisible (calibrateButton);
 
@@ -572,7 +572,7 @@ public:
         advancedButton.onClick = [this] { showAdvanced(); };
         content.addChildComponent (advancedButton);
 
-        resetButton.setTooltip ("Sets this model's controls back to their defaults");
+        resetButton.setTooltip ("Reset this model's controls to their defaults");
         resetButton.onClick = [this] { node.resetModelControls(); };
         content.addAndMakeVisible (resetButton);
 
@@ -797,8 +797,8 @@ private:
         {
             hintShown = risen;
             calibrateButton.setButtonText (risen ? juce::String (juce::CharPointer_UTF8 ("Calibrate \xe2\x80\xa2")) : juce::String ("Calibrate"));
-            calibrateButton.setTooltip (risen ? "The noise floor has risen since you calibrated: calibrate again"
-                                              : "Measures your noise and your softest playing, and sets the thresholds between them");
+            calibrateButton.setTooltip (risen ? "The noise has risen since you calibrated; calibrate again"
+                                              : "Set the threshold from your noise and softest playing");
         }
     }
 
