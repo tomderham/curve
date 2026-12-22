@@ -23,7 +23,7 @@
 
 你的预设列在[菜单栏面板](menu-bar-panel.md)中，按字母顺序排列，每组场景放在一起，当前预设带有勾号。点按某个预设即可立即切换。Curve 不会先询问，因此请在切换之前存储你想保留的更改。预设也会列在 Curve 的菜单中。
 
-当 Curve 是当前活跃的 App 时（例如有插件窗口在最前面），已载入预设的名称会显示在 macOS 菜单栏中，紧跟在 Curve 之后。点按它并选择 Show Presets，可打开菜单栏图标所打开的面板或菜单，在那里切换预设；选择 Show Editor 则显示编辑器。尚未存储的预设显示为 Untitled。[Transport](curve-plugins.md#transport) 窗口也会显示名称，这在舞台布局中很有用。当预设包含 Master 节点时，两处还会在圆点之后显示母线预设的名称。
+当 Curve 是当前活跃的 App 时（例如有插件窗口在最前面），已载入预设的名称会显示在 macOS 菜单栏中，紧跟在 Curve 之后。点按它并选择 Show Presets，可打开菜单栏图标所打开的面板或菜单，在那里切换预设；选择 Show Editor 则显示编辑器。尚未存储的预设显示为 Untitled。[Transport](tools-and-playback.md#transport) 窗口也会显示名称，这在舞台布局中很有用。当预设包含 Master 节点时，两处还会在圆点之后显示母线预设的名称。
 
 你也可以[用键盘](keyboard-shortcuts.md)或[用 MIDI 控制器](midi-control.md)切换预设。要直接载入预设文件，请将它拖到编辑器窗口上。
 

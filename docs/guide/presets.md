@@ -23,7 +23,7 @@ By default, if you quit Curve with unsaved changes, it keeps them and restores t
 
 Your presets are listed in the [menu bar panel](menu-bar-panel.md), in alphabetical order, with each group of scenes together, and the current one has a check mark. Click one to switch to it straight away. Curve doesn't ask first, so save any changes you want to keep before you switch. They're also listed in Curve's menu.
 
-While Curve is the active app, for example with a plug-in window in front, the loaded preset's name is in the macOS menu bar, just after Curve. Click it and choose Show Presets to open what the menu bar icon opens, the panel or its menu, where you can switch, or Show Editor. A preset that isn't saved yet shows as Untitled. The [Transport](curve-plugins.md#transport) window shows the name too, which is useful in a stage layout. While the preset has a Master node, both also show the master preset's name, after a dot.
+While Curve is the active app, for example with a plug-in window in front, the loaded preset's name is in the macOS menu bar, just after Curve. Click it and choose Show Presets to open what the menu bar icon opens, the panel or its menu, where you can switch, or Show Editor. A preset that isn't saved yet shows as Untitled. The [Transport](tools-and-playback.md#transport) window shows the name too, which is useful in a stage layout. While the preset has a Master node, both also show the master preset's name, after a dot.
 
 You can also switch presets [from the keyboard](keyboard-shortcuts.md) or [from a MIDI controller](midi-control.md). To load a preset file directly, drag it onto the editor window.
 

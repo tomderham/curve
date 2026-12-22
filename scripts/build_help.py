@@ -227,21 +227,27 @@ def page_title(markdown, fallback):
     return match.group(1) if match else fallback
 
 
-# The page whose entries each get an anchor, for an effect window's help button to open
-PLUGIN_PAGE = "curve-plugins.md"
+# The pages whose entries each get an anchor, for an effect window's help button to open. A name
+# used on more than one gets its anchor on the first listed here.
+PLUGIN_PAGES = ["eq-and-dynamics.md", "amps-headphones-stereo.md", "tuning-and-pitch.md",
+                "drive-and-saturation.md", "modulation-and-filters.md", "delay-and-reverb.md",
+                "tools-and-playback.md"]
 PLUGIN_ENTRY = re.compile(r"^- \*\*([^*]+?)[:\uff1a]\*\*", re.MULTILINE)
 
 
-def plugin_anchors(english_markdown):
-    """The anchor for each top-level entry of the English plug-ins page, in order, as
-    Curve::EffectHelp::anchorFor() makes it from a plug-in's name: "plugin-" and its slug, e.g.
-    plugin-bbd-modulation. None for a name already used higher up, e.g. the Metronome's Volume."""
-    anchors, seen = [], set()
-    for match in PLUGIN_ENTRY.finditer(english_markdown):
-        anchor = "plugin-" + re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
-        anchors.append(None if anchor in seen else anchor)
-        seen.add(anchor)
-    return anchors
+def plugin_anchors(english_guide_dir):
+    """For each plug-in page, the anchor for each of its top-level entries in the English guide, in
+    order, as Curve::EffectHelp::anchorFor() makes it from a plug-in's name: "plugin-" and its slug,
+    e.g. plugin-bbd-modulation. None for a name already used, e.g. the Metronome's Volume."""
+    pages, seen = {}, set()
+    for name in PLUGIN_PAGES:
+        anchors = []
+        for match in PLUGIN_ENTRY.finditer((english_guide_dir / name).read_text(encoding="utf-8")):
+            anchor = "plugin-" + re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
+            anchors.append(None if anchor in seen else anchor)
+            seen.add(anchor)
+        pages[name] = anchors
+    return pages
 
 
 def add_plugin_anchors(markdown, anchors):
@@ -271,7 +277,7 @@ def build_book_pages(guide_dir, book, language, english_guide_dir):
     (pages_dir / "style.css").write_text(STYLESHEET, encoding="utf-8")
     (pages_dir / "toc.js").write_text(TOC_SCRIPT.format(toc=json.dumps(toc_html(guide_dir, language))), encoding="utf-8")
 
-    anchors = plugin_anchors((english_guide_dir / PLUGIN_PAGE).read_text(encoding="utf-8"))
+    anchors = plugin_anchors(english_guide_dir)
 
     for source in sorted(guide_dir.glob("*.md")):
         markdown = source.read_text(encoding="utf-8")
@@ -284,7 +290,7 @@ def build_book_pages(guide_dir, book, language, english_guide_dir):
             # Help Viewer uses this tag to find the book's title page
             apple_title=f'<meta name="AppleTitle" content="{BOOK_TITLE}">\n' if is_index else "",
             title=html.escape(title),
-            body=convert_page(markdown, anchors if source.name == PLUGIN_PAGE else None)), encoding="utf-8")
+            body=convert_page(markdown, anchors.get(source.name))), encoding="utf-8")
 
     images = guide_dir / "images"
 

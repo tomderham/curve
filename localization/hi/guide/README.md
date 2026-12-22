@@ -19,7 +19,14 @@ Curve, macOS के लिए एक मुफ़्त और हल्का �
 
 ## प्लग-इन और EQ
 
-- [Curve Plug-ins](curve-plugins.md): हर बिल्ट-इन प्लग-इन और उसका काम, जिनमें Audio Recorder, Looper, Player, Metronome, Transport, Score Viewer और Music Remote शामिल हैं।
+- [Curve Plug-ins](curve-plugins.md): बिल्ट-इन प्लग-इन की विंडो और प्रीसेट कैसे काम करते हैं, और हर प्लग-इन का वर्णन कहाँ है।
+- [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
+- [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
+- [ऐम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Delay, Invert Phase, A/B Switch
+- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
+- [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
+- [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
+- [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
 - [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md): हेडफ़ोन प्रोफ़ाइल खोजें, या किसी फ़ाइल से EQ कर्व इम्पोर्ट करें।
 
 ## कंट्रोल

@@ -9,6 +9,8 @@ import re
 import sys
 from pathlib import Path
 
+from build_help import slug
+
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "guide"
 LOCALIZATION = ROOT / "localization"
@@ -33,11 +35,35 @@ def used_labels(text, terms):
     text = re.sub(r"\[([^\]]*)\]\(", lambda m: m.group(0) if m.group(1) in terms else "](", text)
 
     for term in terms:
-        if term in text:
+        # Not the start of a longer word: the label High isn't used by "Higher"
+        pattern = re.escape(term) + (r"(?![a-z])" if term[-1].isalpha() else "")
+
+        if re.search(pattern, text):
             found.append(term)
-            text = text.replace(term, "\0")
+            text = re.sub(pattern, "\0", text)
 
     return found
+
+
+def heading_numbers(links, page):
+    """A translation's headings have their own anchors, so a link to one is compared by the
+    heading's position on its page. An anchor that no heading has is left as it is."""
+    numbered = []
+
+    for link in links:
+        name, hash_, anchor = link.partition("#")
+        target = page.parent / name if name else page
+
+        if hash_ and target.is_file():
+            headings = re.findall(r"^#+ +(.*)$", target.read_text(encoding="utf-8"), re.MULTILINE)
+            slugs = [slug(heading) for heading in headings]
+
+            if anchor in slugs:
+                link = f"{name}#{slugs.index(anchor) + 1}"
+
+        numbered.append(link)
+
+    return sorted(numbered)
 
 
 def structure(text):
@@ -63,6 +89,9 @@ def check_page(source, translated, terms):
         actual["links"].remove(CORRECTIONS_LINK)
     elif source.name == "README.md":
         problems.append("the machine translation note is missing")
+
+    expected["links"] = heading_numbers(expected["links"], source)
+    actual["links"] = heading_numbers(actual["links"], translated)
 
     for name, value in expected.items():
         if actual[name] != value:
