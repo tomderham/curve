@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <numeric>
+
 #include "Faceplate.h"
 
 namespace Curve::Faceplate
@@ -24,7 +26,8 @@ namespace Curve::Faceplate
     sound, worked out by the effect's own code at the controls as set:
     - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
     - an envelope in dB (echoes, a gain), dimmed up to a time (the input that starts it), or
-    - levels, a waveform's cycles, or a spectrum, as lines named in a key.
+    - levels, a waveform's cycles, or a spectrum, as lines named in a key, or
+    - a tone's partials, as bars.
     Drawn when the controls change; it doesn't move. The editor puts any live readout over
     getPlotArea().
 */
@@ -79,6 +82,7 @@ public:
         envelope.clear();
         levels.clear();
         cycle = spectrum = pitch = false;
+        partials.clear();
         marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
@@ -94,6 +98,7 @@ public:
         values.clear();
         levels.clear();
         cycle = spectrum = pitch = false;
+        partials.clear();
         envelope = std::move (newPeaks);
         dimSeconds = dimUntil;
         colour = newColour;
@@ -116,6 +121,7 @@ public:
         values.clear();
         envelope.clear();
         cycle = spectrum = pitch = false;
+        partials.clear();
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
@@ -144,6 +150,27 @@ public:
         spectrum = true;
         spectrumRange = { newFloorDb, newTopDb };
         marks = std::move (newMarks);
+    }
+
+    /** Partials, such as a tone and the harmonics made from it, as bars at their frequencies, from
+        partialsLowHz to spectrumHighHz on a log scale, up from floorDb to topDb; the dim ones named
+        by one key, the others by another. One under floorDb isn't drawn. */
+    struct Partial
+    {
+        double hz = 0.0;
+        float db = 0.0f;
+        bool dim = false;
+    };
+
+    static constexpr double partialsLowHz = 500.0;
+
+    void setPartials (std::vector<Partial> newPartials, juce::String dimName, juce::String name, juce::Colour newColour,
+                      juce::String newCaption, float newFloorDb, float newTopDb)
+    {
+        // The names alone as levels, for the key
+        setLevels ({ { {}, std::move (name) }, { {}, std::move (dimName), true } }, newColour, std::move (newCaption), true);
+        spectrumRange = { newFloorDb, newTopDb };
+        partials = std::move (newPartials);
     }
 
     /** Pitches in semitones (0 = the note played) over the window's seconds, in equal slices, on a
@@ -175,7 +202,9 @@ public:
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
-        if (spectrum)
+        if (! partials.empty())
+            drawPartials (g, area, plot.withTrimmedBottom (9.0f));
+        else if (spectrum)
             drawSpectrum (g, area, plot.withTrimmedBottom (9.0f));
         else if (pitch)
             drawPitches (g, area, plot);
@@ -196,7 +225,7 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        if (! spectrum)
+        if (! spectrum && partials.empty())
             g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
                         juce::Justification::centredRight, false);
         return area;
@@ -401,9 +430,12 @@ private:
     void drawKey (juce::Graphics& g, juce::Rectangle<float> area)
     {
         const juce::FontOptions font (9.0f);
-        float x = area.getX() + (float) juce::GlyphArrangement::getStringWidthInt (font, caption) + 10.0f;
+        float x = area.getX() + (caption.isEmpty() ? 0.0f : (float) juce::GlyphArrangement::getStringWidthInt (font, caption) + 10.0f);
         g.setFont (font);
-        for (size_t k = 0; k < levels.size(); ++k)
+        // In the order given, but for partials the dim one first, as its bar is
+        std::vector<size_t> order (levels.size());
+        std::iota (order.begin(), order.end(), (size_t) 0);
+        for (auto k : partials.empty() ? order : dimFirst())
         {
             if (levels[k].name.isEmpty())
                 continue;
@@ -513,6 +545,39 @@ private:
     }
 
     /** The lines' order of drawing: the dim ones first, under the others. */
+    void drawPartials (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        const float floorDb = spectrumRange.getStart(), topDb = spectrumRange.getEnd();
+        const auto yFor = [&] (float db) { return plot.getBottom() - plot.getHeight() * (juce::jlimit (floorDb, topDb, db) - floorDb) / (topDb - floorDb); };
+        const auto xFor = [&] (double hz)
+        {
+            return plot.getX() + plot.getWidth() * (float) (std::log (hz / partialsLowHz) / std::log (spectrumHighHz / partialsLowHz));
+        };
+
+        for (float db = std::ceil (floorDb / 24.0f) * 24.0f; db <= topDb; db += 24.0f)
+            drawGridLine (g, area, plot, yFor (db), juce::String ((int) db) + " dB");
+        g.setFont (juce::FontOptions (9.0f));
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        for (int khz : { 1, 2, 5, 10, 20 })
+            g.drawText (juce::String (khz) + " kHz", juce::Rectangle<float> (xFor (1000.0 * khz) - 20.0f, plot.getBottom() + 1.0f, 40.0f, 10.0f),
+                        juce::Justification::centred, false);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawHorizontalLine (juce::roundToInt (plot.getBottom()), plot.getX(), plot.getRight());
+
+        for (const auto& p : partials)
+        {
+            if (p.db <= floorDb)
+                continue;
+            const auto bar = juce::Rectangle<float> (5.0f, plot.getBottom() - yFor (p.db)).withPosition (xFor (p.hz) - 2.5f, yFor (p.db));
+            const auto shade = shadeFor (p.dim ? 1 : 0);
+            g.setColour (shade.withAlpha (0.25f));
+            g.fillRect (bar.expanded (1.5f, 0.0f));
+            g.setColour (shade);
+            g.fillRect (bar);
+        }
+        drawKey (g, area);
+    }
+
     std::vector<size_t> dimFirst() const
     {
         std::vector<size_t> order;
@@ -569,6 +634,7 @@ private:
     std::vector<double> values, marks;
     std::vector<float> envelope;
     std::vector<Level> levels;
+    std::vector<Partial> partials;
     juce::StringArray markNames;
     double dimSeconds = 0.0;
     bool decibels = false, cycle = false, spectrum = false, pitch = false;

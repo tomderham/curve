@@ -35,34 +35,39 @@
 #include <cmath>
 #include <vector>
 
-#include "PreviewSpectrum.h"
-
 //==============================================================================
 /**
-    A harmonic exciter: a copy of the signal is high-passed at Tune, driven into a shaper that makes
-    harmonics, high-passed again (which takes out the DC and the low difference tones the shaper
-    makes), and mixed back under the dry signal. The dry passes untouched, so the effect adds
-    brightness and presence above Tune without boosting the treble the way an EQ does.
+    A harmonic exciter: a copy of the signal is high-passed at Tune and turned into harmonics, and
+    only those are mixed back in with the dry signal, which passes untouched. So it adds brightness
+    above Tune without boosting the treble that's there, the way an EQ does.
 
-    The shaper blends an odd-harmonic curve (tanh) with an even-harmonic one (a softened |x|,
-    which makes the octave above and no fundamental). Drive sets how hard the band hits it, and the
-    band's level is divided by the same gain afterwards, so Drive changes how much harmonic there
-    is, not how loud the band is. Mix sets how much of the band is added.
+    The band is leveled before the shaper and given its level back after it, so quiet and loud
+    playing get the same proportion of harmonics. The leveling takes about 20 ms to catch a note, so
+    the start of one drives the shaper harder and gets more of them. Drive sets the level the band
+    is leveled to, and comes off again after the shaper: lower gives fewer and softer harmonics,
+    higher a harder-edged mix, whatever the level of the signal.
 
-    What the shaper adds on top of the band's linear part runs at twice the host rate, through a
-    linear-phase half-band pair, and with first-order antiderivative antialiasing (ADAA) there, so
-    the harmonics that would fold back past Nyquist as inharmonic tones are kept well down. The
-    pair delays it by exactly latencySamples, and the dry signal and the band's linear part are
-    delayed by the same, so all three stay aligned. Bypass (Controls::active) fades out what's
-    added over 15 ms and keeps the delay, so the timing doesn't shift. Each channel has its own
-    state.
+    Harmonics goes from mostly the octave above to a rich mix of even and odd ones. The even curve
+    is a softened |x|, whose knee tightens as Harmonics goes up. The odd one is the difference of
+    two tanhs, weighted so that the band itself cancels. A second high-pass takes out the DC and
+    the low difference tones the shaper makes.
+
+    The shaper runs at twice the host rate, through a linear-phase half-band pair, and with
+    first-order antiderivative antialiasing (ADAA) there, so the harmonics that would fold back past
+    Nyquist as inharmonic tones are kept well down. The pair delays it by exactly latencySamples,
+    and the dry signal is delayed by the same. Bypass (Controls::active) fades out what's added
+    over 15 ms and keeps the delay, so the timing doesn't shift. Each channel has its own state.
 */
 namespace ExciterDsp
 {
 constexpr double pi = 3.14159265358979323846;
-constexpr double minTuneHz = 1000.0, maxTuneHz = 10000.0;
-constexpr double driveRangeDb = 30.0;   // Drive at 100%
-constexpr double evenKnee = 0.5;        // the softened |x|: sqrt (x^2 + c^2) - c, about x^2 below c
+constexpr double minTuneHz = 800.0, maxTuneHz = 10000.0;
+constexpr double minDriveDb = -24.0, maxDriveDb = 12.0;
+constexpr double attackSeconds = 0.020, releaseSeconds = 0.050;   // the leveling's
+constexpr double levelingBias = 1.283909;    // where that settles on a steady sine's power, against its mean
+constexpr double onsetSeconds = 0.001;     // a follower quick enough to tell a note's start by
+constexpr double floorLevel = 3.0e-4;   // about -70 dBFS: under it, the harmonics fade out with the sound
+constexpr double fullMixGain = 4.0;     // Mix at 100%: more than anyone needs
 
 /** The half-band pair's delay, there and back: the whole effect's latency, in host samples. */
 constexpr int latencySamples = 15;
@@ -71,57 +76,93 @@ struct Controls
 {
     bool active = true;       // false: bypassed, the dry passing through (delayed)
     double tuneHz = 3000.0;
-    double drive = 0.5;       // 0-1
-    double harmonics = 0.3;   // 0 odd, 1 even
-    double mix = 0.3;         // 0-1: the band added at up to its own level
+    double driveDb = 0.0;     // -24 to 12: how hard the leveled band drives the shaper
+    double harmonics = 0.3;   // 0 mostly the octave, 1 rich
+    double mix = 0.3;         // 0-1: how much of the harmonics is added
     bool solo = false;        // only what's added
 };
 
-inline double driveGain (double drive) noexcept
-{
-    return std::pow (10.0, std::clamp (drive, 0.0, 1.0) * driveRangeDb / 20.0);
-}
-
 //==============================================================================
-/** The shaper's nonlinear part, without its linear slope at 0: the odd curve's tanh x - x, and the
-    even curve, blended by h. Its antiderivative is the ADAA's. */
+/** The leveled band (a steady sine peaks at about 1, times Drive) to harmonics, with none of the band itself.
+    Its antiderivative is the ADAA's. */
 struct Shaper
 {
+    double knee = 1.0, evenGain = 1.0, oddGain = 0.0, oddBalance = 0.0;
+    double soft = 1.0;   // the steepness of the odd curve's second tanh
+
+    static constexpr double oddSteep = 3.0;
+
+    /** Driven past 0 dB, the odd curve's second tanh stays as soft as it is there: were both to
+        harden into the same square, they'd cancel, and the odd harmonics with them. */
+    static double softSteepness (double gain) noexcept { return 1.0 / std::max (1.0, gain); }
+
+    /** What takes the fundamental out of the odd curve, for a sine of the peak Drive gives it: the
+        ratio of the two tanhs' fundamentals, every dB from minDriveDb to maxDriveDb. */
+    static const std::array<double, 37>& balances()
+    {
+        static_assert (maxDriveDb - minDriveDb == 36.0, "an entry for each dB");
+        static const std::array<double, 37> table = []
+        {
+            std::array<double, 37> t {};
+            for (size_t i = 0; i < t.size(); ++i)
+            {
+                const double peak = std::pow (10.0, (minDriveDb + (double) i) / 20.0);
+                const double softer = softSteepness (peak);
+                double steep = 0.0, plain = 0.0;
+                for (int k = 0; k < 256; ++k)
+                {
+                    const double s = std::sin (0.5 * pi * (k + 0.5) / 256.0);
+                    steep += s * std::tanh (oddSteep * peak * s);
+                    plain += s * std::tanh (softer * peak * s);
+                }
+                t[i] = steep / plain;
+            }
+            return t;
+        }();
+        return table;
+    }
+
+    void set (double harmonics, double driveDb) noexcept
+    {
+        const auto& table = balances();
+        const double at = std::clamp (driveDb, minDriveDb, maxDriveDb) - minDriveDb;
+        const size_t i = std::min ((size_t) at, table.size() - 2);
+        oddBalance = table[i] + (at - (double) i) * (table[i + 1] - table[i]);
+
+        const double h = std::clamp (harmonics, 0.0, 1.0);
+        knee = std::pow (0.1, h);                          // 1 to 0.1
+        evenGain = 1.0 / (std::sqrt (1.0 + knee * knee) - knee) * 0.41421356237309505;   // the same height at 1
+        // ...and is made up for Drive's gain, which comes off again after the shaper
+        soft = softSteepness (std::pow (10.0, driveDb / 20.0));
+        oddGain = 0.6 * h / soft;
+    }
+
     static double logCosh (double x) noexcept
     {
         const double a = std::abs (x);
         return a + std::log1p (std::exp (-2.0 * a)) - 0.69314718055994530942;
     }
 
-    static double even (double x) noexcept
+    double value (double x) const noexcept
     {
-        return std::sqrt (x * x + evenKnee * evenKnee) - evenKnee;
+        return evenGain * (std::sqrt (x * x + knee * knee) - knee)
+             + oddGain * (std::tanh (oddSteep * x) - oddBalance * std::tanh (soft * x));
     }
 
-    static double evenIntegral (double x) noexcept
+    double integral (double x) const noexcept
     {
-        const double c = evenKnee, s = std::sqrt (x * x + c * c);
-        return 0.5 * (x * s + c * c * std::asinh (x / c)) - c * x;
+        const double c = knee, root = std::sqrt (x * x + c * c);
+        return evenGain * (0.5 * (x * root + c * c * std::asinh (x / c)) - c * x)
+             + oddGain * (logCosh (oddSteep * x) / oddSteep - oddBalance * logCosh (soft * x) / soft);
     }
 
-    /** The residual, f(x) - (1 - h) x. */
-    static double residual (double x, double h) noexcept
-    {
-        return (1.0 - h) * (std::tanh (x) - x) + h * even (x);
-    }
-
-    static double residualIntegral (double x, double h) noexcept
-    {
-        return (1.0 - h) * (logCosh (x) - 0.5 * x * x) + h * evenIntegral (x);
-    }
-
-    /** First-order ADAA of the residual from the last input to this one. */
-    static double antialiased (double x, double previous, double h) noexcept
+    /** First-order ADAA from the last input to this one. */
+    double antialiased (double x, double previous) const noexcept
     {
         const double dx = x - previous;
-        if (std::abs (dx) < 1e-6)
-            return residual (0.5 * (x + previous), h);
-        return (residualIntegral (x, h) - residualIntegral (previous, h)) / dx;
+        if (std::abs (dx) < 1e-5 * (1.0 + std::abs (x)))
+            return value (0.5 * (x + previous));
+        return (integral (x) - integral (previous)) / dx;
     }
 };
 
@@ -212,11 +253,11 @@ private:
 };
 
 //==============================================================================
-/** A two-pole Butterworth high-pass as a state-variable filter (topology-preserving), which
-    stays well behaved as its frequency moves. */
+/** A two-pole high-pass as a state-variable filter (topology-preserving), which stays well behaved
+    as its frequency moves. */
 struct HighPass
 {
-    double a1 = 1.0, a2 = 0.0, a3 = 0.0, k = 1.41421356237309505;
+    double a1 = 1.0, a2 = 0.0, a3 = 0.0, k = 1.41421356237309505;   // k is 1/Q: Butterworth
 
     void set (double hz, double rate) noexcept
     {
@@ -248,8 +289,12 @@ public:
         rate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         smoothing = 1.0 - std::exp (-1.0 / (0.02 * rate));
         activeStep = 1.0 / (0.015 * rate);
+        attack = 1.0 - std::exp (-1.0 / (attackSeconds * rate));
+        onset = 1.0 - std::exp (-1.0 / (onsetSeconds * rate));
+        release = 1.0 - std::exp (-1.0 / (releaseSeconds * rate));
         channels.assign ((size_t) std::max (1, numChannels), Channel {});
         halfBandCoefficients();   // made here, rather than on the audio thread's first block
+        Shaper::balances();
         reset();
     }
 
@@ -259,9 +304,11 @@ public:
     {
         current = target;
         current.tuneHz = std::clamp (target.tuneHz, minTuneHz, maxTuneHz);
+        current.driveDb = std::clamp (target.driveDb, minDriveDb, maxDriveDb);
         dry = target.solo && target.active ? 0.0 : 1.0;
         active = target.active ? 1.0 : 0.0;
         updateFilters();
+        shaper.set (current.harmonics, current.driveDb);
         for (auto& ch : channels)
             ch = Channel {};
         countdown = 0;
@@ -271,12 +318,12 @@ public:
     {
         const int count = std::min (numChannels, (int) channels.size());
         const double tuneTarget = std::clamp (target.tuneHz, minTuneHz, maxTuneHz);
-        const double driveTarget = std::clamp (target.drive, 0.0, 1.0);
+        const double driveTarget = std::clamp (target.driveDb, minDriveDb, maxDriveDb);
         const double harmonicsTarget = std::clamp (target.harmonics, 0.0, 1.0);
         const double mixTarget = std::clamp (target.mix, 0.0, 1.0);
         for (int n = 0; n < numSamples; ++n)
         {
-            current.drive += smoothing * (driveTarget - current.drive);
+            current.driveDb += smoothing * (driveTarget - current.driveDb);
             current.harmonics += smoothing * (harmonicsTarget - current.harmonics);
             current.mix += smoothing * (mixTarget - current.mix);
             dry += smoothing * ((target.solo && target.active ? 0.0 : 1.0) - dry);
@@ -284,6 +331,7 @@ public:
             if (--countdown <= 0)
             {
                 countdown = updateInterval;
+                shaper.set (current.harmonics, current.driveDb);
                 if (std::abs (current.tuneHz - tuneTarget) > 1e-6 * tuneTarget)
                 {
                     // In log frequency, as the knob moves
@@ -292,19 +340,13 @@ public:
                     updateFilters();
                 }
             }
-            const double gain = driveGain (current.drive), h = current.harmonics;
-            const double linear = 1.0 - h, amount = current.mix * active / gain;
+            const double gain = std::pow (10.0, current.driveDb / 20.0);
+            const double amount = fullMixGain * current.mix * active;
             for (int c = 0; c < count; ++c)
             {
                 auto& ch = channels[(size_t) c];
                 const double x = std::isfinite (data[c][n]) ? (double) data[c][n] : 0.0;
                 ch.delay[(size_t) ch.position] = x;
-                const auto delayed = [&ch] (double v)
-                {
-                    // Written at position, read latencySamples back: the ring is one longer
-                    ch.bandDelay[(size_t) ch.position] = v;
-                    return ch.bandDelay[(size_t) ((ch.position + 1) % ringLength)];
-                };
                 const double dryOut = ch.delay[(size_t) ((ch.position + 1) % ringLength)];
                 double added = 0.0;
                 if (active > 0.0 && ! ch.running)
@@ -313,23 +355,28 @@ public:
                     ch.before = ch.after = HighPass::State {};
                     ch.twice = TwiceRate {};
                     ch.previous = 0.0;
-                    ch.bandDelay.fill (0.0);
+                    ch.power = ch.onset = 0.0;
+                    ch.levelDelay.fill (floorLevel);
                 }
                 if (active > 0.0 || ch.running)
                 {
-                    const double band = gain * before.process (x, ch.before);
-                    const double residual = ch.twice.process (band, [&ch, h] (double u)
+                    // The band's level (a steady sine's peak), slow enough to let a note's start through
+                    const double band = before.process (x, ch.before), square = 2.0 / levelingBias * band * band;
+                    ch.power += (square > ch.power ? attack : release) * (square - ch.power);
+                    ch.onset += (square > ch.onset ? onset : release) * (square - ch.onset);
+                    const double level = std::max (floorLevel, std::sqrt (ch.power));
+                    // The soft even curve gives a note's start more by itself; the hard one needs help
+                    const double early = std::clamp (std::sqrt (ch.onset) / level - 1.0, 0.0, 1.0);
+                    ch.levelDelay[(size_t) ch.position] = level * (1.0 + current.harmonics * early) / gain;
+                    const double harmonics = ch.twice.process (gain * band / level, [&ch, this] (double u)
                     {
-                        const double r = Shaper::antialiased (u, ch.previous, h);
+                        const double r = shaper.antialiased (u, ch.previous);
                         ch.previous = u;
                         return r;
                     });
-                    added = amount * after.process (linear * delayed (band) + residual, ch.after);
-                    // Faded out, it carries on until the filters' tails have gone
-                    ch.running = active > 0.0 || std::abs (added) > 1e-9 * gain;
+                    added = amount * after.process (harmonics * ch.levelDelay[(size_t) ((ch.position + 1) % ringLength)], ch.after);
+                    ch.running = active > 0.0;
                 }
-                else
-                    delayed (0.0);
                 if (! std::isfinite (added))   // a state gone wrong: start afresh
                 {
                     ch = Channel {};
@@ -341,18 +388,6 @@ public:
         }
     }
 
-    /** The band added, as a gain at hz relative to the dry, at small signals (the shaper's linear
-        part): what the window draws. */
-    static double smallSignalGain (const Controls& c, double hz, double rate) noexcept
-    {
-        // |H(jw)| of the two Butterworth high-passes, by the bilinear transform's warp
-        const double fc = std::clamp (c.tuneHz, minTuneHz, maxTuneHz);
-        const double warped = std::tan (pi * std::min (hz, 0.49 * rate) / rate) / std::tan (pi * fc / rate);
-        const double w4 = std::pow (warped, 4.0);
-        const double hp = w4 / (1.0 + w4);   // |HP|^2 once, so |HP| twice
-        return std::clamp (c.mix, 0.0, 1.0) * (1.0 - std::clamp (c.harmonics, 0.0, 1.0)) * hp;
-    }
-
 private:
     static constexpr int updateInterval = 16;
 
@@ -362,15 +397,18 @@ private:
     {
         HighPass::State before, after;
         TwiceRate twice;
+        double power = 0.0, onset = 0.0;   // the band's, for its level: leveling, and quick
         double previous = 0.0;   // the 2x shaper's last input, for the ADAA
-        std::array<double, ringLength> delay {}, bandDelay {};
+        std::array<double, ringLength> delay {}, levelDelay {};
         int position = 0;
-        bool running = true;     // the wet path runs (it stops once faded out and quiet)
+        bool running = true;     // the wet path runs (it stops once faded out)
     };
 
     void updateFilters() noexcept
     {
-        before.set (current.tuneHz, rate);
+        // A gentle one first (Q 0.5, two equal poles), 3 dB down at Tune
+        before.k = 2.0;
+        before.set (current.tuneHz / 1.5537739740300374, rate);
         after.set (current.tuneHz, rate);
     }
 
@@ -379,43 +417,47 @@ private:
     double active = 1.0, activeStep = 0.001;   // 0 bypassed, faded over 15 ms
     Controls target, current;
     HighPass before, after;
+    Shaper shaper;
+    double attack = 0.001, release = 0.0004, onset = 0.02;
     std::vector<Channel> channels;
     int countdown = 0;
 };
-//==============================================================================
-/** For a picture of what it does: pink noise at -18 dBFS through the exciter as set (not
-    bypassed), at 48 kHz. Returns the noise's levels and what the exciter adds to it (as Solo
-    plays it), in `points` bands from PreviewSpectrum::lowHz to highHz, in dB, the noise's average
-    at 0. */
-struct Spectrum
-{
-    std::vector<float> in, added;
-};
 
-inline Spectrum previewSpectrum (Controls controls, int points)
+//==============================================================================
+/** For a picture of what it does: a steady tone at Tune through it, as set but not bypassed, at
+    48 kHz, and the harmonics it adds, in dB against the tone, from the 2nd up to the 12th or 20 kHz. */
+inline std::vector<double> previewHarmonics (Controls controls)
 {
     constexpr double rate = 48000.0;
+    constexpr int settle = 14400, length = 4800, highest = 12;   // whole cycles of 10 Hz
     controls.active = true;
     controls.solo = true;
-    const int settle = 4800, length = settle + PreviewSpectrum::frameLength * 4;
-    const auto input = PreviewSpectrum::pinkNoise (length, -18.0);
-    auto output = input;
+    controls.tuneHz = 10.0 * std::round (std::clamp (controls.tuneHz, minTuneHz, maxTuneHz) / 10.0);
+
+    constexpr double amplitude = 0.125;
+    std::vector<float> x ((size_t) (settle + length));
+    for (size_t n = 0; n < x.size(); ++n)
+        x[n] = (float) (amplitude * std::sin (2.0 * pi * controls.tuneHz * (double) n / rate));
 
     Exciter exciter;
     exciter.prepare (rate, 1);
     exciter.setControls (controls);
     exciter.reset();
-    constexpr int block = 256;
-    for (int at = 0; at < length; at += block)
-    {
-        float* channel[] = { output.data() + at };
-        exciter.process (channel, 1, std::min (block, length - at));
-    }
+    float* channel[] = { x.data() };
+    exciter.process (channel, 1, (int) x.size());
 
-    Spectrum s { PreviewSpectrum::bandLevels (input, settle, rate, points),
-                 PreviewSpectrum::bandLevels (output, settle, rate, points) };
-    const auto reference = s.in;
-    PreviewSpectrum::relativeTo (reference, { &s.in, &s.added });
-    return s;
+    std::vector<double> levels;
+    for (int k = 2; k <= highest && controls.tuneHz * k <= 20000.0; ++k)
+    {
+        const double step = 2.0 * pi * controls.tuneHz * k / rate;
+        double re = 0.0, im = 0.0;
+        for (int n = 0; n < length; ++n)
+        {
+            re += x[(size_t) (settle + n)] * std::cos (step * n);
+            im += x[(size_t) (settle + n)] * std::sin (step * n);
+        }
+        levels.push_back (20.0 * std::log10 (std::max (1e-10, 2.0 * std::hypot (re, im) / length / amplitude)));
+    }
+    return levels;
 }
 } // namespace ExciterDsp

@@ -31,7 +31,7 @@ namespace
 }
 
 //==============================================================================
-/** The unit's panel: a picture of what it does to pink noise, and its four knobs; Solo and the
+/** The unit's panel: a picture of the harmonics it adds, and its four knobs; Solo and the
     footswitch below. */
 class ExciterEditor final : public Curve::ScalingEditor,
                             private juce::Timer
@@ -47,9 +47,9 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         setUpKnob (tuneSlider, tuneLabel, "Tune", 3000.0, "Adds harmonics to sound above this frequency");
-        setUpKnob (driveSlider, driveLabel, "Drive", 50.0, "Higher adds more harmonics");
-        setUpKnob (harmonicsSlider, harmonicsLabel, "Harmonics", 30.0, "Low is crisp and edgy, high is smooth");
-        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much of the effect is added to the dry sound");
+        setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Low is mild and clean, high is hard-edged, however loud you play");
+        setUpKnob (harmonicsSlider, harmonicsLabel, "Harmonics", 30.0, "Low is subtle and smooth, high is rich and gritty");
+        setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "How much of the harmonics is added to the dry sound");
 
         soloButton.setTooltip ("Hear only what's added");
         soloButton.setColour (juce::TextButton::buttonOnColourId, accentColour);
@@ -111,18 +111,20 @@ private:
         return key;
     }
 
-    /** What it does to pink noise, worked out on the worker by the exciter as set. */
+    /** A tone at Tune, and the harmonics it adds to it, worked out on the worker by the exciter as set. */
     void requestPicture()
     {
         shownKey = pictureKey();
         const auto controls = node.getControls();
         worker.request ([controls, this]
         {
-            auto worked = ExciterDsp::previewSpectrum (controls, 160);
-            return std::function<void()> ([this, spectrum = std::move (worked), tune = controls.tuneHz]
+            auto worked = ExciterDsp::previewHarmonics (controls);
+            return std::function<void()> ([this, added = std::move (worked), tune = controls.tuneHz]
             {
-                graph.setSpectrum ({ { spectrum.added, "added" }, { spectrum.in, "dry", true } }, accentColour,
-                                   "Pink noise at -18 dBFS, and what it adds:", -48.0f, 6.0f, { tune });
+                std::vector<Curve::Faceplate::GraphPanel::Partial> partials { { tune, 0.0f, true } };
+                for (size_t i = 0; i < added.size(); ++i)
+                    partials.push_back ({ tune * (double) (i + 2), (float) added[i] });
+                graph.setPartials (std::move (partials), "input", "added harmonics", accentColour, {}, -60.0f, 6.0f);
             });
         });
     }
@@ -176,12 +178,12 @@ private:
 std::vector<Curve::EffectPresets::Preset> ExciterNode::makeFactoryPresets()
 {
     return {
-        { "Vocal Presence",     { { "tune", 3000.0 }, { "drive", 45.0 }, { "harmonics", 60.0 }, { "mix", 35.0 } } },
-        { "Air",                { { "tune", 8000.0 }, { "drive", 40.0 }, { "harmonics", 70.0 }, { "mix", 30.0 } } },
-        { "Guitar Bite",        { { "tune", 2500.0 }, { "drive", 60.0 }, { "harmonics", 25.0 }, { "mix", 35.0 } } },
-        { "Drum Snap",          { { "tune", 4000.0 }, { "drive", 55.0 }, { "harmonics", 35.0 }, { "mix", 30.0 } } },
-        { "Mix Polish",         { { "tune", 6000.0 }, { "drive", 35.0 }, { "harmonics", 65.0 }, { "mix", 20.0 } } },
-        { "Dull Recording Fix", { { "tune", 4500.0 }, { "drive", 60.0 }, { "harmonics", 50.0 }, { "mix", 50.0 } } },
+        { "Vocal Presence",     { { "tune", 2500.0 }, { "harmonics", 25.0 }, { "mix", 30.0 } } },
+        { "Air",                { { "tune", 8000.0 }, { "harmonics", 10.0 }, { "mix", 35.0 } } },
+        { "Guitar Bite",        { { "tune", 2000.0 }, { "harmonics", 65.0 }, { "mix", 30.0 } } },
+        { "Drum Snap",          { { "tune", 3500.0 }, { "harmonics", 50.0 }, { "mix", 35.0 } } },
+        { "Mix Polish",         { { "tune", 5000.0 }, { "harmonics", 15.0 }, { "mix", 20.0 } } },
+        { "Dull Recording Fix", { { "tune", 3000.0 }, { "harmonics", 40.0 }, { "mix", 50.0 } } },
     };
 }
 
@@ -205,7 +207,16 @@ ExciterNode::ExciterNode()
         range.setSkewForCentre ((float) std::sqrt (ExciterDsp::minTuneHz * ExciterDsp::maxTuneHz));
         tuneParam = add (std::make_unique<InternalParameter> ("tune", "Tune", range, 3000.0f, options));
     }
-    driveParam = add (makePercent ("drive", "Drive", 50.0f));
+    {
+        InternalParameter::Options options;
+        options.label = "dB";
+        options.valueToText = [] (float v)
+        {
+            const int tenths = juce::roundToInt (v * 10.0f);   // so that 0 has no sign
+            return (tenths > 0 ? "+" : "") + juce::String (tenths / 10.0, 1) + " dB";
+        };
+        driveParam = add (std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> ((float) ExciterDsp::minDriveDb, (float) ExciterDsp::maxDriveDb, 0.1f), 0.0f, options));
+    }
     harmonicsParam = add (makePercent ("harmonics", "Harmonics", 30.0f));
     mixParam = add (makePercent ("mix", "Mix", 30.0f));
     soloParam = add (InternalParameter::makeBool ("solo", "Solo", false));
@@ -230,7 +241,7 @@ ExciterDsp::Controls ExciterNode::getControls() const noexcept
     ExciterDsp::Controls c;
     c.active = ! bypassParam->isOn();
     c.tuneHz = tuneParam->get();
-    c.drive = driveParam->get() / 100.0;
+    c.driveDb = driveParam->get();
     c.harmonics = harmonicsParam->get() / 100.0;
     c.mix = mixParam->get() / 100.0;
     c.solo = soloParam->isOn();
@@ -304,8 +315,9 @@ void ExciterNode::fillInPluginDescription (juce::PluginDescription& description)
 void ExciterNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("EXCITER_SETTINGS");
-    for (auto* p : { tuneParam, driveParam, harmonicsParam, mixParam })
+    for (auto* p : { tuneParam, harmonicsParam, mixParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
+    xml.setAttribute ("driveDb", (double) driveParam->get());   // "drive" was a percentage in early states
     xml.setAttribute ("solo", soloParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     if (const auto preset = presets.getStateName(); preset.isNotEmpty())
@@ -331,7 +343,7 @@ void ExciterNode::setStateInformation (const void* data, int sizeInBytes)
         return;
 
     tuneParam->set ((float) xml->getDoubleAttribute ("tune", 3000.0));
-    driveParam->set ((float) xml->getDoubleAttribute ("drive", 50.0));
+    driveParam->set ((float) xml->getDoubleAttribute ("driveDb", 0.0));
     harmonicsParam->set ((float) xml->getDoubleAttribute ("harmonics", 30.0));
     mixParam->set ((float) xml->getDoubleAttribute ("mix", 30.0));
     soloParam->set (xml->getBoolAttribute ("solo", false) ? 1.0f : 0.0f);

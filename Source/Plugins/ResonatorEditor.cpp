@@ -172,7 +172,7 @@ private:
             auto worked = ResonatorDsp::previewSpectrum (controls, 400);
             return std::function<void()> ([this, marks, spectrum = std::move (worked)]
             {
-                graph.setSpectrum ({ { spectrum, {} } }, accent, "The resonators alone, on pink noise at -18 dBFS", -36.0f, 24.0f, marks);
+                graph.setSpectrum ({ { spectrum, "resonators" } }, accent, {}, -36.0f, 24.0f, marks);
             });
         });
     }
