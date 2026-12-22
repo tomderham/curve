@@ -24,22 +24,24 @@
 /**
     An internal AudioProcessor: a volume pedal, and an automatic volume swell (see VolumeDsp).
 
-    Mode: Pedal or Swell. Position (map an expression pedal to it) and Min Volume, the level at
-    the heel; Rise and Sensitivity, for Swell. Position sets the level in both.
+    Mode: Pedal or Swell. Curve: Linear, Audio or Steep, for both. Position (map an expression pedal to it) and Min Volume, the level at
+    the heel; Rise, Sensitivity and Restart, for Swell. Position sets the level in both.
 
-    Any number of channels, in as out, all at the same gain. No latency. It has its own bypass, so
+    Any number of channels, in as out, all at the same gain. No latency, except 10 ms in Swell with Every Note. It has its own bypass, so
     its window can have a footswitch; Curve's bypass drives the same parameter. Switching it glides
     the gain to unity over 15 ms.
 */
 class VolumeNode : public juce::AudioPluginInstance,
                    public Curve::HasLiveView,
-                   public Curve::HasEffectPresets
+                   public Curve::HasEffectPresets,
+                   private juce::AudioProcessorParameter::Listener,
+                   private juce::AsyncUpdater
 {
 public:
     VolumeNode();
     ~VolumeNode() override;
 
-    static const juce::StringArray modeNames;
+    static const juce::StringArray modeNames, curveNames, restartNames;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -70,6 +72,8 @@ public:
 
     //==============================================================================
     InternalParameter& getModeParameter() noexcept         { return *modeParam; }
+    InternalParameter& getCurveParameter() noexcept        { return *curveParam; }
+    InternalParameter& getRestartParameter() noexcept      { return *restartParam; }
     InternalParameter& getPositionParameter() noexcept     { return *positionParam; }
     InternalParameter& getMinVolumeParameter() noexcept    { return *minVolumeParam; }
     InternalParameter& getRiseParameter() noexcept         { return *riseParam; }
@@ -84,7 +88,15 @@ public:
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
 
+    // Mode and Restart change the latency, which is set on the message thread
+    void parameterValueChanged (int, float) override    { triggerAsyncUpdate(); }
+    void parameterGestureChanged (int, bool) override   {}
+    void handleAsyncUpdate() override;
+    std::atomic<double> currentSampleRate { 48000.0 };
+
     InternalParameter* modeParam = nullptr;
+    InternalParameter* curveParam = nullptr;
+    InternalParameter* restartParam = nullptr;
     InternalParameter* positionParam = nullptr;
     InternalParameter* minVolumeParam = nullptr;
     InternalParameter* riseParam = nullptr;

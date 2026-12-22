@@ -94,7 +94,7 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Plug-in | Controles |
 |---|---|
 | Gain | Ganancia y silencio |
-| Volume | Mode, Position, Min Volume, Rise y Sensitivity |
+| Volume | Mode, Curve, Restart, Position, Min Volume, Rise y Sensitivity |
 | Pan | Panorama |
 | Clipper | Ceiling |
 | Tuner | Silencio, referencia y Tone |

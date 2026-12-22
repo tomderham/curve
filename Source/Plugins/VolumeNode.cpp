@@ -19,6 +19,8 @@
 #include "../UI/CurveColours.h"
 
 const juce::StringArray VolumeNode::modeNames { "Pedal", "Swell" };
+const juce::StringArray VolumeNode::curveNames { "Linear", "Audio", "Steep" };
+const juce::StringArray VolumeNode::restartNames { "After Pause", "Every Note" };
 
 namespace
 {
@@ -31,7 +33,7 @@ namespace
 }
 
 //==============================================================================
-/*  The Volume's window: Pedal or Swell, Position and Min Volume, Rise and Sensitivity, a meter
+/*  The Volume's window: Pedal or Swell, Curve, Position and Min Volume, Rise and Sensitivity, a meter
     of the gain now, and the footswitch.
 */
 class VolumeEditor final : public Curve::ScalingEditor
@@ -47,7 +49,7 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 2> modeTips {
-            "Position sets the level. Map an expression pedal with MIDI Learn",
+            "Position sets the level, for an expression pedal",
             "Each new note fades in from silence"
         };
         for (size_t i = 0; i < modeButtons.size(); ++i)
@@ -61,13 +63,56 @@ public:
             content.addAndMakeVisible (b);
         }
 
+        curveLabel.setText ("Curve", juce::dontSendNotification);
+        curveLabel.setFont (juce::FontOptions (11.0f));
+        curveLabel.setJustificationType (juce::Justification::centredRight);
+        curveLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (curveLabel);
+
+        const std::array<const char*, 3> curveTips {
+            "The level follows the pedal or the swell evenly",
+            "Like a pedal's audio taper: more of the loudness comes late",
+            "Most of the loudness comes near the end"
+        };
+        for (size_t i = 0; i < curveButtons.size(); ++i)
+        {
+            auto& b = curveButtons[i];
+            b.setButtonText (VolumeNode::curveNames[(int) i]);
+            b.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i < 2 ? juce::Button::ConnectedOnRight : 0));
+            b.setColour (juce::TextButton::buttonOnColourId, accentColour);
+            b.setColour (juce::TextButton::textColourOnId, Curve::Colours::canvas);
+            b.setTooltip (curveTips[i]);
+            content.addAndMakeVisible (b);
+        }
+
+        restartLabel.setText ("Restart", juce::dontSendNotification);
+        restartLabel.setFont (juce::FontOptions (11.0f));
+        restartLabel.setJustificationType (juce::Justification::centred);
+        restartLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addChildComponent (restartLabel);
+
+        const std::array<const char*, 2> restartTips {
+            "Swell again only once the sound has stopped",
+            "Swell again on each new note, even over a ringing one"
+        };
+        for (size_t i = 0; i < restartButtons.size(); ++i)
+        {
+            auto& b = restartButtons[i];
+            b.setButtonText (VolumeNode::restartNames[(int) i]);
+            b.setConnectedEdges (i == 0 ? juce::Button::ConnectedOnBottom : juce::Button::ConnectedOnTop);
+            b.setColour (juce::TextButton::buttonOnColourId, accentColour);
+            b.setColour (juce::TextButton::textColourOnId, Curve::Colours::canvas);
+            b.setTooltip (restartTips[i]);
+            content.addChildComponent (b);
+        }
+
         setUpKnob (positionSlider, positionLabel, "Position", 100.0,
-                   "Volume: 0% is heel down, 100% toe down. Works in Swell too");
+                   "Volume, from heel down at 0% to toe down at 100%");
         setUpKnob (minVolumeSlider, minVolumeLabel, "Min Volume", (double) VolumeDsp::minVolumeFloorDb - 1.0,
                    "Level with the pedal at the heel");
         setUpKnob (riseSlider, riseLabel, "Rise", 0.6, "How long each note takes to fade in");
         setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity",
-                   -45.0, "Lower catches softer notes; any softer stay silent");
+                   -45.0, "Lower catches softer notes");
 
         content.addAndMakeVisible (meter);
         modeBinding.onParameterChanged = [this] { showMode(); };
@@ -100,12 +145,30 @@ public:
         modeButtons[0].setBounds (14, Curve::Faceplate::Layout::tabsTop, 64, 24);   // as far under the title row as other effects' tabs
         modeButtons[1].setBounds (78, Curve::Faceplate::Layout::tabsTop, 64, 24);
 
-        int left = 10;
-        for (auto [slider, label] : { std::pair { &positionSlider, &positionLabel }, std::pair { &minVolumeSlider, &minVolumeLabel },
-                                      std::pair { &riseSlider, &riseLabel }, std::pair { &sensitivitySlider, &sensitivityLabel } })
+        curveLabel.setBounds (176, Curve::Faceplate::Layout::tabsTop, 44, 24);
+        for (size_t i = 0; i < curveButtons.size(); ++i)
+            curveButtons[i].setBounds (222 + (int) i * 52, Curve::Faceplate::Layout::tabsTop, 52, 24);
+
+        // Only the mode's controls: Swell's fill the four slots, Pedal's two knobs are centered
+        const bool swell = isSwell();
+        int left = 10 + (swell ? 0 : slotWidth);
+        const auto place = [&] (juce::Slider& slider, juce::Label& label)
         {
-            Curve::Faceplate::Layout::placeKnob (*slider, *label, left, knobTop, slotWidth);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop, slotWidth);
             left += slotWidth;
+        };
+        place (positionSlider, positionLabel);
+        if (swell)
+        {
+            place (riseSlider, riseLabel);
+            place (sensitivitySlider, sensitivityLabel);
+            restartLabel.setBounds (left, knobTop, slotWidth, 16);
+            for (size_t i = 0; i < restartButtons.size(); ++i)
+                restartButtons[i].setBounds (left + 2, knobTop + 28 + (int) i * 24, slotWidth - 4, 24);
+        }
+        else
+        {
+            place (minVolumeSlider, minVolumeLabel);
         }
         meter.setBounds (14, knobTop + 108, 4 * slotWidth - 8, 14);
     }
@@ -173,9 +236,12 @@ private:
         const bool swell = isSwell();
         for (auto* c : { (juce::Component*) &riseSlider, (juce::Component*) &riseLabel,
                          (juce::Component*) &sensitivitySlider, (juce::Component*) &sensitivityLabel })
-            c->setEnabled (swell);
-        minVolumeSlider.setEnabled (! swell);
-        minVolumeLabel.setEnabled (! swell);
+            c->setVisible (swell);
+        restartLabel.setVisible (swell);
+        for (auto& b : restartButtons)
+            b.setVisible (swell);
+        minVolumeSlider.setVisible (! swell);
+        minVolumeLabel.setVisible (! swell);
         meter.setTooltip (swell ? "Current gain" : "The gain now");
 
         const int numLive = swell ? 2 : 1;
@@ -183,12 +249,16 @@ private:
     }
 
     VolumeNode& node;
-    juce::Label titleLabel, positionLabel, minVolumeLabel, riseLabel, sensitivityLabel;
+    juce::Label titleLabel, curveLabel, restartLabel, positionLabel, minVolumeLabel, riseLabel, sensitivityLabel;
     std::array<juce::TextButton, 2> modeButtons;
+    std::array<juce::TextButton, 3> curveButtons;
+    std::array<juce::TextButton, 2> restartButtons;
     juce::Slider positionSlider, minVolumeSlider, riseSlider, sensitivitySlider;
     GainMeter meter { node };
 
     InternalChoiceButtonsBinding modeBinding { node.getModeParameter(), { &modeButtons[0], &modeButtons[1] }, 1 };
+    InternalChoiceButtonsBinding curveBinding { node.getCurveParameter(), { &curveButtons[0], &curveButtons[1], &curveButtons[2] }, 2 };
+    InternalChoiceButtonsBinding restartBinding { node.getRestartParameter(), { &restartButtons[0], &restartButtons[1] }, 3 };
     InternalSliderBinding positionBinding    { node.getPositionParameter(), positionSlider };
     InternalSliderBinding minVolumeBinding   { node.getMinVolumeParameter(), minVolumeSlider };
     InternalSliderBinding riseBinding        { node.getRiseParameter(), riseSlider };
@@ -256,11 +326,27 @@ VolumeNode::VolumeNode()
             juce::NormalisableRange<float> ((float) minSensitivityDb, (float) maxSensitivityDb, 1.0f), -45.0f, options));
     }
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
+    curveParam = add (InternalParameter::makeChoice ("curve", "Curve", curveNames, audio));   // after bypass: added later
+    restartParam = add (InternalParameter::makeChoice ("restart", "Restart", restartNames, VolumeDsp::afterPause));
+
+    for (auto* p : { modeParam, restartParam })
+        p->addListener (this);
+    setLatencySamples (0);
 
     presets.attach (*this);
 }
 
-VolumeNode::~VolumeNode() = default;
+VolumeNode::~VolumeNode()
+{
+    for (auto* p : { modeParam, restartParam })
+        p->removeListener (this);
+    cancelPendingUpdate();
+}
+
+void VolumeNode::handleAsyncUpdate()
+{
+    setLatencySamples (VolumeDsp::latencySamples (currentSampleRate, getControls()));
+}
 
 InternalParameter* VolumeNode::add (std::unique_ptr<InternalParameter> parameter)
 {
@@ -273,6 +359,8 @@ VolumeDsp::Controls VolumeNode::getControls() const noexcept
 {
     VolumeDsp::Controls c;
     c.mode = modeParam->getIndex();
+    c.curve = curveParam->getIndex();
+    c.restart = restartParam->getIndex();
     c.position = positionParam->get() / 100.0;
     c.minVolumeDb = minVolumeParam->get();
     c.riseSeconds = riseParam->get();
@@ -283,8 +371,10 @@ VolumeDsp::Controls VolumeNode::getControls() const noexcept
 
 void VolumeNode::prepareToPlay (double sampleRate, int)
 {
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     volume.setControls (getControls());
-    volume.prepare (sampleRate > 0.0 ? sampleRate : 48000.0);
+    volume.prepare (currentSampleRate, getMainBusNumInputChannels());
+    handleAsyncUpdate();
     prepared = true;
 }
 
@@ -344,6 +434,8 @@ void VolumeNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("VOLUME_SETTINGS");
     xml.setAttribute ("mode", modeNames[modeParam->getIndex()]);
+    xml.setAttribute ("curve", curveNames[curveParam->getIndex()]);
+    xml.setAttribute ("restart", restartNames[restartParam->getIndex()]);
     for (auto* p : { positionParam, minVolumeParam, riseParam, sensitivityParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
@@ -371,6 +463,9 @@ void VolumeNode::setStateInformation (const void* data, int sizeInBytes)
 
     const int mode = modeNames.indexOf (xml->getStringAttribute ("mode"));
     modeParam->set ((float) juce::jmax (0, mode));
+    const int curve = curveNames.indexOf (xml->getStringAttribute ("curve"));
+    curveParam->set ((float) (curve >= 0 ? curve : VolumeDsp::audio));
+    restartParam->set ((float) juce::jmax (0, restartNames.indexOf (xml->getStringAttribute ("restart"))));
     for (auto* p : { positionParam, minVolumeParam, riseParam, sensitivityParam })
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
     bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);

@@ -94,7 +94,7 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Plug-in | Bedienelemente |
 |---|---|
 | Gain | Gain und Stummschaltung |
-| Volume | Mode, Position, Min Volume, Rise und Sensitivity |
+| Volume | Mode, Curve, Restart, Position, Min Volume, Rise und Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
 | Tuner | Stummschaltung, Kammerton und Tone |

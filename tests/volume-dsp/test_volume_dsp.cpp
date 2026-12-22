@@ -31,6 +31,14 @@ double db (double x)    { return 20.0 * std::log10 (std::max (x, 1e-12)); }
 
 struct Stereo { std::vector<float> left, right; };
 
+/** The output without the lookahead's delay, to measure against the input. */
+std::vector<float> aligned (std::vector<float> out, double rate, const Controls& c)
+{
+    out.erase (out.begin(), out.begin() + latencySamples (rate, c));
+    out.resize (out.size() + (size_t) latencySamples (rate, c), 0.0f);
+    return out;
+}
+
 using Change = std::function<void (Volume&, Controls&, double)>;
 
 /** Through a fresh Volume in uneven blocks; change(v, c, t) may alter the controls per block. */
@@ -114,6 +122,11 @@ int main()
         checkTrue ("Toe down: the input exactly", run (c, in, rate).left == in.left);
         c.position = 0.5;
         checkRange ("Halfway (dB)", db (gainAt (run (c, in, rate).left, in.left, rate, 0.3)), -12.1, -11.9);
+        c.curve = linear;
+        checkRange ("Halfway, Linear (dB)", db (gainAt (run (c, in, rate).left, in.left, rate, 0.3)), -6.1, -5.9);
+        c.curve = steep;
+        checkRange ("Halfway, Steep (dB)", db (gainAt (run (c, in, rate).left, in.left, rate, 0.3)), -24.2, -24.0);
+        c.curve = audio;
         c.position = 0.0;
         checkRange ("Heel down, Min Volume Off (dB)", db (gainAt (run (c, in, rate).left, in.left, rate, 0.3)), -400.0, -120.0);
         c.minVolumeDb = -20.0;
@@ -148,9 +161,9 @@ int main()
             std::snprintf (name, sizeof name, "%.0f Hz, Rise %.2f s: silent before the note", rate, rise);
             checkRange (name, db (gainAt (out.left, in.left, rate, 0.2) + 1e-9), -400.0, -100.0);
             std::snprintf (name, sizeof name, "%.0f Hz, Rise %.2f s: at a tenth of Rise (dB)", rate, rise);
-            checkRange (name, db (gainAt (out.left, in.left, rate, 0.5 + 0.1 * rise - 0.005)), -40.0, -12.0);
+            checkRange (name, db (gainAt (out.left, in.left, rate, 0.5 + 0.1 * rise - 0.005)), -80.0, -24.0);
             std::snprintf (name, sizeof name, "%.0f Hz, Rise %.2f s: at half of Rise (dB)", rate, rise);
-            checkRange (name, db (gainAt (out.left, in.left, rate, 0.5 + 0.5 * rise - 0.005)), -7.5, -5.0);
+            checkRange (name, db (gainAt (out.left, in.left, rate, 0.5 + 0.5 * rise - 0.005)), -15.0, -10.0);
             std::snprintf (name, sizeof name, "%.0f Hz, Rise %.2f s: full after Rise (dB)", rate, rise);
             checkRange (name, db (gainAt (out.left, in.left, rate, 0.5 + rise + 0.02)), -0.05, 0.05);
         }
@@ -160,12 +173,85 @@ int main()
         Controls c;
         c.mode = swell;
         c.riseSeconds = 0.5;
+        c.restart = everyNote;
         const auto in = plucks (rate, 3.0, { 0.2, 1.5 }, 0.5f, 6.0);
-        const auto out = run (c, in, rate);
+        auto out = run (c, in, rate);
+        out.left = aligned (out.left, rate, c);
         checkRange ("Second pick over a ringing note: full just before it (dB)", db (gainAt (out.left, in.left, rate, 1.48)), -0.05, 0.05);
-        checkRange ("and 50 ms after it, swelling again (dB)", db (gainAt (out.left, in.left, rate, 1.55)), -40.0, -12.0);
+        checkRange ("and 50 ms after it, swelling again (dB)", db (gainAt (out.left, in.left, rate, 1.55)), -20.1, -12.0);
+        double lowest = 1.0;
+        for (double t = 1.49; t < 1.7; t += 0.001)
+            lowest = std::min (lowest, gainAt (out.left, in.left, rate, t));
+        checkRange ("The restart dips to 20 dB down, not to silence (dB)", db (lowest), -20.1, -18.0);
         checkRange ("and full again after Rise (dB)", db (gainAt (out.left, in.left, rate, 2.06)), -0.05, 0.05);
         checkRange ("the largest step at the restart, re the input's", largestStep (out.left, rate, 1.49, 1.52) / largestStep (in.left, rate, 1.49, 1.52), 0.0, 1.0);
+    }
+    for (double gap : { 0.0, 0.04, 0.5 })
+    {
+        // Restart After Pause: playing again over a ringing note, or after a brief mute, stays at
+        // full level; after half a second's silence it swells again
+        const double rate = 48000.0;
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 0.5;
+        auto in = plucks (rate, 3.0, { 0.2 }, 0.5f, 6.0);
+        const auto second = plucks (rate, 3.0, { 1.5 }, 0.5f, 6.0);
+        for (size_t n = 0; n < in.left.size(); ++n)
+        {
+            const double t = (double) n / rate;
+            const bool muted = gap > 0.0 && t >= 1.5 - gap && t < 1.5;
+            const float first = muted || (gap > 0.0 && t >= 1.5) ? 0.0f : in.left[n];
+            in.left[n] = in.right[n] = first + second.left[n];
+        }
+        const auto out = run (c, in, rate);
+        char name[96];
+        std::snprintf (name, sizeof name, "After Pause, %.0f ms mute: 30 ms after the second note (dB)", gap * 1000.0);
+        const bool swellsAgain = gap > 0.2;
+        checkRange (name, db (gainAt (out.left, in.left, rate, 1.53) + 1e-9), swellsAgain ? -200.0 : -0.05, swellsAgain ? -30.0 : 0.05);
+    }
+    {
+        // Every Note: a note played while the last is still swelling restarts it
+        const double rate = 48000.0;
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 2.0;
+        c.restart = everyNote;
+        const auto in = plucks (rate, 3.5, { 0.2, 1.4 }, 0.5f, 2.0);
+        auto out = run (c, in, rate);
+        out.left = aligned (out.left, rate, c);
+        checkRange ("Every Note, part way up: just before the next note (dB)", db (gainAt (out.left, in.left, rate, 1.38)), -12.0, -3.0);
+        checkRange ("and 100 ms after it, swelling again (dB)", db (gainAt (out.left, in.left, rate, 1.5)), -20.1, -15.0);
+    }
+    {
+        // ...but one in the first half of Rise joins it
+        const double rate = 48000.0;
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 2.0;
+        c.restart = everyNote;
+        const auto in = plucks (rate, 3.0, { 0.2, 1.0 }, 0.5f, 2.0);
+        auto out = run (c, in, rate);
+        out.left = aligned (out.left, rate, c);
+        // Joined it's about -5.5 dB at 1.5 s; restarted it would be about -16 dB
+        checkRange ("Every Note, a note 40% into Rise joins: 65% of the way up (dB)", db (gainAt (out.left, in.left, rate, 1.5)), -7.0, -4.0);
+    }
+    for (double rate : { 44100.0, 48000.0, 96000.0 })
+    {
+        // The lookahead: the old note is down before the new one's attack comes out
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 0.3;
+        c.restart = everyNote;
+        const auto delay = (size_t) latencySamples (rate, c);
+        const auto in = plucks (rate, 2.5, { 0.2, 1.5 }, 0.5f, 6.0);
+        const auto out = run (c, in, rate);
+        const auto lined = aligned (out.left, rate, c);
+        checkRange ("Lookahead: the delay (ms)", 1000.0 * (double) delay / rate, 9.9, 10.1);
+        checkRange ("Lookahead: full before the second note (dB)", db (gainAt (lined, in.left, rate, 1.47)), -0.05, 0.05);
+        checkRange ("Lookahead: the second note's first 10 ms (dB)", db (gainAt (lined, in.left, rate, 1.5)), -20.1, -18.0);
+        checkRange ("Lookahead: the largest step, re the input's", largestStep (lined, rate, 1.45, 1.55) / largestStep (in.left, rate, 1.45, 1.55), 0.0, 1.0);
+        c.restart = afterPause;
+        checkTrue ("No delay with After Pause", latencySamples (rate, c) == 0);
     }
     for (double rise : { 0.05, 0.6, 2.0 })
     {
@@ -174,8 +260,15 @@ int main()
         Controls c;
         c.mode = swell;
         c.riseSeconds = rise;
-        const auto in = plucks (rate, 3.0, { 0.5, 0.58, 0.66, 0.74, 0.82, 0.9 }, 0.15f, 12.0);
-        const auto out = run (c, in, rate);
+        c.restart = everyNote;
+        auto in = silence (rate, 3.0);
+        const double strings[] { 82.4, 110.0, 146.8, 196.0, 246.9, 329.6 };
+        for (size_t n = 0; n < in.left.size(); ++n)
+            for (int s = 0; s < 6; ++s)
+                if (const double t = (double) n / rate - 0.5 - 0.08 * s; t >= 0.0)
+                    in.left[n] = in.right[n] += (float) (0.15 * std::pow (10.0, -3.0 * t / 12.0) * std::sin (2.0 * pi * strings[s] * t));
+        auto out = run (c, in, rate);
+        out.left = aligned (out.left, rate, c);
         double previous = 0.0, worst = 0.0;
         for (double t = 0.51; t < 0.5 + rise + 0.45; t += 0.005)
         {
@@ -204,7 +297,7 @@ int main()
             in.right[n] *= e;
         }
         const auto out = run (c, in, rate);
-        checkRange ("A note fading in by itself: 300 ms in (dB)", db (gainAt (out.left, in.left, rate, 0.8)), -20.0, -3.0);
+        checkRange ("A note fading in by itself: 300 ms in (dB)", db (gainAt (out.left, in.left, rate, 0.8)), -40.0, -6.0);
         checkRange ("and full after Rise (dB)", db (gainAt (out.left, in.left, rate, 2.0)), -0.05, 0.05);
     }
     {
@@ -228,6 +321,32 @@ int main()
         Controls quiet = c;
         const auto soft = plucks (rate, 1.5, { 0.2 }, 0.005f, 20.0);    // -46 dB
         checkRange ("A note under Sensitivity stays silent (dB)", db (gainAt (run (quiet, soft, rate).left, soft.left, rate, 1.0) + 1e-9), -400.0, -100.0);
+    }
+    for (int curve : { linear, audio, steep })
+    {
+        const double rate = 48000.0;
+        Controls c;
+        c.mode = swell;
+        c.curve = curve;
+        c.riseSeconds = 1.0;
+        const auto in = plucks (rate, 2.0, { 0.2 }, 0.5f, 20.0);
+        const double half = curve == linear ? -6.0 : curve == audio ? -12.0 : -24.1;
+        char name[96];
+        std::snprintf (name, sizeof name, "Curve %d: at half of Rise (dB)", curve);
+        checkRange (name, db (gainAt (run (c, in, rate).left, in.left, rate, 0.695)), half - 1.0, half + 1.0);
+    }
+    {
+        // A dying note: held 10 dB under Sensitivity (-45 dB), then faded over 200 ms.
+        // From -6 dB at 15 dB/s it's at -45 dB after 2.6 s and at -55 dB after 3.27 s.
+        const double rate = 48000.0;
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 0.3;
+        const auto in = plucks (rate, 4.5, { 0.2 }, 0.5f, 4.0);
+        const auto out = run (c, in, rate);
+        checkRange ("A dying note under Sensitivity is still open (dB)", db (gainAt (out.left, in.left, rate, 3.2)), -0.05, 0.05);
+        checkRange ("and part way down its fade (dB)", db (gainAt (out.left, in.left, rate, 3.65)), -20.0, -1.0);
+        checkRange ("and silent after it (dB)", db (gainAt (out.left, in.left, rate, 4.0) + 1e-9), -400.0, -100.0);
     }
     {
         // Position rides on the swell

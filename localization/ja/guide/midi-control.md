@@ -94,7 +94,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | プラグイン | コントロール |
 |---|---|
 | Gain | ゲインとミュート |
-| Volume | Mode、Position、Min Volume、Rise、Sensitivity |
+| Volume | Mode、Curve、Restart、Position、Min Volume、Rise、Sensitivity |
 | Pan | パン |
 | Clipper | Ceiling |
 | Tuner | ミュート、基準音、Tone |
