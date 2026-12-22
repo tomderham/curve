@@ -16,16 +16,24 @@
 // narrower, to check their layouts without opening each one.
 //
 //   build-fx/CurveFX_Snapshots_artefacts/Release/CurveFX_Snapshots <output folder>
+//
+// With --text-fit instead of a folder, draws nothing, and checks that the text in each window fits
+// (see TextFit.h), or only one effect's, if it's named after it; --list names them all.
+// tests/editor-text-fit runs it.
 
 #include <JuceHeader.h>
 #include "UI/CurveLookAndFeel.h"
 #include "EffectPresetBar.h"
+#include "TextFit.h"
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
     X (Exciter) X (Gain) X (GraphicEq) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
     X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
+
+// Those with no picture, but whose text is checked
+#define CURVE_TEXT_FIT_EFFECTS(X) X (Looper) X (NamLoader) X (Tuner)
 
 #include "ABSwitchNode.h"
 #include "ClipperNode.h"
@@ -52,6 +60,9 @@
 #include "TremoloNode.h"
 #include "VolumeNode.h"
 #include "WidenerNode.h"
+#include "LooperNode.h"
+#include "NamLoaderNode.h"
+#include "TunerNode.h"
 
 juce::PropertiesFile* getUserSettings();
 juce::PropertiesFile* getUserSettings() { return nullptr; }
@@ -163,6 +174,28 @@ int main (int argc, char** argv)
     CurveLookAndFeel look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     Curve::EffectHelp::handler() = [] (const juce::String&) {};
+
+    if (argc > 1 && juce::String (argv[1]) == "--list")
+    {
+       #define CURVE_LIST(name) std::printf ("%s\n", #name);
+        CURVE_SNAPSHOT_EFFECTS (CURVE_LIST)
+        CURVE_TEXT_FIT_EFFECTS (CURVE_LIST)
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        return 0;
+    }
+
+    if (argc > 1 && juce::String (argv[1]) == "--text-fit")
+    {
+        const juce::String only (argc > 2 ? argv[2] : "");
+        int checked = 0, cutShort = 0;
+       #define CURVE_TEXT_FIT(name) \
+            if (only.isEmpty() || only == #name) { name##Node node; ++checked; cutShort += TextFitCheck (node, #name).run(); }
+        CURVE_SNAPSHOT_EFFECTS (CURVE_TEXT_FIT)
+        CURVE_TEXT_FIT_EFFECTS (CURVE_TEXT_FIT)
+
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        return checked > 0 && cutShort == 0 ? 0 : 1;
+    }
 
     const juce::File folder (argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File::getCurrentWorkingDirectory());
     folder.createDirectory();

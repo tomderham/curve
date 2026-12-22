@@ -115,10 +115,11 @@ add_custom_target(CurveFX_All DEPENDS ${all_formats})
 
 #==============================================================================
 # A tool, not built by default: draws every Curve effect's window to a PNG, to check their
-# layouts. cmake --build build-fx --target CurveFX_Snapshots
+# layouts, or with --text-fit checks that their text fits (see tests/editor-text-fit).
+# cmake --build build-fx --target CurveFX_Snapshots
 set(snapshot_effects ABSwitch Clipper Compressor Crossfeed Delay DigitalDelay EnvelopeFilter Exciter Gain
     GraphicEq IRLoader Modulation NoiseGate Pan Phaser Pitch Resonator Reverb Saturation SpeakerEmulation
-    StereoUtility TapeEcho Tremolo Volume Widener)
+    StereoUtility TapeEcho Tremolo Volume Widener Looper NamLoader Tuner)
 set(snapshot_sources "")
 foreach(effect IN LISTS snapshot_effects)
     list(APPEND snapshot_sources "${CURVE_ROOT}/Source/Plugins/${effect}Node.cpp")
@@ -126,6 +127,20 @@ foreach(effect IN LISTS snapshot_effects)
         list(APPEND snapshot_sources "${CURVE_ROOT}/Source/Plugins/${effect}Editor.cpp")
     endif()
 endforeach()
+
+# The NAM Loader's engine, as Curve's CMakeLists.txt builds it
+file(GLOB nam_sources CONFIGURE_DEPENDS
+    "${CURVE_ROOT}/third_party/NeuralAmpModelerCore/NAM/*.cpp"
+    "${CURVE_ROOT}/third_party/NeuralAmpModelerCore/NAM/wavenet/*.cpp")
+add_library(CurveFX_Nam OBJECT EXCLUDE_FROM_ALL ${nam_sources} "${CURVE_ROOT}/Source/Plugins/NamModel.cpp")
+target_include_directories(CurveFX_Nam SYSTEM PRIVATE
+    "${CURVE_ROOT}/third_party/NeuralAmpModelerCore"
+    "${CURVE_ROOT}/third_party/NeuralAmpModelerCore/Dependencies/eigen"
+    "${CURVE_ROOT}/third_party/NeuralAmpModelerCore/Dependencies/nlohmann"
+    "${CURVE_ROOT}/third_party/AudioDSPTools")
+target_compile_features(CurveFX_Nam PRIVATE cxx_std_20)
+target_compile_definitions(CurveFX_Nam PRIVATE NAM_ENABLE_A2_FAST)
+target_compile_options(CurveFX_Nam PRIVATE -w)
 
 juce_add_console_app(CurveFX_Snapshots PRODUCT_NAME "CurveFX_Snapshots")
 set_target_properties(CurveFX_Snapshots PROPERTIES EXCLUDE_FROM_ALL TRUE)
@@ -140,6 +155,7 @@ target_compile_definitions(CurveFX_Snapshots PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_SILENCE_XCODE_15_LINKER_WARNING=1)
 target_link_libraries(CurveFX_Snapshots PRIVATE
+    CurveFX_Nam
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_recommended_config_flags)
