@@ -9,6 +9,7 @@
 
 #include "../../Source/Plugins/HostTransport.h"
 #include "../../Source/Plugins/LooperNode.h"
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -647,6 +648,85 @@ static void testLoad()
     check ("not while bypassed", rig.looper.loadLoop (saved.getFile()) == LooperNode::LoadResult::notReady);
 }
 
+// Resampled, a click stays where it was, near the start and near the end
+static void testLoadInPlace()
+{
+    for (const auto fileRate : { 44100.0, 96000.0 })
+    {
+        Rig rig (120.0);
+        const juce::TemporaryFile temp (".wav");
+        const auto length = (int) fileRate; // a second
+        const auto early = (int) (fileRate * 0.1), late = length - (int) (fileRate * 0.0015); // its last 1.5 ms: all lost to the interpolator's delay before
+
+        juce::AudioBuffer<float> clicks (2, length);
+        clicks.clear();
+
+        // Round enough to survive resampling, and to find its middle
+        for (const auto at : { early, late })
+            for (int i = -20; i <= 20; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    clicks.setSample (ch, at + i, 0.4f * (1.0f + std::cos (juce::MathConstants<float>::pi * (float) i / 20.0f)));
+
+        {
+            std::unique_ptr<juce::OutputStream> stream (temp.getFile().createOutputStream().release());
+            auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (fileRate)
+                                                                              .withNumChannels (2).withBitsPerSample (24));
+            writer->writeFromAudioSampleBuffer (clicks, 0, length);
+        }
+
+        rig.looper.loadLoop (temp.getFile());
+        rig.silence (blockSize);
+        rig.press (rig.looper.getLoopParameter());
+        rig.out.clear();
+        rig.silence (48000);
+
+        const auto middle = [&] (int from, int to)
+        {
+            double sum = 0, weighted = 0;
+
+            for (int i = from; i < to; ++i)
+            {
+                sum += rig.out[(size_t) i];
+                weighted += (double) i * rig.out[(size_t) i];
+            }
+
+            return sum > 0 ? weighted / sum : -1.0;
+        };
+
+        const auto at = middle (4700, 4900);
+        std::printf ("        %.0f Hz: a click at 4800 is at %.2f\n", fileRate, at);
+        check ("resampled, a click stays where it was", std::abs (at - 4800.0) < 0.5);
+
+        // Under the fade at the loop's end, so quieter, but there
+        float peak = 0.0f;
+        for (int i = 47880; i < 48000; ++i)
+            peak = std::max (peak, std::abs (rig.out[(size_t) i]));
+        check ("and one at its very end is still in it", peak > 0.15f);
+    }
+}
+
+// Loaded twice with the audio stopped, so the second waits, then the device's rate is halved: the
+// one waiting is at the old rate, and longer than the loop can now be
+static void testLoadThenNewRate()
+{
+    Rig rig (120.0);
+    rig.looper.prepareToPlay (96000.0, blockSize);
+
+    const juce::TemporaryFile temp (".wav");
+    writeTone (temp, 96000.0, 2, LooperNode::maxSeconds - 5.0, 0.3f);
+    rig.looper.loadLoop (temp.getFile());
+    rig.looper.loadLoop (temp.getFile());
+
+    rig.looper.prepareToPlay (rate, blockSize);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    rig.silence (blockSize * 2);
+    check ("a loop loaded for the old rate isn't taken at the new one", rig.looper.getState() == State::empty && rig.looper.getLoopLength() == 0);
+
+    rig.looper.loadLoop (temp.getFile());
+    rig.silence (blockSize);
+    check ("loaded again, it's as long as it should be", std::abs (rig.looper.getLoopLength() - (int) (rate * (LooperNode::maxSeconds - 5))) <= 2);
+}
+
 int main()
 {
     juce::MessageManager::getInstance()->setCurrentThreadAsMessageThread();
@@ -661,6 +741,8 @@ int main()
     testState();
     testBypass();
     testLoad();
+    testLoadInPlace();
+    testLoadThenNewRate();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

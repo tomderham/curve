@@ -41,7 +41,7 @@ constexpr int blockSize = 256;
 
 /** Writes a stereo WAV file of `length` samples: a steady value, or clicks (a short decaying burst)
     at the given places. */
-static void writeWav (const juce::File& f, int length, float value, std::vector<int> clicks = {})
+static void writeWav (const juce::File& f, int length, float value, std::vector<int> clicks = {}, double fileRate = rate)
 {
     f.getParentDirectory().createDirectory();
     f.deleteFile();
@@ -58,7 +58,7 @@ static void writeWav (const juce::File& f, int length, float value, std::vector<
                 buffer.setSample (c, at + i, value * std::exp (-i / 60.0f) * (i % 2 == 0 ? 1.0f : -1.0f));
 
     std::unique_ptr<juce::OutputStream> stream (f.createOutputStream().release());
-    const auto options = juce::AudioFormatWriterOptions().withSampleRate (rate)
+    const auto options = juce::AudioFormatWriterOptions().withSampleRate (fileRate)
                                                          .withNumChannels (2)
                                                          .withBitsPerSample (32)
                                                          .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
@@ -132,6 +132,134 @@ static std::vector<size_t> clicksIn (const std::vector<float>& x, float threshol
     }
 
     return found;
+}
+
+/** The message thread's timer, often enough for a missing loop to be looked for again twice. */
+static void waitForMissingChecks (LoopPlayerNode& node)
+{
+    for (int i = 0; i < 250; ++i)
+        node.update();
+
+    node.waitUntilRendered (5000);
+    node.update();
+}
+
+/** A loop deleted while its folder's there: the folder isn't searched over and over, but the loop is
+    picked up when it's back, and searched for once the folder's connected again. */
+static void testMissing (const juce::File& folder)
+{
+    using State = LoopPlayerNode::SlotState;
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+
+    const auto root = folder.getChildFile ("Library"), away = folder.getChildFile ("Library away");
+    root.createDirectory();
+    LoopPlayerNode::Loop loop;
+    loop.root = root.getFullPathName();
+    loop.path = "Pack/gone.wav";
+    node.setSlot (0, loop);
+    node.waitUntilRendered (5000);
+    node.update();
+    check ("missing: searched for, not found", node.getSlotStatus (0).state == State::missing);
+
+    // Somewhere else in the folder: only another search would find it
+    const auto elsewhere = root.getChildFile ("Other/gone.wav");
+    writeWav (elsewhere, 4800, 0.5f);
+    waitForMissingChecks (node);
+    check ("missing: its folder isn't searched again meanwhile", node.getSlotStatus (0).state == State::missing);
+
+    root.moveFileTo (away);
+    waitForMissingChecks (node);
+    check ("missing: its folder disconnected", node.getSlotStatus (0).state == State::missing);
+    away.moveFileTo (root);
+    waitForMissingChecks (node);
+    check ("missing: its folder connected again, it's searched, and found",
+           node.getSlotStatus (0).state == State::ready && node.getSlot (0).loop.path == "Other/gone.wav");
+
+    // Back where it was, with the folder connected all along
+    elsewhere.deleteFile();
+    LoopPlayerNode::Loop second = loop;
+    second.path = "Pack/second.wav";
+    node.setSlot (1, second);
+    node.waitUntilRendered (5000);
+    node.update();
+    writeWav (second.getFile(), 4800, 0.5f);
+    waitForMissingChecks (node);
+    check ("missing: put back, it's picked up", node.getSlotStatus (1).state == State::ready);
+}
+
+/** The Transport started while a loop plays on its own, from a bar other than the first: the loop
+    starts again from the Transport's bar 1, and keeps its place there through a new tempo. */
+static void testTransportTakesOver (const juce::File& folder)
+{
+    LoopPlayerNode node;
+    TestTransport transport;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+    node.setPlayHead (&transport);
+    node.setLaunch (LoopPlayerNode::Launch::bar);
+
+    // One bar, then four bars with a click only on the first beat of the last
+    LoopPlayerNode::Loop first, longer;
+    first.root = longer.root = folder.getFullPathName();
+    first.tempo = longer.tempo = 120.0;
+    first.kind = longer.kind = 1;
+    first.path = "Over/first 120.wav";
+    longer.path = "Over/longer 120.wav";
+    writeWav (first.getFile(), 96000, 0.8f, { 0 });
+    writeWav (longer.getFile(), 4 * 96000, 0.8f, { 0, 3 * 96000 });
+    node.setSlot (0, first);
+    node.setSlot (1, longer);
+    node.waitUntilRendered (5000);
+    node.update();
+
+    node.launch (0);
+    play (node, &transport, 400);           // into its second bar, on its own
+    node.launch (1);
+    play (node, &transport, 500);           // the longer one from the third
+    check ("Transport takes over: a loop playing on its own", node.getPlayingSlot() == 1);
+
+    transport.start();
+    play (node, &transport, 400);           // into bar 2
+    transport.bpm = 100.0;
+    play (node, &transport, 1);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 1);
+
+    // To the last bar, which its click starts
+    const auto from = transport.ppq;
+    const auto out = play (node, &transport, 1500);
+    const auto clicks = clicksIn (out, 0.3f);
+    check ("Transport takes over: it clicks again", ! clicks.empty());
+
+    if (! clicks.empty())
+        checkNear ("Transport takes over: a new tempo keeps its place, the click on beat", from + (double) clicks.front() / rate * 100.0 / 60.0, 12.0, 0.02);
+
+    node.setPlayHead (nullptr);
+}
+
+/** A file at another rate: its clicks where they were, and its end not cut off. */
+static void testOtherRate (const juce::File& folder)
+{
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+
+    LoopPlayerNode::Loop loop;
+    loop.root = folder.getFullPathName();
+    loop.path = "Rate/loop.wav";
+    writeWav (loop.getFile(), 44100, 0.8f, { 4410, 22050 }, 44100.0);
+    node.setSlot (0, loop);
+    node.waitUntilRendered (5000);
+    node.update();
+    node.launch (0);
+    const auto clicks = clicksIn (play (node, nullptr, 180), 0.2f);
+    check ("a file at another rate: its clicks", clicks.size() == 2);
+
+    // Within the ringing ahead of so sharp a click: late by the interpolator's delay, it'd be 109 out
+    if (clicks.size() == 2)
+        checkNear ("a file at another rate: a click stays where it was", (double) clicks[1], 24000.0, 20.0);
 }
 
 int main()
@@ -557,6 +685,10 @@ int main()
 
     node.setPlayHead (nullptr);
     node.releaseResources();
+
+    testMissing (folder);
+    testTransportTakesOver (folder);
+    testOtherRate (folder);
     folder.deleteRecursively();
 
     if (failures == 0)

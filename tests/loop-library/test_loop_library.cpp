@@ -806,6 +806,14 @@ void testGrouping()
 
     const auto g = groupFiles (paths);
 
+    // Names in other scripts: not copies of each other, but of the same name in another format
+    const auto other = groupFiles ({ "Kit/\u30c9\u30e9\u30e0.wav", "Kit/\u30d9\u30fc\u30b9.wav",
+                                     "Kit/\u0411\u0430\u0441 01.wav", "Kit/\u0411\u0430\u0440\u0430\u0431\u0430\u043d 01.wav",
+                                     "Kit/\u30c9\u30e9\u30e0.aif" });
+    check ("Japanese names stay apart", other.leader[0] == 0 && other.leader[1] == 1 && other.membership[1] == Membership::alone);
+    check ("Cyrillic names with the same number stay apart", other.leader[2] == 2 && other.leader[3] == 3);
+    check ("a copy of a Japanese name is still one", other.leader[4] == 0 && other.membership[4] == Membership::copy);
+
     check ("the WAV full mix leads", g.leader[0] == 0 && g.membership[0] == Membership::leader);
     check ("its Apple Loop copy joins it", g.leader[1] == 0 && g.membership[1] == Membership::copy);
     check ("the kick stem joins the full mix", g.leader[2] == 0 && g.membership[2] == Membership::stem);

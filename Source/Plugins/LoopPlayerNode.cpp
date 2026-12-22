@@ -14,6 +14,7 @@
 
 
 #include "LoopPlayerNode.h"
+#include "FileResampler.h"
 #include "AudioWake.h"
 #include "../Loops/LoopNames.h"
 #include "../Loops/LoopRender.h"
@@ -188,19 +189,15 @@ private:
         }
         else
         {
-            // To the session's rate, so it keeps its own pitch; the input padded for the
-            // interpolator's look-ahead
+            // To the session's rate, so it keeps its own pitch
             const auto ratio = fileRate / rate;
             const auto outLength = (size_t) std::ceil (length / ratio);
 
             for (int c = 0; c < 2; ++c)
             {
-                std::vector<float> in ((size_t) length + 64, 0.0f);
-                std::copy (buffer.getReadPointer (c), buffer.getReadPointer (c) + length, in.begin());
                 auto& out = source.audio[(size_t) c];
                 out.assign (outLength, 0.0f);
-                juce::WindowedSincInterpolator interpolator;
-                interpolator.process (ratio, in.data(), out.data(), (int) outLength, (int) in.size(), 0);
+                FileResampler::resample (buffer.getReadPointer (c), length, ratio, out.data(), (int) outLength);
             }
         }
 
@@ -230,6 +227,7 @@ private:
             }
 
             const auto found = findMoved (root, file.getFileName(), job.loop.size);
+            result.searched = true;
 
             if (found == juce::File())
             {
@@ -889,6 +887,7 @@ void LoopPlayerNode::update()
             slots[s].loop.path = r.movedTo;
 
         statuses[s] = r.status;
+        searchedFor[s] = r.searched;
 
         if (r.render != nullptr)
             retire (published[s].exchange (r.render.release()));
@@ -908,7 +907,8 @@ void LoopPlayerNode::update()
                 requestRender (s);
     }
 
-    // Every few seconds, a missing loop whose folder is back is looked for again
+    // Every few seconds, whether a missing loop is back, or its folder is. The whole folder, which can
+    // be large, or on a network, is searched only once each time it's connected
     if (--missingCheckCountdown <= 0)
     {
         missingCheckCountdown = 100;
@@ -916,10 +916,20 @@ void LoopPlayerNode::update()
         for (int s = 0; s <= numSlots; ++s)
         {
             const auto& loop = slots[(size_t) s].loop;
+            auto& searched = searchedFor[(size_t) s];
 
-            if (statuses[(size_t) s].state == SlotState::missing && juce::File::isAbsolutePath (loop.root)
-                && juce::File (loop.root).isDirectory())
+            if (statuses[(size_t) s].state != SlotState::missing || ! juce::File::isAbsolutePath (loop.root))
+                continue;
+
+            if (! juce::File (loop.root).isDirectory())
+            {
+                searched = false;
+            }
+            else if (! searched || loop.getFile().existsAsFile())
+            {
+                searched = true;    // asked for, so a long search isn't started over before it's done
                 requestRender (s);
+            }
         }
     }
 
@@ -1335,10 +1345,11 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
                 const bool onBar = ! pendingNow && launchSetting == Launch::bar && pendingBeat >= 0.0;
 
                 // A bar launch starts the loop from its top; otherwise it keeps its place in the bars
-                // (or the loop it takes over from's)
+                // (or the loop it takes over from's, unless it's starting again with the Transport,
+                // whose clock isn't the one that loop was playing by)
                 if (onBar)
                     anchor = pendingBeat;
-                else if (! (main.active() && main.step >= 0.0f && main.render->beats > 0.0))
+                else if (pendingNow || ! (main.active() && main.step >= 0.0f && main.render->beats > 0.0))
                     anchor = std::floor (t / barBeats + 1.0e-9) * barBeats;
 
                 const auto phase = render->beats > 0.0 ? std::fmod (juce::jmax (0.0, t - anchor), render->beats) : 0.0;

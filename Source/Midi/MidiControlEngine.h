@@ -149,9 +149,9 @@ private:
     // knob or fader steps once per movement rather than on every value (message thread)
     StepPresses stepPresses;
 
-    // The last value of each CC, by channel and number, -1 before any (message thread). A button
-    // sending a press after a press sends no release, so it can't be followed, only toggled.
-    std::vector<int> lastControllerValues = std::vector<int> (16 * 128, -1);
+    // A button sending a press after a press sends no release, so it can't be followed, only
+    // toggled (message thread)
+    StepPresses repeatedPresses;
     bool isRepeatedPress (const MidiMessage&);
     std::vector<std::unique_ptr<ParameterWatcher>> watchers;
     ListenerList<Listener> listeners;

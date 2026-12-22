@@ -375,6 +375,12 @@ bool StepPresses::isPress (const MidiTrigger& trigger, int controlValue, uint32 
     return pressedAgain;
 }
 
+bool StepPresses::isRepeatedPress (const MidiTrigger& trigger, int controlValue, uint32 nowMs)
+{
+    const bool wasHeld = std::any_of (held.begin(), held.end(), [&] (const Held& h) { return h.trigger == trigger; });
+    return isPress (trigger, controlValue, nowMs) && wasHeld;
+}
+
 void StepPresses::release (const MidiMessage& message)
 {
     held.erase (std::remove_if (held.begin(), held.end(), [&] (const Held& h) { return h.trigger.matches (message); }), held.end());

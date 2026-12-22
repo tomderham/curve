@@ -409,6 +409,17 @@ public:
     // No plug-in still loading, or missing: createXml() then has the whole preset
     bool isFullyLoaded() const  { return pendingAsyncRestores == 0 && pluginsMissingFromLoad.isEmpty(); }
 
+    /** Whether saving to a file would lose plug-ins it has: one still loading, or that didn't load,
+        isn't in the graph. saveSeparatePreset() refuses while any are loading, but not when they're
+        missing, which is for the user to decide: ask first. */
+    Curve::Scenes::SaveCheck checkSave (const File& file) const
+    {
+        return Curve::Scenes::checkSave (pendingAsyncRestores > 0, ! pluginsMissingFromLoad.isEmpty(), file.existsAsFile());
+    }
+
+    /** The plug-ins that didn't load, a line each. */
+    String describeMissingPlugins() const   { return pluginsMissingFromLoad.joinIntoString ("\n"); }
+
     // Loads changes kept from createXml() as the unsaved changes to presetFile, which stays the
     // preset loaded, as saved, for scene saves and switches to compare with. Without it, untitled
     void restoreUnsavedChanges (const XmlElement& kept, const File& presetFile);

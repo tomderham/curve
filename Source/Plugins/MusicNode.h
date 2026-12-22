@@ -122,7 +122,8 @@ private:
     // Runs a script on the worker, and calls back with its output on the message thread
     void run (const juce::String& script, std::function<void (const juce::String&)> onDone = nullptr);
     void runControl (const juce::String& script);   // then asks what's playing, if watching
-    juce::String controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand) const;
+    juce::String controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand,
+                                bool onlyIfRunning = false) const;
 
     void sendVolume();
     void updateNowPlaying (const juce::String& musicOutput, const juce::String& spotifyOutput);

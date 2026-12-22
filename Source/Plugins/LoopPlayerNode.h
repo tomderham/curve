@@ -307,6 +307,7 @@ private:
         std::unique_ptr<Render> render;
         SlotStatus status;
         juce::String movedTo;               // the path it was found at again, if it had moved
+        bool searched = false;      // its folder, for a loop that wasn't where it was
     };
 
     class Worker;
@@ -404,6 +405,7 @@ private:
     double renderedTempo = 120.0;           // what the slots were last asked to render at
     double renderedRate = 0.0;
     int missingCheckCountdown = 0;
+    std::array<bool, (size_t) numSlots + 1> searchedFor {};     // a missing loop, since its folder was connected
     int lastShown = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoopPlayerNode)

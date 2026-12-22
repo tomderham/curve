@@ -13,6 +13,7 @@
 */
 
 #include "LooperNode.h"
+#include "FileResampler.h"
 #include "AudioWake.h"
 #include "ClickSound.h"
 
@@ -103,6 +104,9 @@ void LooperNode::prepareToPlay (double sampleRate, int)
         restartAfterFade = halfPending = wasBypassed = false;
         dubIndex = -1;
         pendingRequest.store (none);
+
+        // One still waiting to be taken is at the old rate, and may be longer than there's room for now
+        loadedLoop.reset();
     }
 
     level.reset (rate, 0.05);
@@ -174,8 +178,8 @@ void LooperNode::takePresses()
         {
             // Into the copy that isn't played: the audio thread only swaps copies when asked, and
             // nothing's waiting for it to
-            const auto length = loadedLoop->getNumSamples();
             auto& into = loops[1 - active.load()];
+            const auto length = juce::jmin (loadedLoop->getNumSamples(), into.getNumSamples());
 
             for (int ch = 0; ch < into.getNumChannels(); ++ch)
                 into.copyFrom (ch, 0, *loadedLoop, juce::jmin (ch, loadedLoop->getNumChannels() - 1), 0, length);
@@ -1073,14 +1077,14 @@ LooperNode::LoadResult LooperNode::loadLoop (const juce::File& file)
     // As much of it as makes the longest loop, at the Looper's rate
     const auto ratio = reader->sampleRate / currentSampleRate;
     const auto fileLength = (juce::int64) reader->lengthInSamples;
-    const auto wanted = (juce::int64) std::ceil ((double) maxLength * ratio) + 16;
+    const auto wanted = (juce::int64) std::ceil ((double) maxLength * ratio) + 256; // past the end, for the resampling
     const auto toRead = (int) juce::jmin (fileLength, wanted);
     const auto length = juce::jmin (maxLength, (int) std::floor ((double) toRead / ratio));
 
     if (length < (int) (currentSampleRate * 0.1))
         return LoadResult::unreadable;
 
-    juce::AudioBuffer<float> source (2, toRead + 16);
+    juce::AudioBuffer<float> source (2, toRead);
     source.clear();
 
     if (! reader->read (&source, 0, toRead, 0, true, reader->numChannels > 1))
@@ -1100,8 +1104,7 @@ LooperNode::LoadResult LooperNode::loadLoop (const juce::File& file)
         }
         else
         {
-            juce::WindowedSincInterpolator interpolator;
-            interpolator.process (ratio, source.getReadPointer (ch), loop->getWritePointer (ch), length);
+            FileResampler::resample (source.getReadPointer (ch), toRead, ratio, loop->getWritePointer (ch), length);
         }
     }
 

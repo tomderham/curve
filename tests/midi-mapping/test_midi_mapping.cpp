@@ -249,6 +249,34 @@ static void testStepPresses()
     check ("steps: once more, from 0", knob.isPress (cc, 5, 2200));
     knob.clear();
     check ("steps: and once cleared", knob.isPress (cc, 6, 2210));
+
+    // Whether a button sends no releases, so a mapping that follows it has to toggle instead
+    StepPresses latching;
+    check ("repeats: not a first press", ! latching.isRepeatedPress (cc, 127, 1000));
+    check ("repeats: nor its release", ! latching.isRepeatedPress (cc, 0, 1500));
+    check ("repeats: nor a press after one", ! latching.isRepeatedPress (cc, 127, 2000));
+
+    StepPresses noReleases;
+    noReleases.isRepeatedPress (cc, 127, 1000);
+    check ("repeats: a press after a press", noReleases.isRepeatedPress (cc, 127, 1500));
+    check ("repeats: another control's isn't one", ! noReleases.isRepeatedPress (other, 127, 2000));
+
+    StepPresses pedal;
+    bool everRepeated = false;
+    uint32 now = 1000;
+
+    for (int sweep = 0; sweep < 2; ++sweep)
+    {
+        for (int v = 1; v <= 127; ++v)
+            everRepeated = pedal.isRepeatedPress (cc, v, now += 10) || everRepeated;
+
+        everRepeated = pedal.isRepeatedPress (cc, 127, now += 500) || everRepeated;    // held at the top
+
+        for (int v = 126; v >= 0; --v)
+            everRepeated = pedal.isRepeatedPress (cc, v, now += 10) || everRepeated;
+    }
+
+    check ("repeats: never a pedal swept up and down", ! everRepeated);
 }
 
 int main()

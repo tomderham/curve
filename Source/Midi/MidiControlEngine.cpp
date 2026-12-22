@@ -316,7 +316,10 @@ void MidiControlEngine::handleAsyncUpdate()
         if (presetLoaded)
         {
             if (p.message.isController() && ! MidiMapping::isPress (MidiMapping::getControlValue (p.message)))
+            {
                 stepPresses.release (p.message);
+                repeatedPresses.release (p.message);
+            }
 
             continue;
         }
@@ -389,10 +392,8 @@ bool MidiControlEngine::isRepeatedPress (const MidiMessage& message)
     if (! message.isController())
         return false;
 
-    auto& last = lastControllerValues[(size_t) ((message.getChannel() - 1) * 128 + message.getControllerNumber())];
-    const bool repeated = MidiMapping::isPress (last) && MidiMapping::isPress (message.getControllerValue());
-    last = message.getControllerValue();
-    return repeated;
+    const auto trigger = MidiTrigger::fromMessage (message);
+    return trigger.has_value() && repeatedPresses.isRepeatedPress (*trigger, message.getControllerValue(), Time::getMillisecondCounter());
 }
 
 bool MidiControlEngine::isSkippedWhileMuted (const Table& t, const MidiMapping& m) const

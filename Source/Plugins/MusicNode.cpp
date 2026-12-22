@@ -13,6 +13,7 @@
 */
 
 #include "MusicNode.h"
+#include "MusicControlScript.h"
 #include "DrawnState.h"
 #include "MusicAppNotifications.h"
 #include "../UI/CurveColours.h"
@@ -1143,36 +1144,12 @@ void MusicNode::run (const juce::String& script, std::function<void (const juce:
 }
 
 // To whichever app is playing, or was last, or Music
-juce::String MusicNode::controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand) const
+juce::String MusicNode::controlScript (const juce::String& musicCommand, const juce::String& spotifyCommand, bool onlyIfRunning) const
 {
     const auto app = getNowPlaying().app;
-
-    // As blocks, so a command can be more than one line, e.g. the volume's, which reads it back
-    const auto tell = [] (const char* name, const juce::String& command)
-    {
-        return "tell application \"" + juce::String (name) + "\"\n" + command + "\nend tell";
-    };
-
-    if (app == App::spotify)
-        return tell ("Spotify", spotifyCommand);
-
-    // Not known, as the window, which watches what's playing, hasn't been open, e.g. a footswitch
-    // mapped to it: the app that's playing, or else that's open, rather than always Music
-    if (app == App::none && isSpotifyInstalled())
-        return R"(
-set target to "Music"
-if application "Spotify" is running then
-    tell application "Spotify" to set spotifyPlaying to (player state is playing)
-    if spotifyPlaying or application "Music" is not running then set target to "Spotify"
-end if
-if target is "Spotify" then
-)" + tell ("Spotify", spotifyCommand) + R"(
-else
-)" + tell ("Music", musicCommand) + R"(
-end if
-)";
-
-    return tell ("Music", musicCommand);
+    return MusicControlScript::make (app == App::spotify ? MusicControlScript::App::spotify
+                                       : app == App::music ? MusicControlScript::App::music : MusicControlScript::App::none,
+                                     isSpotifyInstalled(), musicCommand, spotifyCommand, onlyIfRunning);
 }
 
 // What's playing asked again once it's done, if the window's open, as not every change is announced
@@ -1220,14 +1197,16 @@ void MusicNode::sendVolume()
 {
     volumeSend->queued = true;
     const auto command = juce::String ("set sound volume to {volume}\nreturn sound volume");
-    const auto script = controlScript (command, command);
+    // Only to an app that's open: a pedal moved mid-song mustn't open Music
+    const auto script = controlScript (command, command, true);
 
     getWorker().add ([script, send = volumeSend]
     {
         const auto volume = send->wanted.load();
         const auto answer = Worker::runScript (script.replace ("{volume}", juce::String (volume)));
         // Within one: Spotify can answer one less than it was set to
-        const bool took = answer.isNotEmpty() && answer.containsOnly ("0123456789") && std::abs (answer.getIntValue() - volume) <= 1;
+        const bool took = answer.trim() == MusicControlScript::notRunning() // nothing to set, so nothing to send again
+                       || (answer.isNotEmpty() && answer.containsOnly ("0123456789") && std::abs (answer.getIntValue() - volume) <= 1);
         return juce::String (volume) + (took ? "" : " not set");
     },
     [this, weak = std::weak_ptr<bool> (alive), send = volumeSend] (const juce::String& result)

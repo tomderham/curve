@@ -148,6 +148,9 @@ public:
         dialog instead, which says what saving does. */
     void savePreset();
 
+    // Saves over a loaded preset, asking first if plug-ins that didn't load would be lost from it
+    void saveOverLoadedPreset (PluginGraph&, std::function<void()> save);
+
     // The Save dialog for a preset or a master preset; afterSaving as for saveAsPreset()
     void showSaveDialog (PluginGraph&, std::function<void()> afterSaving = nullptr);
     void showPluginListWindow();

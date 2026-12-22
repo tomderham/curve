@@ -559,6 +559,18 @@ static void testPluginVersionIsIgnored()
     CHECK (describeChanges (*live, *saved).changedNodes.isEmpty());
 }
 
+static void testSaveThatWouldLosePlugins()
+{
+    using Curve::Scenes::SaveCheck;
+    using Curve::Scenes::checkSave;
+
+    CHECK (checkSave (false, false, true) == SaveCheck::complete); // everything loaded: saves over the preset
+    CHECK (checkSave (false, true, true) == SaveCheck::removesPlugins); // a plug-in missing: saving over the preset would lose it
+    CHECK (checkSave (false, true, false) == SaveCheck::complete); // a plug-in missing: a new preset loses nothing
+    CHECK (checkSave (true, false, true) == SaveCheck::stillLoading); // still loading: not over the preset
+    CHECK (checkSave (true, true, false) == SaveCheck::stillLoading); // still loading: nor as a new one
+}
+
 int main()
 {
     testVaryingNodeWithoutStateKeepsNone();
@@ -594,6 +606,7 @@ int main()
     testWindowCropIsEachScenes();
     testShareStructureIgnoresState();
     testPluginVersionIsIgnored();
+    testSaveThatWouldLosePlugins();
 
     if (failures == 0)
         std::printf ("All preset scene tests passed\n");

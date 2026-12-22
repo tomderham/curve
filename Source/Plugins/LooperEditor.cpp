@@ -719,7 +719,8 @@ private:
                                                                     "Replace", "Cancel", this);
         juce::NativeMessageBox::showAsync (options, [safeThis = SafePointer<LooperEditor> (this), file] (int result)
         {
-            if (safeThis != nullptr && result == 1)
+            // Replace: showAsync() numbers the buttons from 0, in order
+            if (safeThis != nullptr && result == 0)
                 safeThis->loadNow (file);
         });
     }

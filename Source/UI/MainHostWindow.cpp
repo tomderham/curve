@@ -2478,7 +2478,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
 
     if (! asNewPreset && current.existsAsFile())
     {
-        save (current, false);
+        saveOverLoadedPreset (master, [save, current] { save (current, false); });
         return;
     }
 
@@ -2601,16 +2601,49 @@ void MainHostWindow::savePreset()
         return;
     }
 
-    // As the Save dialog saves over the loaded preset: keeping the window layout it was saved with
-    if (const auto result = graph.saveSeparatePreset (file, false); result.failed())
+    saveOverLoadedPreset (graph, [this, file]
     {
-        juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save Failed",
-                                                     "Could not save preset:\n" + result.getErrorMessage());
+        auto& g = *graphHolder->graph;
+
+        // As the Save dialog saves over the loaded preset: keeping the window layout it was saved with
+        if (const auto result = g.saveSeparatePreset (file, false); result.failed())
+        {
+            juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save Failed",
+                                                         "Could not save preset:\n" + result.getErrorMessage());
+            return;
+        }
+
+        g.setLastDocumentOpened (file);
+        graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
+    });
+}
+
+// Saves, asking first if plug-ins that didn't load would be lost from the file
+void MainHostWindow::saveOverLoadedPreset (PluginGraph& graph, std::function<void()> save)
+{
+    const auto file = graph.getFile();
+
+    if (graph.checkSave (file) != Curve::Scenes::SaveCheck::removesPlugins)
+    {
+        save();
         return;
     }
 
-    graph.setLastDocumentOpened (file);
-    graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
+    const auto options = MessageBoxOptions::makeOptionsOkCancel (
+        MessageBoxIconType::WarningIcon, "Save Without the Missing Plug-ins?",
+        "These plug-ins didn't load, so saving removes them from \"" + file.getFileNameWithoutExtension()
+            + "\", with their settings and connections:\n\n" + graph.describeMissingPlugins()
+            + "\n\nTo keep them, cancel, then install them and load the preset again, or save under another name.",
+        "Save Without Them", "Cancel");
+
+    NativeMessageBox::showAsync (options, [safeThis = SafePointer<MainHostWindow> (this), weakGraph = juce::WeakReference<PluginGraph> (&graph),
+                                           generation = graph.getGraphGeneration(), file, save] (int button)
+    {
+        // Numbered from 0. Not if another preset was loaded, e.g. by MIDI, while it was asking
+        if (auto* g = weakGraph.get(); button == 0 && safeThis != nullptr && g != nullptr
+                                       && g->getGraphGeneration() == generation && g->getFile() == file)
+            save();
+    });
 }
 
 void MainHostWindow::showSaveDialog (PluginGraph& graphToSave, std::function<void()> afterSaving)

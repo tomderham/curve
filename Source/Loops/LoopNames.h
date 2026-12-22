@@ -713,7 +713,8 @@ inline Role roleFromName (std::string_view name)
 
 //==============================================================================
 /** A name made comparable across copies: lowercase, every run of separators one space, and
-    "full mix" one word. */
+    "full mix" one word. Letters outside ASCII (UTF-8 bytes from 0x80) are kept as they are, so names
+    in other scripts stay apart. */
 inline std::string normalizedName (std::string_view name)
 {
     using namespace NameDetail;
@@ -722,7 +723,7 @@ inline std::string normalizedName (std::string_view name)
 
     for (char c : name)
     {
-        if (isAlpha (c) || isDigit (c) || c == '#')
+        if (isAlpha (c) || isDigit (c) || c == '#' || (unsigned char) c >= 0x80)
         {
             if (space && ! out.empty())
                 out += ' ';

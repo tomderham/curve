@@ -41,6 +41,24 @@ inline constexpr const char* windowsLockedAttribute = "pluginWindowsLocked"; // 
 inline constexpr const char* editorWidthAttribute  = "editorWidth";
 inline constexpr const char* editorHeightAttribute = "editorHeight";
 
+/** What saving the live graph would do to the preset file it's saved over. A plug-in that's still
+    loading, or didn't load, isn't in the graph, so the file would lose it, with its settings,
+    connections and MIDI mappings. */
+enum class SaveCheck
+{
+    complete,           // nothing's lost
+    stillLoading,       // not yet: it's there once it's loaded
+    removesPlugins      // a file that has them would lose the plug-ins that didn't load
+};
+
+inline SaveCheck checkSave (bool isStillLoading, bool arePluginsMissing, bool replacesFile)
+{
+    if (isStillLoading)
+        return SaveCheck::stillLoading; // a new file too, as it'd be saved without them
+
+    return arePluginsMissing && replacesFile ? SaveCheck::removesPlugins : SaveCheck::complete;
+}
+
 /** Removes what a plug-in's description records about when it was read, which is new each
     time the plug-in is created, and its version, which an update changes, so a preset just
     loaded and saved has the same description, even with an updated plug-in.

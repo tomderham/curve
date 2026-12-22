@@ -3852,6 +3852,8 @@ bool PluginGraph::sharesLoadedGraph (const File& file) const
     return xml != nullptr && Curve::Scenes::shareGraph (*xml, *loadedXml);
 }
 
+static const char* const stillLoadingMessage = "Some plug-ins are still loading. Try again once they've loaded, so they're saved too.";
+
 Result PluginGraph::saveScene (const SceneSave& save, bool* wasPresetSaved)
 {
     if (wasPresetSaved != nullptr)
@@ -3863,17 +3865,17 @@ Result PluginGraph::saveScene (const SceneSave& save, bool* wasPresetSaved)
     auto toUpdate = save.otherScenes;
     toUpdate.addArray (save.unchanged);
 
-    if (! toUpdate.isEmpty())
-    {
-        if (pendingAsyncRestores > 0)
-            return Result::fail ("Some plug-ins are still loading. Try again once they've loaded, "
-                                 "so the other scenes keep them.");
+    const auto check = Curve::Scenes::checkSave (pendingAsyncRestores > 0, ! pluginsMissingFromLoad.isEmpty(),
+                                                 save.file.existsAsFile() || ! toUpdate.isEmpty());
 
-        if (! pluginsMissingFromLoad.isEmpty())
-            return Result::fail ("These plug-ins didn't load, and saving as a scene would remove them from the other scenes too:\n\n"
-                                 + pluginsMissingFromLoad.joinIntoString ("\n")
-                                 + "\n\nSave it as a standalone preset instead, or install the plug-ins and load the preset again.");
-    }
+    if (check == Curve::Scenes::SaveCheck::stillLoading)
+        return Result::fail (stillLoadingMessage);
+
+    if (check == Curve::Scenes::SaveCheck::removesPlugins)
+        return Result::fail ("These plug-ins didn't load, and saving as a scene would remove them from "
+                             + String (toUpdate.isEmpty() ? "it" : "the other scenes too") + ":\n\n"
+                             + pluginsMissingFromLoad.joinIntoString ("\n")
+                             + "\n\nSave it as a standalone preset instead, or install the plug-ins and load the preset again.");
 
     auto saved = createXml (true, save.withWindowLayout);
     const auto group = sceneGroup.isNotEmpty() ? sceneGroup : Uuid().toString();
@@ -3960,6 +3962,9 @@ void PluginGraph::rememberSavedStates (const XmlElement& saved)
 
 Result PluginGraph::saveSeparatePreset (const File& file, bool withWindowLayout)
 {
+    if (checkSave (file) == Curve::Scenes::SaveCheck::stillLoading)
+        return Result::fail (stillLoadingMessage);
+
     auto xml = createXml (true, withWindowLayout);
 
     if (! xml->writeTo (file, {}))
@@ -3970,6 +3975,7 @@ Result PluginGraph::saveSeparatePreset (const File& file, bool withWindowLayout)
 
     setFile (file);
     sceneGroup.clear();
+    pluginsMissingFromLoad.clear(); // the preset is now what was saved, without them
     loadedXml = parseXML (xml->toString());
     rememberSavedStates (*xml);
     ++saveGeneration;

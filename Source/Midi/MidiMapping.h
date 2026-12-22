@@ -140,6 +140,10 @@ public:
     /** Whether this value from the control is a press to step on. */
     bool isPress (const MidiTrigger&, int controlValue, uint32 nowMs);
 
+    /** Whether this value is a press after another with no release between: the control sends only
+        presses. Never for one that moves, such as a pedal. In place of isPress(), not as well. */
+    bool isRepeatedPress (const MidiTrigger&, int controlValue, uint32 nowMs);
+
     /** The control's at 0, whatever it's mapped to. */
     void release (const MidiMessage&);
     void clear()    { held.clear(); }

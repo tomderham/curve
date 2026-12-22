@@ -1113,6 +1113,9 @@ void PresetSaveDialog::attemptSave()
             message << "\n\nIt's a scene, sharing its plug-ins and connections with other presets. "
                        "Overwriting it makes it a standalone preset and doesn't change the others.";
 
+        if (graph.checkSave (targetFile) == Curve::Scenes::SaveCheck::removesPlugins)
+            message << "\n\nThese plug-ins didn't load, so they won't be in it:\n\n" << graph.describeMissingPlugins();
+
         juce::Component::SafePointer<PresetSaveDialog> safeThis (this);
         auto options = juce::MessageBoxOptions::makeOptionsOkCancel (
             juce::MessageBoxIconType::WarningIcon,
