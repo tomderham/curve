@@ -146,6 +146,9 @@ struct Design
     /** The level match holds the level as Drive moves, but not as the knobs do: at Drive 0 dB it
         has the circuit's own gain, as a boost pedal's knob raises the level. */
     bool realGain = false;
+    /** The level match plays Pedal::guitar, as the drive pedals' do; false: the 1 kHz sine at
+        -12 dBFS, as the studio models'. */
+    bool guitarMatch = true;
 };
 
 /** A design's whole circuit as a Circuit::Fixed of these sizes. */
@@ -1160,7 +1163,7 @@ namespace TubePreamp
         c.setResistance (w.pots[0].toWiper, ohms);
     }
 
-    inline const Design design { build, set, 20, whole<6, 4, 6, 2, 1> };
+    inline const Design design { build, set, 20, whole<6, 4, 6, 2, 1>, false, false };
 }
 
 //==============================================================================
@@ -1205,11 +1208,13 @@ public:
         matchedOnce = false;
         measurement.active = false;
         reset();
+        updateLevelMatch (std::numeric_limits<int>::max());
+        levelMatch.snap();
     }
 
     /** Starts afresh. On the audio thread too (a switch to this circuit, or bypass switched off):
-        the level match made for these Drive, Gain and Clip settings is kept, and only measured,
-        all at once, when there isn't one. */
+        the level match made for these Drive, Gain and Clip settings is kept. When there isn't one
+        it's measured over the next blocks, too much work for one, and the sound fades in at it. */
     void reset()
     {
         applyTargets();
@@ -1221,7 +1226,7 @@ public:
         {
             matchedOnce = false;
             measurement.active = false;
-            updateLevelMatch (std::numeric_limits<int>::max());
+            levelMatch.target = 0.0;
         }
         levelMatch.snap();
         for (auto& ch : channels)
@@ -1241,9 +1246,10 @@ public:
     /** Whether it runs the design's engine (false: its circuit, by the general solver). */
     bool runsEngine() const noexcept { return engine != nullptr; }
 
-    /** The reference sine's gain through the whole pedal at these controls, its tone knobs at
-        Pedal::matchedTone: the design's settling cycles, then four, measured over the last two
-        (as SaturationDsp::referenceGain). Runs the reference circuit, interrupting any level match
+    /** The reference's gain through the whole pedal at these controls, its tone knobs at
+        Pedal::matchedTone. For a guitarMatch design, Pedal::guitar's, in loudness, over its last
+        period; otherwise the sine's: the design's settling cycles, then four, measured over the
+        last two (as SaturationDsp::referenceGain). Runs the reference circuit, interrupting any level match
         in progress: for tests. */
     double referenceGainFor (const Knobs& k) noexcept
     {
@@ -1256,7 +1262,7 @@ public:
     {
         knobsMoved = false;   // before applyTargets(), which may move them this block
         applyTargets();
-        updateLevelMatch (stepsPerBlock);
+        updateLevelMatch (std::max (stepsPerBlock, 3 * numSamples));
         const int count = std::min (numChannels, (int) channels.size());
 
         // A channel whose input this block is the same as the first's (a mono source on a stereo
@@ -1386,8 +1392,8 @@ public:
 
 private:
     static constexpr int controlInterval = 32;
-    static constexpr int stepsPerBlock = 384;          // reference samples of a level match per block: four cycles
-    static constexpr double referenceRate = 96000.0;   // the reference's rate: 1 kHz is well inside it
+    static constexpr int stepsPerBlock = 384;          // reference samples of a level match per block, at least
+    static constexpr double referenceRate = Pedal::GuitarReference::rate;
     static constexpr double restingVolts = 1e-6;       // the output a silent channel rests below: -130 dBFS
     static constexpr double settledVolts = 1e-7;       // the most its circuit may move in a block to rest
 
@@ -1455,6 +1461,7 @@ private:
         double drive = 1.0, in = 0.0, out = 0.0, sum = 0.0, gain = 1.0;
         bool second = false;   // a real-gain design's: at Drive, after the first at 0 dB
         double unity = 1.0;    // ... which measured this
+        Pedal::LoudnessWeighting weighting { referenceRate };
     };
 
     void startMeasurement (const Knobs& k) noexcept
@@ -1466,8 +1473,17 @@ private:
         reference.reset (referenceState);
         auto& r = measurement;
         r.active = true;
-        r.perCycle = std::max (8, (int) std::lround (referenceRate / referenceHz));
-        r.total = (design.settleCycles + 4) * r.perCycle;
+        if (design.guitarMatch)
+        {
+            r.perCycle = Pedal::GuitarReference::period;
+            r.total = (design.settleCycles > 0 ? 4 : 2) * r.perCycle;
+            r.weighting = Pedal::LoudnessWeighting (referenceRate);
+        }
+        else
+        {
+            r.perCycle = std::max (8, (int) std::lround (referenceRate / referenceHz));
+            r.total = (design.settleCycles + 4) * r.perCycle;
+        }
         r.step = 0;
         r.drive = gainFor (k.driveDb) * Pedal::voltsAtFullScale;
         r.in = r.out = r.sum = 0.0;
@@ -1477,15 +1493,19 @@ private:
     bool advanceMeasurement (int maxSteps) noexcept
     {
         auto& r = measurement;
-        const int measureFrom = r.total - 2 * r.perCycle;
+        const int measureFrom = r.total - (design.guitarMatch ? 1 : 2) * r.perCycle;
         double y = 0.0;
         for (int n = 0; n < maxSteps && r.step < r.total; ++n, ++r.step)
         {
-            const double x = referenceAmplitude * std::sin (2.0 * pi * (double) (r.step % r.perCycle) / (double) r.perCycle);
+            const int at = r.step % r.perCycle;
+            const double x = design.guitarMatch ? Pedal::guitar.samples[(size_t) at]
+                                                : referenceAmplitude * std::sin (2.0 * pi * (double) at / (double) r.perCycle);
             reference.step (referenceState, std::clamp (r.drive * x, -Pedal::inputLimit, Pedal::inputLimit), &y);
+            y /= Pedal::voltsAtFullScale;
+            if (design.guitarMatch)
+                y = r.weighting.process (y);
             if (r.step >= measureFrom)
             {
-                y /= Pedal::voltsAtFullScale;
                 r.in += x * x;
                 r.out += y * y;
                 r.sum += y;
@@ -1493,6 +1513,12 @@ private:
         }
         if (r.step < r.total)
             return false;
+        if (design.guitarMatch)
+        {
+            r.gain = std::sqrt (r.out / Pedal::guitar.power);
+            r.active = false;
+            return true;
+        }
         // Without the DC a settling bias leaves
         const double out = r.out - r.sum * r.sum / (2.0 * r.perCycle);
         r.gain = std::sqrt (std::max (out, 0.0) / std::max (r.in, 1e-30));

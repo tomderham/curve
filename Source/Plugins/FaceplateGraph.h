@@ -15,6 +15,7 @@
 #pragma once
 
 #include <numeric>
+#include <optional>
 
 #include "Faceplate.h"
 
@@ -130,11 +131,15 @@ public:
     }
 
     /** A waveform over a few cycles, in place of the seconds, its length (such as "45 ms") at the
-        right: lines as for setLevels, on a linear scale either side of 0 that fits the largest. */
-    void setCycle (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, juce::String newLength)
+        right: lines as for setLevels, on a linear scale either side of 0 that fits the largest. Or
+        up to fixedTopDb (dBFS), with lines at levels under it, so that a line keeps its size as
+        another changes; 6 dB more at a time for one that doesn't fit. */
+    void setCycle (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, juce::String newLength,
+                   std::optional<int> fixedTopDb = {})
     {
         setLevels (std::move (newLevels), newColour, std::move (newCaption));
         cycle = true;
+        cycleTopDb = fixedTopDb;
         cycleLength = std::move (newLength);
     }
 
@@ -461,9 +466,27 @@ private:
         for (const auto& l : levels)
             for (auto v : l.values)
                 top = std::max (top, std::abs (v));
+        int topDb = cycleTopDb.value_or (0);
+        if (cycleTopDb.has_value())
+        {
+            while (top > juce::Decibels::decibelsToGain ((float) topDb) * 1.08f)
+                topDb += 6;
+            top = juce::Decibels::decibelsToGain ((float) topDb);
+        }
         top *= 1.1f;
         const auto yFor = [&] (float v) { return plot.getCentreY() - 0.5f * plot.getHeight() * v / top; };
-        drawGridLine (g, area, plot, plot.getCentreY(), "0");
+        if (cycleTopDb.has_value())
+        {
+            // The same levels either side of silence
+            for (int db : { topDb, topDb - 6 })
+                for (float side : { 1.0f, -1.0f })
+                    drawGridLine (g, area, plot, yFor (side * juce::Decibels::decibelsToGain ((float) db)), juce::String (db) + " dB");
+            drawGridLine (g, area, plot, plot.getCentreY(), {});
+        }
+        else
+        {
+            drawGridLine (g, area, plot, plot.getCentreY(), "0");
+        }
 
         for (auto k : dimFirst())
         {
@@ -651,6 +674,7 @@ private:
     juce::Colour tint;   // transparent: the accent
     juce::Colour colour;
     juce::String caption, cycleLength;
+    std::optional<int> cycleTopDb;
 };
 /**
     Works out an editor's picture on a thread of its own, so the window doesn't wait for it: each

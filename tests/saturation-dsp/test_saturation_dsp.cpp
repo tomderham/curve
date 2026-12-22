@@ -94,6 +94,30 @@ double harmonicDb (const std::vector<float>& out, double hz, int h, double rate)
     return dbOf (gainAt (out, hz * h, 1.0, rate) / gainAt (out, hz, 1.0, rate));
 }
 
+/** The drive pedals' level reference at 48 kHz: every other sample of it (its period is odd, so two
+    periods go by before it repeats). */
+std::vector<float> guitarReference (int length)
+{
+    std::vector<float> x ((size_t) length);
+    for (size_t i = 0; i < x.size(); ++i)
+        x[i] = (float) Pedal::guitar.samples[2 * i % (size_t) Pedal::GuitarReference::period];
+    return x;
+}
+
+/** The loudness of a 48 kHz signal's last half, dB. */
+double loudnessDb (const std::vector<float>& x)
+{
+    Pedal::LoudnessWeighting weighting (48000.0);
+    double sum = 0.0;
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const double y = weighting.process (x[i]);
+        if (i >= x.size() / 2)
+            sum += y * y;
+    }
+    return dbOf (std::sqrt (sum / (double) (x.size() / 2)));
+}
+
 double rmsDb (const std::vector<float>& out)
 {
     double sum = 0.0;
@@ -597,10 +621,10 @@ int main()
                         c.variant = variant; c.gain = gain; c.driveDb = drive;
                         overdrive.setControls (c);
                         overdrive.reset();
-                        const auto out = run (overdrive, sine (referenceHz, referenceAmplitude, second, rate));
+                        const auto out = run (overdrive, guitarReference (second));
                         char name[112];
                         std::snprintf (name, sizeof name, "%s: reference level, Drive %+.0f, Gain %.0f%%, Tone 50%%, dB", variant ? "Asymmetric" : "Symmetric", drive, 100 * gain);
-                        checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+                        checkRange (name, loudnessDb (out) - loudnessDb (guitarReference (second)), -0.5, 0.5);
                     }
 
         // Level is a flat gain after the level match: the same change at every frequency, clipping or not
@@ -716,10 +740,10 @@ int main()
                     c.gain = gain; c.driveDb = drive;
                     distortion.setControls (c);
                     distortion.reset();
-                    const auto out = run (distortion, sine (referenceHz, referenceAmplitude, second, rate));
+                    const auto out = run (distortion, guitarReference (second));
                     char name[112];
                     std::snprintf (name, sizeof name, "Distortion: reference level, Drive %+.0f, Gain %.0f%%, Tone 50%%, dB", drive, 100 * gain);
-                    checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+                    checkRange (name, loudnessDb (out) - loudnessDb (guitarReference (second)), -0.5, 0.5);
                 }
 
         // Volume is a flat gain after the level match

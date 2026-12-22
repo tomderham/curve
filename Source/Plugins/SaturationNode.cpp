@@ -84,6 +84,7 @@ public:
         setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher adds more even harmonics");
         setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "Higher clips harder");
         setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "Higher is brighter");
+        setUpKnob (filterSlider, filterLabel, "Filter", 50.0, "Higher is darker");
         setUpKnob (bassSlider, bassLabel, "Bass", 50.0, "Higher has more bass");
         setUpKnob (midSlider, midLabel, "Mid", 50.0, "Higher has more mids");
         setUpKnob (trebleSlider, trebleLabel, "Treble", 50.0, "Higher is brighter");
@@ -136,7 +137,7 @@ public:
         // (Drive, Blend) keep Curve's
         for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider })
             slider->setLookAndFeel (&studioLook);
-        for (auto* slider : { &gainSlider, &toneSlider, &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider })
+        for (auto* slider : { &gainSlider, &toneSlider, &filterSlider, &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider })
             slider->setLookAndFeel (&pedalLook);
 
         for (auto* binding : { modelBinding.get(), &overdriveBinding, &distortionBinding, &fuzzBinding, &boostBinding })
@@ -151,7 +152,7 @@ public:
     ~SaturationEditor() override
     {
         stopTimer();
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &bassSlider,
+        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider, &bassSlider,
                               &midSlider, &trebleSlider, &contourSlider, &levelSlider })
             slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
@@ -171,22 +172,17 @@ public:
         const int width = content.getWidth();
         titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
         placeRow (modelButtons(), 46, 96);
-        placeRow (asList (overdriveButtons), 72, 96);
-        placeRow (asList (distortionButtons), 72, 96);
-        placeRow (asList (fuzzButtons), 72, 96);
-        placeRow (asList (boostButtons), 72, 96);
+        for (const auto& row : circuitRows())
+            placeRow (row, 75, 84, 20);
 
         // The hardware's panel: the model and circuit, a cycle in and out, the controls and switches
         graph.setBounds (content.getLocalBounds());
         graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom()),
-                        isDrive() ? Curve::Faceplate::Layout::well (width, 102)
-                                  : juce::Rectangle<int> (studioGraphLeft, studioTop, width - 14 - studioGraphLeft, studioHeight));
+                        juce::Rectangle<int> (graphLeft(), controlsTop(), width - 14 - graphLeft(), controlsHeight()));
 
-        // The model's own controls in a row, then Drive below, with any switches beside it and
-        // Bypass at the end
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int left, int slot)
         {
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop(), slot);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, studioTop, slot);
         };
 
         // Tape's, Transformer's and Tube's controls to the left of the graph: Tape's two knobs over
@@ -202,37 +198,46 @@ public:
         for (int i = 0; i < 3; ++i)
             speedButtons[i].setBounds (studioLeft + 78 + 38 * i, speedTop, 38, 22);
 
-        // A pedal's knobs, as many as it has, spread across the row in the pedal's order
+        // A pedal's knobs to the left of the graph, in the pedal's order: the fewer, the larger, and
+        // in the middle of the height its switches leave
+        constexpr int pedalLeft = 10, pedalWidth = pedalGraphLeft - 4 - pedalLeft, labelHeight = Curve::Faceplate::Layout::labelHeight;
         const auto knobs = pedalKnobs();
         const int count = (int) knobs.size();
         if (count > 0)
         {
-            const int slot = juce::jmin (slotWidth, (width - 20) / count);
-            int left = (width - count * slot) / 2;
+            const int room = pedalHeight - (hasSwitches() ? 30 : 0);
+            const int slot = juce::jmin (slotWidth, pedalWidth / count);
+            const int height = juce::jmin (room - labelHeight, slot + 10, count == 1 ? 110 : 96);
+            int left = pedalLeft + (pedalWidth - count * slot) / 2;
             for (auto [slider, label] : knobs)
             {
-                place (*slider, *label, left, slot);
+                Curve::Faceplate::Layout::placeKnob (*slider, *label, left, pedalTop + (room - labelHeight - height) / 2, slot, height);
                 left += slot;
             }
         }
 
-        // The circuit's switches, centred under its knobs, on the panel
-        const int switches = knobTop() + 102;
+        // The circuit's switches in a row under its knobs, their name beside them
+        const int switchTop = pedalTop + pedalHeight - 22;
         constexpr int switchWidth = 86;    // wide enough for the longest label at 22 px tall
-        const int centre = width / 2;
-        for (auto* caption : { &clipLabel, &modeLabel, &rangeLabel })
-            caption->setBounds (centre - slotWidth, switches, 2 * slotWidth, 16);
-        for (int i = 0; i < 3; ++i)
+        constexpr int centre = pedalLeft + pedalWidth / 2, captionWidth = 44;
+        const auto placeSwitches = [&] (juce::Label& caption, const std::vector<juce::TextButton*>& buttons)
         {
-            clipButtons[i].setBounds (centre - 3 * switchWidth / 2 + switchWidth * i, switches + 18, switchWidth, 22);
-            rangeButtons[i].setBounds (centre - 3 * switchWidth / 2 + switchWidth * i, switches + 18, switchWidth, 22);
-        }
-        for (int i = 0; i < 2; ++i)
-            modeButtons[i].setBounds (centre - switchWidth + switchWidth * i, switches + 18, switchWidth, 22);
+            int x = centre - (captionWidth + (int) buttons.size() * switchWidth) / 2;
+            caption.setBounds (x, switchTop + 3, captionWidth, 16);
+            x += captionWidth;
+            for (auto* b : buttons)
+            {
+                b->setBounds (x, switchTop, switchWidth, 22);
+                x += switchWidth;
+            }
+        };
+        placeSwitches (clipLabel, asList (clipButtons));
+        placeSwitches (rangeLabel, asList (rangeButtons));
+        placeSwitches (modeLabel, asList (modeButtons));
 
         // Two separate switches, a gap between
-        brightButton.setBounds (centre - switchWidth - 4, switches + 18, switchWidth, 22);
-        extraBoostButton.setBounds (centre + 4, switches + 18, switchWidth, 22);
+        brightButton.setBounds (centre - switchWidth - 4, switchTop, switchWidth, 22);
+        extraBoostButton.setBounds (centre + 4, switchTop, switchWidth, 22);
 
         // Curve's own below the panel: Drive, Blend and Oversampling, then Bypass
         const int bottom = panelBottom() + 8;
@@ -250,18 +255,38 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 130;   // five slots across Drive's base width
+    static constexpr int slotWidth = 130;   // Drive's widest
     // Saturation's graph, beside its models' controls
     static constexpr int studioTop = 78, studioHeight = 128, studioGraphLeft = 214;
-    int bottomSlot() const noexcept { return isDrive() ? slotWidth : 104; }
-    /** Drive has a row of circuits under the models, and a row for the circuits' switches. */
+    // Drive's, beside as many as five knobs, and under its row of circuits
+    static constexpr int pedalTop = 104, pedalHeight = 140, pedalGraphLeft = 392;
     bool isDrive() const noexcept { return node.getKind() == SaturationNode::Kind::drive; }
-    int knobTop() const noexcept { return isDrive() ? 164 : studioTop; }
-    int panelBottom() const noexcept { return isDrive() ? 314 : 214; }
+    int controlsTop() const noexcept { return isDrive() ? pedalTop : studioTop; }
+    int controlsHeight() const noexcept { return isDrive() ? pedalHeight : studioHeight; }
+    int graphLeft() const noexcept { return isDrive() ? pedalGraphLeft : studioGraphLeft; }
+    int bottomSlot() const noexcept { return isDrive() ? slotWidth : 104; }
+    int panelBottom() const noexcept { return controlsTop() + controlsHeight() + 8; }
+
+    /** Whether the pedal circuit has switches under its knobs. */
+    bool hasSwitches() const
+    {
+        switch (node.getModel())
+        {
+            case Model::overdrive: return node.getOverdriveCircuit() == OverdriveCircuit::transparent
+                                       || node.getOverdriveCircuit() == OverdriveCircuit::turbo;
+            case Model::boost:     return node.getBoostCircuit() != BoostCircuit::opAmp;
+            case Model::distortion:
+            case Model::fuzz:
+            case Model::tape:
+            case Model::transformer:
+            case Model::tube:      break;
+        }
+        return false;
+    }
 
     static juce::Point<int> baseSizeFor (SaturationNode::Kind kind)
     {
-        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 670, 410 } : juce::Point<int> { 480, 310 };
+        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 620, 348 } : juce::Point<int> { 480, 310 };
     }
 
     std::vector<juce::TextButton*> modelButtons()
@@ -269,6 +294,12 @@ private:
         if (isDrive())
             return { &overdriveButton, &distortionButton, &fuzzButton, &boostButton };
         return { &tapeButton, &transformerButton, &tubeButton };
+    }
+
+    /** Each pedal model's circuits. */
+    std::array<std::vector<juce::TextButton*>, 4> circuitRows()
+    {
+        return { asList (overdriveButtons), asList (distortionButtons), asList (fuzzButtons), asList (boostButtons) };
     }
 
     using Model = SaturationNode::Model;
@@ -291,12 +322,12 @@ private:
         return list;
     }
 
-    void placeRow (const std::vector<juce::TextButton*>& buttons, int y, int segmentWidth)
+    void placeRow (const std::vector<juce::TextButton*>& buttons, int y, int segmentWidth, int height = 22)
     {
         int x = content.getWidth() / 2 - (int) buttons.size() * segmentWidth / 2;
         for (auto* b : buttons)
         {
-            b->setBounds (x, y, segmentWidth, 22);
+            b->setBounds (x, y, segmentWidth, height);
             x += segmentWidth;
         }
     }
@@ -442,6 +473,7 @@ private:
         auto* self = const_cast<SaturationEditor*> (this);
         const auto gain = std::make_pair (&self->gainSlider, &self->gainLabel);
         const auto tone = std::make_pair (&self->toneSlider, &self->toneLabel);
+        const auto filter = std::make_pair (&self->filterSlider, &self->filterLabel);
         const auto bass = std::make_pair (&self->bassSlider, &self->bassLabel);
         const auto mid = std::make_pair (&self->midSlider, &self->midLabel);
         const auto treble = std::make_pair (&self->trebleSlider, &self->trebleLabel);
@@ -466,7 +498,7 @@ private:
                 {
                     case DistortionCircuit::led:     return { gain, bass, mid, treble, level };
                     case DistortionCircuit::contour: return { gain, bass, contour, treble, level };
-                    case DistortionCircuit::filter:
+                    case DistortionCircuit::filter:  return { gain, filter, level };
                     case DistortionCircuit::scooped: return { gain, tone, level };
                 }
                 break;
@@ -511,7 +543,7 @@ private:
         setAccent (colour);
         setCompactName (shortName (model, circuit));
 
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider,
+        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider,
                               &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider, &driveSlider, &blendSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
@@ -525,10 +557,6 @@ private:
                                                  &clipButtons[0], &clipButtons[1], &clipButtons[2], &modeButtons[0], &modeButtons[1],
                                                  &rangeButtons[0], &rangeButtons[1], &rangeButtons[2], &brightButton, &extraBoostButton,
                                                  &oversamplingButtons[0], &oversamplingButtons[1] };
-        for (auto& b : overdriveButtons)  buttons.push_back (&b);
-        for (auto& b : distortionButtons) buttons.push_back (&b);
-        for (auto& b : fuzzButtons)       buttons.push_back (&b);
-        for (auto& b : boostButtons)      buttons.push_back (&b);
         for (auto* b : buttons)
         {
             b->setColour (juce::TextButton::buttonOnColourId, colour);
@@ -537,6 +565,15 @@ private:
             else
                 b->removeColour (juce::TextButton::textColourOnId);
         }
+
+        // The circuits, a level under the models: only names, the chosen one's on a tint of the
+        // accent, so that the two rows don't read as one set of buttons
+        for (const auto& row : circuitRows())
+            for (auto* b : row)
+            {
+                b->setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+                b->setColour (juce::TextButton::buttonOnColourId, colour.withAlpha (0.3f));
+            }
 
         const bool isTape = model == Model::tape;
         for (auto* c : std::initializer_list<juce::Component*> { &saturationSlider, &saturationLabel, &biasSlider, &biasLabel, &speedLabel,
@@ -553,7 +590,7 @@ private:
         for (auto& b : boostButtons)      b.setVisible (model == Model::boost);
 
         // The pedal's knobs, named as on the pedal it models
-        for (auto* c : std::initializer_list<juce::Component*> { &gainSlider, &gainLabel, &toneSlider, &toneLabel, &bassSlider, &bassLabel,
+        for (auto* c : std::initializer_list<juce::Component*> { &gainSlider, &gainLabel, &toneSlider, &toneLabel, &filterSlider, &filterLabel, &bassSlider, &bassLabel,
                                                                  &midSlider, &midLabel, &trebleSlider, &trebleLabel, &contourSlider,
                                                                  &contourLabel, &levelSlider, &levelLabel })
             c->setVisible (false);
@@ -567,8 +604,7 @@ private:
         const bool volume = isFuzz || (model == Model::distortion && circuit != (int) DistortionCircuit::scooped);
         levelLabel.setText (volume ? "Volume" : "Level", juce::dontSendNotification);
         gainLabel.setText (isFuzz ? "Fuzz" : isBoost ? "Boost" : "Gain", juce::dontSendNotification);
-        gainSlider.setTooltip (isBoost ? (circuit == (int) BoostCircuit::treble ? "Boost amount; raises the output level"
-                                                                                : "Boost amount; raises the output level")
+        gainSlider.setTooltip (isBoost ? "Boost amount; raises the output level"
                                : ! isFuzz ? "Higher clips harder"
                                : circuit == (int) FuzzCircuit::twoStage ? "Higher is darker and fuller"
                                                                         : "Higher adds gain and fuzz");
@@ -589,8 +625,9 @@ private:
         brightButton.setVisible (jfet);
         extraBoostButton.setVisible (jfet);
 
-        driveSlider.setTooltip (isBoost ? "Higher breaks up more, at a matched level"
-                                        : "Higher saturates more, at a matched level");
+        // Not "saturates more": an overdrive that passes the clean sound too can get cleaner
+        driveSlider.setTooltip (isDrive() ? "How hard the signal hits the circuit, at a matched level"
+                                          : "Higher saturates more, at a matched level");
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
         blendSlider.setVisible (true);
@@ -601,8 +638,11 @@ private:
         const int numLive = (int) liveKnobs().size();
         setBaseSizes (baseSizeFor (node.getKind()), {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
-        // Amber would turn the panel brown: charcoal, with the amber left to what's lit
-        graph.setPanelTint (model == Model::tube ? juce::Colour (0xff2e2f35) : juce::Colour());
+        // Amber, or a pedal's yellow or orange, would turn the panel brown: charcoal, with the
+        // accent left to what's lit
+        const float hue = colour.getHue();
+        const bool brown = model == Model::tube || (isDrive() && hue > 0.04f && hue < 0.17f);
+        graph.setPanelTint (brown ? juce::Colour (0xff2e2f35) : juce::Colour());
         requestPicture();
     }
 
@@ -625,9 +665,11 @@ private:
             auto worked = node.previewCycle (600);
             return std::function<void()> ([this, colour, cycle = std::move (worked)]
             {
-                const auto in = "in (" + juce::String (juce::roundToInt (SaturationNode::previewDb)) + " dBFS)";
+                const auto in = "in (" + juce::String (juce::roundToInt (node.previewDb())) + " dBFS)";
+                // Drive's level changes with the circuit and its knobs: on a fixed scale
                 graph.setCycle ({ { cycle[1], "out", false }, { cycle[0], in, true } }, colour, {},
-                                juce::String (juce::roundToInt (1000.0 * node.previewCycles() / SaturationNode::previewHz)) + " ms");
+                                juce::String (juce::roundToInt (1000.0 * SaturationNode::previewCycles / node.previewHz())) + " ms",
+                                isDrive() ? std::optional<int> (-18) : std::nullopt);
             });
         });
     }
@@ -652,9 +694,9 @@ private:
     juce::TextButton clipButtons[3] { juce::TextButton ("Compressed"), juce::TextButton ("Open"), juce::TextButton ("Asymmetric") };
     juce::TextButton modeButtons[2] { juce::TextButton ("Normal"), juce::TextButton ("Turbo") };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
-    juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, bassSlider, midSlider,
+    juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, filterSlider, bassSlider, midSlider,
                  trebleSlider, contourSlider, levelSlider, driveSlider, blendSlider;
-    juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, bassLabel, midLabel, trebleLabel,
+    juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, filterLabel, bassLabel, midLabel, trebleLabel,
                 contourLabel, levelLabel, driveLabel, blendLabel, speedLabel, clipLabel, modeLabel, rangeLabel;
     juce::TextButton oversamplingButtons[2] { juce::TextButton ("High"), juce::TextButton ("Low") };
     juce::Label oversamplingLabel;
@@ -667,6 +709,7 @@ private:
     InternalSliderBinding characterBinding    { node.getCharacterParameter(), characterSlider };
     InternalSliderBinding gainBinding         { node.getGainParameter(), gainSlider };
     InternalSliderBinding toneBinding         { node.getToneParameter(), toneSlider };
+    InternalSliderBinding filterBinding       { node.getFilterParameter(), filterSlider };
     InternalSliderBinding bassBinding         { node.getBassParameter(), bassSlider };
     InternalSliderBinding midBinding          { node.getMidParameter(), midSlider };
     InternalSliderBinding trebleBinding       { node.getTrebleParameter(), trebleSlider };
@@ -701,12 +744,12 @@ std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets (Ki
         return {
             { "Mild Overdrive",     { { "model", "Overdrive" }, { "overdriveCircuit", "TS" }, { "gain", 35.0 }, { "tone", 55.0 } } },
             { "Transparent Drive",  { { "model", "Overdrive" }, { "overdriveCircuit", "Transparent" }, { "gain", 40.0 } } },
-            { "Classic Distortion", { { "model", "Distortion" }, { "distortionCircuit", "Rodent" }, { "gain", 60.0 }, { "tone", 45.0 } } },
-            { "Heavy Distortion",   { { "model", "Distortion" }, { "distortionCircuit", "Shred" }, { "gain", 80.0 }, { "bass", 60.0 }, { "mid", 40.0 },
+            { "Classic Distortion", { { "model", "Distortion" }, { "distortionCircuit", "Rodent" }, { "gain", 60.0 }, { "filter", 55.0 } } },
+            { "Heavy Distortion",   { { "model", "Distortion" }, { "distortionCircuit", "Shred" }, { "gain", 80.0 }, { "bass", 60.0 }, { "contour", 60.0 },
                                       { "treble", 60.0 } } },
             { "Vintage Fuzz",       { { "model", "Fuzz" }, { "fuzzCircuit", "Face" }, { "gain", 80.0 } } },
             { "Bass Fuzz Blend",    { { "model", "Fuzz" }, { "fuzzCircuit", "FY" }, { "gain", 80.0 }, { "blend", 60.0 } } },
-            { "Treble Boost",       { { "model", "Boost" }, { "boostCircuit", "Treble" }, { "gain", 40.0 } } },
+            { "Treble Boost",       { { "model", "Boost" }, { "boostCircuit", "Treble" }, { "gain", 60.0 } } },
         };
 
     return {
@@ -772,6 +815,8 @@ SaturationNode::SaturationNode (Kind k)
     extraBoostParam = adopt (InternalParameter::makeBool ("extraBoost", "+Boost", false), pedals);
     // Added with the Pitch bass work: after the others
     blendParam = addPercent ("blend", "Blend", 100.0f, true);
+    // Rodent's own tone knob, darker as it goes up as on the pedal; it shared Tone, turned round
+    filterParam = addPercent ("filter", "Filter", 50.0f, pedals);
 
     setLatencySamples (SaturationDsp::latencySamples);
 
@@ -825,7 +870,7 @@ SaturationNode::ControlSet SaturationNode::makeControls() const
 
     SaturationDsp::DistortionControls d;
     d.gain = o.gain;
-    d.tone = o.tone;
+    d.tone = 1.0 - filterParam->get() / 100.0;
     d.driveDb = drive;
     d.levelDb = o.levelDb;
 
@@ -874,7 +919,7 @@ std::array<std::vector<float>, 2> SaturationNode::previewCycle (int points) cons
         {
             float* channels[] = { data };
             models.process (model, circuit, turbo, channels, 1, numSamples);
-        }, previewRate, previewHz, previewDb, points, previewCycles());
+        }, previewRate, previewHz(), previewDb(), points, previewCycles);
     };
     if (lowOversampling())
     {
@@ -1325,6 +1370,7 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("character", (double) characterParam->get());
     xml.setAttribute ("gain", (double) gainParam->get());
     xml.setAttribute ("tone", (double) toneParam->get());
+    xml.setAttribute ("filter", (double) filterParam->get());
     xml.setAttribute ("bass", (double) bassParam->get());
     xml.setAttribute ("mid", (double) midParam->get());
     xml.setAttribute ("treble", (double) trebleParam->get());
@@ -1378,6 +1424,8 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
             characterParam->set ((float) xml->getDoubleAttribute ("character", 50.0));
             gainParam->set ((float) xml->getDoubleAttribute ("gain", 50.0));
             toneParam->set ((float) xml->getDoubleAttribute ("tone", 50.0));
+            // Before Filter, Rodent used Tone, the other way round
+            filterParam->set ((float) xml->getDoubleAttribute ("filter", 100.0 - xml->getDoubleAttribute ("tone", 50.0)));
             bassParam->set ((float) xml->getDoubleAttribute ("bass", 50.0));
             midParam->set ((float) xml->getDoubleAttribute ("mid", 50.0));
             trebleParam->set ((float) xml->getDoubleAttribute ("treble", 50.0));

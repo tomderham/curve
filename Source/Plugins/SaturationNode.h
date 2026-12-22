@@ -43,7 +43,8 @@
     meaning matches. Level is a flat gain after the level match (Volume on the Distortion and Fuzz).
 
     All have Drive, which sets how hard the model is driven; the level is matched, so a signal at
-    -12 dBFS stays at the same level. Each channel has its own state. The models run
+    -12 dBFS stays at the same level (on Drive, a guitar peaking there stays about as loud, see
+    Pedal::GuitarReference). Each channel has its own state. The models run
     oversampled: 8x, or 4x with Oversampling at Low, at about half the CPU and with more aliasing.
     Either way the round trip rounds to SaturationDsp::latencySamples, which the node reports.
 
@@ -119,6 +120,7 @@ public:
     InternalParameter& getCharacterParameter() noexcept  { return *characterParam; }
     InternalParameter& getGainParameter() noexcept       { return *gainParam; }
     InternalParameter& getToneParameter() noexcept       { return *toneParam; }
+    InternalParameter& getFilterParameter() noexcept     { return *filterParam; }
     InternalParameter& getBassParameter() noexcept       { return *bassParam; }
     InternalParameter& getMidParameter() noexcept        { return *midParam; }
     InternalParameter& getTrebleParameter() noexcept     { return *trebleParam; }
@@ -151,11 +153,15 @@ public:
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
 
-    /** For the editor's picture: a few cycles of a sine (previewHz, peaking at previewDb) in and
+    /** For the editor's picture: a few cycles of a sine (at previewHz(), peaking at previewDb()) in and
         out of the model and circuit as set, without Blend (see SaturationDsp::previewCycle).
         Off the audio thread. */
-    static constexpr double previewRate = 48000.0, previewHz = 110.0, previewDb = -12.0;
-    int previewCycles() const noexcept { return kind == Kind::drive ? 5 : 3; }   // its graph is wider
+    static constexpr double previewRate = 48000.0;
+    static constexpr int previewCycles = 3;
+    /** Drive's is quieter and higher: most pedals clip fully at -12 dBFS with their Gain at 0, so a
+        louder tone wouldn't show the knob, and some cut the bass before they clip. */
+    double previewHz() const noexcept { return kind == Kind::drive ? 220.0 : 110.0; }
+    double previewDb() const noexcept { return kind == Kind::drive ? -24.0 : -12.0; }
     std::array<std::vector<float>, 2> previewCycle (int points) const;
 
 private:
@@ -175,6 +181,7 @@ private:
     InternalParameter* characterParam = nullptr;
     InternalParameter* gainParam = nullptr;
     InternalParameter* toneParam = nullptr;
+    InternalParameter* filterParam = nullptr;   // Rodent's
     InternalParameter* bassParam = nullptr;
     InternalParameter* midParam = nullptr;
     InternalParameter* trebleParam = nullptr;

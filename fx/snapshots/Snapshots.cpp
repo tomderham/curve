@@ -148,6 +148,22 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
                 save ("-model" + juce::String (i + 1));
 
+                // Drive's circuits, each with knobs of its own
+                if (auto* drive = dynamic_cast<DriveNode*> (&processor))
+                {
+                    InternalParameter* circuits[] = { &drive->getOverdriveCircuitParameter(), &drive->getDistortionCircuitParameter(),
+                                                      &drive->getFuzzCircuitParameter(), &drive->getBoostCircuitParameter() };
+                    auto& circuit = *circuits[juce::jlimit (0, 3, i)];
+                    const auto chosen = circuit.getValue();
+                    for (int c = 0; c < circuit.getNumSteps(); ++c)
+                    {
+                        circuit.setValueNotifyingHost ((float) c / (float) juce::jmax (1, circuit.getNumSteps() - 1));
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+                        save ("-model" + juce::String (i + 1) + "-circuit" + juce::String (c + 1));
+                    }
+                    circuit.setValueNotifyingHost (chosen);
+                }
+
                 // And narrowed, for a model with a narrow layout of its own
                 const auto modelSize = editor->getBounds();
                 editor->setSize (juce::jmax (180, modelSize.getWidth() * 6 / 10), modelSize.getHeight() * 14 / 10);

@@ -481,10 +481,39 @@ void testHot (const NamedDesign& p)
     checkRange (label, peak, 0.05, 8.0);
 }
 
+/** The level match's reference at 48 kHz: every other sample of it (its period is odd, so two
+    periods go by before it repeats), or the studio designs' sine. */
+std::vector<float> levelReference (const NamedDesign& p, size_t length)
+{
+    std::vector<float> x (length);
+    for (size_t i = 0; i < length; ++i)
+        x[i] = (float) (p.design->guitarMatch ? SaturationDsp::Pedal::guitar.samples[2 * i % (size_t) SaturationDsp::Pedal::GuitarReference::period]
+                                              : 0.25 * std::sin (2.0 * pi * 1000.0 * (double) i / 48000.0));
+    return x;
+}
+
+/** The loudness of the last half against another's, dB. */
+double loudnessDb (const std::vector<float>& x, const std::vector<float>& against)
+{
+    const auto power = [] (const std::vector<float>& v)
+    {
+        SaturationDsp::Pedal::LoudnessWeighting weighting (48000.0);
+        double sum = 0.0;
+        for (size_t i = 0; i < v.size(); ++i)
+        {
+            const double y = weighting.process (v[i]);
+            if (i >= v.size() / 2)
+                sum += y * y;
+        }
+        return sum;
+    };
+    return dbOf (std::sqrt (power (x) / power (against)));
+}
+
 void testLevelMatch (const NamedDesign& p)
 {
-    // The 1 kHz reference at -12 dBFS comes out at about the same level with the tone knobs at
-    // noon, at three Gain settings
+    // The reference comes out about as loud as it went in with the tone knobs at noon, at three
+    // Gain settings
     for (double gain : { 0.0, 0.5, 1.0 })
     {
         Knobs k = p.base;
@@ -492,45 +521,42 @@ void testLevelMatch (const NamedDesign& p)
         CircuitPedal<8> pedal (*p.design);
         pedal.setControls (k);
         pedal.prepare (48000.0, 1);
-        std::vector<float> x (24000);
-        for (size_t i = 0; i < x.size(); ++i)
-            x[i] = (float) (0.25 * std::sin (2.0 * pi * 1000.0 * (double) i / 48000.0));
+        const auto reference = levelReference (p, 24000);
+        auto x = reference;
         float* channels[] = { x.data() };
         pedal.process (channels, 1, (int) x.size());
-        double sum = 0.0;
-        for (size_t i = 12000; i < x.size(); ++i)
-            sum += (double) x[i] * x[i];
         char label[96];
         std::snprintf (label, sizeof label, "%s: level-matched output at Gain %.1f (dB re input)", p.name, gain);
-        checkRange (label, dbOf (std::sqrt (sum / 12000.0) / (0.25 / std::sqrt (2.0))), -1.5, 1.5);
+        checkRange (label, loudnessDb (x, reference), -1.5, 1.5);
     }
 }
 
 void testLevelMatchAfterMove (const NamedDesign& p)
 {
-    // Gain moved from 0 to 1 while running in 64-sample blocks: the level match, measured a few
-    // cycles per block, catches up
-    Knobs k = p.base;
-    k.gain = 0.0;
-    CircuitPedal<8> pedal (*p.design);
-    pedal.setControls (k);
-    pedal.prepare (48000.0, 1);
-    k.gain = 1.0;
-    pedal.setControls (k);
-    std::vector<float> x (24000);
-    for (size_t i = 0; i < x.size(); ++i)
-        x[i] = (float) (0.25 * std::sin (2.0 * pi * 1000.0 * (double) i / 48000.0));
-    for (size_t start = 0; start < x.size(); start += 64)
+    // Gain moved from 0 to 1 while running in 64-sample blocks, or before a reset (a switch to the
+    // circuit): the level match, measured a part per block, catches up
+    for (const bool afresh : { false, true })
     {
-        float* channels[] = { x.data() + start };
-        pedal.process (channels, 1, 64);
+        Knobs k = p.base;
+        k.gain = 0.0;
+        CircuitPedal<8> pedal (*p.design);
+        pedal.setControls (k);
+        pedal.prepare (48000.0, 1);
+        k.gain = 1.0;
+        pedal.setControls (k);
+        if (afresh)
+            pedal.reset();
+        const auto reference = levelReference (p, 24000);
+        auto x = reference;
+        for (size_t start = 0; start < x.size(); start += 64)
+        {
+            float* channels[] = { x.data() + start };
+            pedal.process (channels, 1, 64);
+        }
+        char label[96];
+        std::snprintf (label, sizeof label, "%s: level-matched after Gain moves%s, 64-sample blocks (dB)", p.name, afresh ? " and a reset" : "");
+        checkRange (label, loudnessDb (x, reference), -1.5, 1.5);
     }
-    double sum = 0.0;
-    for (size_t i = 12000; i < x.size(); ++i)
-        sum += (double) x[i] * x[i];
-    char label[96];
-    std::snprintf (label, sizeof label, "%s: level-matched after Gain moves, 64-sample blocks (dB)", p.name);
-    checkRange (label, dbOf (std::sqrt (sum / 12000.0) / (0.25 / std::sqrt (2.0))), -1.5, 1.5);
 }
 
 void testStereoCopy (const NamedDesign& p)
@@ -717,7 +743,7 @@ void testLowOversampling (const NamedDesign& p)
     solver: the same sound. */
 void testEngine (const NamedDesign& p)
 {
-    const Design plain { p.design->build, p.design->set, p.design->settleCycles, nullptr, p.design->realGain };
+    const Design plain { p.design->build, p.design->set, p.design->settleCycles, nullptr, p.design->realGain, p.design->guitarMatch };
     bool runsEngine = true;
     const auto run = [&runsEngine] (const Design& d, const Knobs& k, double amp)
     {
@@ -795,6 +821,24 @@ void testRealGain (const NamedDesign& p)
             sum += (double) x[i] * x[i];
         return dbOf (std::sqrt (sum / 24000.0) / (amp / std::sqrt (2.0)));
     };
+    // The loudness of the level match's reference
+    const auto referenceDb = [&p] (Knobs k, double startDrive)
+    {
+        CircuitPedal<8> pedal (*p.design);
+        Knobs first = k;
+        first.driveDb = startDrive;
+        pedal.setControls (first);
+        pedal.prepare (48000.0, 1);
+        pedal.setControls (k);
+        const auto reference = levelReference (p, 48000);
+        auto x = reference;
+        for (size_t start = 0; start < x.size(); start += 64)
+        {
+            float* channels[] = { x.data() + start };
+            pedal.process (channels, 1, 64);
+        }
+        return loudnessDb (x, reference);
+    };
     for (double gain : { 0.3, 1.0 })
     {
         Knobs k = p.base;
@@ -802,12 +846,12 @@ void testRealGain (const NamedDesign& p)
         char label[96];
         std::snprintf (label, sizeof label, "%s: Boost %.1f, quiet, gain against small-signal (dB)", p.name, gain);
         checkRange (label, outputDb (k, 0.001, 0.0) - gainAt (*p.design, k, 1000.0), -0.3, 0.3);
-        const double unity = outputDb (k, 0.25, 0.0);
+        const double unity = referenceDb (k, 0.0);
         k.driveDb = 12.0;
         std::snprintf (label, sizeof label, "%s: Boost %.1f, reference at Drive +12 against 0 dB", p.name, gain);
-        checkRange (label, outputDb (k, 0.25, 12.0) - unity, -1.0, 1.0);
+        checkRange (label, referenceDb (k, 12.0) - unity, -1.0, 1.0);
         std::snprintf (label, sizeof label, "%s: Boost %.1f, after Drive moves to +12 (dB)", p.name, gain);
-        checkRange (label, outputDb (k, 0.25, -12.0) - unity, -1.0, 1.0);
+        checkRange (label, referenceDb (k, -12.0) - unity, -1.0, 1.0);
     }
 }
 

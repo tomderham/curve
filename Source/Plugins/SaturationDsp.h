@@ -1196,6 +1196,98 @@ inline double levelMatchFor (double referenceGain) noexcept
 {
     return std::clamp (1.0 / std::max (referenceGain, 1e-9), 1.0 / maxLevelMatch, maxLevelMatch);
 }
+
+/** Loudness weighting (ITU-R BS.1770's K): a shelf up for the highs, and a high-pass. */
+struct LoudnessWeighting
+{
+    explicit LoudnessWeighting (double rate) noexcept
+    {
+        {
+            const double k = std::tan (pi * 1681.974450955533 / rate), q = 0.7071752369554196;
+            const double vh = std::pow (10.0, 3.999843853973347 / 20.0), vb = std::pow (vh, 0.4996667741545416);
+            const double a0 = 1.0 + k / q + k * k;
+            shelf = { (vh + vb * k / q + k * k) / a0, 2.0 * (k * k - vh) / a0, (vh - vb * k / q + k * k) / a0,
+                      2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0 };
+        }
+        const double k = std::tan (pi * 38.13547087602444 / rate), q = 0.5003270373238773;
+        const double a0 = 1.0 + k / q + k * k;
+        highPass = { 1.0, -2.0, 1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0 };
+    }
+
+    double process (double x) noexcept { return highPass.process (shelf.process (x)); }
+
+private:
+    struct Section
+    {
+        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0, z1 = 0.0, z2 = 0.0;
+        double process (double x) noexcept
+        {
+            const double y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            return y;
+        }
+    };
+    Section shelf, highPass;
+};
+
+/** What the drive pedals' level match plays: a steady stand-in for a guitar, as one 1 kHz tone
+    stands for none of the band the pedals shape so differently. The A strings' 110, 220 and 440 Hz,
+    each with harmonics falling as 1/k, up to 2.1 kHz, peaking at -18 dBFS: found to come out as
+    loud, through each circuit, as notes, chords and riffs peaking at -12 dBFS do, within about
+    2 LU, as they die away. One period, repeated. */
+struct GuitarReference
+{
+    static constexpr double rate = 96000.0;
+    static constexpr int period = 873;          // 110 Hz
+    static constexpr double peak = 0.12589;     // -18 dBFS
+
+    GuitarReference()
+    {
+        double highest = 0.0;
+        for (int i = 0; i < period; ++i)
+        {
+            double x = 0.0;
+            for (int note : { 1, 2, 4 })
+                for (int k = 1; k * note < 20; ++k)
+                    x += std::sin (2.0 * pi * note * k * i / period + note) / k;
+            samples[(size_t) i] = x;
+            highest = std::max (highest, std::abs (x));
+        }
+        for (auto& x : samples)
+            x *= peak / highest;
+
+        // Its own loudness, once the weighting has settled
+        LoudnessWeighting weighting (rate);
+        for (int i = 0; i < 20 * period; ++i)
+        {
+            const double y = weighting.process (samples[(size_t) (i % period)]);
+            if (i >= 19 * period)
+                power += y * y;
+        }
+    }
+
+    std::array<double, period> samples {};
+    double power = 0.0;     // summed over a period, weighted
+};
+
+inline const GuitarReference guitar;
+
+/** The gain in loudness of step (one sample in, one out, at GuitarReference::rate) on the guitar
+    reference, over its second period. */
+template <typename Step>
+double guitarGain (Step&& step) noexcept
+{
+    LoudnessWeighting weighting (GuitarReference::rate);
+    double power = 0.0;
+    for (int i = 0; i < 2 * GuitarReference::period; ++i)
+    {
+        const double y = weighting.process (step (guitar.samples[(size_t) (i % GuitarReference::period)]));
+        if (i >= GuitarReference::period)
+            power += y * y;
+    }
+    return std::sqrt (power / guitar.power);
+}
 }
 
 //==============================================================================
@@ -1425,21 +1517,21 @@ public:
     void setControls (const OverdriveControls& c) noexcept { target = c; }
     const OverdriveControls& controls() const noexcept { return target; }
 
-    /** The reference sine's gain, in and out at full scale, through the whole pedal at these controls,
-        with Tone at Pedal::matchedTone. */
+    /** The guitar reference's gain in loudness, through the whole pedal at these controls, with
+        Tone at Pedal::matchedTone. */
     double referenceGainFor (const OverdriveControls& c) const noexcept
     {
         const auto& k = circuitFor (c.variant);
         Coefficients co;
-        co.setRate (k, referenceRate);
+        co.setRate (k, Pedal::GuitarReference::rate);
         co.setGain (k, c.gain);
         co.setTone (k, Pedal::matchedTone);
         Pedal::OnePoleHighPass h1, h2;
-        h1.set (k.inputHz1(), referenceRate);
-        h2.set (k.inputHz2(), referenceRate);
+        h1.set (k.inputHz1(), Pedal::GuitarReference::rate);
+        h2.set (k.inputHz2(), Pedal::GuitarReference::rate);
         State s;
         const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
-        return referenceGain (referenceRate, [&] (double x) { return s.step (h2.process (h1.process (g * x)), co) / Pedal::voltsAtFullScale; }, true);
+        return Pedal::guitarGain ([&] (double x) { return s.step (h2.process (h1.process (g * x)), co) / Pedal::voltsAtFullScale; });
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
@@ -1550,7 +1642,8 @@ using Overdrive = OverdriveModel<oversampling>;
     and the Filter: a pot and 1.5k into 3.3 nF, which loads the diodes' node, so they're solved
     together. Then the JFET follower's and the output's couplings.
 
-    The Filter knob darkens clockwise; Curve's Tone turns it round, so higher is brighter.
+    The Filter knob darkens clockwise; here tone turns it round, so higher is brighter; the knob
+    (SaturationNode's Filter) turns it back.
 */
 struct DistortionControls
 {
@@ -1808,21 +1901,21 @@ public:
     void setControls (const DistortionControls& c) noexcept { target = c; }
     const DistortionControls& controls() const noexcept { return target; }
 
-    /** The reference sine's gain, in and out at full scale, through the whole pedal at these controls,
-        with Tone at Pedal::matchedTone. */
+    /** The guitar reference's gain in loudness, through the whole pedal at these controls, with
+        Tone at Pedal::matchedTone. */
     double referenceGainFor (const DistortionControls& c) const noexcept
     {
         Coefficients co;
-        co.setRate (referenceRate);
+        co.setRate (Pedal::GuitarReference::rate);
         co.setGain (c.gain);
         co.setTone (Pedal::matchedTone);
         Pedal::OnePoleHighPass in, out1, out2;
-        in.set (inputHz, referenceRate);
-        out1.set (outputHz1, referenceRate);
-        out2.set (outputHz2, referenceRate);
+        in.set (inputHz, Pedal::GuitarReference::rate);
+        out1.set (outputHz1, Pedal::GuitarReference::rate);
+        out2.set (outputHz2, Pedal::GuitarReference::rate);
         State s;
         const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
-        return referenceGain (referenceRate, [&] (double x)
+        return Pedal::guitarGain ([&] (double x)
         {
             return out2.process (out1.process (s.step (in.process (g * x), co))) / Pedal::voltsAtFullScale;
         });
