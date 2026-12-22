@@ -22,7 +22,7 @@ class PhaserEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit PhaserEditor (PhaserNode& owner)
-        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         content.addAndMakeVisible (graph);
@@ -73,7 +73,7 @@ public:
         modelBinding.onParameterChanged = [this] { showModel(); };
         colorBinding.onParameterChanged = [this] { otaRateSlider.updateText(); };   // the rate shown depends on Color
         showModel();
-        setSwitchingSizes ({ 400, 340 }, liveWideSize (3), liveNarrowSize (3));   // the most columns a model has
+        setSwitchingSizes ({ 400, baseHeight }, liveWideSize (3), liveNarrowSize (3));   // the most columns a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -116,7 +116,7 @@ public:
 
         // The pedal's panel: the model, the stages' sweep and its controls; Curve's own below it
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas (L::panel (width, 238), L::well (width));
+        graph.setAreas (L::panel (width, panelBottom), L::well (width));
         graph.toBack();
 
         // The pedal's knob, and its switches beside it
@@ -132,7 +132,7 @@ public:
             intensityButtons[i].setBounds (switchesCentre - 80 + 40 * i, 178, 40, 24);
 
         // Curve's own
-        L::placeKnobInSlot (driveSlider, driveLabel, 0.0f, slotWidth, 244, 60);
+        L::placeKnobInSlot (driveSlider, driveLabel, 0.0f, slotWidth, panelBottom + L::belowGap, L::ownKnobHeight);
 
         // The corner now, over the sweep's plot
         sweepLabel.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (150));
@@ -140,10 +140,11 @@ public:
 
 private:
     static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int panelBottom = 238, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -244,7 +245,7 @@ private:
         driveLabel.setVisible (true);
 
         const int numLive = numLiveColumns (model);
-        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
     }
 

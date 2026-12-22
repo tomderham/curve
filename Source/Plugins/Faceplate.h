@@ -220,6 +220,10 @@ namespace Layout
     constexpr int titleTop = 10, panelTop = 38, tabsTop = 46, tabsHeight = 22, wellTop = 76, wellHeight = 58,
                   knobsTop = 138, labelHeight = 16, knobHeight = 80, belowGap = 8;
 
+    // The row below the panel: Curve's own knobs, smaller than the hardware's, and the footswitches
+    // as tall as they are; belowHeight is from the panel's bottom to the window's
+    constexpr int ownKnobHeight = 66, footswitchWidth = 86, footswitchHeight = 88, belowHeight = 98;
+
     inline juce::Rectangle<int> title (int width) { return { 10, titleTop, width - 20, 20 }; }
 
     /** The hardware's panel, from under the title row to bottom. */
@@ -227,6 +231,12 @@ namespace Layout
 
     /** The panel's well, for its graph or meter. */
     inline juce::Rectangle<int> well (int width, int top = wellTop, int height = wellHeight) { return { 14, top, width - 28, height }; }
+
+    /** A footswitch in the row below the panel: the bypass at the right, any others to its left. */
+    inline juce::Rectangle<int> footswitch (int width, int panelBottom, int fromRight = 0)
+    {
+        return { width - 10 - footswitchWidth - fromRight * (footswitchWidth + 8), panelBottom + 4, footswitchWidth, footswitchHeight };
+    }
 
     /** Tabs side by side, e.g. the models, each segmentWidth wide, centred across the width. */
     inline void placeTabs (std::initializer_list<juce::Component*> tabs, int width, int segmentWidth, int top = tabsTop)

@@ -50,7 +50,11 @@
     -> delay, closed by an 8x8 Hadamard matrix. Each lane's gains are set from its
     own length, so every path decays at the same rate: Decay sets the mids, and
     Low Decay and High Decay set the lows and highs as shares of it. Freeze holds
-    the tank lossless and stops the input.
+    the tank lossless and stops the input. With no tail to hold, it lets the input in until
+    there is one. Switched to another engine while held, what's held stays, in the engine it's in.
+
+    Level: a small Size or a long Decay builds up in the tank. Size's share of that is taken back out,
+    and half of Decay's, so a longer tail is still somewhat louder (see tankBuildUpDb).
 
     Output: eight taps per side across all lanes' delays, then width and mix.
 
@@ -129,7 +133,7 @@ constexpr double inputFadeSeconds = 0.02;    // the input's fade in after a rese
 /** Shimmer: the loop gain at full Amount and its curve (shimmerLoopGain), the return's filters (a
     low-pass that makes the top octaves fall away faster, a high-pass that ends octaves going down),
     and the soft limit's ceiling. Tuned against the reference's measured octave steps. */
-constexpr double shimmerLoopGainScale = 0.74, shimmerLoopGainCurve = 1.0;
+constexpr double shimmerLoopGainScale = 0.74, shimmerLoopGainCurve = 0.5;
 constexpr double shimmerReturnLowPassHz = 3000.0, shimmerReturnHighPassHz = 500.0;
 constexpr float shimmerCeiling = 1.0f;
 constexpr double shimmerInputMakeup = 1.41;
@@ -500,12 +504,12 @@ inline double bloomLengthSeconds (double bloomSeconds) noexcept
 }
 
 /** Shimmer Input's crossfade: how loud the shifted input is against the unshifted, in dB, for Amount.
-    Measured on the reference: -21, -8, +4 and +23 dB at 25, 50, 75 and 100%. Below 25% the shifted part
-    fades out. Returns the two gains, equal power. */
+    -12, -4, +5 and +23 dB at 25, 50, 75 and 100%. Below 25% the shifted part fades out. Returns the two
+    gains: equal power, then made up so the reverb stays about as loud at any Amount. */
 inline void shimmerInputGains (double amount, float& unshifted, float& shifted) noexcept
 {
     const double a = std::clamp (amount, 0.0, 1.0);
-    constexpr double points[] { -21.0, -8.0, 4.0, 23.0 };   // at 0.25, 0.5, 0.75, 1
+    constexpr double points[] { -12.0, -4.0, 5.0, 23.0 };   // at 0.25, 0.5, 0.75, 1
     double db;
     double fade = 1.0;
     if (a <= 0.25)
@@ -525,6 +529,13 @@ inline void shimmerInputGains (double amount, float& unshifted, float& shifted) 
     // The shifter's splices spread some of its output away from the shifted note, which then sounds
     // about 6 dB quieter than it went in (measured over several notes): made up here
     shifted = (float) (ratio * norm * shimmerInputMakeup);
+
+    // About as loud whatever the Amount: an octave up is where the ear hears more
+    constexpr double makeupDb[] { 0.0, -0.5, -1.8, -3.8, -4.5 };    // at each quarter
+    const int quarter = std::min (3, (int) (4.0 * a));
+    const auto makeup = (float) std::pow (10.0, (makeupDb[quarter] + (4.0 * a - quarter) * (makeupDb[quarter + 1] - makeupDb[quarter])) / 20.0);
+    unshifted *= makeup;
+    shifted *= makeup;
 }
 
 /** Shimmer Regen's loop gain for Amount: what the wet output is fed back at, through the shifter. Set so
@@ -698,10 +709,14 @@ public:
         // Jump straight to the controls, with nothing to smooth from
         scale = scaleTarget();
         preDelaySamples = preDelayTarget();
+        frozen = waitingToFreeze = false;     // nothing to hold yet, if Freeze is on (see updateFreeze())
+        tailLevel = 0.0f;
         updateTargets();
         gains = gainTargets;
         injection = injectionTarget;
         modulationSamples = modulationTarget;
+        tankLevel = tankLevelTarget;
+        plateLevel = plateLevelTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
@@ -729,6 +744,7 @@ public:
     /** Processes in place. left and right are the output; with monoInput, the input is in left only. */
     void process (float* left, float* right, bool monoInput, int numSamples) noexcept
     {
+        updateFreeze (numSamples);
         updateTargets();
 
         // Asleep: the tail has died away and nothing has come in, so the reverb has nothing to add
@@ -759,7 +775,7 @@ public:
         if (plateRunning)
         {
             plateEngine.updateDecay (numSamples);
-            plateEngine.setHolding (controls.freeze && plateSelected() && same (plateInjection, 0.0f));
+            plateEngine.setHolding (frozen && same (plateInjection, 0.0f));
         }
 
         for (int n = 0; n < numSamples; ++n)
@@ -874,6 +890,8 @@ public:
                 tankPeak = std::max (tankPeak, std::max (std::abs (wetL), std::abs (wetR)));
             }
 
+            float heardL = tankLevel * wetL, heardR = tankLevel * wetR;
+
             // Plate: one driver from the sum of the sides, through its own low and high cut
             if (plateRunning)
             {
@@ -884,6 +902,8 @@ public:
                 platePeak = std::max (platePeak, std::max (std::abs (plateL), std::abs (plateR)));
                 wetL += plateL;
                 wetR += plateR;
+                heardL += plateLevel * plateL;
+                heardR += plateLevel * plateR;
             }
 
             // Shimmer Regen: the wet output, filtered and limited, goes back in through the shifter
@@ -891,7 +911,7 @@ public:
                 feedShimmer (wetL, wetR);
 
             // Width and mix
-            const float mid = 0.5f * (wetL + wetR), side = 0.5f * width * (wetL - wetR);
+            const float mid = 0.5f * (heardL + heardR), side = 0.5f * width * (heardL - heardR);
             const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
 
             left[n] = dryGain * inL + outL;
@@ -926,8 +946,9 @@ public:
         // Fall asleep once the tail has died away and the input has been silent for a while
         // (the engines' own levels, whatever the Mix)
         const float wetPeak = std::max ({ tankPeak, platePeak, stagePeak });
+        tailLevel = std::max ({ tankPeak, platePeak, tailLevel * (float) std::exp (-numSamples / (0.1 * sampleRate)) });
         stagePeak = 0.0f;
-        const bool quiet = wetPeak < silence && inputPeak < silence && ! controls.freeze;
+        const bool quiet = wetPeak < silence && inputPeak < silence && ! frozen;
         quietSamples = quiet ? quietSamples + numSamples : 0;
         if (quietSamples > stopAfter)
         {
@@ -946,6 +967,7 @@ public:
 
 private:
     static constexpr float silence = 1.0e-5f;     // -100 dBFS
+    static constexpr float audible = 1.0e-3f;     // -60 dBFS: enough of a tail to be worth holding
 
     struct Gains { std::array<float, lanes> low {}, mid {}, high {}; };
 
@@ -956,13 +978,50 @@ private:
         return (float) std::round (std::clamp (controls.preDelayMs, 0.0, maxPreDelayMs) * 0.001 * sampleRate);
     }
 
+    /** What builds up in the tank from a steady sound, in dB, at a Size and Decay. */
+    static double tankBuildUpDb (double size, double rt60) noexcept
+    {
+        double sum = 0.0;
+        for (size_t i = 0; i < lanes; ++i)
+        {
+            const double g = decayGain (laneSeconds (i, sizeScale (size)), rt60);
+            sum += 1.0 / (1.0 - g * g);
+        }
+        return 10.0 * std::log10 (sum / (double) lanes);
+    }
+
+    /** Freeze holds the tail there is. With none, it waits for one: the input stays on until what's
+        played has rung for half a second, or longer for what takes longer to build up. */
+    void updateFreeze (int numSamples) noexcept
+    {
+        if (! controls.freeze)
+        {
+            frozen = waitingToFreeze = false;
+        }
+        else if (! frozen)
+        {
+            const bool tail = tailLevel > audible;
+            if (! waitingToFreeze)
+            {
+                frozen = tail;
+                waitingToFreeze = ! tail;
+                freezeCountdown = (int) (sampleRate * (0.5 + controls.bloomSeconds + (controls.character == cloud ? 0.3 : 0.0)));
+            }
+            else if (tail)
+            {
+                freezeCountdown -= numSamples;
+                frozen = freezeCountdown <= 0;
+            }
+        }
+    }
+
     void updateTargets() noexcept
     {
-        // With Plate chosen, the tank takes no input and rings out at the controls' rates (not
-        // frozen), as the Character it was
+        // With Plate chosen, the tank takes no input and rings out at the controls' rates (or, frozen,
+        // holds), as the Character it was
         if (! plateSelected())
             tankCharacter = controls.character == cloud ? (int) cloud : std::clamp (controls.character, (int) modern, (int) loFi);
-        tankFrozen = controls.freeze && ! plateSelected();
+        tankFrozen = frozen;
 
         const double x = sizeScale (controls.size);
         const double rt = std::clamp (controls.decaySeconds, 0.05, 100.0);
@@ -974,9 +1033,17 @@ private:
             gainTargets.high[i] = tankFrozen ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.highDecay, 0.05, 2.0));
         }
 
-        injectionTarget = controls.freeze || plateSelected() ? 0.0f : 0.6f;
-        plateInjectionTarget = plateSelected() && ! controls.freeze ? 1.0f : 0.0f;
-        plateEngine.setDecay (rt, controls.lowDecay, controls.highDecay, controls.freeze && plateSelected());
+        injectionTarget = frozen || plateSelected() ? 0.0f : 0.6f;
+        plateInjectionTarget = plateSelected() && ! frozen ? 1.0f : 0.0f;
+        plateEngine.setDecay (rt, controls.lowDecay, controls.highDecay, frozen);
+        // Held, the level stays put as Size and Decay move
+        if (! frozen)
+        {
+            const double usual = tankBuildUpDb (0.5, rt);
+            tankLevelTarget = (float) std::pow (10.0, (usual - tankBuildUpDb (controls.size, rt)
+                                                       - 0.5 * (usual - tankBuildUpDb (0.5, 2.0))) / 20.0);
+            plateLevelTarget = (float) std::pow (rt / 2.0, -0.25);     // a plate's power goes about with Decay
+        }
         const double m = std::clamp (controls.mix, 0.0, 1.0);
         dryTarget = (float) std::cos (0.5 * pi * m);
         wetTarget = (float) std::sin (0.5 * pi * m);
@@ -1073,6 +1140,8 @@ private:
         glide (injection, injectionTarget);
         glide (plateInjection, plateInjectionTarget);
         glide (modulationSamples, modulationTarget);
+        glide (tankLevel, tankLevelTarget);
+        glide (plateLevel, plateLevelTarget);
         glide (dryGain, dryTarget);
         glide (wetGain, wetTarget);
         glide (width, widthTarget);
@@ -1194,6 +1263,8 @@ private:
         injection = injectionTarget;
         plateInjection = plateInjectionTarget;
         modulationSamples = modulationTarget;
+        tankLevel = tankLevelTarget;
+        plateLevel = plateLevelTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
@@ -1442,6 +1513,9 @@ private:
     Svf plateLowCut, plateHighCut;
     float plateDelay = 0.0f, plateInjection = 0.0f, plateInjectionTarget = 0.0f;
     int tankCharacter = modern, plateQuiet = 0, tankQuiet = 0;
+    float tankLevel = 1.0f, tankLevelTarget = 1.0f, plateLevel = 1.0f, plateLevelTarget = 1.0f, tailLevel = 0.0f;
+    bool frozen = false, waitingToFreeze = false;     // Freeze in effect, or waiting for a tail
+    int freezeCountdown = 0;
     bool tankFrozen = false, plateRunning = false, tankRunning = true;
 
     std::array<ShimmerShifter, 2> shifters;
@@ -1461,39 +1535,101 @@ private:
 };
 
 //==============================================================================
-/** For the editor's picture: the reverb alone (Mix at full), after a 20 ms burst of noise peaking
-    at -12 dBFS at burstSeconds: the louder side's peak in each of points equal slices of the first
-    seconds (1 = full scale). */
-constexpr double previewBurstSeconds = 0.1, previewBurstLength = 0.02;
-
-inline std::vector<float> previewTail (Controls controls, double seconds, int points)
+/** For the editor's picture: a short burst played at 0, and the reverb after it, over seconds, as Mix
+    sets them. Levels are the RMS over equal slices, a little smoothed, re the burst's at Mix 0; bright
+    goes from 0, 3 octaves duller than the burst, to 1, an octave brighter (as with Shimmer). */
+struct Tail
 {
-    constexpr double rate = 32000.0;
+    double seconds = 1.0;
+    float played = 0.0f;
+    std::vector<float> left, right, bright;
+};
+
+/** How long a picture shows a reverb well: 1 to 32 s, doubling. */
+inline double pictureSeconds (const Controls& c) noexcept
+{
+    double longest = c.decaySeconds * std::max (1.0, 0.5 + 0.5 * c.lowDecay);
+    if (c.bloomSeconds > 0.0)
+    {
+        const double gain = c.bloomFeedback * c.bloomFeedback * decayGain (bloomLengthSeconds (c.bloomSeconds), maxBloomTailSeconds);
+        if (gain > 0.01)
+            longest = std::max (longest, -3.0 * bloomLengthSeconds (c.bloomSeconds) / std::log10 (gain));
+        longest += c.bloomSeconds;
+    }
+    longest = 0.8 * longest + 0.001 * c.preDelayMs;
+    double seconds = 1.0;
+    while (seconds < longest && seconds < 32.0)
+        seconds *= 2.0;
+    return seconds;
+}
+
+/** The reverb as set after a 50 ms burst of noise, as dull as a guitar, at -12 dBFS. Frozen, it holds
+    the burst's tail. */
+inline Tail previewTail (Controls controls, int points)
+{
+    Tail tail;
+    tail.seconds = pictureSeconds (controls);
+    const double rate = tail.seconds > 8.0 ? 24000.0 : 32000.0;
+    const double mix = std::clamp (controls.mix, 0.0, 1.0);
+    tail.played = (float) std::cos (0.5 * pi * mix);
+    const double wet = std::sin (0.5 * pi * mix);
     controls.mix = 1.0;
-    controls.freeze = false;    // the tail as it would be, not held
-    const int length = (int) std::lround (seconds * rate);
-    std::vector<float> left ((size_t) length, 0.0f), right;
+
+    const int length = (int) std::lround (tail.seconds * rate), burst = (int) std::lround (0.05 * rate);
+    std::vector<float> left ((size_t) length, 0.0f);
     std::uint32_t noise = 0x12345678u;
-    const int start = (int) std::lround (previewBurstSeconds * rate), burst = (int) std::lround (previewBurstLength * rate);
-    for (int n = 0; n < burst && start + n < length; ++n)
+    const double pole = std::exp (-2.0 * pi * 600.0 / rate);
+    double dull = 0.0, power = 0.0, slope = 0.0;
+    for (int n = 0; n < burst; ++n)
     {
         noise = noise * 1664525u + 1013904223u;
-        left[(size_t) (start + n)] = 0.25f * ((float) (noise >> 8) / 8388608.0f - 1.0f);
+        const double before = dull;
+        dull = pole * dull + (1.0 - pole) * ((double) (noise >> 8) / 8388608.0 - 1.0);
+        left[(size_t) n] = (float) dull;
+        power += dull * dull;
+        slope += (dull - before) * (dull - before);
     }
-    right = left;
+    // The mean square of the slope over that of the signal goes with frequency squared
+    const double reference = 0.5 * std::log2 (slope / power), rms = std::sqrt (power / burst), scale = 0.125 / rms;
+    for (int n = 0; n < burst; ++n)
+        left[(size_t) n] *= (float) scale;
+    auto right = left;
 
     Reverb reverb;
     reverb.setControls (controls);
     reverb.prepare (rate);
-    reverb.reset();
     constexpr int block = 256;
     for (int at = 0; at < length; at += block)
         reverb.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
 
-    std::vector<float> peaks ((size_t) std::max (0, points), 0.0f);
-    for (int i = 0; i < points; ++i)
-        for (auto n = (long long) length * i / points; n < (long long) length * (i + 1) / points; ++n)
-            peaks[(size_t) i] = std::max ({ peaks[(size_t) i], std::abs (left[(size_t) n]), std::abs (right[(size_t) n]) });
-    return peaks;
+    const auto count = (size_t) std::max (1, points);
+    std::array<std::vector<double>, 3> sums;      // the sides' power, and both's slope
+    for (auto& v : sums)
+        v.assign (count, 0.0);
+    for (int n = 1; n < length; ++n)
+    {
+        const auto k = (size_t) ((long long) n * (long long) count / length), at = (size_t) n;
+        const double l = left[at], r = right[at], dl = l - left[at - 1], dr = r - right[at - 1];
+        sums[0][k] += l * l;
+        sums[1][k] += r * r;
+        sums[2][k] += dl * dl + dr * dr;
+    }
+    // Smoothed over a few slices, back in time not at all, so the start stays where it is
+    for (auto& v : sums)
+    {
+        const auto raw = v;
+        for (size_t k = 0; k < count; ++k)
+            v[k] = (raw[k] + raw[std::max<size_t> (k, 1) - 1] + raw[std::max<size_t> (k, 2) - 2]) / 3.0;
+    }
+    const double perSlice = (double) length / (double) count * 0.125 * 0.125;
+    for (size_t k = 0; k < count; ++k)
+    {
+        const double both = sums[0][k] + sums[1][k];
+        tail.left.push_back ((float) (wet * std::sqrt (sums[0][k] / perSlice)));
+        tail.right.push_back ((float) (wet * std::sqrt (sums[1][k] / perSlice)));
+        const double octaves = both > 1.0e-14 ? 0.5 * std::log2 (sums[2][k] / both + 1.0e-12) - reference : -3.0;
+        tail.bright.push_back ((float) std::clamp (0.75 + 0.25 * octaves, 0.0, 1.0));
+    }
+    return tail;
 }
 } // namespace ReverbDsp

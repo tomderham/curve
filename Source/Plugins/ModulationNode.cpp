@@ -22,7 +22,7 @@ class ModulationEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ModulationEditor (ModulationNode& owner)
-        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         content.addAndMakeVisible (sweepPanel);
@@ -87,7 +87,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
-        setSwitchingSizes ({ 400, 340 }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
+        setSwitchingSizes ({ 400, baseHeight }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -100,6 +100,7 @@ public:
 
 private:
     static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int panelBottom = 238, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     void layoutContent() override
     {
@@ -135,7 +136,7 @@ private:
 
         // The pedal's panel: the model, the delay's sweep and its controls; Curve's own below it
         sweepPanel.setBounds (content.getLocalBounds());
-        sweepPanel.setAreas (L::panel (width, 238), L::well (width));
+        sweepPanel.setAreas (L::panel (width, panelBottom), L::well (width));
         sweepPanel.toBack();
 
         // The pedal's controls in a row on the panel (three centred), then Curve's own below it
@@ -167,7 +168,7 @@ private:
         modeTwoButton.setBounds (modeX + 40, 178, 40, 24);
 
         // Curve's own: Drive, Noise and the model's addition (Width, Low Filter or Smooth)
-        const auto placeOwn = [] (juce::Slider& slider, juce::Label& label, int slot) { L::placeKnobInSlot (slider, label, (float) slot, slotWidth, 244, 60); };
+        const auto placeOwn = [] (juce::Slider& slider, juce::Label& label, int slot) { L::placeKnobInSlot (slider, label, (float) slot, slotWidth, panelBottom + L::belowGap, L::ownKnobHeight); };
         placeOwn (driveSlider, driveLabel, 0);
         placeOwn (noiseSlider, noiseLabel, 1);
         placeOwn (chorusWidthSlider, chorusWidthLabel, 2);
@@ -180,7 +181,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -306,7 +307,7 @@ private:
             c->setVisible (true);
 
         const int numLive = (int) liveColumns().size();
-        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
     }
 

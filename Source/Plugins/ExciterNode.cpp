@@ -91,16 +91,16 @@ public:
             const int left = 10 + column++ * pitch + (pitch - slotWidth) / 2;
             Curve::Faceplate::Layout::placeKnob (*slider, *label, left, knobTop, slotWidth);
         }
-        soloButton.setBounds (20, panelBottom + 44, 80, 24);
+        soloButton.setBounds (20, panelBottom + 36, 80, 24);
     }
 
 private:
-    static constexpr int slotWidth = 100, knobTop = 150, panelBottom = 256, switchWidth = 86;
-    static constexpr int baseWidth = 480, baseHeight = panelBottom + 8 + 110 + 4;
+    static constexpr int slotWidth = 100, knobTop = 150, panelBottom = 256;
+    static constexpr int baseWidth = 480, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     std::vector<float> pictureKey() const

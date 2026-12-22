@@ -32,7 +32,7 @@ class ResonatorEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ResonatorEditor (ResonatorNode& owner)
-        : ScalingEditor (owner, baseWidth, panelBottom + 8 + 110 + 4, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Resonator", juce::dontSendNotification);
@@ -80,7 +80,7 @@ public:
 
         setAccent (accent);
         setCompactName ("Resonator");
-        setBaseSizes ({ baseWidth, panelBottom + 8 + 110 + 4 }, {}, liveWideSize (3), liveNarrowSize (3));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (3), liveNarrowSize (3));
         openAtBaseSize();
         showChord();
         requestPicture();
@@ -117,9 +117,9 @@ public:
         chordBox.setBounds (x + comboWidth - 14, 46, comboWidth + 10, 24);
 
         const int pitch = (width - 20) / 6;
-        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int left, int top)
+        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int left, int top, int height = Curve::Faceplate::Layout::knobHeight)
         {
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth, height);
         };
         const auto column = [&] (int c) { return 10 + c * pitch + (pitch - slotWidth) / 2; };
         for (int i = 0; i < ResonatorDsp::voices; ++i)
@@ -129,18 +129,18 @@ public:
         spread (toneSlider, toneLabel, width / 2 + pitch - slotWidth, 264);
 
         // Curve's own below: how the notes sit in the mix
-        spread (spreadSlider, spreadLabel, 14, panelBottom + 8);
-        spread (mixSlider, mixLabel, 14 + slotWidth + 10, panelBottom + 8);
+        spread (spreadSlider, spreadLabel, 14, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
+        spread (mixSlider, mixLabel, 14 + slotWidth + 10, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
     }
 
 private:
-    static constexpr int slotWidth = 80, switchWidth = 86, panelBottom = 370;
+    static constexpr int slotWidth = 80, panelBottom = 370, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
     static constexpr int baseWidth = 540;
     const juce::Colour accent { 0xff63b3a8 };   // a sea green
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     std::vector<juce::Slider*> panelKnobs()

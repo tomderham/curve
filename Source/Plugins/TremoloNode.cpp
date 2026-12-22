@@ -22,7 +22,7 @@ class TremoloEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit TremoloEditor (TremoloNode& owner)
-        : ScalingEditor (owner, 400, 340, Bypass::withSwitch),
+        : ScalingEditor (owner, 400, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         content.addAndMakeVisible (graph);
@@ -65,7 +65,7 @@ public:
         modelBinding.onParameterChanged = [this] { showModel(); };
         syncBinding.onParameterChanged = [this] { showModel(); };
         showModel();
-        setSwitchingSizes ({ 400, 340 }, liveWideSize (3), liveNarrowSize (3));   // the most knobs a model has
+        setSwitchingSizes ({ 400, baseHeight }, liveWideSize (3), liveNarrowSize (3));   // the most knobs a model has
         openAtBaseSize();
         timerCallback();
         startTimerHz (15);
@@ -109,18 +109,19 @@ public:
 
         // Curve's own: Sync, and Drive for the harmonic model
         syncButton.setBounds (14, 266, slotWidth, 22);
-        L::placeKnobInSlot (driveSlider, driveLabel, 1.0f, slotWidth, 244, 60);
+        L::placeKnobInSlot (driveSlider, driveLabel, 1.0f, slotWidth, panelBottom + L::belowGap, L::ownKnobHeight);
 
         // The rate now, over the plot
         rateReadout.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (110));
     }
 
 private:
-    static constexpr int slotWidth = 95, panelBottom = 238;   // four slots across the base width
+    static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int panelBottom = 238, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 240, slotWidth, 86 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -229,7 +230,7 @@ private:
 
         // Laid out again: Sync's note value takes the rate knob's place, which differs by model
         const int numLive = (int) liveColumns().size();
-        setBaseSizes ({ 400, 340 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
         requestPicture();
     }

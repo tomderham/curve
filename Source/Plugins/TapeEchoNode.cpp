@@ -354,22 +354,22 @@ public:
         noiseButton.setBounds (14, 274, slotWidth - 4, 22);
         syncButton.setBounds (14 + slotWidth, 274, slotWidth - 4, 22);
         longButton.setBounds (14, 300, slotWidth - 4, 22);
-        place (wearSlider, wearLabel, 2, 266, 66);
-        place (darkeningSlider, darkeningLabel, 3, 266, 66);
-        place (mixSlider, mixLabel, 4, 266, 66);
+        place (wearSlider, wearLabel, 2, 266, Curve::Faceplate::Layout::ownKnobHeight);
+        place (darkeningSlider, darkeningLabel, 3, 266, Curve::Faceplate::Layout::ownKnobHeight);
+        place (mixSlider, mixLabel, 4, 266, Curve::Faceplate::Layout::ownKnobHeight);
     }
 
 private:
     static constexpr int slotWidth = 75;   // six slots across the base width
     static constexpr int baseWidth = 20 + 6 * slotWidth;
-    static constexpr int baseHeight = 376;
+    static constexpr int panelBottom = 258, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
     static constexpr int dialArea = 130;   // the black part's right end, round Mode's dial
     static constexpr float dialSweep = 2.1f;   // the dial's end positions, in radians from the top
     const juce::Colour accent { lampGreen };
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 5 * slotWidth, 262, slotWidth, 110 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)

@@ -605,7 +605,7 @@ public:
 
 private:
     // One size for both models, so the panel and its meter stay put as the model changes
-    static constexpr int switchWidth = 86, panelBottom = 254, baseWidth = 640, baseHeight = panelBottom + 8 + 110 + 4;
+    static constexpr int panelBottom = 254, baseWidth = 640, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     std::array<juce::Slider*, 7> panelKnobs()
     {
@@ -683,18 +683,18 @@ private:
         // Below the panel, the same for both models: Calibrate (and Studio's Advanced), then the
         // switches, those both models have first
         const int below = panelBottom + L::belowGap;
-        calibrateButton.setBounds (14, below + 4, 110, 26);
-        advancedButton.setBounds (132, below + 4, 110, 26);
+        calibrateButton.setBounds (14, below + 2, 110, 26);
+        advancedButton.setBounds (132, below + 2, 110, 26);
 
         int x = 14;
         for (auto [button, buttonWidth] : { std::pair { &lookaheadButton, 96 }, { &keyInputButton, 96 },
                                             { &keyListenButton, 132 }, { &linkButton, 96 } })
         {
-            button->setBounds (x, below + 44, buttonWidth, 24);
+            button->setBounds (x, below + 36, buttonWidth, 24);
             x += buttonWidth + 4;
         }
-        const int switchLeft = width - 10 - switchWidth;
-        fallbackLabel.setBounds (14, below + 74, switchLeft - 22, 18);
+        const int switchLeft = getBypassArea().getX();
+        fallbackLabel.setBounds (14, below + 64, switchLeft - 22, 18);
         calibratePanel.setBounds (10, 150, isGuitar() ? switchLeft - 18 : width - 20, 200);
     }
 
@@ -739,7 +739,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void showModel()

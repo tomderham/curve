@@ -106,7 +106,7 @@ public:
 
     /** For the editor's picture: the reverb alone after a short burst, as set (see
         ReverbDsp::previewTail). Off the audio thread. */
-    std::vector<float> previewTail (double seconds, int points) const;
+    ReverbDsp::Tail previewTail (int points) const;
 
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);

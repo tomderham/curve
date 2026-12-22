@@ -190,6 +190,28 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
             juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
         }
 
+    // The Reverb's characters, then with Shimmer and Bloom on, which show more controls
+    if (auto* reverb = dynamic_cast<ReverbNode*> (&processor))
+    {
+        auto& character = reverb->getCharacterParameter();
+        const auto chosen = character.getValue();
+        for (int c = 1; c < character.getNumSteps(); ++c)
+        {
+            character.setValueNotifyingHost ((float) c / (float) (character.getNumSteps() - 1));
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+            save ("-character" + juce::String (c + 1));
+        }
+        character.setValueNotifyingHost (chosen);
+        const auto shimmer = reverb->getShimmerParameter().getValue(), bloom = reverb->getBloomParameter().getValue();
+        reverb->getShimmerParameter().setValueNotifyingHost (1.0f);
+        reverb->getBloomParameter().setValueNotifyingHost (0.7f);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+        save ("-stages");
+        reverb->getShimmerParameter().setValueNotifyingHost (shimmer);
+        reverb->getBloomParameter().setValueNotifyingHost (bloom);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+    }
+
     // Narrower, as a window dragged tall and thin, for an effect's narrow layout
     const auto size = editor->getBounds();
     editor->setSize (juce::jmax (180, size.getWidth() * 6 / 10), size.getHeight() * 14 / 10);

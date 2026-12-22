@@ -242,8 +242,8 @@ public:
         // Curve's own below the panel: Drive, Blend and Oversampling, then Bypass
         const int bottom = panelBottom() + 8;
         const int slot = bottomSlot();
-        Curve::Faceplate::Layout::placeKnob (driveSlider, driveLabel, 10, bottom, slot, 64);
-        Curve::Faceplate::Layout::placeKnob (blendSlider, blendLabel, 10 + slot, bottom, slot, 64);
+        Curve::Faceplate::Layout::placeKnob (driveSlider, driveLabel, 10, bottom, slot, Curve::Faceplate::Layout::ownKnobHeight);
+        Curve::Faceplate::Layout::placeKnob (blendSlider, blendLabel, 10 + slot, bottom, slot, Curve::Faceplate::Layout::ownKnobHeight);
 
         // Its name beside it, or over it in the narrower window
         const int oversamplingX = 10 + 2 * slot + (isDrive() ? 90 : 26), oversamplingY = bottom + 40;
@@ -286,7 +286,8 @@ private:
 
     static juce::Point<int> baseSizeFor (SaturationNode::Kind kind)
     {
-        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 620, 348 } : juce::Point<int> { 480, 310 };
+        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 620, pedalTop + pedalHeight + 8 + Curve::Faceplate::Layout::belowHeight }
+                                                     : juce::Point<int> { 480, studioTop + studioHeight + 8 + Curve::Faceplate::Layout::belowHeight };
     }
 
     std::vector<juce::TextButton*> modelButtons()
@@ -310,7 +311,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - bottomSlot(), panelBottom() + 6, bottomSlot(), 86 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom());
     }
 
     template <size_t size>

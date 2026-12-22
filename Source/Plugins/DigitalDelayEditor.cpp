@@ -180,22 +180,22 @@ public:
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
             const int left = 14 + slot * 112;
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, below, slotWidth);
+            Curve::Faceplate::Layout::placeKnob (slider, label, left, below, slotWidth, Curve::Faceplate::Layout::ownKnobHeight);
         };
         place (lowCutSlider, lowCutLabel, 0);
         place (highCutSlider, highCutLabel, 1);
         place (driveSlider, driveLabel, 2);
-        holdSwitch.setBounds (width - 10 - 2 * switchWidth - 8, below, switchWidth, 110);
+        holdSwitch.setBounds (Curve::Faceplate::Layout::footswitch (width, panelBottom, 1));
     }
 
 private:
-    static constexpr int slotWidth = 84, switchWidth = 86, knobsTop = 180, switchesTop = 282, panelBottom = 314;
-    static constexpr int baseWidth = 580, baseHeight = 440;
+    static constexpr int slotWidth = 84, knobsTop = 180, switchesTop = 282, panelBottom = 314;
+    static constexpr int baseWidth = 580, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
     const juce::Colour accent { 0xff6f9fd8 };   // a cool blue
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, panelBottom + 8, switchWidth, 110 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     std::array<juce::Slider*, 8> panelKnobs()

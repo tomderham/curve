@@ -26,7 +26,8 @@ namespace Curve::Faceplate
     onto the circuit that shows, over the first seconds after it starts, something that sets the
     sound, worked out by the effect's own code at the controls as set:
     - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
-    - an envelope in dB (a reverb), dimmed up to a time (the input that starts it), or
+    - an envelope in dB, dimmed up to a time (the input that starts it), or
+    - a tail, as one shape in dB, the left's up and the right's down, over a time of its own, or
     - echoes, as bars in dB, the left's up and the right's down, over a time of their own, or
     - levels, a waveform's cycles, or a spectrum, as lines named in a key, or
     - a tone's partials, as bars.
@@ -139,6 +140,22 @@ public:
         echoes = std::move (newEchoes);
     }
 
+    /** A sound played at 0 and what rings on after it, over its own number of seconds, in equal slices:
+        levels (1 = the sound's own at full), the left's up from the middle and the right's down, as one
+        shape, shaded by how bright it is (0 to 1); with the sound itself, dim. */
+    struct Tail
+    {
+        double seconds = 1.0;
+        float played = 0.0f;
+        std::vector<float> left, right, bright;
+    };
+
+    void setTail (Tail newTail, juce::String playedName, juce::String name, juce::Colour newColour)
+    {
+        setLevels ({ { {}, std::move (playedName), true }, { {}, std::move (name) } }, newColour, {}, true);
+        tail = std::move (newTail);
+    }
+
     /** A gain (1 = unity) over the window's seconds, in equal slices, on a linear scale or in dB
         (-48 to 0); one line, or more, each named in a key after the caption (a second line takes
         a lighter shade, a dim one gray, drawn under the others). */
@@ -156,6 +173,7 @@ public:
         cycle = spectrum = pitch = false;
         partials.clear();
         echoes.shown = false;
+        tail = {};
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
@@ -252,6 +270,8 @@ public:
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
         if (echoes.shown)
             drawEchoes (g, area.withTrimmedLeft (16.0f).withTrimmedRight (4.0f).withTrimmedTop (3.0f).withTrimmedBottom (11.0f), area);
+        else if (! tail.left.empty())
+            drawTail (g, area.withTrimmedLeft (16.0f).withTrimmedRight (4.0f).withTrimmedTop (3.0f).withTrimmedBottom (11.0f), area);
         else if (! partials.empty())
             drawPartials (g, area, plot.withTrimmedBottom (9.0f));
         else if (spectrum)
@@ -275,7 +295,7 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        if (! spectrum && partials.empty() && ! echoes.shown)
+        if (! spectrum && partials.empty() && ! echoes.shown && tail.left.empty())
             g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
                         juce::Justification::centredRight, false);
         return area;
@@ -698,16 +718,11 @@ private:
         g.strokePath (shape, juce::PathStrokeType (1.2f));
     }
 
-    void drawEchoes (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area)
+    /** For sound on both sides of a line, the left up and the right down: the line, the sides' names, and
+        the time since it was played, in quarters of the whole. */
+    void drawSides (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area, double length)
     {
-        // Each side in dB, from -60 dBFS in the middle to -6 at its edge; with no figures, as only how
-        // the bars compare matters
-        constexpr float floorDb = -60.0f, topDb = -6.0f;
         const float middle = plot.getCentreY(), half = 0.5f * plot.getHeight();
-        const auto heightFor = [&] (float peak)
-        {
-            return half * (juce::jlimit (floorDb, topDb, 20.0f * std::log10 (peak + 1.0e-9f)) - floorDb) / (topDb - floorDb);
-        };
         g.setColour (juce::Colours::white.withAlpha (0.12f));
         g.drawHorizontalLine (juce::roundToInt (middle), plot.getX(), plot.getRight());
 
@@ -718,10 +733,10 @@ private:
                         juce::Justification::centred, false);
 
         // The time since the sound was played, in quarters of the whole
-        const auto xFor = [&] (double at) { return plot.getX() + plot.getWidth() * (float) (at / echoes.seconds); };
+        const auto xFor = [&] (double at) { return plot.getX() + plot.getWidth() * (float) (at / length); };
         for (int quarter = 0; quarter < 4; ++quarter)
         {
-            const double at = 0.25 * quarter * echoes.seconds;
+            const double at = 0.25 * quarter * length;
             const float x = xFor (at);
             const auto text = quarter == 0 ? juce::String ("0")
                             : at < 1.0     ? juce::String (juce::roundToInt (1000.0 * at)) + " ms"
@@ -732,6 +747,66 @@ private:
             g.setColour (Colours::dimText.withAlpha (0.8f));
             g.drawText (text, juce::Rectangle<float> (x - 24.0f, plot.getBottom(), 48.0f, 11.0f), juce::Justification::centred, false);
         }
+    }
+
+    void drawTail (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area)
+    {
+        drawSides (g, plot, area, tail.seconds);
+
+        // Each side in dB, down to 60 under the sound played
+        const float middle = plot.getCentreY(), half = 0.5f * plot.getHeight();
+        const auto heightFor = [&] (float level)
+        {
+            return half * (juce::jlimit (-60.0f, 0.0f, 20.0f * std::log10 (level + 1.0e-9f)) + 60.0f) / 60.0f;
+        };
+        const auto count = tail.left.size();
+        const auto xFor = [&] (size_t i) { return plot.getX() + plot.getWidth() * (float) i / (float) count; };
+
+        juce::Path shape;
+        shape.startNewSubPath (plot.getX(), middle);
+        for (size_t i = 0; i < count; ++i)
+            shape.lineTo (xFor (i), middle - heightFor (tail.left[i]));
+        for (size_t i = count; i-- > 0;)
+            shape.lineTo (xFor (i), middle + heightFor (tail.right[i]));
+        shape.closeSubPath();
+
+        // Darker the duller it is
+        const auto dull = colour.interpolatedWith (juce::Colours::black, 0.6f), bright = colour.brighter (0.6f);
+        juce::ColourGradient shade (dull, plot.getX(), 0.0f, bright, plot.getRight(), 0.0f, false);
+        shade.clearColours();
+        constexpr int stops = 32;
+        for (int k = 0; k <= stops; ++k)
+        {
+            // Over a few slices, so the noise it's worked out from doesn't show as stripes
+            const auto i = std::min (count - 1, (size_t) k * count / stops), reach = count / 16;
+            const auto from = i - std::min (i, reach), to = std::min (count, i + reach + 1);
+            const float sum = std::accumulate (tail.bright.begin() + (std::ptrdiff_t) from, tail.bright.begin() + (std::ptrdiff_t) to, 0.0f);
+            shade.addColour ((double) k / stops, dull.interpolatedWith (bright, sum / (float) (to - from)));
+        }
+        g.setGradientFill (shade);
+        g.fillPath (shape);
+
+        const float played = heightFor (tail.played);
+        if (played >= 0.5f)
+        {
+            g.setColour (shadeFor (0));
+            g.fillRoundedRectangle (plot.getX(), middle - played, 5.0f, 2.0f * played, 1.5f);
+        }
+        drawKey (g, area);
+    }
+
+    void drawEchoes (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area)
+    {
+        // Each side in dB, from -60 dBFS in the middle to -6 at its edge; with no figures, as only how
+        // the bars compare matters
+        constexpr float floorDb = -60.0f, topDb = -6.0f;
+        const float middle = plot.getCentreY(), half = 0.5f * plot.getHeight();
+        const auto heightFor = [&] (float peak)
+        {
+            return half * (juce::jlimit (floorDb, topDb, 20.0f * std::log10 (peak + 1.0e-9f)) - floorDb) / (topDb - floorDb);
+        };
+        drawSides (g, plot, area, echoes.seconds);
+        const auto xFor = [&] (double at) { return plot.getX() + plot.getWidth() * (float) (at / echoes.seconds); };
 
         // The sound played, then its repeats, darker the duller they are
         constexpr float width = 5.0f;
@@ -753,6 +828,7 @@ private:
 
     juce::Rectangle<int> panel, well;
     std::vector<juce::Rectangle<int>> dividers;
+    Tail tail;
     Echoes echoes { 1.0, 0.0f, {}, false };
     std::vector<double> values, marks;
     std::vector<float> envelope;

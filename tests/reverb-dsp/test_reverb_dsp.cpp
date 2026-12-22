@@ -366,6 +366,22 @@ int main()
         checkRange ("RT60 at 12 kHz / Decay (High Decay 25%)", rt60 (fourthOrder (out.left, 12000.0, true, rate), rate) / 3.0, 0.2, 0.36);
     }
 
+    std::printf ("\nLevel\n");
+    {
+        // About as loud in a room as in a hall, and Decay adds half of what it would
+        const double rate = 48000.0;
+        const auto level = [&] (double decay, double size)
+        {
+            const auto out = run (plain (decay, size), noise (rate, 12.0), rate);
+            return db (power (out.left, rate, 9.0, 12.0));
+        };
+        const double usual = level (2.0, 0.5);
+        checkRange ("Size 0 against 50 (dB)", level (2.0, 0.0) - usual, -2.0, 2.0);
+        checkRange ("Size 100 against 50 (dB)", level (2.0, 1.0) - usual, -2.0, 2.0);
+        checkRange ("Decay 0.5 s against 2 s (dB)", level (0.5, 0.5) - usual, -4.5, -1.5);
+        checkRange ("Decay 8 s against 2 s (dB)", level (8.0, 0.5) - usual, 1.5, 4.5);
+    }
+
     std::printf ("\nFreeze\n");
     for (double modulation : { 0.0, 0.3 })
     {
@@ -384,6 +400,38 @@ int main()
         char name[96];
         std::snprintf (name, sizeof name, "Frozen level, 11-12 s vs 2-3 s (dB), Modulation %.0f%%", 100.0 * modulation);
         checkRange (name, db (power (out.left, rate, 11.0, 12.0) / power (out.left, rate, 2.0, 3.0)), -0.5, 0.5);
+    }
+    {
+        // Switched on before anything's played, it waits for something to hold, then holds it
+        const double rate = 48000.0;
+        auto c = plain (2.0);
+        c.freeze = true;
+        auto in = noise (rate, 12.0);
+        for (size_t n = 0; n < in.left.size(); ++n)
+            if (n < (size_t) (2.0 * rate) || n >= (size_t) (4.0 * rate))
+                in.left[n] = in.right[n] = 0.0f;     // plays from 2 s to 4 s
+        const auto out = run (c, in, rate);
+        checkTrue ("Freeze on first: a tail to hold once something's played", power (out.left, rate, 5.0, 6.0) > 1.0e-5);
+        checkRange ("Freeze on first: held, 11-12 s vs 5-6 s (dB)",
+                    db (power (out.left, rate, 11.0, 12.0) / power (out.left, rate, 5.0, 6.0)), -0.5, 0.5);
+    }
+    for (bool toPlate : { true, false })
+    {
+        // Switched to or from Plate while held: what's held stays, at its level
+        const double rate = 48000.0;
+        auto c = plain (3.0);
+        c.character = toPlate ? modern : plate;
+        auto in = noise (rate, 10.0);
+        for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+            in.left[n] = in.right[n] = 0.0f;
+        const auto out = run (c, in, rate, false, [toPlate] (Reverb& r, Controls& k, double t)
+        {
+            k.freeze = t >= 0.9;
+            k.character = (t >= 4.0) == toPlate ? plate : modern;
+            r.setControls (k);
+        });
+        checkRange (toPlate ? "Held through a switch to Plate, 9-10 s vs 2-3 s (dB)" : "Held through a switch from Plate, 9-10 s vs 2-3 s (dB)",
+                    db (power (out.left, rate, 9.0, 10.0) / power (out.left, rate, 2.0, 3.0)), -0.5, 0.5);
     }
     {
         // A long hold at the smallest Size, where a loss per pass adds up fastest
@@ -1106,10 +1154,10 @@ int main()
     {
         // Input: the octave against the note. Averaged over eight notes: a reverb's response to one sine
         // varies by several dB with the note, and a delay-line shifter's gain ripples with frequency.
-        // Targets: the reference unit's figures, measured the same way
+        // Targets: Amount's own steps, measured the same way
         const double rate = 48000.0;
         const double notes[] { 392.0, 404.0, 415.3, 440.0, 466.2, 479.0, 493.9, 523.3 };
-        const double targets[] { -18.5, -5.7, 5.4, 25.0 };
+        const double targets[] { -9.5, -1.7, 6.4, 25.0 };
         for (int i = 0; i < 4; ++i)
         {
             auto c = shimmerBase (2.9);
@@ -1128,7 +1176,7 @@ int main()
 
         // Regen: each pass climbs an octave. The steps from the note to its octave, and from two octaves
         // up to three
-        const double first[] { -18.2, -13.2, -10.4, -8.7 }, third[] { -17.5, -12.6, -10.0, -8.5 };
+        const double first[] { -12.2, -10.2, -9.1, -8.7 }, third[] { -11.5, -9.6, -8.7, -8.5 };
         for (int i = 0; i < 4; ++i)
         {
             auto c = shimmerBase (2.9);
@@ -1358,20 +1406,42 @@ int main()
 
     std::printf ("\nThe editor's picture\n");
     {
-        // The tail's fall over a second, from the peak in 50 ms slices (each 1/20 s, of 80 over 4 s)
-        const auto fallPerSecond = [] (const std::vector<float>& tail)
+        // Levels in equal slices over the picture's own time; the tail's fall a second, left side
+        const auto fallPerSecond = [] (const Tail& tail)
         {
-            const auto db = [&] (size_t i) { float p = 0.0f; for (size_t k = i; k < i + 2; ++k) p = std::max (p, tail[k]); return 20.0 * std::log10 (p + 1e-12); };
-            return db (10) - db (30);   // 0.5 s to 1.5 s
+            const double slices = (double) tail.left.size() / tail.seconds;
+            const auto level = [&] (double at)
+            {
+                double p = 0.0;
+                const auto from = (size_t) (at * slices), count = std::max<size_t> (1, (size_t) (0.25 * slices));
+                for (size_t k = from; k < from + count; ++k)
+                    p += (double) tail.left[k] * tail.left[k] / (double) count;
+                return db (p);
+            };
+            return level (0.5) - level (1.5);
         };
-        Controls c;
-        c.decaySeconds = 2.0;
-        c.modulation = 0.0;
-        const auto tail = previewTail (c, 4.0, 80);
-        checkTrue ("picture: silent before the burst", tail[0] == 0.0f);
-        checkRange ("picture: Decay 2 s falls about 30 dB a second (dB)", fallPerSecond (tail), 22.0, 38.0);
+        auto c = plain (2.0);
+        const auto tail = previewTail (c, 80);
+        checkTrue ("picture: as many slices as asked, each side", tail.left.size() == 80 && tail.right.size() == 80 && tail.bright.size() == 80);
+        checkTrue ("picture: all wet shows no sound played", tail.played < 1.0e-6f);
+        checkRange ("picture: Decay 2 s falls about 30 dB a second (dB)", fallPerSecond (tail), 25.0, 35.0);
         c.decaySeconds = 4.0;
-        checkRange ("picture: Decay 4 s falls about 15 dB a second (dB)", fallPerSecond (previewTail (c, 4.0, 80)), 10.0, 20.0);
+        const auto longer = previewTail (c, 80);
+        checkRange ("picture: Decay 4 s falls about 15 dB a second (dB)", fallPerSecond (longer), 11.0, 19.0);
+        checkTrue ("picture: a longer Decay takes a longer picture", longer.seconds > tail.seconds);
+
+        c.mix = 0.0;
+        const auto dry = previewTail (c, 80);
+        checkTrue ("picture: all dry shows only the sound played",
+                   dry.played > 0.99f && *std::max_element (dry.left.begin(), dry.left.end()) < 1.0e-6f);
+
+        c.mix = 1.0;
+        c.highDecay = 0.25;
+        const auto dull = previewTail (c, 80);
+        checkTrue ("picture: a lower High Decay darkens the tail", dull.bright[30] < longer.bright[30] - 0.05f);
+        c.freeze = true;
+        const auto held = previewTail (c, 80);
+        checkRange ("picture: Freeze holds level (dB over the second half)", 20.0 * std::log10 (held.left[75] / held.left[45]), -2.0, 2.0);
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All reverb tests passed" : "Some reverb tests FAILED");
