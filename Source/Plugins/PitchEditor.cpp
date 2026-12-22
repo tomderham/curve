@@ -562,7 +562,7 @@ private:
         switch (status.state)
         {
             case State::idle:
-                text = "Measures a backing track's tuning and sets Cents to match: put the track on the Key pins, or Pitch on the track itself";
+                text = "Measures a backing track's tuning and sets Cents to match: put the track on the sidechain pins, or Pitch on the track itself";
                 break;
             case State::listening:
                 text = "Listening: " + juce::String ((int) status.seconds) + " s of " + juce::String ((int) PitchNode::matchSeconds)
@@ -570,7 +570,7 @@ private:
                 break;
             case State::applied:
                 text = status.fromKey
-                     ? "The track on the Key pins is " + howFar (status.cents) + " (A4 = " + a4 (status.cents) + "). Cents is set to "
+                     ? "The track on the sidechain pins is " + howFar (status.cents) + " (A4 = " + a4 (status.cents) + "). Cents is set to "
                          + signedText (status.cents, 1) + " to match it"
                      : "The input is " + howFar (status.cents) + " (A4 = " + a4 (status.cents) + "). Cents is set to "
                          + signedText (-status.cents, 1) + " to bring it to A4 = 440 Hz";

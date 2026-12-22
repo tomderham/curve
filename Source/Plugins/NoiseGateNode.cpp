@@ -12,7 +12,7 @@
 ==============================================================================
 */
 
-// The Noise Gate node: parameters, the models' mapping onto the engine, the Key input, bypass and
+// The Noise Gate node: parameters, the models' mapping onto the engine, the sidechain, bypass and
 // state. Its window is in NoiseGateEditor.cpp.
 
 #include "NoiseGateNode.h"
@@ -80,18 +80,20 @@ constexpr float ratioGate = (float) NoiseGateDsp::gateRatio;
 
 //==============================================================================
 //==============================================================================
-// The factory presets, after Default. Controls not named are at their default.
+// The factory presets: each model's default, then its others. Controls not named are at their default.
 std::vector<Curve::EffectPresets::Preset> NoiseGateNode::makeFactoryPresets()
 {
     return {
+        { "Guitar Default",   { { "model", "Guitar" } } },
         { "Guitar Hiss",      { { "model", "Guitar" }, { "threshold", -60.0 }, { "decay", 200.0 } } },
         { "High-Gain Guitar", { { "model", "Guitar" }, { "threshold", -50.0 }, { "decay", 120.0 } } },
         { "Soft Gate",        { { "model", "Guitar" }, { "threshold", -66.0 }, { "decay", 600.0 } } },
+        { "Studio Default",   { { "model", "Studio" } } },
         { "Snare Gate",       { { "model", "Studio" }, { "threshold", -35.0 }, { "range", -20.0 }, { "attack", 0.1 }, { "hold", 50.0 },
                                 { "release", 150.0 }, { "keyHighPass", 200.0 } } },
         { "Tom Gate",         { { "model", "Studio" }, { "threshold", -40.0 }, { "range", -30.0 }, { "attack", 0.5 }, { "hold", 120.0 },
                                 { "release", 400.0 }, { "keyLowPass", 2000.0 } } },
-        { "Vocal Expander",   { { "model", "Studio" }, { "threshold", -45.0 }, { "ratio", 2.0 }, { "range", -15.0 }, { "knee", 6.0 },
+        { "Gentle Vocal Gate", { { "model", "Studio" }, { "threshold", -45.0 }, { "ratio", 2.0 }, { "range", -15.0 }, { "knee", 6.0 },
                                 { "attack", 2.0 }, { "hold", 20.0 }, { "release", 250.0 } } },
     };
 }
@@ -99,7 +101,7 @@ std::vector<Curve::EffectPresets::Preset> NoiseGateNode::makeFactoryPresets()
 NoiseGateNode::NoiseGateNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                                           .withInput ("Key", juce::AudioChannelSet::stereo(), true))
+                                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true))
 {
     modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Guitar", "Studio" }, 0));
     thresholdParam = add (makeDecibels ("threshold", "Threshold", -96.0f, 0.0f, -60.0f, "dBFS"));
@@ -119,11 +121,11 @@ NoiseGateNode::NoiseGateNode()
     attackParam = add (makeTime ("attack", "Attack", 0.02f, 50.0f, 1.0f, 0.3f));
     holdParam = add (makeTime ("hold", "Hold", 0.0f, 500.0f, 50.0f, 20.0f));
     releaseParam = add (makeTime ("release", "Release", 5.0f, 4000.0f, 300.0f, 200.0f));
-    keyHighPassParam = add (makeFrequency ("keyHighPass", "Key High-Pass", keyHighPassOff, 5000.0f, 300.0f, keyHighPassOff, keyHighPassOff));
-    keyLowPassParam = add (makeFrequency ("keyLowPass", "Key Low-Pass", 500.0f, keyLowPassOff, 4000.0f, keyLowPassOff, keyLowPassOff));
-    keyListenParam = add (InternalParameter::makeBool ("keyListen", "Key Listen", false, false));
+    keyHighPassParam = add (makeFrequency ("keyHighPass", "Sidechain High-Pass", keyHighPassOff, 5000.0f, 300.0f, keyHighPassOff, keyHighPassOff));
+    keyLowPassParam = add (makeFrequency ("keyLowPass", "Sidechain Low-Pass", 500.0f, keyLowPassOff, 4000.0f, keyLowPassOff, keyLowPassOff));
+    keyListenParam = add (InternalParameter::makeBool ("keyListen", "Sidechain Listen", false, false));
 
-    keyInputParam = add (InternalParameter::makeBool ("keyInput", "Key Input", false));
+    keyInputParam = add (InternalParameter::makeBool ("keyInput", "Sidechain", false));
     lookaheadParam = add (InternalParameter::makeBool ("lookahead", "Lookahead", false));
     lookaheadAmountParam = add (makeTime ("lookaheadAmount", "Lookahead Amount", 0.0f, (float) NoiseGateDsp::maxLookaheadMs, 2.0f, 2.0f));
     linkParam = add (InternalParameter::makeBool ("link", "Link", true));
@@ -133,6 +135,15 @@ NoiseGateNode::NoiseGateNode()
     lookaheadParam->addListener (this);
     setLatencySamples (0);
 
+    // A factory preset is a complete setting, so a Guitar one also undoes what Calibrate narrowed
+    presets.onFactoryLoaded = [this]
+    {
+        if (getModel() == Model::guitar)
+        {
+            guitarHysteresis.store (guitarHysteresisDb, std::memory_order_relaxed);
+            guitarFade.store (guitarFadeDb, std::memory_order_relaxed);
+        }
+    };
     presets.attach (*this);
 }
 
@@ -275,7 +286,7 @@ void NoiseGateNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     updateControls();
     const int latency = gate.getLatency();
 
-    // The Key input, when it's on and there
+    // The sidechain, when it's on and there
     const float* const* key = nullptr;
     int keyChannels = 0;
     if (keyInputParam->isOn() && getBusCount (true) > 1)
@@ -404,29 +415,6 @@ void NoiseGateNode::applyCalibration (const NoiseGateDsp::CalibrationResult& res
     updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
 
-void NoiseGateNode::resetModelControls()
-{
-    std::vector<InternalParameter*> parameters;
-    if (getModel() == Model::guitar)
-    {
-        parameters = { thresholdParam, decayParam };
-        guitarHysteresis.store (guitarHysteresisDb, std::memory_order_relaxed);
-        guitarFade.store (guitarFadeDb, std::memory_order_relaxed);
-    }
-    else
-    {
-        parameters = { thresholdParam, hysteresisParam, ratioParam, rangeParam, kneeParam, attackParam, holdParam,
-                       releaseParam, keyHighPassParam, keyLowPassParam, keyListenParam, lookaheadAmountParam };
-    }
-
-    for (auto* p : parameters)
-    {
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->getDefaultValue());
-        p->endChangeGesture();
-    }
-}
-
 bool NoiseGateNode::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto inSet  = layouts.getMainInputChannelSet();
@@ -435,7 +423,7 @@ bool NoiseGateNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     if (inSet.isDisabled() || inSet != outSet || inSet.size() <= 0 || inSet.size() > NoiseGateDsp::Gate::maxChannels)
         return false;
 
-    // The Key input: off, mono or stereo
+    // The sidechain: off, mono or stereo
     if (layouts.inputBuses.size() > 1)
     {
         const auto key = layouts.inputBuses[1];

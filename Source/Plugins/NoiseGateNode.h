@@ -26,14 +26,14 @@
 
     - Guitar: Threshold and Decay; the rest is set inside, and the release follows a decaying note,
       so its tail fades with it instead of being cut.
-    - Studio: Threshold, Hysteresis, Ratio, Range, Knee, Attack, Hold, Release, key filters and Key
-      Listen.
+    - Studio: Threshold, Hysteresis, Ratio, Range, Knee, Attack, Hold, Release, sidechain filters
+      and Sidechain Listen.
 
     Both models drive the same engine, so switching doesn't reset it or click.
 
-    It goes first in the chain, detecting and gating the same signal. With Key Input on, it listens
-    to its Key input instead, so it can go later in the chain (after a drive or amp sim), keyed by
-    the clean instrument. If the Key input stays silent (all zeros, as when nothing is connected)
+    It goes first in the chain, detecting and gating the same signal. With Sidechain on, it listens
+    to its sidechain input instead, so it can go later in the chain (after a drive or amp sim), keyed by
+    the clean instrument. If the sidechain stays silent (all zeros, as when nothing is connected)
     while the main input isn't, it listens to the main input instead, and says so
     (isKeyFallback()).
 
@@ -88,11 +88,6 @@ public:
     //==============================================================================
     InternalParameter& parameter (const juce::String& id) const;
     Model getModel() const noexcept { return (Model) juce::jlimit (0, 1, modelParam->getIndex()); }
-
-    /** Sets the current model's controls back to their defaults (Key Input, Lookahead, Link and
-        Bypass stay as they are). On Guitar, also the hysteresis and fade Calibrate may have
-        narrowed. */
-    void resetModelControls();
 
     //==============================================================================
     // The Guitar model's inside settings, which Calibrate may narrow; saved with the state
@@ -189,9 +184,10 @@ private:
     std::atomic<int> meterState { 0 };
     std::atomic<bool> meterHasAudio { false }, keyFallback { false };
 
-    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, keyListen, keyInput, lookahead, lookaheadAmount as they are
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, keyListen, keyInput, lookahead as they are
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
-    Curve::EffectPresets presets { "Noise Gate", makeFactoryPresets(), { "bypass", "keyListen", "keyInput", "lookahead", "lookaheadAmount" } };
+    Curve::EffectPresets presets { "Noise Gate", makeFactoryPresets(), { "bypass", "keyListen", "keyInput", "lookahead" },
+                                 false };   // its own defaults, one per model
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoiseGateNode)
 };

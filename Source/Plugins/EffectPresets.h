@@ -27,8 +27,8 @@ namespace Curve
     files in ~/Library/Audio/Presets/Curve/<effect>/.
 
     The factory presets are the effect's programs, so another host lists them too when the
-    effect runs there as a Curve FX plug-in; the first is Default, every control at its default.
-    Loading a preset leaves some controls as they are, e.g. Bypass.
+    effect runs there as a Curve FX plug-in; the first is Default, every control at its default
+    (an effect with models may have a default for each instead). Loading a preset leaves some controls as they are, e.g. Bypass.
 
     It remembers which preset was loaded last, and whether a control has changed since, so the
     effect's window can show it. The effect saves both in its state (see getStateName() and
@@ -58,12 +58,14 @@ public:
     };
 
     /** effectName names the user presets' folder. Untouched are the parameter IDs a preset never
-        changes. Call attach() once the effect has added its parameters. */
+        changes. Without addDefault, the factory presets given start with the effect's own defaults.
+        Call attach() once the effect has added its parameters. */
     EffectPresets (juce::String effectName, std::vector<Preset> factoryPresets,
-                   juce::StringArray untouchedIDs = { "bypass" })
+                   juce::StringArray untouchedIDs = { "bypass" }, bool addDefault = true)
         : effect (std::move (effectName)), untouched (std::move (untouchedIDs))
     {
-        factory.push_back ({ "Default", {} });
+        if (addDefault)
+            factory.push_back ({ "Default", {} });
         for (auto& p : factoryPresets)
             factory.push_back (std::move (p));
     }
@@ -74,6 +76,9 @@ public:
             for (auto* p : processor->getParameters())
                 p->removeListener (this);
     }
+
+    /** Called once a factory preset's controls are set, for settings that aren't controls. */
+    std::function<void()> onFactoryLoaded;
 
     /** Call at the end of the effect's constructor. */
     void attach (juce::AudioProcessor& owner)
@@ -144,7 +149,7 @@ public:
     int getNumFactory() const noexcept                  { return (int) factory.size(); }
     juce::String getFactoryName (int index) const       { return juce::isPositiveAndBelow (index, getNumFactory()) ? factory[(size_t) index].name : juce::String(); }
 
-    /** The factory preset loaded last, or 0 (Default) if it was a user preset or none. */
+    /** The factory preset loaded last, or 0 (the first default) if it was a user preset or none. */
     int getCurrentFactory() const
     {
         const juce::ScopedLock sl (lock);
@@ -170,6 +175,8 @@ public:
 
             p->setValueNotifyingHost (normalised);
         }
+        if (onFactoryLoaded != nullptr)
+            onFactoryLoaded();
         applying = false;
 
         setCurrent (factory[(size_t) index].name, false, false);

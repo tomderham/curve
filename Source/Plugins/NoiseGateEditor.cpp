@@ -14,7 +14,7 @@
 
 // The Noise Gate's window. The unit's panel: the model, a meter of what the gate hears against its
 // thresholds with the gate light, and the gate's main knobs. Below: Calibrate (and its steps),
-// Reset, the key and lookahead switches and the finer controls, then the footswitch.
+// the lookahead and sidechain switches and the finer controls, then the footswitch.
 
 #include "NoiseGateNode.h"
 #include "MeterDisplay.h"
@@ -542,17 +542,17 @@ public:
         knob (thresholdSlider, thresholdLabel, "Threshold", "threshold", "Level that opens the gate. Calibrate can set it for you");
         knob (decaySlider, decayLabel, "Decay", "decay", "How fast the gate closes");
         knob (hysteresisSlider, hysteresisLabel, "Hysteresis", "hysteresis", "How far below the threshold it closes, so it doesn't flutter");
-        knob (ratioSlider, ratioLabel, "Ratio", "ratio", "How steeply it turns down below Threshold; \xe2\x88\x9e:1 is a gate");
+        knob (ratioSlider, ratioLabel, "Ratio", "ratio", juce::String::fromUTF8 ("How steeply it turns down below Threshold; \xe2\x88\x9e:1 is a gate"));
         knob (rangeSlider, rangeLabel, "Range", "range", "The most it turns the sound down");
         knob (kneeSlider, kneeLabel, "Knee", "knee", "Softens the turn at the threshold");
         knob (attackSlider, attackLabel, "Attack", "attack", "How fast the gate opens");
         knob (holdSlider, holdLabel, "Hold", "hold", "How long the gate stays open after the level falls");
         knob (releaseSlider, releaseLabel, "Release", "release", "How fast the gate closes");
-        knob (keyHighPassSlider, keyHighPassLabel, "Key HPF", "keyHighPass", "Makes the gate ignore lows, such as hum or kick bleed");
-        knob (keyLowPassSlider, keyLowPassLabel, "Key LPF", "keyLowPass", "Makes the gate ignore highs, such as cymbals");
+        knob (keyHighPassSlider, keyHighPassLabel, "SC HPF", "keyHighPass", "Makes the gate ignore lows, such as hum or kick bleed");
+        knob (keyLowPassSlider, keyLowPassLabel, "SC LPF", "keyLowPass", "Makes the gate ignore highs, such as cymbals");
         knob (lookaheadSlider, lookaheadLabel, "Lookahead Time", "lookaheadAmount", "How early it opens, with Lookahead on");
 
-        toggle (keyInputButton, "Listen to the Key pins instead, such as the clean guitar before a drive");
+        toggle (keyInputButton, "Listen to the sidechain pins instead, such as the clean guitar before a drive");
         toggle (keyListenButton, "Hear what the gate listens to");
         toggle (lookaheadButton, "Open just before each note, to keep its attack. Adds 5 ms of latency");
         toggle (linkButton, "Open and close all channels together");
@@ -568,13 +568,9 @@ public:
             advanced.addAndMakeVisible (*l);
         }
         advanced.setSize (2 * advancedMargin + 5 * advancedSlot, 2 * advancedMargin + 16 + 80);
-        advancedButton.setTooltip ("Hysteresis, Knee, the key filters and Lookahead Time");
+        advancedButton.setTooltip ("Hysteresis, Knee, the sidechain filters and Lookahead Time");
         advancedButton.onClick = [this] { showAdvanced(); };
         content.addChildComponent (advancedButton);
-
-        resetButton.setTooltip ("Reset this model's controls to their defaults");
-        resetButton.onClick = [this] { node.resetModelControls(); };
-        content.addAndMakeVisible (resetButton);
 
         content.addAndMakeVisible (panel);
         panel.toBack();
@@ -584,7 +580,7 @@ public:
         for (auto* k : panelKnobs())
             k->setLookAndFeel (&studioLook);
 
-        fallbackLabel.setText ("Nothing is on the Key input: listening to the main input", juce::dontSendNotification);
+        fallbackLabel.setText ("Nothing is on the sidechain input: listening to the main input", juce::dontSendNotification);
         fallbackLabel.setFont (fontOf (11.0f));
         fallbackLabel.setColour (juce::Label::textColourId, Palette::warning);
         fallbackLabel.setJustificationType (juce::Justification::centredLeft);
@@ -684,18 +680,18 @@ private:
                 place (*sl, *l, 10 + pitch * column++, knobsTop, pitch);
         }
 
-        // Below the panel, the same for both models: Calibrate and Reset (and Studio's Advanced), then
-        // the switches, those both models have first
+        // Below the panel, the same for both models: Calibrate (and Studio's Advanced), then the
+        // switches, those both models have first
         const int below = panelBottom + L::belowGap;
         calibrateButton.setBounds (14, below + 4, 110, 26);
-        resetButton.setBounds (132, below + 4, 90, 26);
-        advancedButton.setBounds (230, below + 4, 110, 26);
+        advancedButton.setBounds (132, below + 4, 110, 26);
 
         int x = 14;
-        for (auto* b : { &keyInputButton, &lookaheadButton, &keyListenButton, &linkButton })
+        for (auto [button, buttonWidth] : { std::pair { &lookaheadButton, 96 }, { &keyInputButton, 96 },
+                                            { &keyListenButton, 132 }, { &linkButton, 96 } })
         {
-            b->setBounds (x, below + 44, b == &keyInputButton ? 100 : 96, 24);
-            x += b == &keyInputButton ? 104 : 100;
+            button->setBounds (x, below + 44, buttonWidth, 24);
+            x += buttonWidth + 4;
         }
         const int switchLeft = width - 10 - switchWidth;
         fallbackLabel.setBounds (14, below + 74, switchLeft - 22, 18);
@@ -737,7 +733,8 @@ private:
             }
             juce::Component::SafePointer<juce::Component> held;
         };
-        juce::CallOutBox::launchAsynchronously (std::make_unique<Holder> (advanced), advancedButton.getScreenBounds(), nullptr);
+        // Inside the window, not one of its own, so it scales with it and the tooltips show over it
+        juce::CallOutBox::launchAsynchronously (std::make_unique<Holder> (advanced), advancedButton.getBounds(), &content);
     }
 
     juce::Rectangle<int> getBypassArea() const override
@@ -750,7 +747,6 @@ private:
         const bool guitar = isGuitar();
         const auto colour = modelColour (node.getModel());
         setAccent (colour);
-        setCompactName (guitar ? "Guitar Gate" : "Studio Gate");
 
         for (auto* s : { &thresholdSlider, &decaySlider, &hysteresisSlider, &ratioSlider, &rangeSlider, &kneeSlider, &attackSlider,
                          &holdSlider, &releaseSlider, &keyHighPassSlider, &keyLowPassSlider, &lookaheadSlider })
@@ -806,8 +802,8 @@ private:
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     juce::Label titleLabel;
     juce::TextButton guitarButton { "Guitar" }, studioButton { "Studio" };
-    juce::TextButton calibrateButton { "Calibrate" }, resetButton { "Reset" }, advancedButton { juce::String::fromUTF8 ("Advanced\xe2\x80\xa6") };
-    juce::ToggleButton keyInputButton { "Key Input" }, keyListenButton { "Key Listen" }, lookaheadButton { "Lookahead" }, linkButton { "Link" };
+    juce::TextButton calibrateButton { "Calibrate" }, advancedButton { juce::String::fromUTF8 ("Advanced\xe2\x80\xa6") };
+    juce::ToggleButton keyInputButton { "Sidechain" }, keyListenButton { "Sidechain Listen" }, lookaheadButton { "Lookahead" }, linkButton { "Link" };
     juce::Slider thresholdSlider, decaySlider, hysteresisSlider, ratioSlider, rangeSlider, kneeSlider, attackSlider, holdSlider,
                  releaseSlider, keyHighPassSlider, keyLowPassSlider, lookaheadSlider;
     juce::Label thresholdLabel, decayLabel, hysteresisLabel, ratioLabel, rangeLabel, kneeLabel, attackLabel, holdLabel,

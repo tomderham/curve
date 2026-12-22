@@ -34,7 +34,7 @@
 //
 // One engine, a downward expander whose extreme setting is a gate:
 //
-//   key (the main input, or the Key input) -> key filter
+//   key (the main input, or the sidechain) -> key filter
 //       -> open path: the instantaneous peak, against the open threshold: opens at once
 //       -> close path: a 16 ms sliding peak, in dB, through a smoother that follows big changes fast
 //          and smooths small ones (ripple, the noise floor's wobble) slowly, so it doesn't chatter
@@ -410,7 +410,7 @@ public:
         blockGainDb = 0.0;
     }
 
-    /** Gates data in place. key, when given (the Key input), is what the gate listens to; when
+    /** Gates data in place. key, when given (the sidechain), is what the gate listens to; when
         null, it listens to data. Allocates nothing. */
     void process (float* const* data, int channels, int numSamples, const float* const* key = nullptr, int keyChannels = 0)
     {
@@ -447,7 +447,7 @@ public:
             const int readKey = (ringPosition - keyDelay + ringSize) % ringSize;
             for (int c = 0; c < sourceChannels; ++c)
             {
-                const float in = source[c][n];   // the Key input's too, which isn't ours to change
+                const float in = source[c][n];   // the sidechain's too, which isn't ours to change
                 const float x = (float) keyFilters[(size_t) c].process (std::isfinite (in) ? (double) in : 0.0);
                 auto& ring = keyRings[(size_t) c];
                 ring[(size_t) ringPosition] = x;
@@ -532,7 +532,7 @@ public:
     double getPeakDb() const noexcept       { return blockPeakDb; }
     double getGainDb() const noexcept       { return blockGainDb; }
     State getState() const noexcept         { return state; }
-    /** The Key input has been silent (all zeros) for 0.5 s while the main input wasn't: the gate is
+    /** The sidechain has been silent (all zeros) for 0.5 s while the main input wasn't: the gate is
         listening to the main input instead. */
     bool isKeyFallback() const noexcept     { return fallback; }
 
@@ -623,8 +623,8 @@ private:
             lane.smoothed = lane.smoothed2 = 0.0;
     }
 
-    /** An unconnected Key input is all zeros: after 0.5 s of that, while the main input isn't, the
-        gate listens to the main input instead; any sound on the Key input switches it back. */
+    /** An unconnected sidechain is all zeros: after 0.5 s of that, while the main input isn't, the
+        gate listens to the main input instead; any sound on the sidechain switches it back. */
     void noteKeySilence (float* const* data, int channels, int numSamples, const float* const* key, int keyChannels)
     {
         if (key == nullptr || keyChannels == 0)

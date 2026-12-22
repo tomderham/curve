@@ -95,7 +95,7 @@ public:
             currentModifiers = GlobalShortcutManager::defaultCarbonModifiers;
             currentText = GlobalShortcutManager::defaultShortcutText();
             isRecording = false;
-            hintLabel.setText("Reset to default (⌥⇧C).", juce::dontSendNotification);
+            hintLabel.setText(juce::String::fromUTF8 ("Reset to default (⌥⇧C)."), juce::dontSendNotification);
             updateShortcutDisplay();
         };
         if (purpose.hasDefault)
@@ -129,7 +129,7 @@ public:
         isRecording = true;
         shortcutBox.setText("Press key combination...", juce::dontSendNotification);
         shortcutBox.setColour(juce::Label::outlineColourId, Curve::Colours::accent);
-        hintLabel.setText("Press keys now (e.g. ⌥⇧C). Press Esc to cancel.", juce::dontSendNotification);
+        hintLabel.setText(juce::String::fromUTF8 ("Press keys now (e.g. ⌥⇧C). Press Esc to cancel."), juce::dontSendNotification);
         grabKeyboardFocus();
     }
 
@@ -147,7 +147,7 @@ public:
         auto mods = key.getModifiers();
         // Require at least one non-shift modifier (Command, Alt/Option, or Ctrl)
         if (!mods.isCommandDown() && !mods.isAltDown() && !mods.isCtrlDown()) {
-            hintLabel.setText("Please include at least Command (⌘), Option (⌥), or Control (⌃).",
+            hintLabel.setText(juce::String::fromUTF8 ("Please include at least Command (⌘), Option (⌥), or Control (⌃)."),
                               juce::dontSendNotification);
             return true;
         }

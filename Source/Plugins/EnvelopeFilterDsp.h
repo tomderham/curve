@@ -755,7 +755,7 @@ struct SynthControls
     double resonance = 0.3;         // 0-1; self-oscillates near the top
     int lfoTarget = 2;              // 0 VCA, 1 both, 2 VCF
     bool vca = false;               // the envelope sets the level
-    bool keyInput = false;          // the follower hears the Key input
+    bool keyInput = false;          // the follower hears the sidechain
     bool linked = false;            // one envelope for every channel, from the loudest
     bool invertedStereo = false;    // even channels get the LFO inverted
     SourceControls source;
@@ -803,7 +803,7 @@ public:
 
     void setControls (const SynthControls& c) noexcept { target = c; }
 
-    /** key may be null (no Key input): then the follower hears nothing when set to the Key. */
+    /** key may be null (no sidechain): then the follower hears nothing when set to the sidechain. */
     void process (float* const* data, int numChannels, int numSamples, const float* const* key = nullptr, int keyChannels = 0) noexcept
     {
         const int used = std::min (numChannels, (int) channels.size());
@@ -1388,7 +1388,7 @@ private:
 /** The filter's frequency over the first seconds, the whole model (one channel) playing
     PreviewNotes::make() after a moment's silence: points + 1 values, evenly spaced from the start to
     the end. The Synth's
-    follower hears the notes through the Key input too, so it hears them either way. */
+    follower hears the notes through the sidechain too, so it hears them either way. */
 template <typename Model, typename Controls>
 std::vector<double> previewFilterHz (const Controls& controls, double seconds, int points)
 {

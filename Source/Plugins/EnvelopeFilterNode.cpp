@@ -180,7 +180,7 @@ public:
 
         addToggle ("synthGate", "Gate", "Opens the filter fully above Sensitivity's threshold, and closes it below");
         addToggle ("synthVca", "VCA", "The envelope sets the volume too, silencing gaps between notes");
-        addToggle ("synthKey", "Key Input", "Follow the Key pins instead of the main input");
+        addToggle ("synthKey", "Sidechain", "Follow the sidechain pins instead of the main input");
         addToggle ("synthLinked", "Linked", "Use one envelope for all channels");
         addToggle ("lfoInverted", "Stereo Inverted", "Invert the LFO on the right, for stereo movement");
 
@@ -634,7 +634,7 @@ std::vector<Curve::EffectPresets::Preset> EnvelopeFilterNode::makeFactoryPresets
 EnvelopeFilterNode::EnvelopeFilterNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                                           .withInput ("Key", juce::AudioChannelSet::stereo(), true))
+                                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true))
 {
     using EnvelopeFilterDsp::Trigger;
 
@@ -659,7 +659,7 @@ EnvelopeFilterNode::EnvelopeFilterNode()
     params.synthResonance = add (makePercent ("synthResonance", "Synth Resonance", 30.0f));
     params.synthGate = add (InternalParameter::makeBool ("synthGate", "Synth Gate", false));
     params.synthVca = add (InternalParameter::makeBool ("synthVca", "Synth VCA", false));
-    params.synthKey = add (InternalParameter::makeBool ("synthKey", "Synth Key Input", false));
+    params.synthKey = add (InternalParameter::makeBool ("synthKey", "Synth Sidechain", false));
     params.synthLinked = add (InternalParameter::makeBool ("synthLinked", "Synth Linked", false));
 
     params.lfoRate = add (makeHz ("lfoRate", "LFO Rate", (float) EnvelopeFilterDsp::Lfo::minHz, (float) EnvelopeFilterDsp::Lfo::maxHz, 1.0f));
@@ -906,7 +906,7 @@ void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     if (! bypassed && bypassMix >= 1.0f)
         resetModel (model);
 
-    // The Key input, when it's there
+    // The sidechain, when it's there
     const float* const* key = nullptr;
     int keyChannels = 0;
     if (getBusCount (true) > 1)
@@ -977,7 +977,7 @@ bool EnvelopeFilterNode::isBusesLayoutSupported (const BusesLayout& layouts) con
     if (inSet.isDisabled() || inSet != outSet || inSet.size() <= 0)
         return false;
 
-    // The Key input: off, mono or stereo
+    // The sidechain: off, mono or stereo
     if (layouts.inputBuses.size() > 1)
     {
         const auto key = layouts.inputBuses[1];

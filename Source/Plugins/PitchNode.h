@@ -28,7 +28,7 @@
     - Shift: the whole signal moved by Semitones and Cents, to transpose or to tune to a backing track.
       Live quality (time-domain, 18 ms) for an instrument played through it; High quality (spectral, about
       200 ms) for a backing track, where the delay isn't heard. Match measures a recording's tuning, on the
-      Key pins or on the main input, and sets Cents to match it.
+      sidechain pins or on the main input, and sets Cents to match it.
     - Bend: an expression-pedal pitch effect: bends of up to two octaves and a dive bomb, two-voice harmonies
       whose interval moves with the treadle, and detune. Classic engine (single notes, 10 ms) or Chords (18 ms).
       Momentary bends to the toe and back on a switch, with rise and fall times.
@@ -93,8 +93,8 @@ public:
     double getSampleRateInUse() const noexcept { return currentSampleRate; }
 
     //==============================================================================
-    /** Match: listens to the Key pins (if anything plays there) or else the main input, for up to
-        matchSeconds, and sets Cents so the main input matches it: + the offset when it heard the Key pins
+    /** Match: listens to the sidechain pins (if anything plays there) or else the main input, for up to
+        matchSeconds, and sets Cents so the main input matches it: + the offset when it heard the sidechain pins
         (the instrument is shifted to the track), - the offset when it heard the main input (the track is
         shifted to concert pitch). Stopping early uses what it heard, if it's at least minimumMatchSeconds. */
     void startMatch();

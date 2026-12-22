@@ -246,7 +246,7 @@ Compressed
 2 Oct Down
 Noise Gate
 Hysteresis
-Key Listen
+Sidechain Listen
 Auto Level
 Graphic EQ
 Interval 2
@@ -272,7 +272,7 @@ Core Size
 Character
 Normalize
 Env Sweep
-Key Input
+Sidechain
 Resonance
 Intensity
 LFO Depth
@@ -339,8 +339,8 @@ Harmony
 Latency
 Classic
 Vintage
-Key HPF
-Key LPF
+SC HPF
+SC LPF
 Next IR
 Widener
 Delay L
@@ -468,3 +468,5 @@ SD
 OD
 DS
 FY
+Guitar Default
+Studio Default

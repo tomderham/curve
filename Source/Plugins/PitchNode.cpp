@@ -103,7 +103,7 @@ std::vector<Curve::EffectPresets::Preset> PitchNode::makeFactoryPresets()
 PitchNode::PitchNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                                           .withInput ("Key", juce::AudioChannelSet::stereo(), true))
+                                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true))
 {
     modelParam = add (InternalParameter::makeChoice ("model", "Model", { "Shift", "Bend", "Octave" }, 0));
 
@@ -497,7 +497,7 @@ void PitchNode::feedMatch (const juce::AudioBuffer<float>& buffer, int numChanne
     if (! matchRunning.load())
         return;
 
-    // The Key input, when it's there
+    // The sidechain, when it's there
     int keyOffset = -1, keyChannels = 0;
     if (getBusCount (true) > 1)
         if (auto* bus = getBus (true, 1); bus != nullptr && bus->isEnabled())
@@ -606,7 +606,7 @@ bool PitchNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     if (inSet.isDisabled() || inSet != outSet || inSet.size() <= 0 || inSet.size() > 8)
         return false;
 
-    // The Key input: off, mono or stereo
+    // The sidechain: off, mono or stereo
     if (layouts.inputBuses.size() > 1)
     {
         const auto key = layouts.inputBuses[1];

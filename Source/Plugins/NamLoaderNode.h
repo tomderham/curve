@@ -53,7 +53,7 @@ namespace NamCalibration
     amp with its cab, captured by the community (see NamModel).
 
     Input, a model, a tone stack (Bass, Middle, Treble, flat at 5) and Output, as Gateway has them,
-    without its gate (Curve's Noise Gate, with Key Input, does that) or its cab (Curve's IR Loader
+    without its gate (Curve's Noise Gate, with Sidechain on, does that) or its cab (Curve's IR Loader
     after it does that). Output Mode: Raw, Normalized (to -18 dB from the model's loudness), or
     Calibrated (from the model's output level and the interface's, see NamCalibration). Slim, for
     slimmable models. ◀ ▶ step through the models in the file's folder, as parameters, so MIDI can

@@ -27,7 +27,7 @@
     - Optical: modeled on the circuit of a classic envelope filter pedal, an LED-lit
       light-dependent resistor tuning a resonant peak. Level and Range.
     - Synth: styled on a classic 1990s studio envelope filter: a follower or gate sweeping a
-      self-oscillating 24 dB/oct low-pass, a VCA and an LFO. Its follower can hear the Key input.
+      self-oscillating 24 dB/oct low-pass, a VCA and an LFO. Its follower can hear the sidechain.
     - Trigger: styled on a classic 1990s triggered filter pedal: an attack/decay sweep fired by each
       note, through an optical high-pass, band-pass or low-pass.
     - Wah: modeled on the circuit of a classic inductor wah pedal.

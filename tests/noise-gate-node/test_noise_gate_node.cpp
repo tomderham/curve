@@ -1,5 +1,5 @@
-/*  The Noise Gate node: its buses (main, and the optional Key input, falling back to the main
-    input when the Key input is silent), the models' mapping (switching doesn't reset the engine),
+/*  The Noise Gate node: its buses (main, and the optional sidechain, falling back to the main
+    input when the sidechain is silent), the models' mapping (switching doesn't reset the engine),
     Lookahead's latency, bypass, Calibrate's apply, and its saved state.
 
     Built against Curve's own NoiseGateNode.cpp (see run.sh). The gating itself is tested in
@@ -86,8 +86,8 @@ static void testBuses()
 {
     std::printf ("\nBuses\n");
     Rig rig;
-    check ("two input buses (main, Key) and one output", rig.gate.getBusCount (true) == 2 && rig.gate.getBusCount (false) == 1);
-    check ("the Key bus takes mono or stereo, not more", [&]
+    check ("two input buses (main, sidechain) and one output", rig.gate.getBusCount (true) == 2 && rig.gate.getBusCount (false) == 1);
+    check ("the sidechain bus takes mono or stereo, not more", [&]
     {
         auto layout = rig.gate.getBusesLayout();
         layout.inputBuses.getReference (1) = juce::AudioChannelSet::mono();
@@ -100,17 +100,17 @@ static void testBuses()
     checkRange ("inline: a -20 dBFS tone passes (dBFS)", rig.run (0.5, -20.0, 0.0), -20.5, -19.5);
     checkRange ("inline: noise alone is muted (dBFS)", rig.run (1.0, -200.0, 0.0), -240.0, -150.0);
 
-    // Key Input: the gate follows the Key bus, not the main input
+    // Sidechain: the gate follows the sidechain bus, not the main input
     rig.gate.parameter ("keyInput").set (1.0f);
-    checkRange ("Key Input: a key tone at -20 dBFS opens it (dBFS)", rig.run (0.5, -20.0, -20.0), -20.5, -19.5);
+    checkRange ("Sidechain: a key tone at -20 dBFS opens it (dBFS)", rig.run (0.5, -20.0, -20.0), -20.5, -19.5);
     rig.run (0.3, -20.0, -120.0);   // key quiet (not zeros): closes, though the main input is loud
-    checkRange ("Key Input: a quiet key closes it under a loud main input (dBFS)", rig.run (0.3, -20.0, -120.0), -240.0, -150.0);
-    check ("Key Input: no fallback while the key has sound", ! rig.gate.isKeyFallback());
+    checkRange ("Sidechain: a quiet key closes it under a loud main input (dBFS)", rig.run (0.3, -20.0, -120.0), -240.0, -150.0);
+    check ("Sidechain: no fallback while the key has sound", ! rig.gate.isKeyFallback());
 
     // An all-zeros key (nothing connected): after 0.5 s, the main input is listened to instead
     rig.run (0.7, -20.0, 0.0);
-    check ("Key Input with an all-zeros key: falls back to the main input", rig.gate.isKeyFallback());
-    checkRange ("Key Input with an all-zeros key: the main input's tone passes (dBFS)", rig.run (0.2, -20.0, 0.0), -20.5, -19.5);
+    check ("Sidechain with an all-zeros key: falls back to the main input", rig.gate.isKeyFallback());
+    checkRange ("Sidechain with an all-zeros key: the main input's tone passes (dBFS)", rig.run (0.2, -20.0, 0.0), -20.5, -19.5);
 }
 
 static void testModels()
@@ -191,10 +191,27 @@ static void testCalibrationAndState()
            other.gate.getGuitarHysteresisDb() == 3.0 && other.gate.getGuitarFadeDb() == 4.0
            && other.gate.getCalibratedFloorDb() == -72.0 && other.gate.getCalibratedSoftestDb() == -58.0);
 
-    other.gate.parameter ("model").set (0.0f);
-    other.gate.resetModelControls();
-    check ("Reset on Guitar: the inside settings back to their defaults",
-           other.gate.getGuitarHysteresisDb() == NoiseGateNode::guitarHysteresisDb && other.gate.getGuitarFadeDb() == NoiseGateNode::guitarFadeDb);
+    // Each model's default preset puts its controls back
+    auto& presets = other.gate.getEffectPresets();
+    const auto load = [&presets] (const juce::String& name)
+    {
+        for (int i = 0; i < presets.getNumFactory(); ++i)
+            if (presets.getFactoryName (i) == name)
+                return presets.loadFactory (i), true;
+        return false;
+    };
+    other.gate.parameter ("lookaheadAmount").set (4.0f);
+    check ("Studio Default: Studio, with its controls at their defaults",
+           load ("Studio Default") && other.gate.getModel() == NoiseGateNode::Model::studio
+           && std::abs (other.gate.parameter ("range").get() - (float) NoiseGateDsp::muteDb) < 0.01f
+           && std::abs (other.gate.parameter ("lookaheadAmount").get() - 2.0f) < 0.01f);
+    check ("a Studio preset leaves Guitar's inside settings as calibrated",
+           other.gate.getGuitarHysteresisDb() == 3.0 && other.gate.getGuitarFadeDb() == 4.0);
+    check ("Guitar Default: Guitar, with its inside settings back to their defaults",
+           load ("Guitar Default") && other.gate.getModel() == NoiseGateNode::Model::guitar
+           && other.gate.getGuitarHysteresisDb() == NoiseGateNode::guitarHysteresisDb
+           && other.gate.getGuitarFadeDb() == NoiseGateNode::guitarFadeDb);
+    check ("the factory presets name only controls there are, in range", presets.findProblems().isEmpty());
 }
 
 int main()
