@@ -15,8 +15,9 @@
 // Draws the window of each of Curve's effects to a PNG, in Curve's look, at its usual size and
 // narrower, to check their layouts without opening each one.
 //
-//   build-fx/CurveFX_Snapshots_artefacts/Release/CurveFX_Snapshots <output folder>
+//   build-fx/CurveFX_Snapshots_artefacts/Release/CurveFX_Snapshots <output folder> [effect]
 //
+// Draws only one effect, if it's named, such as DigitalDelay.
 // With --text-fit instead of a folder, draws nothing, and checks that the text in each window fits
 // (see TextFit.h), or only one effect's, if it's named after it; --list names them all.
 // tests/editor-text-fit runs it.
@@ -164,6 +165,20 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                     circuit.setValueNotifyingHost (chosen);
                 }
 
+                // The Digital Delay's modes, which change its picture and a knob
+                if (auto* digital = dynamic_cast<DigitalDelayNode*> (&processor); digital != nullptr && i == 0)
+                {
+                    auto& mode = digital->getModeParameter();
+                    const auto chosen = mode.getValue();
+                    for (int m = 1; m < mode.getNumSteps(); ++m)
+                    {
+                        mode.setValueNotifyingHost ((float) m / (float) (mode.getNumSteps() - 1));
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+                        save ("-mode" + juce::String (m + 1));
+                    }
+                    mode.setValueNotifyingHost (chosen);
+                }
+
                 // And narrowed, for a model with a narrow layout of its own
                 const auto modelSize = editor->getBounds();
                 editor->setSize (juce::jmax (180, modelSize.getWidth() * 6 / 10), modelSize.getHeight() * 14 / 10);
@@ -216,7 +231,8 @@ int main (int argc, char** argv)
     const juce::File folder (argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File::getCurrentWorkingDirectory());
     folder.createDirectory();
 
-   #define CURVE_SNAPSHOT(name) { name##Node node; snapshot (node, #name, folder); }
+    const juce::String only (argc > 2 ? argv[2] : "");
+   #define CURVE_SNAPSHOT(name) if (only.isEmpty() || only == #name) { name##Node node; snapshot (node, #name, folder); }
     CURVE_SNAPSHOT_EFFECTS (CURVE_SNAPSHOT)
 
     // In sheets of a dozen

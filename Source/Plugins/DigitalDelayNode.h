@@ -93,13 +93,16 @@ public:
     InternalParameter& getReverseParameter() noexcept   { return *reverseParam; }
     InternalParameter& getFilterSweepParameter() noexcept { return *filterSweepParam; }
 
-    /** The delay Sync gives at the tempo last heard, in seconds (limited to 4 s), and whether
+    /** The delay: Time, or what Sync gives at the tempo last heard, in seconds (limited to 4 s), and whether
         the note was longer than that. */
-    double getSyncedSeconds() const noexcept   { return syncedSeconds.load(); }
-    bool isSyncTooLong() const noexcept        { return syncTooLong.load(); }
+    double getSyncedSeconds() const;
+    bool isSyncTooLong() const;
+
+    /** Stereo's right delay, from Time (or Sync's) and Right, in seconds. */
+    double getRightSeconds() const;
 
     /** The repeats of a burst, as set, for the window's picture (see DigitalDelayDsp::previewEchoes). */
-    std::vector<float> previewEchoes (double seconds, int points) const;
+    DigitalDelayDsp::Echoes previewEchoes() const;
 
     /** Time's text: "375 ms", "1.20 s". */
     static juce::String timeText (double seconds);
@@ -133,8 +136,6 @@ private:
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
-    std::atomic<double> syncedSeconds { 0.375 };
-    std::atomic<bool> syncTooLong { false };
     std::atomic<double> lastBpm { 120.0 };
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, hold as they are

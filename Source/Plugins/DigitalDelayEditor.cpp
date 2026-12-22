@@ -13,8 +13,9 @@
 */
 
 // The Digital Delay's window. The unit's panel: Model and Mode, a picture of the repeats, Time
-// (or its note value, with Sync), Right or Taps, Feedback, the modulation's Rate and Depth, Mix,
-// Reverse and Filter Sweep. Below: Low Cut, High Cut, Drive and Sync, then Hold and On footswitches.
+// (or its note value, with Sync), Right or Taps, Feedback, the modulation's Rate and Depth, Mix;
+// under them, Sync, Reverse and Filter Sweep. Below the panel: Low Cut, High Cut and Drive, then
+// Hold and On footswitches.
 
 #include "DigitalDelayNode.h"
 #include "ScalingEditor.h"
@@ -27,7 +28,7 @@ class DigitalDelayEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit DigitalDelayEditor (DigitalDelayNode& owner)
-        : ScalingEditor (owner, baseWidth, 402, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("Digital Delay", juce::dontSendNotification);
@@ -36,11 +37,11 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         const std::array<const char*, 3> modelTips {
-            "Vintage and gritty; longer delays are darker, and turning Time bends the pitch",
-            "Slightly dark repeats; turning Time doesn't bend the pitch",
+            "Each repeat darker than the last; turning Time bends the pitch",
+            "Clear repeats; turning Time doesn't bend the pitch",
             "Full-range, noise-free repeats"
         };
-        setUpButtons (modelButtons, DigitalDelayNode::modelNames, { modelTips[0], modelTips[1], modelTips[2] });
+        setUpButtons (modelButtons, DigitalDelayNode::modelNames, { modelTips[0], modelTips[1], modelTips[2] }, true);
 
         const std::array<const char*, 4> modeTips {
             "The same repeats on both sides",
@@ -48,7 +49,7 @@ public:
             "Repeats alternate between left and right",
             "Several repeats spread evenly across Time; Taps sets how many"
         };
-        setUpButtons (modeButtons, DigitalDelayNode::modeNames, { modeTips[0], modeTips[1], modeTips[2], modeTips[3] });
+        setUpButtons (modeButtons, DigitalDelayNode::modeNames, { modeTips[0], modeTips[1], modeTips[2], modeTips[3] }, false);
 
         setUpKnob (timeSlider, timeLabel, "Time", 375.0, "Delay time");
         setUpKnob (divisionSlider, divisionLabel, "Time", (double) DigitalDelayNode::defaultDivision, "Delay time, as a note value");
@@ -83,18 +84,14 @@ public:
         graph.toBack();
         graph.setColour (accent);
 
-        syncedLabel.setFont (juce::FontOptions (11.0f));
-        syncedLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
-        syncedLabel.setJustificationType (juce::Justification::centredLeft);
-        content.addAndMakeVisible (syncedLabel);
-
         syncBinding.onParameterChanged = [this] { showControls(); };
         modeBinding.onParameterChanged = [this] { showControls(); };
         filterSweepBinding.onParameterChanged = [this] { showControls(); };
+        depthBinding.onParameterChanged = [this] { showRate(); };
 
         setAccent (accent);
         setCompactName ("Digital Delay");
-        setBaseSizes ({ baseWidth, 402 }, {}, liveWideSize (3, 2), liveNarrowSize (3, 2));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (3, 2), liveNarrowSize (3, 2));
         openAtBaseSize();
         showControls();
         requestPicture();
@@ -145,7 +142,7 @@ public:
 
         // The unit's panel: Model and Mode, the repeats, the knobs, then Reverse and Filter Sweep
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 78, 58));
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 78, 96));
 
         const int pitch = (width - 20) / 6;
         const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int top)
@@ -156,36 +153,44 @@ public:
             const int left = 10 + column * pitch + (pitch - slotWidth) / 2 + shift;
             Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
-        spread (timeSlider, timeLabel, 0, 140);
-        spread (divisionSlider, divisionLabel, 0, 140);
-        spread (rightSlider, rightLabel, 1, 140);
-        spread (tapsSlider, tapsLabel, 1, 140);
-        spread (feedbackSlider, feedbackLabel, 2, 140);
-        spread (rateSlider, rateLabel, 3, 140);
-        spread (depthSlider, depthLabel, 4, 140);
-        spread (mixSlider, mixLabel, 5, 140);
+        spread (timeSlider, timeLabel, 0, knobsTop);
+        spread (divisionSlider, divisionLabel, 0, knobsTop);
+        spread (rightSlider, rightLabel, 1, knobsTop);
+        spread (tapsSlider, tapsLabel, 1, knobsTop);
+        spread (feedbackSlider, feedbackLabel, 2, knobsTop);
+        spread (rateSlider, rateLabel, 3, knobsTop);
+        spread (depthSlider, depthLabel, 4, knobsTop);
+        spread (mixSlider, mixLabel, 5, knobsTop);
 
-        reverseButton.setBounds (width / 2 - 140, 244, 110, 22);
-        filterSweepButton.setBounds (width / 2 + 10, 244, 140, 22);
+        // Each switch under what it changes: Time, the repeats, and the modulation
+        const auto centre = [] (const juce::Slider& s) { return s.getBounds().getCentreX(); };
+        syncButton.setBounds (centre (timeSlider) - 36, switchesTop, 72, 22);
+        reverseButton.setBounds (centre (feedbackSlider) - 46, switchesTop, 92, 22);
+        filterSweepButton.setBounds ((centre (rateSlider) + centre (depthSlider)) / 2 - 62, switchesTop, 124, 22);
 
-        // Curve's own below: the repeats' tone and drive, Sync, then the footswitches
+        // The delay, its modulation, and Mix, apart from each other
+        const auto between = [&] (const juce::Slider& a, const juce::Slider& b)
+        {
+            return juce::Rectangle<int> ((centre (a) + centre (b)) / 2, knobsTop + 4, 1, switchesTop + 20 - knobsTop - 4);
+        };
+        graph.setDividers ({ between (feedbackSlider, rateSlider), between (depthSlider, mixSlider) });
+
+        // Curve's own below: the repeats' tone and drive, then the footswitches
         const int below = panelBottom + 8;
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
-            const int left = 10 + slot * slotWidth;
+            const int left = 14 + slot * 112;
             Curve::Faceplate::Layout::placeKnob (slider, label, left, below, slotWidth);
         };
         place (lowCutSlider, lowCutLabel, 0);
         place (highCutSlider, highCutLabel, 1);
         place (driveSlider, driveLabel, 2);
-        syncButton.setBounds (14 + 3 * slotWidth, below + 30, 96, 22);
-        syncedLabel.setBounds (14 + 3 * slotWidth + 8, below + 56, 96, 18);
         holdSwitch.setBounds (width - 10 - 2 * switchWidth - 8, below, switchWidth, 110);
     }
 
 private:
-    static constexpr int slotWidth = 84, switchWidth = 86, panelBottom = 276;
-    static constexpr int baseWidth = 580;
+    static constexpr int slotWidth = 84, switchWidth = 86, knobsTop = 180, switchesTop = 282, panelBottom = 314;
+    static constexpr int baseWidth = 580, baseHeight = 440;
     const juce::Colour accent { 0xff6f9fd8 };   // a cool blue
 
     juce::Rectangle<int> getBypassArea() const override
@@ -215,16 +220,19 @@ private:
         shownKey = pictureKey();
         worker.request ([this]
         {
-            auto worked = node.previewEchoes (Curve::Faceplate::GraphPanel::seconds, 400);
+            auto worked = node.previewEchoes();
             return std::function<void()> ([this, echoes = std::move (worked)]
             {
-                graph.setEnvelope (echoes, 0.0, accent, "The repeats alone, after a short burst of noise at -12 dBFS");
+                Curve::Faceplate::GraphPanel::Echoes shown { echoes.seconds, echoes.played, {} };
+                for (const auto& e : echoes.repeats)
+                    shown.repeats.push_back ({ e.at, e.left, e.right, e.bright });
+                graph.setEchoes (std::move (shown), "played", "repeats", accent);
             });
         });
     }
 
     template <size_t N>
-    void setUpButtons (std::array<juce::TextButton, N>& buttons, const juce::StringArray& names, std::array<const char*, N> tips)
+    void setUpButtons (std::array<juce::TextButton, N>& buttons, const juce::StringArray& names, std::array<const char*, N> tips, bool main)
     {
         for (size_t i = 0; i < N; ++i)
         {
@@ -234,7 +242,10 @@ private:
             if (i > 0)     edges |= juce::Button::ConnectedOnLeft;
             if (i + 1 < N) edges |= juce::Button::ConnectedOnRight;
             b.setConnectedEdges (edges);
-            b.setColour (juce::TextButton::buttonOnColourId, accent);
+            // Mode's are lighter than Model's, so the two don't read as one row
+            b.setColour (juce::TextButton::buttonOnColourId, main ? accent : accent.withAlpha (0.3f));
+            if (! main)
+                b.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
             b.setTooltip (tips[i]);
             content.addAndMakeVisible (b);
         }
@@ -265,7 +276,6 @@ private:
         timeLabel.setVisible (! synced);
         divisionSlider.setVisible (synced);
         divisionLabel.setVisible (synced);
-        syncedLabel.setVisible (synced);
 
         const int mode = node.getModeParameter().getIndex();
         const bool multiTap = mode == DigitalDelayDsp::multiTap;
@@ -282,20 +292,29 @@ private:
         depthSlider.setTooltip (sweep ? "How far the filter sweeps"
                                       : "How much the repeats waver: low for shimmer, high for vibrato");
         depthSlider.updateText();
-        showSynced();
+        showRate();
+        showTimes();
     }
 
-    void showSynced()
+    /** With no Depth, Rate does nothing yet. */
+    void showRate()
     {
-        if (! node.getSyncParameter().isOn())
-            return;
-        syncedLabel.setText (node.isSyncTooLong() ? "4 s (max)" : DigitalDelayNode::timeText (node.getSyncedSeconds()),
-                             juce::dontSendNotification);
+        const float alpha = node.getDepthParameter().get() > 0.0f ? 1.0f : 0.45f;
+        rateSlider.setAlpha (alpha);
+        rateLabel.setAlpha (alpha);
+    }
+
+    /** The times that Sync's note and Right come to, beside their names. */
+    void showTimes()
+    {
+        divisionLabel.setText ("Time  " + (node.isSyncTooLong() ? juce::String ("4 s (max)") : DigitalDelayNode::timeText (node.getSyncedSeconds())),
+                               juce::dontSendNotification);
+        rightLabel.setText ("Right  " + DigitalDelayNode::timeText (node.getRightSeconds()), juce::dontSendNotification);
     }
 
     void timerCallback() override
     {
-        showSynced();
+        showTimes();
         if (pictureKey() != shownKey)
             requestPicture();
     }
@@ -305,7 +324,7 @@ private:
     std::vector<float> shownKey;
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     Curve::BypassSwitch holdSwitch;
-    juce::Label titleLabel, syncedLabel;
+    juce::Label titleLabel;
     std::array<juce::TextButton, 3> modelButtons;
     std::array<juce::TextButton, 4> modeButtons;
     juce::Slider timeSlider, divisionSlider, rightSlider, tapsSlider, feedbackSlider, lowCutSlider, highCutSlider,

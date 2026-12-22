@@ -75,6 +75,12 @@ int main()
         node.getDivisionParameter().set (0.0f);   // 1/1: 6 s at 40 bpm
         node.processBlock (buffer, midi);
         check ("1/1 at 40 bpm: limited to 4 s, and flagged", std::abs (node.getSyncedSeconds() - 4.0) < 1e-9 && node.isSyncTooLong());
+        node.getSyncParameter().set (0.0f);
+        node.getTimeParameter().set (3000.0f);
+        node.getRightParameter().set (50.0f);
+        check ("Right at 50% of 3 s: 1.5 s", std::abs (node.getRightSeconds() - 1.5) < 1e-6);
+        node.getRightParameter().set (200.0f);
+        check ("Right at 200% of 3 s: limited to 4 s", std::abs (node.getRightSeconds() - 4.0) < 1e-9);
         node.setPlayHead (nullptr);
     }
 
@@ -104,8 +110,10 @@ int main()
         b.setStateInformation (state.getData(), (int) state.getSize());
         bool same = true;
         for (int i = 0; i < a.getParameters().size(); ++i)
-            same = same && std::abs (a.getParameters()[i]->getValue() - b.getParameters()[i]->getValue()) < 1e-6f;
-        check ("every parameter comes back", same);
+            same = same && (a.getParameters()[i] == &a.getHoldParameter()
+                            || std::abs (a.getParameters()[i]->getValue() - b.getParameters()[i]->getValue()) < 1e-6f);
+        check ("every parameter but Hold comes back", same);
+        check ("Hold comes back off, as what it held isn't saved", ! b.getHoldParameter().isOn());
 
         auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
         check ("Model, Mode and the note are saved by name", xml != nullptr && xml->getStringAttribute ("model") == "12-bit"

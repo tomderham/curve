@@ -220,24 +220,36 @@ DigitalDelayDsp::Controls DigitalDelayNode::makeControls (double bpm, bool* tooL
 
 void DigitalDelayNode::updateControls (double bpm)
 {
-    bool tooLong = false;
-    const auto c = makeControls (bpm, &tooLong);
-    syncTooLong.store (tooLong);
-    if (syncParam->isOn())
-        syncedSeconds.store (c.timeSeconds);
     lastBpm.store (bpm);
-    delay.setControls (c);
+    delay.setControls (makeControls (bpm));
 }
 
-std::vector<float> DigitalDelayNode::previewEchoes (double seconds, int points) const
+DigitalDelayDsp::Echoes DigitalDelayNode::previewEchoes() const
 {
-    return DigitalDelayDsp::previewEchoes (makeControls (lastBpm.load()), seconds, points);
+    return DigitalDelayDsp::previewEchoes (makeControls (lastBpm.load()));
+}
+
+double DigitalDelayNode::getSyncedSeconds() const
+{
+    return makeControls (lastBpm.load()).timeSeconds;
+}
+
+bool DigitalDelayNode::isSyncTooLong() const
+{
+    bool tooLong = false;
+    makeControls (lastBpm.load(), &tooLong);
+    return tooLong;
+}
+
+double DigitalDelayNode::getRightSeconds() const
+{
+    return juce::jlimit (DigitalDelayDsp::minSeconds, DigitalDelayDsp::maxSeconds, getSyncedSeconds() * rightParam->get() / 100.0);
 }
 
 double DigitalDelayNode::getTailLengthSeconds() const
 {
     // Long enough for the repeats to fall 100 dB, or the longest delay at Feedback 0
-    const double time = syncParam->isOn() ? syncedSeconds.load() : timeParam->get() / 1000.0;
+    const double time = getSyncedSeconds();
     const int mode = modeParam->getIndex();
     const double reversed = reverseParam->isOn() && mode != DigitalDelayDsp::multiTap ? 2.0 : 1.0;    // up to two stretches later
     const double longest = reversed * time * (mode == DigitalDelayDsp::stereo ? juce::jmax (1.0f, rightParam->get() / 100.0f) : 1.0);
@@ -370,7 +382,8 @@ void DigitalDelayNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
     for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
-    for (auto* p : { syncParam, holdParam, bypassParam, reverseParam, filterSweepParam })
+    // Not Hold: what it held isn't saved
+    for (auto* p : { syncParam, bypassParam, reverseParam, filterSweepParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
     if (const auto preset = presets.getStateName(); preset.isNotEmpty())
     {
@@ -408,6 +421,7 @@ void DigitalDelayNode::setStateInformation (const void* data, int sizeInBytes)
 
     for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
-    for (auto* p : { syncParam, holdParam, bypassParam, reverseParam, filterSweepParam })
+    holdParam->set (0.0f);
+    for (auto* p : { syncParam, bypassParam, reverseParam, filterSweepParam })
         p->set (xml->getBoolAttribute (p->getParameterID(), false) ? 1.0f : 0.0f);
 }

@@ -26,7 +26,8 @@ namespace Curve::Faceplate
     onto the circuit that shows, over the first seconds after it starts, something that sets the
     sound, worked out by the effect's own code at the controls as set:
     - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
-    - an envelope in dB (echoes, a gain), dimmed up to a time (the input that starts it), or
+    - an envelope in dB (a reverb), dimmed up to a time (the input that starts it), or
+    - echoes, as bars in dB, the left's up and the right's down, over a time of their own, or
     - levels, a waveform's cycles, or a spectrum, as lines named in a key, or
     - a tone's partials, as bars.
     Drawn when the controls change; it doesn't move. The editor puts any live readout over
@@ -70,6 +71,13 @@ public:
         repaint();
     }
 
+    /** Thin lines on the panel, between groups of controls. */
+    void setDividers (std::vector<juce::Rectangle<int>> newDividers)
+    {
+        dividers = std::move (newDividers);
+        repaint();
+    }
+
     /** Where the plot is, for a readout over it. */
     juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
 
@@ -107,6 +115,30 @@ public:
         repaint();
     }
 
+    /** Echoes of a sound played at 0, over their own number of seconds: a bar for each, at its time,
+        its level (1 = 0 dBFS) up from the middle for the left and down for the right, shaded by how
+        bright it is (0 to 1); with the sound itself, dim. */
+    struct Echo
+    {
+        double at = 0.0;
+        float left = 0.0f, right = 0.0f, bright = 1.0f;
+    };
+
+    struct Echoes
+    {
+        double seconds = 1.0;
+        float played = 0.0f;
+        std::vector<Echo> repeats;
+        bool shown = true;
+    };
+
+    void setEchoes (Echoes newEchoes, juce::String playedName, juce::String name, juce::Colour newColour)
+    {
+        // The names alone as levels, for the key
+        setLevels ({ { {}, std::move (playedName), true }, { {}, std::move (name) } }, newColour, {}, true);
+        echoes = std::move (newEchoes);
+    }
+
     /** A gain (1 = unity) over the window's seconds, in equal slices, on a linear scale or in dB
         (-48 to 0); one line, or more, each named in a key after the caption (a second line takes
         a lighter shade, a dim one gray, drawn under the others). */
@@ -123,6 +155,7 @@ public:
         envelope.clear();
         cycle = spectrum = pitch = false;
         partials.clear();
+        echoes.shown = false;
         decibels = inDecibels;
         levels = std::move (newLevels);
         colour = newColour;
@@ -209,12 +242,17 @@ public:
 
         drawPanel (g, panel.toFloat(), panelColour (tint.isTransparent() ? colour : tint));
         drawWell (g, well.toFloat());
+        g.setColour (juce::Colours::white.withAlpha (0.14f));
+        for (const auto& d : dividers)
+            g.fillRect (d);
 
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (well.reduced (1));
         auto area = drawFrame (g, well.toFloat().reduced (6.0f, 5.0f));
         const auto plot = area.withTrimmedLeft (34.0f).withTrimmedTop (5.0f).withTrimmedBottom (2.0f).withTrimmedRight (cycle ? 36.0f : 18.0f);
-        if (! partials.empty())
+        if (echoes.shown)
+            drawEchoes (g, area.withTrimmedLeft (16.0f).withTrimmedRight (4.0f).withTrimmedTop (3.0f).withTrimmedBottom (11.0f), area);
+        else if (! partials.empty())
             drawPartials (g, area, plot.withTrimmedBottom (9.0f));
         else if (spectrum)
             drawSpectrum (g, area, plot.withTrimmedBottom (9.0f));
@@ -237,7 +275,7 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        if (! spectrum && partials.empty())
+        if (! spectrum && partials.empty() && ! echoes.shown)
             g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
                         juce::Justification::centredRight, false);
         return area;
@@ -660,7 +698,62 @@ private:
         g.strokePath (shape, juce::PathStrokeType (1.2f));
     }
 
+    void drawEchoes (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area)
+    {
+        // Each side in dB, from -60 dBFS in the middle to -6 at its edge; with no figures, as only how
+        // the bars compare matters
+        constexpr float floorDb = -60.0f, topDb = -6.0f;
+        const float middle = plot.getCentreY(), half = 0.5f * plot.getHeight();
+        const auto heightFor = [&] (float peak)
+        {
+            return half * (juce::jlimit (floorDb, topDb, 20.0f * std::log10 (peak + 1.0e-9f)) - floorDb) / (topDb - floorDb);
+        };
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawHorizontalLine (juce::roundToInt (middle), plot.getX(), plot.getRight());
+
+        // The sides
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        for (int side = 0; side < 2; ++side)
+            g.drawText (side == 0 ? "L" : "R", juce::Rectangle<float> (area.getX(), (side == 0 ? plot.getY() : middle), 14.0f, half),
+                        juce::Justification::centred, false);
+
+        // The time since the sound was played, in quarters of the whole
+        const auto xFor = [&] (double at) { return plot.getX() + plot.getWidth() * (float) (at / echoes.seconds); };
+        for (int quarter = 0; quarter < 4; ++quarter)
+        {
+            const double at = 0.25 * quarter * echoes.seconds;
+            const float x = xFor (at);
+            const auto text = quarter == 0 ? juce::String ("0")
+                            : at < 1.0     ? juce::String (juce::roundToInt (1000.0 * at)) + " ms"
+                                           : juce::String (at, std::abs (at - std::round (at)) < 0.01 ? 0 : 1) + " s";
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            if (quarter > 0)
+                g.drawVerticalLine (juce::roundToInt (x), plot.getY(), plot.getBottom());
+            g.setColour (Colours::dimText.withAlpha (0.8f));
+            g.drawText (text, juce::Rectangle<float> (x - 24.0f, plot.getBottom(), 48.0f, 11.0f), juce::Justification::centred, false);
+        }
+
+        // The sound played, then its repeats, darker the duller they are
+        constexpr float width = 5.0f;
+        const auto drawBar = [&] (double at, float left, float right, juce::Colour shade)
+        {
+            const float up = heightFor (left), down = heightFor (right);
+            if (up + down < 1.0f)
+                return;
+            g.setColour (shade);
+            g.fillRoundedRectangle (xFor (at), middle - up, width, up + down, 1.5f);
+        };
+        drawBar (0.0, echoes.played, echoes.played, shadeFor (0));
+        const auto dull = colour.interpolatedWith (juce::Colours::black, 0.6f), bright = colour.brighter (0.6f);
+        for (const auto& e : echoes.repeats)
+            drawBar (e.at, e.left, e.right, dull.interpolatedWith (bright, e.bright));
+
+        drawKey (g, area);
+    }
+
     juce::Rectangle<int> panel, well;
+    std::vector<juce::Rectangle<int>> dividers;
+    Echoes echoes { 1.0, 0.0f, {}, false };
     std::vector<double> values, marks;
     std::vector<float> envelope;
     std::vector<Level> levels;

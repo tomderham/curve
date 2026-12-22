@@ -44,7 +44,7 @@
     Models:
     - 12-bit, the early 1980s: 12-bit converters behind a 2:1 compander, so the rounding noise
       follows the level, on a variable clock. The memory holds a fixed 32,768 samples: up to
-      0.8 s the clock runs at 40 kHz (a 16 kHz band); longer delays slow it, and the band with
+      1.6 s the clock runs at 20 kHz (an 8 kHz band); longer delays slow it, and the band with
       it (6.5 kHz at 2 s, 3.3 kHz at 4 s), through 4th-order filters that let some of what's
       above alias. Turning Time changes the clock, so the repeats bend in pitch, as on tape.
     - 16-bit, the late 1980s: 16-bit converters at a fixed 32 kHz, with 8th-order filters at
@@ -58,19 +58,20 @@
 
     The analog input stage: Drive turns it up, by up to 30 dB, into a transistor-like stage that
     saturates softly and a little asymmetrically (so even harmonics as well as odd), with its
-    level made up so a typical input (peaks of 0.25) comes out about as loud: the more Drive, the
-    more the repeats saturate and sustain, and the quieter parts come up. It eases in over the
-    first 6 dB, so at 0 it's out. The feedback is mixed in through a stage that runs smoothly into
+    level made up so a guitar comes out about as loud (K-weighted, over the guitar's band): the
+    more Drive, the more the repeats saturate and sustain, and the quieter parts come up. It
+    eases in over the first 6 dB, so at 0 it's out. The feedback is mixed in through a stage that runs smoothly into
     the converters' full scale, so they never clip.
 
     Modes: Mono (the input summed, one delay, to both sides); Stereo (left and right each their
     own, the right at Right times Time); Ping-Pong (the input summed into the left, whose output
     feeds the right, whose output feeds back the left, so the repeats alternate); Multi-Tap (the
     input summed into one delay read at Taps points spread evenly across Time, alternately left
-    and right, the last in the center and feeding back).
+    and right, the last in the center and feeding back; together as loud as Mono's one).
 
     Hold loops what's in the delay for as long as it's on, inside the memory, so it doesn't
-    darken or gather noise; the input is shut off and Time stays as it was. Modulation sweeps
+    darken or gather noise; the input is shut off and Time stays as it was. With nothing in the
+    delay to loop, the input stays on until there's a loop's worth from the first sound on. Modulation sweeps
     the delay with a sine (the right side's a quarter cycle on). With Filter Sweep, it sweeps a
     band-pass filter on the repeats instead, around 1 kHz, by up to two octaves each way at full
     Depth; the delay stays still.
@@ -117,6 +118,7 @@ struct Controls
 
 constexpr double sweepCenterHz = 1000.0, sweepOctaves = 2.0, sweepQ = 1.5;
 constexpr double reverseFadeSeconds = 0.01;
+constexpr float sweepGain = 2.0f;       // makes up some of what the band-pass takes from a guitar
 
 inline bool reversing (const Controls& c) noexcept    { return c.reverse && c.mode != multiTap; }
 
@@ -136,7 +138,7 @@ inline Spec specFor (int model) noexcept
     if (model == twelveBit)
     {
         s.converters = s.variableClock = s.compander = true;
-        s.rateHz = 40000.0; s.bandOverRate = 0.4; s.steps = 2048.0; s.memory = 32768.0;
+        s.rateHz = 20000.0; s.bandOverRate = 0.4; s.steps = 2048.0; s.memory = 32768.0;
     }
     else if (model == sixteenBit)
     {
@@ -161,6 +163,17 @@ inline double driveCurve (double u) noexcept
     constexpr double bias = 0.25;
     const double t = std::tanh (bias);
     return (std::tanh (u + bias) - t) / (1.0 - t * t);
+}
+
+/** The driven stage's make-up, in dB, for each 3 dB of Drive: what brings a guitar's notes (A
+    strings' 110, 220 and 440 Hz with their harmonics, peaking at -18 dBFS) out as loud as they
+    went in, K-weighted, eased in as the stage is. */
+inline double driveMakeupDb (double driveDb) noexcept
+{
+    constexpr std::array<double, 11> table { 0.0, -2.91, -5.88, -8.80, -11.67, -14.45, -17.08, -19.48, -21.57, -23.32, -24.72 };
+    const double at = std::clamp (driveDb, 0.0, maxDriveDb) / maxDriveDb * (double) (table.size() - 1);
+    const auto i = std::min ((size_t) at, table.size() - 2);
+    return table[i] + (at - (double) i) * (table[i + 1] - table[i]);
 }
 
 /** A state-variable filter section (trapezoidal), giving low and high. */
@@ -350,11 +363,12 @@ public:
         for (auto& f : sweep) f.clear();
         sweepAmount = active.filterSweep ? 1.0f : 0.0f;
         updateSweep();
-        holding = active.hold;
-        holdAmount = holding ? 1.0f : 0.0f;
+        holding = false;     // nothing to loop yet, if Hold is on (see hasLoop())
+        holdAmount = 0.0f;
         snapTime();
-        latchLoops();
-        gains = targetGains();
+        gains = goal = targetGains();
+        sinceSound = 1 << 30;
+        sinceStart = 0;
         switchGain = 1.0f;
         switching = false;
         quietSamples = 0;
@@ -376,7 +390,7 @@ public:
                 right[n] = 0.0f;
         }
 
-        if (asleep && ! controls.hold && peak (left, right, monoInput, numSamples) < silence)
+        if (asleep && peak (left, right, monoInput, numSamples) < silence)
         {
             // Nothing in, nothing in the delay: the dry only, at the controls as they are
             if (controls.model != active.model || controls.mode != active.mode)
@@ -419,7 +433,7 @@ public:
             const float inL = left[n], inR = monoInput ? inL : right[n];
             inputPeak = std::max (inputPeak, std::max (std::abs (inL), std::abs (inR)));
 
-            const auto g = targetGains();
+            const auto& g = goal;
             gains.dry += smoothing * (g.dry - gains.dry);
             gains.wet += smoothing * (g.wet - gains.wet);
             gains.feedback += smoothing * (g.feedback - gains.feedback);
@@ -442,8 +456,8 @@ public:
             }
             if (sweepAmount > 0.0f)
             {
-                wetL += sweepAmount * (sweep[0].band (wetL) - wetL);
-                wetR += sweepAmount * (sweep[1].band (wetR) - wetR);
+                wetL += sweepAmount * (sweepGain * sweep[0].band (wetL) - wetL);
+                wetR += sweepAmount * (sweepGain * sweep[1].band (wetR) - wetR);
             }
 
             wetL *= switchGain;
@@ -469,6 +483,7 @@ public:
 
 private:
     static constexpr float silence = 1.0e-5f;     // -100 dBFS
+    static constexpr float audible = 1.0e-3f;     // -60 dBFS: enough to be worth holding, over a guitar's hum
     static constexpr double crossfadeSeconds = 0.03, switchSeconds = 0.01, holdSeconds = 0.02;
     static constexpr double releaseSeconds = 0.03;  // the compander's
     static constexpr float floor = 1.0e-12f;        // its envelope's, below which it's silent
@@ -490,8 +505,7 @@ private:
         g.feedback = (float) std::clamp (controls.feedback, 0.0, 1.0);
         const double driveDb = std::clamp (controls.driveDb, 0.0, maxDriveDb);
         g.drive = (float) std::pow (10.0, driveDb / 20.0);
-        constexpr double typical = 0.25;
-        g.makeup = (float) (typical / driveCurve (g.drive * typical));
+        g.makeup = (float) std::pow (10.0, driveMakeupDb (driveDb) / 20.0);
         g.driven = (float) std::min (1.0, driveDb / 6.0);
         return g;
     }
@@ -547,10 +561,21 @@ private:
         crossfade = 1.0;
     }
 
+    int loopLength (size_t line) const noexcept   { return std::clamp ((int) std::lround (bases[line]), 2, mask - 256); }
+    int longestLoop() const noexcept              { return std::max (loopLength (0), loopLength (1)); }
+
     void latchLoops() noexcept
     {
         for (size_t i = 0; i < 2; ++i)
-            loop[i] = std::clamp ((int) std::lround (bases[i]), 2, mask - 256);
+            loop[i] = loopLength (i);
+    }
+
+    /** Whether the memory has a loop's worth to hold: some sound in it, and a loop's length since
+        that sound began. */
+    bool hasLoop() const noexcept
+    {
+        const int length = longestLoop();
+        return sinceSound < length && sinceStart >= length;
     }
 
     void updateFilters() noexcept
@@ -584,6 +609,7 @@ private:
     /** Every 32 samples: Model and Mode switches, Hold, Time's crossfade, the filters. */
     void control() noexcept
     {
+        goal = targetGains();
         if (controls.model != active.model || controls.mode != active.mode
             || (controls.mode == multiTap && controls.taps != active.taps)
             || reversing (controls) != reversing (active))
@@ -591,7 +617,7 @@ private:
 
         // Hold: Time stays as it was while it's on, and the delay heard is the loop
         const bool wasHolding = holding;
-        holding = controls.hold;
+        holding = controls.hold && (wasHolding || (! switching && hasLoop()));
         if (holding && ! wasHolding)
         {
             latchLoops();
@@ -720,6 +746,7 @@ private:
 
         // In: each line's sample, encoded, or the loop's own sample while Hold is on
         std::array<float, 2> code {};
+        bool sound = false;
         for (int c = 0; c < lineCount; ++c)
         {
             const auto i = (size_t) c;
@@ -731,6 +758,7 @@ private:
                 const double whole = std::floor (position);
                 at = interpolator.at (sentRing[i], (int) whole, position - whole);
             }
+            sound = sound || std::abs (at) > audible;
             code[i] = encode (at, compressorEnvelope[i]);
             if (holdAmount > 0.0f)
             {
@@ -743,6 +771,13 @@ private:
             memory[(size_t) c][(size_t) write] = code[(size_t) c];
         write = (write + 1) & mask;
         written = std::min (written + 1, mask + 1);
+
+        // For Hold: how long ago the last sound was, and how long ago the first after a silence
+        // as long as the loop
+        if (sound && sinceSound >= longestLoop())
+            sinceStart = 0;
+        sinceSound = sound ? 0 : std::min (sinceSound + 1, 1 << 30);
+        sinceStart = std::min (sinceStart + 1, 1 << 30);
 
         // Out: the reads, crossfaded while Time changes (never for a variable clock)
         if (crossfade < 1.0)
@@ -808,6 +843,10 @@ private:
                     out[1] += (float) (std::sqrt (2.0) * std::sin (angle)) * v;
                 }
             }
+            // As loud together as one repeat, however many
+            const auto level = (float) (1.0 / std::sqrt ((double) tapCount));
+            out[0] *= level;
+            out[1] *= level;
         }
         else
         {
@@ -932,45 +971,135 @@ private:
     std::array<float, 3> previous {}, latest {}, signals {};
     float release = 0.999f, holdAmount = 0.0f, smoothing = 0.01f, switchGain = 1.0f, switchStep = 0.002f;
     bool holding = false, switching = false, asleep = true, gliding = false;
-    Gains gains;
+    Gains gains, goal;      // now, and where they're going
     int quietSamples = 0;
+    int sinceSound = 1 << 30, sinceStart = 0;    // in converter samples (see hasLoop())
 };
 
 //==============================================================================
-/** For a picture of the repeats: the delay as set, all wet and not held, after a 20 ms burst
-    of noise at -12 dBFS at previewBurstSeconds, at 32 kHz. Returns the peak of either side over
-    each of `points` slices of `seconds`. */
-constexpr double previewBurstSeconds = 0.1, previewBurstLength = 0.02;
+/** A picture of the repeats of a short burst of noise at -12 dBFS, played at 0, over seconds: when
+    each comes, its level each side (1 = 0 dBFS), as Mix sets it, and how bright it is, from 1, as
+    the burst, down to 0, 2 octaves duller. */
+struct Echo
+{
+    double at = 0.0;
+    float left = 0.0f, right = 0.0f, bright = 1.0f;
+};
 
-inline std::vector<float> previewEchoes (Controls controls, double seconds, int points)
+struct Echoes
+{
+    double seconds = 1.0, burstSeconds = 0.0;
+    float played = 0.0f;                    // the burst's own level, dry
+    std::vector<Echo> repeats;              // in order
+};
+
+/** How long a picture shows a delay well: 1, 2, 4 or 8 s, to hold about four repeats or more. It
+    follows the times alone, so it stays put as the other controls move. */
+inline double pictureSeconds (const Controls& c) noexcept
+{
+    double longest = std::clamp (c.timeSeconds, minSeconds, maxSeconds);
+    if (c.mode == stereo)
+        longest = std::max (longest, std::min (maxSeconds, longest * std::clamp (c.right, minRight, maxRight)));
+    if (reversing (c))
+        longest *= 2.0;
+    for (double seconds : { 1.0, 2.0, 4.0 })
+        if (4.0 * longest <= seconds)
+            return seconds;
+    return 8.0;
+}
+
+/** The delay as set, but not held, after the burst (a hundredth of the picture long), at 32 kHz.
+    Each repeat is measured whole, by its energy; ones closer than the burst is long run together,
+    and show as a row a burst and a half apart. */
+inline Echoes previewEchoes (Controls controls)
 {
     constexpr double rate = 32000.0;
+    Echoes echoes;
+    echoes.seconds = pictureSeconds (controls);
+    echoes.burstSeconds = 0.01 * echoes.seconds;
+    const double mix = std::clamp (controls.mix, 0.0, 1.0);
+    echoes.played = 0.25f * (float) std::cos (0.5 * pi * mix);
+    const float wet = (float) std::sin (0.5 * pi * mix);
     controls.mix = 1.0;
     controls.hold = false;
-    const int length = std::max (0, (int) std::lround (seconds * rate));
+
+    // On past the end, to tell the start of a repeat there from one of its own
+    const int burst = (int) std::lround (echoes.burstSeconds * rate), length = (int) std::lround (echoes.seconds * rate) + 3 * burst;
     std::vector<float> left ((size_t) length, 0.0f);
     std::uint32_t noise = 0x12345678u;
-    const int start = (int) std::lround (previewBurstSeconds * rate), burst = (int) std::lround (previewBurstLength * rate);
-    for (int n = 0; n < burst && start + n < length; ++n)
+    for (int n = 0; n < burst; ++n)
     {
         noise = noise * 1664525u + 1013904223u;
-        left[(size_t) (start + n)] = 0.25f * ((float) (noise >> 8) / 8388608.0f - 1.0f);
+        left[(size_t) n] = 0.25f * ((float) (noise >> 8) / 8388608.0f - 1.0f);
     }
     auto right = left;
+
+    // The mean square of the slope over that of the signal goes with frequency squared
+    const auto brightness = [] (double slope, double power) { return power > 1.0e-12 ? 0.5 * std::log2 (slope / power + 1.0e-9) : -100.0; };
+    double slope = 0.0, power = 0.0;
+    for (int n = 1; n < burst; ++n)
+    {
+        const double x = left[(size_t) n], d = x - left[(size_t) n - 1];
+        slope += d * d;
+        power += x * x;
+    }
+    const double reference = brightness (slope, power);
 
     Delay delay;
     delay.setControls (controls);
     delay.prepare (rate);
-    delay.reset();
     constexpr int block = 256;
     for (int at = 0; at < length; at += block)
         delay.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
 
-    std::vector<float> peaks ((size_t) std::max (0, points), 0.0f);
-    for (int i = 0; i < points; ++i)
-        for (auto n = (long long) length * i / points; n < (long long) length * (i + 1) / points; ++n)
-            peaks[(size_t) i] = std::max ({ peaks[(size_t) i], std::abs (left[(size_t) n]), std::abs (right[(size_t) n]) });
-    return peaks;
+    // The energy from each eighth of a burst on, over a burst and a little more, as the filters
+    // spread it
+    constexpr int hopsPerBurst = 8, span = hopsPerBurst + 2, apart = hopsPerBurst * 3 / 2, near = hopsPerBurst * 5;
+    const int hop = burst / hopsPerBurst, hops = length / hop;
+    std::vector<double> energy ((size_t) hops, 0.0), from ((size_t) hops, 0.0);
+    for (int n = 0; n < hops * hop; ++n)
+        energy[(size_t) (n / hop)] += (double) left[(size_t) n] * left[(size_t) n] + (double) right[(size_t) n] * right[(size_t) n];
+    for (int i = 0; i < hops; ++i)
+        for (int k = i; k < std::min (hops, i + span); ++k)
+            from[(size_t) i] += energy[(size_t) k];
+
+    // The strongest first, each clearing what's round it; and what's 20 dB under one nearby is only
+    // its filters' ringing
+    std::vector<double> least ((size_t) hops, 2.0 * power * 1.0e-6);     // -60 dB re the burst, both sides
+    for (;;)
+    {
+        int best = -1;
+        for (int i = 0; i < hops; ++i)
+            if (from[(size_t) i] > least[(size_t) i] && (best < 0 || from[(size_t) i] > from[(size_t) best]))
+                best = i;
+        if (best < 0)
+            break;
+
+        const double strength = from[(size_t) best];
+        for (int i = std::max (0, best - near); i < std::min (hops, best + near + 1); ++i)
+        {
+            least[(size_t) i] = std::max (least[(size_t) i], 0.01 * strength);
+            if (std::abs (i - best) < apart)
+                from[(size_t) i] = 0.0;
+        }
+
+        double sides[2] {}, slopes = 0.0;
+        for (int n = best * hop; n < std::min (length, (best + span) * hop); ++n)
+            for (int side = 0; side < 2; ++side)
+            {
+                const auto& signal = side == 0 ? left : right;
+                const double x = signal[(size_t) n], d = n > 0 ? x - signal[(size_t) n - 1] : 0.0;
+                sides[side] += x * x;
+                slopes += d * d;
+            }
+        const auto level = [&] (double e) { return 0.25f * wet * (float) std::sqrt (e / power); };
+        echoes.repeats.push_back ({ (double) (best + 1) * hop / rate, level (sides[0]), level (sides[1]),
+                                    (float) std::clamp (1.0 + (brightness (slopes, sides[0] + sides[1]) - reference) / 2.0, 0.0, 1.0) });
+    }
+    const auto past = [&] (const Echo& e) { return e.at > echoes.seconds - echoes.burstSeconds; };
+    echoes.repeats.erase (std::remove_if (echoes.repeats.begin(), echoes.repeats.end(), past), echoes.repeats.end());
+    std::sort (echoes.repeats.begin(), echoes.repeats.end(), [] (const Echo& a, const Echo& b) { return a.at < b.at; });
+    return echoes;
 }
 
 } // namespace DigitalDelayDsp

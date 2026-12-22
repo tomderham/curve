@@ -190,10 +190,10 @@ int main()
         c.driveDb = maxDriveDb;
         const auto quiet = run (c, tone (48000.0, 1.0, 1000.0, 0.01f), 48000.0);
         std::snprintf (name, sizeof name, "%s, Drive +30 dB, -40 dBFS: brought up (dB)", modelName (model));
-        checkRange (name, db (rms (quiet.left, 48000.0, 0.5, 0.9) / (0.01 / std::sqrt (2.0))), 17.0, 23.0);
+        checkRange (name, db (rms (quiet.left, 48000.0, 0.5, 0.9) / (0.01 / std::sqrt (2.0))), 3.0, 7.0);
         const auto loud = run (c, tone (48000.0, 1.0, 1000.0, 0.5f), 48000.0);
         std::snprintf (name, sizeof name, "%s, Drive +30 dB, -6 dBFS: no louder (dB)", modelName (model));
-        checkRange (name, db (rms (loud.left, 48000.0, 0.5, 0.9) / (0.5 / std::sqrt (2.0))), -8.0, 1.0);
+        checkRange (name, db (rms (loud.left, 48000.0, 0.5, 0.9) / (0.5 / std::sqrt (2.0))), -22.0, 0.0);
         std::snprintf (name, sizeof name, "%s, Drive +30 dB, -6 dBFS: 3rd harmonic (dB)", modelName (model));
         checkRange (name, harmonic (loud, 3), -20.0, -3.0);
     }
@@ -207,7 +207,9 @@ int main()
             const auto out = run (wetOnly (model, time), tone (rate, time + 0.6, hz, 0.1f), rate);
             return db (levelAt (out.left, rate, time + 0.2, 0.3, hz) / levelAt (ref.left, rate, time + 0.2, 0.3, 1000.0));
         };
-        checkRange ("12-bit, 0.5 s: 12 kHz (a 16 kHz band)", band (twelveBit, 0.5, 12000.0), -1.0, 0.5);
+        checkRange ("12-bit, 0.5 s: 5 kHz (an 8 kHz band)", band (twelveBit, 0.5, 5000.0), -0.5, 0.5);
+        checkRange ("12-bit, 0.5 s: 8 kHz", band (twelveBit, 0.5, 8000.0), -7.0, -5.0);
+        checkRange ("12-bit, 1.5 s: 8 kHz, the same", band (twelveBit, 1.5, 8000.0), -7.0, -5.0);
         checkRange ("12-bit, 2 s: 5 kHz (a 6.5 kHz band)", band (twelveBit, 2.0, 5000.0), -2.0, 0.5);
         checkRange ("12-bit, 2 s: 10 kHz, above the clock's Nyquist: none", band (twelveBit, 2.0, 10000.0), -300.0, -60.0);
         checkRange ("12-bit, 4 s: 3 kHz (a 3.3 kHz band)", band (twelveBit, 4.0, 3000.0), -4.0, -1.0);
@@ -343,6 +345,31 @@ int main()
         checkRange ("Multi-Tap: the last tap feeds back: tap 1 again at Time + Time/4 (dB re tap 1)",
                     db (rms (out.left, rate, 0.25, 0.27) / rms (out.left, rate, 0.05, 0.07)), -6.1, -5.9);
 
+        // However many taps, as loud as Mono's one: noise-like, so the taps don't line up
+        {
+            auto noise = silenceOf (rate, 1.5);
+            std::uint32_t z = 1;
+            for (auto& v : noise.left)
+            {
+                z = z * 1664525u + 1013904223u;
+                v = 0.1f * ((float) (z >> 8) / 8388608.0f - 1.0f);
+            }
+            const auto loudness = [&] (int mode, int taps)
+            {
+                auto k = wetOnly (clean, 0.2);
+                k.mode = mode;
+                k.taps = taps;
+                const auto o = run (k, noise, rate);
+                return std::hypot (rms (o.left, rate, 0.5, 1.5), rms (o.right, rate, 0.5, 1.5));
+            };
+            for (int taps = minTaps; taps <= maxTaps; ++taps)
+            {
+                char name[96];
+                std::snprintf (name, sizeof name, "Multi-Tap, %d taps: as loud as Mono (dB)", taps);
+                checkRange (name, db (loudness (multiTap, taps) / loudness (mono, 1)), -0.3, 0.3);
+            }
+        }
+
         c.mode = mono;
         auto stereoIn = impulse (rate, 0.4);
         stereoIn.right[(size_t) (0.01 * rate)] = 0.5f;
@@ -374,6 +401,36 @@ int main()
         checkRange (name, db (late / early), -0.2, 0.2);
         std::snprintf (name, sizeof name, "%s: the input played while held stays out (dB re the loop)", modelName (model));
         checkRange (name, db (levelAt (out.left, rate, 10.5, 1.0, 1500.0) / late), -300.0, -60.0);
+    }
+
+    for (int model : { twelveBit, sixteenBit, clean })
+    {
+        // Hold on before anything's played: the first note goes in, and what follows it for Time; then
+        // the loop holds, and the input's shut out. Again after Model is switched while held.
+        const double rate = 48000.0;
+        auto c = wetOnly (model, 0.4);
+        c.hold = true;
+        auto in = silenceOf (rate, 8.0);
+        const auto play = [&] (double from, double to, double hz)
+        {
+            for (auto n = (size_t) (from * rate); n < (size_t) (to * rate); ++n)
+                in.left[n] = 0.1f * (float) std::sin (2.0 * pi * hz * (double) n / rate);
+        };
+        play (1.0, 1.2, 440.0);
+        play (2.0, 3.0, 1500.0);    // shut out
+        play (5.0, 5.2, 700.0);     // after the switch
+        const auto out = run (c, in, rate, true, [&] (Delay& d, Controls& k, double t)
+        {
+            k.model = t < 4.0 ? model : (model + 1) % 3;
+            d.setControls (k);
+        });
+        char name[96];
+        std::snprintf (name, sizeof name, "%s: Hold on first, the note played then loops (dBFS)", modelName (model));
+        checkRange (name, db (rms (out.left, rate, 3.2, 3.6)), -30.0, -20.0);
+        std::snprintf (name, sizeof name, "%s: and what's played later stays out (dB re the loop)", modelName (model));
+        checkRange (name, db (levelAt (out.left, rate, 3.2, 0.4, 1500.0) / levelAt (out.left, rate, 3.2, 0.4, 440.0)), -300.0, -40.0);
+        std::snprintf (name, sizeof name, "%s: Model switched while held, the next note loops (dBFS)", modelName (model));
+        checkRange (name, db (rms (out.left, rate, 7.2, 7.6)), -30.0, -20.0);
     }
 
     std::printf ("\nChanging Time\n");
@@ -472,7 +529,7 @@ int main()
         d.setControls (c);
         auto more = silenceOf (rate, 0.1);
         d.process (more.left.data(), more.right.data(), true, (int) more.left.size());
-        checkTrue ("Hold on wakes it", ! d.isAsleep());
+        checkTrue ("Hold on, with nothing to loop: still asleep", d.isAsleep());
     }
     {
         const double rate = 48000.0;
@@ -606,9 +663,9 @@ int main()
             const auto out = run (c, tone (rate, 1.0, hz, 0.3f), rate);
             return db (levelAt (out.left, rate, 0.4, 0.5, hz) / 0.3);
         };
-        checkRange ("Depth 0: 1 kHz through the band (dB)", at (1000.0), -0.5, 0.2);
-        checkRange ("Depth 0: 4 kHz (dB)", at (4000.0), -18.0, -12.0);
-        checkRange ("Depth 0: 250 Hz (dB)", at (250.0), -18.0, -12.0);
+        checkRange ("Depth 0: 1 kHz through the band, 6 dB up (dB)", at (1000.0), 5.5, 6.2);
+        checkRange ("Depth 0: 4 kHz (dB)", at (4000.0), -12.0, -6.0);
+        checkRange ("Depth 0: 250 Hz (dB)", at (250.0), -12.0, -6.0);
     }
     {
         // Full Depth: 4 kHz comes and goes as the band sweeps, and the delay stays still
@@ -625,8 +682,8 @@ int main()
             loudest = std::max (loudest, level);
             quietest = std::min (quietest, level);
         }
-        checkRange ("Full Depth: 4 kHz at its loudest (dB)", loudest, -1.5, 0.2);
-        checkRange ("Full Depth: and its quietest (dB)", quietest, -60.0, -20.0);
+        checkRange ("Full Depth: 4 kHz at its loudest (dB)", loudest, 4.5, 6.2);
+        checkRange ("Full Depth: and its quietest (dB)", quietest, -54.0, -14.0);
         const auto echo = run (c, impulse (rate, 0.5), rate);
         checkRange ("Full Depth: the repeat still lands on Time (s)", centroid (echo.left, rate, 0.05, 0.5), 0.105, 0.125);
     }
@@ -640,8 +697,9 @@ int main()
             k.filterSweep = t >= 1.0;
             d.setControls (k);
         });
-        checkRange ("Switching Filter Sweep: the largest sample step after, re before",
-                    largestStep (out.left, rate, 1.0, 1.5) / largestStep (out.left, rate, 0.5, 1.0), 0.0, 1.6);
+        // The sweep makes the tone louder as it passes: against the louder of before and settled after
+        checkRange ("Switching Filter Sweep: the largest sample step at the switch, re either side",
+                    largestStep (out.left, rate, 1.0, 1.2) / std::max (largestStep (out.left, rate, 0.5, 1.0), largestStep (out.left, rate, 1.2, 2.0)), 0.0, 1.1);
     }
 
     std::printf ("\nCost\n");
@@ -663,39 +721,69 @@ int main()
     }
 
     std::printf ("\nThe window's picture (previewEchoes)\n");
+    for (int model : { twelveBit, sixteenBit, clean })
     {
-        constexpr int points = 400;
-        constexpr double seconds = 4.0;
-        for (int model : { twelveBit, sixteenBit, clean })
+        Controls c;
+        c.model = model;
+        c.timeSeconds = 0.5;
+        c.feedback = 0.5;
+        c.mix = 0.5;
+        c.hold = true;      // and not held
+        const auto echoes = previewEchoes (c);
+        char name[96];
+        std::snprintf (name, sizeof name, "%s, 0.5 s, over 2 s: three repeats", modelName (model));
+        checkTrue (name, echoes.seconds == 2.0 && echoes.repeats.size() == 3);
+        if (echoes.repeats.size() != 3)
+            continue;
+        for (int k = 0; k < 3; ++k)
         {
-            Controls c;
-            c.model = model;
-            c.timeSeconds = 0.5;
-            c.feedback = 0.5;
-            c.mix = 0.3;        // the picture is all wet
-            c.hold = true;      // and not held
-            const auto peaks = previewEchoes (c, seconds, points);
-            const auto sliceOf = [&] (double t) { return (int) (t / seconds * points); };
-            const auto peakNear = [&] (double t)
-            {
-                float p = 0.0f;
-                for (int i = sliceOf (t) - 2; i <= sliceOf (t) + 3; ++i)
-                    p = std::max (p, peaks[(size_t) std::clamp (i, 0, points - 1)]);
-                return (double) p;
-            };
-            const double burst = previewBurstSeconds;
+            const auto& e = echoes.repeats[(size_t) k];
+            std::snprintf (name, sizeof name, "%s: repeat %d's time (s)", modelName (model), k + 1);
+            checkRange (name, e.at, 0.5 * (k + 1) - 0.006, 0.5 * (k + 1) + 0.006);
+            std::snprintf (name, sizeof name, "%s: and level, at Mix 50%%, re what's played (dB)", modelName (model));
+            checkRange (name, db (e.left / echoes.played), -6.02 * k - (model == twelveBit ? 7.0 : 1.5), -6.02 * k + 0.2);
+            std::snprintf (name, sizeof name, "%s: the same on the right (dB)", modelName (model));
+            checkRange (name, db (e.right / e.left), -0.01, 0.01);
+        }
+
+        c.highCutHz = 3000.0;
+        const auto dull = previewEchoes (c);
+        std::snprintf (name, sizeof name, "%s: High Cut dulls the first repeat's shade", modelName (model));
+        checkRange (name, dull.repeats.at (0).bright - echoes.repeats[0].bright, -1.0, -0.1);
+
+        c.mode = pingPong;
+        const auto sides = previewEchoes (c).repeats;
+        std::snprintf (name, sizeof name, "%s, Ping-Pong: left, right, left", modelName (model));
+        checkTrue (name, sides.size() == 3 && sides[0].right < 0.001f && sides[1].left < 0.001f && sides[2].right < 0.001f
+                             && sides[0].left > 0.01f && sides[1].right > 0.01f);
+    }
+    {
+        Controls c;
+        c.mode = multiTap;
+        c.timeSeconds = 1.0;
+        c.feedback = 0.0;
+        for (int taps = minTaps; taps <= maxTaps; ++taps)
+        {
+            c.taps = taps;
             char name[96];
-            std::snprintf (name, sizeof name, "%s: nothing before the first repeat", modelName (model));
-            float before = 0.0f;
-            for (int i = 0; i < sliceOf (burst + 0.45); ++i)
-                before = std::max (before, peaks[(size_t) i]);
-            checkRange (name, before, 0.0, 0.01);
-            std::snprintf (name, sizeof name, "%s: the first repeat at about the burst's level (dB)", modelName (model));
-            checkRange (name, db (peakNear (burst + 0.51) / 0.25), -4.0, 4.0);    // band-limited noise peaks higher
-            std::snprintf (name, sizeof name, "%s: the second, Feedback 50%% softer (dB)", modelName (model));
-            checkRange (name, db (peakNear (burst + 1.01) / peakNear (burst + 0.51)), -8.0, -4.5);
+            std::snprintf (name, sizeof name, "Multi-Tap, %d taps: as many repeats", taps);
+            checkTrue (name, (int) previewEchoes (c).repeats.size() == taps);
         }
     }
+    for (double time : { 0.02, 0.11, 0.25, 0.26, 1.0, 2.0, maxSeconds })
+        for (bool reverse : { false, true })
+        {
+            // No more than one for each Time: nothing made of the filters' ringing
+            Controls c;
+            c.timeSeconds = time;
+            c.reverse = reverse;
+            const auto echoes = previewEchoes (c);
+            char name[96];
+            std::snprintf (name, sizeof name, "Time %.2f s%s, over %.0f s: %d repeats", time, reverse ? ", Reverse" : "",
+                           echoes.seconds, (int) echoes.repeats.size());
+            checkTrue (name, (! echoes.repeats.empty() || (reverse && time == maxSeconds))
+                                 && (double) echoes.repeats.size() <= echoes.seconds / time + 0.5);
+        }
 
     std::printf (failures == 0 ? "\nAll digital delay tests passed\n" : "\nSome digital delay tests FAILED\n");
     return failures == 0 ? 0 : 1;
