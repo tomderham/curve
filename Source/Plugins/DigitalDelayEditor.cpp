@@ -150,7 +150,10 @@ public:
         const int pitch = (width - 20) / 6;
         const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int top)
         {
-            const int left = 10 + column * pitch + (pitch - slotWidth) / 2;
+            // With neither Right nor Taps, the other five are centred
+            const bool five = ! rightSlider.isVisible() && ! tapsSlider.isVisible();
+            const int shift = five ? (column == 0 ? pitch / 2 : -pitch / 2) : 0;
+            const int left = 10 + column * pitch + (pitch - slotWidth) / 2 + shift;
             Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
         };
         spread (timeSlider, timeLabel, 0, 140);
@@ -268,17 +271,12 @@ private:
         const bool multiTap = mode == DigitalDelayDsp::multiTap;
         tapsSlider.setVisible (multiTap);
         tapsLabel.setVisible (multiTap);
-        rightSlider.setVisible (! multiTap);
-        rightLabel.setVisible (! multiTap);
         const bool stereo = mode == DigitalDelayDsp::stereo;
-        rightSlider.setEnabled (stereo);
-        rightLabel.setEnabled (stereo);
-        rightSlider.setTooltip (stereo ? "The right side's delay, as a share of Time"
-                                       : "Stereo only: the right side's delay, as a share of Time");
-
-        reverseButton.setEnabled (! multiTap);
-        reverseButton.setTooltip (multiTap ? "Not in Multi-Tap"
-                                           : "Play the repeats backwards");
+        rightSlider.setVisible (stereo);
+        rightLabel.setVisible (stereo);
+        reverseButton.setVisible (! multiTap);
+        if (! isReduced())
+            layoutContent();
 
         const bool sweep = node.getFilterSweepParameter().isOn();
         depthSlider.setTooltip (sweep ? "How far the filter sweeps"

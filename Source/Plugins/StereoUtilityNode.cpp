@@ -62,7 +62,7 @@ public:
 private:
     void updateWidthEnablement()
     {
-        widthSlider.setEnabled (StereoUtilityNode::modeUsesWidth (stereoNode.getMode()));
+        widthSlider.setVisible (StereoUtilityNode::modeUsesWidth (stereoNode.getMode()));
     }
 
     StereoUtilityNode& stereoNode;

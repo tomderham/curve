@@ -48,7 +48,7 @@ public:
         setUpKnob (amountSlider, amountLabel, "Amount", 100.0,
                    "How much of each channel is blended into the other");
         setUpKnob (angleSlider, angleLabel, "Angle", 30.0,
-                   "Natural only: how far to each side the speakers are");
+                   "How far to each side the speakers are");
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         setCompactName ("Crossfeed");
@@ -72,7 +72,8 @@ private:
         modelButtons[0].setBounds (14, 38, 72, 24);
         modelButtons[1].setBounds (86, 38, 72, 24);
 
-        int left = 10;
+        // Amount alone is centred over both slots
+        int left = 10 + (angleSlider.isVisible() ? 0 : slotWidth / 2);
         for (auto [slider, label] : { std::pair { &amountSlider, &amountLabel }, std::pair { &angleSlider, &angleLabel } })
         {
             label->setBounds (left, knobTop, slotWidth, 16);
@@ -105,8 +106,9 @@ private:
     void showModel()
     {
         const bool natural = crossfeedNode.getModelParameter().getIndex() == 1;
-        angleSlider.setEnabled (natural);
-        angleLabel.setEnabled (natural);
+        angleSlider.setVisible (natural);
+        angleLabel.setVisible (natural);
+        layoutContent();
     }
 
     CrossfeedNode& crossfeedNode;

@@ -375,20 +375,13 @@ private:
         treadle.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         holdPad.colour = colour;
 
-        // Latency: Live, Classic and Chords; shown but off for High, and Classic has no 5 ms
-        const bool hasLatency = ! isShift || node.parameter ("quality").getIndex() == 0;
+        // Latency: Classic has no 5 ms
         const bool classic = ! isShift && node.parameter ("engine").getIndex() == 0;
-        delayGroup.caption.setEnabled (hasLatency);
         for (int i = 0; i < delayGroup.buttons.size(); ++i)
-            delayGroup.buttons[i]->setEnabled (hasLatency && ! (classic && i == 0));
+            delayGroup.buttons[i]->setEnabled (! (classic && i == 0));
 
-        // Blend: Shift, and Bend's bend settings; the harmonies and detune are always half and half
-        const bool hasBlend = isShift || isOctave || ! PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()].dry;
-        knobs["blend"]->slider.setEnabled (hasBlend);
-        knobs["blend"]->label.setEnabled (hasBlend);
         knobs["blend"]->slider.setTooltip (isShift ? "Balance of your note and the shifted sound"
-                                                   : hasBlend ? "Balance of your note and the bent sound"
-                                                              : "Fixed at half and half for Harmony and Detune");
+                                                   : "Balance of your note and the bent sound");
 
         showControls();
         layoutContent();   // the controls in the panel move with the model
@@ -406,10 +399,15 @@ private:
         const bool full = ! isReduced();
 
         titleLabel.setVisible (full);
+
+        // Latency: Live, Classic and Chords, not High. Blend: Shift, and Bend's bend settings (the
+        // harmonies and detune are always half and half)
+        const bool hasLatency = ! isShift || node.parameter ("quality").getIndex() == 0;
+        const bool hasBlend = isShift || ! PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()].dry;
         showGroup (modelGroup, full);
         showKnob ("semitones", isShift);
         showKnob ("cents", isShift);
-        showKnob ("blend", full && ! isOctave);
+        showKnob ("blend", full && ! isOctave && hasBlend);
         showKnob ("direct", isOctave);
         showKnob ("oct1", isOctave);
         showKnob ("oct2", isOctave);
@@ -422,7 +420,7 @@ private:
         settingCaption.setVisible (full && isBend);
         settingBox.setVisible (full && isBend);
         showGroup (engineGroup, full && isBend);
-        showGroup (delayGroup, full && ! isOctave);
+        showGroup (delayGroup, full && ! isOctave && hasLatency);
         toggles["momentary"]->button.setVisible (full && isBend);
         showKnob ("rise", full && isBend && momentary);
         showKnob ("fall", full && isBend && momentary);

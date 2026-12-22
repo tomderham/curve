@@ -173,8 +173,10 @@ private:
         for (size_t i = 0; i < characterButtons.size(); ++i)
             characterButtons[i].setBounds (characterLeft + (int) i * segment, 46, segment, 22);
 
-        spread (mixSlider, mixLabel, 0, 138);
-        spread (preDelaySlider, preDelayLabel, 1, 138);
+        // A plate's three are centred, without Size and Modulation
+        const bool hasSize = sizeSlider.isVisible();
+        spread (mixSlider, mixLabel, hasSize ? 0 : 1, 138);
+        spread (preDelaySlider, preDelayLabel, hasSize ? 1 : 2, 138);
         spread (sizeSlider, sizeLabel, 2, 138);
         spread (decaySlider, decayLabel, 3, 138);
         spread (modulationSlider, modulationLabel, 4, 138);
@@ -256,13 +258,12 @@ private:
     void showCharacter()
     {
         const bool plate = node.getCharacterParameter().getIndex() == ReverbDsp::plate;
-        sizeSlider.setEnabled (! plate);
-        modulationSlider.setEnabled (! plate);
-        sizeSlider.setTooltip (plate ? "Not used by Plate" : "Size of the space");
-        modulationSlider.setTooltip (plate ? "Not used by Plate"
-                                           : "Movement in the tail. Lower it if held notes waver");
-        sizeLabel.setEnabled (! plate);
-        modulationLabel.setEnabled (! plate);
+        sizeSlider.setVisible (! plate);
+        modulationSlider.setVisible (! plate);
+        sizeLabel.setVisible (! plate);
+        modulationLabel.setVisible (! plate);
+        if (! isReduced())
+            layoutContent();
     }
 
     juce::Rectangle<int> getBypassArea() const override
