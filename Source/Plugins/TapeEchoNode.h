@@ -90,10 +90,10 @@ public:
     InternalParameter& getDivisionParameter() noexcept   { return *divisionParam; }
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
-    /** The shortest selected head's delay now (ms, 0 before it's prepared), whether Sync's
-        division is out of its range, and the peak lamp. */
-    double getDelayMs() const noexcept   { return engine.currentDelayMs(); }
-    bool isSyncHeld() const noexcept     { return syncHeld.load(); }
+    /** A head's delay (ms) where the settings and the tempo put it (the motor may still be on its
+        way there), whether Sync's division is out of its range, and the peak lamp. */
+    double getSetDelayMs (size_t head) const;
+    bool isSyncHeld() const;
     bool isPeakLit() const noexcept      { return engine.peakLamp(); }
 
 private:
@@ -123,7 +123,7 @@ private:
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
     std::vector<float*> partPointers;        // a piece of the buffer while fading, prepared ahead
-    std::atomic<bool> syncHeld { false };
+    std::atomic<double> currentBpm { 120.0 };   // as the last block had it
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
