@@ -214,6 +214,14 @@ public:
         return juce::FontOptions (juce::jmin (13.5f, (float) box.getHeight() * 0.6f));
     }
 
+    // Narrower margins than JUCE's, so longer values fit
+    juce::Label* createSliderTextBox (juce::Slider& slider) override
+    {
+        auto* label = LookAndFeel_V4::createSliderTextBox (slider);
+        label->setBorderSize ({ 1, 2, 1, 2 });
+        return label;
+    }
+
     void drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& background,
                                bool isHighlighted, bool isDown) override
     {

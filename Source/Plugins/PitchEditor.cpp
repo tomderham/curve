@@ -85,7 +85,7 @@ class PitchEditor final : public Curve::ScalingEditor,
 public:
     explicit PitchEditor (PitchNode& owner)
         : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
-          ParameterControls (content, [&owner] (const juce::String& id) -> InternalParameter& { return owner.parameter (id); }),
+          ParameterControls (content, [&owner] (const juce::String& id) -> InternalParameter& { return owner.parameter (id); }, 86),
           node (owner),
           holdPad (owner.parameter ("engage"))
     {

@@ -34,7 +34,7 @@ namespace
     {
         if (hz >= 1000.0)
             return juce::String (hz / 1000.0, hz >= 10000.0 ? 1 : 2) + " kHz";
-        return juce::String (hz, hz < 10.0 ? 2 : (hz < 100.0 ? 1 : 0)) + " Hz";
+        return (hz < 100.0 ? juce::String (hz, hz < 10.0 ? 2 : 1) : juce::String (juce::roundToInt (hz))) + " Hz";
     }
 
     /** Reads typed text in Hz, or kHz with a k. */
@@ -358,7 +358,7 @@ private:
         const int left = content.getWidth() / 2 - 3 * slotWidth / 2;
         placeKnob ("lfoRate", left, singleRowTop, slotWidth);
         placeKnob ("lfoDepth", left + slotWidth, singleRowTop, slotWidth);
-        lfoWaveBox.setBounds (left + 2 * slotWidth + 6, singleRowTop + 44, slotWidth - 4, 22);
+        lfoWaveBox.setBounds (left + 2 * slotWidth + 6, singleRowTop + 44, 110, 22);
     }
 
     /** Trigger: six knobs, then its five switches. */

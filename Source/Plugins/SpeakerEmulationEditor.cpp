@@ -174,7 +174,7 @@ private:
             place (distanceSlider, distanceLabel, 0, knobTop + rowHeight + 8);
             place (angleSlider, angleLabel, 1, knobTop + rowHeight + 8);
             monitorsLabel.setBounds (10 + 2 * slotWidth, knobTop + rowHeight + 8, slotWidth, 16);
-            monitorsBox.setBounds (10 + 2 * slotWidth + 6, knobTop + rowHeight + 8 + 46, slotWidth - 12, 22);
+            monitorsBox.setBounds (10 + 2 * slotWidth + 2, knobTop + rowHeight + 8 + 46, slotWidth - 4, 22);
             place (ambienceSlider, ambienceLabel, 5, knobTop + 8);
             place (headSlider, headLabel, 3, knobTop + rowHeight + 8);
             place (pinnaSlider, pinnaLabel, 4, knobTop + rowHeight + 8);

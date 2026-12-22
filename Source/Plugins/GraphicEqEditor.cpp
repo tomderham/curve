@@ -37,6 +37,14 @@ juce::Colour voicingColour (Voicing voicing)
 class FaderLook final : public juce::LookAndFeel_V4
 {
 public:
+    // As CurveLookAndFeel
+    juce::Label* createSliderTextBox (juce::Slider& slider) override
+    {
+        auto* label = LookAndFeel_V4::createSliderTextBox (slider);
+        label->setBorderSize ({ 1, 2, 1, 2 });
+        return label;
+    }
+
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float, float,
                            juce::Slider::SliderStyle, juce::Slider& slider) override
     {

@@ -321,7 +321,7 @@ IRLoaderNode::IRLoaderNode()
     {
         InternalParameter::Options options;
         options.label = "ms";
-        options.valueToText = [] (float v) { return juce::String (v, v < 10.0f ? 1 : 0) + " ms"; };
+        options.valueToText = [] (float v) { return (v < 9.95f ? juce::String (v, 1) : juce::String (juce::roundToInt (v))) + " ms"; };
         juce::NormalisableRange<float> range (0.0f, (float) ConvolutionDsp::maxPreDelayMs, 0.1f);
         range.setSkewForCentre (40.0f);
         preDelayParam = add (std::make_unique<InternalParameter> ("preDelay", "Pre-delay", range, 0.0f, options));
@@ -344,7 +344,7 @@ IRLoaderNode::IRLoaderNode()
         options.label = "Hz";
         options.valueToText = [] (float v)
         {
-            return v >= 19999.0f ? juce::String ("Off") : juce::String (v / 1000.0f, v < 10000.0f ? 1 : 0) + " kHz";
+            return v >= 19999.0f ? juce::String ("Off") : (v < 9950.0f ? juce::String (v / 1000.0f, 1) : juce::String (juce::roundToInt (v / 1000.0f))) + " kHz";
         };
         options.textToValue = [] (const juce::String& text)
         {

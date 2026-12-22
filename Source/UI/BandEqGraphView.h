@@ -231,7 +231,7 @@ private:
         if (hz >= 1000.0f)
             return juce::String (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz";
 
-        return juce::String (hz, hz < 100.0f ? 1 : 0) + " Hz";
+        return (hz < 100.0f ? juce::String (hz, 1) : juce::String (juce::roundToInt (hz))) + " Hz";
     }
 
     static juce::String formatGain (float dB)

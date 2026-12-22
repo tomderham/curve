@@ -186,7 +186,7 @@ private:
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 68, 18);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
         slider.setDoubleClickReturnValue (true, defaultValue);
         slider.setTooltip (tooltip);
         slider.setColour (juce::Slider::rotarySliderFillColourId, accent);

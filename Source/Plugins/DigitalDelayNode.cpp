@@ -21,7 +21,7 @@ const juce::StringArray DigitalDelayNode::modeNames { "Mono", "Stereo", "Ping-Po
 juce::String DigitalDelayNode::timeText (double seconds)
 {
     if (seconds < 1.0)
-        return juce::String (seconds * 1000.0, seconds < 0.1 ? 1 : 0) + " ms";
+        return (seconds < 0.09995 ? juce::String (seconds * 1000.0, 1) : juce::String (juce::roundToInt (seconds * 1000.0))) + " ms";
     return juce::String (seconds, 2) + " s";
 }
 
@@ -112,7 +112,7 @@ DigitalDelayNode::DigitalDelayNode()
         options.label = "Hz";
         options.valueToText = [] (float v)
         {
-            return v >= 19999.0f ? juce::String ("Off") : juce::String (v / 1000.0f, v < 10000.0f ? 1 : 0) + " kHz";
+            return v >= 19999.0f ? juce::String ("Off") : (v < 9950.0f ? juce::String (v / 1000.0f, 1) : juce::String (juce::roundToInt (v / 1000.0f))) + " kHz";
         };
         options.textToValue = [] (const juce::String& text)
         {
