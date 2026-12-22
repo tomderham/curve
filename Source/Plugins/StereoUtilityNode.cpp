@@ -33,7 +33,7 @@ public:
         content.addAndMakeVisible (modeBox);
 
         widthSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        widthSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
+        widthSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 110, 20);   // fits "200% width"
         widthSlider.setDoubleClickReturnValue (true, 100.0);
         widthSlider.setTooltip ("0% is mono, 100% unchanged, 200% twice as wide");
         content.addAndMakeVisible (widthSlider);
