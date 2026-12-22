@@ -56,7 +56,10 @@ inline void drawPanel (juce::Graphics& g, juce::Rectangle<float> area, juce::Col
         juce::Path clip;
         clip.addRoundedRectangle (area, corner);
         g.reduceClipRegion (clip);
-        g.setTiledImageFill (speckle(), 0, 0, 1.0f);
+        // One speckle to a screen pixel at any size of window: stretched, the grain blurs into blotches
+        juce::FillType grain (speckle(), juce::AffineTransform::scale (1.0f / g.getInternalContext().getPhysicalPixelScaleFactor()));
+        grain.setOpacity (0.6f);
+        g.setFillType (grain);
         g.fillRect (area);
     }
 
