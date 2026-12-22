@@ -1,6 +1,6 @@
 // Checks the Saturation node's processing: the half-band oversampler and
 // the latency it reports, Tape's head losses, head bump and hysteresis, Transformer's frequency
-// dependence, Tube's harmonics and continuous Character, the pedals' quiet responses against their
+// dependence and harmonics, the pedals' quiet responses against their
 // circuits, Overdrive's even harmonics and Distortion's slew and rails, and for every model the
 // small-signal level, DC, aliasing, stability and cost.
 // Build and run: tests/saturation-dsp/run.sh
@@ -435,38 +435,65 @@ int main()
         report ("saturation onset at Core Size 50%, Hz", Transformer::onsetHz (0.5));
         report ("saturation onset at Core Size 100%, Hz", Transformer::onsetHz (1.0));
 
-        // Quiet: the magnetizing inductance's high-pass (corner wc), then the DC blocker
+        // Quiet: the resting inductance's high-pass, then the resonance and the DC blocker
         for (double drive : { -24.0, 0.0 })
             for (double size : { 0.0, 0.5, 1.0 })
-                for (double hz : { 20.0, 100.0, 1000.0 })
+                for (double hz : { 20.0, 100.0, 1000.0, 15000.0 })
                 {
                     c.driveDb = drive;
                     c.coreSize = size;
                     transformer.setControls (c);
                     transformer.reset();
-                    const double amplitude = 0.001;
+                    const double amplitude = 0.0001;
                     const auto out = run (transformer, sine (hz, amplitude, 2 * second, rate));
-                    const double corner = Transformer::cornerRatio * Transformer::onsetHz (size);
-                    Biquad dc;
+                    const double corner = Transformer::cornerHz (Transformer::onsetHz (size));
+                    Biquad dc, resonance;
                     setDcBlocker (dc, rate);
-                    const double expected = dbOf (hz / std::hypot (hz, corner) * std::abs (biquadResponse (dc, hz, rate)));
+                    resonance.setLowPass (Transformer::resonanceHz, Transformer::resonanceQ, oversampling * rate);
+                    // The level match is made on the reference tones, the low one of which the core thins
+                    const double matched = levelMatchFor (transformer.referenceGainFor (c));
+                    const double expected = dbOf (hz / std::hypot (hz, corner) * std::abs (biquadResponse (dc, hz, rate))
+                                                  * std::abs (biquadResponse (resonance, hz, oversampling * rate)) * matched);
                     char name[112];
-                    std::snprintf (name, sizeof name, "quiet response against the high-pass, Drive %+.0f, Core %.0f%%, %.0f Hz (%+.2f dB)", drive, 100 * size, hz, expected);
-                    checkRange (name, dbOf (gainAt (out, hz, amplitude, rate)) - expected, -0.1, 0.1);
+                    std::snprintf (name, sizeof name, "quiet response, Drive %+.0f, Core %.0f%%, %.0f Hz (%+.2f dB)", drive, 100 * size, hz, expected);
+                    checkRange (name, dbOf (gainAt (out, hz, amplitude, rate)) - expected, -0.5, 0.5);
                 }
 
+        // The level match: the reference and a low tone at the same level, averaged in dB
         for (double drive : { -24.0, 0.0, 12.0, 24.0 })
             for (double size : { 0.0, 0.5, 1.0 })
             {
                 c.driveDb = drive;
                 c.coreSize = size;
                 transformer.setControls (c);
-                transformer.reset();
-                const auto out = run (transformer, sine (referenceHz, referenceAmplitude, second, rate));
-                char name[96];
-                std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Core %.0f%%, dB", drive, 100 * size);
-                checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
+                double sum = 0.0;
+                for (double hz : { referenceHz, Transformer::lowReferenceHz })
+                {
+                    transformer.reset();
+                    sum += rmsDb (run (transformer, sine (hz, referenceAmplitude, second, rate))) - dbOf (referenceAmplitude / std::sqrt (2.0));
+                }
+                char name[112];
+                std::snprintf (name, sizeof name, "reference and low tone (-12 dBFS), average level, Drive %+.0f, Core %.0f%%, dB", drive, 100 * size);
+                checkRange (name, 0.5 * sum, -1.0, 0.5);   // a small core at +24 reaches the match's bound
             }
+
+        // Saturated, the core keeps some inductance: the lows aren't lost against the mids
+        c = {};
+        c.driveDb = 24.0;
+        transformer.setControls (c);
+        transformer.reset();
+        const double lowLevel = dbOf (gainAt (run (transformer, sine (110.0, referenceAmplitude, second, rate)), 110.0, referenceAmplitude, rate));
+        transformer.reset();
+        const double midLevel = dbOf (gainAt (run (transformer, sine (1000.0, referenceAmplitude, second, rate)), 1000.0, referenceAmplitude, rate));
+        checkRange ("Drive +24: 110 Hz against 1 kHz, dB", lowLevel - midLevel, -6.0, 0.0);
+
+        // The amplifier's limit: the mids distort too, driven hard
+        transformer.reset();
+        checkRange ("Drive +24: THD at 1 kHz, -12 dBFS, dB", thdDb (run (transformer, sine (1000.0, referenceAmplitude, second, rate)), 1000.0, rate), -20.0, -6.0);
+        c.driveDb = 0.0;
+        transformer.setControls (c);
+        transformer.reset();
+        checkRange ("Drive 0: THD at 100 Hz, -12 dBFS, dB", thdDb (run (transformer, sine (100.0, referenceAmplitude, second, rate)), 100.0, rate), -32.0, -18.0);
 
         // The lows saturate first, and more the lower they go
         for (double size : { 0.0, 0.5, 1.0 })
@@ -496,7 +523,8 @@ int main()
         checkRange ("Core 50%, Drive 0: 40 Hz distorts far more than 400 Hz, dB", thd40 - thd400, 30.0, 400.0);
         transformer.reset();
         const auto low = run (transformer, sine (40.0, 0.5, second, rate));
-        checkRange ("odd harmonics: 3rd over 2nd at 40 Hz, dB", harmonicDb (low, 40.0, 3, rate) - harmonicDb (low, 40.0, 2, rate), 40.0, 400.0);
+        checkRange ("mostly odd harmonics: 3rd over 2nd at 40 Hz, dB", harmonicDb (low, 40.0, 3, rate) - harmonicDb (low, 40.0, 2, rate), 15.0, 60.0);
+        checkRange ("some even: 2nd at 40 Hz, dBc", harmonicDb (low, 40.0, 2, rate), -60.0, -25.0);
 
         c.coreSize = 1.0;
         transformer.setControls (c);
@@ -508,82 +536,6 @@ int main()
         const double small = thdDb (run (transformer, sine (100.0, 0.5, second, rate)), 100.0, rate);
         checkRange ("a small core saturates sooner: THD at 100 Hz, Small over Large, dB", small - large, 20.0, 400.0);
     }
-
-    //==============================================================================
-    std::printf ("\nTube\n");
-    {
-        Tube tube;
-        tube.prepare (rate, 1);
-        TubeControls c;
-
-        for (double drive : { -24.0, 0.0, 12.0, 18.0 })
-            for (double character : { 0.0, 0.5, 1.0 })
-            {
-                c.driveDb = drive;
-                c.character = character;
-                tube.setControls (c);
-                tube.reset();
-                const auto out = run (tube, sine (referenceHz, referenceAmplitude, second, rate));
-                char name[96];
-                std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Character %.0f%%, dB", drive, 100 * character);
-                checkRange (name, rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0)), -0.3, 0.3);
-            }
-
-        // No hard clipping: the static curve's slope never jumps (Tube2's clamps made it jump from
-        // about 1 to 0). The slew stage is held at rest by repeating each input.
-        for (double character : { 0.0, 0.5, 1.0 })
-        {
-            const double p = Tube::powerFor (character);
-            auto curve = [p] (double x)
-            {
-                double xPrev = 0.0, y = 0.0;
-                for (int i = 0; i < 3; ++i)
-                    y = Tube::shape (x, p, 1.0, xPrev);
-                return y;
-            };
-            const double h = 1e-4;
-            double worst = 0.0, previousSlope = (curve (-3.0 + h) - curve (-3.0)) / h;
-            for (double x = -3.0 + h; x < 3.0; x += h)
-            {
-                const double slope = (curve (x + h) - curve (x)) / h;
-                worst = std::max (worst, std::abs (slope - previousSlope));
-                previousSlope = slope;
-            }
-            char name[96];
-            std::snprintf (name, sizeof name, "Character %.0f%%: largest slope jump in the curve (step 1e-4)", 100 * character);
-            checkRange (name, worst, 0.0, 0.01);
-        }
-
-        for (double character : { 0.0, 0.5, 1.0 })
-        {
-            c = {};
-            c.character = character;
-            tube.setControls (c);
-            tube.reset();
-            const auto out = run (tube, sine (1000.0, 0.5, second, rate));
-            char name[96];
-            std::snprintf (name, sizeof name, "2nd harmonic at -6 dBFS, Character %.0f%%, dBc", 100 * character);
-            checkRange (name, harmonicDb (out, 1000.0, 2, rate), -60.0, 0.0);
-        }
-
-        // Character moves smoothly: no steps between neighbouring settings
-        double worstStep = 0.0, previous = 0.0;
-        for (int i = 0; i <= 100; ++i)
-        {
-            c = {};
-            c.character = i / 100.0;
-            c.driveDb = 6.0;
-            tube.setControls (c);
-            tube.reset();
-            const auto out = run (tube, sine (1000.0, 0.5, second / 4, rate));
-            const double thd = thdDb (out, 1000.0, rate);
-            if (i > 0)
-                worstStep = std::max (worstStep, std::abs (thd - previous));
-            previous = thd;
-        }
-        checkRange ("largest THD change per 1% of Character, dB", worstStep, 0.0, 1.0);
-    }
-
 
     //==============================================================================
     std::printf ("\nPedals: tapers and level\n");
@@ -869,12 +821,10 @@ int main()
     {
         Tape tape;
         Transformer transformer;
-        Tube tube;
         Overdrive overdrive;
         Distortion distortion;
         tape.prepare (rate, 2);
         transformer.prepare (rate, 2);
-        tube.prepare (rate, 2);
         overdrive.prepare (rate, 2);
         distortion.prepare (rate, 2);
 
@@ -890,8 +840,8 @@ int main()
         {
             TapeControls c; c.driveDb = 12.0; tape.setControls (c); tape.reset();
             checkRange ("Tape: DC at Drive +12, 0 dBFS", mean (tape), 0.0, 1e-3);
-            TubeControls t; t.driveDb = 12.0; tube.setControls (t); tube.reset();
-            checkRange ("Tube: DC at Drive +12, 0 dBFS", mean (tube), 0.0, 1e-3);
+            TransformerControls t; t.driveDb = 12.0; transformer.setControls (t); transformer.reset();
+            checkRange ("Transformer: DC at Drive +12, 0 dBFS", mean (transformer), 0.0, 1e-3);
             OverdriveControls o; o.variant = 1; o.gain = 1.0; overdrive.setControls (o); overdrive.reset();
             checkRange ("Overdrive Asymmetric: DC at Gain 100%, 0 dBFS", mean (overdrive), 0.0, 1e-3);
         }
@@ -924,15 +874,10 @@ int main()
             aliasing (TransformerModel<4>(), "Transformer", 4, drive);
             const double transformerDb = aliasing (TransformerModel<oversampling>(), "Transformer", oversampling, drive);
             std::snprintf (name, sizeof name, "Transformer aliasing at Drive %+.0f, dBc", drive);
-            checkRange (name, transformerDb, -300.0, -80.0);
-            aliasing (TubeModel<2>(), "Tube", 2, drive);
-            aliasing (TubeModel<4>(), "Tube", 4, drive);
-            const double tubeDb = aliasing (TubeModel<oversampling>(), "Tube", oversampling, drive);
+            checkRange (name, transformerDb, -300.0, drive > 12.0 ? -60.0 : drive > 0.0 ? -75.0 : -100.0);
             // Tape at Drive +24 goes past H's limit, which is clipped at the oversampled rate
             std::snprintf (name, sizeof name, "Tape aliasing at Drive %+.0f, dBc", drive);
             checkRange (name, tapeDb, -300.0, drive > 12.0 ? -65.0 : -75.0);
-            std::snprintf (name, sizeof name, "Tube aliasing at Drive %+.0f (its soft knees), dBc", drive);
-            checkRange (name, tubeDb, -300.0, drive > 0.0 ? -60.0 : -85.0);
             aliasing (OverdriveModel<2>(), "Overdrive", 2, drive);
             const double overdriveDb = aliasing (OverdriveModel<oversampling>(), "Overdrive", oversampling, drive);
             std::snprintf (name, sizeof name, "Overdrive aliasing at Drive %+.0f, dBc", drive);
@@ -1003,7 +948,6 @@ int main()
             {
                 TapeControls t; tape.setControls (t); recovers (tape, "Tape");
                 TransformerControls f; f.coreSize = 0.0; f.driveDb = 24.0; transformer.setControls (f); recovers (transformer, "Transformer");
-                TubeControls u; tube.setControls (u); recovers (tube, "Tube");
                 OverdriveControls o; o.variant = 1; overdrive.setControls (o); recovers (overdrive, "Overdrive");
                 DistortionControls d; d.gain = 1.0; distortion.setControls (d); recovers (distortion, "Distortion");
             }
@@ -1029,14 +973,6 @@ int main()
                     std::snprintf (name, sizeof name, "Distortion stable at Drive +24, Gain %.0f%%, Tone %.0f%% (peak)", 100 * gain, 100 * tone);
                     checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
                 }
-
-            for (double character : { 0.0, 1.0 })
-            {
-                TubeControls c; c.driveDb = 24.0; c.character = character;
-                tube.setControls (c); tube.reset();
-                const bool finite = allFinite (tube, signal, peak);
-                checkRange (character > 0.5 ? "Tube stable at Drive +24, Character 100% (peak)" : "Tube stable at Drive +24, Character 0% (peak)", finite ? peak : 1e9, 0.0, 2.0);
-            }
 
             // Switching speed while playing: finite, no jumps beyond the signal's own
             TapeControls c;
@@ -1068,17 +1004,16 @@ int main()
         std::printf ("\nCost\n");
         TapeControls tc; tape.setControls (tc);
         TransformerControls xc; transformer.setControls (xc);
-        TubeControls uc; tube.setControls (uc);
         OverdriveControls oc; overdrive.setControls (oc);
         DistortionControls dc; distortion.setControls (dc);
-        const double tapeNs = nsPerSample (tape, rate), transformerNs = nsPerSample (transformer, rate), tubeNs = nsPerSample (tube, rate);
+        const double tapeNs = nsPerSample (tape, rate), transformerNs = nsPerSample (transformer, rate);
         const double overdriveNs = nsPerSample (overdrive, rate), distortionNs = nsPerSample (distortion, rate);
         report ("Tape, ns per sample per channel", tapeNs);
         report ("Transformer, ns per sample per channel", transformerNs);
-        report ("Tube, ns per sample per channel", tubeNs);
         report ("Overdrive, ns per sample per channel", overdriveNs);
         report ("Distortion, ns per sample per channel", distortionNs);
         checkCost ("Tape: share of one core per channel at 48 kHz, %", 100.0 * tapeNs * rate * 1e-9, 0.0, 5.0);
+        checkCost ("Transformer: share of one core per channel at 48 kHz, %", 100.0 * transformerNs * rate * 1e-9, 0.0, 6.0);
         checkCost ("Overdrive: share of one core per channel at 48 kHz, %", 100.0 * overdriveNs * rate * 1e-9, 0.0, 5.0);
         checkCost ("Distortion: share of one core per channel at 48 kHz, %", 100.0 * distortionNs * rate * 1e-9, 0.0, 5.0);
     }

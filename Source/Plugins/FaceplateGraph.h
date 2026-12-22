@@ -190,12 +190,19 @@ public:
         repaint();
     }
 
+    /** What tints the panel, where the accent's own tint doesn't suit it. */
+    void setPanelTint (juce::Colour newTint)
+    {
+        tint = newTint;
+        repaint();
+    }
+
     void paint (juce::Graphics& g) override
     {
         if (panel.isEmpty())
             return;
 
-        drawPanel (g, panel.toFloat(), panelColour (colour));
+        drawPanel (g, panel.toFloat(), panelColour (tint.isTransparent() ? colour : tint));
         drawWell (g, well.toFloat());
 
         juce::Graphics::ScopedSaveState state (g);
@@ -641,6 +648,7 @@ private:
     juce::Range<float> spectrumRange { -24.0f, 12.0f };
     juce::Range<double> range;
     Scale scale;
+    juce::Colour tint;   // transparent: the accent
     juce::Colour colour;
     juce::String caption, cycleLength;
 };

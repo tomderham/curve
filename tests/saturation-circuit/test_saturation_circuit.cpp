@@ -1,8 +1,8 @@
 // Checks the circuit solver against closed forms (an RC low-pass, a diode clipper, op-amp gain
-// and rails, diodes in an op-amp's feedback, a transistor stage's and a JFET stage's bias and
-// gain), the time
+// and rails, diodes in an op-amp's feedback, a transistor stage's, a JFET stage's
+// and a triode stage's bias and gain), the time
 // solution against the small-signal one, and the circuit pedals: their knobs' directions and
-// ranges, their bias, every clip mode and knob extreme at a hot level, and their cost.
+// ranges, their bias (and that it follows a knob that moves it), every clip mode and knob extreme at a hot level, and their cost.
 // Build and run: tests/saturation-circuit/run.sh
 
 #include "../../Source/Plugins/SaturationPedals.h"
@@ -259,6 +259,100 @@ void testJfet()
     checkRange ("JFET stage, simulated over small-signal at 1 kHz", sinePeak (c, 1000.0, 0.01) / 0.01 / small, 0.98, 1.02);
     // Driven hard, the drain swings no higher than the supply and stays finite
     checkRange ("JFET stage, driven at 5 V, output peak (V)", sinePeak (c, 1000.0, 5.0), 1.0, 9.0);
+}
+
+void testTriode()
+{
+    // A cathode-biased stage: 250 V, 100k plate, 1k5 cathode, grid to ground. The bias solves
+    // Ip = Ik (Vgk + Vpk / mu) with the grid taking nothing: by bisection
+    const TriodeModel t;
+    Circuit c;
+    const int in = c.node(), ht = c.node(), g = c.node(), p = c.node(), k = c.node(), out = c.node();
+    c.input (in);
+    c.supply (ht, 250.0);
+    c.capacitor (in, g, 1e-6);
+    c.resistor (g, Circuit::ground, 1e6);
+    c.resistor (ht, p, 100e3);
+    const int cathode = c.resistor (k, Circuit::ground, 1.5e3);
+    c.triode (p, g, k, t);
+    c.capacitor (p, out, 1e-6);
+    c.resistor (out, Circuit::ground, 10e6);
+    c.output (out);
+    c.trackOperatingPoint();
+    c.finish (rate);
+    const auto idle = [&t] (double rk)
+    {
+        double lo = 0.0, hi = 2.4e-3;
+        for (int n = 0; n < 200; ++n)
+        {
+            const double i = 0.5 * (lo + hi), vk = i * rk, u = -vk + (250.0 - i * 100e3 - vk) / t.mu;
+            const double ik = t.perveance * std::pow (std::log1p (std::exp (t.smoothing * u)) / t.smoothing, t.exponent);
+            (ik > i ? lo : hi) = i;
+        }
+        return 0.5 * (lo + hi);
+    };
+    const double i = idle (1.5e3);
+    checkRange ("Triode stage, cathode voltage against the model's equation (V)", c.operatingVoltage (k) - i * 1.5e3, -1e-3, 1e-3);
+    checkRange ("Triode stage, plate voltage (V)", c.operatingVoltage (p) - (250.0 - i * 100e3), -0.05, 0.05);
+    checkRange ("Triode stage, idle current (mA): a 12AX7's is about 0.8", i * 1e3, 0.6, 1.1);
+    // Unbypassed cathode, a 12AX7 gives about 30
+    const double small = std::abs (c.response (1000.0, 0));
+    checkRange ("Triode stage, small-signal gain", small, 25.0, 45.0);
+    checkRange ("Triode stage, simulated over small-signal at 1 kHz", sinePeak (c, 1000.0, 0.01) / 0.01 / small, 0.98, 1.02);
+    checkRange ("Triode stage, driven at 20 V, output peak (V)", sinePeak (c, 1000.0, 20.0), 50.0, 250.0);
+
+    // The bias follows a resistor that moves it, there and back, as if built with it
+    c.setResistance (cathode, 10e3);
+    c.update();
+    checkRange ("Triode stage, cathode voltage after its resistor moves (V)", c.operatingVoltage (k) - idle (10e3) * 10e3, -1e-3, 1e-3);
+    c.setResistance (cathode, 1.5e3);
+    c.update();
+    checkRange ("Triode stage, ... and back (V)", c.operatingVoltage (k) - i * 1.5e3, -1e-3, 1e-3);
+}
+
+/** A harmonic's level against the fundamental, dB, of a 220 Hz sine at amp through the design. */
+double harmonicOf (const Design& d, const Knobs& k, double amp, int n)
+{
+    CircuitPedal<8> pedal (d);
+    pedal.setControls (k);
+    pedal.prepare (48000.0, 1);
+    std::vector<float> x (48000);
+    for (size_t i = 0; i < x.size(); ++i)
+        x[i] = (float) (amp * std::sin (2.0 * pi * 220.0 * (double) i / 48000.0));
+    float* channels[] = { x.data() };
+    pedal.process (channels, 1, (int) x.size());
+    const auto level = [&x] (int m)
+    {
+        double re = 0.0, im = 0.0;
+        for (size_t i = 24000; i < x.size(); ++i)
+        {
+            re += x[i] * std::cos (2.0 * pi * 220.0 * m * (double) i / 48000.0);
+            im += x[i] * std::sin (2.0 * pi * 220.0 * m * (double) i / 48000.0);
+        }
+        return std::hypot (re, im);
+    };
+    return dbOf (level (n) / level (1));
+}
+
+/** The Saturation plug-in's Tube: a warm 2nd harmonic at the defaults, and Character changing the
+    sound all the way round the knob, at any Drive. */
+void testTube()
+{
+    Knobs k;
+    checkRange ("Tube: 2nd harmonic at the defaults, -12 dBFS (dBc)", harmonicOf (TubePreamp::design, k, 0.25, 2), -35.0, -25.0);
+    checkRange ("Tube: 2nd over 3rd at the defaults (dB)",
+                harmonicOf (TubePreamp::design, k, 0.25, 2) - harmonicOf (TubePreamp::design, k, 0.25, 3), 6.0, 40.0);
+    for (double drive : { 0.0, 12.0 })
+        for (double character : { 0.25, 0.5, 0.75 })
+        {
+            Knobs low, high;
+            low.driveDb = high.driveDb = drive;
+            low.gain = character;
+            high.gain = character + 0.25;
+            char label[96];
+            std::snprintf (label, sizeof label, "Tube: 2nd harmonic, Character %.0f%% to %.0f%%, Drive %+.0f (dB)", 100 * low.gain, 100 * high.gain, drive);
+            checkRange (label, harmonicOf (TubePreamp::design, high, 0.25, 2) - harmonicOf (TubePreamp::design, low, 0.25, 2), 0.5, 12.0);
+        }
 }
 
 //==============================================================================
@@ -744,6 +838,8 @@ int main()
     testOpAmps();
     testTransistor();
     testJfet();
+    testTriode();
+    testTube();
 
     const NamedDesign designs[] {
         { "Three-band LED distortion", &ThreeBand::design, { "gain", "bass", "mid", "treble" } },
@@ -755,6 +851,7 @@ int main()
         { "Two-path overdrive, turbo", &TurboDrive::boosted, { "gain", "tone" } },
         { "Germanium fuzz", &GermaniumFuzz::design, { "fuzz" } },
         { "Two-stage fuzz", &TwoStageFuzz::design, { "blend" } },
+        { "Tube", &TubePreamp::design, {} },
     };
     // The boosts: their level is real gain, matched only as Drive moves. Switches: the treble
     // booster's Range (Treble, Mid, Full); the JFET boost's Bright and extra boost, as bits

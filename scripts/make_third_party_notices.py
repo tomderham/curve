@@ -109,7 +109,7 @@ components = [
 
 acknowledgements = [
     "Fast Pitch (alvin-wrn, MIT): the method of the Pitch plug-in's low-delay shifter.",
-    "Airwindows Tube2 (Chris Johnson, MIT): the waveshaper chain of the Saturation plug-in's Tube model.",
+    'Dempwolf, Holters and Zoelzer, "A physically-motivated triode model for circuit simulations" (DAFx 2011): the triodes of the Saturation plug-in\'s Tube model.',
     "Jatin Chowdhury, \"Real-time Physical Modelling for Analog Tape Machines\" (DAFx 2019): the "
     "Saturation plug-in's Tape model.",
 ]

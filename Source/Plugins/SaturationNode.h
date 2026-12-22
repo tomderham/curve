@@ -27,8 +27,9 @@
     each with a choice of circuits modeled on classic pedals:
 
     - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
-    - Transformer: a core that saturates on the lows first. Core Size.
-    - Tube: after Airwindows Tube2. Character.
+    - Transformer: a core with hysteresis that saturates on the lows first, and the amplifier
+      driving it. Core Size.
+    - Tube: a preamp of two triode stages, a netlist. Character is the second's bias.
     - Overdrive: op-amp overdrives, their diodes in the feedback: TS and SD (hand-derived),
       Transparent (with a three-way Clip switch), OD (Normal and Turbo paths) and Clean Blend.
     - Distortion: diodes to ground: Rodent (an LM308, hand-derived), DS, Guv and Shred.
@@ -150,11 +151,11 @@ public:
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
 
-    /** For the editor's picture: previewCycles cycles of a sine (previewHz, peaking at previewDb) in and
+    /** For the editor's picture: a few cycles of a sine (previewHz, peaking at previewDb) in and
         out of the model and circuit as set, without Blend (see SaturationDsp::previewCycle).
         Off the audio thread. */
     static constexpr double previewRate = 48000.0, previewHz = 110.0, previewDb = -12.0;
-    static constexpr int previewCycles = 5;
+    int previewCycles() const noexcept { return kind == Kind::drive ? 5 : 3; }   // its graph is wider
     std::array<std::vector<float>, 2> previewCycle (int points) const;
 
 private:
@@ -199,11 +200,11 @@ private:
     {
         using Pedal = SaturationDsp::Pedals::CircuitPedal<factor>;
 
-        /** The circuit pedal that runs the model's circuit (the Turbo's switch picks one of two),
+        /** The circuit that runs the model (Tube, or a pedal; the Turbo's switch picks one of two),
             or nullptr for the models that aren't one. */
         Pedal* pedal (Model, int circuit, bool turbo) noexcept;
         void setControls (const SaturationDsp::TapeControls&, const SaturationDsp::TransformerControls&,
-                          const SaturationDsp::TubeControls&, const SaturationDsp::OverdriveControls&,
+                          const SaturationDsp::Pedals::Knobs& tubeKnobs, const SaturationDsp::OverdriveControls&,
                           const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&,
                           const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept;
         void prepare (double sampleRate, int channels);
@@ -214,9 +215,9 @@ private:
 
         SaturationDsp::TapeModel<factor> tape;
         SaturationDsp::TransformerModel<factor> transformer;
-        SaturationDsp::TubeModel<factor> tube;
         SaturationDsp::OverdriveModel<factor> overdrive;
         SaturationDsp::DistortionModel<factor> distortion;
+        Pedal tube { SaturationDsp::Pedals::TubePreamp::design };
         Pedal transparent { SaturationDsp::Pedals::Transparent::design },
               turboNormal { SaturationDsp::Pedals::TurboDrive::normal },
               turboBoosted { SaturationDsp::Pedals::TurboDrive::boosted },
@@ -230,6 +231,7 @@ private:
               opAmpBoost { SaturationDsp::Pedals::OpAmpBooster::design },
               jfetBoost { SaturationDsp::Pedals::JfetBooster::design };
 
+        /** The drive pedals', which share their knobs (the boosts' then replaced). */
         std::array<Pedal*, 12> pedals() noexcept
         {
             return { &transparent, &turboNormal, &turboBoosted, &cleanBlend, &scooped, &led, &contour, &germanium, &twoStage,
@@ -243,7 +245,7 @@ private:
     {
         SaturationDsp::TapeControls t;
         SaturationDsp::TransformerControls x;
-        SaturationDsp::TubeControls u;
+        SaturationDsp::Pedals::Knobs u;   // Tube's: Character as its gain
         SaturationDsp::OverdriveControls o;
         SaturationDsp::DistortionControls d;
         SaturationDsp::Pedals::Knobs k;

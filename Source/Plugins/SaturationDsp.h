@@ -38,15 +38,14 @@
 
 //==============================================================================
 /**
-    The Saturation node's processing: five saturation models. Tape and Tube follow established
-    open-source designs, reimplemented here; Overdrive and Distortion are drive pedals' circuits
-    (the node's other pedal circuits, and Fuzz, run whole netlists: SaturationPedals.h):
+    The Saturation node's processing: four saturation models. Tape follows an established
+    open-source design, reimplemented here; Overdrive and Distortion are drive pedals' circuits
+    (the node's Tube, its other pedal circuits, and Fuzz, run whole netlists: SaturationPedals.h):
 
     - Tape: magnetic hysteresis (Jiles-Atherton) as in Jatin Chowdhury's analog tape model
       (DAFx 2019), then the playback head's losses and head bump.
-    - Transformer: a saturable magnetizing inductance driven through the source's resistance: the
-      lows saturate first, as the core's flux is the integral of the voltage.
-    - Tube: the waveshaper chain of Airwindows Tube2 (Copyright (c) Chris Johnson, MIT license).
+    - Transformer: a core with Tape's hysteresis, driven through the source's and the winding's
+      resistance: the lows saturate first, as the core's flux is the integral of the voltage.
     - Overdrive: an op-amp overdrive, its diodes in the feedback, in two variants.
     - Distortion: an LM308 distortion: its slew rate and bandwidth, then diodes to ground.
 
@@ -280,6 +279,13 @@ struct Biquad
         setCoefficients (norm, -2.0 * norm, norm, 2.0 * (k * k - 1.0) * norm, (1.0 - k / q + k * k) * norm);
     }
 
+    void setLowPass (double hz, double q, double sampleRate) noexcept
+    {
+        const double k = std::tan (pi * std::min (hz, 0.45 * sampleRate) / sampleRate);
+        const double norm = 1.0 / (1.0 + k / q + k * k);
+        setCoefficients (k * k * norm, 2.0 * k * k * norm, k * k * norm, 2.0 * (k * k - 1.0) * norm, (1.0 - k / q + k * k) * norm);
+    }
+
     /** A peaking filter with a linear gain at hz (the cookbook form). */
     void setPeak (double hz, double q, double gain, double sampleRate) noexcept
     {
@@ -326,7 +332,7 @@ inline double softLimit (double x, double limit, double knee) noexcept
 /**
     Level matching. Drive divides the output by its own gain, which keeps quiet sounds at the same
     level; but loud ones are pinned at the model's ceiling, so they'd get quieter as Drive rises
-    (by 7-13 dB at -3 dBFS and Drive +12 on Tube). Instead, each model keeps a reference sine
+    (by 5 dB at -3 dBFS and Drive +12 on Tape). Instead, each model keeps a reference sine
     (1 kHz at -12 dBFS) at the same level: it runs its own nonlinearity on the reference whenever a
     control changes, and divides by the gain it measures. Bounded to +-12 dB.
 */
@@ -341,11 +347,12 @@ constexpr double referenceRate = 384000.0;
 
 /** The RMS gain of step (one sample in, one out, at rate) on the reference sine, over its 3rd and
     4th cycles. withoutDc leaves out the output's mean, for a model whose output carries DC that
-    its DC blocker removes, too slowly to have settled in the reference's four cycles. */
+    its DC blocker removes, too slowly to have settled in the reference's four cycles. hz: another
+    tone than the reference's. */
 template <typename Step>
-double referenceGain (double rate, Step&& step, bool withoutDc = false) noexcept
+double referenceGain (double rate, Step&& step, bool withoutDc = false, double hz = referenceHz) noexcept
 {
-    const int perCycle = std::max (8, (int) std::lround (rate / referenceHz));
+    const int perCycle = std::max (8, (int) std::lround (rate / hz));
     double in = 0.0, out = 0.0, sum = 0.0;
     for (int i = 0; i < 4 * perCycle; ++i)
     {
@@ -762,16 +769,21 @@ using Tape = TapeModel<oversampling>;
 
 //==============================================================================
 /**
-    Transformer: a saturable magnetizing inductance, driven through the source's resistance. The
-    core's flux is the integral of the primary voltage, so the lows saturate first, and more the
-    lower they go, with odd harmonics. Normalized, with phi the flux over the core's saturation flux:
+    Transformer: a line amplifier into a transformer's primary. The core's flux is the integral of
+    the voltage across it, so the lows saturate it first, and more the lower they go; the current
+    that magnetizes it drops across the source's and the winding's resistance, which is the
+    distortion. With x the amplifier's output, h the magnetizing field and M(h) the core's
+    magnetization, with hysteresis (Tape's equation), saturating at 1:
 
-        dphi/dt = k x - wc sinh (phi),        y = x - (wc / k) sinh (phi)
+        d (M(h) + air h) / dt = k x - r (h - bias),        y = x - (r / k) (h - bias)
 
-    k sets where the core saturates (a full-scale sine starts to at k / 2 pi Hz); wc / k is fixed, so
-    a smaller core also has less inductance and a higher low-frequency corner. Trapezoidal rule,
-    oversampled, with phi solved by a bracketed Newton iteration (the equation is monotonic, so it
-    has one solution).
+    k sets where the core saturates (a full-scale sine at k / 2 pi Hz). air is the inductance the
+    winding keeps with its core saturated, which limits how far the lows collapse. bias is a little
+    direct current through the winding, for even harmonics. r / k is fixed, so a smaller core also
+    has less inductance and a higher low-frequency corner. The amplifier runs out of swing at high
+    Drive, softly, and the winding's leakage and capacitance make a small resonance above the audio
+    band. Midpoint rule, oversampled, a step that moves the flux far split into sub-steps: saturated,
+    the core's rate is r / air, slow against a step, so the equation isn't stiff.
 */
 struct TransformerControls
 {
@@ -783,14 +795,21 @@ template <int factor>
 class TransformerModel
 {
 public:
-    static constexpr double smallCoreHz = 4000.0;    // where a full-scale sine starts to saturate, Core Size 0%
-    static constexpr double defaultCoreHz = 1000.0;  // Core Size 50%
-    static constexpr double largeCoreHz = 500.0;     // Core Size 100%
-    static constexpr double cornerRatio = 0.01;      // wc / k: the low-frequency corner, as a share of the onset
+    static constexpr double smallCoreHz = 1800.0;    // where a full-scale sine saturates it, Core Size 0%
+    static constexpr double defaultCoreHz = 450.0;   // Core Size 50%
+    static constexpr double largeCoreHz = 225.0;     // Core Size 100%
+
+    static constexpr double resistance = 0.012;      // r / k
+    static constexpr double airInductance = 0.03;
+    static constexpr double biasField = 0.3;
+    static constexpr double amplifierSwing = 1.5;    // 1 = 0 dBFS at Drive 0 dB
+    static constexpr double fieldScale = 0.4;        // the hysteresis's a
+    static constexpr double reversible = 0.4;        // ... and c
+    static constexpr double resonanceHz = 30000.0, resonanceQ = 0.9;
+    static constexpr double lowReferenceHz = 110.0, lowReferenceRate = 96000.0;
 
     /** Where a full-scale sine starts to saturate the core, for a Core Size: a smooth curve (quadratic in
-        log frequency) through the three points above. The large end stays close enough to the default
-        that full Drive still saturates it clearly. */
+        log frequency) through the three points above. */
     static double onsetHz (double coreSize) noexcept
     {
         const double s = std::clamp (coreSize, 0.0, 1.0);
@@ -798,52 +817,70 @@ public:
         return std::exp (l0 * 2.0 * (s - 0.5) * (s - 1.0) - l1 * 4.0 * s * (s - 1.0) + l2 * 2.0 * s * (s - 0.5));
     }
 
+    /** The low-frequency corner of a quiet sound, for an onset: r over the core's resting
+        inductance, which is the slope of its reversible magnetization at the bias. */
+    static double cornerHz (double onset) noexcept
+    {
+        const double q = biasField / fieldScale, coth = 1.0 / std::tanh (q);
+        return resistance * onset / (reversible / fieldScale * (1.0 / (q * q) - coth * coth + 1.0) + airInductance);
+    }
+
     struct Core
     {
-        /** The flux is bounded here, so sinh and exp stay finite: sinh (30) is 5e12 times the
-            saturation current, which no finite input that the level can reach gets near. */
-        static constexpr double phiLimit = 30.0;
+        using Magnetics = TapeModel<factor>;
 
-        double phi = 0.0, phiDot = 0.0;
+        double h = biasField, m = 0.0;
+        typename Magnetics::Parameters parameters;
 
-        void reset() noexcept { phi = phiDot = 0.0; }
-
-        /** One step of the trapezoidal rule at period t, with k (onset) and wc (corner) in rad/s; returns y. */
-        double process (double x, double onset, double corner, double t) noexcept
+        Core() noexcept
         {
-            // phi = c - a sinh (phi), with c and a from the step
-            const double half = 0.5 * t;
-            const double c = phi + half * (onset * x + phiDot);
-            const double a = half * corner;
-            double low = std::clamp (std::min (0.0, c), -phiLimit, 0.0), high = std::clamp (std::max (0.0, c), 0.0, phiLimit);
-            double p = std::clamp (phi + t * phiDot, low, high);   // start from Euler's prediction
+            parameters.ms = 1.0;
+            parameters.a = fieldScale;
+            parameters.c = reversible;
+            parameters.nc = 1.0 - reversible;
+            parameters.msOverA = 1.0 / fieldScale;
+            parameters.cMsOverA = reversible / fieldScale;
+            reset();
+        }
 
-            for (int i = 0; i < 24; ++i)
+        void reset() noexcept
+        {
+            // At rest under the bias, on the anhysteretic curve: elsewhere it would drift to it
+            h = biasField;
+            m = (1.0 / std::tanh (biasField / fieldScale) - fieldScale / biasField);
+        }
+
+        /** dh/dt with volts k x across the primary and r in series; dM/dt in magnetization. */
+        double fieldRate (double field, double magnetized, double volts, double r, double& magnetization) const noexcept
+        {
+            const double across = volts - r * (field - biasField), direction = across >= 0.0 ? 1.0 : -1.0;
+            const double slope = std::max (0.0, direction * Magnetics::magnetizationRate (magnetized, field, direction, parameters));
+            const double rate = across / (slope + airInductance);
+            magnetization = slope * rate;
+            return rate;
+        }
+
+        /** One step at period t, with k (onset) in rad/s; returns y. */
+        double process (double in, double onset, double t) noexcept
+        {
+            const double x = softLimit (in, amplifierSwing, 0.5);
+            const double volts = onset * x, r = resistance * onset;
+            const int steps = std::clamp ((int) std::ceil (std::abs (volts) * t / 0.05), 1, 16);
+            const double dt = t / steps;
+            for (int i = 0; i < steps; ++i)
             {
-                const double e = std::exp (p), inverse = 1.0 / e;
-                const double g = p - c + a * 0.5 * (e - inverse);
-                const double step = g / (1.0 + a * 0.5 * (e + inverse));
-                if (std::abs (step) < 1e-10 * std::max (1.0, std::abs (p)))
-                {
-                    p -= step;
-                    break;
-                }
-
-                if (g > 0.0) high = p; else low = p;
-                p -= step;
-                if (! (p > low && p < high))
-                    p = 0.5 * (low + high);   // Newton left the bracket: bisect
+                double dm1, dm2;
+                const double dh1 = fieldRate (h, m, volts, r, dm1);
+                const double dh2 = fieldRate (h + 0.5 * dt * dh1, m + 0.5 * dt * dm1, volts, r, dm2);
+                h += dt * dh2;
+                m += dt * dm2;
             }
-
-            if (! std::isfinite (p))   // NaN in the state: start afresh
+            if (! (std::isfinite (h) && std::isfinite (m)))   // NaN in the state: start afresh
             {
                 reset();
                 return 0.0;
             }
-
-            phi = p;
-            phiDot = onset * x - corner * std::sinh (p);
-            return phiDot / onset;
+            return x - resistance * (h - biasField);
         }
     };
 
@@ -854,7 +891,10 @@ public:
         smoothing = smoothingFor (0.02, sampleRate);
         channels.assign ((size_t) std::max (1, numChannels), Channel {});
         for (auto& ch : channels)
+        {
             setDcBlocker (ch.dc, sampleRate);
+            ch.resonance.setLowPass (resonanceHz, resonanceQ, factor * sampleRate);
+        }
         reset();
     }
 
@@ -871,6 +911,7 @@ public:
         {
             ch.os.reset();
             ch.core.reset();
+            ch.resonance.reset();
             ch.dc.reset();
         }
     }
@@ -878,12 +919,17 @@ public:
     void setControls (const TransformerControls& c) noexcept { target = c; }
     const TransformerControls& controls() const noexcept { return target; }
 
-    /** The reference sine's gain through the core at these controls. */
+    /** The gain through the core at these controls, after / Drive: the reference sine's and a low
+        tone's, which loses level as the core saturates, averaged in dB. */
     double referenceGainFor (const TransformerControls& c) const noexcept
     {
         const double g = gainFor (c.driveDb), kk = 2.0 * pi * onsetHz (c.coreSize);
-        Core core;
-        return referenceGain (referenceRate, [&] (double x) { return core.process (g * x, kk, cornerRatio * kk, 1.0 / referenceRate) / g; });
+        const auto gain = [g, kk] (double rate, double hz)
+        {
+            Core core;
+            return referenceGain (rate, [&] (double x) { return core.process (g * x, kk, 1.0 / rate) / g; }, true, hz);
+        };
+        return std::sqrt (gain (referenceRate, referenceHz) * gain (lowReferenceRate, lowReferenceHz));
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
@@ -909,7 +955,7 @@ public:
                 double fast[factor];
                 ch.os.up (drive.current * finiteOrZero (data[c][n]), fast);
                 for (auto& v : fast)
-                    v = ch.core.process (v, k, wc, period);
+                    v = ch.resonance.process (ch.core.process (v, k, period));
                 data[c][n] = (float) (ch.dc.process (ch.os.down (fast)) * compensation);
             }
         }
@@ -920,7 +966,7 @@ private:
     {
         Oversampler<factor> os;
         Core core;
-        Biquad dc;
+        Biquad resonance, dc;
     };
 
     void applyTargets() noexcept
@@ -929,11 +975,7 @@ private:
         coreSize.target = std::clamp (target.coreSize, 0.0, 1.0);
     }
 
-    void updateCore() noexcept
-    {
-        k = 2.0 * pi * onsetHz (coreSize.current);
-        wc = cornerRatio * k;
-    }
+    void updateCore() noexcept { k = 2.0 * pi * onsetHz (coreSize.current); }
 
     void updateLevelMatch() noexcept
     {
@@ -948,155 +990,10 @@ private:
     bool matchedOnce = false;
     Smoothed drive, coreSize, levelMatch;
     std::vector<Channel> channels;
-    double sampleRate = 48000.0, period = 1.0 / (factor * 48000.0), smoothing = 0.0, k = 1.0, wc = 0.1;
+    double sampleRate = 48000.0, period = 1.0 / (factor * 48000.0), smoothing = 0.0, k = 1.0;
 };
 
 using Transformer = TransformerModel<oversampling>;
-
-//==============================================================================
-/**
-    Tube: Tube2's waveshapers, oversampled: an asymmetric stage, a power series whose
-    order (1 to 10, continuous here) sets the character, and a slew-dependent stage. Normalized to
-    unity gain at low levels.
-*/
-struct TubeControls
-{
-    double character = 0.5;   // 0-1: Tube2's Tube knob
-    double driveDb = 0.0;
-};
-
-template <int factor>
-class TubeModel
-{
-public:
-    /** Drive 0 dB is Tube2's default Input Pad. */
-    static constexpr double padAtZeroDb = 0.5;
-
-    static double powerFor (double character) noexcept { return 1.0 + 9.0 * (1.0 - std::clamp (character, 0.0, 1.0)); }
-
-    /** Tube2's chain for one sample, normalized to unity small-signal gain. xPrev is the slew
-        stage's memory; slewScale scales the slew per sample to 44.1 kHz. */
-    static double shape (double x, double p, double slewScale, double& xPrev) noexcept
-    {
-        // Tube2 clamps hard at +-1 here; Curve's Drive goes 18 dB past where Tube2's does, so a soft knee
-        x = softLimit (x, 1.0, 0.7);
-
-        // Asymmetric: flatter below, pointier above
-        x /= p;
-        const double sharpen = x < 0.0 ? 1.0 + std::sqrt (-x) : 1.0 - std::sqrt (x);
-        x -= x * std::abs (x) * sharpen * 0.25;
-        x *= p;
-
-        // The power series: p widens the linear region
-        const double gainScaling = 1.0 / (p + 1.0);
-        const double outputScaling = 1.0 + 1.0 / p;
-        x -= std::copysign (std::pow (std::abs (x), p + 1.0), x) * gainScaling;
-        x *= outputScaling;
-
-        // Slew-dependent: "hysteresis and spiky fuzz"
-        const double slew = (xPrev - x) * slewScale;
-        xPrev = x;
-        const double t = slew > 0.0 ? 1.0 + 0.5 * std::sqrt (slew) : 1.0 - 0.5 * std::sqrt (-slew);
-        x -= x * std::abs (x) * t * gainScaling;
-
-        // Tube2's output clamp, as a soft knee (it was a hard clipper once driven)
-        return softLimit (x, 0.52, 0.5) / outputScaling;
-    }
-
-    void prepare (double newSampleRate, int numChannels)
-    {
-        sampleRate = newSampleRate;
-        smoothing = smoothingFor (0.02, sampleRate);
-        slewScale = factor * sampleRate / 44100.0;
-        channels.assign ((size_t) std::max (1, numChannels), Channel {});
-        for (auto& ch : channels)
-            setDcBlocker (ch.dc, sampleRate);
-        reset();
-    }
-
-    void reset()
-    {
-        applyTargets();
-        matchedOnce = false;
-        updateLevelMatch();
-        levelMatch.snap();
-        pad.snap();
-        power.snap();
-        for (auto& ch : channels)
-        {
-            ch.os.reset();
-            ch.dc.reset();
-            ch.xPrev = 0.0;
-        }
-    }
-
-    void setControls (const TubeControls& c) noexcept { target = c; }
-    const TubeControls& controls() const noexcept { return target; }
-
-    /** The reference sine's gain through the shapers at these controls, after ÷ the pad. */
-    double referenceGainFor (const TubeControls& c) const noexcept
-    {
-        const double pd = padAtZeroDb * gainFor (c.driveDb), pw = powerFor (c.character);
-        double xPrev = 0.0;
-        return referenceGain (referenceRate, [&] (double x) { return shape (pd * x, pw, referenceRate / 44100.0, xPrev) / pd; });
-    }
-
-    void process (float* const* data, int numChannels, int numSamples) noexcept
-    {
-        applyTargets();
-        updateLevelMatch();
-        const int count = std::min (numChannels, (int) channels.size());
-
-        for (int n = 0; n < numSamples; ++n)
-        {
-            pad.step (smoothing);
-            power.step (smoothing);
-            levelMatch.step (smoothing);
-            const double p = power.current;
-            const double compensation = levelMatch.current / pad.current;
-
-            for (int c = 0; c < count; ++c)
-            {
-                auto& ch = channels[(size_t) c];
-                double fast[factor];
-                ch.os.up (pad.current * finiteOrZero (data[c][n]), fast);
-                for (auto& v : fast)
-                    v = shape (v, p, slewScale, ch.xPrev);
-                data[c][n] = (float) (ch.dc.process (ch.os.down (fast)) * compensation);
-            }
-        }
-    }
-
-private:
-    struct Channel
-    {
-        Oversampler<factor> os;
-        Biquad dc;
-        double xPrev = 0.0;
-    };
-
-    void applyTargets() noexcept
-    {
-        pad.target = padAtZeroDb * gainFor (target.driveDb);
-        power.target = powerFor (target.character);
-    }
-
-    void updateLevelMatch() noexcept
-    {
-        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.character, target.character))
-            return;
-        matched = target;
-        matchedOnce = true;
-        levelMatch.target = levelMatchFor (referenceGainFor (target));
-    }
-
-    TubeControls target, matched;
-    bool matchedOnce = false;
-    Smoothed pad, power, levelMatch;
-    std::vector<Channel> channels;
-    double sampleRate = 48000.0, smoothing = 0.0, slewScale = 2.0;
-};
-using Tube = TubeModel<oversampling>;
 
 //==============================================================================
 /**

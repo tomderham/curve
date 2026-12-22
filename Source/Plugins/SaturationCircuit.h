@@ -51,8 +51,8 @@
     trapezoidal companion models and the nonlinear parts solved by Newton (the DK method).
 
     Build a netlist (resistors, capacitors, inductors, an input source and DC supplies, ideal
-    op-amps, op-amps that clip at their swing, diode pairs, bipolar transistors, JFETs), then finish() it
-    at a sample rate. The linear part is reduced to small matrices:
+    op-amps, op-amps that clip at their swing, diode pairs, bipolar transistors, JFETs, triodes), then
+    finish() it at a sample rate. The linear part is reduced to small matrices:
 
         v  = P s + Q u + K i     the nonlinear parts' control voltages
         s' = A s + B u + C i     capacitor and inductor history
@@ -70,8 +70,10 @@
     time: the same equations, several times cheaper per sample. A pedal split into such stages,
     where an op-amp's output isolates what follows it, runs much faster than as one circuit.
 
-    Circuits with transistors need a DC operating point: finish() finds it (Newton on the circuit
-    with capacitors open, the supplies ramped up), and State::reset() starts from it.
+    Circuits with transistors or triodes need a DC operating point: finish() finds it (Newton on the
+    circuit with capacitors open, the supplies ramped up), and reset() starts from it. A circuit
+    whose knobs move its bias calls trackOperatingPoint(), and update() then finds it again; states
+    already running drift to it as the circuit would.
 */
 namespace SaturationCircuit
 {
@@ -110,6 +112,15 @@ struct JfetModel
     double gateSaturationCurrent = 1e-14;
     double gateEmission = 1.0;
     bool pChannel = false;
+};
+
+/** A triode, after Dempwolf, Holters and Zoelzer (DAFx 2011), "A physically-motivated triode model
+    for circuit simulations": the cathode's and the grid's currents are smooth power laws, cut off
+    gradually, of the grid's and the plate's voltages. The defaults are their measured 12AX7. */
+struct TriodeModel
+{
+    double perveance = 2.242e-3, mu = 103.2, exponent = 1.26, smoothing = 3.40;            // cathode current
+    double gridPerveance = 6.177e-4, gridExponent = 1.314, gridSmoothing = 9.901;          // grid current
 };
 
 //==============================================================================
@@ -253,6 +264,19 @@ public:
         parts.push_back (p);
     }
 
+    void triode (int plate, int grid, int cathode, const TriodeModel& model)
+    {
+        Part p;
+        p.kind = Part::triode;
+        p.nodes = { plate, grid, cathode };
+        p.tube = model;
+        parts.push_back (p);
+    }
+
+    /** Before finish(): update() finds the DC operating point again, for a circuit whose knobs move
+        its bias. */
+    void trackOperatingPoint() noexcept { tracking = true; }
+
     /** Returns the output's index. */
     int output (int n) { outputs.push_back (n); return (int) outputs.size() - 1; }
 
@@ -275,10 +299,12 @@ public:
     void finish (double newSampleRate)
     {
         sampleRate = newSampleRate;
+        operatingReady = false;
         layOut();
         stale = true;
         update();
-        findOperatingPoint();
+        prepareOperatingPoint();
+        findOperatingPoint (operatingSteps);
     }
 
     /** Rebuilds the matrices if a resistance changed. Allocates nothing. */
@@ -288,7 +314,10 @@ public:
             return;
         stale = false;
         build (2.0 * sampleRate, matrices);
-        rebuildOperatingHistory();
+        if (tracking && operatingReady)
+            findOperatingPoint (1);   // from the last one, the supplies already up
+        else
+            rebuildOperatingHistory();
     }
 
     bool isStale() const noexcept { return stale; }
@@ -462,11 +491,12 @@ private:
 
     struct Part
     {
-        enum Kind { diodes, opAmp, transistor, jfet } kind = diodes;
+        enum Kind { diodes, opAmp, transistor, jfet, triode } kind = diodes;
         std::array<int, 3> nodes {};
         DiodeModel diode;
         TransistorModel bjt;
         JfetModel fet;
+        TriodeModel tube;
         int forward = 1, reverse = 1;
         double swing = 1.0, centre = 0.0, gain = 1.0;
         int firstControl = 0, firstInjection = 0;
@@ -492,7 +522,7 @@ private:
             kneeF = kneeR = nvtF * std::log (nvtF / (1.41421356 * (isFet ? fet.gateSaturationCurrent : bjt.saturationCurrent)));
         }
 
-        bool twoControls() const noexcept { return kind == transistor || kind == jfet; }
+        bool twoControls() const noexcept { return kind == transistor || kind == jfet || kind == triode; }
 
         /** Junction limiting (SPICE's pnjlim): a move of a control from v to next that goes up a
             junction's exponential past its knee is taken in the log of the current instead, so
@@ -500,7 +530,7 @@ private:
             an iteration). A diode string conducts both ways; a transistor's junctions forward. */
         double limit (double v, double next) const noexcept
         {
-            if (kind == opAmp)
+            if (kind == opAmp || kind == triode)   // a triode's power laws need none
                 return next;
             if (next > v && next > kneeF && (twoControls() || forward > 0))
                 return v + nvtF * std::log1p ((next - v) / nvtF);
@@ -509,8 +539,28 @@ private:
             return next;
         }
 
+        /** The most a control moves in one Newton step, volts: a junction half a volt; a triode's
+            grid to cathode a few, and its grid to plate, which swings hundreds, far more. */
+        double largestStep (int control) const noexcept { return kind != triode ? 0.5 : control == 0 ? 5.0 : 100.0; }
+
         int numControls() const noexcept { return twoControls() ? 2 : 1; }
         int numInjections() const noexcept { return twoControls() ? 3 : 1; }
+
+        /** A triode's current: g (ln (1 + exp (c x)) / c)^exponent, and its slope. */
+        static double powerLaw (double x, double g, double exponent, double c, double& slope) noexcept
+        {
+            const double cx = c * x;
+            if (cx < -30.0)   // 1e-13 V into the power: nothing
+            {
+                slope = 0.0;
+                return 0.0;
+            }
+            const double e = cx > 30.0 ? 0.0 : std::exp (cx);
+            const double soft = (cx > 30.0 ? cx : std::log1p (e)) / c, sigmoid = cx > 30.0 ? 1.0 : e / (1.0 + e);
+            const double power = g * std::pow (soft, exponent - 1.0);
+            slope = exponent * power * sigmoid;
+            return power * soft;
+        }
 
         /** Currents (or the op-amp's output voltage) and their derivatives (row-major,
             injections x controls) at these control voltages. */
@@ -582,6 +632,22 @@ private:
                     df[2] = 0.0;                  df[3] = is * ed / vt + 1e-12;
                     df[4] = 2.0 * fet.beta * ps * modulation + slope + 1e-12;
                     df[5] = -2.0 * fet.beta * pd * modulation - slope - 1e-12;
+                    break;
+                }
+                case triode:
+                {
+                    // Controls: grid to cathode and grid to plate; the plate is their difference
+                    // above the cathode. What the grid takes of the cathode's current the plate doesn't
+                    double gridSlope, cathodeSlope;
+                    const double grid = powerLaw (v[0], tube.gridPerveance, tube.gridExponent, tube.gridSmoothing, gridSlope);
+                    const double cathode = powerLaw (v[0] + (v[0] - v[1]) / tube.mu, tube.perveance, tube.exponent, tube.smoothing, cathodeSlope);
+                    f[0] = grid;             // grid to cathode
+                    f[1] = 0.0;              // grid to plate
+                    f[2] = cathode - grid;   // plate to cathode
+                    df[0] = gridSlope + 1e-12; df[1] = 0.0;
+                    df[2] = 0.0;               df[3] = 1e-12;
+                    df[4] = cathodeSlope * (1.0 + 1.0 / tube.mu) - gridSlope;
+                    df[5] = -cathodeSlope / tube.mu - 1e-12;
                     break;
                 }
             }
@@ -728,11 +794,12 @@ private:
                     break;
                 case Part::transistor:
                 case Part::jfet:
+                case Part::triode:
                 {
-                    // A JFET's drain, gate and source stand where a transistor's collector, base
-                    // and emitter do
+                    // A JFET's drain, gate and source, or a triode's plate, grid and cathode, stand
+                    // where a transistor's collector, base and emitter do
                     const int col = part.nodes[0], base = part.nodes[1], em = part.nodes[2];
-                    const double pol = (part.kind == Part::jfet ? part.fet.pChannel : part.bjt.pnp) ? -1.0 : 1.0;
+                    const double pol = (part.kind == Part::jfet ? part.fet.pChannel : part.kind == Part::transistor && part.bjt.pnp) ? -1.0 : 1.0;
                     pair (controlStamps[(size_t) c], base, em, pol);
                     pair (controlStamps[(size_t) (c + 1)], base, col, pol);
                     pair (injectionStamps[(size_t) i], base, em, -pol);
@@ -1325,7 +1392,7 @@ private:
                 for (int c = 0; c < part.numControls(); ++c, ++idx)
                 {
                     double& w = st.w[(size_t) (part.firstControl + c)];
-                    w = part.limit (w, w - std::clamp (res[idx], -0.5, 0.5));
+                    w = part.limit (w, w - std::clamp (res[idx], -part.largestStep (c), part.largestStep (c)));
                 }
             }
         }
@@ -1345,43 +1412,53 @@ private:
     }
 
     //==========================================================================
-    /** The DC operating point: capacitors open, inductors shorted (a large T), the supplies ramped
-        from zero so the transistors' Newton finds the right solution. */
-    void findOperatingPoint()
+    /** Sizes what findOperatingPoint() works in. Allocates. */
+    void prepareOperatingPoint()
     {
-        build (1e-9, dcMatrices);   // twoFs tiny: capacitors open, inductors short
-        State st;
-        st.s.assign ((size_t) ns, 0.0);
-        st.w.assign ((size_t) nv, 0.0);
-        st.injections.assign ((size_t) ni, 0.0);
-        st.u.assign ((size_t) nu, 0.0);
-        st.scratch.assign ((size_t) std::max ({ nv, ns, ny, 1 }), 0.0);
-        sizeSolver (st, nv);
+        auto& o = operating;
+        o.state.s.assign ((size_t) ns, 0.0);
+        o.state.w.assign ((size_t) nv, 0.0);
+        o.state.injections.assign ((size_t) ni, 0.0);
+        o.state.u.assign ((size_t) nu, 0.0);
+        o.state.scratch.assign ((size_t) std::max ({ nv, ns, ny, 1 }), 0.0);
+        sizeSolver (o.state, nv);
 
         // One group of everything: the DC circuit couples parts the AC one isolates
-        Group all;
+        o.all = {};
         for (int a = 0; a < (int) parts.size(); ++a)
         {
-            all.parts.push_back (a);
+            o.all.parts.push_back (a);
             for (int c = 0; c < parts[(size_t) a].numControls(); ++c)
-                all.controls.push_back (parts[(size_t) a].firstControl + c);
+                o.all.controls.push_back (parts[(size_t) a].firstControl + c);
         }
-        sizeGroup (all);
+        sizeGroup (o.all);
+        o.centres.clear();
+        for (const auto& part : parts)
+            o.centres.push_back (part.centre);
+        o.target.assign ((size_t) nv, 0.0);
+        o.nodes.assign ((size_t) unknowns, 0.0);
+        operatingReady = true;
+    }
+
+    /** The DC operating point: capacitors open, inductors shorted (a large T), the supplies ramped
+        from zero in steps, so the transistors' Newton finds the right solution; or, in one step,
+        from the last one found. Allocates nothing. */
+    void findOperatingPoint (int steps) noexcept
+    {
+        build (1e-9, dcMatrices);   // twoFs tiny: capacitors open, inductors short
+        auto& st = operating.state;
+        auto& all = operating.all;
         refreshGroup (all, dcMatrices);
 
         std::swap (matrices, dcMatrices);
-        const int steps = 20;
-        std::vector<double> centres;
-        for (const auto& part : parts)
-            centres.push_back (part.centre);
         for (int step = 1; step <= steps && ! parts.empty(); ++step)
         {
             // The op-amps' output centres (their bias) ramp with the supplies
             for (size_t a = 0; a < parts.size(); ++a)
-                parts[a].centre = centres[a] * step / steps;
+                parts[a].centre = operating.centres[a] * step / steps;
             for (int k = 0; k < nu; ++k)
                 st.u[(size_t) k] = (hasInput && k == 0) ? 0.0 : sources[(size_t) k].volts * step / steps;
-            std::vector<double> target ((size_t) nv);
+            auto& target = operating.target;
             for (int r = 0; r < nv; ++r)
             {
                 double sum = 0.0;
@@ -1395,37 +1472,20 @@ private:
         }
         std::swap (matrices, dcMatrices);
 
-        operatingControls = st.w;
-        operatingInjections = st.injections;
+        std::copy (st.w.begin(), st.w.end(), operatingControls.begin());
+        std::copy (st.injections.begin(), st.injections.end(), operatingInjections.begin());
 
-        // Node voltages and reactance voltages at the operating point, from the DC solve
+        // Node voltages and reactance voltages at the operating point, from the DC solve, which
+        // build() left decomposed
         const int n = unknowns;
-        std::vector<double> z ((size_t) n, 0.0);
-        {
-            auto a = work.lu;
-            std::fill (a.begin(), a.end(), 0.0);
-            auto stampG = [&] (int x, int y, double g)
-            {
-                if (x > 0) a[(size_t) ((x - 1) * n + x - 1)] += g;
-                if (y > 0) a[(size_t) ((y - 1) * n + y - 1)] += g;
-                if (x > 0 && y > 0) { a[(size_t) ((x - 1) * n + y - 1)] -= g; a[(size_t) ((y - 1) * n + x - 1)] -= g; }
-            };
-            for (const auto& r : resistors)
-                stampG (r.a, r.b, 1.0 / std::max (r.ohms, minimumOhms));
-            for (const auto& x : reactances)
-                stampG (x.a, x.b, companion (x, 1e-9));
-            stampSourcesAndOpAmps ([&] (int r, int c, double v) { a[(size_t) (r * n + c)] += v; });
-            for (int k = 0; k < nodeCount; ++k)
-                a[(size_t) (k * n + k)] += 1e-12;
-            std::vector<int> pivot ((size_t) n);
-            Dense::decompose (a, pivot, n);
-            for (int k = 0; k < nu; ++k)
-                z[(size_t) sourceRow (k)] += st.u[(size_t) k];
-            for (int k = 0; k < ni; ++k)
-                for (const auto& [r, v] : injectionStamps[(size_t) k])
-                    z[(size_t) r] += v * st.injections[(size_t) k];
-            Dense::solve (a, pivot, n, z.data());
-        }
+        auto& z = operating.nodes;
+        std::fill (z.begin(), z.end(), 0.0);
+        for (int k = 0; k < nu; ++k)
+            z[(size_t) sourceRow (k)] += st.u[(size_t) k];
+        for (int k = 0; k < ni; ++k)
+            for (const auto& [r, v] : injectionStamps[(size_t) k])
+                z[(size_t) r] += v * st.injections[(size_t) k];
+        Dense::solve (work.lu, work.pivot, n, z.data());
         for (int k = 0; k < nodeCount; ++k)
             operatingNodes[(size_t) k] = z[(size_t) k];
         for (int k = 0; k < ns; ++k)
@@ -1476,6 +1536,16 @@ private:
         std::vector<double> lu, column, zs, zu, zi;
         std::vector<int> pivot;
     } work;
+
+    /** What findOperatingPoint() works in, its state the last one found. */
+    struct Operating
+    {
+        State state;
+        Group all;
+        std::vector<double> centres, target, nodes;
+    } operating;
+    static constexpr int operatingSteps = 20;   // of the supplies' ramp
+    bool tracking = false, operatingReady = false;
 
 public:
     //==========================================================================
@@ -1973,7 +2043,7 @@ SATURATION_CIRCUIT_UNROLL
                 st.f[(size_t) (i0 + j)] = f[j];
         }
 
-        /** As solveTransistors() for two-control parts of any kind (JFETs among them), each
+        /** As solveTransistors() for two-control parts of any kind (JFETs and triodes), each
             evaluated by Part::evaluate(): its three currents' slopes in both controls. */
         template <int count>
         void solveDevices (State& st, const Slot& slot, const double* target) const noexcept
@@ -2043,7 +2113,11 @@ SATURATION_CIRCUIT_UNROLL
                 }
 SATURATION_CIRCUIT_UNROLL
                 for (int r = 0; r < n; ++r)
-                    w[r] = parts[(size_t) (p0 + r / 2)].limit (w[r], w[r] - std::clamp (res[r], -0.5, 0.5));
+                {
+                    const auto& part = parts[(size_t) (p0 + r / 2)];
+                    const double most = part.largestStep (r % 2);
+                    w[r] = part.limit (w[r], w[r] - std::clamp (res[r], -most, most));
+                }
             }
             if (! fresh)
                 evaluate();

@@ -81,7 +81,7 @@ public:
         setUpKnob (saturationSlider, saturationLabel, "Saturation", 50.0, "Higher saturates sooner");
         setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Higher is cleaner");
         setUpKnob (coreSizeSlider, coreSizeLabel, "Core Size", 50.0, "Lower saturates sooner");
-        setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher saturates sooner and more softly");
+        setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher adds more even harmonics");
         setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "Higher clips harder");
         setUpKnob (toneSlider, toneLabel, "Tone", 50.0, "Higher is brighter");
         setUpKnob (bassSlider, bassLabel, "Bass", 50.0, "Higher has more bass");
@@ -170,7 +170,7 @@ public:
 
         const int width = content.getWidth();
         titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
-        placeRow (modelButtons(), 46, isDrive() ? 96 : 110);
+        placeRow (modelButtons(), 46, 96);
         placeRow (asList (overdriveButtons), 72, 96);
         placeRow (asList (distortionButtons), 72, 96);
         placeRow (asList (fuzzButtons), 72, 96);
@@ -178,7 +178,9 @@ public:
 
         // The hardware's panel: the model and circuit, a cycle in and out, the controls and switches
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom()), Curve::Faceplate::Layout::well (width, isDrive() ? 102 : 76, 58));
+        graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom()),
+                        isDrive() ? Curve::Faceplate::Layout::well (width, 102)
+                                  : juce::Rectangle<int> (studioGraphLeft, studioTop, width - 14 - studioGraphLeft, studioHeight));
 
         // The model's own controls in a row, then Drive below, with any switches beside it and
         // Bypass at the end
@@ -187,17 +189,18 @@ public:
             Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop(), slot);
         };
 
-        // Tape's, Transformer's and Tube's controls in four slots, centered
-        const int inset = (width - 4 * slotWidth) / 2;
-        place (saturationSlider, saturationLabel, inset, slotWidth);
-        place (biasSlider, biasLabel, inset + slotWidth, slotWidth);
-        place (coreSizeSlider, coreSizeLabel, inset, slotWidth);
-        place (characterSlider, characterLabel, inset, slotWidth);
+        // Tape's, Transformer's and Tube's controls to the left of the graph: Tape's two knobs over
+        // its Speed; the others' one knob, larger
+        const int studioLeft = 10, studioWidth = studioGraphLeft - 4 - studioLeft;
+        place (saturationSlider, saturationLabel, studioLeft, studioWidth / 2);
+        place (biasSlider, biasLabel, studioLeft + studioWidth / 2, studioWidth / 2);
+        for (auto [slider, label] : { std::make_pair (&coreSizeSlider, &coreSizeLabel), std::make_pair (&characterSlider, &characterLabel) })
+            Curve::Faceplate::Layout::placeKnob (*slider, *label, studioLeft, studioTop + 4, studioWidth, 106);
 
-        speedLabel.setBounds (inset + 2 * slotWidth, knobTop(), 2 * slotWidth, 16);
-        const int speedX = inset + 3 * slotWidth - 66;
+        const int speedTop = studioTop + studioHeight - 22;
+        speedLabel.setBounds (studioLeft, speedTop + 3, 74, 16);
         for (int i = 0; i < 3; ++i)
-            speedButtons[i].setBounds (speedX + 44 * i, knobTop() + 40, 44, 24);
+            speedButtons[i].setBounds (studioLeft + 78 + 38 * i, speedTop, 38, 22);
 
         // A pedal's knobs, as many as it has, spread across the row in the pedal's order
         const auto knobs = pedalKnobs();
@@ -233,27 +236,32 @@ public:
 
         // Curve's own below the panel: Drive, Blend and Oversampling, then Bypass
         const int bottom = panelBottom() + 8;
-        driveLabel.setBounds (10, bottom, slotWidth, 16);
-        driveSlider.setBounds (14, bottom + 16, slotWidth - 8, 64);
-        blendLabel.setBounds (10 + slotWidth, bottom, slotWidth, 16);
-        blendSlider.setBounds (14 + slotWidth, bottom + 16, slotWidth - 8, 64);
+        const int slot = bottomSlot();
+        Curve::Faceplate::Layout::placeKnob (driveSlider, driveLabel, 10, bottom, slot, 64);
+        Curve::Faceplate::Layout::placeKnob (blendSlider, blendLabel, 10 + slot, bottom, slot, 64);
 
-        const int oversamplingY = bottom + 40;
-        oversamplingLabel.setBounds (10 + 2 * slotWidth + 6, oversamplingY + 2, 80, 14);
+        // Its name beside it, or over it in the narrower window
+        const int oversamplingX = 10 + 2 * slot + (isDrive() ? 90 : 26), oversamplingY = bottom + 40;
+        oversamplingLabel.setJustificationType (isDrive() ? juce::Justification::centredRight : juce::Justification::centred);
+        oversamplingLabel.setBounds (isDrive() ? juce::Rectangle<int> (oversamplingX - 84, oversamplingY + 2, 80, 14)
+                                               : juce::Rectangle<int> (oversamplingX - 6, oversamplingY - 18, 100, 14));
         for (int i = 0; i < 2; ++i)
-            oversamplingButtons[i].setBounds (10 + 2 * slotWidth + 90 + 44 * i, oversamplingY, 44, 18);
+            oversamplingButtons[i].setBounds (oversamplingX + 44 * i, oversamplingY, 44, 18);
     }
 
 private:
-    static constexpr int slotWidth = 130;   // five slots across the base width
+    static constexpr int slotWidth = 130;   // five slots across Drive's base width
+    // Saturation's graph, beside its models' controls
+    static constexpr int studioTop = 78, studioHeight = 128, studioGraphLeft = 214;
+    int bottomSlot() const noexcept { return isDrive() ? slotWidth : 104; }
     /** Drive has a row of circuits under the models, and a row for the circuits' switches. */
     bool isDrive() const noexcept { return node.getKind() == SaturationNode::Kind::drive; }
-    int knobTop() const noexcept { return isDrive() ? 164 : 138; }
-    int panelBottom() const noexcept { return isDrive() ? 314 : 238; }
+    int knobTop() const noexcept { return isDrive() ? 164 : studioTop; }
+    int panelBottom() const noexcept { return isDrive() ? 314 : 214; }
 
     static juce::Point<int> baseSizeFor (SaturationNode::Kind kind)
     {
-        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 670, 410 } : juce::Point<int> { 590, 334 };
+        return kind == SaturationNode::Kind::drive ? juce::Point<int> { 670, 410 } : juce::Point<int> { 480, 310 };
     }
 
     std::vector<juce::TextButton*> modelButtons()
@@ -271,7 +279,7 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - slotWidth, panelBottom() + 6, slotWidth, 86 };
+        return { content.getWidth() - 10 - bottomSlot(), panelBottom() + 6, bottomSlot(), 86 };
     }
 
     template <size_t size>
@@ -593,6 +601,8 @@ private:
         const int numLive = (int) liveKnobs().size();
         setBaseSizes (baseSizeFor (node.getKind()), {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
+        // Amber would turn the panel brown: charcoal, with the amber left to what's lit
+        graph.setPanelTint (model == Model::tube ? juce::Colour (0xff2e2f35) : juce::Colour());
         requestPicture();
     }
 
@@ -615,9 +625,9 @@ private:
             auto worked = node.previewCycle (600);
             return std::function<void()> ([this, colour, cycle = std::move (worked)]
             {
-                graph.setCycle ({ { cycle[1], "out", false }, { cycle[0], "in", true } }, colour,
-                                "A 110 Hz sine at -12 dBFS, without Blend:",
-                                juce::String (juce::roundToInt (1000.0 * SaturationNode::previewCycles / SaturationNode::previewHz)) + " ms");
+                const auto in = "in (" + juce::String (juce::roundToInt (SaturationNode::previewDb)) + " dBFS)";
+                graph.setCycle ({ { cycle[1], "out", false }, { cycle[0], in, true } }, colour, {},
+                                juce::String (juce::roundToInt (1000.0 * node.previewCycles() / SaturationNode::previewHz)) + " ms");
             });
         });
     }
@@ -802,8 +812,8 @@ SaturationNode::ControlSet SaturationNode::makeControls() const
     x.coreSize = coreSizeParam->get() / 100.0;
     x.driveDb = drive;
 
-    SaturationDsp::TubeControls u;
-    u.character = characterParam->get() / 100.0;
+    SaturationDsp::Pedals::Knobs u;
+    u.gain = characterParam->get() / 100.0;
     u.driveDb = drive;
 
     SaturationDsp::OverdriveControls o;
@@ -864,7 +874,7 @@ std::array<std::vector<float>, 2> SaturationNode::previewCycle (int points) cons
         {
             float* channels[] = { data };
             models.process (model, circuit, turbo, channels, 1, numSamples);
-        }, previewRate, previewHz, previewDb, points, previewCycles);
+        }, previewRate, previewHz, previewDb, points, previewCycles());
     };
     if (lowOversampling())
     {
@@ -893,6 +903,8 @@ int SaturationNode::getCircuit (Model model) const noexcept
 template <int factor>
 typename SaturationNode::Models<factor>::Pedal* SaturationNode::Models<factor>::pedal (Model model, int circuit, bool turbo) noexcept
 {
+    if (model == Model::tube)
+        return &tube;
     if (model == Model::overdrive)
     {
         switch ((OverdriveCircuit) circuit)
@@ -933,7 +945,7 @@ typename SaturationNode::Models<factor>::Pedal* SaturationNode::Models<factor>::
 
 template <int factor>
 void SaturationNode::Models<factor>::setControls (const SaturationDsp::TapeControls& t, const SaturationDsp::TransformerControls& x,
-                                                  const SaturationDsp::TubeControls& u, const SaturationDsp::OverdriveControls& o,
+                                                  const SaturationDsp::Pedals::Knobs& u, const SaturationDsp::OverdriveControls& o,
                                                   const SaturationDsp::DistortionControls& d, const SaturationDsp::Pedals::Knobs& k,
                                                   const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept
 {
@@ -972,10 +984,10 @@ void SaturationNode::Models<factor>::prepare (Model model, int circuit, bool tur
     switch (model)
     {
         case Model::transformer: transformer.prepare (sampleRate, channels); break;
-        case Model::tube:        tube.prepare (sampleRate, channels); break;
         case Model::overdrive:   overdrive.prepare (sampleRate, channels); break;
         case Model::distortion:  distortion.prepare (sampleRate, channels); break;
         case Model::tape:        tape.prepare (sampleRate, channels); break;
+        case Model::tube:
         case Model::fuzz:
         case Model::boost:       break;
     }
@@ -1004,10 +1016,10 @@ void SaturationNode::Models<factor>::reset (Model model, int circuit, bool turbo
     switch (model)
     {
         case Model::transformer: transformer.reset(); break;
-        case Model::tube:        tube.reset(); break;
         case Model::overdrive:   overdrive.reset(); break;
         case Model::distortion:  distortion.reset(); break;
         case Model::tape:        tape.reset(); break;
+        case Model::tube:
         case Model::fuzz:
         case Model::boost:       break;
     }
@@ -1024,10 +1036,10 @@ void SaturationNode::Models<factor>::process (Model model, int circuit, bool tur
     switch (model)
     {
         case Model::transformer: transformer.process (data, numChannels, numSamples); break;
-        case Model::tube:        tube.process (data, numChannels, numSamples); break;
         case Model::overdrive:   overdrive.process (data, numChannels, numSamples); break;
         case Model::distortion:  distortion.process (data, numChannels, numSamples); break;
         case Model::tape:        tape.process (data, numChannels, numSamples); break;
+        case Model::tube:
         case Model::fuzz:
         case Model::boost:       break;
     }

@@ -1108,6 +1108,62 @@ namespace JfetBooster
 }
 
 //==============================================================================
+/** The Saturation plug-in's Tube: a line-level preamp of two common-cathode triode stages, 250 V
+    on 100k plates. The input is padded so that at Drive 0 dB the first stage is nearly clean and
+    the second works; the second's cathode resistor is Character, which sets its bias from hot (the
+    grid soon conducts on the peaks: compression, and a bias that shifts on loud notes) to cold
+    (one side cut off). Knobs::gain is Character. */
+namespace TubePreamp
+{
+    inline const SaturationCircuit::TriodeModel triode {};
+    constexpr double hotOhms = 680.0, coldOhms = 6800.0;   // the second cathode resistor's range
+
+    inline void build (Circuit& c, Wiring& w)
+    {
+        auto& pots = w.pots;
+        const auto n = [&c] { return c.node(); };
+        const int in = n(), pad = n(), g1 = n(), p1 = n(), k1 = n(), ht = n(), a = n(), b = n(), g2 = n(), p2 = n(), k2 = n(),
+                  o = n(), out = n();
+        c.input (in);
+        c.supply (ht, 250.0);
+        // The pad, and a grid stopper
+        c.resistor (in, pad, 750e3);
+        c.resistor (pad, Circuit::ground, 250e3);
+        c.resistor (pad, g1, 10e3);
+        c.triode (p1, g1, k1, triode);
+        c.resistor (ht, p1, 100e3);
+        c.resistor (k1, Circuit::ground, 1.5e3);
+        c.capacitor (k1, Circuit::ground, 25e-6);
+        // Between the stages: a divider, then a coupling cap the second grid's current charges on
+        // peaks, which its leak resistor then lets go slowly
+        c.capacitor (p1, a, 33e-9);
+        c.resistor (a, b, 1e6);
+        c.resistor (b, Circuit::ground, 56e3);
+        c.capacitor (b, g2, 22e-9);
+        c.resistor (g2, Circuit::ground, 1e6);
+        c.capacitor (g2, Circuit::ground, 100e-12);   // the triode's own, grid to plate, as its gain magnifies it
+        c.triode (p2, g2, k2, triode);
+        c.resistor (ht, p2, 100e3);
+        pots.push_back (rheostat (c, k2, Circuit::ground, coldOhms));   // 0: Character
+        c.capacitor (k2, Circuit::ground, 25e-6);
+        // Out, padded back to about the input's level
+        c.capacitor (p2, o, 33e-9);
+        c.resistor (o, out, 1e6);
+        c.resistor (out, Circuit::ground, 27e3);
+        c.output (out);
+        c.trackOperatingPoint();
+    }
+
+    inline void set (Circuit& c, const Wiring& w, const Knobs& k)
+    {
+        const double ohms = hotOhms * std::pow (coldOhms / hotOhms, std::clamp (k.gain, 0.0, 1.0));
+        c.setResistance (w.pots[0].toWiper, ohms);
+    }
+
+    inline const Design design { build, set, 20, whole<6, 4, 6, 2, 1> };
+}
+
+//==============================================================================
 /** Runs a Design at factor x the host rate, with the round-1 pedals' Drive, level match and
     Level. Knob changes rebuild the circuit's matrices every controlInterval host samples while
     they move. */
