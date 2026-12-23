@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "LoopGenres.h"
 #include "LoopNames.h"
 #include "LoopReader.h"
 
@@ -71,7 +72,8 @@ enum class Source : uint8_t
     dawFile,        // the beat grid a DAW wrote into the file
     dawDatabase,    // a DAW's database of its own analysis
     systemAnalysis, // the system's music analysis, checked
-    detected        // Curve's own detection, from the audio
+    detected,       // Curve's own detection, from the audio
+    user            // the user said (kept in the analysis file, so added last)
 };
 
 inline const char* sourceName (Source s)
@@ -87,6 +89,7 @@ inline const char* sourceName (Source s)
         case Source::dawDatabase:    return "Logic analysis";
         case Source::systemAnalysis: return "system analysis";
         case Source::detected:       return "detected";
+        case Source::user:           return "you";
         case Source::none:           break;
     }
 
@@ -169,6 +172,7 @@ struct LoopInfo
     Sourced<Key> key;
     Sourced<Kind> kind;
     Sourced<Role> role;
+    Genres genres = 0;              // from its names; the user can change its pack's
     std::vector<std::string> tags;  // a DAW's instrument labels, when current
     Sourced<double> kickNote;       // the kick's note (MIDI), for drum loops
     double swing = -1;              // detected feel: see DetectedFacts
@@ -266,6 +270,7 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw, const Det
     const auto& basc = h.appleLoop;
     info.pack = folders.empty() ? std::string() : folders.front();
     info.seconds = h.seconds();
+    info.genres = genresFromFolders (folders);
 
     if (acid.present && acid.meterNumerator > 0 && acid.meterNumerator <= 16)
         info.beatsPerBar = acid.meterNumerator;
@@ -315,8 +320,17 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw, const Det
         }
     };
 
+    // The user's own word first, as it is
+    const bool tempoFromUser = detected != nullptr && detected->tempoSource == Source::user && detected->tempo > 0;
+
+    if (tempoFromUser)
+        info.tempo.set (detected->tempo, Source::user);
+
     for (const auto& c : tempoCandidatesFromName (stem))
     {
+        if (tempoFromUser)
+            break;
+
         if (c.strength != TempoCandidate::Strength::weak || weakTempoFits (info.seconds, c.bpm, info.beatsPerBar))
         {
             info.tempo.set (c.bpm, Source::fileName);
@@ -386,10 +400,16 @@ inline LoopInfo describe (const FileFacts& facts, const DawFacts* daw, const Det
         info.role.set (basc.oneShot() ? Role::oneShot : Role::loop, Source::appleLoopChunk);
 
     for (auto f = folders.rbegin(); ! info.role.known() && f != folders.rend(); ++f)
-        if (const Role r = roleFromName (*f); r != Role::unknown)
+        if (const Role r = roleFromName (std::next (f) == folders.rend() ? withoutParentheses (*f) : *f); r != Role::unknown)
             info.role.set (r, Source::folderName);
 
     const bool namedTempo = info.tempo.source == Source::fileName || info.tempo.source == Source::folderName;
+
+    // A bar of 4 at 300 BPM lasts 0.8 s: anything shorter is a hit named after a groove ("Snare
+    // CrushedGroove"), unless it's given a tempo
+    if (info.role.value == Role::loop && (info.role.source == Source::fileName || info.role.source == Source::folderName)
+        && info.seconds > 0 && info.seconds < 0.8 && ! namedTempo && info.tempo.source != Source::user)
+        info.role.set (Role::oneShot, Source::length);
 
     if (! info.role.known() && namedTempo && info.fit.nearlyWhole && info.fit.wholeBeats >= 2)
         info.role.set (Role::loop, info.tempo.source);

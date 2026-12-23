@@ -101,18 +101,22 @@ O tempo, o tom e o tipo de um loop vêm dos nomes do arquivo e das pastas, e dep
 
 Para escolher e tocar loops:
 
-- Busque pelo nome, ou use os menus para mostrar só um tipo, tempo, tom ou pack (uma pasta dentro da que você adicionou). Clique no título de uma coluna para ordenar por ela.
-- Clique em um loop para tocá-lo. As setas para cima e para baixo tocam então os que estão acima e abaixo. **Play** toca o loop selecionado na lista, ou o espaço selecionado se não houver nenhum, e **Stop** para o que estiver tocando.
+- Busque pelo nome, ou use os botões e menus para mostrar só um tipo, tempo, tom ou pack (uma pasta dentro da que você adicionou). Clique no título de uma coluna para ordenar por ela. **Loops** deixa de fora os arquivos que o Curve não consegue identificar como loops, a menos que os nomes ou os próprios arquivos indiquem um tempo; **Loops and one-shots** também os mostra.
+- A segunda fileira de botões mostra só um gênero, que vem dos nomes do pack e das pastas do loop. **No Genre** mostra os loops cujos nomes não indicam nenhum. Para definir o gênero de um pack inteiro, clique com o botão direito em um dos loops dele. **New Genre...**, no mesmo menu, adiciona um seu, que você pode renomear ou apagar clicando nele com o botão direito na fileira. Em uma janela estreita, deslize qualquer uma das fileiras para o lado para ver o resto.
+- Clique na estrela ao lado de um loop para adicioná-lo aos seus favoritos. **★ Favorites** mostra só esses.
+- Clique em um loop para tocá-lo. As setas para cima e para baixo escolhem então os que estão acima e abaixo, e os tocam se houver um loop tocando. O botão redondo **Play**, ou a barra de espaço, toca ou pausa o loop mostrado ao lado, e o retoma do mesmo ponto. Se o transporte estiver tocando, o loop volta no tempo dele. O botão quadrado para o loop e volta ao início.
 - Com o transporte parado, um loop começa na hora, no tempo do preset. Quando o transporte começa, o loop recomeça do compasso 1, e quando o transporte para, o loop também para.
 - **Launch** define quando o próximo loop começa: no próximo compasso (Bar), na próxima batida (Beat) ou na hora (Immediately).
-- **Slots** mostra oito espaços para deixar loops prontos. Arraste um loop para um espaço e clique nele para tocar ou parar. Cada espaço tem seu próprio volume e altura. Clique com o botão direito em um espaço para abrir o menu dele. As setas ao lado dos espaços tocam o anterior ou o próximo. Para tocar os espaços com pads ou footswitches MIDI, clique em cada um durante o [MIDI Learn](midi-control.md).
+- **Slots** mostra oito espaços para deixar loops prontos. Clique em um espaço vazio para guardar nele o loop escolhido, com a altura, a velocidade e o trecho que você ajustou, ou arraste um da lista. Clique em um espaço ocupado para tocá-lo ou parar. Cada espaço tem seu próprio volume e seus próprios ajustes. Clique com o botão direito em um espaço para abrir o menu dele. As setas ao lado dos espaços tocam o anterior ou o próximo. Para tocar os espaços com pads ou footswitches MIDI, clique em cada um durante o [MIDI Learn](midi-control.md). **Empty** esvazia todos os espaços.
 
-Os controles abaixo da barra superior agem no loop que está tocando, ou no último que tocou:
+Os controles no topo agem no loop mostrado ali, que é o que está tocando ou o último que você escolheu:
 
-- Os dois primeiros deslocam a altura, em até 12 semitons para cima ou para baixo, e a afinam em cents.
-- **Follow** ajusta a altura à música. Escolha o tom da música no menu ao lado, e um loop tonal passa para esse tom, deslocando-se em até seis semitons. Um loop menor em uma música maior passa para a relativa menor. Em um loop de bateria, o menu define a nota em que o bumbo é afinado.
-- **Sync** o toca no tempo do preset. Desligado, ajuste a velocidade do loop, de 50% a 200%, sem mudar a altura. **Own** volta ao tempo do próprio loop.
-- **½×** e **2×** reduzem o tempo à metade ou o dobram, para quando o Curve o leu como o dobro ou a metade do real. O Curve se lembra da mudança, e o arquivo continua como estava.
+- Arraste sobre a forma de onda para tocar só um trecho do loop, de batida a batida. Arraste o trecho para movê-lo, ou as bordas para mudar o tamanho. Clique duas vezes para voltar ao loop inteiro. Para posicioná-lo fora das batidas, segure a tecla Option enquanto arrasta, ou aponte para a forma de onda e escolha em **Snap** um passo mais fino, ou Off. Se o Curve não souber o tempo do loop, não há batidas em que se encaixar: clique com o botão direito na forma de onda e escolha **Set Length to Snap**.
+- **Pitch** desloca a altura em até 12 semitons para cima ou para baixo: clique em **−** ou **+**, arraste a barra ou clique no número para digitar outro. A barra menor a afina em cents. Clique duas vezes em qualquer uma delas para voltar a 0.
+- **Match Key** ajusta a altura à música. Escolha o tom da música, e os loops tonais passam para esse tom, deslocando-se em até seis semitons. Um loop menor em uma música maior passa para a relativa menor. Em um loop de bateria, é **Tune Kick**, que define a nota em que os bumbos são afinados. **Original** deixa este loop na própria altura, não importa o que os outros façam.
+- **Sync** o toca no tempo do preset. **½×** o toca na metade do tempo, **2×** no dobro e **1×** normalmente. Se o Curve não souber o tempo do loop, ele pergunta a duração.
+- **Free** o toca em qualquer velocidade, de 50% a 200%, sem mudar a altura. Arraste a barra, ou clique no número para digitar um tempo. Clique duas vezes nela, ou clique em **1×**, para voltar ao tempo do próprio loop.
+- Se o Curve leu errado o tempo de um loop, clique com o botão direito nele na lista e escolha a duração em **Length**, ou então **Halve the Tempo** ou **Double the Tempo**. O Curve se lembra da mudança, e o arquivo continua como estava.
 
 Os espaços, seus ajustes e Launch são salvos com o preset.
 

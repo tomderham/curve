@@ -84,6 +84,7 @@ Next Preset Control
 Released while idle
 Show Volume Overlay
 Crop Plug-in Window
+Loops and one-shots
 Clear String Marks
 Keep Window on Top
 Load Plug-in State
@@ -99,6 +100,7 @@ Show Log in Finder
 No audio interface
 Search Plug-ins...
 Save Master Preset
+Set Length to Snap
 Temperament's Key
 Learn from a Note
 Capo or Tune Down
@@ -128,9 +130,11 @@ Bus from Presets
 Octave and Fifth
 Program selector
 Input and Output
+Double the Tempo
 Custom Notes...
 Plug-in Manager
 Record Shortcut
+Halve the Tempo
 Add Folder...
 Load File...
 Save as File...
@@ -176,9 +180,9 @@ Toggle Bypass
 Vary by Scene
 2nd to 3rd Up
 Digital Delay
+Sample Delay
 Model Loaders
 Live Controls
-Sample Delay
 Only the Name
 Audio Output
 Invert Phase
@@ -191,10 +195,12 @@ Undo Tidy Up
 Oversampling
 User Presets
 Analog Delay
+New Genre...
 Preset Keys
 Loop Player
 Name Shown
 Rescan All
+Play/Pause
 Play Tone
 Native UI
 Temperament
@@ -308,6 +314,8 @@ Move Left
 Rise Time
 Play Once
 Very High
+Match Key
+Tune Kick
 EQ Graph
 Loudness
 MIDI I/O
@@ -326,6 +334,7 @@ Clipping
 Interval
 Fifth Up
 Scan Now
+No Genre
 Ceiling
 Sustain
 Limiter

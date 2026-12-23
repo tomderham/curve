@@ -43,9 +43,12 @@
     The audio thread never reads files, renders or frees: renders are made on the worker, handed over
     through atomics and freed on the message thread once the audio thread has let them go.
 
+    Paused, a loop keeps its place, and plays on from there; in time, if the Transport's playing.
+
     MIDI-mappable through its parameters: Slot (choosing one plays it), Next, Previous, Stop/Play,
-    Level, and the Pitch, Speed and Sync of what plays. Its state in a preset: the slots (one element, the loop set, kept apart so it can move into
-    a set of its own), the launch setting, the level, and what the browser shows.
+    Play/Pause, Level, and the Pitch, Speed, Sync and Time of what plays. Its state in a preset: the slots (one
+    element, the loop set, kept apart so it can move into a set of its own), the launch setting, the
+    level, and what the browser shows.
 */
 class LoopPlayerNode final : public juce::AudioPluginInstance,
                              public juce::ChangeBroadcaster,
@@ -92,6 +95,21 @@ public:
         bool follow = true;
         bool sync = true;           // to the Transport's tempo; if not, at its own, times speed
         float speed = 1.0f;         // not synced: 0.5 to 2
+        float time = 1.0f;          // synced: 0.5 is half-time against the Transport, 2 double-time
+
+        // The part that plays, as shares of the whole loop
+        double rangeStart = 0.0, rangeEnd = 1.0;
+
+        bool isWhole() const        { return rangeStart <= 0.0 && rangeEnd >= 1.0; }
+    };
+
+    /** A slot's loop, to draw: its loudest sample in each of many even steps through its cycle (the
+        whole file, if its tempo isn't known). Made once when it's read. */
+    struct Overview
+    {
+        std::vector<float> peaks;
+        double seconds = 0;         // the file's length
+        double beats = 0;           // the whole loop's, as it was recorded; 0 with no tempo known
     };
 
     enum class SlotState { empty, loading, ready, missing, failed };
@@ -136,6 +154,21 @@ public:
 
     static constexpr float slowest = 0.5f, fastest = 2.0f;
 
+    /** Synced, how it counts against the Transport: 0.5 (half-time), 1, or 2 (double-time). */
+    void setSlotTime (int index, float time);
+
+    /** The part of its loop a slot plays, round and round, as shares of the whole (0 to 1), and
+        no shorter than shortestPart. From anywhere: the window keeps it to the beat. */
+    void setSlotRange (int index, double start, double end);
+
+    static constexpr double shortestPart = 0.05;    // seconds
+
+    /** What's drawn of a slot's loop; null until it's been read. */
+    std::shared_ptr<const Overview> getOverview (int index) const;
+
+    /** How far through its part of the loop the slot playing is, 0 to 1; negative with none. */
+    float getPlayPosition() const noexcept          { return playPosition.load (std::memory_order_relaxed); }
+
     /** The shift a slot plays at: its own, and its target's (see setSongKey(), setKickTarget()). */
     double getEffectiveSemitones (int index) const;
 
@@ -149,9 +182,20 @@ public:
     int getKickTarget() const                       { return kickTarget; }
 
     /** Puts a loop in a slot (an empty Loop clears it), and starts reading and rendering it. If the
-        slot is playing, the new loop takes over at the next bar. */
+        slot is playing, the new loop takes over at the next bar. Another loop plays whole. */
     void setSlot (int index, const Loop&);
+
+    /** Puts a loop from the browser in a slot, to play as it does from there: with the browser's
+        pitch and tempo settings, and the part of it that plays, if it's the one last played. */
+    void keepInSlot (int index, const Loop&);
+
+    /** Readies a loop from the browser without playing it, so it's drawn, can be set up, and plays
+        at once when asked. Only while nothing plays. */
+    void cue (const Loop&);
     void setSlotLevel (int index, float level);
+
+    /** Empties every slot; what plays from one stops. */
+    void emptySlots();
 
     /** Plays a slot (on the launch setting), and selects it. Playing the one playing restarts it. */
     void launch (int index);
@@ -160,13 +204,30 @@ public:
     void previous()                                 { step (-1); }
 
     /** What a click on a slot, or its Play Slot parameter, does: stops it if it's playing or about
-        to, otherwise plays it. */
+        to, plays it on if it's paused, otherwise plays it. */
     void playOrStopSlot (int index);
 
     /** What the window's Play button, or the Stop/Play parameter, does: stops whatever is playing
-        or about to; otherwise plays the loop chosen in the browser, or the selected slot if none
-        is chosen or its file is gone. */
+        or about to; otherwise plays the loop the controls act on: a slot's, or the one chosen in
+        the browser, or the selected slot if none is chosen or its file is gone. */
     void playOrStop();
+
+    /** Stops what plays where it is, to play on from there with resume(). Forgotten once anything
+        else is chosen, or it's stopped. */
+    void pause();
+
+    /** Plays the loop paused, from where it was. With the Transport playing, a synced loop keeps in
+        time: launching at once, it moves by up to half a beat; otherwise it waits for the point
+        in the beat or bar it was paused at. */
+    void resume();
+
+    /** What the window's round button, or the Play/Pause parameter, does: pauses what plays, plays
+        on what's paused, or plays as playOrStop() does. */
+    void playOrPause();
+
+    /** The slot paused (auditionSlot for the browser's), or -1; and where, as a share of its whole loop. */
+    int getPausedSlot() const noexcept              { return pausedSlot.load(); }
+    double getPausedPosition() const noexcept       { return pausedPosition.load(); }
 
     /** The loop chosen in the browser, kept with the preset, so it plays without the window. */
     void setChosenLoop (const Loop& loop)           { chosenLoop = loop; }
@@ -215,6 +276,7 @@ public:
     InternalParameter& getNextParameter() noexcept      { return *nextParam; }
     InternalParameter& getPreviousParameter() noexcept  { return *previousParam; }
     InternalParameter& getStopPlayParameter() noexcept  { return *stopParam; }
+    InternalParameter& getPlayPauseParameter() noexcept { return *playPauseParam; }
     InternalParameter& getPlaySlotParameter (int index) { return *playSlotParams[(size_t) index]; }
 
     /** The semitones, speed and sync of the slot the window's controls act on, for MIDI. */
@@ -222,9 +284,13 @@ public:
     InternalParameter& getSpeedParameter() noexcept { return *speedParam; }
     InternalParameter& getSyncParameter() noexcept  { return *syncParam; }
 
-    /** The slot the window's pitch and tempo controls (and their parameters) act on: the one
-        playing or about to (the browser's too), otherwise the last one played. */
+    InternalParameter& getTimeParameter() noexcept  { return *timeParam; }
+
+    /** The slot the window's pitch and tempo controls (and their parameters) act on: the one asked
+        for with editSlot(), until something is launched; otherwise the one playing or about to (the
+        browser's too), or the last one played. */
     int getControlSlot() const;
+    void editSlot (int index);
 
     /** Takes the worker's renders, re-renders for a new tempo, and frees what the audio thread let
         go. Its timer calls it; tests may call it themselves. */
@@ -271,8 +337,10 @@ private:
         juce::AudioBuffer<float> audio;     // stereo
         double beats = 0;                   // 0: not synced, plays at its own speed
         double tempo = 0;                   // what it was rendered for
+        juce::uint64 loop = 0;              // which loop put in its slot (see wantedLoops)
         double semitones = 0;
         juce::int64 source = 0;             // which reading of which file it was made from
+        double partStart = 0, partEnd = 1;  // the part of the whole loop it is
     };
 
     struct Voice
@@ -287,7 +355,7 @@ private:
 
     struct Command
     {
-        enum Type { launch, arm, stop } type = stop;
+        enum Type { launch, arm, stop, pause, resume } type = stop;
         int slot = -1;
     };
 
@@ -295,9 +363,10 @@ private:
     struct Job
     {
         Loop loop;
-        double tempo = 120.0, rate = 48000.0, semitones = 0.0, speed = 1.0;
+        double tempo = 120.0, rate = 48000.0, semitones = 0.0, speed = 1.0, time = 1.0;
+        double rangeStart = 0.0, rangeEnd = 1.0;
         bool sync = true;
-        juce::uint64 generation = 0;
+        juce::uint64 generation = 0, loopId = 0;
     };
 
     struct Result
@@ -306,6 +375,7 @@ private:
         juce::uint64 generation = 0;
         std::unique_ptr<Render> render;
         SlotStatus status;
+        std::shared_ptr<const Overview> overview;
         juce::String movedTo;               // the path it was found at again, if it had moved
         bool searched = false;      // its folder, for a loop that wasn't where it was
     };
@@ -320,6 +390,7 @@ private:
     void timerCallback() override                   { update(); }
 
     void step (int delta);
+    void assign (int slot, const Loop&);
     void send (Command);
     void requestRender (int slot);
     void requestAll();
@@ -329,6 +400,7 @@ private:
     // Audio thread
     void takeCommands();
     void startVoice (int slot, Render*, double phaseBeats);
+    void startResumed (int slot, Render*, double share);
     void fadeOut (Voice&);
     void renderVoices (juce::AudioBuffer<float>&, int start, int count);
     void publishUsed();
@@ -337,6 +409,11 @@ private:
     std::array<Slot, (size_t) numSlots + 1> slots;
     std::array<SlotStatus, (size_t) numSlots + 1> statuses;
     std::array<juce::uint64, (size_t) numSlots + 1> generations {};
+    std::array<std::shared_ptr<const Overview>, (size_t) numSlots + 1> overviews;
+
+    // Which loop each slot holds, counted as they're put in: a launch waits for that one's render,
+    // rather than starting what the slot held before
+    std::array<std::atomic<juce::uint64>, (size_t) numSlots + 1> wantedLoops {};
 
     // Handed to the audio thread: each slot's render, and its level
     std::array<std::atomic<Render*>, (size_t) numSlots + 1> published {};
@@ -365,6 +442,7 @@ private:
     int pendingSlot = -1;                   // to start
     double pendingBeat = -1.0;              // when, once its render is ready; -1 not worked out yet
     bool pendingNow = false;                // as soon as it's ready, whatever the launch setting
+    double pendingFrom = -1.0;              // resumed: from where, as a share of its whole loop; -1 not
     int armedSlot = -1;                     // stopped with the Transport, to start with it again
     bool freeRunning = false;
     bool wasTransportPlaying = false;
@@ -372,8 +450,13 @@ private:
     double anchor = 0.0;                    // the beat the main voice's cycle started on
     juce::LinearSmoothedValue<float> level { 1.0f };
 
+    juce::uint64 pausedLoop = 0;            // which loop the slot paused held
+
     // Told to the message thread
     std::atomic<int> playingSlot { -1 }, queuedSlot { -1 };
+    std::atomic<float> playPosition { -1.0f };
+    std::atomic<int> pausedSlot { -1 };     // cleared by the message thread too, for when no audio runs
+    std::atomic<double> pausedPosition { 0.0 };
     std::atomic<double> transportTempo { 120.0 };
     std::atomic<bool> transportPlaying { false };
 
@@ -384,15 +467,18 @@ private:
     InternalParameter* nextParam = nullptr;
     InternalParameter* previousParam = nullptr;
     InternalParameter* stopParam = nullptr;
+    InternalParameter* playPauseParam = nullptr;
     InternalParameter* pitchParam = nullptr;
     InternalParameter* speedParam = nullptr;
     InternalParameter* syncParam = nullptr;
+    InternalParameter* timeParam = nullptr;
     std::array<InternalParameter*, (size_t) numSlots> playSlotParams {};
     std::array<std::atomic<int>, (size_t) numSlots> pressedSlots {};
     Loop chosenLoop;
-    std::atomic<bool> speedMoved { false }, syncMoved { false };
+    std::atomic<bool> speedMoved { false }, syncMoved { false }, timeMoved { false };
     int lastLaunched = auditionSlot;
-    std::atomic<int> pressedNext { 0 }, pressedPrevious { 0 }, pressedStop { 0 }, chosenSlot { -1 };
+    int editedSlot = -1;                    // see editSlot()
+    std::atomic<int> pressedNext { 0 }, pressedPrevious { 0 }, pressedStop { 0 }, pressedPlayPause { 0 }, chosenSlot { -1 };
     std::atomic<bool> pitchMoved { false };
     std::atomic<bool> settingControlsQuietly { false }, wakeWanted { false };
     int songKeyRoot = -1, kickTarget = -1;

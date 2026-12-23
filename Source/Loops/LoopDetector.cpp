@@ -189,6 +189,11 @@ void LoopDetector::take()
 
         auto analysis = work->index->getAnalysis().count (f.path) > 0 ? work->index->getAnalysis().at (f.path) : LoopIndex::Analysis {};
         analysis.tempoFactor = f.analysis.tempoFactor;
+
+        // Or the tempo the user gave, or took back
+        if (f.analysis.detected.tempoSource == Source::user || analysis.detected.tempoSource == Source::user)
+            analysis.detected = f.analysis.detected;
+
         work->found[f.path] = analysis;
         work->index->setAnalysis (f.path, analysis);
         work->writer->write (f.path, analysis);
@@ -267,7 +272,16 @@ void LoopDetector::post (RootWork& work)
 void LoopDetector::store (RootWork& work, const std::string& path, LoopIndex::Analysis analysis)
 {
     if (const auto* entry = work.index->find (path))
+    {
         analysis.tempoFactor = entry->tempoFactor;
+
+        // The tempo the user gave stands, whatever's found
+        if (entry->detected.tempoSource == Source::user)
+        {
+            analysis.detected.tempo = entry->detected.tempo;
+            analysis.detected.tempoSource = Source::user;
+        }
+    }
 
     work.found[path] = analysis;
     work.index->setAnalysis (path, analysis);

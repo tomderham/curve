@@ -18,6 +18,9 @@
 
 namespace Loops
 {
+// Without commas, which part the names where they're saved
+static juce::String asGenreName (const juce::String& s)     { return s.replaceCharacter (',', ' ').trim().substring (0, 40).trim(); }
+
 LoopLibrary::LoopLibrary() : LoopLibrary (LoopIndex::getDefaultFolder(), true, true) {}
 
 LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening, bool detect) : folder (f)
@@ -34,7 +37,7 @@ LoopLibrary::LoopLibrary (const juce::File& f, bool scanOnOpening, bool detect) 
         {
             if (auto* r = findRoot (rootFolder); r != nullptr && r->generation == generation)
             {
-                r->index = withTempoFactors (*r, std::move (index));
+                r->index = withFixes (*r, std::move (index));
                 sendChangeMessage();
             }
         };
@@ -64,6 +67,11 @@ void LoopLibrary::loadSettings()
     useDawAnalysis = xml->getBoolAttribute ("useDawAnalysis", true);
     useSystemAnalysis = xml->getBoolAttribute ("useSystemAnalysis", true);
 
+    // Before the packs, which name them
+    for (auto* e : xml->getChildWithTagNameIterator ("GENRE"))
+        if (const auto name = asGenreName (e->getStringAttribute ("name")); name.isNotEmpty() && findGenre (name) < 0 && getNumGenres() < maxGenres)
+            ownGenres.push_back (name.toStdString());
+
     for (auto* e : xml->getChildWithTagNameIterator ("ROOT"))
     {
         const auto path = e->getStringAttribute ("path");
@@ -72,6 +80,14 @@ void LoopLibrary::loadSettings()
         {
             auto root = std::make_unique<Root>();
             root->folder = juce::File (path);
+
+            for (auto* f : e->getChildWithTagNameIterator ("FAVORITE"))
+                root->favorites.insert (f->getStringAttribute ("path").toStdString());
+
+            for (auto* p : e->getChildWithTagNameIterator ("PACK"))
+                root->packGenres[p->getStringAttribute ("name").toStdString()] = { genresFromNames (p->getStringAttribute ("inGenres").toStdString(), ownGenres),
+                                                                                   genresFromNames (p->getStringAttribute ("notInGenres").toStdString(), ownGenres) };
+
             roots.push_back (std::move (root));
             scanners.emplace_back();
         }
@@ -84,8 +100,26 @@ void LoopLibrary::saveSettings() const
     xml.setAttribute ("useDawAnalysis", useDawAnalysis);
     xml.setAttribute ("useSystemAnalysis", useSystemAnalysis);
 
+    for (const auto& name : ownGenres)
+        if (! name.empty())
+            xml.createNewChildElement ("GENRE")->setAttribute ("name", juce::String::fromUTF8 (name.c_str()));
+
     for (const auto& r : roots)
-        xml.createNewChildElement ("ROOT")->setAttribute ("path", r->folder.getFullPathName());
+    {
+        auto* e = xml.createNewChildElement ("ROOT");
+        e->setAttribute ("path", r->folder.getFullPathName());
+
+        for (const auto& path : r->favorites)
+            e->createNewChildElement ("FAVORITE")->setAttribute ("path", juce::String::fromUTF8 (path.c_str()));
+
+        for (const auto& [pack, genres] : r->packGenres)
+        {
+            auto* p = e->createNewChildElement ("PACK");
+            p->setAttribute ("name", juce::String::fromUTF8 (pack.c_str()));
+            p->setAttribute ("inGenres", getGenreNames (genres.added));
+            p->setAttribute ("notInGenres", getGenreNames (genres.removed));
+        }
+    }
 
     folder.createDirectory();
     xml.writeTo (getSettingsFile());
@@ -101,18 +135,22 @@ LoopLibrary::Root* LoopLibrary::findRoot (const juce::File& f)
 }
 
 // An index with the user's fixes on it: it may have been read, or copied, before they were made
-std::shared_ptr<const LoopIndex> LoopLibrary::withTempoFactors (const Root& r, std::shared_ptr<const LoopIndex> index)
+std::shared_ptr<const LoopIndex> LoopLibrary::withFixes (const Root& r, std::shared_ptr<const LoopIndex> index)
 {
-    if (index == nullptr || r.tempoFactors.empty())
+    if (index == nullptr || r.fixes.empty())
         return index;
 
     auto copy = std::make_shared<LoopIndex> (*index);
 
-    for (const auto& [path, factor] : r.tempoFactors)
+    for (const auto& [path, fixed] : r.fixes)
     {
         const auto& known = copy->getAnalysis();
         auto analysis = known.count (path) > 0 ? known.at (path) : LoopIndex::Analysis {};
-        analysis.tempoFactor = factor;
+        analysis.tempoFactor = fixed.tempoFactor;
+
+        if (fixed.detected.tempoSource == Source::user)
+            analysis.detected = fixed.detected;
+
         copy->setAnalysis (path, analysis);
     }
 
@@ -221,18 +259,184 @@ void LoopLibrary::setTempoFactor (const juce::File& rootFolder, const std::strin
     if (r == nullptr || r->index == nullptr)
         return;
 
-    // At once in what's shown; saved by detection's thread, or here without one
-    auto copy = std::make_shared<LoopIndex> (*r->index);
-    const auto& known = copy->getAnalysis();
+    const auto& known = r->index->getAnalysis();
     auto analysis = known.count (relativePath) > 0 ? known.at (relativePath) : LoopIndex::Analysis {};
     analysis.tempoFactor = factor;
+    fix (*r, relativePath, analysis);
+}
+
+void LoopLibrary::setBars (const juce::File& rootFolder, const std::string& relativePath, int bars)
+{
+    auto* r = findRoot (rootFolder);
+    const auto* entry = r != nullptr && r->index != nullptr ? r->index->find (relativePath) : nullptr;
+
+    if (entry == nullptr || bars <= 0 || entry->info.seconds <= 0)
+        return;
+
+    // With what detection found of its key, kick and kind, if it has been analyzed
+    LoopIndex::Analysis analysis;
+    analysis.detected = entry->detected;
+    auto& d = analysis.detected;
+    d.present = true;
+    d.size = entry->facts.size;
+    d.modifiedNs = entry->facts.modifiedNs;
+    d.tempo = bars * juce::jmax (1, entry->info.beatsPerBar) * 60.0 / entry->info.seconds;
+    d.tempoSource = Source::user;
+    fix (*r, relativePath, analysis);
+}
+
+bool LoopLibrary::isFavorite (const juce::File& rootFolder, const std::string& relativePath) const
+{
+    for (const auto& r : roots)
+        if (r->folder == rootFolder)
+            return r->favorites.count (relativePath) > 0;
+
+    return false;
+}
+
+void LoopLibrary::setFavorite (const juce::File& rootFolder, const std::string& relativePath, bool favorite)
+{
+    auto* r = findRoot (rootFolder);
+
+    if (r == nullptr || (r->favorites.count (relativePath) > 0) == favorite)
+        return;
+
+    if (favorite)
+        r->favorites.insert (relativePath);
+    else
+        r->favorites.erase (relativePath);
+
+    saveSettings();
+    sendChangeMessage();
+}
+
+juce::String LoopLibrary::getGenreName (int genre) const
+{
+    if (genre < numGenres)
+        return genre >= 0 ? juce::String (genreName ((Genre) genre)) : juce::String();
+
+    return genre < getNumGenres() ? juce::String::fromUTF8 (ownGenres[(size_t) (genre - numGenres)].c_str()) : juce::String();
+}
+
+int LoopLibrary::findGenre (const juce::String& name) const
+{
+    for (int i = 0; i < getNumGenres(); ++i)
+        if (const auto there = getGenreName (i); there.isNotEmpty() && there.equalsIgnoreCase (name.trim()))
+            return i;
+
+    return -1;
+}
+
+int LoopLibrary::addGenre (const juce::String& name)
+{
+    const auto wanted = asGenreName (name);
+
+    if (const auto there = findGenre (wanted); there >= 0 || wanted.isEmpty())
+        return there;
+
+    // Where one was deleted, if any was
+    auto place = std::find (ownGenres.begin(), ownGenres.end(), std::string());
+
+    if (place == ownGenres.end())
+    {
+        if (getNumGenres() >= maxGenres)
+            return -1;
+
+        place = ownGenres.insert (place, std::string());
+    }
+
+    *place = wanted.toStdString();
+    const auto added = numGenres + (int) (place - ownGenres.begin());
+    saveSettings();
+    sendChangeMessage();
+    return added;
+}
+
+bool LoopLibrary::renameGenre (int genre, const juce::String& name)
+{
+    const auto wanted = asGenreName (name);
+    const auto there = findGenre (wanted);
+
+    if (! isOwnGenre (genre) || getGenreName (genre).isEmpty() || wanted.isEmpty() || (there >= 0 && there != genre))
+        return false;
+
+    ownGenres[(size_t) (genre - numGenres)] = wanted.toStdString();
+    saveSettings();
+    sendChangeMessage();
+    return true;
+}
+
+void LoopLibrary::removeGenre (int genre)
+{
+    if (! isOwnGenre (genre) || getGenreName (genre).isEmpty())
+        return;
+
+    ownGenres[(size_t) (genre - numGenres)].clear();
+
+    for (auto& r : roots)
+    {
+        for (auto it = r->packGenres.begin(); it != r->packGenres.end();)
+        {
+            it->second.added &= ~genreBit ((Genre) genre);
+            it->second.removed &= ~genreBit ((Genre) genre);
+            it = it->second.added == 0 && it->second.removed == 0 ? r->packGenres.erase (it) : std::next (it);
+        }
+    }
+
+    saveSettings();
+    sendChangeMessage();
+}
+
+Genres LoopLibrary::getGenres (const Root& r, const LoopInfo& info)
+{
+    if (! r.packGenres.empty())
+        if (const auto p = r.packGenres.find (info.pack); p != r.packGenres.end())
+            return (info.genres | p->second.added) & ~p->second.removed;
+
+    return info.genres;
+}
+
+void LoopLibrary::setPackGenre (const juce::File& rootFolder, const std::string& pack, Genre genre, bool isIn)
+{
+    if (auto* r = findRoot (rootFolder))
+    {
+        auto& p = r->packGenres[pack];
+        (isIn ? p.added : p.removed) |= genreBit (genre);
+        (isIn ? p.removed : p.added) &= ~genreBit (genre);
+        saveSettings();
+        sendChangeMessage();
+    }
+}
+
+bool LoopLibrary::hasPackGenres (const juce::File& rootFolder, const std::string& pack) const
+{
+    for (const auto& r : roots)
+        if (r->folder == rootFolder)
+            return r->packGenres.count (pack) > 0;
+
+    return false;
+}
+
+void LoopLibrary::clearPackGenres (const juce::File& rootFolder, const std::string& pack)
+{
+    if (auto* r = findRoot (rootFolder); r != nullptr && r->packGenres.erase (pack) > 0)
+    {
+        saveSettings();
+        sendChangeMessage();
+    }
+}
+
+// A fix of the user's: at once in what's shown; saved by detection's thread, or here without one
+void LoopLibrary::fix (Root& r, const std::string& relativePath, const LoopIndex::Analysis& analysis)
+{
+    auto copy = std::make_shared<LoopIndex> (*r.index);
     copy->setAnalysis (relativePath, analysis);
-    r->index = copy;
-    r->tempoFactors[relativePath] = factor;
+    r.index = copy;
+    r.fixes[relativePath] = analysis;
 
     if (detector != nullptr)
     {
-        detector->setTempoFactor (rootFolder, relativePath, analysis);
+        detector->setTempoFactor (r.folder, relativePath, analysis);
     }
     else
     {
@@ -278,7 +482,7 @@ void LoopLibrary::startScan (size_t i)
             // An offline root's scan, or one that failed part way, has nothing new: the index loaded stays
             const bool nothingNew = result != nullptr && (result->offline || result->failed);
             if (! nothingNew || r->index == nullptr)
-                r->index = withTempoFactors (*r, copy);
+                r->index = withFixes (*r, copy);
 
             if (result != nullptr)
             {

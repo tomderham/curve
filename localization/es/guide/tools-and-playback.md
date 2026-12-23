@@ -101,18 +101,22 @@ El tempo, la tonalidad y el tipo de un loop salen de los nombres de su archivo y
 
 Para elegir y reproducir loops:
 
-- Busca por nombre, o usa los menús para mostrar solo un tipo, tempo, tonalidad o pack (una carpeta dentro de la que añadiste). Haz clic en el título de una columna para ordenar por ella.
-- Haz clic en un loop para reproducirlo. Las flechas arriba y abajo reproducen entonces los de encima y debajo. **Play** reproduce el loop seleccionado en la lista, o la ranura seleccionada si no hay ninguno, y **Stop** para lo que esté sonando.
+- Busca por nombre, o usa los botones y menús para mostrar solo un tipo, tempo, tonalidad o pack (una carpeta dentro de la que añadiste). Haz clic en el título de una columna para ordenar por ella. **Loops** omite los archivos que Curve no puede identificar como loops, salvo que sus nombres o los propios archivos indiquen un tempo; **Loops and one-shots** también los muestra.
+- La segunda fila de botones muestra solo un género, que sale de los nombres del pack y las carpetas del loop. **No Genre** muestra los loops cuyos nombres no indican ninguno. Para asignar un género a todo un pack, haz clic derecho en uno de sus loops. **New Genre...**, en el mismo menú, añade uno propio, que puedes renombrar o eliminar haciendo clic derecho en él en la fila. En una ventana estrecha, desliza cualquiera de las filas hacia los lados para ver el resto.
+- Haz clic en la estrella junto a un loop para añadirlo a tus favoritos. **★ Favorites** muestra solo esos.
+- Haz clic en un loop para reproducirlo. Las flechas arriba y abajo eligen entonces los de encima y debajo, y los reproducen si hay un loop sonando. El botón redondo **Play**, o la barra espaciadora, reproduce o pausa el loop que se muestra a su lado, y lo reanuda desde el mismo punto. Si el transporte está en marcha, el loop vuelve a entrar a tiempo con él. El botón cuadrado para el loop y vuelve a su inicio.
 - Con el transporte parado, un loop empieza al instante, al tempo del preset. Cuando el transporte arranca, el loop vuelve a empezar desde el compás 1, y cuando el transporte se para, el loop también.
 - **Launch** define cuándo empieza el siguiente loop: en el siguiente compás (Bar), en el siguiente tiempo (Beat) o al instante (Immediately).
-- **Slots** muestra ocho ranuras para tener loops preparados. Arrastra un loop a una ranura y haz clic en ella para reproducirlo o pararlo. Cada ranura tiene su propio volumen y tono. Haz clic derecho en una ranura para abrir su menú. Las flechas junto a las ranuras reproducen la anterior o la siguiente. Para reproducir ranuras con pads o pedales MIDI, haz clic en cada una durante [MIDI Learn](midi-control.md).
+- **Slots** muestra ocho ranuras para tener loops preparados. Haz clic en una ranura vacía para guardar en ella el loop elegido, con el tono, la velocidad y la parte que hayas ajustado, o arrastra uno desde la lista. Haz clic en una ranura ocupada para reproducirla o pararla. Cada ranura tiene su propio volumen y sus propios ajustes. Haz clic derecho en una ranura para abrir su menú. Las flechas junto a las ranuras reproducen la anterior o la siguiente. Para reproducir ranuras con pads o pedales MIDI, haz clic en cada una durante [MIDI Learn](midi-control.md). **Empty** vacía todas las ranuras.
 
-Los controles bajo la barra superior actúan sobre el loop que suena, o sobre el último que sonó:
+Los controles de la parte superior actúan sobre el loop que se muestra ahí, que es el que suena o el último que elegiste:
 
-- Los dos primeros desplazan su tono, hasta 12 semitonos hacia arriba o hacia abajo, y lo afinan en cents.
-- **Follow** ajusta su tono a la canción. Elige la tonalidad de la canción en el menú de al lado, y un loop tonal pasa a esa tonalidad, moviéndose hasta seis semitonos. Un loop menor en una canción mayor pasa a la relativa menor. En un loop de batería, el menú define la nota a la que se afina el bombo.
-- **Sync** lo reproduce al tempo del preset. Si está desactivado, ajusta la velocidad del loop, del 50 % al 200 %, sin cambiar su tono. **Own** vuelve al tempo propio del loop.
-- **½×** y **2×** reducen a la mitad o duplican su tempo, por si Curve lo ha leído como el doble o la mitad del real. Curve recuerda el cambio, y el archivo queda como estaba.
+- Arrastra sobre la forma de onda para reproducir solo una parte del loop, de tiempo a tiempo. Arrastra la parte para moverla, o sus bordes para cambiar su tamaño. Haz doble clic para volver al loop entero. Para colocarla fuera de los tiempos, mantén pulsada la tecla Opción mientras arrastras, o apunta a la forma de onda y elige en **Snap** un paso más fino, u Off. Si Curve no conoce el tempo del loop, no hay tiempos a los que ajustarse: haz clic derecho en la forma de onda y elige **Set Length to Snap**.
+- **Pitch** desplaza su tono hasta 12 semitonos hacia arriba o hacia abajo: haz clic en **−** o **+**, arrastra la barra o haz clic en el número para escribir otro. La barra más pequeña lo afina en cents. Haz doble clic en cualquiera de las dos para volver a 0.
+- **Match Key** ajusta su tono a la canción. Elige la tonalidad de la canción, y los loops tonales pasan a esa tonalidad, moviéndose hasta seis semitonos. Un loop menor en una canción mayor pasa a la relativa menor. En un loop de batería es **Tune Kick**, que define la nota a la que se afinan los bombos. **Original** deja este loop en su propio tono, hagan lo que hagan los demás.
+- **Sync** lo reproduce al tempo del preset. **½×** lo reproduce a medio tiempo, **2×** a doble tiempo y **1×** de forma normal. Si Curve no conoce el tempo del loop, pregunta cuánto dura.
+- **Free** lo reproduce a cualquier velocidad, del 50 % al 200 %, sin cambiar su tono. Arrastra la barra, o haz clic en el número para escribir un tempo. Haz doble clic en ella, o clic en **1×**, para volver al tempo propio del loop.
+- Si Curve ha leído mal el tempo de un loop, haz clic derecho en él en la lista y elige su duración en **Length**, o bien **Halve the Tempo** o **Double the Tempo**. Curve recuerda el cambio, y el archivo queda como estaba.
 
 Las ranuras, sus ajustes y Launch se guardan con el preset.
 

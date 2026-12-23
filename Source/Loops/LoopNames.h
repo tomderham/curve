@@ -689,6 +689,25 @@ inline const char* roleName (Role r)
     return r == Role::loop ? "loop" : (r == Role::oneShot ? "one-shot" : "unknown");
 }
 
+/** A pack's name without what's in parentheses, which is usually who made it ("Dry Drums (Loop Loft)"). */
+inline std::string withoutParentheses (std::string_view name)
+{
+    std::string out;
+    int depth = 0;
+
+    for (const char c : name)
+    {
+        if (c == '(')
+            ++depth;
+        else if (c == ')' && depth > 0)
+            --depth;
+        else if (depth == 0)
+            out += c;
+    }
+
+    return out;
+}
+
 /** Whether a name says loop or one-shot ("One Shots", "Hits", "Loop", "Grooves"). */
 inline Role roleFromName (std::string_view name)
 {

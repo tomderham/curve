@@ -26,6 +26,9 @@ namespace
                                                     // usually on a beat, where a hit is
     constexpr double snapSeconds = 0.02;            // drift put right where a cycle comes round
 
+    constexpr float times[] { 0.5f, 1.0f, 2.0f };   // the Time parameter's choices
+    int timeIndex (float time)                      { return time < 0.75f ? 0 : time > 1.5f ? 2 : 1; }
+
     juce::String slotName (int index)               { return "Slot " + juce::String (index + 1); }
 }
 
@@ -79,7 +82,67 @@ private:
         std::vector<size_t> onsets;
         double beats = 0;                       // the cycle the method was chosen for
         LoopRender::Method method = LoopRender::Method::slices;
+        std::shared_ptr<const Overview> overview;
+
+        // The part of it that plays, if not the whole: which samples, and its own onsets
+        size_t cutStart = 0, cutEnd = 0;
+        LoopRender::Channels cut;
+        std::vector<size_t> cutOnsets;
     };
+
+    /** Its loudest sample in each of many steps through `length` samples: silence past its end. */
+    static std::shared_ptr<const Overview> draw (const Source& source, double length, double beats)
+    {
+        constexpr int steps = 1200;
+        auto o = std::make_shared<Overview>();
+        o->seconds = source.seconds;
+        o->beats = beats;
+        o->peaks.assign ((size_t) steps, 0.0f);
+        const auto have = LoopRender::lengthOf (source.audio);
+
+        for (int s = 0; s < steps; ++s)
+        {
+            const auto from = (size_t) (length * s / steps);
+            const auto to = juce::jmin (have, juce::jmax (from + 1, (size_t) (length * (s + 1) / steps)));
+
+            for (const auto& channel : source.audio)
+                for (auto i = from; i < to; ++i)
+                    o->peaks[(size_t) s] = juce::jmax (o->peaks[(size_t) s], std::abs (channel[i]));
+        }
+
+        return o;
+    }
+
+    /** Takes a part of a loop, `start` to `end` samples, to be played round and round: a moment of
+        what follows it, fading, goes on past its end, for the renderers to lay over its start. */
+    static void takePart (Source& source, size_t start, size_t end, double rate)
+    {
+        if (source.cutStart == start && source.cutEnd == end && ! source.cut.empty())
+            return;
+
+        const auto length = LoopRender::lengthOf (source.audio);
+        const auto fade = (size_t) juce::jmax (1.0, 0.003 * rate), in = (size_t) juce::jmax (1.0, 0.0005 * rate);
+        source.cutStart = start;
+        source.cutEnd = end;
+        source.cut.assign (source.audio.size(), std::vector<float> (end - start, 0.0f));
+
+        for (size_t c = 0; c < source.audio.size(); ++c)
+        {
+            auto& part = source.cut[c];
+            const auto& whole = source.audio[c];
+
+            for (size_t i = start; i < end && i < length; ++i)
+                part[i - start] = whole[i];
+
+            for (size_t i = 0; i < in && i < part.size() && start > 0; ++i)
+                part[i] *= (float) (i + 1) / (float) (in + 1);
+
+            for (size_t i = 0; i < fade && end + i < length; ++i)
+                part.push_back (whole[end + i] * (1.0f - (float) (i + 1) / (float) (fade + 1)));
+        }
+
+        source.cutOnsets = LoopRender::detectOnsets (source.cut, rate);
+    }
 
     LoopPlayerNode& node;
     juce::AudioFormatManager formats;
@@ -272,6 +335,7 @@ private:
         render->source = source.id;
         render->tempo = job.tempo;
         render->semitones = job.semitones;
+        render->loop = job.loopId;
         result.status.semitones = job.semitones;
         LoopRender::Channels out;
 
@@ -281,16 +345,40 @@ private:
 
         const auto speed = juce::jlimit ((double) slowest, (double) fastest, job.speed);
         const bool synced = job.sync && beats > 0 && job.tempo > 0;
+        const auto time = synced ? job.time : 1.0;
         result.status.synced = synced;
-        result.status.speed = synced ? job.tempo / job.loop.tempo : speed;
+        result.status.speed = synced ? job.tempo * time / job.loop.tempo : speed;
 
-        if (beats <= 0 || job.loop.tempo <= 0)
+        // The whole loop, in samples: its beats at its own tempo, or its length
+        const bool hasTempo = beats > 0 && job.loop.tempo > 0;
+        const auto whole = hasTempo ? beats * 60.0 / job.loop.tempo * job.rate : (double) LoopRender::lengthOf (source.audio);
+
+        if (source.overview == nullptr || ! juce::approximatelyEqual (source.overview->beats, hasTempo ? beats : 0.0))
+            source.overview = draw (source, whole, hasTempo ? beats : 0.0);
+
+        result.overview = source.overview;
+
+        // The part of it that plays
+        const auto least = juce::jmin (1.0, shortestPart * job.rate / juce::jmax (1.0, whole));
+        const auto partStart = juce::jlimit (0.0, 1.0 - least, job.rangeStart);
+        const auto partEnd = juce::jlimit (partStart + least, 1.0, job.rangeEnd);
+        const bool part = partStart > 0.0 || partEnd < 1.0;
+        const auto share = partEnd - partStart;
+        const auto cycle = whole * share;
+        render->partStart = partStart;
+        render->partEnd = partEnd;
+
+        if (part)
+            takePart (source, (size_t) std::llround (whole * partStart), (size_t) std::llround (whole * partEnd), job.rate);
+
+        const auto& audio = part ? source.cut : source.audio;
+
+        if (! hasTempo)
         {
             // No tempo: at its own speed, or faster or slower, and retuned, by Stretch
-            const auto length = LoopRender::lengthOf (source.audio);
-            const auto outLength = (size_t) juce::jmax ((juce::int64) 1, (juce::int64) std::llround ((double) length / speed));
-            out = retuned || std::abs (speed - 1.0) > 1.0e-4 ? LoopRender::renderStretch (source.audio, (double) length, outLength, job.rate, ratio)
-                                                             : source.audio;
+            const auto outLength = (size_t) juce::jmax ((juce::int64) 1, (juce::int64) std::llround (cycle / speed));
+            out = part || retuned || std::abs (speed - 1.0) > 1.0e-4 ? LoopRender::renderStretch (audio, cycle, outLength, job.rate, ratio)
+                                                                     : audio;
             render->tempo = 0;
             result.status.rendering = Rendering::ownSpeed;
         }
@@ -308,15 +396,20 @@ private:
                 source.beats = beats;
             }
 
-            // Synced, at the Transport's tempo; otherwise at its own, times the speed
-            const auto tempo = synced ? job.tempo : job.loop.tempo * speed;
-            const auto sourceCycle = beats * 60.0 / job.loop.tempo * job.rate;
-            const auto outLength = (size_t) juce::jmax ((juce::int64) 1, (juce::int64) std::llround (beats * 60.0 / tempo * job.rate));
-            out = LoopRender::render (source.method, source.audio, sourceCycle, source.onsets, outLength, job.rate, ratio);
-            render->beats = synced ? beats : 0.0;
+            // Synced, at the Transport's tempo (or half or twice it); otherwise at its own, times the speed
+            const auto tempo = synced ? job.tempo * time : job.loop.tempo * speed;
+            auto playedBeats = beats * share;
+
+            // Whole beats exactly, so they keep to the bars
+            if (const auto rounded = std::round (playedBeats); std::abs (playedBeats - rounded) < 1.0e-6)
+                playedBeats = rounded;
+
+            const auto outLength = (size_t) juce::jmax ((juce::int64) 1, (juce::int64) std::llround (playedBeats * 60.0 / tempo * job.rate));
+            out = LoopRender::render (source.method, audio, cycle, part ? source.cutOnsets : source.onsets, outLength, job.rate, ratio);
+            render->beats = synced ? playedBeats / time : 0.0;
             render->tempo = synced ? job.tempo : 0.0;
             result.status.rendering = source.method == LoopRender::Method::slices ? Rendering::slices : Rendering::stretch;
-            result.status.beats = beats;
+            result.status.beats = playedBeats / time;
         }
 
         const auto length = (int) LoopRender::lengthOf (out);
@@ -402,7 +495,13 @@ LoopPlayerNode::LoopPlayerNode()
         playSlotParams[(size_t) i]->addListener (this);
     }
 
-    for (auto* p : { slotParam, nextParam, previousParam, stopParam, pitchParam, speedParam, syncParam })
+    auto timeP = InternalParameter::makeChoice ("time", "Time", { "Half-Time", "Normal", "Double-Time" }, 1);
+    timeParam = timeP.get();
+    addHostedParameter (std::move (timeP));
+
+    addTrigger ("playPause", "Play/Pause", playPauseParam);
+
+    for (auto* p : { slotParam, nextParam, previousParam, stopParam, playPauseParam, pitchParam, speedParam, syncParam, timeParam })
         p->addListener (this);
 
     for (auto& l : levels)
@@ -418,7 +517,7 @@ LoopPlayerNode::~LoopPlayerNode()
     stopTimer();
     cancelPendingUpdate();
 
-    for (auto* p : { slotParam, nextParam, previousParam, stopParam, pitchParam, speedParam, syncParam })
+    for (auto* p : { slotParam, nextParam, previousParam, stopParam, playPauseParam, pitchParam, speedParam, syncParam, timeParam })
         p->removeListener (this);
 
     for (auto* p : playSlotParams)
@@ -445,14 +544,101 @@ LoopPlayerNode::SlotStatus LoopPlayerNode::getSlotStatus (int index) const
     return statuses[(size_t) juce::jlimit (0, numSlots, index)];
 }
 
+std::shared_ptr<const LoopPlayerNode::Overview> LoopPlayerNode::getOverview (int index) const
+{
+    return overviews[(size_t) juce::jlimit (0, numSlots, index)];
+}
+
 void LoopPlayerNode::setSlot (int index, const Loop& loop)
 {
     if (! juce::isPositiveAndNotGreaterThan (index, numSlots))
         return;
 
+    if (auto& slot = slots[(size_t) index]; slot.loop != loop)
+    {
+        slot.rangeStart = 0.0;
+        slot.rangeEnd = 1.0;
+    }
+
+    assign (index, loop);
+}
+
+void LoopPlayerNode::keepInSlot (int index, const Loop& loop)
+{
+    if (! juce::isPositiveAndBelow (index, numSlots) || loop.isEmpty())
+        return;
+
+    const auto& list = slots[(size_t) auditionSlot];
     auto& slot = slots[(size_t) index];
+    const auto ownLevel = slot.level;
+    const bool same = list.loop == loop;
+    slot = list;
+    slot.level = ownLevel;
+
+    if (! same)
+    {
+        slot.rangeStart = 0.0;
+        slot.rangeEnd = 1.0;
+    }
+
+    assign (index, loop);
+
+    if (index == getControlSlot())
+        showControlsOf (index);
+}
+
+void LoopPlayerNode::cue (const Loop& loop)
+{
+    if (loop.isEmpty() || isActive())
+        return;
+
+    // Another loop than the one paused: that one's let go of
+    if (const auto paused = getPausedSlot(); paused >= 0 && (paused != auditionSlot || slots[(size_t) auditionSlot].loop != loop))
+        stop();
+
+    editedSlot = -1;
+    lastLaunched = auditionSlot;
+
+    if (slots[(size_t) auditionSlot].loop != loop)
+        setSlot (auditionSlot, loop);
+    else
+        refreshSlot (auditionSlot, loop);
+
+    showControlsOf (auditionSlot);
+    sendChangeMessage();
+}
+
+void LoopPlayerNode::emptySlots()
+{
+    for (int i = 0; i < numSlots; ++i)
+        if (! slots[(size_t) i].loop.isEmpty())
+            setSlot (i, {});
+}
+
+void LoopPlayerNode::editSlot (int index)
+{
+    if (! juce::isPositiveAndNotGreaterThan (index, numSlots) || slots[(size_t) index].loop.isEmpty())
+        return;
+
+    editedSlot = index;
+    showControlsOf (index);
+    sendChangeMessage();
+}
+
+// Its loop, replaced: read and rendered, with the slot's settings as they are
+void LoopPlayerNode::assign (int index, const Loop& loop)
+{
+    auto& slot = slots[(size_t) index];
+
+    if (slot.loop != loop)
+        overviews[(size_t) index] = nullptr;
+
     slot.loop = loop;
     statuses[(size_t) index] = {};
+    ++wantedLoops[(size_t) index];
+
+    if (loop.isEmpty() && editedSlot == index)
+        editedSlot = -1;
 
     if (loop.isEmpty())
     {
@@ -605,6 +791,9 @@ void LoopPlayerNode::setKickTarget (int pitchClass)
 
 int LoopPlayerNode::getControlSlot() const
 {
+    if (editedSlot >= 0)
+        return editedSlot;
+
     if (const auto playing = getPlayingSlot(); playing >= 0)
         return playing;
 
@@ -649,6 +838,53 @@ void LoopPlayerNode::setSlotSpeed (int index, float speed)
     sendChangeMessage();
 }
 
+void LoopPlayerNode::setSlotTime (int index, float time)
+{
+    time = times[timeIndex (time)];
+
+    if (! juce::isPositiveAndNotGreaterThan (index, numSlots) || juce::approximatelyEqual (slots[(size_t) index].time, time))
+        return;
+
+    slots[(size_t) index].time = time;
+
+    if (! slots[(size_t) index].loop.isEmpty() && slots[(size_t) index].sync && slots[(size_t) index].loop.tempo > 0.0)
+        requestRender (index);
+
+    if (index == getControlSlot())
+        showControlsOf (index);
+
+    sendChangeMessage();
+}
+
+void LoopPlayerNode::setSlotRange (int index, double start, double end)
+{
+    if (! juce::isPositiveAndNotGreaterThan (index, numSlots))
+        return;
+
+    auto& slot = slots[(size_t) index];
+    start = juce::jlimit (0.0, 1.0, start);
+    end = juce::jlimit (start, 1.0, end);
+
+    // No shorter than plays, so what's saved and shown is what's heard
+    if (const auto& overview = overviews[(size_t) index]; overview != nullptr && overview->seconds > 0.0)
+    {
+        const auto least = juce::jmin (1.0, shortestPart / overview->seconds);
+        start = juce::jmin (start, 1.0 - least);
+        end = juce::jmax (end, start + least);
+    }
+
+    if (std::abs (slot.rangeStart - start) < 1.0e-9 && std::abs (slot.rangeEnd - end) < 1.0e-9)
+        return;
+
+    slot.rangeStart = start;
+    slot.rangeEnd = end;
+
+    if (! slot.loop.isEmpty())
+        requestRender (index);
+
+    sendChangeMessage();
+}
+
 // The parameters show the slot they act on, without acting
 void LoopPlayerNode::showControlsOf (int slot)
 {
@@ -656,7 +892,8 @@ void LoopPlayerNode::showControlsOf (int slot)
     const std::pair<InternalParameter*, float> values[] {
         { pitchParam, pitchParam->getRange().convertTo0to1 ((float) shown.semitones) },
         { speedParam, speedParam->getRange().convertTo0to1 (shown.speed) },
-        { syncParam, shown.sync ? 1.0f : 0.0f } };
+        { syncParam, shown.sync ? 1.0f : 0.0f },
+        { timeParam, timeParam->getRange().convertTo0to1 ((float) timeIndex (shown.time)) } };
 
     settingControlsQuietly = true;
 
@@ -684,6 +921,7 @@ void LoopPlayerNode::launch (int index)
     if (index < numSlots)
         slotParam->setValue (slotParam->getRange().convertTo0to1 ((float) index));
 
+    editedSlot = -1;
     lastLaunched = index;
     showControlsOf (index);
     Curve::AudioWake::request();
@@ -693,6 +931,7 @@ void LoopPlayerNode::launch (int index)
 
 void LoopPlayerNode::stop()
 {
+    pausedSlot.store (-1);
     send ({ Command::stop, -1 });
     sendChangeMessage();
 }
@@ -701,22 +940,61 @@ void LoopPlayerNode::playOrStopSlot (int index)
 {
     if (getPlayingSlot() == index || getQueuedSlot() == index)
         stop();
+    else if (getPausedSlot() == index)
+        resume();
     else
         launch (index);
+}
+
+void LoopPlayerNode::pause()
+{
+    const auto playing = getPlayingSlot();
+
+    if (playing < 0)
+        return;
+
+    lastLaunched = playing;     // not one that was waiting to take over from it
+    send ({ Command::pause, playing });
+    sendChangeMessage();
+}
+
+void LoopPlayerNode::resume()
+{
+    const auto paused = getPausedSlot();
+
+    if (paused < 0)
+        return;
+
+    lastLaunched = paused;
+    Curve::AudioWake::request();
+    send ({ Command::resume, paused });
+    sendChangeMessage();
+}
+
+void LoopPlayerNode::playOrPause()
+{
+    if (getPlayingSlot() >= 0)
+        pause();
+    else if (! isActive() && getPausedSlot() >= 0)
+        resume();
+    else
+        playOrStop();
 }
 
 void LoopPlayerNode::playOrStop()
 {
     if (isActive())
         stop();
+    else if (const auto slot = getControlSlot(); slot < numSlots && ! slots[(size_t) slot].loop.isEmpty())
+        launch (slot);
     else if (! audition (chosenLoop))
         launch (getSelectedSlot());
 }
 
 void LoopPlayerNode::step (int delta)
 {
-    const auto playing = getPlayingSlot();
-    const auto from = juce::isPositiveAndBelow (playing, numSlots) ? playing : getSelectedSlot();
+    // From the last one chosen, even if it's still waiting for the bar: pressed twice, it moves two on
+    const auto from = getSelectedSlot();
 
     for (int i = 1; i <= numSlots; ++i)
     {
@@ -741,6 +1019,7 @@ bool LoopPlayerNode::audition (const Loop& loop)
     else
         refreshSlot (auditionSlot, loop);
 
+    editedSlot = -1;
     lastLaunched = auditionSlot;
     showControlsOf (auditionSlot);
     Curve::AudioWake::request();
@@ -785,6 +1064,10 @@ void LoopPlayerNode::requestRender (int slot)
         job.semitones = getEffectiveSemitones (slot);
         job.sync = slots[(size_t) slot].sync;
         job.speed = slots[(size_t) slot].speed;
+        job.time = slots[(size_t) slot].time;
+        job.rangeStart = slots[(size_t) slot].rangeStart;
+        job.rangeEnd = slots[(size_t) slot].rangeEnd;
+        job.loopId = wantedLoops[(size_t) slot].load();
         job.generation = ++generations[(size_t) slot];
     }
 
@@ -889,6 +1172,13 @@ void LoopPlayerNode::update()
         statuses[s] = r.status;
         searchedFor[s] = r.searched;
 
+        if (r.overview != nullptr)
+            overviews[s] = r.overview;
+
+        // It can't be played: nothing to wait for, and what the slot held before stops
+        if (r.status.state == SlotState::failed)
+            send ({ Command::stop, r.slot });
+
         if (r.render != nullptr)
             retire (published[s].exchange (r.render.release()));
         else if (r.status.state != SlotState::empty)
@@ -937,7 +1227,7 @@ void LoopPlayerNode::update()
 
     // What's playing, for the window
     static_assert (numSlots < 100);
-    const auto now = getPlayingSlot() * 100 + getQueuedSlot();
+    const auto now = (getPlayingSlot() * 100 + getQueuedSlot()) * 100 + getPausedSlot();
 
     if (changed || now != lastShown)
     {
@@ -950,13 +1240,15 @@ void LoopPlayerNode::update()
 //==============================================================================
 void LoopPlayerNode::parameterValueChanged (int index, float newValue)
 {
-    if (index == pitchParam->getParameterIndex() || index == speedParam->getParameterIndex() || index == syncParam->getParameterIndex())
+    if (index == pitchParam->getParameterIndex() || index == speedParam->getParameterIndex() || index == syncParam->getParameterIndex()
+        || index == timeParam->getParameterIndex())
     {
         // Only the message thread's own setting of them: a move by MIDI meanwhile still counts
         if (settingControlsQuietly.load() && juce::MessageManager::existsAndIsCurrentThread())
             return;
 
-        (index == pitchParam->getParameterIndex() ? pitchMoved : index == speedParam->getParameterIndex() ? speedMoved : syncMoved).store (true);
+        (index == pitchParam->getParameterIndex() ? pitchMoved : index == speedParam->getParameterIndex() ? speedMoved
+            : index == timeParam->getParameterIndex() ? timeMoved : syncMoved).store (true);
     }
     else if (index == slotParam->getParameterIndex())
     {
@@ -970,6 +1262,7 @@ void LoopPlayerNode::parameterValueChanged (int index, float newValue)
         if (index == nextParam->getParameterIndex())          ++pressedNext;
         else if (index == previousParam->getParameterIndex()) ++pressedPrevious;
         else if (index == stopParam->getParameterIndex())     ++pressedStop;
+        else if (index == playPauseParam->getParameterIndex()) ++pressedPlayPause;
         else
         {
             const auto slot = index - playSlotParams[0]->getParameterIndex();   // added one after another
@@ -1000,6 +1293,9 @@ void LoopPlayerNode::takeControlParameters()
 
     if (syncMoved.exchange (false))
         setSlotSync (slot, syncParam->get() >= 0.5f);
+
+    if (timeMoved.exchange (false))
+        setSlotTime (slot, times[juce::jlimit (0, 2, timeParam->getIndex())]);
 }
 
 void LoopPlayerNode::handleAsyncUpdate()
@@ -1008,7 +1304,7 @@ void LoopPlayerNode::handleAsyncUpdate()
         Curve::AudioWake::request();
 
     // Back off, without telling anyone, so the next press sets them on again
-    for (auto* p : { nextParam, previousParam, stopParam })
+    for (auto* p : { nextParam, previousParam, stopParam, playPauseParam })
         p->setValue (0.0f);
 
     for (auto* p : playSlotParams)
@@ -1028,6 +1324,9 @@ void LoopPlayerNode::handleAsyncUpdate()
 
     for (int n = pressedStop.exchange (0); n > 0; --n)
         playOrStop();
+
+    for (int n = pressedPlayPause.exchange (0); n > 0; --n)
+        playOrPause();
 
     update();
 }
@@ -1101,6 +1400,21 @@ void LoopPlayerNode::startVoice (int slot, Render* render, double phaseBeats)
     {
         main.gain = 0.0f;
         main.step = 1.0f / (float) juce::jmax (1.0, fadeInSeconds * currentSampleRate);
+    }
+}
+
+// From a place in its loop, as a share of the whole; from its start, if that's not in the part that plays now
+void LoopPlayerNode::startResumed (int slot, Render* render, double share)
+{
+    const auto length = render->audio.getNumSamples();
+    const auto through = juce::jlimit (0.0, 1.0, (share - render->partStart) / juce::jmax (1.0e-9, render->partEnd - render->partStart));
+    startVoice (slot, render, 0.0);
+    main.position = juce::jlimit ((juce::int64) 0, (juce::int64) length - 1, (juce::int64) std::llround (through * length));
+
+    if (main.position > 0)
+    {
+        main.gain = 0.0f;
+        main.step = 1.0f / (float) juce::jmax (1.0, crossfadeSeconds * currentSampleRate);
     }
 }
 
@@ -1227,6 +1541,7 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             pendingSlot = restart;
             pendingNow = true;
             pendingBeat = -1.0;
+            pendingFrom = -1.0;
         }
     }
     else if (! playing && wasTransportPlaying)
@@ -1240,6 +1555,7 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             fadeOut (main);
 
         pendingSlot = -1;
+        pendingFrom = -1.0;
     }
 
     wasTransportPlaying = playing;
@@ -1248,6 +1564,10 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         clock = ppq;
 
     takeCommands();
+
+    // Another loop put in the slot paused: nothing to go back to
+    if (const auto paused = pausedSlot.load(); paused >= 0 && wantedLoops[(size_t) paused].load() != pausedLoop)
+        pausedSlot.store (-1);
 
     // A new render of the playing slot: a new tempo is crossfaded to in place; a new loop put in the
     // slot starts as if chosen
@@ -1294,13 +1614,26 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     if (pendingSlot >= 0)
     {
-        if (auto* render = published[(size_t) pendingSlot].load())
+        // Its own loop's, not one the slot held before it
+        if (auto* render = published[(size_t) pendingSlot].load(); render != nullptr && render->loop == wantedLoops[(size_t) pendingSlot].load())
         {
             const bool sounding = main.active() && main.step >= 0.0f;
             int at = -1;
 
+            // Resumed: how far into its part, in beats; from its start, if that's not in the part now
+            const bool resumed = pendingFrom >= 0.0;
+            const auto inPart = (pendingFrom - render->partStart) / juce::jmax (1.0e-9, render->partEnd - render->partStart);
+            auto from = resumed && inPart > 0.0 && inPart < 1.0 ? inPart * render->beats : 0.0;
+
+            if (resumed && ! playing)
+            {
+                // A clock of its own, from there
+                at = 0;
+                freeRunning = true;
+                clock = from;
+            }
             // Not synced: at once
-            if (pendingNow || render->beats <= 0.0 || (! playing && ! sounding && ! freeRunning))
+            else if (pendingNow || render->beats <= 0.0 || (! playing && ! sounding && ! freeRunning))
             {
                 at = 0;
 
@@ -1324,7 +1657,8 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
                     if (pendingBeat < 0.0)
                     {
                         const auto grid = launchSetting == Launch::bar ? barBeats : beatBeats;
-                        pendingBeat = std::ceil ((clock - 1.0e-9) / grid) * grid;
+                        pendingBeat = resumed ? juce::jmax (0.0, from + std::ceil ((clock - from - 1.0e-9) / grid) * grid)
+                                              : std::ceil ((clock - 1.0e-9) / grid) * grid;
                     }
 
                     // The first sample at or past the beat, allowing for the clock's rounding
@@ -1347,14 +1681,33 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
                 // A bar launch starts the loop from its top; otherwise it keeps its place in the bars
                 // (or the loop it takes over from's, unless it's starting again with the Transport,
                 // whose clock isn't the one that loop was playing by)
-                if (onBar)
+                if (resumed)
+                {
+                    // At once, but in time: the nearest place that falls in the beat as it does now
+                    if (playing && launchSetting == Launch::now && render->beats > 0.0)
+                    {
+                        from = std::fmod (from + std::remainder (t - from, beatBeats), render->beats);
+
+                        if (from < 0.0)
+                            from += render->beats;
+                    }
+
+                    anchor = t - from;
+                }
+                else if (onBar)
                     anchor = pendingBeat;
                 else if (pendingNow || ! (main.active() && main.step >= 0.0f && main.render->beats > 0.0))
                     anchor = std::floor (t / barBeats + 1.0e-9) * barBeats;
 
                 const auto phase = render->beats > 0.0 ? std::fmod (juce::jmax (0.0, t - anchor), render->beats) : 0.0;
-                startVoice (pendingSlot, render, phase);
 
+                if (resumed)
+                    startResumed (pendingSlot, render, render->beats > 0.0 ? render->partStart + from / render->beats * (render->partEnd - render->partStart)
+                                                                           : pendingFrom);
+                else
+                    startVoice (pendingSlot, render, phase);
+
+                pendingFrom = -1.0;
                 pendingSlot = -1;
                 pendingBeat = -1.0;
                 pendingNow = false;
@@ -1390,7 +1743,10 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (! main.active() && ! old.active() && pendingSlot < 0)
         freeRunning = false;
 
-    playingSlot.store (main.active() && main.step >= 0.0f ? main.slot : -1);
+    const bool sounds = main.active() && main.step >= 0.0f;
+    playingSlot.store (sounds ? main.slot : -1);
+    playPosition.store (sounds ? (float) ((double) main.position / juce::jmax (1, main.render->audio.getNumSamples())) : -1.0f,
+                        std::memory_order_relaxed);
     queuedSlot.store (pendingSlot >= 0 ? pendingSlot : armedSlot);
     publishUsed();
     blocksDone.fetch_add (1);
@@ -1407,17 +1763,60 @@ void LoopPlayerNode::takeCommands()
 
     auto take = [this] (const Command& c)
     {
-        if (c.type == Command::stop)
+        if (c.type == Command::pause)
         {
-            // A slot emptied stops only if it's the one playing or waiting
-            if (c.slot >= 0 && main.slot != c.slot && pendingSlot != c.slot && armedSlot != c.slot)
-                return;
+            if (main.active() && main.step >= 0.0f)
+            {
+                const auto& render = *main.render;
+                pausedPosition.store (render.partStart + (double) main.position / juce::jmax (1, render.audio.getNumSamples())
+                                                             * (render.partEnd - render.partStart));
+                pausedLoop = render.loop;
+                pausedSlot.store (main.slot);
+                fadeOut (main);
+                pendingSlot = armedSlot = -1;
+                pendingFrom = -1.0;
+            }
 
-            pendingSlot = -1;
-            armedSlot = -1;
-            fadeOut (main);
             return;
         }
+
+        if (c.type == Command::resume)
+        {
+            // Stopped, or another loop chosen, since
+            if (pausedSlot.load() != c.slot)
+                return;
+
+            armedSlot = -1;
+            pendingSlot = c.slot;
+            pendingFrom = pausedPosition.load();
+            pendingBeat = -1.0;
+            pendingNow = false;
+            pausedSlot.store (-1);
+            return;
+        }
+
+        if (c.type == Command::stop)
+        {
+            // One slot's (emptied, or it can't be played): not another that's playing or waiting
+            const auto stops = [&c] (int slot) { return c.slot < 0 || slot == c.slot; };
+
+            if (stops (pendingSlot))
+                pendingSlot = -1;
+
+            if (stops (armedSlot))
+                armedSlot = -1;
+
+            if (stops (pausedSlot.load()))
+                pausedSlot.store (-1);
+
+            if (stops (main.slot))
+                fadeOut (main);
+
+            return;
+        }
+
+        pausedSlot.store (-1);
+        pendingFrom = -1.0;
 
         // Armed (a preset loaded while it was playing): it starts with the Transport, or on the bar
         // if the Transport is already running
@@ -1461,6 +1860,19 @@ static void writeLoop (juce::XmlElement& e, const LoopPlayerNode::Loop& loop)
         e.setAttribute ("kick", loop.kickNote);
 }
 
+// The part of a loop that plays: the whole, if what's there makes no sense
+static void readRange (const juce::XmlElement& e, const char* start, const char* end, LoopPlayerNode::Slot& slot)
+{
+    slot.rangeStart = juce::jlimit (0.0, 1.0, e.getDoubleAttribute (start, 0.0));
+    slot.rangeEnd = juce::jlimit (0.0, 1.0, e.getDoubleAttribute (end, 1.0));
+
+    if (! (slot.rangeEnd > slot.rangeStart))
+    {
+        slot.rangeStart = 0.0;
+        slot.rangeEnd = 1.0;
+    }
+}
+
 static LoopPlayerNode::Loop readLoop (const juce::XmlElement& e)
 {
     LoopPlayerNode::Loop loop;
@@ -1491,6 +1903,13 @@ std::unique_ptr<juce::XmlElement> LoopPlayerNode::slotsToXml() const
         e->setAttribute ("follow", slot.follow);
         e->setAttribute ("sync", slot.sync);
         e->setAttribute ("speed", (double) slot.speed);
+        e->setAttribute ("time", (double) slot.time);
+
+        if (! slot.isWhole())
+        {
+            e->setAttribute ("start", slot.rangeStart);
+            e->setAttribute ("end", slot.rangeEnd);
+        }
 
         if (slot.loop.isEmpty())
             continue;
@@ -1519,6 +1938,8 @@ void LoopPlayerNode::slotsFromXml (const juce::XmlElement& set)
         slot.follow = e->getBoolAttribute ("follow", true);
         slot.sync = e->getBoolAttribute ("sync", true);
         slot.speed = (float) juce::jlimit ((double) slowest, (double) fastest, e->getDoubleAttribute ("speed", 1.0));
+        slot.time = times[timeIndex ((float) e->getDoubleAttribute ("time", 1.0))];
+        readRange (*e, "start", "end", slot);
         slot.loop = readLoop (*e);
     }
 
@@ -1527,13 +1948,18 @@ void LoopPlayerNode::slotsFromXml (const juce::XmlElement& set)
         const auto& r = read[(size_t) i];
         auto& slot = slots[(size_t) i];
         setSlotLevel (i, r.level);
-        const bool pitchChanged = slot.semitones != r.semitones || std::abs (slot.cents - r.cents) > 0.001f || slot.follow != r.follow
-                               || slot.sync != r.sync || std::abs (slot.speed - r.speed) > 1.0e-4f;
+        const bool settingsChanged = slot.semitones != r.semitones || std::abs (slot.cents - r.cents) > 0.001f || slot.follow != r.follow
+                               || slot.sync != r.sync || std::abs (slot.speed - r.speed) > 1.0e-4f
+                               || ! juce::approximatelyEqual (slot.time, r.time)
+                               || std::abs (slot.rangeStart - r.rangeStart) > 1.0e-9 || std::abs (slot.rangeEnd - r.rangeEnd) > 1.0e-9;
         slot.semitones = r.semitones;
         slot.cents = r.cents;
         slot.follow = r.follow;
         slot.sync = r.sync;
         slot.speed = r.speed;
+        slot.time = r.time;
+        slot.rangeStart = r.rangeStart;
+        slot.rangeEnd = r.rangeEnd;
 
         // Or it follows the song's key or the kicks' note, which changed
         const bool shiftChanged = [&]
@@ -1543,8 +1969,8 @@ void LoopPlayerNode::slotsFromXml (const juce::XmlElement& set)
         }();
 
         if (r.loop != slot.loop || r.loop.isEmpty() != slot.loop.isEmpty())
-            setSlot (i, r.loop);
-        else if ((pitchChanged || shiftChanged) && ! slot.loop.isEmpty())
+            assign (i, r.loop);
+        else if ((settingsChanged || shiftChanged) && ! slot.loop.isEmpty())
             requestRender (i);
     }
 }
@@ -1566,6 +1992,14 @@ void LoopPlayerNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("listFollow", list.follow);
     xml.setAttribute ("listSync", list.sync);
     xml.setAttribute ("listSpeed", (double) list.speed);
+    xml.setAttribute ("listTime", (double) list.time);
+
+    // The part of the loop chosen that plays, if it's the one there
+    if (! list.isWhole() && list.loop == chosenLoop)
+    {
+        xml.setAttribute ("listStart", list.rangeStart);
+        xml.setAttribute ("listEnd", list.rangeEnd);
+    }
 
     // Whether a slot plays (or waits for the Transport): it plays again with the Transport
     const auto playing = juce::isPositiveAndBelow (getPlayingSlot(), numSlots) || juce::isPositiveAndBelow (getQueuedSlot(), numSlots);
@@ -1601,24 +2035,32 @@ void LoopPlayerNode::setStateInformation (const void* data, int sizeInBytes)
         list.follow = xml->getBoolAttribute ("listFollow", true);
         list.sync = xml->getBoolAttribute ("listSync", true);
         list.speed = (float) juce::jlimit ((double) slowest, (double) fastest, xml->getDoubleAttribute ("listSpeed", 1.0));
-
-        if (! list.loop.isEmpty())
-            requestRender (auditionSlot);
+        list.time = times[timeIndex ((float) xml->getDoubleAttribute ("listTime", 1.0))];
+        readRange (*xml, "listStart", "listEnd", list);
 
         if (auto* set = xml->getChildByName ("LOOPSET"))
             slotsFromXml (*set);
 
-        showControlsOf (getControlSlot());
-
         auto* chosen = xml->getChildByName ("CHOSEN");
         chosenLoop = chosen != nullptr ? readLoop (*chosen) : Loop();
+
+        // The loop chosen is made ready, so the window shows it and it plays at once when asked
+        if (! chosenLoop.isEmpty() && list.loop != chosenLoop && ! isAuditioning())
+            assign (auditionSlot, chosenLoop);
+        else if (! list.loop.isEmpty())
+            requestRender (auditionSlot);
+
+        const bool wasPlaying = xml->getBoolAttribute ("playing", false) && ! slots[(size_t) getSelectedSlot()].loop.isEmpty();
+        editedSlot = -1;
+        lastLaunched = wasPlaying ? getSelectedSlot() : auditionSlot;
+        showControlsOf (getControlSlot());
 
         // Copied into the tree the window listens to, rather than replacing it
         if (auto* browser = xml->getChildByName ("BROWSER"))
             browserState.copyPropertiesFrom (juce::ValueTree::fromXml (*browser), nullptr);
 
         // It was playing: the selected slot plays with the Transport, once it's ready
-        if (xml->getBoolAttribute ("playing", false) && ! slots[(size_t) getSelectedSlot()].loop.isEmpty())
+        if (wasPlaying)
             send ({ Command::arm, getSelectedSlot() });
 
         sendChangeMessage();

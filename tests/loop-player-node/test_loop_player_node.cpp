@@ -7,7 +7,12 @@
     kick's note for drums, the song's key for pitched loops), and the pitch parameter; not synced,
     at its own tempo times a speed, starting at once and playing on through the Transport, with no
     tempo known too, and the speed and sync parameters; and its saved state (slots, levels, launch,
-    selected slot, browser), without starting to play.
+    selected slot, browser), without starting to play. Also: a loop launched before it's rendered
+    never sounds the one its slot held; a loop paused plays on from its place, exactly on its own, and
+    in time with the Transport, on each launch setting, and is let go of when something else is chosen;
+    a slot emptied or failing doesn't stop another; the part of a
+    loop that plays; half-time and double-time; a loop readied without playing; and one kept in a
+    slot with the browser's settings.
 
     Built against Curve's own LoopPlayerNode.cpp (see run.sh). The library it browses is tested in
     tests/loop-library, its renderers in tests/loop-render.
@@ -260,6 +265,302 @@ static void testOtherRate (const juce::File& folder)
     // Within the ringing ahead of so sharp a click: late by the interpolator's delay, it'd be 109 out
     if (clicks.size() == 2)
         checkNear ("a file at another rate: a click stays where it was", (double) clicks[1], 24000.0, 20.0);
+}
+
+// The browser's slot held another loop: that one mustn't sound while the new one's being rendered
+static void testNoStaleLoop (const juce::File& folder)
+{
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+    LoopPlayerNode::Loop loud, quiet, bad;
+    loud.root = quiet.root = bad.root = folder.getFullPathName();
+    loud.path = "Pack/loud.wav";
+    quiet.path = "Pack/quiet.wav";
+    bad.path = "Pack/bad.wav";
+    writeWav (loud.getFile(), 48000, 0.8f);
+    writeWav (quiet.getFile(), 48000, 0.1f);
+    bad.getFile().replaceWithText ("not audio");
+
+    node.audition (loud);
+    node.waitUntilRendered (5000);
+    play (node, nullptr, 10);
+    node.stop();
+    play (node, nullptr, 20);
+
+    // Launched and played at once, before the worker's render is taken
+    node.audition (quiet);
+    const auto early = play (node, nullptr, 2);
+    node.waitUntilRendered (5000);
+    const auto after = play (node, nullptr, 20);
+    check ("a new loop: the one before doesn't sound first", peakOf (early) < 0.2f && peakOf (after) < 0.2f && peakOf (after) > 0.05f);
+
+    // A slot plays; emptying another, waiting or not, or one that can't be played, leaves it
+    node.stop();
+    play (node, nullptr, 20);
+    node.setSlot (0, loud);
+    node.setSlot (1, bad);
+    node.waitUntilRendered (5000);
+    node.launch (0);
+    play (node, nullptr, 10);
+    node.launch (1);
+    play (node, nullptr, 2);
+    node.setSlot (1, {});
+    play (node, nullptr, 4);
+    check ("emptying a slot that waits leaves the one playing", node.getPlayingSlot() == 0 && node.getQueuedSlot() < 0);
+
+    node.setSlot (1, bad);
+    node.launch (1);
+    node.waitUntilRendered (5000);
+    play (node, nullptr, 4);
+    check ("a loop that can't be played isn't waited for", node.getPlayingSlot() == 0 && node.getQueuedSlot() < 0);
+}
+
+static void testPartAndTime (const juce::File& folder)
+{
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+    TestTransport transport;
+    node.setPlayHead (&transport);
+
+    // Two bars at 120, a click on each beat, louder on bar 2's
+    LoopPlayerNode::Loop loop;
+    loop.root = folder.getFullPathName();
+    loop.path = "Pack/two bars.wav";
+    loop.tempo = 120.0;
+    loop.kind = (int) Loops::Kind::fullKit;
+    writeWav (loop.getFile(), 192000, 0.5f, { 0, 24000, 48000, 72000, 96000, 120000, 144000, 168000 });
+
+    // Readied, not played
+    node.cue (loop);
+    node.waitUntilRendered (5000);
+    check ("readied: known, not playing", node.getSlot (LoopPlayerNode::auditionSlot).loop == loop && ! node.isActive()
+                                           && node.getControlSlot() == LoopPlayerNode::auditionSlot && peakOf (play (node, &transport, 20)) == 0.0f);
+    const auto overview = node.getOverview (LoopPlayerNode::auditionSlot);
+    check ("drawn: its beats and peaks", overview != nullptr && std::abs (overview->beats - 8.0) < 1.0e-9
+                                          && overview->peaks.front() > 0.4f && overview->peaks[100] < 0.01f);
+
+    // From anywhere to anywhere
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.26, 0.61);
+    const auto& list = node.getSlot (LoopPlayerNode::auditionSlot);
+    check ("a part is where it's put", std::abs (list.rangeStart - 0.26) < 1.0e-9 && std::abs (list.rangeEnd - 0.61) < 1.0e-9);
+    node.waitUntilRendered (5000);
+    checkNear ("a part off the beat: its beats", node.getSlotStatus (LoopPlayerNode::auditionSlot).beats, 2.8, 1.0e-6);
+
+    // Three beats of it
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.25, 0.625);
+    node.waitUntilRendered (5000);
+    checkNear ("a part: its beats", node.getSlotStatus (LoopPlayerNode::auditionSlot).beats, 3.0, 1.0e-6);
+    node.audition (loop);
+    auto clicks = clicksIn (play (node, &transport, 560), 0.1f);
+    check ("a part goes round in time", clicks.size() >= 5 && std::abs ((double) (clicks[4] - clicks[1]) - 72000.0) < 200.0);
+    const auto at = node.getPlayPosition();
+    check ("says how far through it is", at >= 0.0f && at < 1.0f);
+
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.5, 0.5);
+    checkNear ("no shorter than the least there is, in ms", (list.rangeEnd - list.rangeStart) * 4000.0, 1000.0 * LoopPlayerNode::shortestPart, 1.0e-6);
+    node.waitUntilRendered (5000);
+    check ("and that plays", node.getSlotStatus (LoopPlayerNode::auditionSlot).state == LoopPlayerNode::SlotState::ready);
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.0, 1.0);
+    check ("and whole again", list.isWhole());
+
+    // Double-time and half-time
+    node.setSlotTime (LoopPlayerNode::auditionSlot, 2.0f);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 40);
+    clicks = clicksIn (play (node, &transport, 560), 0.1f);
+    check ("double-time: clicks half as far apart", clicks.size() >= 8 && std::abs ((double) (clicks[5] - clicks[1]) - 48000.0) < 200.0);
+    checkNear ("double-time: half as many of the Transport's beats", node.getSlotStatus (LoopPlayerNode::auditionSlot).beats, 4.0, 1.0e-6);
+
+    node.getTimeParameter().setValueNotifyingHost (0.0f);
+    node.update();
+    check ("the time parameter acts on what plays", std::abs (list.time - 0.5f) < 1.0e-6f);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 40);
+    clicks = clicksIn (play (node, &transport, 800), 0.1f);
+    check ("half-time: clicks twice as far apart", clicks.size() >= 3 && std::abs ((double) (clicks[2] - clicks[1]) - 48000.0) < 200.0);
+
+    // Kept in a slot as it plays
+    node.setSlotPitch (LoopPlayerNode::auditionSlot, 3, 10.0f);
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.5, 1.0);
+    node.setSlotLevel (2, 0.4f);
+    node.setChosenLoop (loop);
+    node.keepInSlot (2, loop);
+    const auto& kept = node.getSlot (2);
+    check ("kept with its settings, at the slot's level", kept.loop == loop && kept.semitones == 3 && std::abs (kept.time - 0.5f) < 1.0e-6f
+                                                           && std::abs (kept.rangeStart - 0.5) < 1.0e-9 && std::abs (kept.level - 0.4f) < 1.0e-6f);
+
+    juce::MemoryBlock saved;
+    node.getStateInformation (saved);
+    LoopPlayerNode restored;
+    restored.setStateInformation (saved.getData(), (int) saved.getSize());
+    const auto& r = restored.getSlot (2);
+    const auto& rl = restored.getSlot (LoopPlayerNode::auditionSlot);
+    check ("state: a slot's part and time", std::abs (r.rangeStart - 0.5) < 1.0e-9 && r.rangeEnd >= 1.0 && std::abs (r.time - 0.5f) < 1.0e-6f);
+    check ("state: the chosen loop's too", rl.loop == loop && std::abs (rl.rangeStart - 0.5) < 1.0e-9 && std::abs (rl.time - 0.5f) < 1.0e-6f);
+
+    // Another loop plays whole
+    auto other = loop;
+    other.path = "Pack/loud.wav";
+    node.setSlot (2, other);
+    check ("another loop plays whole", kept.isWhole() && kept.semitones == 3);
+
+    // The controls on a slot that isn't playing, until something's launched
+    node.stop();
+    play (node, &transport, 20);
+    node.editSlot (2);
+    check ("the controls act on a slot asked for", node.getControlSlot() == 2);
+    node.audition (loop);
+    check ("until another's launched", node.getControlSlot() == LoopPlayerNode::auditionSlot);
+
+    // No tempo known: a part of its length
+    auto untimed = loop;
+    untimed.tempo = 0.0;
+    node.setSlot (4, untimed);
+    node.waitUntilRendered (5000);
+    node.setSlotRange (4, 0.25, 0.5);
+    node.waitUntilRendered (5000);
+    check ("no tempo: a part still plays", node.getSlotStatus (4).state == LoopPlayerNode::SlotState::ready
+                                            && std::abs (node.getSlot (4).rangeStart - 0.25) < 1.0e-9);
+    node.setPlayHead (nullptr);
+}
+
+/** Paused, and played on: from the same place, or in time with a Transport that's playing. */
+static void testPause (const juce::File& folder)
+{
+    using Launch = LoopPlayerNode::Launch;
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+    TestTransport transport;
+    node.setPlayHead (&transport);
+    constexpr int A = LoopPlayerNode::auditionSlot;
+
+    // Two bars at 120
+    LoopPlayerNode::Loop loop, untimed, other;
+    loop.root = folder.getFullPathName();
+    loop.path = "Pause/two bars.wav";
+    loop.tempo = 120.0;
+    loop.kind = (int) Loops::Kind::pitched;
+    writeWav (loop.getFile(), 192000, 0.5f, { 0, 24000, 48000, 72000, 96000, 120000, 144000, 168000 });
+    untimed = loop;
+    untimed.tempo = 0.0;
+    other = loop;
+    other.path = "Pause/other.wav";
+    writeWav (other.getFile(), 96000, 0.5f);
+
+    const auto place = [&] { return (double) node.getPlayPosition() * 8.0; };    // in beats
+
+    // On its own, and with no tempo known: exactly
+    for (const auto& l : { loop, untimed })
+    {
+        const juce::String which = l.tempo > 0.0 ? "paused, on its own: " : "paused, no tempo: ";
+        node.audition (l);
+
+        if (l.tempo <= 0.0)
+            node.setSlotSync (A, false);
+
+        node.waitUntilRendered (5000);
+        play (node, &transport, 230);
+        const auto before = place();
+        node.playOrPause();
+        const auto quiet = play (node, &transport, 40);
+        check ((which + "silent, and not playing").toRawUTF8(), peakOf (quiet, 4 * blockSize) == 0.0f && ! node.isActive() && node.getPausedSlot() == A);
+        checkNear ((which + "where it was").toRawUTF8(), node.getPausedPosition() * 8.0, before, 0.001);
+        node.playOrPause();
+        play (node, &transport, 1);
+        checkNear ((which + "on from there").toRawUTF8(), place(), before + blockSize / 24000.0, 0.001);
+        check ((which + "playing").toRawUTF8(), node.getPlayingSlot() == A && node.getPausedSlot() < 0);
+        node.stop();
+        play (node, &transport, 10);
+        node.setSlot (A, {});
+        node.setSlotSync (A, true);
+    }
+
+    // With the Transport: in time with it
+    transport.start();
+    node.setLaunch (Launch::now);
+    node.setChosenLoop (loop);
+    node.audition (loop);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 300);
+
+    for (const auto launch : { Launch::now, Launch::beat, Launch::bar })
+    {
+        const juce::String which = launch == Launch::now ? "paused, at once: " : launch == Launch::beat ? "paused, to the beat: " : "paused, to the bar: ";
+        node.setLaunch (launch);
+        node.pause();
+        play (node, &transport, 117);
+        const auto paused = node.getPausedPosition() * 8.0, from = transport.ppq;
+        node.resume();
+        int blocks = 0;
+
+        while (node.getPlayingSlot() != A && blocks < 400)
+        {
+            play (node, &transport, 1);
+            ++blocks;
+        }
+
+        const auto grid = launch == Launch::bar ? 4.0 : 1.0;
+        checkNear ((which + "in time").toRawUTF8(), std::remainder (place() - transport.ppq, grid), 0.0, 0.002);
+        const auto on = place() - paused;
+        check ((which + "from its place").toRawUTF8(), launch == Launch::now ? blocks == 1 && std::abs (std::remainder (on, 8.0)) < 0.52
+                                                                             : on >= -0.001 && on < 0.02 && transport.ppq - from <= grid + 0.02);
+        play (node, &transport, 60);
+    }
+
+    // A new tempo meanwhile keeps the place
+    node.setLaunch (Launch::now);
+    node.pause();
+    play (node, &transport, 5);
+    const auto place120 = node.getPausedPosition();
+    transport.bpm = 90.0;
+    play (node, &transport, 5);
+    node.waitUntilRendered (5000);
+    check ("paused: a new tempo keeps its place", node.getPausedSlot() == A && juce::approximatelyEqual (node.getPausedPosition(), place120));
+
+    // Stopping the Transport, and starting it, leaves it paused
+    transport.playing = false;
+    play (node, &transport, 5);
+    transport.start();
+    play (node, &transport, 5);
+    check ("paused: stays so when the Transport starts", ! node.isActive() && node.getPausedSlot() == A);
+
+    // Let go of
+    node.stop();
+    check ("paused, then stopped: let go of at once", node.getPausedSlot() < 0);
+    play (node, &transport, 5);
+    node.playOrPause();
+    play (node, &transport, 40);
+    check ("and Play starts it again", node.getPlayingSlot() == A);
+    node.pause();
+    play (node, &transport, 5);
+    node.cue (loop);
+    check ("paused: readying the same loop keeps it", node.getPausedSlot() == A);
+    node.cue (other);
+    play (node, &transport, 5);
+    check ("paused: another readied lets go of it", node.getPausedSlot() < 0 && ! node.isActive());
+
+    // A slot's; and by its parameters
+    node.setSlot (3, loop);
+    node.waitUntilRendered (5000);
+    node.launch (3);
+    play (node, &transport, 100);
+    node.getPlayPauseParameter().setValueNotifyingHost (1.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    play (node, &transport, 5);
+    check ("the Play/Pause parameter pauses", node.getPausedSlot() == 3 && node.getPlayPauseParameter().getValue() < 0.5f);
+    node.playOrStopSlot (3);
+    play (node, &transport, 3);
+    check ("a paused slot pressed plays on", node.getPlayingSlot() == 3);
+    node.pause();
+    play (node, &transport, 5);
+    node.setSlot (5, other);
+    node.emptySlots();
+    play (node, &transport, 5);
+    check ("every slot emptied, the paused one with them", node.getPausedSlot() < 0 && node.getSlot (3).loop.isEmpty() && node.getSlot (5).loop.isEmpty());
+    node.setPlayHead (nullptr);
 }
 
 int main()
@@ -592,10 +893,15 @@ int main()
         pressed (node.getStopPlayParameter());
         check ("Stop/Play: stops", ! node.isActive());
         pressed (node.getStopPlayParameter());
-        check ("Stop/Play, none chosen in the browser: the selected slot", node.getPlayingSlot() == 3);
+        check ("Stop/Play: plays the slot again", node.getPlayingSlot() == 3);
         pressed (node.getStopPlayParameter());
 
+        // The slot is what the controls are on, so it plays again, until the browser's loop is chosen
         node.setChosenLoop (untimed);
+        pressed (node.getStopPlayParameter());
+        check ("Stop/Play: the slot the controls are on, over the browser's loop", node.getPlayingSlot() == 3);
+        pressed (node.getStopPlayParameter());
+        node.cue (untimed);
         pressed (node.getStopPlayParameter());
         node.waitUntilRendered (5000);
         play (node, &transport, 10);
@@ -641,7 +947,7 @@ int main()
                                        && restored.getSongKeyRoot() == 4 && restored.isSongKeyMinor() && restored.getKickTarget() == 0);
     check ("state: the loop chosen in the browser", restored.getChosenLoop() == untimed);
     check ("state: the browser's state", restored.getBrowserState()["search"] == "kick");
-    check ("state: not the audition", restored.getSlot (LoopPlayerNode::auditionSlot).loop.isEmpty());
+    check ("state: the loop chosen is ready to play", restored.getSlot (LoopPlayerNode::auditionSlot).loop == untimed);
     restored.waitUntilRendered (5000);
     check ("state: its slots rendered", restored.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready
                                         && restored.getSlotStatus (3).state == LoopPlayerNode::SlotState::ready);
@@ -689,6 +995,9 @@ int main()
     testMissing (folder);
     testTransportTakesOver (folder);
     testOtherRate (folder);
+    testNoStaleLoop (folder);
+    testPartAndTime (folder);
+    testPause (folder);
     folder.deleteRecursively();
 
     if (failures == 0)

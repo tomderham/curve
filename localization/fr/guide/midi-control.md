@@ -106,7 +106,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Audio Recorder | Démarrage et arrêt de l’enregistrement, et Auto (démarrage au son) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse et Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous et Level |
-| Loop Player | Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync et Level |
+| Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time et Level |
 | Metronome | Volume, Accent et Clicks |
 | Music Remote | Play/Pause, Next Track et Previous Track |
 | Score Viewer | Next Page et Previous Page |

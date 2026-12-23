@@ -623,6 +623,39 @@ FileFacts facts (const std::string& relativePath, double seconds, double rate = 
     return f;
 }
 
+void testGenres()
+{
+    using namespace Loops;
+
+    // Folders, from the pack down
+    const struct { std::vector<std::string> folders; const char* genres; } cases[]
+    {
+        { { "Its A Jazz Thing (Drumdrops)", "DDJT_158_JAZZ_LP_32" },       "Jazz" },
+        { { "Premium Hip Hop Samples", "R&B" },        "Hip-Hop, R&B" },
+        { { "UK Garage Nation", "loops" },       "Garage" },
+        { { "Garage Rock Drums" },       "Rock" },
+        { { "Minimal DnB" },       "Drum & Bass" },
+        { { "Drum & Bass Tools" },       "Drum & Bass" },
+        { { "Trapstep Ultra Pack" },       "Trap, Electronic" },
+        { { "Future RnB Soul" },        "R&B" },
+        { { "K-Pop Sample Pack" },       "Pop" },
+        { { "Dancehall Riddims" },       "World" },
+        { { "Drum Tools", "Disco Snares" },        "" },
+        { { "Disco Drums" },         "Dance" },
+        { { "Drums", "Funky Loops" },                                    "Funk" },
+        { { "Rocket Trapeze", "Popcorn" },         "" },
+    };
+
+    for (const auto& c : cases)
+    {
+        const auto found = genreNames (genresFromFolders (c.folders));
+        check ("genre of \"" + c.folders.front() + "\": " + (*c.genres != 0 ? c.genres : "none") + (found == c.genres ? "" : ", not " + found), found == c.genres);
+    }
+
+    for (int i = 0; i < numGenres; ++i)
+        check (std::string ("genre: \"") + genreName ((Genre) i) + "\" there and back", genresFromNames (genreName ((Genre) i)) == genreBit ((Genre) i));
+}
+
 void testDescribe()
 {
     std::printf ("\n-- Sources, in order\n");
@@ -673,6 +706,22 @@ void testDescribe()
         check ("a hit's number isn't a tempo", ! hit.tempo.known());
         check ("a one-shot by its folder", hit.role.value == Role::oneShot && hit.role.source == Source::folderName);
         check ("snare, by name", hit.kind.value == Kind::snare);
+    }
+
+    {
+        // A maker's name isn't what's in the pack; a groove's name on a hit doesn't make it a loop
+        const auto hit = describe (facts ("Dry Drums Vol.4 (Loop Loft)/Samples/Kit/Kit_HiHatFoot.wav", 0.48), nullptr);
+        check ("a pack's maker doesn't make it a loop: a hit", hit.role.value == Role::oneShot);
+        const auto ride = describe (facts ("Dry Drums Vol.4 (Loop Loft)/Samples/Kit/Kit_Ride.wav", 4.8), nullptr);
+        check ("nor a long ring", ride.role.value == Role::unknown);
+        const auto loop = describe (facts ("Dry Drums Vol.4 (Loop Loft)/Loops (Dry)/Take 1.wav", 4.8), nullptr);
+        check ("a folder's word still does", loop.role.value == Role::loop && loop.role.source == Source::folderName);
+        const auto pack = describe (facts ("Cymbal Loops (Somebody)/Take 1.wav", 4.8), nullptr);
+        check ("and a pack's own", pack.role.value == Role::loop);
+        const auto snare = describe (facts ("Pack/Snare/Snare Crushed Groove 1.wav", 0.51), nullptr);
+        check ("too short to be a loop, whatever its name", snare.role.value == Role::oneShot && snare.role.source == Source::length);
+        const auto fast = describe (facts ("Pack/Loops/Stutter Loop 160 BPM.wav", 0.75), nullptr);
+        check ("unless it's given a tempo", fast.role.value == Role::loop && fast.tempo.value == 160);
     }
 
     {
@@ -1533,6 +1582,73 @@ void testDetection()
     }
 
     check ("fix: the folder's back", away.moveFileTo (root));
+
+    {
+        // The user's own word on a loop's length, over its name's tempo too; and a favorite
+        Loops::LoopLibrary library (folder, true, true);
+        library.setUseSystemAnalysis (false);
+        waitFor ([&] { return ! library.isScanning(); }, 30.0);
+        waitFor ([] { return false; }, 0.5);
+        library.setBars (root, "Pack/keys loop 100 BPM.wav", 3);
+        const auto* keys = infoOf (library, "Pack/keys loop 100 BPM.wav");
+        check ("length: gives its tempo at once", keys != nullptr && keys->tempo.source == Source::user
+                                                      && std::abs (keys->tempo.value * keys->seconds / 60.0 - 3.0 * keys->beatsPerBar) < 1.0e-6);
+        check ("length: its key stays", keys != nullptr && keys->key.known());
+        library.setBars (root, "Pack/groove.wav", 1);
+        library.setTempoFactor (root, "Pack/groove.wav", 2.0);
+        library.setFavorite (root, "Pack/groove.wav", true);
+        check ("favorite: kept", library.isFavorite (root, "Pack/groove.wav") && ! library.isFavorite (root, "Pack/keys loop 100 BPM.wav"));
+        library.setPackGenre (root, "Pack", Loops::Genre::drumAndBass, true);
+        library.setPackGenre (root, "Pack", Loops::Genre::rnb, true);
+        library.setPackGenre (root, "Pack", Loops::Genre::rnb, false);
+
+        // The user's own
+        const auto dub = library.addGenre ("Dub"), wrong = library.addGenre ("Wrong"), acid = library.addGenre (" Acid, Deep ");
+        library.setPackGenre (root, "Pack", (Loops::Genre) acid, true);
+        library.setPackGenre (root, "Pack", (Loops::Genre) wrong, true);
+        check ("genre: one's own, tidied", library.getGenreName (acid) == "Acid  Deep" && Loops::LoopLibrary::isOwnGenre (acid));
+        check ("genre: one there already is that one", library.addGenre ("dub") == dub && library.addGenre ("jazz") == (int) Loops::Genre::jazz && library.addGenre (" ") < 0);
+        check ("genre: renamed, not to one there", library.renameGenre (acid, "Acid") && ! library.renameGenre (acid, "Dub")
+                                                       && ! library.renameGenre ((int) Loops::Genre::jazz, "Swing"));
+        library.removeGenre (wrong);
+        check ("genre: deleted, the rest keep their numbers", library.findGenre ("Wrong") < 0 && library.findGenre ("Acid") == acid);
+        waitFor ([] { return false; }, 0.5);
+    }
+
+    {
+        Loops::LoopLibrary library (folder, true, true);
+        library.setUseSystemAnalysis (false);
+        waitFor ([&] { return ! library.isScanning(); }, 30.0);
+        waitFor ([] { return false; }, 0.5);
+
+        {
+            Loops::LoopInfo jazz;
+            jazz.pack = "Pack";
+            jazz.genres = Loops::genresFromNames ("Jazz, R&B");
+            const auto& r = *library.getRoots().front();
+            check ("genre: a pack's, saved, with one's own", library.hasPackGenres (root, "Pack")
+                                                                 && library.getGenreNames (Loops::LoopLibrary::getGenres (r, jazz)) == "Jazz, Drum & Bass, Acid");
+            check ("genre: one deleted isn't saved", library.findGenre ("Dub") >= 0 && library.findGenre ("Wrong") < 0);
+            jazz.pack = "Another";
+            check ("genre: another pack's as named", Loops::LoopLibrary::getGenres (r, jazz) == jazz.genres);
+            library.clearPackGenres (root, "Pack");
+            check ("genre: back as named", ! library.hasPackGenres (root, "Pack"));
+        }
+
+        const auto* keys = infoOf (library, "Pack/keys loop 100 BPM.wav");
+        const auto* groove = infoOf (library, "Pack/groove.wav");
+        check ("length: saved", keys != nullptr && keys->tempo.source == Source::user
+                                    && std::abs (keys->tempo.value * keys->seconds / 60.0 - 3.0 * keys->beatsPerBar) < 1.0e-6);
+        check ("length: doubled after, saved", groove != nullptr && std::abs (groove->tempo.value * groove->seconds / 60.0 - 2.0 * groove->beatsPerBar) < 1.0e-6);
+        check ("favorite: saved", library.isFavorite (root, "Pack/groove.wav"));
+        library.setFavorite (root, "Pack/groove.wav", false);
+    }
+
+    {
+        Loops::LoopLibrary library (folder, false, false);
+        check ("favorite: taken back", ! library.isFavorite (root, "Pack/groove.wav"));
+    }
+
     check ("detection: the loop folder is untouched", snapshot (root) == before);
     base.deleteRecursively();
 }
@@ -1545,6 +1661,7 @@ int main()
     testLengthFit();
     testNameKey();
     testNameKind();
+    testGenres();
     testDescribe();
     testGrouping();
     testDawDatabase();

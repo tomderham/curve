@@ -106,7 +106,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse और Half Speed |
 | Player | Play/Pause, Stop, Next Track, Previous और Level |
-| Loop Player | Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync और Level |
+| Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time और Level |
 | Metronome | Volume, Accent और Clicks |
 | Music Remote | Play/Pause, Next Track और Previous Track |
 | Score Viewer | Next Page और Previous Page |

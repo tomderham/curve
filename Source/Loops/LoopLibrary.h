@@ -21,6 +21,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace Loops
@@ -57,7 +58,11 @@ public:
         int filesSeen = 0;                           // by the scan going on
         ScanSummary summary;                         // the last scan's
         int generation = 0;                          // of its index, from scans
-        std::map<std::string, double> tempoFactors;  // the user's fixes since opening, which an index read before them lacks
+        std::map<std::string, LoopIndex::Analysis> fixes;   // the user's to tempos since opening, which an index read before them lacks
+        std::set<std::string> favorites;             // by path from the folder
+
+        struct PackGenres { Genres added = 0, removed = 0; };
+        std::map<std::string, PackGenres> packGenres;   // the user's changes to what a pack's names give
 
         bool isOnline() const { return folder.isDirectory(); }
     };
@@ -88,6 +93,43 @@ public:
         root's analysis file, never in the loop's. */
     void setTempoFactor (const juce::File& root, const std::string& relativePath, double factor);
 
+    /** A loop's tempo as the user gives it, by its length: that many bars of its beats. It's used
+        before any other, exactly. Saved as setTempoFactor()'s is. */
+    void setBars (const juce::File& root, const std::string& relativePath, int bars);
+
+    /** The user's favorites, kept with the library's settings. */
+    bool isFavorite (const juce::File& root, const std::string& relativePath) const;
+    void setFavorite (const juce::File& root, const std::string& relativePath, bool favorite);
+
+    /** The genres there are, numbered: Loops::Genre's, then the user's own. A number whose name is
+        empty isn't in use: its genre was deleted. */
+    int getNumGenres() const                        { return numGenres + (int) ownGenres.size(); }
+    juce::String getGenreName (int genre) const;
+    juce::String getGenreNames (Genres genres) const    { return juce::String::fromUTF8 (genreNames (genres, ownGenres).c_str()); }
+    static bool isOwnGenre (int genre)              { return genre >= numGenres; }
+
+    /** The number of the genre with this name, whatever its case, or -1. */
+    int findGenre (const juce::String& name) const;
+
+    /** Adds a genre of the user's own, and gives its number; or that of the one there with that name.
+        -1 if the name's empty, or there are too many. Kept with the library's settings. */
+    int addGenre (const juce::String& name);
+
+    /** Renames one of the user's own (false if the name's empty or taken), or deletes it, from every pack. */
+    bool renameGenre (int genre, const juce::String& name);
+    void removeGenre (int genre);
+
+    /** A loop's genres: its names', with the user's changes to its pack's. */
+    static Genres getGenres (const Root&, const LoopInfo&);
+
+    /** Puts every loop of a pack in a genre, or takes them out, whatever their names say. Kept
+        with the library's settings. */
+    void setPackGenre (const juce::File& root, const std::string& pack, Genre, bool isIn);
+
+    /** Whether the user has changed a pack's genres, and back to what its names give. */
+    bool hasPackGenres (const juce::File& root, const std::string& pack) const;
+    void clearPackGenres (const juce::File& root, const std::string& pack);
+
     /** Detection's progress: loops analyzed of those it has to, and whether it's at work. */
     int getDetectionDone() const                    { return detector != nullptr ? detector->getDone() : 0; }
     int getDetectionTotal() const                   { return detector != nullptr ? detector->getTotal() : 0; }
@@ -113,6 +155,7 @@ private:
     std::vector<std::unique_ptr<Root>> roots;
     std::vector<std::unique_ptr<LoopScanner>> scanners;     // one a root, in step with roots
     bool useDawAnalysis = true, useSystemAnalysis = true;
+    std::vector<std::string> ownGenres;                     // the user's, by name; empty for one deleted
     std::unique_ptr<LoopDetector> detector;
     int shownDetected = -1;
 
@@ -121,7 +164,8 @@ private:
     void saveSettings() const;
     void startScan (size_t index);
     Root* findRoot (const juce::File&);
-    static std::shared_ptr<const LoopIndex> withTempoFactors (const Root&, std::shared_ptr<const LoopIndex>);
+    void fix (Root&, const std::string& relativePath, const LoopIndex::Analysis&);
+    static std::shared_ptr<const LoopIndex> withFixes (const Root&, std::shared_ptr<const LoopIndex>);
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (LoopLibrary)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoopLibrary)

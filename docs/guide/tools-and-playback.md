@@ -101,18 +101,22 @@ A loop's tempo, key and kind come from its file and folder names, then from info
 
 To choose and play loops:
 
-- Search by name, or use the menus to show only one kind, tempo, key or pack (a folder inside the one you added). Click a column's heading to sort by it.
-- Click a loop to play it. The up and down arrow keys then play the ones above and below it. **Play** plays the loop selected in the list, or the selected slot if there isn't one, and **Stop** stops whatever is playing.
+- Search by name, or use the buttons and menus to show only one kind, tempo, key or pack (a folder inside the one you added). Click a column's heading to sort by it. **Loops** leaves out files Curve can't tell are loops, unless their names or the files themselves give a tempo; **Loops and one-shots** shows them too.
+- The second row of buttons shows only one genre, which comes from the names of a loop's pack and folders. **No Genre** shows the loops whose names don't give one. To set a genre for a whole pack, right-click one of its loops. **New Genre...** in the same menu adds one of your own, which you can rename or delete by right-clicking it in the row. In a narrow window, swipe either row sideways for the rest.
+- Click the star beside a loop to add it to your favorites. **★ Favorites** shows only those.
+- Click a loop to play it. The up and down arrow keys then choose the ones above and below it, and play them if a loop is playing. The round **Play** button, or the space bar, plays or pauses the loop shown beside it, and plays it on from the same place. If the transport is playing, the loop comes back in time with it. The square button stops the loop and goes back to its start.
 - With the transport stopped, a loop starts at once, at the preset's tempo. When the transport starts, the loop starts again from bar 1, and when the transport stops, so does the loop.
 - **Launch** sets when the next loop starts: on the next bar (Bar), on the next beat (Beat) or at once (Immediately).
-- **Slots** shows eight slots, to keep loops ready in. Drag a loop into a slot, then click the slot to play or stop it. Each slot has its own volume and pitch. Right-click a slot for its menu. The arrows beside the slots play the previous or next one. To play slots from MIDI pads or footswitches, click each one during [MIDI Learn](midi-control.md).
+- **Slots** shows eight slots, to keep loops ready in. Click an empty slot to keep the loop you've chosen there, with the pitch, speed and part you've set, or drag one in from the list. Click a filled slot to play or stop it. Each slot has its own volume and settings. Right-click a slot for its menu. The arrows beside the slots play the previous or next one. To play slots from MIDI pads or footswitches, click each one during [MIDI Learn](midi-control.md). **Empty** empties all the slots.
 
-The controls under the top bar act on the loop that's playing, or the last one played:
+The controls at the top act on the loop shown there, which is the one that's playing, or the last one you chose:
 
-- The first two shift its pitch, by up to 12 semitones either way, and fine-tune it in cents.
-- **Follow** matches its pitch to the song. Choose the song's key in the menu beside it, and a pitched loop moves to that key, by up to six semitones. A minor loop in a major song moves to the relative minor. For a drum loop, the menu sets the note to tune the kick to.
-- **Sync** plays it at the preset's tempo. With it off, set the loop's speed, from 50% to 200%, without changing its pitch. **Own** goes back to the loop's own tempo.
-- **½×** and **2×** halve or double its tempo, for when Curve has read it as twice or half what it is. Curve remembers the change, and the file stays as it was.
+- Drag across the waveform to play only part of the loop, from beat to beat. Drag the part to move it, or its edges to resize it. Double-click for the whole loop. To place it off the beat, hold Option as you drag, or point at the waveform and choose a finer step, or Off, from **Snap**. If Curve doesn't know the loop's tempo, there are no beats to keep to: right-click the waveform and choose **Set Length to Snap**.
+- **Pitch** shifts it by up to 12 semitones either way: click **−** or **+**, drag the bar, or click the number to type one. The smaller bar fine-tunes it in cents. Double-click either to go back to 0.
+- **Match Key** matches its pitch to the song. Choose the song's key, and pitched loops move to that key, by up to six semitones. A minor loop in a major song moves to the relative minor. For a drum loop, it's **Tune Kick**, which sets the note to tune kicks to. **Original** leaves this loop at its own pitch, whatever the others do.
+- **Sync** plays it at the preset's tempo. **½×** plays it in half-time, **2×** in double-time, and **1×** as normal. If Curve doesn't know the loop's tempo, it asks how long the loop is.
+- **Free** plays it at any speed, from 50% to 200%, without changing its pitch. Drag the bar, or click the number to type a tempo. Double-click it, or click **1×**, to go back to the loop's own tempo.
+- If Curve has read a loop's tempo wrong, right-click the loop in the list and choose its **Length**, or **Halve the Tempo** or **Double the Tempo**. Curve remembers the change, and the file stays as it was.
 
 The slots, their settings and Launch are saved with the preset.
 
