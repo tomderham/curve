@@ -473,6 +473,10 @@ struct Settings
     /** Room EQ: how far the bass of a centered sound is corrected toward the direct sound's, 0 to 1. */
     double roomEq = 0.0;
 
+    /** Whether the direct sound's level stays the same at any distance. If not, the whole output falls
+        as the speakers move away and rises as they come closer (see outputGain). */
+    bool holdLevel = true;
+
     bool operator== (const Settings& o) const noexcept
     {
         const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-9; };
@@ -483,7 +487,8 @@ struct Settings
         return same (widthMeters, o.widthMeters) && same (lengthMeters, o.lengthMeters) && same (heightMeters, o.heightMeters)
             && same (distanceMeters, o.distanceMeters) && same (angleDegrees, o.angleDegrees) && same (treatment, o.treatment)
             && same (reflections, o.reflections) && finish == o.finish && monitors == o.monitors
-            && same (headSize, o.headSize) && same (pinnaSize, o.pinnaSize) && console == o.console && same (roomEq, o.roomEq);
+            && same (headSize, o.headSize) && same (pinnaSize, o.pinnaSize) && console == o.console && same (roomEq, o.roomEq)
+            && holdLevel == o.holdLevel;
     }
     bool operator!= (const Settings& o) const noexcept { return ! (*this == o); }
 };
@@ -770,8 +775,10 @@ inline Layout layout (const Settings& s) noexcept
         l.angleDegrees = std::atan2 (side, y - flushDepth) * 180.0 / pi;
         return l;
     }
+    // The width's limit first: a distance it doesn't allow mustn't move the listener back either
+    d = std::min (d, (0.5 * l.width - wallGap) / sine);
     const double y = std::min (l.length - wallGap, std::max (listenerShare * l.length, d * cosine + wallGap));
-    d = std::min ({ d, (y - wallGap) / cosine, (0.5 * l.width - wallGap) / sine });
+    d = std::min (d, (y - wallGap) / cosine);
     l.distance = d;
 
     const double z = std::min (earHeight, l.height - wallGap);
@@ -2051,10 +2058,28 @@ inline ConvolutionDsp::Matrix makeNatural (double rate, const Settings& settings
     return m;
 }
 
-/** The model's four impulse responses at a rate. */
+/** The gain for the speakers' distance: 1 with Hold Level (and in Classic, which has no distance).
+    Without, a real speaker's: 6 dB down for each doubling, 1 at the distance its kind is usually listened
+    to from. The distance is the one the room allows, which may be less than set. */
+inline double outputGain (const Settings& settings)
+{
+    if (settings.model != Model::natural || settings.holdLevel)
+        return 1.0;
+    return defaultDistanceMeters[(int) settings.monitors] / Natural::layout (settings).distance;
+}
+
+/** The model's four impulse responses at a rate, before outputGain. */
 inline ConvolutionDsp::Matrix makeResponses (double rate, const Settings& settings)
 {
     return settings.model == Model::natural ? makeNatural (rate, settings) : makeClassic (rate, settings);
+}
+
+inline void applyGain (ConvolutionDsp::Matrix& responses, double gain)
+{
+    for (auto& row : responses)
+        for (auto& path : row)
+            for (auto& v : path)
+                v = (float) (v * gain);
 }
 
 /** The responses' envelope for the window's picture: a sound from both speakers at each ear, in equal

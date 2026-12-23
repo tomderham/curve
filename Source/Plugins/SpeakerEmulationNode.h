@@ -102,6 +102,13 @@ public:
     /** A mixing console in front of the listener (on or off); Room EQ, how far the bass is corrected (%). */
     InternalParameter& getConsoleParameter() noexcept      { return *consoleParam; }
     InternalParameter& getRoomEqParameter() noexcept    { return *roomEqParam; }
+    /** On: the speakers' level stays the same at any distance. Off: it falls with distance, as a real one does. */
+    InternalParameter& getHoldLevelParameter() noexcept { return *holdLevelParam; }
+
+    /** What the window shows for these values of Distance and Angle: the ones the room allows, with the
+        other settings as they are, which may be less than set. */
+    juce::String getDistanceText (double set) const;
+    juce::String getAngleText (double set) const;
 
     /** Whether the responses for the current settings are still being made (what plays is the last
         settings'). For the window; never waits for the build. */
@@ -145,6 +152,7 @@ private:
     InternalParameter* pinnaParam = nullptr;
     InternalParameter* consoleParam = nullptr;
     InternalParameter* roomEqParam = nullptr;
+    InternalParameter* holdLevelParam = nullptr;
     std::atomic<int> lastMonitors { 0 };
     std::atomic<bool> loadingState { false };   // a preset's own Distance stays
 
@@ -157,6 +165,7 @@ private:
     std::mutex buildLock;
     double builtRate = 0.0;                       // under buildLock
     SpeakerEmulationDsp::Settings builtSettings;  // under buildLock
+    ConvolutionDsp::Matrix builtResponses;        // under buildLock; before the distance's gain
     SpeakerEmulationDsp::Tail builtPicture;       // under buildLock
     int buildsMade = 0;                           // under buildLock
     std::atomic<double> preparedRate { 0.0 };

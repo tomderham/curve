@@ -84,6 +84,9 @@ public:
         consoleButton.setColour (juce::ToggleButton::tickColourId, Curve::Colours::accent);
         consoleButton.setTooltip ("Adds the reflections of a mixing console in front of you");
         content.addAndMakeVisible (consoleButton);
+        holdLevelButton.setColour (juce::ToggleButton::tickColourId, Curve::Colours::accent);
+        holdLevelButton.setTooltip ("Off, the speakers get quieter as Distance goes up");
+        content.addAndMakeVisible (holdLevelButton);
 
         monitorsBox.addItemList ({ "Mains", "Midfield", "Coaxial", "Nearfield" }, 1);
         monitorsBox.setTooltip ("What kind of speakers they are");
@@ -106,6 +109,11 @@ public:
         finishLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (finishLabel);
         finishBinding = std::make_unique<InternalComboBoxBinding> (node.getFinishParameter(), finishBox);
+
+        // Where the speakers stand, which in a small room may be less than set
+        distanceSlider.textFromValueFunction = [this] (double v) { return node.getDistanceText (v); };
+        angleSlider.textFromValueFunction = [this] (double v) { return node.getAngleText (v); };
+        showPlacement();
 
         // While a change is being made into the new room, the last one plays: say so
         updatingLabel.setText (juce::String::fromUTF8 ("Updating\xe2\x80\xa6"), juce::dontSendNotification);
@@ -168,8 +176,9 @@ private:
             L::placeKnobInSlot (angleSlider, angleLabel, 1, slotWidth, secondRowTop);
             const int left = 10 + 2 * slotWidth;
             monitorsLabel.setBounds (left, secondRowTop, slotWidth, L::labelHeight);
-            monitorsBox.setBounds (left + 2, secondRowTop + 28, slotWidth - 6, 22);
-            consoleButton.setBounds (left + 6, secondRowTop + 60, slotWidth - 12, 22);
+            monitorsBox.setBounds (left + 2, secondRowTop + 22, slotWidth - 6, 22);
+            consoleButton.setBounds (left - 4, secondRowTop + 49, slotWidth + 3, 22);
+            holdLevelButton.setBounds (left - 4, secondRowTop + 73, slotWidth + 3, 22);
             L::placeKnobInSlot (headSlider, headLabel, 3, slotWidth, secondRowTop);
             L::placeKnobInSlot (pinnaSlider, pinnaLabel, 4, slotWidth, secondRowTop);
             L::placeKnobInSlot (roomEqSlider, roomEqLabel, 5, slotWidth, secondRowTop);
@@ -222,7 +231,7 @@ private:
                                                                 &reflectionsLabel, &distanceSlider,
                                                                 &distanceLabel, &angleSlider, &angleLabel, &monitorsBox, &monitorsLabel,
                                                                 &headSlider, &headLabel, &pinnaSlider, &pinnaLabel, &roomEqSlider,
-                                                                &roomEqLabel, &consoleButton, &finishBox, &finishLabel })
+                                                                &roomEqLabel, &consoleButton, &holdLevelButton, &finishBox, &finishLabel })
             c->setVisible (natural);
 
         setBaseSizes ({ baseWidth, baseHeight });
@@ -238,8 +247,22 @@ private:
         distanceSlider.setTooltip ("How far the speakers are from you");
     }
 
+    /** Distance's and Angle's text: it also depends on the room, the speakers and each other. */
+    void showPlacement()
+    {
+        const auto distance = node.getDistanceText (distanceSlider.getValue()), angle = node.getAngleText (angleSlider.getValue());
+        if (distance != distanceShown)
+            distanceSlider.updateText();
+        if (angle != angleShown)
+            angleSlider.updateText();
+        distanceShown = distance;
+        angleShown = angle;
+    }
+
     void timerCallback() override
     {
+        showPlacement();
+
         const bool updating = node.isUpdating();
         if (updating != updatingLabel.isVisible())
             updatingLabel.setVisible (updating);
@@ -253,6 +276,7 @@ private:
     SpeakerEmulationNode& node;
     bool natural = false;
     int pictureShown = 0;   // which build's
+    juce::String distanceShown, angleShown;
     Curve::Faceplate::GraphPanel graph;
     juce::Label updatingLabel;
     juce::Label titleLabel, monitorsLabel, finishLabel;
@@ -262,7 +286,7 @@ private:
                 angleLabel, headLabel, pinnaLabel, roomEqLabel;
     juce::Slider ambienceSlider, sizeSlider, dampingSlider, widthSlider, lengthSlider, heightSlider, treatmentSlider, reflectionsSlider, distanceSlider,
                  angleSlider, headSlider, pinnaSlider, roomEqSlider;
-    juce::ToggleButton consoleButton { "Console" };
+    juce::ToggleButton consoleButton { "Console" }, holdLevelButton { "Hold Level" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &modelButtons[0], &modelButtons[1] }, 1 };
     InternalSliderBinding ambienceBinding  { node.getAmbienceParameter(), ambienceSlider };
@@ -279,6 +303,7 @@ private:
     InternalSliderBinding pinnaBinding     { node.getPinnaParameter(), pinnaSlider };
     InternalSliderBinding roomEqBinding    { node.getRoomEqParameter(), roomEqSlider };
     InternalButtonBinding consoleBinding      { node.getConsoleParameter(), consoleButton };
+    InternalButtonBinding holdLevelBinding { node.getHoldLevelParameter(), holdLevelButton };
     InternalButtonBinding bypassBinding    { node.getBypassParam(), bypassSwitch };
     std::unique_ptr<InternalComboBoxBinding> monitorsBinding, finishBinding;
 };

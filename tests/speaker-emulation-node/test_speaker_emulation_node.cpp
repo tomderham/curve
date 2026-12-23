@@ -157,6 +157,7 @@ int main()
         a.getConsoleParameter().set (1.0f);
         a.getRoomEqParameter().set (40.0f);
         a.getFinishParameter().set (1.0f);
+        a.getHoldLevelParameter().set (0.0f);
         juce::MemoryBlock state;
         a.getStateInformation (state);
         SpeakerEmulationNode b;
@@ -168,7 +169,7 @@ int main()
                && std::abs (b.getTreatmentParameter().get() - 70.0f) < 0.01f && std::abs (b.getReflectionsParameter().get() - 30.0f) < 0.01f
                && b.getMonitorsParameter().getIndex() == 3 && std::abs (b.getHeadParameter().get() - 108.0f) < 0.01f
                && std::abs (b.getPinnaParameter().get() - 91.0f) < 0.01f && b.getConsoleParameter().isOn()
-               && std::abs (b.getRoomEqParameter().get() - 40.0f) < 0.01f && b.getFinishParameter().getIndex() == 1);
+               && std::abs (b.getRoomEqParameter().get() - 40.0f) < 0.01f && b.getFinishParameter().getIndex() == 1 && ! b.getHoldLevelParameter().isOn());
 
         // A preset from before Natural: Classic
         juce::XmlElement old ("SPEAKER_EMULATION_SETTINGS");
@@ -178,6 +179,7 @@ int main()
         juce::AudioProcessor::copyXmlToBinary (old, oldState);
         b.setStateInformation (oldState.getData(), (int) oldState.getSize());
         check ("State: a preset from before Natural is Classic", b.getModelParameter().getIndex() == 0);
+        check ("State: a preset from before Hold Level holds it", b.getHoldLevelParameter().isOn());
         check ("State: a preset from before Finish is Panels", b.getFinishParameter().getIndex() == 0);
 
         SpeakerEmulationNode node;
@@ -218,6 +220,43 @@ int main()
                    && std::abs (fresh.getPinnaParameter().get() - (float) (100.0 * defaults.pinnaSize)) < 0.01f
                    && fresh.getConsoleParameter().isOn() == defaults.console
                    && std::abs (fresh.getRoomEqParameter().get() - (float) (100.0 * defaults.roomEq)) < 0.01f);
+        }
+
+        // The window's Distance and Angle: what the room allows; the settings stay, for a larger room
+        {
+            SpeakerEmulationNode n;
+            n.getModelParameter().set (1.0f);
+            const auto degrees = [] (int d) { return juce::String (d) + juce::String::fromUTF8 ("\xc2\xb0"); };
+            check ("Placement: as set where it fits", n.getDistanceText (2.5) == "2.50 m" && n.getAngleText (30.0) == degrees (30));
+            n.getDistanceParameter().set (10.0f);
+            check ("Placement: 10 m in a 7.5 m room reads what fits", n.getDistanceText (10.0) == "7.24 m" && n.getAngleText (30.0) == degrees (19));
+            n.getWidthParameter().set (12.0f);
+            n.getLengthParameter().set (15.0f);
+            check ("Placement: in a large room, as set again", n.getDistanceText (n.getDistanceParameter().get()) == "10.00 m"
+                                                                    && n.getAngleText (n.getAngleParameter().get()) == degrees (30));
+        }
+
+        // Hold Level off: the same responses, quieter further away; and back, exactly as they were
+        {
+            SpeakerEmulationNode n;
+            n.getModelParameter().set (1.0f);
+            n.getWidthParameter().set (8.0f);   // wide enough for 5 m
+            n.getDistanceParameter().set (5.0f);
+            n.prepareToPlay (rate, 64);
+            SpeakerEmulationDsp::Settings far;
+            far.model = SpeakerEmulationDsp::Model::natural;
+            far.widthMeters = 8.0;
+            far.distanceMeters = 5.0;
+            const auto held = SpeakerEmulationDsp::makeNatural (rate, far);
+            auto half = held;
+            SpeakerEmulationDsp::applyGain (half, 0.5);
+            check ("Hold Level: on at first, the level held", n.getHoldLevelParameter().isOn()
+                                                                  && errorAgainst (impulseResponse (n, rate, length), held) < 1.0e-5);
+            n.getHoldLevelParameter().set (0.0f);
+            check ("Hold Level off, twice the default distance: half the level", n.waitUntilBuilt (2000)
+                                                                                     && errorAgainst (impulseResponse (n, rate, length), half) < 1.0e-5);
+            n.getHoldLevelParameter().set (1.0f);
+            check ("Hold Level on again: as it was", n.waitUntilBuilt (2000) && errorAgainst (impulseResponse (n, rate, length), held) < 1.0e-5);
         }
 
         // Distance follows Monitors while it's at the kind's default; not once it's set, nor from a preset

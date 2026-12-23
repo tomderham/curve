@@ -101,7 +101,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Model, Amount और Angle |
-| Headphone Speaker Emulation | Model, Finish, Monitors, Console और इसके नॉब |
+| Headphone Speaker Emulation | Model, Finish, Monitors, Console, Hold Level और इसके नॉब |
 | A/B Switch | Select |
 | Audio Recorder | Record शुरू और बंद करना, और Auto (आवाज़ पर शुरू) |
 | Looper | Loop, Stop/Play, Undo/Redo, Clear, Play Once, Loop Volume, Older Layers, Reverse और Half Speed |

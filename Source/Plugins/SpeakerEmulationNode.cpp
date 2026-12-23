@@ -189,6 +189,11 @@ SpeakerEmulationNode::SpeakerEmulationNode()
         finishParam = p.get();
         addHostedParameter (std::move (p));
     }
+    {
+        auto p = InternalParameter::makeBool ("holdLevel", "Hold Level", SpeakerEmulationDsp::Settings().holdLevel);
+        holdLevelParam = p.get();
+        addHostedParameter (std::move (p));
+    }
 
     lastMonitors = monitorsParam->getIndex();
     monitorsParam->addListener (this);
@@ -223,7 +228,22 @@ SpeakerEmulationDsp::Settings SpeakerEmulationNode::currentSettings() const
     s.pinnaSize = pinnaParam->get() / 100.0;
     s.console = consoleParam->isOn();
     s.roomEq = roomEqParam->get() / 100.0;
+    s.holdLevel = holdLevelParam->isOn();
     return s;
+}
+
+juce::String SpeakerEmulationNode::getDistanceText (double set) const
+{
+    auto s = currentSettings();
+    s.distanceMeters = set;
+    return juce::String (SpeakerEmulationDsp::Natural::layout (s).distance, 2) + " m";
+}
+
+juce::String SpeakerEmulationNode::getAngleText (double set) const
+{
+    auto s = currentSettings();
+    s.angleDegrees = set;
+    return juce::String (juce::roundToInt (SpeakerEmulationDsp::Natural::layout (s).angleDegrees)) + juce::String::fromUTF8 ("\xc2\xb0");
 }
 
 double SpeakerEmulationNode::getTailLengthSeconds() const
@@ -242,7 +262,15 @@ void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settin
     if (std::abs (rate - builtRate) < 0.01 && settings == builtSettings)
         return;
 
-    const auto responses = SpeakerEmulationDsp::makeResponses (rate, settings);
+    // Hold Level alone changed: the same room at another level, without the wait for a new one
+    auto sameButLevel = builtSettings;
+    sameButLevel.holdLevel = settings.holdLevel;
+    if (std::abs (rate - builtRate) >= 0.01 || settings != sameButLevel)
+        builtResponses = SpeakerEmulationDsp::makeResponses (rate, settings);
+
+    auto responses = builtResponses;
+    if (const double gain = SpeakerEmulationDsp::outputGain (settings); gain != 1.0)
+        SpeakerEmulationDsp::applyGain (responses, gain);
     player.offer (std::make_unique<ConvolutionDsp::Engine> (responses, 2, false, rate, 1.0));
     builtRate = rate;
     builtSettings = settings;
@@ -298,6 +326,7 @@ void SpeakerEmulationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("monitors", monitorsParam->getIndex());
     xml.setAttribute ("finish", finishParam->getIndex() == 1 ? "wood" : "panels");
     xml.setAttribute ("console", consoleParam->isOn());
+    xml.setAttribute ("holdLevel", holdLevelParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     xml.setAttribute ("version", 2);
     copyXmlToBinary (xml, destData);
@@ -364,6 +393,7 @@ void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInByte
             pinnaParam->set ((float) xml->getDoubleAttribute ("pinna", 100.0 * defaults.pinnaSize));
             consoleParam->set (xml->getBoolAttribute ("console", defaults.console) ? 1.0f : 0.0f);
             roomEqParam->set ((float) xml->getDoubleAttribute ("roomEq", 100.0 * defaults.roomEq));
+            holdLevelParam->set (xml->getBoolAttribute ("holdLevel", defaults.holdLevel) ? 1.0f : 0.0f);
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
 }

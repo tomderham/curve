@@ -1203,6 +1203,18 @@ void testNatural()
         }
         checkTrue ("Natural layout, free-standing speakers: listener and speakers at least 30 cm from every wall", inside);
 
+        // Wider apart than the room: Distance stops, and so do the listener and the speakers
+        {
+            Settings narrow = standing;
+            narrow.distanceMeters = 5.0;
+            const auto near = Natural::layout (narrow);
+            narrow.distanceMeters = Natural::maxDistance;
+            const auto beyond = Natural::layout (narrow);
+            checkTrue ("Natural layout, free-standing speakers: past what the width allows, nothing moves",
+                       near.distance < 5.0 && std::abs (near.distance - beyond.distance) < 1e-9
+                       && (near.listener - beyond.listener).length() < 1e-9 && (near.speakers[0] - beyond.speakers[0]).length() < 1e-9);
+        }
+
         // A large room has space to sit well back, as at the far end of a hall
         Settings far = settings;
         far.monitors = Monitors::midfield;
@@ -1259,6 +1271,42 @@ void testNatural()
 }
 
 //==============================================================================
+// Hold Level: on, and in Classic, no gain; off, 6 dB down per doubling of the distance the room allows
+void testHoldLevel()
+{
+    const auto db = [] (const Settings& s) { return 20.0 * std::log10 (outputGain (s)); };
+    Settings s;
+    s.widthMeters = 8.0;   // wide enough for 5 m
+    s.distanceMeters = 5.0;
+    s.holdLevel = false;
+    checkRange ("Hold Level off, Classic: no gain (dB)", db (s), 0.0, 0.0);
+    s.model = Model::natural;
+    s.holdLevel = true;
+    checkRange ("Hold Level on: no gain at 5 m (dB)", db (s), 0.0, 0.0);
+    s.holdLevel = false;
+    checkRange ("Hold Level off, Mains: twice the default distance (dB)", db (s), -6.03, -6.01);
+    s.distanceMeters = 1.25;
+    checkRange ("Hold Level off, Mains: half the default distance (dB)", db (s), 6.01, 6.03);
+
+    double worst = 0.0;
+    for (int kind = 0; kind < numMonitors; ++kind)
+    {
+        s.monitors = (Monitors) kind;
+        s.distanceMeters = defaultDistanceMeters[kind];
+        worst = std::max (worst, std::abs (db (s)));
+    }
+    checkRange ("Hold Level off: no gain at each kind's default distance (worst dB)", worst, 0.0, 1.0e-6);
+
+    s.widthMeters = Settings().widthMeters;
+    s.monitors = Monitors::nearfield;
+    s.distanceMeters = Natural::maxDistance;
+    const double allowed = Natural::layout (s).distance;
+    checkTrue ("Hold Level off: 10 m doesn't fit the default room", allowed < 6.0);
+    checkRange ("Hold Level off: the gain is for the distance that fits (dB off)",
+                db (s) - 20.0 * std::log10 (defaultDistanceMeters[(int) Monitors::nearfield] / allowed), -1.0e-6, 1.0e-6);
+}
+
+//==============================================================================
 // Played by the engine: an impulse on the left gives LL on the left and LR on the right
 void testEngine()
 {
@@ -1307,6 +1355,7 @@ int main()
     testSettings();
     testHead();
     testNatural();
+    testHoldLevel();
     testEngine();
     testCost();
 
