@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "EffectPresets.h"
+#include "LevelTrim.h"
 #include "TremoloDsp.h"
 #include "WindowViews.h"
 
@@ -112,6 +113,8 @@ private:
     TremoloDsp::VcaControls vcaControls (double bpm) const;
     TremoloDsp::AmpControls opticalControls (double bpm) const;
     TremoloDsp::AmpControls harmonicControls (double bpm) const;
+    /** The gain that brings a model, at its controls as they are, to the others' level. */
+    float trimFor (Model model) const;
     void resetModel (Model model);
     void processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song);
 
@@ -131,6 +134,7 @@ private:
     TremoloDsp::Vca vca;
     TremoloDsp::Optical optical;
     TremoloDsp::Harmonic harmonic;
+    Curve::LevelTrim trim;
     Model runningModel = Model::vca;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

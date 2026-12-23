@@ -129,31 +129,31 @@ public:
     {
         const auto area = getLocalBounds().toFloat();
         Curve::Faceplate::drawWell (g, area);
-        const auto plot = area.reduced (6.0f, 7.0f);
+        const auto plot = area.reduced (6.0f, 6.0f).withTrimmedLeft (34.0f).withTrimmedBottom (10.0f);
 
         const auto xFor = [&] (double hz) { return plot.getX() + plot.getWidth() * (float) (std::log (hz / lowHz) / std::log (highHz / lowHz)); };
         const auto yFor = [&] (double dB) { return plot.getCentreY() - plot.getHeight() * 0.5f * (float) (juce::jlimit (-rangeDb, rangeDb, dB) / rangeDb); };
 
-        // The grid: every 6 dB, and 100 Hz, 1 kHz and 10 kHz, with their labels
+        // The grid: every 6 dB, and 100 Hz, 1 kHz and 10 kHz, with their labels beside the plot
         g.setFont (juce::FontOptions (9.0f));
         for (int dB = -12; dB <= 12; dB += 6)
         {
             g.setColour (dB == 0 ? Palette::edge : Palette::edge.withAlpha (0.45f));
             g.fillRect (plot.getX(), yFor (dB) - 0.5f, plot.getWidth(), 1.0f);
-            if (dB != 0)
+            if (dB % 12 == 0)
             {
-                g.setColour (Palette::dimText.withAlpha (0.7f));
-                g.drawText ((dB > 0 ? "+" : "") + juce::String (dB), juce::Rectangle<float> (plot.getX() + 2.0f, yFor (dB) - 11.0f, 24.0f, 10.0f),
-                            juce::Justification::centredLeft);
+                g.setColour (Palette::dimText.withAlpha (0.8f));
+                g.drawText ((dB > 0 ? "+" : "") + juce::String (dB) + " dB", juce::Rectangle<float> (area.getX() + 2.0f, yFor (dB) - 6.0f, 34.0f, 12.0f),
+                            juce::Justification::centredRight);
             }
         }
         for (double hz : { 100.0, 1000.0, 10000.0 })
         {
             g.setColour (Palette::edge.withAlpha (0.45f));
             g.fillRect (xFor (hz) - 0.5f, plot.getY(), 1.0f, plot.getHeight());
-            g.setColour (Palette::dimText.withAlpha (0.7f));
-            g.drawText (hz >= 1000.0 ? juce::String ((int) (hz / 1000.0)) + "k" : juce::String ((int) hz),
-                        juce::Rectangle<float> (xFor (hz) + 2.0f, plot.getBottom() - 11.0f, 26.0f, 10.0f), juce::Justification::centredLeft);
+            g.setColour (Palette::dimText.withAlpha (0.8f));
+            g.drawText (hz >= 1000.0 ? juce::String ((int) (hz / 1000.0)) + " kHz" : juce::String ((int) hz) + " Hz",
+                        juce::Rectangle<float> (xFor (hz) - 20.0f, plot.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centred);
         }
 
         // The bands: a tick at each panel frequency
@@ -191,28 +191,6 @@ private:
     std::array<double, 240> pointsDb {}, pointsHz {};
 };
 }
-
-//==============================================================================
-/** The pedal's panel, behind its controls. */
-class PedalPanel final : public juce::Component
-{
-public:
-    PedalPanel()
-    {
-        setInterceptsMouseClicks (false, false);
-        setBufferedToImage (true);
-    }
-
-    void setColour (juce::Colour c) { colour = c; repaint(); }
-
-    void paint (juce::Graphics& g) override
-    {
-        Curve::Faceplate::drawPanel (g, getLocalBounds().toFloat().reduced (1.0f), Curve::Faceplate::panelColour (colour));
-    }
-
-private:
-    juce::Colour colour { Palette::accent };
-};
 
 //==============================================================================
 class GraphicEqEditor final : public Curve::ScalingEditor,
@@ -265,7 +243,7 @@ public:
         setBaseSizes ({ baseWidth, baseHeight }, {}, { reducedWidth, reducedHeight });
         openAtBaseSize();
         timerCallback();
-        startTimerHz (30);
+        startTimerHz (15);
     }
 
     ~GraphicEqEditor() override
@@ -368,7 +346,8 @@ private:
         const auto voicing = node.getVoicing();
         const auto colour = voicingColour (voicing);
         setAccent (colour);
-        panel.setColour (colour);
+        // An amber panel would be brown: charcoal instead
+        panel.setTint (voicing == Voicing::bass ? colour : Curve::Faceplate::charcoal);
         setCompactName (voicing == Voicing::bass ? "Bass EQ" : "Graphic EQ");
         for (auto* b : { &guitarButton, &bassButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
@@ -399,7 +378,7 @@ private:
     FaderLook faderLook;
     juce::Label titleLabel;
     juce::TextButton guitarButton { "Guitar" }, bassButton { "Bass" };
-    PedalPanel panel;
+    Curve::Faceplate::Backdrop panel;
     ResponseView response;
     juce::Rectangle<int> bypassArea;
     std::array<std::array<Fader, numBands>, 2> faders;

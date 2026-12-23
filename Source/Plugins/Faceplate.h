@@ -83,11 +83,51 @@ inline void drawWell (juce::Graphics& g, juce::Rectangle<float> area, float corn
     g.drawRoundedRectangle (area, corner, 1.0f);
 }
 
+/** The panel's colour with no tint, for an accent (orange, amber, tan) that would turn it brown. */
+const juce::Colour charcoal { 0xff2e2f35 };
+
 /** The panel's colour: the window's, washed with a little of the plug-in's own colour. */
 inline juce::Colour panelColour (juce::Colour accent)
 {
-    return juce::Colour (0xff2e2f35).interpolatedWith (accent, 0.10f);
+    return charcoal.interpolatedWith (accent, 0.10f);
 }
+
+/** A panel behind an effect's controls, filling its bounds, with thin lines between groups of them
+    (in the parent's coordinates); for a window whose picture isn't a GraphPanel. */
+class Backdrop final : public juce::Component
+{
+public:
+    Backdrop()
+    {
+        setInterceptsMouseClicks (false, false);
+        setBufferedToImage (true);
+    }
+
+    /** What tints the panel; charcoal, for a colour that would turn it brown. */
+    void setTint (juce::Colour newTint)
+    {
+        tint = newTint;
+        repaint();
+    }
+
+    void setDividers (std::vector<juce::Rectangle<int>> newDividers)
+    {
+        dividers = std::move (newDividers);
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        drawPanel (g, getLocalBounds().toFloat().reduced (1.0f), panelColour (tint));
+        g.setColour (juce::Colours::white.withAlpha (0.14f));
+        for (const auto& d : dividers)
+            g.fillRect (d - getPosition());
+    }
+
+private:
+    juce::Colour tint { charcoal };
+    std::vector<juce::Rectangle<int>> dividers;
+};
 
 /**
     Knobs for the modeled hardware's controls, inside Curve's value arc, in two kinds:

@@ -1331,9 +1331,10 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 if (const auto views = graph.getWindowViews (pluginID); ! views.empty())
                 {
                     PopupMenu viewMenu;
+                    const auto* const withViews = dynamic_cast<const Curve::HasWindowViews*> (proc);
 
                     for (const auto view : views)
-                        viewMenu.addItem (Curve::getWindowViewName (view), true, view == graph.getWindowView (pluginID),
+                        viewMenu.addItem (withViews != nullptr ? withViews->getViewName (view) : Curve::getWindowViewName (view), true, view == graph.getWindowView (pluginID),
                                           [this, view] { graph.setWindowView (pluginID, view); });
 
                     menu->addSubMenu ("Plug-in Window Shows", viewMenu);

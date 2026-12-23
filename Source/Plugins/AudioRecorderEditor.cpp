@@ -84,14 +84,14 @@ public:
         nameEditor.setTextToShowWhenEmpty ("Curve Recording YYYY-MM-DD HH.MM.SS", Curve::Colours::dimText.withAlpha (0.7f));
         nameEditor.setFont (juce::FontOptions (13.5f));
         nameEditor.setIndents (8, 5);
-        nameEditor.setTooltip ("Name for recordings, numbered in turn. Leave empty to use the date and time");
+        nameEditor.setTooltip ("Name for recordings, or empty for the date and time");
         nameEditor.setText (recorder.getFileName(), juce::dontSendNotification);
         nameEditor.onTextChange = [this] { recorder.setFileName (nameEditor.getText()); };
         nameEditor.onReturnKey = [] { juce::Component::unfocusAllComponents(); };
         addAndMakeVisible (nameEditor);
 
         formatBox.addItemList (AudioRecorderNode::getFormatNames(), 1);
-        formatBox.setTooltip ("File format. FLAC is lossless, at about half the size of WAV");
+        formatBox.setTooltip ("File format for new recordings");
         formatBox.onChange = [this]
         {
             recorder.setFormat ((AudioRecorderNode::Format) formatBox.getSelectedItemIndex());

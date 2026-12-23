@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "EffectPresets.h"
+#include "LevelTrim.h"
 #include "ModulationDsp.h"
 #include "WindowViews.h"
 
@@ -114,10 +115,9 @@ public:
     /** The shortest and longest delays (s) a model's controls reach, for the picture's scale. */
     static juce::Range<double> delayRange (Model);
 
-    /** For the editor's picture of the Analog Delay: its output's peak in `points` slices of the
-        first `seconds` after a short burst, through the whole circuit at the controls as they
-        are (ModulationDsp::previewEchoes). About 10 ms; call from the message thread. */
-    std::vector<float> previewEchoes (double seconds, int points) const { return ModulationDsp::previewEchoes (delayControls(), seconds, points); }
+    /** For the editor's picture of the Analog Delay: its echoes of a short burst, through the whole
+        circuit at the controls as they are (see ModulationDsp::previewEchoes). */
+    ModulationDsp::Echoes previewEchoes() const { return ModulationDsp::previewEchoes (delayControls()); }
 
     /** The BBD delay right now, in milliseconds, for the editor. */
     float getDelayMs() const noexcept { return delayMs.load (std::memory_order_relaxed); }
@@ -165,6 +165,7 @@ private:
     ModulationDsp::AnalogDelay delay;
     ModulationDsp::Vibrato vibrato;
     ModulationDsp::BassChorus bassChorus;
+    Curve::LevelTrim trim;
     Model runningModel = Model::flanger;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

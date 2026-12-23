@@ -12,7 +12,7 @@
 ==============================================================================
 */
 
-// The A/B Switch's window: a large button for each input or output, A to D, whether it switches
+// The A/B Switch's window: on and off in the title row, a large button for each input or output, A to D, whether it switches
 // inputs or outputs, and how many; the A to D (or 1 to 4) keys switch too, and Space goes back to
 // the one before.
 
@@ -27,10 +27,20 @@ class ABSwitchEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ABSwitchEditor (ABSwitchNode& owner)
-        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::none),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::inTitleRow),
           node (owner)
     {
         setCompactName ("A/B");
+
+        titleLabel.setText ("A/B Switch", juce::dontSendNotification);
+        titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+        titleLabel.setJustificationType (juce::Justification::centred);
+        content.addAndMakeVisible (titleLabel);
+
+        // Space goes back to the last choice, rather than pressing it
+        bypassSwitch.setWantsKeyboardFocus (false);
+        bypassSwitch.setTooltip ("Turn switching on or off");
+        bypassBinding.onParameterChanged = [this] { showBypass(); };
 
         for (size_t i = 0; i < buttons.size(); ++i)
         {
@@ -91,6 +101,7 @@ public:
 
         setWantsKeyboardFocus (true);
         showChoices();
+        showBypass();
         openAtBaseSize();
         startTimerHz (5);   // the buses can change elsewhere: a preset, Configure Audio I/O
     }
@@ -100,20 +111,18 @@ public:
         node.editorBeingDeleted (this);
     }
 
-    // The A and B buttons fill the top
-    bool hasTitleRow() const override { return false; }
-
     void layoutContent() override
     {
         constexpr int margin = 12, width = baseWidth - 2 * margin;
         const int n = shown;
+        titleLabel.setBounds (10, 10, baseWidth - 20, 20);
         for (int i = 0; i < n; ++i)
         {
             const int x0 = margin + width * i / n, x1 = margin + width * (i + 1) / n;
-            buttons[(size_t) i].setBounds (x0, margin, x1 - x0, 92);
+            buttons[(size_t) i].setBounds (x0, 38, x1 - x0, 92);
         }
 
-        constexpr int rowY = 118, rowHeight = 22, modeWidth = 56, countWidth = 28;
+        constexpr int rowY = 144, rowHeight = 22, modeWidth = 56, countWidth = 28;
         for (size_t i = 0; i < modes.size(); ++i)
             modes[i].setBounds (margin + modeWidth * (int) i, rowY, modeWidth, rowHeight);
         const int countsX = margin + modeWidth * (int) modes.size() + 6;
@@ -157,12 +166,19 @@ public:
     }
 
 private:
-    static constexpr int baseWidth = 340, baseHeight = 152;
+    static constexpr int baseWidth = 340, baseHeight = 178;
 
     void timerCallback() override
     {
         if (node.getNumChoices() != shown || node.getMode() != shownMode)
             showChoices();
+    }
+
+    /** Bypassed, no choice applies: they're dimmed. */
+    void showBypass()
+    {
+        for (auto& b : buttons)
+            b.setAlpha (node.getBypassParam().isOn() ? 0.4f : 1.0f);
     }
 
     void showChoices()
@@ -183,10 +199,9 @@ private:
         for (size_t i = 0; i < counts.size(); ++i)
         {
             const auto count = juce::String (ABSwitchNode::minChoices + (int) i);
-            counts[i].setTooltip (outputs ? count + " outputs. Removing one removes its connections"
-                                          : count + " inputs. Removing one removes its connections");
+            counts[i].setTooltip ("Switch between " + count + (outputs ? " outputs" : " inputs"));
         }
-        hint.setTooltip ("Press A to D, or 1 to 4, to switch. Space returns to the previous one");
+        hint.setTooltip ("Press a letter or its number to switch, or Space to go back");
 
         for (size_t i = 0; i < buttons.size(); ++i)
         {
@@ -208,9 +223,10 @@ private:
     std::array<juce::TextButton, ABSwitchNode::maxChoices> buttons;
     std::array<juce::TextButton, 2> modes;
     std::array<juce::TextButton, ABSwitchNode::maxChoices - ABSwitchNode::minChoices + 1> counts;
-    juce::Label hint;
+    juce::Label titleLabel, hint;
 
     InternalChoiceButtonsBinding binding { node.getSelectParameter(), { &buttons[0], &buttons[1], &buttons[2], &buttons[3] }, 1 };
+    InternalButtonBinding bypassBinding { node.getBypassParam(), bypassSwitch };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ABSwitchEditor)
 };

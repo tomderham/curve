@@ -47,6 +47,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "Headphone Crossfeed"; }
+    bool hasFootswitch() const override { return false; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return CrossfeedDsp::tailSeconds; }
@@ -66,6 +67,9 @@ public:
         earlier versions. */
     InternalParameter& getAmountParameter() noexcept { return *amountParam; }
     InternalParameter& getModelParameter() noexcept  { return *modelParam; }    // Classic, Natural
+    /** What each ear gets of one side's sound, as set, for the window's picture. */
+    CrossfeedDsp::Response previewResponse (double lowHz, double highHz, int points) const;
+
     InternalParameter& getAngleParameter() noexcept  { return *angleParam; }    // Natural's, in degrees
     InternalParameter& getBypassParam() noexcept     { return *bypassParam; }
 

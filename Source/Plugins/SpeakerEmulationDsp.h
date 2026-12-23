@@ -2057,4 +2057,92 @@ inline ConvolutionDsp::Matrix makeResponses (double rate, const Settings& settin
     return settings.model == Model::natural ? makeNatural (rate, settings) : makeClassic (rate, settings);
 }
 
+/** The responses' envelope for the window's picture: a sound from both speakers at each ear, in equal
+    slices over a round number of seconds, against the loudest (1); and how bright each slice is, 0 to 1. */
+struct Tail
+{
+    double seconds = 0.0;   // 0: none yet
+    std::vector<float> left, right, bright;
+};
+
+inline Tail previewTail (const ConvolutionDsp::Matrix& responses, double rate, int points)
+{
+    // As dull as a guitar, as the ear would weigh it
+    const double pole = std::exp (-2.0 * pi * 600.0 / rate);
+    std::array<std::vector<double>, 2> ears;
+    for (size_t ear = 0; ear < 2; ++ear)
+    {
+        const auto& a = responses[0][ear];
+        const auto& b = responses[1][ear];
+        auto& x = ears[ear];
+        x.assign (std::max (a.size(), b.size()), 0.0);
+        double dull = 0.0;
+        for (size_t n = 0; n < x.size(); ++n)
+        {
+            const double in = (n < a.size() ? (double) a[n] : 0.0) + (n < b.size() ? (double) b[n] : 0.0);
+            dull = pole * dull + (1.0 - pole) * in;
+            x[n] = dull;
+        }
+    }
+
+    // The shortest round time that holds it down to 60 dB under its start
+    const auto sliceLength = (size_t) std::max (1, (int) std::lround (0.003 * rate));
+    double loudest = 0.0;
+    size_t last = 0;
+    std::vector<double> slices;
+    for (size_t n = 0; n < std::max (ears[0].size(), ears[1].size()); ++n)
+    {
+        if (n % sliceLength == 0)
+            slices.push_back (0.0);
+        for (const auto& x : ears)
+            if (n < x.size())
+                slices.back() += x[n] * x[n];
+    }
+    for (auto v : slices)
+        loudest = std::max (loudest, v);
+    for (size_t k = 0; k < slices.size(); ++k)
+        if (slices[k] > 1.0e-6 * loudest)
+            last = k;
+
+    Tail tail;
+    if (loudest <= 0.0 || points <= 0)
+        return tail;
+    tail.seconds = 0.125;
+    while (tail.seconds < 0.003 * (double) (last + 1) && tail.seconds < 8.0)
+        tail.seconds *= 2.0;
+
+    const auto count = (size_t) points;
+    std::array<std::vector<double>, 3> sums;   // the ears' power, and both's slope
+    for (auto& v : sums)
+        v.assign (count, 0.0);
+    const double perSample = (double) count / (tail.seconds * rate);
+    for (size_t ear = 0; ear < 2; ++ear)
+        for (size_t n = 1; n < ears[ear].size(); ++n)
+        {
+            const auto k = (size_t) ((double) n * perSample);
+            if (k >= count)
+                break;
+            const double x = ears[ear][n], slope = x - ears[ear][n - 1];
+            sums[ear][k] += x * x;
+            sums[2][k] += slope * slope;
+        }
+
+    double top = 0.0, reference = 0.0;
+    for (size_t k = 0; k < count; ++k)
+        if (const double both = sums[0][k] + sums[1][k]; both > top)
+        {
+            top = both;
+            reference = 0.5 * std::log2 (sums[2][k] / both + 1.0e-12);
+        }
+    for (size_t k = 0; k < count; ++k)
+    {
+        const double both = sums[0][k] + sums[1][k];
+        tail.left.push_back ((float) std::sqrt (2.0 * sums[0][k] / top));
+        tail.right.push_back ((float) std::sqrt (2.0 * sums[1][k] / top));
+        const double octaves = both > 1.0e-9 * top ? 0.5 * std::log2 (sums[2][k] / both + 1.0e-12) - reference : -3.0;
+        tail.bright.push_back ((float) std::clamp (0.75 + 0.25 * octaves, 0.0, 1.0));
+    }
+    return tail;
+}
+
 } // namespace SpeakerEmulationDsp

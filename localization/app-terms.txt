@@ -64,6 +64,7 @@ Save Window Layout to
 Multi-Core Processing
 Show Program Selector
 Retry Failed Plug-ins
+Match to Audio Source
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -107,6 +108,7 @@ Accent First Beat
 Count-in complete
 New Master Preset
 Impulse Responses
+Power Button Only
 Check Intonation
 Werckmeister III
 Delete This Node
@@ -302,6 +304,7 @@ Rename...
 Move Left
 Rise Time
 Play Once
+Very High
 EQ Graph
 Loudness
 MIDI I/O
@@ -390,6 +393,7 @@ Filter
 Middle
 Edited
 Launch
+Medium
 Color
 Tuner
 Depth
@@ -453,6 +457,7 @@ Tune
 Solo
 Both
 Slim
+Best
 VCA
 OTA
 Pan

@@ -242,9 +242,22 @@ void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settin
     if (std::abs (rate - builtRate) < 0.01 && settings == builtSettings)
         return;
 
-    player.offer (std::make_unique<ConvolutionDsp::Engine> (SpeakerEmulationDsp::makeResponses (rate, settings), 2, false, rate, 1.0));
+    const auto responses = SpeakerEmulationDsp::makeResponses (rate, settings);
+    player.offer (std::make_unique<ConvolutionDsp::Engine> (responses, 2, false, rate, 1.0));
     builtRate = rate;
     builtSettings = settings;
+    builtPicture = SpeakerEmulationDsp::previewTail (responses, rate, 160);
+    ++buildsMade;
+}
+
+bool SpeakerEmulationNode::getNewPicture (int& made, SpeakerEmulationDsp::Tail& picture)
+{
+    std::unique_lock<std::mutex> lock (buildLock, std::try_to_lock);
+    if (! lock.owns_lock() || made == buildsMade)
+        return false;
+    made = buildsMade;
+    picture = builtPicture;
+    return true;
 }
 
 bool SpeakerEmulationNode::isUpdating()

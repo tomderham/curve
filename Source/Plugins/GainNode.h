@@ -49,12 +49,14 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
     InternalParameter& getGainParameter() noexcept  { return *gainParam; }  // dB
     InternalParameter& getMuteParameter() noexcept  { return *muteParam; }
+    InternalParameter& getBypassParam() noexcept    { return *bypassParam; }
 
 private:
     void updateTargetGain();
@@ -64,6 +66,7 @@ private:
 
     InternalParameter* gainParam = nullptr;
     InternalParameter* muteParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
     std::atomic<float> targetGainLinear { 1.0f };
 
     juce::LinearSmoothedValue<float> smoothedGain;

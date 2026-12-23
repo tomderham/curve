@@ -655,7 +655,7 @@ public:
 
         muteSwitch.setLitWhenToggled (true, "Muted", "Live");
         muteSwitch.setLedColour (Palette::danger);
-        muteSwitch.setTooltip ("Mute the output while you tune. Map a footswitch with MIDI Learn");
+        muteSwitch.setTooltip ("Mute the output while you tune");
         addAndMakeVisible (muteSwitch);
 
         toneButton.setTooltip ("Play the note you're tuning to, to tune by ear");

@@ -57,13 +57,13 @@ std::vector<Curve::EffectPresets::Preset> GraphicEqNode::makeFactoryPresets()
 {
     return {
         { "Solo Boost",    { { "model", "Guitar" }, { "guitar800", 4.0 }, { "guitar1k6", 4.0 }, { "guitarLevel", 4.0 } } },
-        { "Tight Low End", { { "model", "Guitar" }, { "guitar100", -6.0 }, { "guitar200", -3.0 } } },
+        { "Tight Low End", { { "model", "Guitar" }, { "guitar100", -6.0 }, { "guitar200", -3.0 }, { "guitarLevel", 3.0 } } },
         { "Tame Fizz",     { { "model", "Guitar" }, { "guitar3k2", -4.0 }, { "guitar6k4", -6.0 } } },
         { "Mid Scoop",     { { "model", "Guitar" }, { "guitar100", 2.0 }, { "guitar400", -4.0 }, { "guitar800", -6.0 }, { "guitar1k6", -3.0 },
-                             { "guitar6k4", 2.0 } } },
-        { "Bass Growl",    { { "model", "Bass" }, { "bass125", 2.0 }, { "bass500", 4.0 }, { "bass1k", 5.0 } } },
+                             { "guitar6k4", 2.0 }, { "guitarLevel", 3.0 } } },
+        { "Bass Growl",    { { "model", "Bass" }, { "bass125", 2.0 }, { "bass500", 4.0 }, { "bass1k", 5.0 }, { "bassLevel", -3.0 } } },
         { "Bass Slap",     { { "model", "Bass" }, { "bass62", 3.0 }, { "bass250", -4.0 }, { "bass500", -5.0 }, { "bass2k", 3.0 }, { "bass4k", 5.0 } } },
-        { "Warm Bass",     { { "model", "Bass" }, { "bass125", 3.0 }, { "bass2k", -3.0 }, { "bass4k", -6.0 } } },
+        { "Warm Bass",     { { "model", "Bass" }, { "bass125", 3.0 }, { "bass2k", -3.0 }, { "bass4k", -6.0 }, { "bassLevel", -2.0 } } },
     };
 }
 

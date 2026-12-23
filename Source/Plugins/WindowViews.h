@@ -41,13 +41,23 @@ inline juce::String getWindowViewName (WindowView view)
     return "Native UI";
 }
 
-/** An effect whose window has a footswitch, so it can be set to show only that. On the effect
+/** An effect whose window has a bypass switch, so it can be set to show only that. On the effect
     rather than its editor, so its node's menu can offer the views while the window's closed. */
 struct HasWindowViews
 {
     virtual ~HasWindowViews() = default;
 
     virtual bool hasLiveView() const { return false; }
+
+    /** Whether its switch is a footswitch; for a tool that isn't switched as you play, such as one
+        for headphones, it's a power button. */
+    virtual bool hasFootswitch() const { return true; }
+
+    /** A view's name, for the menus. */
+    juce::String getViewName (WindowView view) const
+    {
+        return view == WindowView::footswitch && ! hasFootswitch() ? juce::String ("Power Button Only") : getWindowViewName (view);
+    }
 
     std::vector<WindowView> getWindowViews() const
     {

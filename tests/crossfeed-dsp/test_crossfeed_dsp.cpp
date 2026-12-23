@@ -443,6 +443,44 @@ void testBlocksResetSilence()
 }
 
 //==============================================================================
+/** The window's picture, against what the crossfeed does to a sine on the left. */
+void testPicture()
+{
+    const double rate = 48000.0;
+    for (auto model : { Model::classic, Model::natural })
+        for (double amount : { 0.5, 1.0 })
+        {
+            const Settings settings { model, 40.0 };
+            const auto picture = previewResponse (settings, amount, false, 50.0, 20000.0, 96);
+            for (int point : { 10, 48, 70 })
+            {
+                const double hz = 50.0 * std::pow (400.0, (point + 0.5) / 96.0);
+                Crossfeed x;
+                x.setSettingsImmediately (settings);
+                x.prepare (rate);
+                x.setAmountImmediately (amount);
+                std::vector<float> l ((size_t) rate), r ((size_t) rate, 0.0f);
+                for (size_t n = 0; n < l.size(); ++n)
+                    l[n] = (float) (0.5 * std::sin (2.0 * 3.14159265358979323846 * hz * (double) n / rate));
+                x.process (l.data(), r.data(), (int) l.size());
+                double same = 0.0, opposite = 0.0;
+                for (size_t n = l.size() / 2; n < l.size(); ++n)
+                {
+                    same += (double) l[n] * l[n];
+                    opposite += (double) r[n] * r[n];
+                }
+                const double half = 0.125 * (double) (l.size() / 2);
+                checkTrue ("Picture: the same and the opposite ear's levels, as measured",
+                           std::abs (10.0 * std::log10 (same / half) - picture.sameEar[(size_t) point]) < 0.2
+                               && std::abs (10.0 * std::log10 (opposite / half) - picture.oppositeEar[(size_t) point]) < 0.2);
+            }
+        }
+    const auto off = previewResponse ({ Model::classic, 30.0 }, 0.0, false, 50.0, 20000.0, 16);
+    checkTrue ("Picture: at Amount 0, the same ear at 0 dB and nothing at the opposite",
+               std::abs (off.sameEar[8]) < 0.01f && off.oppositeEar[8] < -100.0f);
+}
+
+//==============================================================================
 void testCost()
 {
     const double rate = 48000.0;
@@ -465,6 +503,7 @@ int main()
     testChanges();
     testRates();
     testBlocksResetSilence();
+    testPicture();
     testCost();
 
     if (failures > 0)

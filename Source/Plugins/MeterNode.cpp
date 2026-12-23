@@ -191,7 +191,7 @@ private:
         g.setFont (fontOf (12.0f, true));
         g.drawText (juce::String (correlation, 2), strip.removeFromRight (40.0f), juce::Justification::centredRight);
 
-        auto track = strip.reduced (16.0f, 0.0f);
+        auto track = strip.reduced (22.0f, 0.0f);   // room for the dot at either end, clear of its label
         track = track.withSizeKeepingCentre (track.getWidth(), 5.0f);
 
         const auto centreX = track.getCentreX();
@@ -212,8 +212,8 @@ private:
 
         g.setFont (fontOf (10.0f));
         g.setColour (Palette::dimText);
-        g.drawText ("-1", track.withX (track.getX() - 12.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
-        g.drawText ("+1", track.withX (track.getRight() + 2.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
+        g.drawText ("-1", track.withX (track.getX() - 17.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
+        g.drawText ("+1", track.withX (track.getRight() + 7.0f).withWidth (10.0f).withSizeKeepingCentre (14.0f, 12.0f), juce::Justification::centred);
     }
 
     void addDrawn (DrawnState& state) const override
@@ -790,7 +790,7 @@ public:
         vuButton.setTooltip ("VU needle meters");
         loudnessButton.setTooltip ("Loudness, in LUFS");
         spectrumButton.setTooltip ("Frequency spectrum");
-        clipButton.setTooltip ("Lights above 0 dBFS. Click to reset");
+        clipButton.setTooltip ("Lights above 0 dBFS, until clicked");
 
         clipButton.onClick = [this]
         {

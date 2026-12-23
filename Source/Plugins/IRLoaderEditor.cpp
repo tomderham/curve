@@ -12,16 +12,17 @@
 ==============================================================================
 */
 
-// The IR Loader's window: the file (◀ ▶ through its folder, its name a menu of the folder's IRs,
-// Open...), a picture of the IR with what Length leaves off shaded, then Length, Pre-delay, Low Cut,
-// High Cut, Width, Level, Mix and Auto Level. A file dropped anywhere on it is opened.
+// The IR Loader's window: the file (◀ ▶ through its folder, its name a list of the folder's IRs,
+// Open...), a picture of the IR with what Length leaves off shaded, and Length, Pre-delay, Low Cut,
+// High Cut and Width on the panel; Level, Mix and Auto Level below it. A file dropped anywhere on it
+// is opened.
 
 #include "IRLoaderNode.h"
 #include "ScalingEditor.h"
 #include "Faceplate.h"
 #include "../UI/CurveColours.h"
 #include "../UI/CurveFolders.h"
-#include "FileTree.h"
+#include "FilePicker.h"
 
 namespace
 {
@@ -80,13 +81,12 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour (Curve::Colours::surface);
-        g.fillRoundedRectangle (r, 4.0f);
+        Curve::Faceplate::drawWell (g, r);
 
         using Status = IRLoaderNode::Info::Status;
         if (info.status == Status::loaded && ! info.envelopeDb.empty())
         {
-            const auto plot = r.reduced (6.0f, 4.0f).withTrimmedTop (16.0f);
+            const auto plot = r.reduced (8.0f, 4.0f).withTrimmedTop (15.0f).withTrimmedBottom (11.0f);
             const float floorDb = -72.0f;
             const auto points = info.envelopeDb.size();
 
@@ -120,6 +120,20 @@ public:
                 g.fillPath (p);
             }
 
+            // The time, in quarters of the whole
+            g.setFont (juce::FontOptions (9.0f));
+            for (int quarter = 0; quarter < 4; ++quarter)
+            {
+                const float x = plot.getX() + plot.getWidth() * 0.25f * (float) quarter;
+                g.setColour (juce::Colours::white.withAlpha (0.08f));
+                if (quarter > 0)
+                    g.drawVerticalLine (juce::roundToInt (x), plot.getY(), plot.getBottom());
+                g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+                g.drawText (quarter == 0 ? juce::String ("0") : describeSeconds (0.25 * quarter * info.seconds),
+                            juce::Rectangle<float> (x - 24.0f, plot.getBottom() + 1.0f, 48.0f, 11.0f).withX (quarter == 0 ? plot.getX() : x - 24.0f),
+                            quarter == 0 ? juce::Justification::centredLeft : juce::Justification::centred);
+            }
+
             if (length < 1.0f)
             {
                 g.setColour (Curve::Colours::text.withAlpha (0.6f));
@@ -132,8 +146,8 @@ public:
             if (info.cut)
                 text << dot << "first " << juce::roundToInt (IRLoaderNode::maxSeconds) << " s";
             g.setColour (Curve::Colours::dimText);
-            g.setFont (juce::FontOptions (11.0f));
-            g.drawText (text, r.reduced (8.0f, 3.0f).removeFromTop (14.0f), juce::Justification::centredLeft, true);
+            g.setFont (juce::FontOptions (10.0f));
+            g.drawText (text, r.reduced (8.0f, 4.0f).removeFromTop (13.0f), juce::Justification::centredLeft, true);
         }
         else
         {
@@ -178,7 +192,7 @@ class IRLoaderEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit IRLoaderEditor (IRLoaderNode& owner)
-        : ScalingEditor (owner, baseWidth, 384, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         titleLabel.setText ("IR Loader", juce::dontSendNotification);
@@ -205,7 +219,7 @@ public:
         nextButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
 
         fileButton.setTooltip ("Choose another IR from this folder");
-        fileButton.onClick = [this] { showFolderMenu(); };
+        fileButton.onClick = [this] { showFileList(); };
 
         openButton.setButtonText ("Open...");
         openButton.setTooltip ("Open an IR file (WAV, AIFF, FLAC or CAF)");
@@ -216,11 +230,13 @@ public:
 
         picture.onClick = [this] { chooseFile(); };
         content.addAndMakeVisible (picture);
+        content.addAndMakeVisible (panel);
+        panel.toBack();
 
         setUpKnob (lengthSlider, lengthLabel, "Length", 100.0, "How much of the IR plays; lower shortens the tail");
         setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 0.0, "Gap before the IR's sound starts");
-        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the IR's sound. Off at minimum");
-        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Cuts highs from the IR's sound. Off at maximum");
+        setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the IR's sound");
+        setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Cuts highs from the IR's sound");
         setUpKnob (widthSlider, widthLabel, "Width", 100.0, "0% is mono, 100% unchanged, 200% twice as wide");
         setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Level of the IR's sound");
         setUpKnob (mixSlider, mixLabel, "Mix", 100.0, "Balance of dry input and IR");
@@ -239,37 +255,38 @@ public:
 
     ~IRLoaderEditor() override
     {
+        if (fileList != nullptr)
+            fileList->dismiss();
         node.removeChangeListener (this);
         node.editorBeingDeleted (this);
     }
 
     void layoutContent() override
     {
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
+        titleLabel.setBounds (L::title (width));
 
-        // The file's row as far under the title row as other effects' tabs
-        const int rowTop = Curve::Faceplate::Layout::tabsTop;
+        // The panel: the file, its picture, and what shapes the IR
+        panel.setBounds (L::panel (width, panelBottom));
+        const int rowTop = L::tabsTop;
         previousButton.setBounds (14, rowTop, 30, 24);
         nextButton.setBounds (44, rowTop, 30, 24);
         openButton.setBounds (width - 14 - 76, rowTop, 76, 24);
         fileButton.setBounds (80, rowTop, openButton.getX() - 6 - 80, 24);
+        picture.setBounds (L::well (width, 78, 90));
 
-        picture.setBounds (14, rowTop + 32, width - 28, 86);
+        const int slot = (width - 20) / 5;
+        L::placeKnobInSlot (lengthSlider, lengthLabel, 0, slot, knobsTop);
+        L::placeKnobInSlot (preDelaySlider, preDelayLabel, 1, slot, knobsTop);
+        L::placeKnobInSlot (lowCutSlider, lowCutLabel, 2, slot, knobsTop);
+        L::placeKnobInSlot (highCutSlider, highCutLabel, 3, slot, knobsTop);
+        L::placeKnobInSlot (widthSlider, widthLabel, 4, slot, knobsTop);
 
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int top)
-        {
-            const int left = 10 + slot * slotWidth;
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth);
-        };
-        place (lengthSlider, lengthLabel, 0, 174);
-        place (preDelaySlider, preDelayLabel, 1, 174);
-        place (lowCutSlider, lowCutLabel, 2, 174);
-        place (highCutSlider, highCutLabel, 3, 174);
-        place (widthSlider, widthLabel, 4, 174);
-        place (levelSlider, levelLabel, 5, 174);
-        place (mixSlider, mixLabel, 0, 278);
-        autoLevelButton.setBounds (14 + slotWidth, 314, 2 * slotWidth - 8, 22);
+        // Below it, how the IR's sound sits against the input
+        L::placeKnobInSlot (levelSlider, levelLabel, 0, slot, panelBottom + L::belowGap, L::ownKnobHeight);
+        L::placeKnobInSlot (mixSlider, mixLabel, 1, slot, panelBottom + L::belowGap, L::ownKnobHeight);
+        autoLevelButton.setBounds (18 + 2 * slot, panelBottom + 38, 110, 22);
     }
 
     //==============================================================================
@@ -288,12 +305,12 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 78;   // six slots across the base width
-    static constexpr int baseWidth = 20 + 6 * slotWidth;
+    static constexpr int knobsTop = 174, panelBottom = 274;
+    static constexpr int baseWidth = 488, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 3 * slotWidth, 270, 3 * slotWidth, 108 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -331,25 +348,18 @@ private:
                               });
     }
 
-    /** The chosen folder's tree, if the file is in it (or none is open), otherwise the file's
-        folder's: a submenu for each subfolder. */
-    void showFolderMenu()
+    /** The chosen folder's files, if the open one is among them (or none is open), otherwise
+        those in its own folder. */
+    void showFileList()
     {
-        const auto root = FileTree::menuRoot (node.getFile(), CurveFolders::get (CurveFolders::Kind::impulseResponses));
-        const auto tree = FileTree::scan (root, IRLoaderNode::listIrs);
-        juce::PopupMenu menu;
-        juce::Array<juce::File> list;
-        if (tree.isEmpty())
-            menu.addItem (-1, "No IRs in " + root.getFileName(), false);
-        else
-            tree.addToMenu (menu, node.getFile(), list);
-
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (fileButton),
-                            [safeThis = SafePointer<IRLoaderEditor> (this), list] (int chosen)
-                            {
-                                if (safeThis != nullptr && chosen > 0 && chosen <= list.size())
-                                    safeThis->node.setFile (list[chosen - 1]);
-                            });
+        fileList = Curve::FilePicker::show (fileButton,
+            { node.getFile(), FileTree::root (node.getFile(), CurveFolders::get (CurveFolders::Kind::impulseResponses)),
+              IRLoaderNode::fileWildcard, "IRs", irAccent,
+              [safeThis = SafePointer<IRLoaderEditor> (this)] (const juce::File& chosen)
+              {
+                  if (safeThis != nullptr)
+                      safeThis->node.setFile (chosen);
+              } });
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override   { refresh(); }
@@ -376,11 +386,13 @@ private:
     IRLoaderNode& node;
     juce::Label titleLabel;
     juce::TextButton previousButton, nextButton, fileButton, openButton;
+    Curve::Faceplate::Backdrop panel;   // charcoal: a copper one would be brown
     IRPicture picture;
     juce::Slider lengthSlider, preDelaySlider, lowCutSlider, highCutSlider, widthSlider, levelSlider, mixSlider;
     juce::Label lengthLabel, preDelayLabel, lowCutLabel, highCutLabel, widthLabel, levelLabel, mixLabel;
     juce::ToggleButton autoLevelButton { "Auto Level" };
     std::unique_ptr<juce::FileChooser> chooser;
+    juce::Component::SafePointer<juce::CallOutBox> fileList;    // while it's open
 
     InternalSliderBinding lengthBinding     { node.getLengthParameter(), lengthSlider };
     InternalSliderBinding preDelayBinding   { node.getPreDelayParameter(), preDelaySlider };

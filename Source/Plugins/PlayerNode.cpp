@@ -111,6 +111,7 @@ public:
         levelSlider.onValueChange = [this] { player.getLevelParameter().set ((float) levelSlider.getValue()); };
         levelSlider.onDragEnd = [this] { player.getLevelParameter().endChangeGesture(); };
         levelSlider.setTooltip ("Playback volume");
+        levelSlider.setDoubleClickReturnValue (true, 1.0);
         MidiLearnable::mark (levelSlider);
         addAndMakeVisible (levelSlider);
 

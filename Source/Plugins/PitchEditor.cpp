@@ -12,9 +12,9 @@
 ==============================================================================
 */
 
-// The Pitch window. Shift: Semitones, Cents and Blend, Quality and Latency, what the shift does to A4, and
-// Match. Bend: the setting, the engine and Latency, Blend, the treadle (or, with Momentary, a pad to hold and
-// the rise and fall times). Octave: Direct, Oct 1, Oct 2 and Range.
+// The Pitch window. Shift: Semitones, Cents and Blend, Quality, what the shift does to A4,
+// and Match. Bend: the setting, Quality and the engine, Blend, the treadle (or, with Momentary, a pad to hold
+// and the rise and fall times). Octave: Direct, Oct 1, Oct 2 and Range.
 // Too small for all that, what's played live: Semitones and Cents, the treadle or pad, or the octave's
 // levels, beside the footswitch; smaller still, the footswitch alone.
 
@@ -36,6 +36,90 @@ juce::String signedText (double v, int decimals)
 {
     return (v > 0.0 ? "+" : (v < 0.0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String())) + juce::String (std::abs (v), decimals);
 }
+
+/** A shift, as short as it can be: "+7 st", "+7.2 st" or, under a semitone, "+15 cents". */
+juce::String pitchText (double semitones)
+{
+    const double cents = 100.0 * semitones;
+    if (std::abs (cents) < 99.95)
+        return signedText (cents, std::abs (cents - std::round (cents)) < 0.05 ? 0 : 1) + " cents";
+    return signedText (semitones, std::abs (semitones - std::round (semitones)) < 0.05 ? 0 : 1) + " st";
+}
+
+/** Shift's and Bend's choice of quality, each with the latency it takes, over the two parameters
+    it sets: "delay", the three for playing live, and "quality", Shift's Best. Only the choices the
+    model and its engine have are listed. */
+class QualityBinding final : private juce::AudioProcessorParameter::Listener,
+                             private juce::AsyncUpdater
+{
+public:
+    QualityBinding (InternalParameter& qualityParameter, InternalParameter& latencyParameter, juce::ComboBox& b)
+        : quality (qualityParameter), latency (latencyParameter), box (b)
+    {
+        MidiLearnable::mark (box);
+        box.onChange = [this]
+        {
+            const int chosen = box.getSelectedId() - 1;
+            if (chosen < 0)
+                return;
+            const bool best = chosen == bestIndex;
+            if (! best)
+                change (latency, chosen);
+            if (hasBest)
+                change (quality, best ? 1 : 0);
+        };
+        quality.addListener (this);
+        latency.addListener (this);
+    }
+
+    ~QualityBinding() override
+    {
+        cancelPendingUpdate();
+        quality.removeListener (this);
+        latency.removeListener (this);
+        box.onChange = nullptr;
+    }
+
+    /** Lists the choices there are now. */
+    void setChoices (bool withMedium, bool withBest)
+    {
+        hasMedium = withMedium;
+        hasBest = withBest;
+        box.clear (juce::dontSendNotification);
+        const char* const names[] = { "Medium (5 ms latency)", "High (10 ms latency)", "Very High (20 ms latency)", "Best (200 ms latency)" };
+        for (int i = hasMedium ? 0 : 1; i <= (hasBest ? bestIndex : bestIndex - 1); ++i)
+            box.addItem (names[i], i + 1);
+        show();
+    }
+
+private:
+    static constexpr int bestIndex = 3;
+    bool hasMedium = true, hasBest = true;
+
+    static void change (InternalParameter& p, int index)
+    {
+        if (p.getIndex() == index)
+            return;
+        p.beginChangeGesture();
+        p.set ((float) index);
+        p.endChangeGesture();
+    }
+
+    void show()
+    {
+        // With no Medium, set to it runs at High (see PitchNode::configuration())
+        const int chosen = hasBest && quality.getIndex() == 1 ? bestIndex : juce::jmax (hasMedium ? 0 : 1, latency.getIndex());
+        box.setSelectedId (chosen + 1, juce::dontSendNotification);
+    }
+
+    void parameterValueChanged (int, float) override    { triggerAsyncUpdate(); }
+    void parameterGestureChanged (int, bool) override   {}
+    void handleAsyncUpdate() override                   { show(); }
+
+    InternalParameter& quality;
+    InternalParameter& latency;
+    juce::ComboBox& box;
+};
 
 /** A pad that holds the momentary bend while the mouse is down, and lights while it's engaged by anything
     (a MIDI footswitch too). */
@@ -103,27 +187,22 @@ public:
         addKnob ("semitones", "Semitones", "Pitch shift, in semitones");
         addKnob ("cents", "Cents", "Fine tuning, in cents");
         addKnob ("blend", "Blend", "");
-        makeGroup (qualityGroup, "quality", "Quality", { "Live", "High" }, 2,
-                   { "Low latency, for playing live",
-                     "Best quality, with about 200 ms of latency; for backing tracks" });
-        makeGroup (delayGroup, "delay", "Latency", { "5 ms", "10 ms", "20 ms" }, 4,
-                   { "Fastest, but a little rougher. Not for Classic",
-                     "Best for guitar",
-                     "Best for bass" });
+        qualityCaption.setText ("Quality", juce::dontSendNotification);
+        styleCaption (qualityCaption);
+        content.addChildComponent (qualityCaption);
+        content.addChildComponent (qualityBox);
+        qualityBinding = std::make_unique<QualityBinding> (node.parameter ("quality"), node.parameter ("delay"), qualityBox);
+
 
         // The readouts, over the picture's plot
-        for (auto* readout : { &shiftReadout, &bendReadout })
-        {
-            readout->setFont (juce::FontOptions (10.0f));
-            readout->setJustificationType (juce::Justification::centredRight);
-            readout->setColour (juce::Label::textColourId, Palette::dimText);
-            readout->setBorderSize ({});
-            content.addChildComponent (readout);
-        }
+        shiftReadout.setTooltip ("Where the A above middle C comes out");
+        bendReadout.setTooltip ("Current pitch shift");
+        content.addChildComponent (shiftReadout);
+        content.addChildComponent (bendReadout);
         content.addAndMakeVisible (graph);
         graph.toBack();
 
-        matchButton.setTooltip ("Listen for up to 20 seconds and set Cents to match a track's tuning");
+        matchButton.setTooltip ("Listens to the sidechain, or the input if that's silent, and sets Cents to match its tuning");
         matchButton.onClick = [this]
         {
             if (node.getMatchStatus().state == PitchNode::MatchStatus::State::listening)
@@ -188,7 +267,7 @@ public:
         content.addChildComponent (holdPad);
 
 
-        for (auto* binding : { modelGroup.binding.get(), qualityGroup.binding.get(), engineGroup.binding.get(), delayGroup.binding.get() })
+        for (auto* binding : { modelGroup.binding.get(), engineGroup.binding.get() })
             binding->onParameterChanged = [this] { showModel(); };
         toggles["momentary"]->binding->onParameterChanged = [this] { showModel(); };
         settingBinding->onParameterChanged = [this] { showModel(); };
@@ -224,13 +303,13 @@ public:
 
             graph.setBounds (content.getLocalBounds());
             graph.setAreas (L::panel (width, panelBottom), L::well (width));
-            const auto readoutArea = graph.getPlotArea().removeFromTop (12).removeFromRight (200);
-            shiftReadout.setBounds (readoutArea);
-            bendReadout.setBounds (readoutArea);
-            bendReadout.setJustificationType (juce::Justification::centredRight);
+            const auto readoutArea = graph.getPlotArea().removeFromTop (12);
+            shiftReadout.setBounds (readoutArea.withLeft (readoutArea.getRight() - shiftReadout.getIdealWidth()));
+            bendReadout.setCaption ("Current shift:");
+            bendReadout.setBounds (readoutArea.withLeft (readoutArea.getRight() - bendReadout.getIdealWidth()));
 
             // Below the panel: the first column the same for every model, the footswitch at the right
-            bypassArea = { width - 10 - slotWidth, below, slotWidth, 112 };
+            bypassArea = L::footswitch (width, panelBottom);
             if (model == PitchNode::Model::shift)       layoutShift();
             else if (model == PitchNode::Model::octave) layoutOctave();
             else                                        layoutBend();
@@ -245,8 +324,8 @@ private:
     // One size for every model, so the panel and its picture stay put as the model changes. The
     // panel holds the model's main controls; Curve's own are below it
     static constexpr int panelBottom = 238, below = panelBottom + Curve::Faceplate::Layout::belowGap;
-    static constexpr int baseWidth = 560, baseHeight = below + 112 + 6;
-    static constexpr int columnWidth = 190, secondColumn = 10 + columnWidth + 20;
+    static constexpr int baseWidth = 560, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
+    static constexpr int columnWidth = 206, secondColumn = 10 + columnWidth + 20, timeSlotWidth = 80;
 
     /** Knobs side by side across the panel, centred. */
     void placePanelRow (std::initializer_list<const char*> ids)
@@ -257,13 +336,6 @@ private:
             placeKnob (id, left, Curve::Faceplate::Layout::knobsTop, slotWidth);
             left += slotWidth;
         }
-    }
-
-    /** The first column below the panel: the model's first group, then Latency under it. */
-    void placeFirstColumn (Group& first)
-    {
-        placeGroupWithCaption (first, 10, below, columnWidth, 22);
-        placeGroupWithCaption (delayGroup, 10, below + 46, columnWidth, 22);
     }
 
     // Reduced: Shift's knobs and the footswitch in a row, or the knobs over the footswitch; Bend's
@@ -284,12 +356,19 @@ private:
         return model == PitchNode::Model::shift ? juce::Point<int> { 220, 250 } : juce::Point<int>();
     }
 
+    /** Quality, at the same place in Shift and Bend. */
+    void placeQuality()
+    {
+        qualityCaption.setBounds (10, below, columnWidth, 16);
+        qualityBox.setBounds (10, below + 16, columnWidth, 24);
+    }
+
     void layoutShift()
     {
         placePanelRow ({ "semitones", "cents", "blend" });
-        placeFirstColumn (qualityGroup);
-        matchButton.setBounds (secondColumn, below + 16, 70, 24);
-        matchStatus.setBounds (secondColumn, below + 46, bypassArea.getX() - secondColumn - 10, 64);
+        placeQuality();
+        matchButton.setBounds (secondColumn, below + 16, 180, 24);
+        matchStatus.setBounds (secondColumn, below + 46, bypassArea.getX() - secondColumn - 10, 40);
     }
 
     void layoutReducedShift()
@@ -303,7 +382,7 @@ private:
     void layoutOctave()
     {
         placePanelRow ({ "direct", "oct1", "oct2" });
-        placeFirstColumn (rangeGroup);
+        placeGroupWithCaption (rangeGroup, 10, below, columnWidth, 22);
     }
 
     void layoutReducedOctave()
@@ -324,25 +403,27 @@ private:
     {
         treadle.setBounds (pedal);
         holdPad.setBounds (pedal.withSizeKeepingCentre (90, 120));
-        bendReadout.setBounds (pedal.getX() - 20, pedal.getBottom() + 4, pedal.getWidth() + 40, 20);
-        bendReadout.setJustificationType (juce::Justification::centred);
+        bendReadout.setCaption ({});
+        bendReadout.setBounds (pedal.withY (pedal.getBottom() + 4).withSizeKeepingCentre (bendReadout.getIdealWidth(), 20)
+                                    .withY (pedal.getBottom() + 4));
     }
 
-    /** Bend: Setting and Momentary, then Rise, Fall and Blend, on the panel; the treadle (or the
-        Hold pad) below it, beside the footswitch. */
+    /** Bend: Setting and Momentary, then Blend, on the panel; below it the treadle or, with
+        Momentary, Rise, Fall and the Hold pad, beside the footswitch. */
     void layoutBend()
     {
         namespace L = Curve::Faceplate::Layout;
-        const int left = content.getWidth() / 2 - (columnWidth + 10 + 3 * slotWidth) / 2;
+        const int left = content.getWidth() / 2 - (columnWidth + 10 + slotWidth) / 2;
         settingCaption.setBounds (left, L::knobsTop, columnWidth, 16);
         settingBox.setBounds (left, L::knobsTop + 22, columnWidth, 24);
         toggles["momentary"]->button.setBounds (left + 4, L::knobsTop + 58, columnWidth - 4, 20);
-        placeKnob ("rise", left + columnWidth + 10, L::knobsTop, slotWidth);
-        placeKnob ("fall", left + columnWidth + 10 + slotWidth, L::knobsTop, slotWidth);
-        placeKnob ("blend", left + columnWidth + 10 + 2 * slotWidth, L::knobsTop, slotWidth);
+        placeKnob ("blend", left + columnWidth + 10, L::knobsTop, slotWidth);
 
-        placeFirstColumn (engineGroup);
-        const juce::Rectangle<int> pedal { bypassArea.getX() - 20 - 90, below + 16, 90, 96 };
+        placeQuality();
+        placeGroupWithCaption (engineGroup, 10, below + 44, columnWidth, 22);
+        const juce::Rectangle<int> pedal { bypassArea.getX() - 8 - 60, below + 16, 60, 66 };
+        placeKnob ("rise", pedal.getX() - 6 - 2 * timeSlotWidth, below, timeSlotWidth, L::ownKnobHeight);
+        placeKnob ("fall", pedal.getX() - 6 - timeSlotWidth, below, timeSlotWidth, L::ownKnobHeight);
         treadleCaption.setBounds (pedal.withY (below).withHeight (16));
         treadle.setBounds (pedal);
         holdPad.setBounds (pedal);
@@ -368,17 +449,17 @@ private:
         }
         for (auto& [id, t] : toggles)
             t->button.setColour (juce::ToggleButton::tickColourId, colour);
-        for (auto* g : { &modelGroup, &qualityGroup, &engineGroup, &delayGroup, &rangeGroup })
+        for (auto* g : { &modelGroup, &engineGroup, &rangeGroup })
             for (auto* b : g->buttons)
                 b->setColour (juce::TextButton::buttonOnColourId, colour);
         treadle.setColour (juce::Slider::trackColourId, colour);
         treadle.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         holdPad.colour = colour;
 
-        // Latency: Classic has no 5 ms
-        const bool classic = ! isShift && node.parameter ("engine").getIndex() == 0;
-        for (int i = 0; i < delayGroup.buttons.size(); ++i)
-            delayGroup.buttons[i]->setEnabled (! (classic && i == 0));
+        // Classic has no Medium, and only Shift has Best
+        qualityBinding->setChoices (isShift || node.parameter ("engine").getIndex() != 0, isShift);
+        qualityBox.setTooltip (isShift ? "Higher quality adds latency. Select Very High or Best for bass instruments, and Best for non-live audio"
+                                       : "Higher quality adds latency. Select Very High for bass instruments");
 
         knobs["blend"]->slider.setTooltip (isShift ? "Balance of your note and the shifted sound"
                                                    : "Balance of your note and the bent sound");
@@ -389,6 +470,9 @@ private:
         timerCallback();
     }
 
+    /** A detuned copy: nothing the pedal or Momentary would move. */
+    bool isDetune() const { return node.parameter ("setting").getIndex() >= PitchDsp::Bend::detuneShallow; }
+
     /** Shows the model's controls: all of them, or in the reduced layout only those played live. */
     void showControls()
     {
@@ -396,13 +480,13 @@ private:
         const bool isShift = model == PitchNode::Model::shift, isOctave = model == PitchNode::Model::octave;
         const bool isBend = model == PitchNode::Model::bend;
         const bool momentary = node.parameter ("momentary").isOn();
+        const bool pedalMoves = isBend && ! isDetune();
         const bool full = ! isReduced();
 
         titleLabel.setVisible (full);
 
-        // Latency: Live, Classic and Chords, not High. Blend: Shift, and Bend's bend settings (the
+        // Blend: Shift, and Bend's bend settings (the
         // harmonies and detune are always half and half)
-        const bool hasLatency = ! isShift || node.parameter ("quality").getIndex() == 0;
         const bool hasBlend = isShift || ! PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()].dry;
         showGroup (modelGroup, full);
         showKnob ("semitones", isShift);
@@ -412,7 +496,8 @@ private:
         showKnob ("oct1", isOctave);
         showKnob ("oct2", isOctave);
         showGroup (rangeGroup, full && isOctave);
-        showGroup (qualityGroup, full && isShift);
+        qualityCaption.setVisible (full && ! isOctave);
+        qualityBox.setVisible (full && ! isOctave);
         shiftReadout.setVisible (full && isShift);
         matchButton.setVisible (full && isShift);
         matchStatus.setVisible (full && isShift);
@@ -420,13 +505,12 @@ private:
         settingCaption.setVisible (full && isBend);
         settingBox.setVisible (full && isBend);
         showGroup (engineGroup, full && isBend);
-        showGroup (delayGroup, full && ! isOctave && hasLatency);
-        toggles["momentary"]->button.setVisible (full && isBend);
-        showKnob ("rise", full && isBend && momentary);
-        showKnob ("fall", full && isBend && momentary);
-        treadle.setVisible (isBend && ! momentary);
-        holdPad.setVisible (isBend && momentary);
-        treadleCaption.setVisible (full && isBend && ! momentary);
+        toggles["momentary"]->button.setVisible (full && pedalMoves);
+        showKnob ("rise", full && pedalMoves && momentary);
+        showKnob ("fall", full && pedalMoves && momentary);
+        treadle.setVisible (pedalMoves && ! momentary);
+        holdPad.setVisible (pedalMoves && momentary);
+        treadleCaption.setVisible (full && pedalMoves && ! momentary);
         bendReadout.setVisible (isBend);
         graph.setVisible (full);
     }
@@ -451,36 +535,51 @@ private:
     void updatePicture()
     {
         using Level = Curve::Faceplate::GraphPanel::Level;
+        using Label = Curve::Faceplate::GraphPanel::PitchLabel;
         constexpr int points = 160;
         const auto constant = [] (double st) { return std::vector<float> ((size_t) points, (float) st); };
         const auto model = node.getModel();
         const auto colour = model == PitchNode::Model::shift ? shiftColour : model == PitchNode::Model::octave ? octaveColour : bendColour;
         const bool fullBlend = node.parameter ("blend").get() >= 100.0f;
 
+        const auto labelFor = [] (double st) -> Label { return { (float) st, pitchText (st) }; };
+        const Label input { 0.0f, "Input", true };
+
         std::vector<Level> lines;
-        std::vector<double> marks;
-        juce::String caption;
+        std::vector<Label> labels;
         if (model == PitchNode::Model::shift)
         {
-            caption = "The pitch out";
-            lines.push_back ({ constant (node.parameter ("semitones").get() + node.parameter ("cents").get() / 100.0), "Shifted" });
+            const double shift = node.parameter ("semitones").get() + node.parameter ("cents").get() / 100.0;
+            lines.push_back ({ constant (shift), {} });
             if (! fullBlend)
-                lines.push_back ({ constant (0.0), "Your note", true });
+                lines.push_back ({ constant (0.0), {}, true });
+            labels.push_back (input);
+            if (std::abs (shift) > 0.0005)
+                labels.push_back (labelFor (shift));
+            graph.setPitches (std::move (lines), std::move (labels), colour);
         }
         else if (model == PitchNode::Model::octave)
         {
-            caption = "The voices out";
-            if (node.parameter ("oct1").get() > 0.0f)   lines.push_back ({ constant (-12.0), "Oct 1" });
-            if (node.parameter ("oct2").get() > 0.0f)   lines.push_back ({ constant (-24.0), "Oct 2" });
-            if (node.parameter ("direct").get() > 0.0f) lines.push_back ({ constant (0.0), "Direct", true });
+            // Named as their knobs are
+            const auto add = [&] (const char* id, const char* name, float st, bool dim)
+            {
+                if (node.parameter (id).get() <= 0.0f)
+                    return;
+                lines.push_back ({ constant (st), {}, dim });
+                labels.push_back ({ st, name, dim });
+            };
+            add ("oct1", "Oct 1", -12.0f, false);
+            add ("oct2", "Oct 2", -24.0f, false);
+            add ("direct", "Direct", 0.0f, true);
+            graph.setPitches (std::move (lines), std::move (labels), colour);
         }
         else
         {
             const auto& setting = PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()];
             const bool momentary = node.parameter ("momentary").isOn();
             const double rise = node.parameter ("rise").get(), fall = node.parameter ("fall").get();
-            constexpr double press = 0.5, release = 2.5;
-            const double step = Curve::Faceplate::GraphPanel::seconds / points;
+            constexpr double length = Curve::Faceplate::GraphPanel::seconds, press = 0.5, release = 2.5;
+            const double step = length / points;
 
             // As the node moves it: the treadle heel to toe and back, or Hold pressed and let go
             std::vector<float> bent ((size_t) points);
@@ -497,18 +596,26 @@ private:
                 }
                 else
                 {
-                    position = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * t / Curve::Faceplate::GraphPanel::seconds);
+                    position = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * t / length);
                 }
                 bent[(size_t) i] = (float) (setting.heel + (setting.toe - setting.heel) * position);
             }
-            caption = momentary ? "Hold pressed, then let go" : "The pedal heel to toe and back";
-            lines.push_back ({ std::move (bent), setting.dry ? "Voice" : "Bent" });
+            lines.push_back ({ std::move (bent), {} });
             if (setting.dry || ! fullBlend)
-                lines.push_back ({ constant (0.0), "Your note", true });
-            if (momentary)
-                marks = { press, release };
+                lines.push_back ({ constant (0.0), {}, true });
+
+            labels.push_back (input);
+            for (const double st : { setting.heel, setting.toe })
+                if (! juce::exactlyEqual (st, 0.0) && ! juce::exactlyEqual ((float) st, labels.back().semitones))
+                    labels.push_back (labelFor (st));
+
+            if (isDetune())
+                graph.setPitches (std::move (lines), std::move (labels), colour);
+            else if (momentary)
+                graph.setPitches (std::move (lines), std::move (labels), colour, true, { press, release }, { "Hold", "Let go" });
+            else
+                graph.setPitches (std::move (lines), std::move (labels), colour, false, { 0.0, 0.5 * length }, { "Heel", "Toe" });
         }
-        graph.setPitches (std::move (lines), colour, caption, std::move (marks));
     }
 
     void timerCallback() override
@@ -526,15 +633,13 @@ private:
         if (node.getModel() == PitchNode::Model::shift)
         {
             const double total = node.parameter ("semitones").get() + node.parameter ("cents").get() / 100.0;
-            setText (shiftReadout, total == 0.0 ? juce::String ("No shift")
-                                                : "A4 comes out at " + juce::String (440.0 * std::exp2 (total / 12.0), 1) + " Hz");
+            shiftReadout.setNumber (std::abs (total) < 0.0005 ? juce::String() : juce::String (440.0 * std::exp2 (total / 12.0), 1));
             updateMatch();
         }
         else if (node.getModel() == PitchNode::Model::bend)
         {
             const double semitones = node.getBendSemitones();
-            setText (bendReadout, std::abs (semitones) < 0.05 ? juce::String ("No shift")
-                                                              : signedText (semitones, 1) + " semitones");
+            bendReadout.setNumber (std::abs (semitones) < 0.05 ? juce::String ("0.0") : signedText (semitones, 1));
             const bool engaged = node.parameter ("engage").isOn();
             if (holdPad.lit != engaged)
             {
@@ -544,52 +649,59 @@ private:
         }
     }
 
+    /** What Match is doing and, for a few seconds after it, what came of it: gone sooner once
+        Cents is changed by hand, as it no longer holds. */
     void updateMatch()
     {
         using State = PitchNode::MatchStatus::State;
         const auto status = node.getMatchStatus();
-        const auto a4 = [] (double cents) { return juce::String (440.0 * std::exp2 (cents / 1200.0), 1) + " Hz"; };
-        const auto howFar = [] (double cents)
-        {
-            if (std::abs (cents) < 0.5)
-                return juce::String ("in tune with A4 = 440 Hz");
-            return juce::String (std::abs (cents), 1) + " cents " + (cents < 0.0 ? "flat" : "sharp");
-        };
+        const auto now = juce::Time::getMillisecondCounter();
+        const float cents = node.parameter ("cents").get();
 
-        juce::String text;
-        switch (status.state)
+        if (status.state == State::listening)
         {
-            case State::idle:
-                text = "Measures a backing track's tuning and sets Cents to match: put the track on the sidechain pins, or Pitch on the track itself";
-                break;
-            case State::listening:
-                text = "Listening: " + juce::String ((int) status.seconds) + " s of " + juce::String ((int) PitchNode::matchSeconds)
-                     + ". Press Stop once the track has played a while";
-                break;
-            case State::applied:
-                text = status.fromKey
-                     ? "The track on the sidechain pins is " + howFar (status.cents) + " (A4 = " + a4 (status.cents) + "). Cents is set to "
-                         + signedText (status.cents, 1) + " to match it"
-                     : "The input is " + howFar (status.cents) + " (A4 = " + a4 (status.cents) + "). Cents is set to "
-                         + signedText (-status.cents, 1) + " to bring it to A4 = 440 Hz";
-                break;
-            case State::refused:
-                text = status.seconds < PitchNode::minimumMatchSeconds
-                     ? juce::String ("Too short to tell: let the track play at least 5 seconds")
-                     : juce::String ("Couldn't tell the tuning clearly. Try a passage with held notes or chords (drums alone won't do)");
-                break;
+            setText (matchStatus, "Listening: " + juce::String ((int) status.seconds) + " of " + juce::String ((int) PitchNode::matchSeconds) + " s");
+            matchResultUntil = 0;
         }
-        setText (matchStatus, text);
-        matchButton.setButtonText (status.state == State::listening ? "Stop" : "Match");
+        else if (shownMatch == State::listening)
+        {
+            juce::String text;
+            if (status.state == State::applied)
+                text = juce::String (status.fromKey ? "The sidechain is " : "The input is ")
+                     + (std::abs (status.cents) < 0.05 ? juce::String ("in tune")
+                                                       : juce::String (std::abs (status.cents), 1) + (status.cents < 0.0 ? " cents flat" : " cents sharp"));
+            else if (status.state == State::refused)
+                text = status.seconds < PitchNode::minimumMatchSeconds ? "Too short: play at least " + juce::String ((int) PitchNode::minimumMatchSeconds) + " seconds"
+                                                                       : juce::String ("Not clear enough: try held notes or chords");
+            setText (matchStatus, text);
+            matchedCents = cents;
+            matchResultUntil = now + 6000;
+        }
+        else if (matchResultUntil != 0 && (! juce::exactlyEqual (cents, matchedCents) || (int) (now - matchResultUntil) >= 0))
+        {
+            setText (matchStatus, {});
+            matchResultUntil = 0;
+        }
+
+        shownMatch = status.state;
+        matchButton.setButtonText (status.state == State::listening ? "Stop" : matchText);
     }
 
+    static constexpr const char* matchText = "Match to Audio Source";
+
     PitchNode& node;
-    juce::Label titleLabel, shiftReadout, matchStatus, settingCaption, bendReadout, treadleCaption;
+    juce::Label titleLabel, matchStatus, qualityCaption, settingCaption, treadleCaption;
+    Curve::Faceplate::LiveReadout shiftReadout { juce::String::fromUTF8 ("A4 (440 Hz) \xe2\x86\x92"), "0000.0", "Hz" },
+                                  bendReadout { "Current shift:", juce::String::fromUTF8 ("\xe2\x88\x92") + "00.0", "semitones" };
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> pictureKey;
-    Group modelGroup, qualityGroup, engineGroup, delayGroup, rangeGroup;
-    juce::TextButton matchButton { "Match" };
-    juce::ComboBox settingBox;
+    Group modelGroup, engineGroup, rangeGroup;
+    juce::TextButton matchButton { matchText };
+    PitchNode::MatchStatus::State shownMatch = PitchNode::MatchStatus::State::idle;
+    juce::uint32 matchResultUntil = 0;      // when its result goes; 0 with none shown
+    float matchedCents = 0.0f;
+    juce::ComboBox qualityBox, settingBox;
+    std::unique_ptr<QualityBinding> qualityBinding;
     std::unique_ptr<InternalComboBoxBinding> settingBinding;
     juce::Slider treadle;
     std::unique_ptr<InternalSliderBinding> treadleBinding;

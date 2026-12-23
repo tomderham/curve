@@ -144,7 +144,7 @@ public:
 
         // The models' knobs
         addKnob ("opticalLevel", "Level", "Higher opens the filter with softer playing");
-        addKnob ("opticalInput", "Input", "Raise this if Level has to be near maximum. Output level stays the same");
+        addKnob ("opticalInput", "Input", "Raise this if Level has to be near maximum");
         addKnob ("opticalRange", "Range", "Where the sweep starts");
 
         addKnob ("synthSensitivity", "Sensitivity", "How strongly your playing moves the filter; with Gate on, how easily it opens");
@@ -196,26 +196,17 @@ public:
         makeGroup (triggerSupplyGroup, "triggerSupply", "Supply", { "9 V", "12 V" }, 8,
                                         { "Clips sooner, especially at high Color", "More headroom, less distortion" });
 
-        // Three labels, so the words and "Hz" stay put as the number between them changes
-        for (auto* label : { &readoutCaption, &readout, &readoutUnit })
-        {
-            label->setFont (juce::FontOptions (10.0f));
-            label->setJustificationType (juce::Justification::centredRight);
-            label->setColour (juce::Label::textColourId, Curve::Colours::dimText);
-            label->setBorderSize ({});
-            label->setMinimumHorizontalScale (1.0f);
-            label->setTooltip ("Current filter frequency");
-            content.addAndMakeVisible (*label);
-        }
+        readout.setTooltip ("Current filter frequency");
+        content.addAndMakeVisible (readout);
 
         content.addAndMakeVisible (graph);
         graph.toBack();
 
-        // The hardware's knobs as on its pedal or studio unit; Curve's own keep Curve's
+        // The knobs in the panel as on the pedal or studio unit; those below it keep Curve's
         for (const auto* id : { "opticalLevel", "opticalRange", "triggerSensitivity", "triggerAttack", "triggerDecay",
                                 "triggerIntensity", "triggerColor", "triggerBlend" })
             knobs[id]->slider.setLookAndFeel (&pedalLook);
-        for (const auto* id : { "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance", "synthLfoDepth" })
+        for (const auto* id : { "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" })
             knobs[id]->slider.setLookAndFeel (&studioLook);
 
         content.addChildComponent (triggerLed);
@@ -274,16 +265,12 @@ public:
 
         // The filter now, and the trigger's light, over the plot
         auto readoutArea = graph.getPlotArea().removeFromTop (12);
-        const auto widthOf = [this] (const juce::String& text) { return juce::GlyphArrangement::getStringWidthInt (readout.getFont(), text) + 2; };
-        readoutUnit.setBounds (readoutArea.removeFromRight (widthOf (" Hz")));
-        readout.setBounds (readoutArea.removeFromRight (widthOf ("00000")));
-        readoutCaption.setBounds (readoutArea.removeFromRight (widthOf (readoutCaptionText)));
+        readout.setBounds (readoutArea.removeFromRight (readout.getIdealWidth()));
         triggerLed.setBounds (readoutArea.getRight() - 14, readoutArea.getY() + 1, 10, 10);
     }
 
 private:
-    static constexpr const char* readoutCaptionText = "Current filter center:";
-    static constexpr int slotWidth = 100, sourceSlotWidth = 80, sourceKnobHeight = 72;
+    static constexpr int slotWidth = 100, sourceSlotWidth = 80, sourceKnobHeight = Curve::Faceplate::Layout::ownKnobHeight;
     static constexpr int switchesTop = 240, panelBottom = 284;
     static constexpr int sourceTop = panelBottom + Curve::Faceplate::Layout::belowGap, sourceKnobsTop = sourceTop + 26;
     static constexpr int baseWidth = 620, baseHeight = sourceKnobsTop + 16 + sourceKnobHeight + 6;
@@ -315,7 +302,7 @@ private:
         const int width = content.getWidth();
         sourceGroup.caption.setBounds (10, sourceTop, 50, 20);
         placeGroup (sourceGroup, 60, sourceTop, 210, 20);
-        bypassArea = { width - 10 - slotWidth, sourceTop, slotWidth, 112 };
+        bypassArea = Curve::Faceplate::Layout::footswitch (width, panelBottom);
 
         const auto model = node.getModel();
         if (model == Model::wah)
@@ -498,11 +485,9 @@ private:
         triggerLed.setVisible (triggerModel || (synth && node.parameter ("synthGate").isOn()));
         triggerLed.colour = colour;
 
-        // The LFO's Rate is the Synth's own; for the others it's Curve's
-        knobs["lfoRate"]->slider.setLookAndFeel (synth ? &studioLook : nullptr);
-
         layoutContent();   // Position and the LFO's knobs move with the model
         graph.setColour (colour);
+        graph.setPanelTint (triggerModel ? Curve::Faceplate::charcoal : juce::Colours::transparentBlack);   // orange would be brown
         requestPicture();
     }
 
@@ -564,10 +549,7 @@ private:
             requestPicture();
 
         const double hz = node.getFilterHz();
-        const bool known = hz > 0.0;   // nothing to show before it's prepared
-        readoutCaption.setText (known ? readoutCaptionText : "", juce::dontSendNotification);
-        readout.setText (known ? juce::String (juce::roundToInt (hz)) : juce::String(), juce::dontSendNotification);
-        readoutUnit.setText (known ? "Hz" : "", juce::dontSendNotification);
+        readout.setNumber (hz > 0.0 ? juce::String (juce::roundToInt (hz)) : juce::String());   // nothing to show before it's prepared
 
         if (triggerLed.lit != node.isTriggered())
         {
@@ -597,7 +579,8 @@ private:
     Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal }, studioLook { Curve::Faceplate::KnobLook::Kind::studio };
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> shownKey;
-    juce::Label titleLabel, readoutCaption, readout, readoutUnit;
+    juce::Label titleLabel;
+    Curve::Faceplate::LiveReadout readout { "Current filter center:", "00000", "Hz" };
     Led triggerLed;
     Group modelGroup, sourceGroup, lfoTargetGroup;
     Group triggerRangeGroup, triggerFilterGroup, triggerModeGroup, triggerDirectionGroup, triggerSupplyGroup;
@@ -845,6 +828,18 @@ void EnvelopeFilterNode::resetModel (Model model)
         case Model::optical: optical.reset(); shownHz.store (optical.getFilterHz()); break;
     }
     shownTrigger.store (false, std::memory_order_relaxed);
+    trim.reset();
+}
+
+/** What brings the model to about the dry sound's level on a guitar. The Synth's low-pass loses
+    level even wide open; near self-oscillation it's loud enough already. */
+float EnvelopeFilterNode::trimFor (Model model) const noexcept
+{
+    if (model == Model::wah)
+        return juce::Decibels::decibelsToGain (-3.5f);
+    if (model == Model::synth)
+        return juce::Decibels::decibelsToGain (3.0f * juce::jlimit (0.0f, 1.0f, (100.0f - params.synthResonance->get()) / 25.0f));
+    return 1.0f;
 }
 
 void EnvelopeFilterNode::processModel (Model model, float* const* data, int numChannels, int numSamples, const float* const* key, int keyChannels)
@@ -872,6 +867,7 @@ void EnvelopeFilterNode::processModel (Model model, float* const* data, int numC
             shownTrigger.store (false, std::memory_order_relaxed);
             break;
     }
+    trim.process (data, numChannels, numSamples, trimFor (model));
 }
 
 void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)

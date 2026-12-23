@@ -106,7 +106,7 @@ static void testLatency()
     std::printf ("\nLatency for each model, quality and engine\n");
     Rig rig;
     auto& n = rig.node;
-    checkRange ("Shift, Live (Latency 10 ms, the default), ms", ms (n.getLatencySamples()), 10.5, 11.0);
+    checkRange ("Shift, Live (Latency 20 ms, the default), ms", ms (n.getLatencySamples()), 21.0, 21.5);
 
     const auto switchTo = [&] (const char* id, float value)
     {
@@ -115,12 +115,12 @@ static void testLatency()
         pump();                  // the report, on the message thread
     };
 
-    switchTo ("delay", 2.0f);
-    checkRange ("Shift, Live, Latency 20 ms, ms", ms (n.getLatencySamples()), 21.0, 21.5);
+    switchTo ("delay", 1.0f);
+    checkRange ("Shift, Live, Latency 10 ms, ms", ms (n.getLatencySamples()), 10.5, 11.0);
     switchTo ("delay", 0.0f);
     checkRange ("Shift, Live, Latency 5 ms, ms", ms (n.getLatencySamples()), 5.0, 5.5);
     switchTo ("quality", 1.0f);
-    checkRange ("Shift, High (Latency doesn't apply), ms", ms (n.getLatencySamples()), 150.0, 250.0);
+    checkRange ("Shift, Best (Latency doesn't apply), ms", ms (n.getLatencySamples()), 150.0, 250.0);
     switchTo ("model", 1.0f);
     checkRange ("Bend, Classic, Latency 5 ms (runs at 10 ms), ms", ms (n.getLatencySamples()), 9.5, 10.5);
     switchTo ("engine", 1.0f);
@@ -136,7 +136,7 @@ static void testLatency()
     switchTo ("model", 2.0f);
     check ("Octave: no latency", n.getLatencySamples() == 0);
     switchTo ("model", 0.0f);
-    checkRange ("Back to Shift (still High), ms", ms (n.getLatencySamples()), 150.0, 250.0);
+    checkRange ("Back to Shift (still Best), ms", ms (n.getLatencySamples()), 150.0, 250.0);
 
     // Moving a knob doesn't change it
     const int before = n.getLatencySamples();
@@ -161,7 +161,7 @@ static void testSwitchDips()
     double largest = 0.0;
     for (size_t i = 1; i < out.size(); ++i)
         largest = std::max (largest, (double) std::abs (out[i] - out[i - 1]));
-    checkRange ("Largest step through a Live to High switch", largest, 0.0, 0.03);
+    checkRange ("Largest step through a Live to Best switch", largest, 0.0, 0.03);
 
     // It came back: the last 0.1 s isn't silent
     double energy = 0.0;
@@ -173,7 +173,7 @@ static void testBypass()
 {
     std::printf ("\nBypassed: the input straight through, no latency, bit-exact\n");
     struct Config { const char* name; float model, quality, engine, latency; };
-    const Config configs[] = { { "Shift Live 10 ms", 0, 0, 0, 1 }, { "Shift High", 0, 1, 0, 1 }, { "Bend Classic", 1, 0, 0, 1 },
+    const Config configs[] = { { "Shift Live 10 ms", 0, 0, 0, 1 }, { "Shift Best", 0, 1, 0, 1 }, { "Bend Classic", 1, 0, 0, 1 },
                                { "Bend Chords 10 ms", 1, 0, 1, 1 }, { "Shift Live 5 ms", 0, 0, 0, 0 }, { "Bend Chords 5 ms", 1, 0, 1, 0 },
                                { "Shift Live 20 ms", 0, 0, 0, 2 }, { "Bend Classic 20 ms", 1, 0, 0, 2 }, { "Bend Chords 20 ms", 1, 0, 1, 2 },
                                { "Octave", 2, 0, 0, 1 } };
@@ -438,7 +438,7 @@ static void testGraphFollowsLatency()
         graph.addConnection ({ { pitchNode->nodeID, ch }, { out->nodeID, ch } });
     }
     pump();
-    checkRange ("Graph latency with Live, ms", ms (graph.getLatencySamples()), 10.5, 11.0);
+    checkRange ("Graph latency with Live, ms", ms (graph.getLatencySamples()), 21.0, 21.5);
 
     auto& pitch = *dynamic_cast<PitchNode*> (pitchNode->getProcessor());
     pitch.parameter ("quality").set (1.0f);
@@ -452,7 +452,7 @@ static void testGraphFollowsLatency()
     pump();              // the node reports its new latency
     graph.rebuild();     // as PluginGraph's LatencyWatcher does on that report
     pump();
-    checkRange ("Graph latency with High, after the rebuild, ms", ms (graph.getLatencySamples()), 150.0, 250.0);
+    checkRange ("Graph latency with Best, after the rebuild, ms", ms (graph.getLatencySamples()), 150.0, 250.0);
     graph.releaseResources();
 }
 

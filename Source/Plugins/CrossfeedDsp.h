@@ -71,6 +71,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <vector>
 
 namespace CrossfeedDsp
 {
@@ -631,5 +632,52 @@ private:
     int remaining = 0, glideSamples = 2400;
     bool legacyAmount = false;
 };
+
+
+//==============================================================================
+/** What each ear gets of one side's sound, in dB, at frequencies evenly spaced on a log scale (each in
+    the middle of its share) from lowHz to highHz, for the window's picture. */
+struct Response
+{
+    std::vector<float> sameEar, oppositeEar;
+};
+
+inline Response previewResponse (const Settings& settings, double amount, bool legacyAmount, double lowHz, double highHz, int points)
+{
+    constexpr double rate = 48000.0;
+    constexpr int length = 8192;
+    Crossfeed crossfeed;
+    crossfeed.setLegacyAmount (legacyAmount);
+    crossfeed.setSettingsImmediately (settings);
+    crossfeed.prepare (rate);
+    crossfeed.setAmountImmediately (amount);
+
+    std::vector<float> same ((size_t) length, 0.0f), opposite ((size_t) length, 0.0f);
+    same[0] = 1.0f;
+    crossfeed.process (same.data(), opposite.data(), length);
+
+    const auto levelAt = [] (const std::vector<float>& x, double hz)
+    {
+        // Goertzel's: the response at one frequency
+        const double w = 2.0 * 3.14159265358979323846 * hz / rate, k = 2.0 * std::cos (w);
+        double a = 0.0, b = 0.0;
+        for (auto v : x)
+        {
+            const double next = v + k * a - b;
+            b = a;
+            a = next;
+        }
+        return (float) (10.0 * std::log10 (std::max (0.0, a * a + b * b - k * a * b) + 1.0e-12));
+    };
+
+    Response response;
+    for (int i = 0; i < points; ++i)
+    {
+        const double hz = lowHz * std::pow (highHz / lowHz, (i + 0.5) / points);
+        response.sameEar.push_back (levelAt (same, hz));
+        response.oppositeEar.push_back (levelAt (opposite, hz));
+    }
+    return response;
+}
 
 } // namespace CrossfeedDsp

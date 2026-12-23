@@ -20,7 +20,7 @@ class StereoUtilityEditor final : public Curve::ScalingEditor
 {
 public:
     explicit StereoUtilityEditor (StereoUtilityNode& owner)
-        : ScalingEditor (owner, 260, 210, Bypass::none),
+        : ScalingEditor (owner, 300, 210, Bypass::inTitleRow),
           stereoNode (owner)
     {
         titleLabel.setText ("Stereo Utility", juce::dontSendNotification);
@@ -73,6 +73,7 @@ private:
     // After the controls they bind, which need their items and styles set first
     std::unique_ptr<InternalComboBoxBinding> modeBinding;
     std::unique_ptr<InternalSliderBinding> widthBinding;
+    InternalButtonBinding bypassBinding { stereoNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -91,6 +92,10 @@ StereoUtilityNode::StereoUtilityNode()
     auto widthParameter = std::make_unique<InternalParameter> ("width", "Width", juce::NormalisableRange<float> (0.0f, 200.0f, 1.0f), 100.0f, widthOptions);
     widthParam = widthParameter.get();
     addHostedParameter (std::move (widthParameter));
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 juce::StringArray StereoUtilityNode::getModeNames()
@@ -103,6 +108,9 @@ StereoUtilityNode::~StereoUtilityNode() = default;
 
 StereoUtilityNode::Matrix StereoUtilityNode::computeTargetMatrix() const
 {
+    if (bypassParam->isOn())
+        return { 1.0f, 0.0f, 0.0f, 1.0f };
+
     // Width scales the side signal: L' = M + wS, R' = M - wS
     const float w = getWidth();
     const float same = (1.0f + w) * 0.5f;
@@ -220,6 +228,7 @@ void StereoUtilityNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("STEREO_UTILITY_SETTINGS");
     xml.setAttribute ("mode", (int) getMode());
     xml.setAttribute ("width", (double) getWidth());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -231,6 +240,7 @@ void StereoUtilityNode::setStateInformation (const void* data, int sizeInBytes)
         {
             modeParam->set ((float) juce::jlimit (0, 4, xml->getIntAttribute ("mode", (int) Mode::stereo)));
             widthParam->set ((float) xml->getDoubleAttribute ("width", 1.0) * 100.0f);
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }
 }

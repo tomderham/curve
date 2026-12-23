@@ -21,7 +21,7 @@ class PanEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit PanEditor (PanNode& owner)
-        : ScalingEditor (owner, 260, 200, Bypass::none),
+        : ScalingEditor (owner, 320, 200, Bypass::inTitleRow),
           panNode (owner)
     {
         titleLabel.setText (panNode.hasMonoInput() ? "Pan (Mono to Stereo)" : "Balance (Stereo)",
@@ -82,6 +82,7 @@ private:
     juce::ComboBox lawBox;
 
     InternalSliderBinding panBinding { panNode.getPanParameter(), panSlider };
+    InternalButtonBinding bypassBinding { panNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -116,12 +117,18 @@ PanNode::PanNode()
     addHostedParameter (std::move (panParameter));
     panParam->addListener (this);
 
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
+    bypassParam->addListener (this);
+
     updateTargetGains();
 }
 
 PanNode::~PanNode()
 {
     panParam->removeListener (this);
+    bypassParam->removeListener (this);
 }
 
 void PanNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -228,6 +235,10 @@ void PanNode::updateTargetGains()
         }
     }
 
+    // The input as it is: a mono one on both sides
+    if (bypassParam->isOn())
+        gainL = gainR = 1.0f;
+
     targetGainLeft.store (gainL, std::memory_order_release);
     targetGainRight.store (gainR, std::memory_order_release);
 }
@@ -273,6 +284,7 @@ void PanNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("PAN_SETTINGS");
     xml.setAttribute ("pan", (double) getPan());
     xml.setAttribute ("panLaw", panLaw.load (std::memory_order_relaxed));
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -283,6 +295,7 @@ void PanNode::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName ("PAN_SETTINGS"))
         {
             panParam->set ((float) xml->getDoubleAttribute ("pan", 0.0) * 100.0f);
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
             setPanLaw ((PanLaw) juce::jlimit (0, 3, xml->getIntAttribute ("panLaw", (int) PanLaw::minus3Db)));
         }
     }

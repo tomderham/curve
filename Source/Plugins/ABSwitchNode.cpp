@@ -33,6 +33,10 @@ ABSwitchNode::ABSwitchNode()
     selectParam = parameter.get();
     addHostedParameter (std::move (parameter));
     selectParam->addListener (this);
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 ABSwitchNode::~ABSwitchNode()
@@ -123,12 +127,19 @@ juce::String ABSwitchNode::getBusDisplayName (bool isInput, int bus) const
     return isInput ? choiceName (bus) : juce::String ("Output");
 }
 
+int ABSwitchNode::getTarget() const noexcept
+{
+    if (bypassParam->isOn())
+        return getMode() == Mode::outputs ? everyOutput : 0;
+    return getSelected();
+}
+
 void ABSwitchNode::prepareToPlay (double sampleRate, int)
 {
     step = 1.0 / (crossfadeSeconds * (sampleRate > 0.0 ? sampleRate : 48000.0));
-    target = getSelected();
-    from.fill (0.0);
-    from[(size_t) target] = 1.0;
+    target = getTarget();
+    for (int k = 0; k < maxChoices; ++k)
+        from[(size_t) k] = targetGain (k);
     position = 1.0;
 }
 
@@ -143,11 +154,11 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // A new choice: the fade starts from the mix as it stands, so a change of mind halfway is as
     // smooth as any switch
-    if (const int chosen = getSelected(); chosen != target)
+    if (const int chosen = getTarget(); chosen != target)
     {
         const double s = shape (position);
         for (int k = 0; k < maxChoices; ++k)
-            from[(size_t) k] = (1.0 - s) * from[(size_t) k] + (k == target ? s : 0.0);
+            from[(size_t) k] = (1.0 - s) * from[(size_t) k] + s * targetGain (k);
         target = chosen;
         position = 0.0;
     }
@@ -224,18 +235,18 @@ void ABSwitchNode::switchOutputs (juce::AudioBuffer<float>& buffer, int numSampl
             out[(size_t) k][(size_t) c] = c < width && first + c < buffer.getNumChannels() ? buffer.getWritePointer (first + c) : nullptr;
     }
 
-    if (position >= 1.0)   // settled: the input to the target, silence elsewhere
+    if (position >= 1.0)   // settled: the input to the target, or to all, silence elsewhere
     {
         for (int k = 1; k < outputs; ++k)
             for (int c = 0; c < std::min (channels, 2); ++c)
                 if (auto* y = out[(size_t) k][(size_t) c])
                 {
-                    if (k == target)
+                    if (targetGain (k) > 0.0)
                         juce::FloatVectorOperations::copy (y, buffer.getReadPointer (c), numSamples);
                     else
                         juce::FloatVectorOperations::clear (y, numSamples);
                 }
-        if (target != 0)
+        if (targetGain (0) <= 0.0)
             for (int c = 0; c < channels; ++c)
                 buffer.clear (c, 0, numSamples);
         return;
@@ -253,8 +264,8 @@ void ABSwitchNode::switchOutputs (juce::AudioBuffer<float>& buffer, int numSampl
             const double sample = x[i];
             for (int k = 1; k < outputs; ++k)
                 if (auto* y = out[(size_t) k][(size_t) c])
-                    y[i] = (float) (((1.0 - s) * from[(size_t) k] + (k == target ? s : 0.0)) * sample);
-            x[i] = (float) (((1.0 - s) * from[0] + (target == 0 ? s : 0.0)) * sample);
+                    y[i] = (float) (((1.0 - s) * from[(size_t) k] + s * targetGain (k)) * sample);
+            x[i] = (float) (((1.0 - s) * from[0] + s * targetGain (0)) * sample);
         }
         position = p;
     }
@@ -304,6 +315,7 @@ void ABSwitchNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("version", 3);
     xml.setAttribute ("mode", getMode() == Mode::outputs ? "outputs" : "inputs");
     xml.setAttribute ("select", choiceName (selectParam->getIndex()));
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -314,5 +326,6 @@ void ABSwitchNode::setStateInformation (const void* data, int sizeInBytes)
         const auto name = xml->getStringAttribute ("select", "A");
         const int choice = name.isNotEmpty() ? (int) name[0] - 'A' : 0;
         selectParam->set ((float) std::clamp (choice, 0, maxChoices - 1));
+        bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
     }
 }

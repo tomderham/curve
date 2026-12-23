@@ -172,6 +172,43 @@ static void testOutputs()
     runOutputs (node, clock);
     check ("Outputs: C, A silent", sendsTo (node, 2, clock));
 
+    // Bypassed: every output gets the input, faded to without a step, then only the choice again
+    {
+        node.getBypassParam().set (1.0f);
+        double largest = 0.0, previousA = 0.0;
+        for (int b = 0; b < 4; ++b)
+        {
+            const int start = clock;
+            const auto out = runOutputs (node, clock);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                const double a = out.getSample (0, i) / inputAt (start + i);
+                largest = std::max (largest, std::abs (a - previousA));
+                previousA = a;
+            }
+        }
+        checkRange ("Outputs bypassed: largest gain step between samples", largest, 0.0, 0.01);
+
+        const int start = clock;
+        const auto out = runOutputs (node, clock);
+        bool exact = true;
+        for (int o = 0; o < 3; ++o)
+            for (int i = 0; i < blockSize; ++i)
+                exact = exact && out.getSample (2 * o, i) == inputAt (start + i) && out.getSample (2 * o + 1, i) == -inputAt (start + i);
+        check ("Outputs bypassed: every output gets the input exactly", exact);
+
+        juce::MemoryBlock state;
+        node.getStateInformation (state);
+        ABSwitchNode restored;
+        restored.setStateInformation (state.getData(), (int) state.getSize());
+        check ("Bypass is in the state", restored.getBypassParam().isOn());
+
+        node.getBypassParam().set (0.0f);
+        for (int b = 0; b < 4; ++b)
+            runOutputs (node, clock);
+        check ("Outputs: on again, only C", sendsTo (node, 2, clock));
+    }
+
     // Four outputs, then back to two: C moves to B
     node.setNumChoices (4);
     check ("Outputs: four", node.getBusCount (false) == 4 && node.getBusCount (true) == 1 && node.getBus (false, 3)->getName() == "D");
@@ -287,6 +324,17 @@ int main()
     node.select (2);
     node.select (1);
     check ("Space: the one before is C", node.getPrevious() == 2);
+
+    // Bypassed: A, whatever's chosen
+    node.select (2);
+    node.getBypassParam().set (1.0f);
+    for (int b = 0; b < 4; ++b)
+        run (node);
+    check ("Inputs bypassed: A plays", plays (node, 0));
+    node.getBypassParam().set (0.0f);
+    for (int b = 0; b < 4; ++b)
+        run (node);
+    check ("Inputs: on again, C plays", plays (node, 2));
 
     // Back to two: D chosen moves to B
     node.select (3);

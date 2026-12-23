@@ -57,8 +57,9 @@
     cent at the harmonics), down to about 1/40 at the darkest Tone, where the harmonics die at
     once anyway. Further DC blockers, at 5 Hz, are on the input and the output, outside the loop.
     The loop gain is set so the note falls 60 dB in Decay's time, and no harmonic outlasts it. The input into each is scaled
-    by the comb's power gain over its harmonics, so that a steady, broadband sound comes out at
-    about its own level, whatever Decay and Tone.
+    by the comb's power gain over its harmonics, for an even level whatever Decay and Tone: a
+    broadband sound (a drum, say) comes out somewhat under its own, and notes the chord has,
+    which build up in the combs, somewhat over it.
 
     The input (both sides summed, for a stereo input) goes into all five; Spread pans them from
     the center out to the sides. Mix sets the dry against the wet, equal-power. The wet is soft-
@@ -239,8 +240,11 @@ public:
         loopLimit = perPeriod;
         for (size_t k = 0; k < lowHarmonicCos.size(); ++k)
             lowHarmonicCos[k] = std::cos (w * (double) (k + 1));
-        // The five share one input, so their outputs add up more than independent ones would
-        targetInput = (float) (1.0 / (std::sqrt (gain) * voices));
+        // The five share one input, so their outputs add up more than independent ones would. And
+        // notes at the resonators' own pitches build up much further than noise does, the more the
+        // longer Decay is: held back, by 8 dB at 3 s, so they stay near the input's level too
+        const double held = std::pow (minDecaySeconds / std::clamp (decaySeconds, minDecaySeconds, maxDecaySeconds), 0.27);
+        targetInput = (float) (held / (std::sqrt (gain) * voices));
     }
 
     /** The loop's gain at its lowest harmonics, where its filters let most through, with the

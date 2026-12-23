@@ -93,7 +93,10 @@ public:
             for (int db = 0; db <= (int) maxReduction; db += 6)
             {
                 const float x = scale.getRight() - (float) db / maxReduction * scale.getWidth();
-                g.drawText (juce::String (db), juce::Rectangle<float> (x - 15.0f, scale.getY(), 30.0f, scale.getHeight()), juce::Justification::centred);
+                // The first within the meter's edge, not half cut off by it
+                const auto label = juce::Rectangle<float> (x - 15.0f, scale.getY(), 30.0f, scale.getHeight());
+                g.drawText (juce::String (db), label.withX (juce::jmax (0.0f, label.getX())),
+                            label.getX() < 0.0f ? juce::Justification::centredLeft : juce::Justification::centred);
             }
             drawValue (g, valueColumn, juce::String (juce::jmax (0.0f, reductionReadout.get()), 1), "dB reduction");
         }
@@ -448,6 +451,8 @@ private:
         const int numLive = (int) liveColumns().size();
         setBaseSizes ({ 440, 388 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
+        // A yellow panel would be brown: charcoal instead
+        graph.setPanelTint (model == M::ota ? Curve::Faceplate::charcoal : juce::Colours::transparentBlack);
         requestPicture();
     }
 
@@ -471,7 +476,7 @@ private:
             return std::function<void()> ([this, model, levels = std::move (worked)]
             {
                 graph.setLevels ({ { levels[1], "out", false }, { levels[0], "in", true } }, modelColour (model),
-                                 "Two notes picked, the second 12 dB softer:", true);
+                                 {}, true);
             });
         });
     }

@@ -70,6 +70,8 @@ public:
     {
         nameAboveControls();
         bypassSwitch.setLedColour (ledColour);
+        if (effect != nullptr && ! effect->hasFootswitch())
+            bypassSwitch.setPowerButton();
         bypassSwitch.onMenu = [this] { showMenu (nullptr); };
         bypassSwitch.onClick = [this]
         {
@@ -926,7 +928,7 @@ private:
         if (effect != nullptr)
         {
             for (const auto v : effect->getWindowViews())
-                menu.addItem (getWindowViewName (v), true, v == WindowView::custom, [this, v]
+                menu.addItem (effect->getViewName (v), true, v == WindowView::custom, [this, v]
                 {
                     if (v != WindowView::custom && host.chooseView != nullptr)
                         host.chooseView (v);

@@ -43,7 +43,7 @@ public:
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds grit, at a matched level");
 
         feedbackButton.setTooltip ("Stronger, more pronounced sweep");
-        colorButton.setTooltip ("Deeper, more resonant sweep; also slows the LFO");
+        colorButton.setTooltip ("Deeper, slower, more resonant sweep");
         content.addChildComponent (feedbackButton);
         content.addChildComponent (colorButton);
 
@@ -59,10 +59,6 @@ public:
         intensityButtons[2].setTooltip ("Narrow sweep, with feedback");
         intensityButtons[3].setTooltip ("Wide sweep, with feedback");
 
-        sweepLabel.setFont (juce::FontOptions (9.0f));
-        sweepLabel.setJustificationType (juce::Justification::centredRight);
-        sweepLabel.setBorderSize ({});
-        sweepLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         sweepLabel.setTooltip ("Current sweep frequency");
         content.addAndMakeVisible (sweepLabel);
 
@@ -135,7 +131,7 @@ public:
         L::placeKnobInSlot (driveSlider, driveLabel, 0.0f, slotWidth, panelBottom + L::belowGap, L::ownKnobHeight);
 
         // The corner now, over the sweep's plot
-        sweepLabel.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (150));
+        sweepLabel.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (sweepLabel.getIdealWidth()));
     }
 
 private:
@@ -244,14 +240,12 @@ private:
         driveSlider.setVisible (true);
         driveLabel.setVisible (true);
 
+        // An orange panel would be brown: charcoal instead
+        graph.setPanelTint (isJfet ? Curve::Faceplate::charcoal : juce::Colours::transparentBlack);
+
         const int numLive = numLiveColumns (model);
         setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
-    }
-
-    static juce::String hzText (double hz)
-    {
-        return hz >= 1000.0 ? juce::String (hz / 1000.0, 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz";
     }
 
     /** The controls that shape the sweep, with the model, to see when it needs drawing again. */
@@ -267,12 +261,8 @@ private:
         shownKey = sweepKey();
         const auto model = node.getModel();
         auto hz = node.previewStageHz (Curve::Faceplate::GraphPanel::seconds, 400);
-        const auto [lowest, highest] = std::minmax_element (hz.begin(), hz.end());
-        const juce::String stages = model == PhaserNode::Model::jfet    ? "4 stages swept by JFETs"
-                                  : model == PhaserNode::Model::optical ? "10 stages, 6 swept by LDRs"
-                                                                        : "4 OTA stages";
-        const auto caption = stages + ": corner " + hzText (*lowest) + " to " + hzText (*highest);
-        graph.setTrace (std::move (hz), PhaserNode::stageRange (model), Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), caption);
+        graph.setTrace (std::move (hz), PhaserNode::stageRange (model), Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), {},
+                        {}, {}, "sweep");
     }
 
     void timerCallback() override
@@ -281,10 +271,7 @@ private:
             showSweep();
 
         const double hz = node.getStageHz();
-        const auto text = hz > 0.0 ? "Now " + (hz >= 1000.0 ? juce::String (hz / 1000.0, 2) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz")
-                                   : juce::String();
-        if (sweepLabel.getText() != text)
-            sweepLabel.setText (text, juce::dontSendNotification);
+        sweepLabel.setNumber (hz > 0.0 ? juce::String (juce::roundToInt (hz)) : juce::String());
     }
 
     PhaserNode& node;
@@ -297,7 +284,7 @@ private:
     juce::TextButton intensityButtons[4] { juce::TextButton ("1"), juce::TextButton ("2"), juce::TextButton ("3"), juce::TextButton ("4") };
     juce::Slider jfetSpeedSlider, opticalSpeedSlider, otaRateSlider, driveSlider;
     juce::Label jfetSpeedLabel, opticalSpeedLabel, otaRateLabel, driveLabel, intensityLabel;
-    juce::Label sweepLabel;
+    Curve::Faceplate::LiveReadout sweepLabel { "Current sweep frequency:", "00000", "Hz" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &jfetButton, &opticalButton, &otaButton }, 1 };
     InternalSliderBinding jfetSpeedBinding    { node.getJfetSpeedParameter(), jfetSpeedSlider };
@@ -516,6 +503,7 @@ void PhaserNode::reset()
     jfet.reset();
     optical.reset();
     ota.reset();
+    trim.reset();
 }
 
 void PhaserNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -601,6 +589,7 @@ double PhaserNode::getStageHz() const noexcept
 
 void PhaserNode::resetModel (Model model)
 {
+    trim.reset();
     if (model == Model::optical)
         optical.reset();
     else if (model == Model::ota)
@@ -617,6 +606,10 @@ void PhaserNode::processModel (Model model, float* const* data, int numChannels,
         ota.process (data, numChannels, numSamples);
     else
         jfet.process (data, numChannels, numSamples);
+
+    // The JFET pedal adds its dry and wet at full level, for up to 6 dB more than went in; the others
+    // mix them evenly, and stay within a decibel or two of the input
+    trim.process (data, numChannels, numSamples, model == Model::jfet ? jfetTrim : 1.0f);
 }
 
 juce::AudioProcessorEditor* PhaserNode::createEditor()

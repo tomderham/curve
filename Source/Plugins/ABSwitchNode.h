@@ -32,6 +32,8 @@
 
     The mode is the buses: more than one output is Outputs. A switch crossfades over 5 ms, so it
     doesn't click. 0 added latency.
+
+    Bypassed, nothing's switched: Outputs sends its input to every output, and Inputs plays A.
 */
 class ABSwitchNode : public juce::AudioPluginInstance,
                      public Curve::NodeBuses::BusNames,
@@ -61,6 +63,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     /** Buses come and go on the side that switches. One input and one output, on the way from
         one mode to the other (a preset's buses are restored one at a time), is allowed too. */
@@ -94,6 +97,7 @@ public:
 
     /** 0 = A, 1 = B, 2 = C, 3 = D. */
     InternalParameter& getSelectParameter() noexcept { return *selectParam; }
+    InternalParameter& getBypassParam() noexcept    { return *bypassParam; }
 
     /** The input or output chosen, 0 for A; past the last, the last. */
     int getSelected() const noexcept { return std::min (selectParam->getIndex(), getNumChoices() - 1); }
@@ -115,11 +119,15 @@ private:
     void switchOutputs (juce::AudioBuffer<float>&, int numSamples, int channels);
 
     InternalParameter* selectParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
     std::atomic<int> current { 0 }, previous { 1 };
     // The crossfade, from a mix (of the inputs, or of the outputs' gains: one of them, or where a
     // fade had got to) to one
     std::array<double, maxChoices> from {};
-    int target = 0;
+    int target = 0;                         // the one chosen, or every output when bypassed
+    static constexpr int everyOutput = maxChoices;
+    int getTarget() const noexcept;
+    double targetGain (int k) const noexcept { return k == target || target == everyOutput ? 1.0 : 0.0; }
     double position = 1.0, step = 1.0;   // 0 to 1, per sample
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ABSwitchNode)

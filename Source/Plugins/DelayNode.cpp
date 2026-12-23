@@ -29,7 +29,7 @@ class DelayEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit DelayEditor (DelayNode& owner)
-        : ScalingEditor (owner, 260, 150, Bypass::none),
+        : ScalingEditor (owner, 300, 150, Bypass::inTitleRow),
           delayNode (owner)
     {
         titleLabel.setText ("Delay", juce::dontSendNotification);
@@ -143,6 +143,8 @@ private:
             unit = DelayNode::DisplayUnit::milliseconds;
         else if (suffix.startsWith ("cm"))
             unit = DelayNode::DisplayUnit::centimeters;
+        else if (suffix == "s" || suffix.startsWith ("sec"))
+            return std::round (value * rate);
         else if (suffix.startsWith ("s"))
             unit = DelayNode::DisplayUnit::samples;
 
@@ -161,6 +163,7 @@ private:
     juce::Slider delaySlider;
     juce::ComboBox unitBox;
     double shownSampleRate = 0.0;
+    InternalButtonBinding bypassBinding { delayNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -168,6 +171,9 @@ DelayNode::DelayNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 DelayNode::~DelayNode() = default;
@@ -193,6 +199,8 @@ void DelayNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     delayLine.setSize (juce::jmax (1, getTotalNumInputChannels()), length);
     delayLine.clear();
     writePosition = 0;
+    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    bypassStep = (float) (1.0 / (0.015 * rate));
 }
 
 void DelayNode::reset()
@@ -225,6 +233,10 @@ void DelayNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     // The line keeps recording at any delay, so a change takes effect immediately.
     const int delay = juce::jlimit (0, length - 1, delaySamples.load (std::memory_order_relaxed));
 
+    // Bypassed, the input passes through, faded to; the line still records, so it's ready when it's back
+    const float mixTarget = bypassParam->isOn() ? 1.0f : 0.0f;
+    const float mixStart = bypassMix;
+
     for (int ch = 0; ch < numChannels; ++ch)
     {
         auto* io = buffer.getWritePointer (ch);
@@ -238,16 +250,22 @@ void DelayNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         if (readPos < 0)
             readPos += length;
 
+        float mix = mixStart;
         for (int s = 0; s < numSamples; ++s)
         {
-            line[writePos] = io[s];
-            io[s] = line[readPos];
+            const float input = io[s];
+            line[writePos] = input;
+            const float delayed = line[readPos];
+
+            mix = mix < mixTarget ? juce::jmin (mixTarget, mix + bypassStep) : juce::jmax (mixTarget, mix - bypassStep);
+            io[s] = mix <= 0.0f ? delayed : mix >= 1.0f ? input : delayed + mix * (input - delayed);
 
             if (++writePos == length)
                 writePos = 0;
             if (++readPos == length)
                 readPos = 0;
         }
+        bypassMix = mix;
     }
 
     writePosition = (writePosition + numSamples) % length;
@@ -292,6 +310,7 @@ void DelayNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("DELAY_SETTINGS");
     xml.setAttribute ("delaySamples", delaySamples.load (std::memory_order_relaxed));
     xml.setAttribute ("displayUnit", displayUnit.load (std::memory_order_relaxed));
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -302,6 +321,7 @@ void DelayNode::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName ("DELAY_SETTINGS"))
         {
             setDelaySamples (xml->getIntAttribute ("delaySamples", 0));
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
             setDisplayUnit ((DisplayUnit) juce::jlimit (0, 2, xml->getIntAttribute ("displayUnit", (int) DisplayUnit::milliseconds)));
         }
     }

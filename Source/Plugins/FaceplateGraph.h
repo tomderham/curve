@@ -26,7 +26,6 @@ namespace Curve::Faceplate
     onto the circuit that shows, over the first seconds after it starts, something that sets the
     sound, worked out by the effect's own code at the controls as set:
     - a trace on a log scale (a delay's sweep in ms, a filter's corner in Hz), or
-    - an envelope in dB, dimmed up to a time (the input that starts it), or
     - a tail, as one shape in dB, the left's up and the right's down, over a time of its own, or
     - echoes, as bars in dB, the left's up and the right's down, over a time of their own, or
     - levels, a waveform's cycles, or a spectrum, as lines named in a key, or
@@ -82,38 +81,19 @@ public:
     /** Where the plot is, for a readout over it. */
     juce::Rectangle<int> getPlotArea() const { return well.reduced (6, 5); }
 
-    /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale;
-        marks, if any, at the times (in seconds) of what moves it, such as notes played, each with
+    /** A trace over the window's seconds, at evenly spaced times, against a range on a log scale,
+        named in a key, if it has a name; marks, if any, at the times (in seconds) of what moves it, such as notes played, each with
         its name, if given, above it in the caption's row. */
     void setTrace (std::vector<double> newValues, juce::Range<double> newRange, Scale newScale, juce::Colour newColour, juce::String newCaption,
-                   std::vector<double> newMarks = {}, juce::StringArray newMarkNames = {})
+                   std::vector<double> newMarks = {}, juce::StringArray newMarkNames = {}, juce::String newName = {})
     {
+        // The name alone as a level, for the key
+        setLevels ({ { {}, std::move (newName) } }, newColour, std::move (newCaption));
         markNames = std::move (newMarkNames);
-        envelope.clear();
-        levels.clear();
-        cycle = spectrum = pitch = false;
-        partials.clear();
         marks = std::move (newMarks);
         values = std::move (newValues);
         range = newRange;
         scale = std::move (newScale);
-        colour = newColour;
-        caption = std::move (newCaption);
-        repaint();
-    }
-
-    /** Peaks (1 = 0 dBFS) over the window's seconds, in equal slices; dimmed before dimUntil seconds. */
-    void setEnvelope (std::vector<float> newPeaks, double dimUntil, juce::Colour newColour, juce::String newCaption)
-    {
-        values.clear();
-        levels.clear();
-        cycle = spectrum = pitch = false;
-        partials.clear();
-        envelope = std::move (newPeaks);
-        dimSeconds = dimUntil;
-        colour = newColour;
-        caption = std::move (newCaption);
-        repaint();
     }
 
     /** Echoes of a sound played at 0, over their own number of seconds: a bar for each, at its time,
@@ -169,7 +149,6 @@ public:
     void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, bool inDecibels = false)
     {
         values.clear();
-        envelope.clear();
         cycle = spectrum = pitch = false;
         partials.clear();
         echoes.shown = false;
@@ -229,14 +208,29 @@ public:
         partials = std::move (newPartials);
     }
 
-    /** Pitches in semitones (0 = the note played) over the window's seconds, in equal slices, on a
-        linear scale that holds all of them: lines as for setLevels, e.g. a shifted voice, with the
-        note played dim under it; marks, if any, at times (in seconds) such as a footswitch pressed. */
-    void setPitches (std::vector<Level> newLines, juce::Colour newColour, juce::String newCaption, std::vector<double> newMarks = {})
+    /** A pitch's name at the left of its height in the plot, in place of a key: in the lines' shade,
+        or dim for the note played. */
+    struct PitchLabel
     {
-        setLevels (std::move (newLines), newColour, std::move (newCaption));
+        float semitones = 0.0f;
+        juce::String text;
+        bool dim = false;
+    };
+
+    /** Pitches in semitones (0 = the note played), in equal slices, on a linear scale that holds all
+        of them: lines as for setLevels, but unnamed, e.g. a shifted voice, with the note played dim
+        under it, and a label for each pitch that matters; marks, if any, at times (in seconds) such
+        as a footswitch pressed, each with its name above it. Over the window's seconds, shown if
+        overTime. */
+    void setPitches (std::vector<Level> newLines, std::vector<PitchLabel> newLabels, juce::Colour newColour, bool overTime = false,
+                     std::vector<double> newMarks = {}, juce::StringArray newMarkNames = {})
+    {
+        setLevels (std::move (newLines), newColour, {});
         pitch = true;
+        pitchOverTime = overTime;
+        pitchLabels = std::move (newLabels);
         marks = std::move (newMarks);
+        markNames = std::move (newMarkNames);
     }
 
     /** Just the panel, with an empty window, until the picture is worked out. */
@@ -277,15 +271,13 @@ public:
         else if (spectrum)
             drawSpectrum (g, area, plot.withTrimmedBottom (9.0f));
         else if (pitch)
-            drawPitches (g, area, plot);
+            drawPitches (g, area, plot.withTrimmedLeft (pitchGutter - 34.0f));
         else if (cycle)
             drawCycle (g, area, plot);
+        else if (! values.empty())
+            drawTrace (g, area, plot);
         else if (! levels.empty())
             drawLevels (g, area, plot);
-        else if (! envelope.empty())
-            drawEnvelope (g, area, plot);
-        else
-            drawTrace (g, area, plot);
     }
 
 private:
@@ -295,7 +287,7 @@ private:
         g.setFont (juce::FontOptions (9.0f));
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (caption, area.removeFromTop (11.0f), juce::Justification::centredLeft, false);
-        if (! spectrum && partials.empty() && ! echoes.shown && tail.left.empty())
+        if (! spectrum && ! (pitch && ! pitchOverTime) && partials.empty() && ! echoes.shown && tail.left.empty() && ! (levels.empty() && values.empty()))
             g.drawText (cycle ? cycleLength : juce::String ((int) seconds) + " s", area.withTrimmedTop (area.getHeight() - 11.0f),
                         juce::Justification::centredRight, false);
         return area;
@@ -317,6 +309,28 @@ private:
         g.drawHorizontalLine (juce::roundToInt (y), plot.getX(), plot.getRight());
         g.setColour (Colours::dimText.withAlpha (0.8f));
         g.drawText (text, juce::Rectangle<float> (area.getX(), y - 6.0f, 32.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+
+    /** The marks: a short dashed line down from the top, a small notch, and its name, if it has one. */
+    void drawMarks (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
+    {
+        for (auto at : marks)
+        {
+            const float x = (float) juce::roundToInt (plot.getX() + plot.getWidth() * (float) (at / seconds)) + 0.5f;
+            const float dashes[] = { 2.0f, 2.0f };
+            g.setColour (Colours::dimText.withAlpha (0.45f));
+            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
+            juce::Path notch;
+            notch.addTriangle (x - 3.0f, plot.getY() - 3.0f, x + 3.0f, plot.getY() - 3.0f, x, plot.getY() + 1.0f);
+            g.fillPath (notch);
+        }
+        g.setColour (Colours::dimText.withAlpha (0.8f));
+        for (int i = 0; i < juce::jmin (markNames.size(), (int) marks.size()); ++i)
+        {
+            const float x = plot.getX() + plot.getWidth() * (float) (marks[(size_t) i] / seconds);
+            g.drawText (markNames[i], juce::Rectangle<float> (x - 3.0f, area.getY() - 11.0f, 100.0f, 11.0f),
+                        juce::Justification::centredLeft, false);
+        }
     }
 
     void drawTrace (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
@@ -346,24 +360,7 @@ private:
         }
         drawSeconds (g, plot);
 
-        // The marks: a short dashed line down from the top, and a small notch
-        for (auto at : marks)
-        {
-            const float x = (float) juce::roundToInt (plot.getX() + plot.getWidth() * (float) (at / seconds)) + 0.5f;
-            const float dashes[] = { 2.0f, 2.0f };
-            g.setColour (Colours::dimText.withAlpha (0.45f));
-            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
-            juce::Path notch;
-            notch.addTriangle (x - 3.0f, plot.getY() - 3.0f, x + 3.0f, plot.getY() - 3.0f, x, plot.getY() + 1.0f);
-            g.fillPath (notch);
-        }
-        g.setColour (Colours::dimText.withAlpha (0.8f));
-        for (int i = 0; i < juce::jmin (markNames.size(), (int) marks.size()); ++i)
-        {
-            const float x = plot.getX() + plot.getWidth() * (float) (marks[(size_t) i] / seconds);
-            g.drawText (markNames[i], juce::Rectangle<float> (x - 3.0f, area.getY() - 11.0f, 100.0f, 11.0f),
-                        juce::Justification::centredLeft, false);
-        }
+        drawMarks (g, area, plot);
 
         juce::Path trace;
         for (size_t i = 0; i < values.size(); ++i)
@@ -378,6 +375,7 @@ private:
         g.strokePath (trace, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (colour.brighter (0.25f));
         g.strokePath (trace, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        drawKey (g, area);
     }
 
     void drawLevels (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
@@ -403,8 +401,10 @@ private:
         }
         else
         {
+            // 6 dB under only where its label clears the 0's, as it doesn't with swings far over unity
             for (float v : { 1.0f, 0.5f })
-                drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
+                if (v >= 1.0f || plot.getBottom() - yFor (v) >= 10.0f)
+                    drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
             drawGridLine (g, area, plot, plot.getBottom(), "off");
         }
         drawSeconds (g, plot);
@@ -435,7 +435,8 @@ private:
 
     void drawPitches (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
     {
-        // From an octave below the lowest to an octave above the highest, within a little room
+        // The whole octaves that hold every line, or half of one, or a semitone for a fine shift, with
+        // a little room
         float low = 0.0f, high = 0.0f;
         for (const auto& l : levels)
             for (auto v : l.values)
@@ -443,35 +444,38 @@ private:
                 low = std::min (low, v);
                 high = std::max (high, v);
             }
-        low = std::floor (low / 12.0f) * 12.0f - 2.0f;
-        high = std::ceil (high / 12.0f) * 12.0f + 2.0f;
-        if (high - low < 16.0f)
-        {
-            low -= 2.0f;
-            high += 2.0f;
-        }
+        const float farthest = std::max (high, -low), step = farthest <= 1.0f ? 1.0f : farthest <= 6.0f ? 6.0f : 12.0f;
+        low = std::floor (low / step) * step;
+        high = std::ceil (high / step) * step;
+        const float room = std::max (step, high - low) / (high > low ? 10.0f : 2.0f);
+        low -= room;
+        high += room;
         const auto yFor = [&] (float st) { return plot.getBottom() - plot.getHeight() * (st - low) / (high - low); };
 
-        // Lines at the octaves, as many as fit
-        float lastY = 1.0e9f;
-        for (float st = std::ceil (low / 12.0f) * 12.0f; st <= high; st += 12.0f)
+        // The labels, from the top down, each clear of the one above and all of them within the plot
+        constexpr float labelHeight = 10.0f;
+        auto labels = pitchLabels;
+        std::stable_sort (labels.begin(), labels.end(), [] (const auto& a, const auto& b) { return a.semitones > b.semitones; });
+        std::vector<float> at;
+        for (const auto& l : labels)
+            at.push_back (at.empty() ? yFor (l.semitones) : std::max (yFor (l.semitones), at.back() + labelHeight));
+        float limit = area.getBottom() - 0.5f * labelHeight;
+        for (size_t i = at.size(); i-- > 0;)
         {
-            const float y = yFor (st);
-            if (lastY - y < 13.0f)
-                continue;
-            lastY = y;
-            drawGridLine (g, area, plot, y, st == 0.0f ? juce::String ("0 st")
-                                                       : (st > 0.0f ? "+" : juce::String::fromUTF8 ("\xe2\x88\x92")) + juce::String (std::abs ((int) st)) + " st");
+            at[i] = std::min (at[i], limit);
+            limit = at[i] - labelHeight;
         }
-        drawSeconds (g, plot);
-
-        for (auto at : marks)
+        for (size_t i = 0; i < labels.size(); ++i)
         {
-            const float x = (float) juce::roundToInt (plot.getX() + plot.getWidth() * (float) (at / seconds)) + 0.5f;
-            const float dashes[] = { 2.0f, 2.0f };
-            g.setColour (Colours::dimText.withAlpha (0.45f));
-            g.drawDashedLine ({ x, plot.getY(), x, plot.getBottom() }, dashes, 2, 1.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.drawHorizontalLine (juce::roundToInt (yFor (labels[i].semitones)), plot.getX(), plot.getRight());
+            g.setColour (labels[i].dim ? Colours::dimText.withAlpha (0.8f) : shadeFor (0));
+            g.drawText (labels[i].text, juce::Rectangle<float> (area.getX(), at[i] - 6.0f, pitchGutter - 4.0f, 12.0f),
+                        juce::Justification::centredRight, false);
         }
+        if (pitchOverTime)
+            drawSeconds (g, plot);
+        drawMarks (g, area, plot);
 
         for (auto k : dimFirst())
         {
@@ -493,7 +497,6 @@ private:
             g.setColour (shade);
             g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
-        drawKey (g, area);
     }
 
     /** The lines' names after the caption, each in its line's shade. */
@@ -685,39 +688,6 @@ private:
         return line == 0 ? colour.brighter (0.25f) : colour.brighter (1.2f).withMultipliedSaturation (0.5f);
     }
 
-    void drawEnvelope (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
-    {
-        // Level in dB, 0 dBFS at the top, -60 at the bottom
-        constexpr float floorDb = -60.0f;
-        const auto yForDb = [&] (float db) { return plot.getBottom() - plot.getHeight() * (juce::jlimit (floorDb, 0.0f, db) - floorDb) / -floorDb; };
-        for (float db : { 0.0f, -30.0f })
-            drawGridLine (g, area, plot, yForDb (db), juce::String ((int) db) + " dB");
-        drawSeconds (g, plot);
-
-        juce::Path shape;
-        shape.startNewSubPath (plot.getBottomLeft());
-        for (size_t i = 0; i < envelope.size(); ++i)
-        {
-            const float x = plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) envelope.size();
-            shape.lineTo (x, yForDb (20.0f * std::log10 (envelope[i] + 1.0e-9f)));
-        }
-        shape.lineTo (plot.getBottomRight());
-        shape.closeSubPath();
-
-        const float dimEnd = plot.getX() + plot.getWidth() * (float) (dimSeconds / seconds);
-        {
-            juce::Graphics::ScopedSaveState dim (g);
-            g.reduceClipRegion (juce::Rectangle<float> (plot.getX(), plot.getY(), dimEnd - plot.getX(), plot.getHeight()).toNearestInt());
-            g.setColour (Colours::dimText.withAlpha (0.6f));
-            g.fillPath (shape);
-        }
-        g.reduceClipRegion (juce::Rectangle<float> (dimEnd, plot.getY(), plot.getRight() - dimEnd, plot.getHeight() + 1.0f).toNearestInt());
-        g.setColour (colour.withAlpha (0.35f));
-        g.fillPath (shape);
-        g.setColour (colour.brighter (0.25f));
-        g.strokePath (shape, juce::PathStrokeType (1.2f));
-    }
-
     /** For sound on both sides of a line, the left up and the right down: the line, the sides' names, and
         the time since it was played, in quarters of the whole. */
     void drawSides (juce::Graphics& g, juce::Rectangle<float> plot, juce::Rectangle<float> area, double length)
@@ -831,12 +801,12 @@ private:
     Tail tail;
     Echoes echoes { 1.0, 0.0f, {}, false };
     std::vector<double> values, marks;
-    std::vector<float> envelope;
     std::vector<Level> levels;
     std::vector<Partial> partials;
     juce::StringArray markNames;
-    double dimSeconds = 0.0;
-    bool decibels = false, cycle = false, spectrum = false, pitch = false;
+    bool decibels = false, cycle = false, spectrum = false, pitch = false, pitchOverTime = false;
+    std::vector<PitchLabel> pitchLabels;
+    static constexpr float pitchGutter = 58.0f;   // the room at the left for them
     juce::Range<float> spectrumRange { -24.0f, 12.0f };
     juce::Range<double> range;
     Scale scale;
@@ -845,6 +815,71 @@ private:
     juce::String caption, cycleLength;
     std::optional<int> cycleTopDb;
 };
+/**
+    A live value over a plot, such as "Current delay: 3.21 ms", at the right of its bounds. The
+    words and the unit keep their places as the number between them changes.
+*/
+class LiveReadout final : public juce::Component,
+                          public juce::SettableTooltipClient
+{
+public:
+    /** widestNumber, such as "00.00", sets the room the number has. */
+    LiveReadout (juce::String captionText, const juce::String& widestNumber, juce::String unitText)
+        : captionWords (std::move (captionText)), unitWords (std::move (unitText)), numberWidth (widthOf (widestNumber))
+    {
+        for (auto* label : { &caption, &number, &unit })
+        {
+            label->setFont (font());
+            label->setJustificationType (juce::Justification::centredRight);
+            label->setColour (juce::Label::textColourId, Colours::dimText);
+            label->setBorderSize ({});
+            label->setMinimumHorizontalScale (1.0f);
+            label->setInterceptsMouseClicks (false, false);
+            addAndMakeVisible (*label);
+        }
+    }
+
+    /** The number as it is now; empty hides the words and the unit with it. */
+    void setNumber (const juce::String& text)
+    {
+        const bool shown = text.isNotEmpty();
+        number.setText (text, juce::dontSendNotification);
+        caption.setText (shown ? captionWords : juce::String(), juce::dontSendNotification);
+        unit.setText (shown ? unitWords : juce::String(), juce::dontSendNotification);
+    }
+
+    /** Other words before the number, or none. */
+    void setCaption (const juce::String& text)
+    {
+        if (captionWords == text)
+            return;
+        captionWords = text;
+        resized();
+        setNumber (number.getText());
+    }
+
+    /** The width of the words, the number at its widest, and the unit. */
+    int getIdealWidth() const { return captionWidth() + numberWidth + unitWidth(); }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        unit.setBounds (area.removeFromRight (unitWidth()));
+        number.setBounds (area.removeFromRight (numberWidth));
+        caption.setBounds (area.removeFromRight (captionWidth()));
+    }
+
+private:
+    static juce::FontOptions font() { return juce::FontOptions (10.0f); }
+    static int widthOf (const juce::String& text) { return juce::GlyphArrangement::getStringWidthInt (font(), text) + 2; }
+    int captionWidth() const { return captionWords.isEmpty() ? 0 : widthOf (captionWords); }
+    int unitWidth() const { return widthOf (unitWords) + 2; }
+
+    juce::String captionWords, unitWords;
+    int numberWidth;
+    juce::Label caption, number, unit;
+};
+
 /**
     Works out an editor's picture on a thread of its own, so the window doesn't wait for it: each
     request runs there (the newest only, if they come faster than they finish), and what it

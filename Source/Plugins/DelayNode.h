@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "InternalParameter.h"
 
 //==============================================================================
 /**
@@ -55,10 +56,13 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
+    InternalParameter& getBypassParam() noexcept { return *bypassParam; }
+
     void setDelaySamples (int newDelaySamples);
     int getDelaySamples() const noexcept { return delaySamples.load (std::memory_order_relaxed); }
 
@@ -75,6 +79,9 @@ private:
 
     juce::AudioBuffer<float> delayLine;
     int writePosition = 0;
+
+    InternalParameter* bypassParam = nullptr;
+    float bypassMix = 0.0f, bypassStep = 1.0f;     // faded from the delay (0) to the input (1), and by how much a sample
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DelayNode)
 };

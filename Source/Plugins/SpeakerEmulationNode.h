@@ -56,6 +56,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "Headphone Speaker Emulation"; }
+    bool hasFootswitch() const override { return false; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
@@ -106,6 +107,10 @@ public:
         settings'). For the window; never waits for the build. */
     bool isUpdating();
 
+    /** The picture of the responses last made, if they've been made since 'made', which it updates. For
+        the window; never waits for a build. */
+    bool getNewPicture (int& made, SpeakerEmulationDsp::Tail& picture);
+
     /** For tests: waits until the responses for the current settings are playing, or about to be. */
     bool waitUntilBuilt (int milliseconds);
 
@@ -152,6 +157,8 @@ private:
     std::mutex buildLock;
     double builtRate = 0.0;                       // under buildLock
     SpeakerEmulationDsp::Settings builtSettings;  // under buildLock
+    SpeakerEmulationDsp::Tail builtPicture;       // under buildLock
+    int buildsMade = 0;                           // under buildLock
     std::atomic<double> preparedRate { 0.0 };
 
     double currentSampleRate = 48000.0;

@@ -20,7 +20,7 @@ class GainEditor final : public Curve::ScalingEditor
 {
 public:
     explicit GainEditor (GainNode& owner)
-        : ScalingEditor (owner, 260, 180, Bypass::none),
+        : ScalingEditor (owner, 300, 180, Bypass::inTitleRow),
           gainNode (owner)
     {
         gainSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -63,6 +63,7 @@ private:
     // Keep the controls and parameters in sync both ways (e.g. under MIDI control)
     InternalSliderBinding gainBinding { gainNode.getGainParameter(), gainSlider };
     InternalButtonBinding muteBinding { gainNode.getMuteParameter(), muteButton };
+    InternalButtonBinding bypassBinding { gainNode.getBypassParam(), bypassSwitch };
 };
 
 //==============================================================================
@@ -88,8 +89,13 @@ GainNode::GainNode()
     muteParam = mute.get();
     addHostedParameter (std::move (mute));
 
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
+
     gainParam->addListener (this);
     muteParam->addListener (this);
+    bypassParam->addListener (this);
     updateTargetGain();
 }
 
@@ -97,6 +103,7 @@ GainNode::~GainNode()
 {
     gainParam->removeListener (this);
     muteParam->removeListener (this);
+    bypassParam->removeListener (this);
 }
 
 void GainNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -171,7 +178,11 @@ void GainNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
 
 void GainNode::updateTargetGain()
 {
-    if (muteParam->isOn())
+    if (bypassParam->isOn())
+    {
+        targetGainLinear.store (1.0f, std::memory_order_release);
+    }
+    else if (muteParam->isOn())
     {
         targetGainLinear.store (0.0f, std::memory_order_release);
     }
@@ -217,6 +228,7 @@ void GainNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("GAIN_SETTINGS");
     xml.setAttribute ("gainDb", (double) gainParam->get());
     xml.setAttribute ("muted", muteParam->isOn());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -228,6 +240,7 @@ void GainNode::setStateInformation (const void* data, int sizeInBytes)
         {
             gainParam->set ((float) xml->getDoubleAttribute ("gainDb", 0.0));
             muteParam->set (xml->getBoolAttribute ("muted", false) ? 1.0f : 0.0f);
+            bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         }
     }
 }

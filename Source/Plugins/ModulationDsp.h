@@ -2137,35 +2137,81 @@ private:
 };
 
 /**
-    For an editor's picture of the echoes: the analog delay's output, as it plays a 5 ms burst of
-    1 kHz at -6 dBFS through the whole circuit at these controls (its BBD, filters, compander and
-    feedback): the peak (1 = 0 dBFS) in each of `points` equal slices of the first `seconds`. It
-    runs its own copy at 16 kHz, about 10 ms for 4 s; not for the audio thread (it allocates).
+    For an editor's picture of the echoes: a short burst of noise, peaking at -12 dBFS, played through
+    the whole analog delay at these controls (its BBD, filters, compander and feedback). Each echo is
+    measured whole, by its energy, against the burst (as its peak, 1 = 0 dBFS), with how bright it is:
+    1 as bright as the burst, 0 four octaves duller. Runs a copy at 32 kHz for up to 2 s, about 20 ms;
+    not for the audio thread (it allocates).
 */
-inline std::vector<float> previewEchoes (const DelayControls& controls, double seconds, int points)
+struct Echo
 {
-    constexpr double rate = 16000.0;
+    double at = 0.0;                    // seconds after the burst
+    float level = 0.0f, bright = 1.0f;
+};
+
+struct Echoes
+{
+    double seconds = 1.0;               // the picture's length: four echoes or more
+    float played = 0.25f;
+    std::vector<Echo> repeats;
+};
+
+inline Echoes previewEchoes (const DelayControls& controls)
+{
+    constexpr double rate = 32000.0;
+    const double delay = AnalogDelay::delaySecondsForRate (controls.repeatRate);
+    Echoes echoes;
+    echoes.seconds = delay <= 0.125 ? 0.5 : delay <= 0.25 ? 1.0 : 2.0;
+
     auto model = std::make_unique<AnalogDelay>();
     model->setControls (controls);
     model->prepare (rate, 1);
 
-    const int total = (int) (seconds * rate);
-    std::vector<float> audio ((size_t) total, 0.0f);
-    for (int i = 0; i < (int) (0.005 * rate); ++i)
-        audio[(size_t) i] = 0.5f * (float) std::sin (2.0 * pi * 1000.0 * i / rate);
-    for (int i = 0; i < total; i += 256)
+    // The burst under half the shortest delay, so echoes don't run together
+    const int burst = (int) (0.4 * std::min (delay, 0.03) * rate), total = (int) (echoes.seconds * rate);
+    std::vector<float> audio ((size_t) (total + 2 * burst), 0.0f);
+    std::uint32_t noise = 0x12345678u;
+    const double pole = std::exp (-2.0 * 3.14159265358979323846 * 600.0 / rate);
+    double dull = 0.0, sum = 0.0;
+    for (int i = 0; i < burst; ++i)
+    {
+        noise = noise * 1664525u + 1013904223u;
+        dull = pole * dull + (1.0 - pole) * ((double) (noise >> 8) / 8388608.0 - 1.0);
+        audio[(size_t) i] = (float) dull;
+        sum += dull * dull;
+    }
+    const float scale = 0.5f * echoes.played / (float) std::sqrt (sum / burst);
+    for (int i = 0; i < burst; ++i)
+        audio[(size_t) i] *= scale;
+
+    // The energy, and the slope's: over the signal's, it goes with frequency squared
+    const auto measure = [&audio] (int from, int length)
+    {
+        double power = 0.0, slope = 0.0;
+        for (int i = std::max (1, from); i < std::min ((int) audio.size(), from + length); ++i)
+        {
+            const double x = audio[(size_t) i], d = x - audio[(size_t) i - 1];
+            power += x * x;
+            slope += d * d;
+        }
+        return std::pair { power, 0.5 * std::log2 ((slope + 1.0e-15) / (power + 1.0e-15)) };
+    };
+    const auto [playedPower, playedBright] = measure (0, burst);
+
+    for (int i = 0; i < (int) audio.size(); i += 256)
     {
         float* block = audio.data() + i;
-        model->process (&block, 1, std::min (256, total - i));
+        model->process (&block, 1, std::min (256, (int) audio.size() - i));
     }
 
-    std::vector<float> peaks ((size_t) std::max (points, 1), 0.0f);
-    for (int i = 0; i < total; ++i)
+    for (int k = 1; k * delay < echoes.seconds - 0.01 * echoes.seconds; ++k)
     {
-        auto& peak = peaks[(size_t) std::min (points - 1, (int) ((long long) i * points / total))];
-        peak = std::max (peak, std::abs (audio[(size_t) i]));
+        // Over twice the burst, as the filters spread it
+        const auto [power, bright] = measure ((int) (k * delay * rate), 2 * burst);
+        echoes.repeats.push_back ({ k * delay, echoes.played * (float) std::sqrt (power / playedPower),
+                                    (float) std::clamp (1.0 + 0.25 * (bright - playedBright), 0.0, 1.0) });
     }
-    return peaks;
+    return echoes;
 }
 
 //==============================================================================

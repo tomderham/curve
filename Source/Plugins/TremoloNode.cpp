@@ -35,7 +35,7 @@ public:
         setUpSegments ({ &vcaButton, &opticalButton, &harmonicButton });
         vcaButton.setTooltip ("Smooth throb to hard chop");
         opticalButton.setTooltip ("Deep, pulsing throb");
-        harmonicButton.setTooltip ("Soft swirl; lows and highs rise and fall in turn");
+        harmonicButton.setTooltip ("Soft swirl between the lows and the highs");
 
         setUpKnob (rateSlider, rateLabel, "Rate", 50.0, "Tremolo speed");
         setUpKnob (waveSlider, waveLabel, "Wave", 50.0, "Smooth to choppy");
@@ -47,13 +47,9 @@ public:
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds warmth and compression, at a matched level");
         setUpKnob (divisionSlider, divisionLabel, "Rate", 6.0, "Speed, as a note value");
 
-        syncButton.setTooltip ("Follows the tempo: the rate becomes a note value");
+        syncButton.setTooltip ("Follow the tempo, with the speed as a note value");
         content.addAndMakeVisible (syncButton);
 
-        rateReadout.setFont (juce::FontOptions (9.0f));
-        rateReadout.setJustificationType (juce::Justification::centredRight);
-        rateReadout.setBorderSize ({});
-        rateReadout.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         rateReadout.setTooltip ("Current speed");
         content.addAndMakeVisible (rateReadout);
 
@@ -112,7 +108,7 @@ public:
         L::placeKnobInSlot (driveSlider, driveLabel, 1.0f, slotWidth, panelBottom + L::belowGap, L::ownKnobHeight);
 
         // The rate now, over the plot
-        rateReadout.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (110));
+        rateReadout.setBounds (graph.getPlotArea().removeFromTop (12).removeFromRight (220));
     }
 
 private:
@@ -232,6 +228,8 @@ private:
         const int numLive = (int) liveColumns().size();
         setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
+        // A tan panel would be brown: charcoal instead
+        graph.setPanelTint (isHarmonic ? Curve::Faceplate::charcoal : juce::Colours::transparentBlack);
         requestPicture();
     }
 
@@ -255,19 +253,11 @@ private:
             return std::function<void()> ([this, model, levels = std::move (worked)]
             {
                 std::vector<Curve::Faceplate::GraphPanel::Level> lines;
-                juce::String caption;
-                if (model == TremoloNode::Model::harmonic && levels.size() == 2)
-                {
-                    lines = { { levels[0], "the lows (200 Hz)" }, { levels[1], "the highs (2 kHz)" } };
-                    caption = "Rising and falling in turn:";
-                }
+                if (levels.size() == 2)
+                    lines = { { levels[0], "lows (200 Hz)" }, { levels[1], "highs (2 kHz)" } };
                 else if (! levels.empty())
-                {
-                    lines = { { levels[0], {} } };
-                    caption = model == TremoloNode::Model::vca ? "The VCA's gain: the LFO's triangle, shaped by Wave, scaled by Depth"
-                                                               : "The level, as the neon lamp lights the cell and it pulls the level down";
-                }
-                graph.setLevels (std::move (lines), modelColour (model), caption);
+                    lines = { { levels[0], "level" } };
+                graph.setLevels (std::move (lines), modelColour (model), {});
             });
         });
     }
@@ -278,14 +268,14 @@ private:
             requestPicture();
 
         const double hz = node.getLfoHz();
-        auto text = hz > 0.0 ? "Now " + juce::String (hz, 2) + " Hz" : juce::String();    // nothing to show before it's prepared
+        juce::String limit;
         if (node.isSyncHeld())
         {
             const auto model = node.getModel();
-            text << (hz > 0.5 * (TremoloNode::minHz (model) + TremoloNode::maxHz (model)) ? " (its fastest)" : " (its slowest)");
+            limit = hz > 0.5 * (TremoloNode::minHz (model) + TremoloNode::maxHz (model)) ? " (its fastest)" : " (its slowest)";
         }
-        if (rateReadout.getText() != text)
-            rateReadout.setText (text, juce::dontSendNotification);
+        rateReadout.setCaption ("Current speed" + limit + ":");
+        rateReadout.setNumber (hz > 0.0 ? juce::String (hz, 2) : juce::String());    // nothing to show before it's prepared
     }
 
     TremoloNode& node;
@@ -299,7 +289,7 @@ private:
     juce::Slider harmonicSpeedSlider, harmonicIntensitySlider, driveSlider, divisionSlider;
     juce::Label rateLabel, waveLabel, depthLabel, opticalSpeedLabel, opticalIntensityLabel;
     juce::Label harmonicSpeedLabel, harmonicIntensityLabel, driveLabel, divisionLabel;
-    juce::Label rateReadout;
+    Curve::Faceplate::LiveReadout rateReadout { "Current speed:", "00.00", "Hz" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &vcaButton, &opticalButton, &harmonicButton }, 1 };
     InternalSliderBinding rateBinding              { node.getRateParameter(), rateSlider };
@@ -497,13 +487,34 @@ TremoloDsp::AmpControls TremoloNode::harmonicControls (double bpm) const
 std::vector<std::vector<float>> TremoloNode::previewLevels (double seconds, int points) const
 {
     const double bpm = lastBpm.load();
-    switch (getModel())
+    const auto model = getModel();
+    std::vector<std::vector<float>> levels;
+    switch (model)
     {
-        case Model::vca:      return TremoloDsp::previewLevels<TremoloDsp::Vca> (vcaControls (bpm), { 1000.0 }, seconds, points);
-        case Model::optical:  return TremoloDsp::previewLevels<TremoloDsp::Optical> (opticalControls (bpm), { 1000.0 }, seconds, points);
-        case Model::harmonic: return TremoloDsp::previewLevels<TremoloDsp::Harmonic> (harmonicControls (bpm), { 200.0, 2000.0 }, seconds, points);
+        case Model::vca:      levels = TremoloDsp::previewLevels<TremoloDsp::Vca> (vcaControls (bpm), { 1000.0 }, seconds, points); break;
+        case Model::optical:  levels = TremoloDsp::previewLevels<TremoloDsp::Optical> (opticalControls (bpm), { 1000.0 }, seconds, points); break;
+        case Model::harmonic: levels = TremoloDsp::previewLevels<TremoloDsp::Harmonic> (harmonicControls (bpm), { 200.0, 2000.0 }, seconds, points); break;
     }
-    return {};
+    const float gain = trimFor (model);
+    for (auto& line : levels)
+        for (auto& level : line)
+            level *= gain;
+    return levels;
+}
+
+float TremoloNode::trimFor (Model model) const
+{
+    switch (model)
+    {
+        // Between flashes the light-dependent resistor recovers to about 46k at the slowest Speed, and
+        // less at others, so the level never comes back up to the dry sound's: made up for, it just does
+        case Model::optical:  return (float) (1.0 / TremoloDsp::Optical::gain (opticalIntensityParam->get() / 100.0, 46.0e3));
+
+        // Its two bands leave the midrange about 10 dB down, and most sounds about 7
+        case Model::harmonic: return 1.68f;   // +4.5 dB
+        case Model::vca:      break;
+    }
+    return 1.0f;
 }
 
 void TremoloNode::updateControls (double bpm)
@@ -566,6 +577,7 @@ void TremoloNode::resetModel (Model model)
         case Model::harmonic: harmonic.reset(); break;
         case Model::vca:      vca.reset(); break;
     }
+    trim.reset();
 }
 
 void TremoloNode::processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song)
@@ -576,6 +588,7 @@ void TremoloNode::processModel (Model model, float* const* data, int numChannels
         case Model::harmonic: harmonic.process (data, numChannels, numSamples, song); break;
         case Model::vca:      vca.process (data, numChannels, numSamples); break;
     }
+    trim.process (data, numChannels, numSamples, trimFor (model));
 }
 
 void TremoloNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)

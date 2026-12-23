@@ -13,6 +13,7 @@
 */
 
 #include "WidenerNode.h"
+#include "PreviewSpectrum.h"
 #include "FiniteInput.h"
 
 const juce::StringArray WidenerNode::modelNames { "Double", "Micro-Pitch", "Spread", "Width" };
@@ -134,38 +135,99 @@ double WidenerNode::bassMonoHz (const InternalParameter& p) noexcept
     return hz <= bassMonoOffHz + 0.5f ? 0.0 : (double) hz;
 }
 
-void WidenerNode::updateControls()
+WidenerDsp::DoubleControls WidenerNode::doubleControls (WidenerDsp::Quality quality) const
 {
     WidenerDsp::DoubleControls d;
     d.source = (WidenerDsp::Source) juce::jlimit (0, 1, sourceParam->getIndex());
     d.layout = (WidenerDsp::Layout) juce::jlimit (0, 1, layoutParam->getIndex());
-    // Studio only once its latency is the one running (see processBlock)
-    d.quality = runningLatency > 0 ? WidenerDsp::Quality::studio : WidenerDsp::Quality::live;
+    d.quality = quality;
     d.tightness = tightnessParam->get() / 100.0;
     d.levelDb = levelParam->get();
     d.monoFold = monoFoldParam->get() / 100.0;
     d.bassMonoHz = bassMonoHz (*doubleBassMonoParam);
-    doubler.setControls (d);
+    return d;
+}
 
+WidenerDsp::MicroPitchControls WidenerNode::microPitchControls() const
+{
     WidenerDsp::MicroPitchControls m;
     m.detuneCents = detuneParam->get();
     m.leftDelayMs = leftDelayParam->get();
     m.rightDelayMs = rightDelayParam->get();
     m.mix = microMixParam->get() / 100.0;
     m.bassMonoHz = bassMonoHz (*microBassMonoParam);
-    microPitch.setControls (m);
+    return m;
+}
 
+WidenerDsp::SpreadControls WidenerNode::spreadControls() const
+{
     WidenerDsp::SpreadControls s;
     s.amount = amountParam->get() / 100.0;
     // Spread has no Off: at the bottom it adds the side all the way down
     s.bassMonoHz = juce::jmax (WidenerDsp::minBassMonoHz, bassMonoHz (*spreadBassMonoParam));
-    spread.setControls (s);
+    return s;
+}
 
+WidenerDsp::WidthControls WidenerNode::widthControls() const
+{
     WidenerDsp::WidthControls w;
     w.width = widthParam->get() / 100.0;
     w.guard = guardParam->isOn();
     w.bassMonoHz = bassMonoHz (*widthBassMonoParam);
-    width.setControls (w);
+    return w;
+}
+
+void WidenerNode::updateControls()
+{
+    // Studio only once its latency is the one running (see processBlock)
+    doubler.setControls (doubleControls (runningLatency > 0 ? WidenerDsp::Quality::studio : WidenerDsp::Quality::live));
+    microPitch.setControls (microPitchControls());
+    spread.setControls (spreadControls());
+    width.setControls (widthControls());
+}
+
+WidenerNode::Picture WidenerNode::previewLevels (int points) const
+{
+    // Pink noise in the center; for Width, which needs a stereo sound, with some more at the sides
+    constexpr double rate = 48000.0;
+    const int model = juce::jlimit (0, models - 1, modelParam->getIndex());
+    const int start = (int) (0.5 * rate), length = start + 3 * PreviewSpectrum::frameLength;
+    const auto noise = PreviewSpectrum::pinkNoise (2 * length, -20.0);
+    std::vector<float> left (noise.begin(), noise.begin() + length), right = left;
+    const auto reference = PreviewSpectrum::bandLevels (left, (size_t) start, rate, points);
+    if (model == widthModel && ! hasMonoInput())
+        for (int n = 0; n < length; ++n)
+        {
+            const float side = 0.35f * noise[(size_t) (length + n)];
+            left[(size_t) n] += side;
+            right[(size_t) n] -= side;
+        }
+
+    const auto run = [&] (auto effect, const auto& controls, auto... mono)
+    {
+        effect->setControls (controls);
+        effect->prepare (rate);
+        for (int at = 0; at < length; at += 256)
+            effect->process (left.data() + at, right.data() + at, mono..., juce::jmin (256, length - at));
+    };
+    switch (model)
+    {
+        case doubleModel:     run (std::make_unique<decltype (doubler)>(), doubleControls (WidenerDsp::Quality::live), true); break;
+        case microPitchModel: run (std::make_unique<decltype (microPitch)>(), microPitchControls(), true); break;
+        case spreadModel:     run (std::make_unique<decltype (spread)>(), spreadControls(), true); break;
+        default:              if (! hasMonoInput()) run (std::make_unique<decltype (width)>(), widthControls()); break;
+    }
+
+    for (int n = 0; n < length; ++n)
+    {
+        const float l = left[(size_t) n], r = right[(size_t) n];
+        left[(size_t) n] = 0.5f * (l + r);
+        right[(size_t) n] = 0.5f * (l - r);
+    }
+    Picture picture { PreviewSpectrum::bandLevels (left, (size_t) start, rate, points),
+                      PreviewSpectrum::bandLevels (right, (size_t) start, rate, points) };
+    PreviewSpectrum::relativeTo (reference, { &picture.center, &picture.sides });
+    return picture;
 }
 
 int WidenerNode::latencyFor (int model, bool bypassed) const noexcept

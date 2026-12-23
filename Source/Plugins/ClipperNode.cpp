@@ -83,18 +83,17 @@ public:
     }
 
 private:
-    // The ceiling and its light on the left, the bypass switch on the right
     void layoutContent() override
     {
         titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
-        ceilingSlider.setBounds (30, 34, 110, 100);
-        clipLight.setBounds (63, 138, 50, 18);
+        ceilingSlider.setBounds (content.getWidth() / 2 - 55, 34, 110, 100);
+        clipLight.setBounds (content.getWidth() / 2 - 22, 138, 50, 18);
         infoLabel.setBounds (10, 166, content.getWidth() - 20, 34);
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 175, 36, 100, 122 };
+        return getTitleRowBypassArea();
     }
 
     void timerCallback() override

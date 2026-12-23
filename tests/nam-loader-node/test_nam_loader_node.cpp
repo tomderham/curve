@@ -167,7 +167,7 @@ int main (int argc, char** argv)
         auto& in = node.getInputParameter();
         check ("Input shows 0.0 dB, and +3.0 dB", in.getText (in.getValue(), 16) == "0.0 dB" && in.getText (in.getRange().convertTo0to1 (3.0f), 16) == "+3.0 dB");
         auto& slim = node.getSlimParameter();
-        check ("Slim shows 0%", slim.getText (slim.getValue(), 16) == "0%");
+        check ("Slim shows 100%, the whole model", slim.getText (slim.getValue(), 16) == "100%");
         check ("the tone stack flat at 5", node.getBassParameter().get() == 5.0f && node.getMiddleParameter().get() == 5.0f && node.getTrebleParameter().get() == 5.0f);
         check ("Output Mode Normalized", node.getOutputModeParameter().getIndex() == (int) NamLoaderNode::OutputMode::normalized
                                           && node.getOutputModeParameter().getText (node.getOutputModeParameter().getValue(), 16) == "Normalized");
@@ -411,12 +411,12 @@ int main (int argc, char** argv)
         node.setFile (slimmable);
         check ("loads", node.waitUntilLoaded (10000));
         check ("it says it's slimmable", node.getInfo().model.slimmable);
-        const auto small = run (node, input, 64, 48000.0);
+        const auto full = run (node, input, 64, 48000.0);
 
-        node.getSlimParameter().set (1.0f);
+        node.getSlimParameter().set (0.0f);
         pump();
         check ("Slim loads it again", node.waitUntilLoaded (10000));
-        const auto full = run (node, input, 64, 48000.0);
+        const auto small = run (node, input, 64, 48000.0);
         float difference = 0.0f;
         for (int i = 0; i < full.getNumSamples(); ++i)
             difference = juce::jmax (difference, std::abs (full.getSample (0, i) - small.getSample (0, i)));
@@ -463,7 +463,7 @@ int main (int argc, char** argv)
         tree.getChildFile ("empty").createDirectory();
         tree.getChildFile ("amps/notes.txt").replaceWithText ("x");
 
-        const auto scanned = FileTree::scan (tree, NamLoaderNode::listModels);
+        const auto scanned = FileTree::scan (tree, NamLoaderNode::fileWildcard);
         juce::StringArray names;
         for (const auto& f : scanned.folders)
             names.add (f.folder.getFileName());
@@ -474,11 +474,25 @@ int main (int argc, char** argv)
         check ("the top folder's own models", scanned.files.size() == 1 && scanned.files[0].getFileName() == "top.nam");
         check ("first: down the first subfolders", scanned.first() == tree.getChildFile ("amps/Amp 9/y.nam"));
         check ("last: the top folder's last model", scanned.last() == tree.getChildFile ("top.nam"));
-        check ("an empty folder: nothing", FileTree::scan (tree.getChildFile ("empty"), NamLoaderNode::listModels).isEmpty());
+        check ("an empty folder: nothing", FileTree::scan (tree.getChildFile ("empty"), NamLoaderNode::fileWildcard).isEmpty());
 
-        check ("the menu starts at the chosen folder for a file in it", FileTree::menuRoot (tree.getChildFile ("amps/Amp 9/y.nam"), tree) == tree);
-        check ("at the file's own folder for one elsewhere", FileTree::menuRoot (wavenet, tree) == models);
-        check ("at the chosen folder with none", FileTree::menuRoot ({}, tree) == tree);
+        // Packs nest deeply, names have accents, extensions are in capitals, and a link can lead back up
+        auto deep = tree.getChildFile ("empty");
+        for (int i = 0; i < 12; ++i)
+            deep = deep.getChildFile ("level " + juce::String (i));
+        deep.createDirectory();
+        const auto accented = deep.getChildFile (juce::String::fromUTF8 ("Pr\xc3\xa9" "amp.NAM"));
+        wavenet.copyFileTo (accented);
+        const auto nested = FileTree::scan (tree.getChildFile ("empty"), NamLoaderNode::fileWildcard);
+        check ("twelve folders down, by the name it was saved with", nested.first() == accented && nested.last() == accented);
+        tree.createSymbolicLink (deep.getChildFile ("back up"), true);
+        const auto looped = FileTree::scan (tree, NamLoaderNode::fileWildcard);
+        check ("a link back up isn't followed round", looped.folders.size() == 2 && looped.folders[1].last() == accented);
+        check ("stopped at once: nothing", FileTree::scan (tree, NamLoaderNode::fileWildcard, [] { return true; }).isEmpty());
+
+        check ("the list starts at the chosen folder for a file in it", FileTree::root (tree.getChildFile ("amps/Amp 9/y.nam"), tree) == tree);
+        check ("at the file's own folder for one elsewhere", FileTree::root (wavenet, tree) == models);
+        check ("at the chosen folder with none", FileTree::root ({}, tree) == tree);
 
         NamLoaderNode node;
         node.setFile (tree.getChildFile ("amps/Amp 9/y.nam"));

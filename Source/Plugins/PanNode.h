@@ -53,6 +53,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
     void processorLayoutsChanged() override;
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
@@ -63,6 +64,7 @@ public:
 
     // -1 = hard left, 0 = centre, +1 = hard right
     float getPan() const noexcept { return panParam->get() / 100.0f; }
+    InternalParameter& getBypassParam() noexcept    { return *bypassParam; }
 
     void setPanLaw (PanLaw newLaw);
     PanLaw getPanLaw() const noexcept { return (PanLaw) panLaw.load (std::memory_order_relaxed); }
@@ -76,6 +78,7 @@ private:
     void parameterGestureChanged (int, bool) override   {}
 
     InternalParameter* panParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
     std::atomic<int> panLaw { (int) PanLaw::minus3Db };
     std::atomic<bool> monoInput { true };
     std::atomic<float> targetGainLeft { 1.0f };

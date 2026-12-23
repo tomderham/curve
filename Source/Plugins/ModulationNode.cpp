@@ -22,7 +22,7 @@ class ModulationEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ModulationEditor (ModulationNode& owner)
-        : ScalingEditor (owner, 400, baseHeight, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
         content.addAndMakeVisible (sweepPanel);
@@ -39,22 +39,22 @@ public:
         vibratoButton.setTooltip ("Wavering pitch, with no dry sound");
         bassChorusButton.setTooltip ("Chorus that keeps the low end steady");
 
-        setUpKnob (manualSlider, manualLabel, "Manual", 50.0, "Delay time; no effect with Depth at 100%");
+        setUpKnob (manualSlider, manualLabel, "Manual", 50.0, "Delay time the sweep is centered on");
         setUpKnob (depthSlider, depthLabel, "Depth", 50.0, "How deep the sweep is");
         setUpKnob (rateSlider, rateLabel, "Rate", 30.0, "LFO speed");
-        setUpKnob (resonanceSlider, resonanceLabel, "Res", 30.0, "Feedback; can oscillate by itself near the top");
+        setUpKnob (resonanceSlider, resonanceLabel, "Res", 30.0, "Feedback, for a ringing, metallic sweep");
         setUpKnob (chorusRateSlider, chorusRateLabel, "Rate", 30.0, "LFO speed");
         setUpKnob (chorusDepthSlider, chorusDepthLabel, "Depth", 50.0, "How deep the sweep is");
-        setUpKnob (chorusWidthSlider, chorusWidthLabel, "Width", 100.0, "Stereo width; at 0% both sides are the same");
+        setUpKnob (chorusWidthSlider, chorusWidthLabel, "Width", 100.0, "How far apart the left and right are");
         setUpKnob (repeatRateSlider, repeatRateLabel, "Repeat Rate", 50.0, "Delay time; higher is shorter");
         setUpKnob (echoSlider, echoLabel, "Echo", 50.0, "The level of the echoes");
-        setUpKnob (intensitySlider, intensityLabel, "Intensity", 30.0, "How many repeats; above about 90% they build up by themselves");
+        setUpKnob (intensitySlider, intensityLabel, "Intensity", 30.0, "How many times the echo repeats");
         setUpKnob (vibratoRateSlider, vibratoRateLabel, "Rate", 30.0, "LFO speed");
         setUpKnob (vibratoDepthSlider, vibratoDepthLabel, "Depth", 50.0, "How far the pitch swings");
         setUpKnob (riseTimeSlider, riseTimeLabel, "Rise Time", 0.0, "How long the vibrato takes to build when switched on");
         setUpKnob (bassRateSlider, bassRateLabel, "Rate", 30.0, "LFO speed");
         setUpKnob (bassDepthSlider, bassDepthLabel, "Depth", 50.0, "How deep the sweep is");
-        setUpKnob (bassLevelSlider, bassLevelLabel, "E.Level", 100.0, "Level of the chorus; higher also thins its lows");
+        setUpKnob (bassLevelSlider, bassLevelLabel, "E.Level", 100.0, "Level of the chorus");
         setUpKnob (lowFilterSlider, lowFilterLabel, "Low Filter", 100.0, "Lower keeps more of the lows out of the chorus");
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher adds saturation, at a matched level");
         setUpKnob (noiseSlider, noiseLabel, "Noise", -40.0, "Level of the added hiss");
@@ -72,10 +72,6 @@ public:
         modeOneButton.setTooltip ("Wide stereo chorus");
         modeTwoButton.setTooltip ("Chorus on the left, dry on the right");
 
-        delayLabel.setFont (juce::FontOptions (9.0f));
-        delayLabel.setJustificationType (juce::Justification::centredRight);
-        delayLabel.setBorderSize ({});
-        delayLabel.setColour (juce::Label::textColourId, Curve::Colours::text.withAlpha (0.8f));
         delayLabel.setTooltip ("Current delay time");
         content.addAndMakeVisible (delayLabel);
 
@@ -87,7 +83,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
-        setSwitchingSizes ({ 400, baseHeight }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
+        setSwitchingSizes ({ baseWidth, baseHeight }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -99,7 +95,7 @@ public:
     }
 
 private:
-    static constexpr int slotWidth = 95;   // four slots across the base width
+    static constexpr int baseWidth = 440, slotWidth = 105;   // four slots across the base width
     static constexpr int panelBottom = 238, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     void layoutContent() override
@@ -116,7 +112,7 @@ private:
         // Each model's tab as wide as its name, the room left shared out, so every name is at the
         // same size (an equal width would shrink the longer names to fit)
         const std::array<juce::TextButton*, 5> tabs { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton };
-        const int tabsWidth = 380;
+        const int tabsWidth = baseWidth - 20;
         std::array<int, 5> textWidths {};
         int totalText = 0;
         for (size_t i = 0; i < tabs.size(); ++i)
@@ -176,7 +172,7 @@ private:
         smoothButton.setBounds (10 + 2 * slotWidth + 10, 270, slotWidth - 20, 24);
 
         // The delay now, over the sweep's plot
-        delayLabel.setBounds (sweepPanel.getPlotArea().removeFromTop (12).removeFromRight (150));
+        delayLabel.setBounds (sweepPanel.getPlotArea().removeFromTop (12).removeFromRight (delayLabel.getIdealWidth()));
     }
 
     juce::Rectangle<int> getBypassArea() const override
@@ -307,7 +303,7 @@ private:
             c->setVisible (true);
 
         const int numLive = (int) liveColumns().size();
-        setBaseSizes ({ 400, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         showSweep();
     }
 
@@ -326,29 +322,19 @@ private:
     {
         shownKey = sweepKey();
         const auto model = node.getModel();
-        const int stages = model == ModulationNode::Model::flanger ? 512 : model == ModulationNode::Model::delay ? 4096 : 1024;
-
-        // The clock moves the samples along the chip, stage by stage: the delay is the stages
-        // over twice the clock
-        const auto kHz = [stages] (double delay) { return 0.5 * stages / delay / 1000.0; };
-        const auto clockText = [] (double k) { return k < 10.0 ? juce::String (k, 1) : juce::String (juce::roundToInt (k)); };
 
         if (model == ModulationNode::Model::delay)
         {
-            const double delay = ModulationDsp::AnalogDelay::delaySecondsForRate (node.getRepeatRateParameter().get() / 100.0);
-            sweepPanel.setEnvelope (node.previewEchoes (Curve::Faceplate::GraphPanel::seconds, 800), 0.5 * delay, modelColour (model),
-                                  "Echoes every " + juce::String (juce::roundToInt (1000.0 * delay)) + " ms: " + juce::String (stages)
-                                      + " stages at " + clockText (kHz (delay)) + " kHz");
+            const auto echoes = node.previewEchoes();
+            Curve::Faceplate::GraphPanel::Echoes shown { echoes.seconds, echoes.played, {} };
+            for (const auto& e : echoes.repeats)
+                shown.repeats.push_back ({ e.at, e.level, e.level, e.bright });
+            sweepPanel.setEchoes (std::move (shown), "played", "repeats", modelColour (model));
             return;
         }
 
-        auto delays = node.previewDelays (Curve::Faceplate::GraphPanel::seconds, 400);
-        const auto [shortest, longest] = std::minmax_element (delays.begin(), delays.end());
-        const auto lowClock = kHz (*longest), highClock = kHz (*shortest);
-        const auto clock = std::abs (highClock - lowClock) < 0.05 * lowClock ? clockText (lowClock) + " kHz"
-                                                                             : clockText (lowClock) + "-" + clockText (highClock) + " kHz";
-        sweepPanel.setTrace (std::move (delays), ModulationNode::delayRange (model), Curve::Faceplate::GraphPanel::Scale::milliseconds(), modelColour (model),
-                             "Delay: " + juce::String (stages) + " stages, clock " + clock);
+        sweepPanel.setTrace (node.previewDelays (Curve::Faceplate::GraphPanel::seconds, 400), ModulationNode::delayRange (model),
+                             Curve::Faceplate::GraphPanel::Scale::milliseconds(), modelColour (model), {}, {}, {}, "delay");
     }
 
     void timerCallback() override
@@ -356,11 +342,9 @@ private:
         if (sweepKey() != shownKey)
             showSweep();
 
-        // The delay now, while it sweeps (the Analog Delay's caption already has its delay)
+        // The delay now, while it sweeps (the Analog Delay's is on its Repeat Rate)
         const double ms = node.getDelayMs();
-        const auto text = ms > 0.0 && node.getModel() != ModulationNode::Model::delay ? "Now " + juce::String (ms, 2) + " ms" : juce::String();
-        if (delayLabel.getText() != text)
-            delayLabel.setText (text, juce::dontSendNotification);
+        delayLabel.setNumber (ms > 0.0 && node.getModel() != ModulationNode::Model::delay ? juce::String (ms, 2) : juce::String());
     }
 
     ModulationNode& node;
@@ -378,7 +362,7 @@ private:
     juce::Label manualLabel, depthLabel, rateLabel, resonanceLabel, chorusRateLabel, chorusDepthLabel, chorusWidthLabel,
                 repeatRateLabel, echoLabel, intensityLabel, vibratoRateLabel, vibratoDepthLabel, riseTimeLabel, driveLabel, noiseLabel, modeLabel,
                 bassRateLabel, bassDepthLabel, bassLevelLabel, lowFilterLabel;
-    juce::Label delayLabel;
+    Curve::Faceplate::LiveReadout delayLabel { "Current delay:", "00.00", "ms" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &flangerButton, &chorusButton, &delayButton, &vibratoButton, &bassChorusButton }, 1 };
     InternalSliderBinding manualBinding      { node.getManualParameter(), manualSlider };
@@ -733,6 +717,7 @@ void ModulationNode::reset()
     delay.reset();
     vibrato.reset();
     bassChorus.reset();
+    trim.reset();
 }
 
 void ModulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -825,6 +810,7 @@ double ModulationNode::delaySeconds (Model model) const noexcept
 
 void ModulationNode::resetModel (Model model)
 {
+    trim.reset();
     if (model == Model::vibrato)
         vibrato.reset();
     else if (model == Model::bassChorus)
@@ -849,6 +835,11 @@ void ModulationNode::processModel (Model model, float* const* data, int numChann
         chorus.process (data, numChannels, numSamples);
     else
         flanger.process (data, numChannels, numSamples);
+
+    // The flanger, and the chorus in Mode I, add the delayed sound to the dry at full level, and come
+    // out about 2 dB over the input; the others are within a decibel or so of it
+    const bool added = model == Model::flanger || (model == Model::chorus && chorusModeParam->getIndex() == 0);
+    trim.process (data, numChannels, numSamples, added ? 0.8f : 1.0f);
 
     delayMs.store ((float) (1000.0 * delaySeconds (model)), std::memory_order_relaxed);
 }

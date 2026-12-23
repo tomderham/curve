@@ -47,6 +47,34 @@ int main()
     constexpr int block = 256;
     juce::MidiBuffer midi;
 
+    std::printf ("The window's picture\n");
+    {
+        // Averages of the levels in the center and at the sides, from 300 Hz up
+        const auto average = [] (const std::vector<float>& v)
+        {
+            float sum = 0.0f;
+            for (size_t i = 30; i < 90; ++i)
+                sum += v[i];
+            return sum / 60.0f;
+        };
+        WidenerNode node;
+        node.getModelParameter().set ((float) WidenerNode::spreadModel);
+        node.getAmountParameter().set (0.0f);
+        auto p = node.previewLevels (96);
+        check ("Spread at 0: the center at 0 dB, nothing at the sides", std::abs (average (p.center)) < 0.5f && average (p.sides) < -40.0f);
+        node.getAmountParameter().set (100.0f);
+        p = node.previewLevels (96);
+        check ("Spread at 100: the center unchanged, the sides up", std::abs (average (p.center)) < 0.5f && average (p.sides) > -12.0f);
+
+        node.getModelParameter().set ((float) WidenerNode::widthModel);
+        node.getGuardParameter().set (0.0f);
+        node.getWidthParameter().set (100.0f);
+        const float unchanged = average (node.previewLevels (96).sides);
+        node.getWidthParameter().set (200.0f);
+        const float wide = average (node.previewLevels (96).sides);
+        check ("Width at 200%: the sides 6 dB up", node.hasMonoInput() || std::abs (wide - unchanged - 6.0f) < 1.0f);
+    }
+
     std::printf ("Saved state\n");
     {
         WidenerNode a;

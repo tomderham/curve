@@ -26,16 +26,16 @@
     An internal AudioProcessor that shifts pitch, with three models:
 
     - Shift: the whole signal moved by Semitones and Cents, to transpose or to tune to a backing track.
-      Live quality (time-domain, 18 ms) for an instrument played through it; High quality (spectral, about
-      200 ms) for a backing track, where the delay isn't heard. Match measures a recording's tuning, on the
+      Live quality (5, 10 or 20 ms) for an instrument played through it; Best quality (spectral, about
+      200 ms) for a backing track, where the delay isn't heard. The window has these as one Quality (parameters "delay" and "quality"). Match measures a recording's tuning, on the
       sidechain pins or on the main input, and sets Cents to match it.
     - Bend: an expression-pedal pitch effect: bends of up to two octaves and a dive bomb, two-voice harmonies
       whose interval moves with the treadle, and detune. Classic engine (single notes, 10 ms) or Chords (18 ms).
       Momentary bends to the toe and back on a switch, with rise and fall times.
     - Octave: the analog octave divider, one and two octaves down with the direct sound, no latency.
 
-    Shift and Bend's bend settings have Blend, the dry against the shifted; Latency (5, 10 or 20 ms) sets
-    Live, Classic and Chords.
+    Shift and Bend's bend settings have Blend, the dry against the shifted; Bend has the same Quality, by
+    its latency (5, 10 or 20 ms), but for Best.
 
     The node reports the latency of the engine in use; changing quality, engine or model changes it, and
     the graph rebuilds to follow (see PluginGraph's LatencyWatcher). A change dips the output over a few

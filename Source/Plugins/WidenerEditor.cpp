@@ -18,7 +18,7 @@
 
 #include "WidenerNode.h"
 #include "ScalingEditor.h"
-#include "Faceplate.h"
+#include "FaceplateGraph.h"
 #include "../UI/CurveColours.h"
 
 //==============================================================================
@@ -27,9 +27,13 @@ class WidenerEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit WidenerEditor (WidenerNode& owner)
-        : ScalingEditor (owner, baseWidth, 236, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
+        content.addAndMakeVisible (graph);
+        graph.setColour (accent);
+        graph.setPanelTint (Curve::Faceplate::charcoal);   // an amber panel would be brown
+
         titleLabel.setText ("Widener", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -38,7 +42,7 @@ public:
         setUpButtons (modelButtons, WidenerNode::modelNames, {
             "Adds a second take, for a double-tracked sound",
             "Adds two slightly detuned, delayed copies, left and right",
-            "Makes a mono sound stereo; summed to mono, it's unchanged",
+            "Makes a mono sound stereo, unchanged when summed to mono",
             "Narrows or widens a stereo input"
         });
         setUpButtons (sourceButtons, WidenerNode::sourceNames, {
@@ -47,7 +51,7 @@ public:
         });
         setUpButtons (qualityButtons, WidenerNode::qualityNames, {
             "No latency, for playing live",
-            "More natural, with 30 ms of latency; for recording and backing tracks"
+            "More natural, with 30 ms of latency"
         });
         setUpButtons (layoutButtons, WidenerNode::layoutNames, {
             "Dry on the left, double on the right",
@@ -58,15 +62,15 @@ public:
                    "How closely the double follows the original");
         setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Level of the double");
         setUpKnob (monoFoldSlider, monoFoldLabel, "Mono Fold", 0.0,
-                   "How much of the double drops out in mono; at 100% only the dry sound is left");
+                   "How much of the double drops out in mono");
         setUpKnob (doubleBassMonoSlider, doubleBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Keeps lows below this frequency centered. Off at minimum");
-        setUpKnob (detuneSlider, detuneLabel, "Detune", 9.0, "How far the copies are detuned: left up, right down");
+                   "Keeps lows below this frequency centered");
+        setUpKnob (detuneSlider, detuneLabel, "Detune", 9.0, "How far the left copy is tuned up and the right one down");
         setUpKnob (leftDelaySlider, leftDelayLabel, "Delay L", 11.0, "Delay of the left copy");
         setUpKnob (rightDelaySlider, rightDelayLabel, "Delay R", 17.0, "Delay of the right copy");
         setUpKnob (microMixSlider, microMixLabel, "Mix", 50.0, "Balance of dry sound and copies");
         setUpKnob (microBassMonoSlider, microBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Keeps lows below this frequency centered. Off at minimum");
+                   "Keeps lows below this frequency centered");
         setUpKnob (amountSlider, amountLabel, "Amount", 70.0,
                    "How wide the sound is");
         setUpKnob (spreadBassMonoSlider, spreadBassMonoLabel, "Bass Mono", 150.0,
@@ -74,7 +78,7 @@ public:
         setUpKnob (widthSlider, widthLabel, "Width", 100.0,
                    "0% is mono, 100% unchanged, 200% twice as wide");
         setUpKnob (widthBassMonoSlider, widthBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
-                   "Makes lows below this frequency mono. Off at minimum");
+                   "Makes lows below this frequency mono");
 
         guardButton.setColour (juce::ToggleButton::tickColourId, accent);
         guardButton.setTooltip ("Limits widening where it would sound hollow");
@@ -92,7 +96,8 @@ public:
         setCompactName ("Widener");
         openAtBaseSize();
         showControls();
-        startTimerHz (2);
+        requestPicture();
+        startTimerHz (10);
     }
 
     ~WidenerEditor() override
@@ -103,67 +108,74 @@ public:
 
     void layoutContent() override
     {
+        namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
-        titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
+        titleLabel.setBounds (L::title (width));
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas (L::panel (width, panelBottom), L::well (width, L::wellTop, 78));
+        L::placeTabs ({ &modelButtons[0], &modelButtons[1], &modelButtons[2], &modelButtons[3] }, width, (width - 28) / 4);
 
-        // Each button as wide as its text needs, at the buttons' own size
-        const auto widthOf = [this] (juce::TextButton& b)
+        // Each model's knobs, in the middle of the panel
+        L::placeKnobInSlot (tightnessSlider, tightnessLabel, 0.5f, slotWidth, knobsTop);
+        L::placeKnobInSlot (levelSlider, levelLabel, 1.5f, slotWidth, knobsTop);
+        L::placeKnobInSlot (monoFoldSlider, monoFoldLabel, 2.5f, slotWidth, knobsTop);
+        L::placeKnobInSlot (detuneSlider, detuneLabel, 0.0f, slotWidth, knobsTop);
+        L::placeKnobInSlot (leftDelaySlider, leftDelayLabel, 1.0f, slotWidth, knobsTop);
+        L::placeKnobInSlot (rightDelaySlider, rightDelayLabel, 2.0f, slotWidth, knobsTop);
+        L::placeKnobInSlot (microMixSlider, microMixLabel, 3.0f, slotWidth, knobsTop);
+        L::placeKnobInSlot (amountSlider, amountLabel, 1.5f, slotWidth, knobsTop);
+        L::placeKnobInSlot (widthSlider, widthLabel, 1.5f, slotWidth, knobsTop);
+
+        // Below it, Bass Mono, as every model has it, and the model's own switches
+        const int top = panelBottom + L::belowGap;
+        for (auto [slider, label] : { std::pair { &doubleBassMonoSlider, &doubleBassMonoLabel }, std::pair { &microBassMonoSlider, &microBassMonoLabel },
+                                      std::pair { &spreadBassMonoSlider, &spreadBassMonoLabel }, std::pair { &widthBassMonoSlider, &widthBassMonoLabel } })
+            L::placeKnob (*slider, *label, 10, top, 84, L::ownKnobHeight);
+
+        const int left = 106, across = getBypassArea().getX() - 14 - left;
+        int y = top + 2;
+        for (auto* buttons : { &sourceButtons, &qualityButtons, &layoutButtons })
         {
-            return juce::GlyphArrangement::getStringWidthInt (getLookAndFeel().getTextButtonFont (b, 24), b.getButtonText()) + 24;
-        };
-        const auto row = [&] (auto& buttons, int x, int y, bool fromRight)
-        {
-            if (fromRight)
-                for (auto& b : buttons) x -= widthOf (b);
-            for (auto& b : buttons)
-            {
-                const int w = widthOf (b);
-                b.setBounds (x, y, w, 24);
-                x += w;
-            }
-        };
-        row (modelButtons, 14, Curve::Faceplate::Layout::tabsTop, false);   // as far under the title row as other effects' tabs
-        row (sourceButtons, 14, 78, false);
-        int qualityWidth = 0;
-        for (auto& b : qualityButtons) qualityWidth += widthOf (b);
-        row (qualityButtons, (width - qualityWidth) / 2, 78, false);
-        row (layoutButtons, width - 14, 78, true);
-
-        const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
-        {
-            const int left = 10 + slot * slotWidth;
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, knobTop, slotWidth);
-        };
-
-        place (tightnessSlider, tightnessLabel, 0);
-        place (levelSlider, levelLabel, 1);
-        place (monoFoldSlider, monoFoldLabel, 2);
-        place (doubleBassMonoSlider, doubleBassMonoLabel, 3);
-
-        place (detuneSlider, detuneLabel, 0);
-        place (leftDelaySlider, leftDelayLabel, 1);
-        place (rightDelaySlider, rightDelayLabel, 2);
-        place (microMixSlider, microMixLabel, 3);
-        place (microBassMonoSlider, microBassMonoLabel, 4);
-
-        place (amountSlider, amountLabel, 0);
-        place (spreadBassMonoSlider, spreadBassMonoLabel, 1);
-
-        place (widthSlider, widthLabel, 0);
-        place (widthBassMonoSlider, widthBassMonoLabel, 1);
-        guardButton.setBounds (14 + 2 * slotWidth, knobTop + 46, slotWidth, 22);
-        monoNote.setBounds (14, 78, width - 28, 24);
+            (*buttons)[0].setBounds (left, y, across / 2, 22);
+            (*buttons)[1].setBounds (left + across / 2, y, across / 2, 22);
+            y += 27;
+        }
+        guardButton.setBounds (left, top + 12, 100, 22);
+        monoNote.setBounds (left, top + 40, across, 32);
     }
 
 private:
-    static constexpr int slotWidth = 78;   // seven slots across the base width
-    static constexpr int baseWidth = 20 + 7 * slotWidth;
-    static constexpr int knobTop = 116;
+    static constexpr int slotWidth = 110;   // four across the panel
+    static constexpr int baseWidth = 20 + 4 * slotWidth;
+    static constexpr int knobsTop = 158, panelBottom = 258, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
     const juce::Colour accent { 0xffc79a5b };   // a warm amber
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 5 * slotWidth, knobTop - 4, 2 * slotWidth, 116 };
+        return Curve::Faceplate::Layout::footswitch (baseWidth, panelBottom);
+    }
+
+    std::vector<float> pictureKey() const
+    {
+        std::vector<float> key { node.hasMonoInput() ? 1.0f : 0.0f };
+        for (auto* p : node.getParameters())
+            if (p != &node.getBypassParam())
+                key.push_back (p->getValue());
+        return key;
+    }
+
+    /** What the model does to the center and the sides, worked out on the worker by the effect itself. */
+    void requestPicture()
+    {
+        shownKey = pictureKey();
+        worker.request ([this]
+        {
+            auto worked = node.previewLevels (96);
+            return std::function<void()> ([this, picture = std::move (worked)]
+            {
+                graph.setSpectrum ({ { picture.center, "center", true }, { picture.sides, "sides" } }, accent, {}, -30.0f, 6.0f);
+            });
+        });
     }
 
     template <size_t N>
@@ -233,9 +245,16 @@ private:
             c->setEnabled (! mono);
     }
 
-    void timerCallback() override    { showMonoNote(); }   // the input's channels may change with Configure Audio I/O
+    void timerCallback() override
+    {
+        showMonoNote();   // the input's channels may change with Configure Audio I/O
+        if (pictureKey() != shownKey)
+            requestPicture();
+    }
 
     WidenerNode& node;
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel, monoNote;
     std::array<juce::TextButton, 4> modelButtons;
     std::array<juce::TextButton, 2> sourceButtons, qualityButtons, layoutButtons;
@@ -264,6 +283,8 @@ private:
     InternalSliderBinding widthBassMonoBinding    { node.getWidthBassMonoParameter(), widthBassMonoSlider };
     InternalButtonBinding guardBinding            { node.getGuardParameter(), guardButton };
     InternalButtonBinding bypassBinding           { node.getBypassParam(), bypassSwitch };
+
+    Curve::Faceplate::PreviewWorker worker;   // last: its thread uses the node
 };
 
 juce::AudioProcessorEditor* WidenerNode::createEditor()

@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "EffectPresets.h"
+#include "LevelTrim.h"
 #include "PhaserDsp.h"
 #include "WindowViews.h"
 
@@ -118,6 +119,8 @@ private:
     PhaserDsp::Jfet jfet;
     PhaserDsp::Optical optical;
     PhaserDsp::Ota ota;
+    Curve::LevelTrim trim;
+    static constexpr float jfetTrim = 0.67f;     // -3.5 dB
     Model runningModel = Model::jfet;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

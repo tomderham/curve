@@ -106,12 +106,22 @@ public:
     /** Whether the input is mono (set with Configure Audio I/O): Width has nothing to widen then. */
     bool hasMonoInput() const    { return getTotalNumInputChannels() == 1; }
 
+    /** What the model as set does to a sound in the center (Width: a stereo one): the levels in the
+        center and at the sides, in dB against the sound's, over PreviewSpectrum's bands. For the
+        window's picture; any thread but the audio thread. */
+    struct Picture { std::vector<float> center, sides; };
+    Picture previewLevels (int points) const;
+
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float maxPercent, float defaultPercent);
     InternalParameter* addBassMono (const juce::String& id, float defaultHz);
     InternalParameter* addDelay (const juce::String& id, const juce::String& name, float defaultMs);
     void updateControls();
+    WidenerDsp::DoubleControls doubleControls (WidenerDsp::Quality quality) const;
+    WidenerDsp::MicroPitchControls microPitchControls() const;
+    WidenerDsp::SpreadControls spreadControls() const;
+    WidenerDsp::WidthControls widthControls() const;
     void resetModel (int model) noexcept;
     int latencyFor (int model, bool bypassed) const noexcept;
     void handleAsyncUpdate() override;

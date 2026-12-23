@@ -14,13 +14,13 @@
 
 #include "SpeakerEmulationNode.h"
 #include "ScalingEditor.h"
-#include "Faceplate.h"
+#include "FaceplateGraph.h"
 
 //==============================================================================
-/*  The Speaker Emulation's window: Classic or Natural, then the model's knobs. Classic: Ambience,
-    Size and Damping. Natural: the room (Finish, Width, Length, Height, Treatment, Reflections, Ambience)
-    above the speakers (Distance, Angle, Monitors, Console), the listener (Head, Pinna) and Room EQ. The footswitch
-    on the right.
+/*  The Speaker Emulation's window: Classic or Natural, a picture of what the ears get, then the
+    model's knobs. Classic: Ambience, Size and Damping. Natural: the room (Finish, Width, Length,
+    Height, Treatment, Reflections, Ambience) above the speakers (Distance, Angle, Monitors, Console),
+    the listener (Head, Pinna) and Room EQ. On and off in the title row.
 */
 class SpeakerEmulationEditor final : public Curve::ScalingEditor,
                                      private juce::Timer
@@ -30,6 +30,9 @@ public:
         : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner)
     {
+        content.addAndMakeVisible (graph);
+        graph.setColour (Curve::Colours::accent);
+
         titleLabel.setText ("Speaker Emulation", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -51,7 +54,7 @@ public:
         }
 
         setUpKnob (ambienceSlider, ambienceLabel, "Ambience", 0.0,
-                   "Level of the room sound. At minimum, you hear only the speakers");
+                   "Level of the room against the speakers");
         setUpKnob (sizeSlider, sizeLabel, "Size", 100.0,
                    "Larger rooms reflect later and ring longer");
         setUpKnob (dampingSlider, dampingLabel, "Damping", 0.0,
@@ -66,7 +69,7 @@ public:
         setUpKnob (treatmentSlider, treatmentLabel, "Treatment", 100.0 * defaults.treatment,
                    "How much the walls absorb: 0% is lively, 100% dead");
         setUpKnob (reflectionsSlider, reflectionsLabel, "Reflections", 100.0 * defaults.reflections,
-                   "How clear the wall reflections are; lower scatters them");
+                   "How clear the wall reflections are");
         setUpKnob (distanceSlider, distanceLabel, "Distance", defaults.distanceMeters, {});
         setUpKnob (angleSlider, angleLabel, "Angle", defaults.angleDegrees,
                    "How far to each side the speakers are");
@@ -83,7 +86,7 @@ public:
         content.addAndMakeVisible (consoleButton);
 
         monitorsBox.addItemList ({ "Mains", "Midfield", "Coaxial", "Nearfield" }, 1);
-        monitorsBox.setTooltip ("Speaker type. Mains are set into the front wall; the others stand free");
+        monitorsBox.setTooltip ("What kind of speakers they are");
         content.addAndMakeVisible (monitorsBox);
         monitorsLabel.setText ("Monitors", juce::dontSendNotification);
         monitorsLabel.setFont (juce::FontOptions (11.0f));
@@ -103,16 +106,6 @@ public:
         finishLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (finishLabel);
         finishBinding = std::make_unique<InternalComboBoxBinding> (node.getFinishParameter(), finishBox);
-
-        for (auto* label : { &roomLabel, &speakersLabel, &listenerLabel })
-        {
-            label->setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
-            label->setColour (juce::Label::textColourId, Curve::Colours::dimText);
-            content.addAndMakeVisible (label);
-        }
-        roomLabel.setText ("Room", juce::dontSendNotification);
-        speakersLabel.setText ("Speakers", juce::dontSendNotification);
-        listenerLabel.setText ("Listener", juce::dontSendNotification);
 
         // While a change is being made into the new room, the last one plays: say so
         updatingLabel.setText (juce::String::fromUTF8 ("Updating\xe2\x80\xa6"), juce::dontSendNotification);
@@ -137,8 +130,9 @@ public:
 
 private:
     // One size for both models, Natural's, so switching doesn't rescale the window's controls
-    static constexpr int slotWidth = 100, knobTop = 80, rowHeight = 128;
-    static constexpr int baseWidth = 10 + 6 * slotWidth + 110, baseHeight = knobTop + 2 * rowHeight;
+    static constexpr int slotWidth = 96, rowTop = Curve::Faceplate::Layout::knobsTop, secondRowTop = rowTop + 104;
+    static constexpr int panelWidth = 6 * slotWidth + 8, panelBottom = secondRowTop + 100;
+    static constexpr int baseWidth = panelWidth + 12, baseHeight = panelBottom + 6;
 
     // Classic's three knobs, larger, in the middle of the room Natural's two rows take
     static constexpr int classicSlot = 140, classicKnob = 130;
@@ -147,57 +141,59 @@ private:
 
     void layoutContent() override
     {
-        titleLabel.setBounds (Curve::Faceplate::Layout::title (content.getWidth()));
-        const int rowTop = Curve::Faceplate::Layout::tabsTop;   // as far under the title row as other effects' tabs
-        modelButtons[0].setBounds (14, rowTop, 72, 24);
-        modelButtons[1].setBounds (86, rowTop, 72, 24);
-        updatingLabel.setBounds (166, rowTop + 4, 90, 16);
-
-        const auto place = [] (juce::Slider& slider, juce::Label& label, int slot, int top)
-        {
-            const int left = 10 + slot * slotWidth;
-            Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth, 100);
-        };
+        namespace L = Curve::Faceplate::Layout;
+        titleLabel.setBounds (L::title (content.getWidth()));
+        graph.setBounds (content.getLocalBounds());
+        graph.setAreas ({ 6, L::panelTop, panelWidth, panelBottom - L::panelTop }, { 14, L::wellTop, panelWidth - 16, L::wellHeight });
+        modelButtons[0].setBounds (14, L::tabsTop, 80, L::tabsHeight);
+        modelButtons[1].setBounds (94, L::tabsTop, 80, L::tabsHeight);
+        updatingLabel.setBounds (184, L::tabsTop + 3, 90, 16);
 
         if (natural)
         {
-            roomLabel.setBounds (14, knobTop - 4, 60, 14);
-            finishLabel.setBounds (10 + 3 * slotWidth, rowTop + 3, 54, 16);
-            finishBox.setBounds (10 + 3 * slotWidth + 60, rowTop, slotWidth + 30, 22);
-            speakersLabel.setBounds (14, knobTop + rowHeight - 4, 80, 14);
-            listenerLabel.setBounds (14 + 3 * slotWidth, knobTop + rowHeight - 4, 80, 14);
-            place (widthSlider, widthLabel, 0, knobTop + 8);
-            place (lengthSlider, lengthLabel, 1, knobTop + 8);
-            place (heightSlider, heightLabel, 2, knobTop + 8);
-            place (treatmentSlider, treatmentLabel, 3, knobTop + 8);
-            place (reflectionsSlider, reflectionsLabel, 4, knobTop + 8);
-            place (distanceSlider, distanceLabel, 0, knobTop + rowHeight + 8);
-            place (angleSlider, angleLabel, 1, knobTop + rowHeight + 8);
-            monitorsLabel.setBounds (10 + 2 * slotWidth, knobTop + rowHeight + 8, slotWidth, 16);
-            monitorsBox.setBounds (10 + 2 * slotWidth + 2, knobTop + rowHeight + 8 + 46, slotWidth - 4, 22);
-            place (ambienceSlider, ambienceLabel, 5, knobTop + 8);
-            place (headSlider, headLabel, 3, knobTop + rowHeight + 8);
-            place (pinnaSlider, pinnaLabel, 4, knobTop + rowHeight + 8);
-            place (roomEqSlider, roomEqLabel, 5, knobTop + rowHeight + 8);
-            consoleButton.setBounds (10 + 2 * slotWidth + 6, knobTop + rowHeight + 8 + 76, slotWidth - 12, 22);
+            const int right = 6 + panelWidth - 8;
+            finishBox.setBounds (right - 110, L::tabsTop, 110, L::tabsHeight);
+            finishLabel.setBounds (right - 110 - 60, L::tabsTop + 3, 54, 16);
+
+            // The room's size, and what its walls do
+            L::placeKnobInSlot (widthSlider, widthLabel, 0, slotWidth, rowTop);
+            L::placeKnobInSlot (lengthSlider, lengthLabel, 1, slotWidth, rowTop);
+            L::placeKnobInSlot (heightSlider, heightLabel, 2, slotWidth, rowTop);
+            L::placeKnobInSlot (treatmentSlider, treatmentLabel, 3, slotWidth, rowTop);
+            L::placeKnobInSlot (reflectionsSlider, reflectionsLabel, 4, slotWidth, rowTop);
+            L::placeKnobInSlot (ambienceSlider, ambienceLabel, 5, slotWidth, rowTop);
+
+            // The speakers, the listener, and the correction
+            L::placeKnobInSlot (distanceSlider, distanceLabel, 0, slotWidth, secondRowTop);
+            L::placeKnobInSlot (angleSlider, angleLabel, 1, slotWidth, secondRowTop);
+            const int left = 10 + 2 * slotWidth;
+            monitorsLabel.setBounds (left, secondRowTop, slotWidth, L::labelHeight);
+            monitorsBox.setBounds (left + 2, secondRowTop + 28, slotWidth - 6, 22);
+            consoleButton.setBounds (left + 6, secondRowTop + 60, slotWidth - 12, 22);
+            L::placeKnobInSlot (headSlider, headLabel, 3, slotWidth, secondRowTop);
+            L::placeKnobInSlot (pinnaSlider, pinnaLabel, 4, slotWidth, secondRowTop);
+            L::placeKnobInSlot (roomEqSlider, roomEqLabel, 5, slotWidth, secondRowTop);
+
+            const auto divider = [] (int slot, int top) { return juce::Rectangle<int> (10 + slot * slotWidth, top + 6, 1, 84); };
+            graph.setDividers ({ divider (3, rowTop), divider (3, secondRowTop), divider (5, secondRowTop) });
         }
         else
         {
-            const int left = 10 + (6 * slotWidth - 3 * classicSlot) / 2;
-            const int classicTop = knobTop + (2 * rowHeight - 16 - classicKnob) / 2;
-            int x = left;
+            const int classicTop = rowTop + (panelBottom - rowTop - L::labelHeight - classicKnob) / 2;
+            int x = 6 + (panelWidth - 3 * classicSlot) / 2;
             for (auto [slider, label] : { std::pair { &ambienceSlider, &ambienceLabel }, std::pair { &sizeSlider, &sizeLabel },
                                           std::pair { &dampingSlider, &dampingLabel } })
             {
-                Curve::Faceplate::Layout::placeKnob (*slider, *label, x, classicTop, classicSlot, classicKnob);
+                L::placeKnob (*slider, *label, x, classicTop, classicSlot, classicKnob);
                 x += classicSlot;
             }
+            graph.setDividers ({});
         }
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 6 * slotWidth + 10, knobTop - 34, 90, 130 };
+        return getTitleRowBypassArea();
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -226,8 +222,7 @@ private:
                                                                 &reflectionsLabel, &distanceSlider,
                                                                 &distanceLabel, &angleSlider, &angleLabel, &monitorsBox, &monitorsLabel,
                                                                 &headSlider, &headLabel, &pinnaSlider, &pinnaLabel, &roomEqSlider,
-                                                                &roomEqLabel, &consoleButton, &finishBox, &finishLabel,
-                                                                &roomLabel, &speakersLabel, &listenerLabel })
+                                                                &roomEqLabel, &consoleButton, &finishBox, &finishLabel })
             c->setVisible (natural);
 
         setBaseSizes ({ baseWidth, baseHeight });
@@ -240,7 +235,7 @@ private:
         const int kind = juce::jlimit (0, SpeakerEmulationDsp::numMonitors - 1, node.getMonitorsParameter().getIndex());
         const double d = SpeakerEmulationDsp::defaultDistanceMeters[kind];
         distanceSlider.setDoubleClickReturnValue (true, d);
-        distanceSlider.setTooltip ("How far the speakers are from you; a small room may limit it");
+        distanceSlider.setTooltip ("How far the speakers are from you");
     }
 
     void timerCallback() override
@@ -248,12 +243,19 @@ private:
         const bool updating = node.isUpdating();
         if (updating != updatingLabel.isVisible())
             updatingLabel.setVisible (updating);
+
+        // The room as it's heard: the last one made, until the next is
+        if (SpeakerEmulationDsp::Tail tail; node.getNewPicture (pictureShown, tail))
+            graph.setTail ({ tail.seconds, 1.0f, std::move (tail.left), std::move (tail.right), std::move (tail.bright) },
+                           "speakers", "room", Curve::Colours::accent);
     }
 
     SpeakerEmulationNode& node;
     bool natural = false;
+    int pictureShown = 0;   // which build's
+    Curve::Faceplate::GraphPanel graph;
     juce::Label updatingLabel;
-    juce::Label titleLabel, roomLabel, speakersLabel, listenerLabel, monitorsLabel, finishLabel;
+    juce::Label titleLabel, monitorsLabel, finishLabel;
     juce::ComboBox monitorsBox, finishBox;
     std::array<juce::TextButton, 2> modelButtons;
     juce::Label ambienceLabel, sizeLabel, dampingLabel, widthLabel, lengthLabel, heightLabel, treatmentLabel, reflectionsLabel, distanceLabel,

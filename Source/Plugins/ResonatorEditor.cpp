@@ -106,7 +106,7 @@ public:
         const int width = content.getWidth();
         titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
 
-        // The unit's panel: the chord, its resonances, the notes, then Decay and Tone
+        // The unit's panel: the chord, its resonances, then the knobs in a row
         graph.setBounds (content.getLocalBounds());
         graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, 78, 80));
 
@@ -116,26 +116,27 @@ public:
         rootBox.setBounds (x, 46, comboWidth - 20, 24);
         chordBox.setBounds (x + comboWidth - 14, 46, comboWidth + 10, 24);
 
-        const int pitch = (width - 20) / 6;
-        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int left, int top, int height = Curve::Faceplate::Layout::knobHeight)
+        // The chord's notes, then how they ring
+        const auto place = [&] (juce::Slider& slider, juce::Label& label, int left, int top, int height = Curve::Faceplate::Layout::knobHeight)
         {
             Curve::Faceplate::Layout::placeKnob (slider, label, left, top, slotWidth, height);
         };
-        const auto column = [&] (int c) { return 10 + c * pitch + (pitch - slotWidth) / 2; };
         for (int i = 0; i < ResonatorDsp::voices; ++i)
-            spread (noteSliders[(size_t) i], noteLabels[(size_t) i], column (i), 164);
-        spread (transposeSlider, transposeLabel, column (5), 164);
-        spread (decaySlider, decayLabel, width / 2 - pitch, 264);
-        spread (toneSlider, toneLabel, width / 2 + pitch - slotWidth, 264);
+            place (noteSliders[(size_t) i], noteLabels[(size_t) i], 12 + i * slotWidth, knobsTop);
+        place (transposeSlider, transposeLabel, 12 + 5 * slotWidth, knobsTop);
+        const int ringLeft = width - 12 - 2 * slotWidth;
+        place (decaySlider, decayLabel, ringLeft, knobsTop);
+        place (toneSlider, toneLabel, ringLeft + slotWidth, knobsTop);
+        graph.setDividers ({ { ringLeft - 5, knobsTop + 4, 1, 90 } });
 
         // Curve's own below: how the notes sit in the mix
-        spread (spreadSlider, spreadLabel, 14, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
-        spread (mixSlider, mixLabel, 14 + slotWidth + 10, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
+        place (spreadSlider, spreadLabel, 14, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
+        place (mixSlider, mixLabel, 14 + slotWidth + 10, panelBottom + 8, Curve::Faceplate::Layout::ownKnobHeight);
     }
 
 private:
-    static constexpr int slotWidth = 80, panelBottom = 370, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
-    static constexpr int baseWidth = 540;
+    static constexpr int slotWidth = 76, knobsTop = 164, panelBottom = 264, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
+    static constexpr int baseWidth = 642;
     const juce::Colour accent { 0xff63b3a8 };   // a sea green
 
     juce::Rectangle<int> getBypassArea() const override

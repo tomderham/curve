@@ -409,21 +409,7 @@ bool IRLoaderNode::canOpen (const juce::File& f)
 
 juce::Array<juce::File> IRLoaderNode::listIrs (const juce::File& folder)
 {
-    juce::Array<juce::File> result;
-    if (! folder.isDirectory())
-        return result;
-
-    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, fileWildcard))
-        if (! f.getFileName().startsWith ("."))   // e.g. the "._" files macOS leaves on other disks
-            result.add (f);
-
-    // By name, numbers in order ("Cab 9" before "Cab 10"), and a name before the same name with more
-    std::sort (result.begin(), result.end(), [] (const juce::File& a, const juce::File& b)
-    {
-        const int byName = a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension());
-        return byName != 0 ? byName < 0 : a.getFileName().compareNatural (b.getFileName()) < 0;
-    });
-    return result;
+    return FileTree::list (folder, fileWildcard);
 }
 
 void IRLoaderNode::setFile (const juce::File& newFile)
@@ -439,7 +425,7 @@ void IRLoaderNode::step (int direction)
     const auto folder = file.getParentDirectory();
     if (file == juce::File() || ! folder.isDirectory())
     {
-        const auto tree = FileTree::scan (CurveFolders::get (CurveFolders::Kind::impulseResponses), listIrs);
+        const auto tree = FileTree::scan (CurveFolders::get (CurveFolders::Kind::impulseResponses), fileWildcard);
         const auto start = direction > 0 ? tree.first() : tree.last();
         if (start != juce::File())
             setFile (start);

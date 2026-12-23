@@ -14,17 +14,21 @@
 
 #include "CrossfeedNode.h"
 #include "ScalingEditor.h"
+#include "FaceplateGraph.h"
 #include "../AudioConstants.h"
 
 //==============================================================================
-/*  The Crossfeed's window: Classic or Natural, Amount, Natural's Angle, and the footswitch. */
-class CrossfeedEditor final : public Curve::ScalingEditor
+/*  The Crossfeed's window: Classic or Natural, Amount, Natural's Angle; on and off in the title row. */
+class CrossfeedEditor final : public Curve::ScalingEditor,
+                              private juce::Timer
 {
 public:
     explicit CrossfeedEditor (CrossfeedNode& owner)
         : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           crossfeedNode (owner)
     {
+        content.addAndMakeVisible (graph);
+
         titleLabel.setText ("Headphone Crossfeed", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -54,37 +58,58 @@ public:
         setCompactName ("Crossfeed");
         openAtBaseSize();
         showModel();
+        showResponse();
+        startTimerHz (15);
     }
 
     ~CrossfeedEditor() override
     {
+        stopTimer();
         crossfeedNode.editorBeingDeleted (this);
     }
 
 private:
-    static constexpr int slotWidth = 100, knobTop = 72;
-    static constexpr int baseWidth = 10 + 2 * slotWidth + 110, baseHeight = 204;
+    static constexpr int slotWidth = 146, wellHeight = 78,
+                         knobsTop = 158, panelBottom = 258;
+    static constexpr int baseWidth = 20 + 2 * slotWidth, baseHeight = panelBottom + 6;
 
-    // The model above the knobs, the bypass switch on the right
+    // The model, what each ear gets of one side's sound, then the knobs
     void layoutContent() override
     {
-        titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
-        modelButtons[0].setBounds (14, 38, 72, 24);
-        modelButtons[1].setBounds (86, 38, 72, 24);
+        namespace L = Curve::Faceplate::Layout;
+        titleLabel.setBounds (L::title (content.getWidth()));
+        graph.setAreas (L::panel (baseWidth, panelBottom), L::well (baseWidth, L::wellTop, wellHeight));
+        graph.setBounds (content.getLocalBounds());
+        L::placeTabs ({ &modelButtons[0], &modelButtons[1] }, baseWidth, 90);
 
         // Amount alone is centred over both slots
-        int left = 10 + (angleSlider.isVisible() ? 0 : slotWidth / 2);
-        for (auto [slider, label] : { std::pair { &amountSlider, &amountLabel }, std::pair { &angleSlider, &angleLabel } })
-        {
-            label->setBounds (left, knobTop, slotWidth, 16);
-            slider->setBounds (left + 4, knobTop + 16, slotWidth - 8, 100);
-            left += slotWidth;
-        }
+        L::placeKnobInSlot (amountSlider, amountLabel, angleSlider.isVisible() ? 0.0f : 0.5f, slotWidth, knobsTop);
+        L::placeKnobInSlot (angleSlider, angleLabel, 1.0f, slotWidth, knobsTop);
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 2 * slotWidth + 10, knobTop - 34, 90, 130 };
+        return getTitleRowBypassArea();
+    }
+
+    std::vector<float> pictureKey() const
+    {
+        return { crossfeedNode.getAmountParameter().get(), crossfeedNode.getAngleParameter().get(),
+                 (float) crossfeedNode.getModelParameter().getIndex() };
+    }
+
+    void showResponse()
+    {
+        shownKey = pictureKey();
+        auto response = crossfeedNode.previewResponse (Curve::Faceplate::GraphPanel::spectrumLowHz, Curve::Faceplate::GraphPanel::spectrumHighHz, 96);
+        graph.setSpectrum ({ { std::move (response.sameEar), "same ear", true }, { std::move (response.oppositeEar), "opposite ear" } },
+                           Curve::Colours::accent, {}, -42.0f, 6.0f);
+    }
+
+    void timerCallback() override
+    {
+        if (pictureKey() != shownKey)
+            showResponse();
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)
@@ -112,6 +137,8 @@ private:
     }
 
     CrossfeedNode& crossfeedNode;
+    Curve::Faceplate::GraphPanel graph;
+    std::vector<float> shownKey;
     juce::Label titleLabel, amountLabel, angleLabel;
     std::array<juce::TextButton, 2> modelButtons;
     juce::Slider amountSlider, angleSlider;
@@ -198,6 +225,11 @@ CrossfeedDsp::Settings CrossfeedNode::currentSettings() const noexcept
 {
     return { modelParam->getIndex() == 1 ? CrossfeedDsp::Model::natural : CrossfeedDsp::Model::classic,
              (double) angleParam->get() };
+}
+
+CrossfeedDsp::Response CrossfeedNode::previewResponse (double lowHz, double highHz, int points) const
+{
+    return CrossfeedDsp::previewResponse (currentSettings(), amountParam->get() / 100.0, legacyAmount.load(), lowHz, highHz, points);
 }
 
 //==============================================================================

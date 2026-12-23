@@ -189,7 +189,10 @@ public:
         for (const auto db : marks)
         {
             const auto x = area.getX() + proportionOf ((float) db) * area.getWidth();
-            g.drawText (juce::String (db), juce::Rectangle<float> (x - 15.0f, area.getY(), 30.0f, area.getHeight()), juce::Justification::centred);
+            // The first within the component's edge, not half cut off by it
+            const auto label = juce::Rectangle<float> (x - 15.0f, area.getY(), 30.0f, area.getHeight());
+            g.drawText (juce::String (db), label.withX (juce::jmax (0.0f, label.getX())),
+                        label.getX() < 0.0f ? juce::Justification::centredLeft : juce::Justification::centred);
         }
     }
 

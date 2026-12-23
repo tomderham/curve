@@ -51,11 +51,13 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     void fillInPluginDescription (juce::PluginDescription& description) const override;
 
     //==============================================================================
     InternalParameter& getModeParameter() noexcept  { return *modeParam; }
+    InternalParameter& getBypassParam() noexcept    { return *bypassParam; }
     Mode getMode() const noexcept { return (Mode) juce::jlimit (0, 4, modeParam->getIndex()); }
 
     // 0 = mono, 100 = unchanged, 200 = double the side signal (%). Applies in Stereo and Swap modes.
@@ -74,6 +76,7 @@ private:
 
     InternalParameter* modeParam = nullptr;
     InternalParameter* widthParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
 
     std::array<juce::LinearSmoothedValue<float>, 4> smoothedMatrix;
 

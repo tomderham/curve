@@ -121,8 +121,8 @@ PitchNode::PitchNode()
         options.textToValue = [] (const juce::String& text) { return text.trim().getFloatValue(); };
         centsParam = add (std::make_unique<InternalParameter> ("cents", "Cents", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, options));
     }
-    qualityParam = add (InternalParameter::makeChoice ("quality", "Quality", { "Live", "High" }, 0));
-    delayParam = add (InternalParameter::makeChoice ("delay", "Latency", { "5 ms", "10 ms", "20 ms" }, 1));   // "delay": saved presets
+    qualityParam = add (InternalParameter::makeChoice ("quality", "Best Quality", { "Off", "On" }, 0));
+    delayParam = add (InternalParameter::makeChoice ("delay", "Quality", { "Medium (5 ms latency)", "High (10 ms latency)", "Very High (20 ms latency)" }, 2));   // "delay": saved presets
 
     settingParam = add (InternalParameter::makeChoice ("setting", "Setting", settingNames(), 1));
     {

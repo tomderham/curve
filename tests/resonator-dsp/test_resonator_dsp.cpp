@@ -251,7 +251,8 @@ int main()
     std::printf ("\nLevel and mix\n");
     for (double decay : { 0.3, 3.0, 20.0 })
     {
-        // A broadband input comes out at about its level, whatever Decay
+        // A broadband input, mostly between the resonators' pitches, comes out softer the longer Decay
+        // is, as notes on those pitches build up more (below)
         const double rate = 48000.0;
         Controls c;
         c.decaySeconds = decay;
@@ -261,7 +262,31 @@ int main()
         const auto out = run (c, in, rate);
         char name[96];
         std::snprintf (name, sizeof name, "Noise in, Decay %.1f s: wet re input (dB)", decay);
-        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), -8.0, 3.0);
+        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), decay < 1.0 ? -8.0 : decay < 10.0 ? -16.0 : -22.0, decay < 1.0 ? 3.0 : decay < 10.0 ? -9.0 : -15.0);
+    }
+    for (double decay : { 0.3, 3.0, 20.0 })
+    {
+        // A chord exactly on the resonators' own notes, the loudest they get: much the same whatever Decay
+        const double rate = 48000.0;
+        Controls c;
+        c.decaySeconds = decay;
+        auto in = silence (rate, 6.0);
+        for (size_t n = 0; n < in.left.size(); ++n)
+        {
+            double sum = 0.0;
+            const double t = std::fmod ((double) n / rate, 1.0);   // picked every second
+            for (double note : c.notes)
+            {
+                const double f = 440.0 * std::pow (2.0, (note - 69.0) / 12.0);
+                for (int h = 1; h <= 6; ++h)
+                    sum += std::sin (2.0 * 3.14159265358979323846 * f * h * t) / h;
+            }
+            in.left[n] = in.right[n] = (float) (0.05 * sum * std::exp (-3.0 * t));
+        }
+        const auto out = run (c, in, rate);
+        char name[96];
+        std::snprintf (name, sizeof name, "Notes on its pitches, Decay %.1f s: out re input (dB)", decay);
+        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), 7.0, 16.0);
     }
     {
         const double rate = 48000.0;

@@ -120,6 +120,14 @@ int main()
         node.getAmbienceParameter().set (-6.0f);
         node.getDampingParameter().set (50.0f);
         check ("A change: rebuilt within 2 s", node.waitUntilBuilt (2000));
+        {
+            int seen = 0;
+            SpeakerEmulationDsp::Tail picture;
+            const bool first = node.getNewPicture (seen, picture), again = node.getNewPicture (seen, picture);
+            check ("Its picture: once per build, starting with the speakers", first && ! again && picture.seconds > 0.0 && picture.left.size() == 160
+                                                                                   && *std::max_element (picture.left.begin(), picture.left.end()) > 0.9f
+                                                                                   && picture.left.back() < 0.1f);
+        }
         SpeakerEmulationDsp::Settings s;
         s.ambienceDb = -6.0;
         s.damping = 0.5;

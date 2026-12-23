@@ -1087,25 +1087,25 @@ int main()
         d.repeatRate = 0.42;
         compare ("analog delay", std::make_unique<AnalogDelay>(), d);
         check ("analog delay preview is Repeat Rate's delay (s)", previewDelays<AnalogDelay> (d, 0.1, 2)[1], AnalogDelay::delaySecondsForRate (0.42), 1e-12);
-        // The echoes' picture: the burst, then echoes a Repeat Rate's delay apart, each quieter
+        // The echoes' picture: echoes a Repeat Rate's delay apart, each quieter and duller
+        for (double repeatRate : { 0.0, 0.5, 1.0 })
         {
             DelayControls e;
-            e.repeatRate = 0.5;
+            e.repeatRate = repeatRate;
             e.intensity = 0.6;
-            const double delay = AnalogDelay::delaySecondsForRate (0.5);
-            const int points = 4000;   // a millisecond each
-            const auto peaks = previewEchoes (e, 4.0, points);
-            const auto peakNear = [&] (double t)
-            {
-                float p = 0.0f;
-                for (int i = (int) ((t - 0.01) * 1000.0); i < (int) ((t + 0.02) * 1000.0); ++i)
-                    p = std::max (p, peaks[(size_t) std::clamp (i, 0, points - 1)]);
-                return 20.0 * std::log10 (p + 1e-9);
-            };
-            check ("echo picture: first echo (dBFS)", peakNear (delay), -15.5, 1.0);
-            check ("echo picture: second echo, under the first (dB)", peakNear (2.0 * delay) - peakNear (delay), -8.6, 1.0);
-            check ("echo picture: quiet between the burst and the first echo (dBFS)",
-                   20.0 * std::log10 (peaks[(size_t) (delay * 500.0)] + 1e-9), -120.0, 60.0);
+            const double delay = AnalogDelay::delaySecondsForRate (repeatRate);
+            const auto echoes = previewEchoes (e);
+            const auto& r = echoes.repeats;
+            const auto db = [] (double ratio) { return 20.0 * std::log10 (ratio + 1e-9); };
+            check ("echo picture: four echoes or more fit", r.size() >= 4 ? 1.0 : 0.0, 1.0, 0.0);
+            if (r.size() < 4)
+                continue;
+            check ("echo picture: the first echo's time (s)", r[0].at, delay, 1e-9);
+            check ("echo picture: the third echo's time (s)", r[2].at, 3.0 * delay, 1e-9);
+            check ("echo picture: first echo, under the burst (dB)", db (r[0].level / echoes.played), -9.0, 6.0);
+            check ("echo picture: second echo, under the first (dB)", db (r[1].level / r[0].level), -6.5, 4.5);
+            // Each pass takes some lows and some highs from a sound as dull as a guitar: little change
+            check ("echo picture: brightness, third echo against the first", r[2].bright - r[0].bright, 0.0, 0.1);
         }
 
         VibratoControls v;

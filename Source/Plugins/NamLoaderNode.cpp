@@ -302,7 +302,7 @@ NamLoaderNode::NamLoaderNode()
         options.label = "%";
         options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; };
         options.textToValue = [] (const juce::String& t) { return t.getFloatValue() / 100.0f; };
-        slimParam = add (std::make_unique<InternalParameter> ("slim", "Slim", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f, options));
+        slimParam = add (std::make_unique<InternalParameter> ("slim", "Slim", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 1.0f, options));   // the whole model
     }
 
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
@@ -340,21 +340,7 @@ bool NamLoaderNode::canOpen (const juce::File& f)
 
 juce::Array<juce::File> NamLoaderNode::listModels (const juce::File& folder)
 {
-    juce::Array<juce::File> result;
-    if (! folder.isDirectory())
-        return result;
-
-    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, fileWildcard))
-        if (! f.getFileName().startsWith ("."))   // e.g. the "._" files macOS leaves on other disks
-            result.add (f);
-
-    // By name, numbers in order ("Amp 9" before "Amp 10"), and a name before the same name with more
-    std::sort (result.begin(), result.end(), [] (const juce::File& a, const juce::File& b)
-    {
-        const int byName = a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension());
-        return byName != 0 ? byName < 0 : a.getFileName().compareNatural (b.getFileName()) < 0;
-    });
-    return result;
+    return FileTree::list (folder, fileWildcard);
 }
 
 void NamLoaderNode::setFile (const juce::File& newFile)
@@ -370,7 +356,7 @@ void NamLoaderNode::step (int direction)
     const auto folder = file.getParentDirectory();
     if (file == juce::File() || ! folder.isDirectory())
     {
-        const auto tree = FileTree::scan (CurveFolders::get (CurveFolders::Kind::namModels), listModels);
+        const auto tree = FileTree::scan (CurveFolders::get (CurveFolders::Kind::namModels), fileWildcard);
         const auto start = direction > 0 ? tree.first() : tree.last();
         if (start != juce::File())
             setFile (start);
