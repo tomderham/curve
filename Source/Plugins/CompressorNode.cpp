@@ -207,7 +207,7 @@ class CompressorEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit CompressorEditor (CompressorNode& owner)
-        : ScalingEditor (owner, 440, 388, Bypass::withSwitch),
+        : ScalingEditor (owner, baseWidth, baseHeight, Bypass::withSwitch),
           node (owner),
           meter (owner)
     {
@@ -225,7 +225,7 @@ public:
         setUpKnob (sensitivitySlider, sensitivityLabel, "Sensitivity", node.getSensitivityParameter(), "How much quiet notes are brought up");
         setUpKnob (outputSlider, outputLabel, "Output", node.getOutputParameter(), "The output level");
         setUpKnob (sustainSlider, sustainLabel, "Sustain", node.getSustainParameter(), "How much quiet notes are brought up");
-        setUpKnob (attackSlider, attackLabel, "Attack", node.getAttackParameter(), "Higher lets more of each note's attack through");
+        setUpKnob (attackSlider, attackLabel, "Attack", node.getAttackParameter(), "Higher keeps more of the pick in each note, even in fast picking");
         setUpKnob (toneSlider, toneLabel, "Tone", node.getToneParameter(), "Treble cut or boost");
         setUpKnob (levelSlider, levelLabel, "Level", node.getLevelParameter(), "The output level");
         setUpKnob (peakReductionSlider, peakReductionLabel, "Peak Reduction", node.getPeakReductionParameter(), "How much it compresses");
@@ -245,8 +245,8 @@ public:
 
         reductionButton.setTooltip ("Show the gain reduction");
         outputButton.setTooltip ("Show the output level");
-        reductionButton.setConnectedEdges (juce::Button::ConnectedOnBottom);
-        outputButton.setConnectedEdges (juce::Button::ConnectedOnTop);
+        reductionButton.setConnectedEdges (juce::Button::ConnectedOnRight);
+        outputButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
         for (auto* b : { &reductionButton, &outputButton })
         {
             b->setClickingTogglesState (true);
@@ -261,10 +261,6 @@ public:
         reductionButton.onClick = [this] { if (reductionButton.getToggleState()) meter.setShowsOutput (false); };
         outputButton.onClick = [this] { if (outputButton.getToggleState()) meter.setShowsOutput (true); };
 
-        resetButton.setTooltip ("Reset this model's controls to their defaults");
-        resetButton.onClick = [this] { node.resetModelControls(); };
-        content.addAndMakeVisible (resetButton);
-
         content.addAndMakeVisible (graph);
         graph.toBack();
 
@@ -277,7 +273,7 @@ public:
 
         modelBinding.onParameterChanged = [this] { showModel(); };
         showModel();
-        setSwitchingSizes ({ 440, 388 }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
+        setSwitchingSizes ({ baseWidth, baseHeight }, liveWideSize (4), liveNarrowSize (4));   // the most knobs a model has
         openAtBaseSize();
         startTimerHz (15);
     }
@@ -292,7 +288,7 @@ public:
     }
 
 private:
-    static constexpr int switchWidth = 76;
+    static constexpr int panelBottom = 238, baseWidth = 440, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
 
     void layoutContent() override
     {
@@ -309,7 +305,7 @@ private:
 
         // The hardware's panel: the model, its playing in and out, and its controls
         graph.setBounds (content.getLocalBounds());
-        graph.setAreas (L::panel (width, 238), L::well (width));
+        graph.setAreas (L::panel (width, panelBottom), L::well (width));
 
         // The model's own controls, centred in a row of five slots
         const int slotWidth = (width - 20) / 5;
@@ -328,19 +324,19 @@ private:
         place (releaseSlider, releaseLabel, 3.0f);
         limitButton.setBounds (10 + 2 * slotWidth + 14, 180, slotWidth - 10, 24);
 
-        // Curve's own below the panel: Link, Reset and Drive, then the meter, the footswitch beside them
-        const int switchLeft = width - 10 - switchWidth;
-        linkButton.setBounds (10, 254, 84, 24);
-        resetButton.setBounds (10, 286, 84, 24);
-        L::placeKnob (driveSlider, driveLabel, 104, 246, slotWidth, 66);
-        reductionButton.setBounds (10, 334, 76, 22);
-        outputButton.setBounds (10, 356, 76, 22);
-        meter.setBounds (96, 332, switchLeft - 8 - 96, 50);
+        // Curve's own below the panel: Link and what the meter shows, over the meter; then Drive,
+        // beside the footswitch, so the meter stays put for the models without it
+        const int below = panelBottom + L::belowGap, driveLeft = getBypassArea().getX() - slotWidth;
+        linkButton.setBounds (10, below + 4, 76, 22);
+        outputButton.setBounds (driveLeft - 6 - 76, below + 4, 76, 22);
+        reductionButton.setBounds (outputButton.getX() - 76, below + 4, 76, 22);
+        meter.setBounds (12, below + 34, driveLeft - 6 - 12, 48);
+        L::placeKnob (driveSlider, driveLabel, driveLeft, below, slotWidth, L::ownKnobHeight);
     }
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { content.getWidth() - 10 - switchWidth, 246, switchWidth, 134 };
+        return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, InternalParameter& parameter, const juce::String& tooltip)
@@ -449,7 +445,7 @@ private:
         show ({ &driveSlider, &driveLabel }, model == M::ota || model == M::vca);
 
         const int numLive = (int) liveColumns().size();
-        setBaseSizes ({ 440, 388 }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
+        setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (numLive), liveNarrowSize (numLive));
         graph.setColour (colour);
         // A yellow panel would be brown: charcoal instead
         graph.setPanelTint (model == M::ota ? Curve::Faceplate::charcoal : juce::Colours::transparentBlack);
@@ -494,7 +490,6 @@ private:
     std::vector<float> shownKey;
     juce::Label titleLabel;
     juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, opticalButton { "Optical" }, limiterButton { "Limiter" };
-    juce::TextButton resetButton { "Reset" };
     juce::TextButton reductionButton { "Reduction" }, outputButton { "Output" };
     juce::ToggleButton limitButton { "Limit" }, linkButton { "Link" };
     juce::Slider sensitivitySlider, outputSlider, sustainSlider, attackSlider, toneSlider, levelSlider,
@@ -526,17 +521,21 @@ private:
 
 //==============================================================================
 //==============================================================================
-// The factory presets, after Default. Controls not named are at their default.
+// The factory presets, from each model's defaults. Controls not named are at their default.
 std::vector<Curve::EffectPresets::Preset> CompressorNode::makeFactoryPresets()
 {
     return {
+        { "OTA Default",     { { "model", "OTA" } } },
+        { "VCA Default",     { { "model", "VCA" } } },
+        { "Optical Default", { { "model", "Optical" } } },
+        { "Limiter Default", { { "model", "Limiter" } } },
         { "Gentle Leveling", { { "model", "Optical" }, { "peakReduction", 40.0 }, { "gain", 55.0 } } },
         { "Vocal Leveler",   { { "model", "Optical" }, { "peakReduction", 60.0 }, { "gain", 60.0 } } },
         { "Bass Leveler",    { { "model", "Optical" }, { "peakReduction", 55.0 }, { "gain", 58.0 }, { "limit", true } } },
         { "Country Squash",  { { "model", "OTA" }, { "sensitivity", 75.0 }, { "output", 50.0 } } },
         { "Funk Clean",      { { "model", "OTA" }, { "sensitivity", 55.0 }, { "output", 50.0 }, { "drive", -6.0 } } },
-        { "Smooth Sustain",  { { "model", "VCA" }, { "sustain", 70.0 }, { "attack", 40.0 }, { "tone", 55.0 } } },
-        { "Lead Sustain",    { { "model", "VCA" }, { "sustain", 85.0 }, { "attack", 60.0 }, { "tone", 60.0 }, { "drive", 3.0 } } },
+        { "Smooth Sustain",  { { "model", "VCA" }, { "sustain", 70.0 }, { "attack", 7.0 }, { "tone", 55.0 } } },
+        { "Lead Sustain",    { { "model", "VCA" }, { "sustain", 85.0 }, { "attack", 20.0 }, { "tone", 60.0 }, { "drive", 3.0 } } },
         { "Safety Limiter",  { { "model", "Limiter" }, { "input", 0.0 }, { "ceiling", -1.0 }, { "release", 100.0 } } },
         { "Loud Limiter",    { { "model", "Limiter" }, { "input", 8.0 }, { "ceiling", -1.0 }, { "release", 60.0 } } },
     };
@@ -550,7 +549,7 @@ CompressorNode::CompressorNode()
     modelParam = model.get();
     addHostedParameter (std::move (model));
 
-    // At the defaults, OTA, VCA and Optical each take about 10 dB off playing that peaks around
+    // At the defaults, OTA, VCA and Optical each take about 8 to 10 dB off playing that peaks around
     // -12 dBFS, at about the same output level; at about 75%, Sensitivity, Sustain and Peak
     // Reduction do the same for playing peaking around -24 dBFS. With Output, Level and Gain at
     // 50%, nothing else takes the output over -1 dBFS (CompressorDsp's output trims).
@@ -909,27 +908,6 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     }
 
     outputMeter.process (buffer.getArrayOfReadPointers(), numChannels, numSamples);
-}
-
-void CompressorNode::resetModelControls()
-{
-    using M = Model;
-    const auto model = getModel();
-    std::vector<InternalParameter*> parameters;
-    switch (model)
-    {
-        case M::ota:     parameters = { sensitivityParam, outputParam, driveParam }; break;
-        case M::vca:     parameters = { sustainParam, attackParam, toneParam, levelParam, driveParam }; break;
-        case M::optical: parameters = { peakReductionParam, gainParam, limitParam }; break;
-        case M::limiter: parameters = { inputParam, ceilingParam, releaseParam }; break;
-    }
-
-    for (auto* parameter : parameters)
-    {
-        parameter->beginChangeGesture();
-        parameter->setValueNotifyingHost (parameter->getDefaultValue());
-        parameter->endChangeGesture();
-    }
 }
 
 void CompressorNode::startModel (Model model)

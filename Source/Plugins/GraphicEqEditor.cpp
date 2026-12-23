@@ -296,8 +296,10 @@ public:
         for (auto& l : levels)
             place (l, levelLeft);
 
-        const int switchWidth = reduced ? 84 : 96;
-        bypassArea = { width - 14 - switchWidth, top + 4, switchWidth, 132 };
+        // The footswitch beside the sliders: reduced, as large as fits; else the size it is in every effect
+        namespace L = Curve::Faceplate::Layout;
+        bypassArea = reduced ? juce::Rectangle<int> { width - 14 - 84, top + 4, 84, 132 }
+                             : juce::Rectangle<int> { width - 14 - 96, top + 4, 96, 132 }.withSizeKeepingCentre (L::footswitchWidth, L::footswitchHeight);
     }
 
 private:

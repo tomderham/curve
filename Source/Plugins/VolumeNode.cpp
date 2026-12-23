@@ -208,7 +208,9 @@ private:
 
     juce::Rectangle<int> getBypassArea() const override
     {
-        return { 10 + 4 * slotWidth + 10, knobTop - 34, 90, 130 };
+        // The size it is in every effect, beside the controls: centred on their height
+        namespace L = Curve::Faceplate::Layout;
+        return { content.getWidth() - 10 - L::footswitchWidth, (L::tabsTop + baseHeight - 12 - L::footswitchHeight) / 2, L::footswitchWidth, L::footswitchHeight };
     }
 
     void setUpKnob (juce::Slider& slider, juce::Label& label, const juce::String& name, double defaultValue, const juce::String& tooltip)

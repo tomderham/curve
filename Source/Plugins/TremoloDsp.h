@@ -37,6 +37,7 @@
 #include <memory>
 #include <vector>
 #include "ModulationDsp.h"
+#include "SaturationDsp.h"
 
 //==============================================================================
 /**
@@ -1652,12 +1653,15 @@ struct HarmonicDesign
       so the 470k pair is 940k between the plates.
     - Drive sets the volts at S for full scale, from 2 V peak at 0 dB; the output is scaled back by
       as much, and normalized so the high band alone, well above its corner, at the tube's resting
-      bias, gives unity.
+      bias, gives unity. The stage runs at twice the sample rate, so the harmonics of a hard-driven
+      one don't fold back.
     - After the mix, two couplings (into the phase inverter, and on to the power tubes), taken as
-      20 Hz each. Besides the plates' DC they take most of the LFO's thump: driven this hard, the
-      halves' currents don't sum to a constant, so the plates move together at twice the LFO's
-      rate, which the mix doesn't cancel (in the amp, the output transformer and the speaker
-      take the rest).
+      20 Hz each.
+    - The LFO alone moves the plates too: driven this hard, the halves' currents don't sum to a
+      constant, so they move together at twice the LFO's rate, which the mix doesn't cancel. In the
+      amp the output transformer and the speaker take that thump. Here a stage with no signal, on
+      the same LFO, gives it, and it's subtracted from every channel: with no signal in, nothing
+      comes out, however far a low Drive scales the output up.
 */
 class Harmonic
 {
@@ -1669,6 +1673,7 @@ public:
     static constexpr double highC = 250e-12, millerC = 90e-12;
     static constexpr double lowR = 220e3, lowC1 = 0.01e-6, lowC2 = 0.005e-6;
     static constexpr double fullScaleVolts = 2.0, couplingHz = 20.0;
+    static constexpr int oversampling = 2;
 
     static double minHz() noexcept { return Oscillator::minHz(); }
     static double maxHz() noexcept { return Oscillator::maxHz(); }
@@ -1692,7 +1697,8 @@ public:
 
         channels.assign ((size_t) std::max (1, numChannels), {});
         for (auto& ch : channels)
-            buildStage (ch);
+            buildStage (ch, 1.0 / (oversampling * sampleRate));
+        buildStage (silent, 1.0 / sampleRate);
         restingGain = stageGain (channels.front());
         reset();
     }
@@ -1718,17 +1724,22 @@ public:
         // Each channel's stage settled with its grids at the LFO it starts from (the top of the
         // cycle), so a reset doesn't step the grids
         const auto lfo = oscillator.outputsNow();
-        for (auto& ch : channels)
+        const auto settle = [&] (Channel& ch)
         {
             ch.stage.setState (restState);
             ch.stage.setSupply (ch.topSource, lfo[0]);
             ch.stage.setSupply (ch.bottomSource, lfo[1]);
             ch.stage.solveOperatingPoint (restState.x, 1);
+        };
+        settle (silent);
+        for (auto& ch : channels)
+        {
+            settle (ch);
             ch.high.reset();
             ch.low.reset();
             ch.output.reset();
             ch.output2.reset();
-            ch.started = false;
+            ch.os.reset();
         }
     }
 
@@ -1773,23 +1784,27 @@ public:
             const double inputScale = fromScale + (toScale - fromScale) * (n + 1) / numSamples;
             const double outputScale = -1.0 / (restingGain * highBandLevel() * inputScale);
 
+            silent.stage.setSupply (silent.topSource, lfo[0]);
+            silent.stage.setSupply (silent.bottomSource, lfo[1]);
+            silent.stage.step();
+            const double thump = mixOf (silent);
+
             for (int ch = 0; ch < count; ++ch)
             {
                 auto& s = channels[(size_t) ch];
                 const double x = std::isfinite (data[ch][n]) ? inputScale * data[ch][n] : 0.0;
                 const double high = highBandLevel() * s.high.process (x, highBand);
                 const double low = s.low.process (x, lowBand);
-                s.stage.setSupply (s.topSource, lfo[0] + high);
-                s.stage.setSupply (s.bottomSource, lfo[1] + low);
-                s.stage.step();
-                const double mix = 0.5 * (s.stage.voltage (topPlate) + s.stage.voltage (bottomPlate));
-                if (! s.started)
+                double highs[oversampling], lows[oversampling];
+                s.os.up (high, low, highs, lows);
+                for (int j = 0; j < oversampling; ++j)
                 {
-                    // The plates' resting level, so the high-pass starts settled
-                    s.output.x1 = mix;
-                    s.started = true;
+                    s.stage.setSupply (s.topSource, lfo[0] + highs[j]);
+                    s.stage.setSupply (s.bottomSource, lfo[1] + lows[j]);
+                    s.stage.step();
+                    highs[j] = mixOf (s) - thump;
                 }
-                const double coupled = s.output2.process (s.output.process (mix, outputHighPass), outputHighPass);
+                const double coupled = s.output2.process (s.output.process (s.os.down (highs), outputHighPass), outputHighPass);
                 data[ch][n] = (float) (outputScale * coupled);
             }
         }
@@ -1810,16 +1825,32 @@ private:
     enum StageNode { topPlate, bottomPlate, stageCathode, topGridNode, bottomGridNode, stageNodes };
     using Stage = Circuit<stageNodes>;
 
+    /** The two bands up to the stage's rate, and its mix back down. */
+    struct BandOversampler
+    {
+        SaturationDsp::Oversampler<oversampling> top, bottom;
+
+        void reset() noexcept { top.reset(); bottom.reset(); }
+        void up (double high, double low, double* highs, double* lows) noexcept { top.up (high, highs); bottom.up (low, lows); }
+        double down (const double* mix) noexcept { return top.down (mix); }
+    };
+
     struct Channel
     {
         Stage stage;
         int topSource = 0, bottomSource = 0;
         ModulationDsp::HighPassState high, output, output2;
         ModulationDsp::BiquadState low;
-        bool started = false;
+        BandOversampler os;
     };
 
-    void buildStage (Channel& ch)
+    /** The mix of a stage's plates, in volts. */
+    static double mixOf (const Channel& ch) noexcept
+    {
+        return 0.5 * (ch.stage.voltage (topPlate) + ch.stage.voltage (bottomPlate));
+    }
+
+    void buildStage (Channel& ch, double timeStep)
     {
         constexpr int gnd = Stage::ground;
         auto& c = ch.stage;
@@ -1832,7 +1863,7 @@ private:
         ch.bottomSource = c.supply (bottomGridNode, 0.0, gridSourceR);
         c.triode (topGridNode, topPlate, stageCathode);
         c.triode (bottomGridNode, bottomPlate, stageCathode);
-        c.setTimeStep (1.0 / sampleRate);
+        c.setTimeStep (timeStep);
         c.solveOperatingPoint ({ 335.0, 335.0, 3.3, 0.0, 0.0 });
         restState = c.getState();
     }
@@ -1857,6 +1888,7 @@ private:
     ModulationDsp::HighPassCoefficients highBand, outputHighPass;
     ModulationDsp::BiquadCoefficients lowBand;
     std::vector<Channel> channels;
+    Channel silent;    // the LFO with no signal, for its thump
     typename Stage::State restState;
     double restingGain = 1.0, runningInputScale = fullScaleVolts;
     bool wasPlaying = false;

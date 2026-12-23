@@ -296,6 +296,38 @@ int main()
             report (name, Vca::attackOhms (attack) * VcaCircuit::C8);
         }
 
+        // The pot is reverse log, so halfway round it's 15% of its 250k
+        checkRange ("Attack 50%: recharge resistance, kohm", Vca::attackOhms (0.5) / 1000.0, 55.0, 65.0);
+
+        // More of the pick in each note of fast picking: how far the gain falls on each, by Attack
+        double falls[3] {};
+        for (int i = 0; i < 3; ++i)
+        {
+            VcaControls c; c.attack = 0.5 * i; c.sustain = 0.5; vca.setControls (c); vca.reset();
+            const size_t gap = (size_t) (0.125 * rate);
+            std::vector<float> picks (gap * 24);
+            for (size_t n = 0; n < picks.size(); ++n)
+            {
+                const double t = (double) (n % gap) / rate;
+                picks[n] = (float) (0.4 * std::min (1.0, t / 0.001) * std::exp (-t / 0.6) * std::min (1.0, (0.125 - t) / 0.01) * std::sin (2.0 * pi * 440.0 * t));
+            }
+            double high = -1e9, low = 1e9;
+            for (size_t p = 0; p < picks.size(); p += 48)
+            {
+                std::vector<std::vector<float>> piece { std::vector<float> (picks.begin() + (long) p, picks.begin() + (long) (p + 48)) };
+                runChannels (vca, piece);
+                if (p >= gap * 23)
+                {
+                    high = std::max (high, Vca::gainDbFor (vca.timingVolts()));
+                    low = std::min (low, Vca::gainDbFor (vca.timingVolts()));
+                }
+            }
+            falls[i] = high - low;
+        }
+        checkRange ("Fast picking, Attack 0%: the gain's fall on each note (dB)", falls[0], 0.5, 2.0);
+        checkRange ("... Attack 50% against 0% (dB more)", falls[1] - falls[0], 0.5, 3.0);
+        checkRange ("... Attack 100% against 0% (dB more)", falls[2] - falls[0], 2.5, 5.0);
+
         // Fast recovery rides low notes: the gain ripples within each cycle (the grit of fast settings)
         for (double attack : { 1.0, 0.0 })
         {
@@ -626,7 +658,8 @@ int main()
             VcaControls v; v.sustain = 0.75; vca.setControls (v);
             OpticalControls p; p.peakReduction = 0.75; optical.setControls (p);
             checkRange ("OTA Sensitivity 75%, arpeggio peaking at -24 dBFS: average reduction (dB)", measure (ota, arpeggio (-24.0)).reduction, 7.0, 13.0);
-            checkRange ("VCA Sustain 75%, arpeggio peaking at -24 dBFS: average reduction (dB)", measure (vca, arpeggio (-24.0)).reduction, 7.0, 13.0);
+            // A little less on average: at Attack 50% its gain recovers between the notes
+            checkRange ("VCA Sustain 75%, arpeggio peaking at -24 dBFS: average reduction (dB)", measure (vca, arpeggio (-24.0)).reduction, 6.0, 13.0);
             checkRange ("Optical Peak Reduction 75%, arpeggio peaking at -24 dBFS: average reduction (dB)", measure (optical, arpeggio (-24.0)).reduction, 7.0, 13.0);
         }
 

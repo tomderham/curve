@@ -404,11 +404,11 @@ TremoloNode::TremoloNode()
     addHostedParameter (std::move (harmonicIntensity));
 
     {
-        // Up to +6 dB: past that, the tube's grid clipping folds back audibly at 48 kHz
+        // From next to clean at the bottom to well past the grids' clipping at the top
         InternalParameter::Options options;
         options.label = "dB";
         options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
-        auto drive = std::make_unique<InternalParameter> ("harmonicDrive", "Harmonic Drive", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options);
+        auto drive = std::make_unique<InternalParameter> ("harmonicDrive", "Harmonic Drive", juce::NormalisableRange<float> (-24.0f, 18.0f, 0.1f), 0.0f, options);
         harmonicDriveParam = drive.get();
         addHostedParameter (std::move (drive));
     }

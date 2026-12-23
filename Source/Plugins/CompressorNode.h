@@ -100,9 +100,6 @@ public:
 
     Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
 
-    /** Sets the current model's controls back to their defaults (Link and Bypass stay as they are). */
-    void resetModelControls();
-
     /** For the editor's meter: the most gain reduction since the last call, in dB (positive),
         so brief peaks between calls aren't missed; or noReduction if no audio has been processed
         since then. */
@@ -180,7 +177,7 @@ private:
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
-    Curve::EffectPresets presets { "Compressor", makeFactoryPresets(), { "bypass" } };
+    Curve::EffectPresets presets { "Compressor", makeFactoryPresets(), { "bypass" }, false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CompressorNode)
 };

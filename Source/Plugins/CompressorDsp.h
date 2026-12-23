@@ -548,11 +548,12 @@ public:
         return supply * (R3 + sustainPot * s) / (R4 + sustainPot + R3);
     }
 
-    /** Assumed: Attack up recharges faster. */
+    /** The Attack pot, reverse log, from its clockwise end (the 9 V side, as Sustain's is on the
+        board) to its wiper: clockwise recharges faster, most of the change early in the turn. */
     static double attackOhms (double attack) noexcept
     {
         using namespace VcaCircuit;
-        return R2 + attackPot * ModulationDsp::reverseLogTaper (1.0 - std::clamp (attack, 0.0, 1.0));
+        return R2 + attackPot * (1.0 - ModulationDsp::reverseLogTaper (std::clamp (attack, 0.0, 1.0)));
     }
 
     static double levelFraction (double level) noexcept

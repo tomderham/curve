@@ -510,17 +510,21 @@ int main()
             checkRange ("High and low bands' levels: correlation (opposite phase)", cov / std::sqrt (v1 * v2), -1.0, -0.8);
         }
 
-        // The LFO's thump, with no signal: twice the LFO's rate, through the couplings
+        // With no signal in, nothing of the LFO comes out: neither its thump nor its 4 kHz steps,
+        // even at the lowest Drive, which scales the output up the most
+        for (double driveDb : { -24.0, 0.0, 18.0 })
         {
             Harmonic h; h.prepare (rate, 1);
-            AmpControls a; a.speed = 0.0; a.intensity = 1.0; h.setControls (a); h.reset();
+            AmpControls a; a.speed = 0.0; a.intensity = 1.0; a.driveDb = driveDb; h.setControls (a); h.reset();
             std::vector<float> x ((size_t) (4.0 * rate), 0.0f);
             float* ch[] = { x.data() };
             h.process (ch, 1, (int) x.size());
-            double peak = 0.0;
-            for (size_t n = (size_t) (2.0 * rate); n < x.size(); ++n)
-                peak = std::max (peak, (double) std::abs (x[n]));
-            checkRange ("Silence in, Speed min, Intensity max: the LFO's thump, dBFS", db (peak), -60.0, -38.0);
+            double peak = 1e-12;
+            for (const float v : x)
+                peak = std::max (peak, (double) std::abs (v));
+            char name[128];
+            std::snprintf (name, sizeof (name), "Silence in, Speed min, Intensity max, Drive %+.0f dB: peak out, dBFS", driveDb);
+            checkRange (name, db (peak), -240.0, -120.0);
         }
 
         // Drive: the level is compensated (small signals), and the tube compresses when driven
@@ -529,11 +533,14 @@ int main()
         checkRange ("Drive +6 dB, Intensity max, full scale: swing narrowed, dB", db (levels (3000.0, 1.0, 0.5, 1.0, 6.0).high
                                                                                    / levels (3000.0, 1.0, 0.5, 1.0, 6.0).low), 3.0, 12.0);
 
-        // Aliasing: a full-scale 4.4 kHz tone at Drive's maximum; its 7th and 8th harmonics fold
-        // back to 17.2 and 13.2 kHz at 48 kHz
+        checkRange ("Drive +18 dB, Intensity 0, 8 kHz small signal, dB", db (levels (8000.0, 0.03, 0.5, 0.0, 18.0).high), -1.0, 0.3);
+
+        // Aliasing: a full-scale 4.4 kHz tone; its 7th and 8th harmonics fold back to 17.2 and
+        // 13.2 kHz at 48 kHz
+        for (double driveDb : { 6.0, 18.0 })
         {
             Harmonic h; h.prepare (rate, 1);
-            AmpControls a; a.intensity = 0.0; a.driveDb = 6.0; h.setControls (a); h.reset();
+            AmpControls a; a.intensity = 0.0; a.driveDb = driveDb; h.setControls (a); h.reset();
             const double f0 = 4400.0;
             std::vector<float> x ((size_t) rate);
             for (size_t n = 0; n < x.size(); ++n)
@@ -553,7 +560,8 @@ int main()
                 return std::sqrt (re * re + im * im);
             };
             const double fundamental = bin (f0);
-            checkRange ("Drive +6 dB, full-scale 4.4 kHz: 2nd harmonic, dB", db (bin (2.0 * f0) / fundamental), -15.0, -5.0);
+            std::printf ("Drive %+.0f dB, full-scale 4.4 kHz:\n", driveDb);
+            checkRange ("... 2nd harmonic, dB", db (bin (2.0 * f0) / fundamental), driveDb > 6.0 ? -25.0 : -15.0, -5.0);
             checkRange ("... 7th harmonic's alias (17.2 kHz), dB", db (bin (7.0 * f0 - rate) / fundamental), -200.0, -55.0);
             checkRange ("... 8th harmonic's alias (13.2 kHz), dB", db (bin (8.0 * f0 - rate) / fundamental), -200.0, -55.0);
         }
