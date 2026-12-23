@@ -40,7 +40,9 @@ class ABSwitchNode : public juce::AudioPluginInstance,
                      private juce::AudioProcessorParameter::Listener
 {
 public:
-    ABSwitchNode();
+    enum class Mode { inputs, outputs };
+
+    explicit ABSwitchNode (Mode initialMode = Mode::inputs);
     ~ABSwitchNode() override;
 
     //==============================================================================
@@ -79,8 +81,6 @@ public:
     static constexpr int minChoices = 2, maxChoices = 4;
     static constexpr double crossfadeSeconds = 0.005;
 
-    enum class Mode { inputs, outputs };
-
     /** Outputs when there's more than one output. */
     Mode getMode() const noexcept { return getBusCount (false) > 1 ? Mode::outputs : Mode::inputs; }
 
@@ -106,18 +106,29 @@ public:
     /** The one chosen before the current one, for Space: back and forth between two. */
     int getPrevious() const noexcept { return previous.load(); }
 
+    /** The user's name for a choice, e.g. "Clean", or none. Message thread. */
+    juce::String getCustomName (int choice) const { return customNames[(size_t) choice]; }
+    void setCustomName (int choice, const juce::String& name);
+    static constexpr int maxNameLength = 24;
+
+    /** What a choice is shown as: its own name, or its letter. */
+    juce::String getDisplayName (int choice) const { return customNames[(size_t) choice].isNotEmpty() ? customNames[(size_t) choice] : choiceName (choice); }
+
+    /** A choice's letter: its key, and how it's saved. */
     static juce::String choiceName (int choice) { return juce::String::charToString ((juce::juce_wchar) ('A' + choice)); }
 
 protected:
     bool canApplyBusCountChange (bool isInput, bool isAddingBuses, BusProperties& outNewBusProperties) override;
 
 private:
+    static BusesProperties makeBuses (Mode);
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
 
     void switchInputs (juce::AudioBuffer<float>&, int numSamples, int channels);
     void switchOutputs (juce::AudioBuffer<float>&, int numSamples, int channels);
 
+    std::array<juce::String, maxChoices> customNames;
     InternalParameter* selectParam = nullptr;
     InternalParameter* bypassParam = nullptr;
     std::atomic<int> current { 0 }, previous { 1 };

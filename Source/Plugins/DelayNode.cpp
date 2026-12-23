@@ -32,14 +32,14 @@ public:
         : ScalingEditor (owner, 300, 150, Bypass::inTitleRow),
           delayNode (owner)
     {
-        titleLabel.setText ("Delay", juce::dontSendNotification);
+        titleLabel.setText ("Sample Delay", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
         // The slider always works in whole samples; the unit only changes how it is shown
         delaySlider.setSliderStyle (juce::Slider::LinearHorizontal);
-        delaySlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 160, 20);
+        delaySlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 250, 20);   // fits the longest, at 192 kHz
         delaySlider.setSkewFactor (0.3);
         updateRange();
         delaySlider.textFromValueFunction = [this] (double v) { return formatDelay ((int) v); };

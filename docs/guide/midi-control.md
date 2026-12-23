@@ -113,4 +113,4 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | IR Loader | Next IR and Previous IR, and its knobs |
 | NAM Loader | Next Model and Previous Model, Output Mode and its knobs |
 
-Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Delay isn't mappable.
+Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Sample Delay isn't mappable.

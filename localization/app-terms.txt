@@ -77,6 +77,8 @@ Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O
 Disconnect All Pins
+A/B Switch (Outputs)
+A/B Switch (Inputs)
 Headphone Crossfeed
 Next Preset Control
 Released while idle
@@ -176,6 +178,7 @@ Vary by Scene
 Digital Delay
 Model Loaders
 Live Controls
+Sample Delay
 Only the Name
 Audio Output
 Invert Phase

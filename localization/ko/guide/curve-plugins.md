@@ -7,11 +7,11 @@ Curve에는 다음 플러그인이 포함되어 있습니다. 프리셋에 플�
 Meter, Tuner, Audio Recorder, Looper, Player, Metronome, Music Remote의 창을 무대용 레이아웃에 맞추는 등의 이유로 작게 줄이면, 연주에 쓰는 컨트롤은 남기고 작아질수록 옵션을 생략합니다. 창을 키우면 다시 나타납니다.
 
 
-Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch와 이펙트(BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo, Tremolo)의 창은 크기를 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다. 창의 제목 막대에는 Rodent 같은 모델 이름이 표시되며, 잠긴 창의 제목 막대가 아무것도 표시하지 않도록(Nothing) 설정된 경우에는 이름이 풋스위치 위나 Live Controls 또는 Custom Controls 위에 표시됩니다. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume과 이펙트는 그 전에 먼저 페달 본래의 노브처럼 연주에 쓰는 컨트롤만 표시합니다. A/B Switch, Delay, Gain, Pan, Stereo Utility에는 풋스위치가 없으며, 컨트롤을 읽을 수 있는 크기까지만 작아집니다.
+Graphic EQ, Exciter, Gain, Volume, Compressor, Clipper, Pan, Stereo Utility, Widener, Sample Delay, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, NAM Loader, Noise Gate, A/B Switch와 이펙트(BBD Modulation, Digital Delay, Drive, Envelope Filter, Phaser, Pitch, Reverb, Resonator, Saturation, Tape Echo, Tremolo)의 창은 크기를 바꿀 수 있고, 컨트롤도 그에 맞춰 커지거나 작아집니다. 풋스위치가 있는 창은 충분히 작게 줄이면 풋스위치만 표시되므로, 예를 들어 무대용 레이아웃에서 켜고 끌 수 있습니다. 창의 제목 막대에는 Rodent 같은 모델 이름이 표시되며, 잠긴 창의 제목 막대가 아무것도 표시하지 않도록(Nothing) 설정된 경우에는 이름이 풋스위치 위나 Live Controls 또는 Custom Controls 위에 표시됩니다. Compressor, Graphic EQ, NAM Loader, Noise Gate, Volume과 이펙트는 그 전에 먼저 페달 본래의 노브처럼 연주에 쓰는 컨트롤만 표시합니다. A/B Switch, Sample Delay, Gain, Pan, Stereo Utility에는 풋스위치가 없으며, 컨트롤을 읽을 수 있는 크기까지만 작아집니다.
 
 제목 막대의 초록색 버튼을 누르면 이 창들은 모든 컨트롤이 보이는 크기가 되고, 다시 누르면 이전 크기로 돌아갑니다.
 
-창이 크기와 관계없이 항상 같은 것을 표시하게 하려면, 창의 배경이나 풋스위치를 오른쪽 클릭하거나 노드 메뉴의 Plug-in Window Shows를 사용해 Live Controls(연주에 쓰는 컨트롤과 풋스위치), Custom Controls(직접 고른 컨트롤) 또는 Footswitch Only를 선택합니다. Native UI를 선택하면 다시 창 크기에 따라 바뀝니다. Clipper, Exciter, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, Widener에는 Live Controls가 없습니다. Clipper, Headphone Crossfeed, Headphone Speaker Emulation에는 풋스위치 대신 전원 버튼이 있어, 메뉴에 Power Button Only가 표시됩니다. Gain, Pan, Stereo Utility, Delay, A/B Switch에도 전원 버튼이 있으며, 어떤 크기에서도 모든 컨트롤을 표시합니다. 초록색 버튼은 이때도 모든 컨트롤을 표시하고, 다시 누르면 창을 이전 상태로 되돌립니다. 이 선택은 창 레이아웃의 일부로 저장됩니다. Curve의 이펙트를 플러그인으로 쓰는 다른 앱에서는 창을 닫을 때까지 유지되며, Custom Controls는 없습니다.
+창이 크기와 관계없이 항상 같은 것을 표시하게 하려면, 창의 배경이나 풋스위치를 오른쪽 클릭하거나 노드 메뉴의 Plug-in Window Shows를 사용해 Live Controls(연주에 쓰는 컨트롤과 풋스위치), Custom Controls(직접 고른 컨트롤) 또는 Footswitch Only를 선택합니다. Native UI를 선택하면 다시 창 크기에 따라 바뀝니다. Clipper, Exciter, Headphone Crossfeed, Headphone Speaker Emulation, IR Loader, Widener에는 Live Controls가 없습니다. Clipper, Headphone Crossfeed, Headphone Speaker Emulation에는 풋스위치 대신 전원 버튼이 있어, 메뉴에 Power Button Only가 표시됩니다. Gain, Pan, Stereo Utility, Sample Delay, A/B Switch에도 전원 버튼이 있으며, 어떤 크기에서도 모든 컨트롤을 표시합니다. A/B Switch는 작게 줄이면 선택을 차례로 넘기는 버튼 하나만 표시합니다. 초록색 버튼은 이때도 모든 컨트롤을 표시하고, 다시 누르면 창을 이전 상태로 되돌립니다. 이 선택은 창 레이아웃의 일부로 저장됩니다. Curve의 이펙트를 플러그인으로 쓰는 다른 앱에서는 창을 닫을 때까지 유지되며, Custom Controls는 없습니다.
 
 Custom Controls는 직접 고른 컨트롤을 최대 8개까지 풋스위치 옆에 표시합니다. 처음에는 연주에 쓰는 컨트롤이 표시됩니다. 다른 컨트롤을 고르려면 뒤에 있는 +를 클릭하고, 옮기거나 제거하려면 [다른 플러그인](editor.md)처럼 컨트롤을 오른쪽 클릭합니다. 현재 모델이 사용하지 않는 컨트롤은 흐리게 표시되며 자리는 그대로입니다. IR Loader에서는 Next IR과 Previous IR을, NAM Loader에서는 Next Model과 Previous Model을 넣을 수 있습니다.
 
@@ -25,7 +25,7 @@ Custom Controls는 직접 고른 컨트롤을 최대 8개까지 풋스위치 옆
 
 - [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [앰프, 헤드폰 및 스테레오](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Delay, Invert Phase, A/B Switch
+- [앰프, 헤드폰 및 스테레오](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
 - [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter

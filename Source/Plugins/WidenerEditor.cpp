@@ -49,14 +49,21 @@ public:
             "For guitar and other plucked parts",
             "For vocals"
         });
-        setUpButtons (qualityButtons, WidenerNode::qualityNames, {
-            "No latency, for playing live",
-            "More natural, with 30 ms of latency"
-        });
         setUpButtons (layoutButtons, WidenerNode::layoutNames, {
             "Dry on the left, double on the right",
             "Dry in the center, a double on each side"
         });
+        // Smaller, and quieter than the models' tabs
+        for (auto* b : { &sourceButtons[0], &sourceButtons[1], &layoutButtons[0], &layoutButtons[1] })
+            b->setColour (juce::TextButton::buttonOnColourId, accent.withMultipliedSaturation (0.6f).withMultipliedBrightness (0.5f));
+
+        qualityCaption.setText ("Quality", juce::dontSendNotification);
+        qualityCaption.setFont (juce::FontOptions (11.0f));
+        qualityCaption.setJustificationType (juce::Justification::centred);
+        qualityCaption.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (qualityCaption);
+        qualityBox.setTooltip ("Studio sounds more natural, but adds latency. For playing live, select Live");
+        content.addAndMakeVisible (qualityBox);
 
         setUpKnob (tightnessSlider, tightnessLabel, "Tightness", 50.0,
                    "How closely the double follows the original");
@@ -84,7 +91,6 @@ public:
         guardButton.setTooltip ("Limits widening where it would sound hollow");
         content.addAndMakeVisible (guardButton);
 
-        monoNote.setText ("Width needs a stereo input: set it with Configure Audio I/O", juce::dontSendNotification);
         monoNote.setFont (juce::FontOptions (11.0f));
         monoNote.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         monoNote.setJustificationType (juce::Justification::centredLeft);
@@ -133,18 +139,27 @@ public:
             L::placeKnob (*slider, *label, 10, top, 84, L::ownKnobHeight);
 
         const int left = 106, across = getBypassArea().getX() - 14 - left;
-        int y = top + 2;
-        for (auto* buttons : { &sourceButtons, &qualityButtons, &layoutButtons })
+        qualityCaption.setBounds (left, top, across, 16);
+        qualityBox.setBounds (left, top + 16, across, 24);
+        const int pair = (across - 10) / 2;
+        int x = left;
+        for (auto* buttons : { &sourceButtons, &layoutButtons })
         {
-            (*buttons)[0].setBounds (left, y, across / 2, 22);
-            (*buttons)[1].setBounds (left + across / 2, y, across / 2, 22);
-            y += 27;
+            (*buttons)[0].setBounds (x, top + 52, pair / 2, 22);
+            (*buttons)[1].setBounds (x + pair / 2, top + 52, pair / 2, 22);
+            x += pair + 10;
         }
         guardButton.setBounds (left, top + 12, 100, 22);
         monoNote.setBounds (left, top + 40, across, 32);
     }
 
 private:
+    /** A menu with its items, before a binding selects one. */
+    struct FilledBox final : public juce::ComboBox
+    {
+        explicit FilledBox (const juce::StringArray& items) { addItemList (items, 1); }
+    };
+
     static constexpr int slotWidth = 110;   // four across the panel
     static constexpr int baseWidth = 20 + 4 * slotWidth;
     static constexpr int knobsTop = 158, panelBottom = 258, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
@@ -220,7 +235,8 @@ private:
                    isWidth = model == WidenerNode::widthModel, isMicro = model == WidenerNode::microPitchModel;
 
         for (auto& b : sourceButtons) b.setVisible (isDouble);
-        for (auto& b : qualityButtons) b.setVisible (isDouble);
+        qualityCaption.setVisible (isDouble);
+        qualityBox.setVisible (isDouble);
         for (auto* c : std::initializer_list<juce::Component*> { &detuneSlider, &detuneLabel, &leftDelaySlider, &leftDelayLabel, &rightDelaySlider,
                                                                  &rightDelayLabel, &microMixSlider, &microMixLabel, &microBassMonoSlider, &microBassMonoLabel })
             c->setVisible (isMicro);
@@ -235,19 +251,21 @@ private:
         showMonoNote();
     }
 
-    /** Width with a mono input has nothing to widen: say so, and gray its controls. */
+    /** Width has nothing to widen in a mono sound: say so, and with a mono input gray its controls too. */
     void showMonoNote()
     {
         const bool isWidth = node.getModelParameter().getIndex() == WidenerNode::widthModel;
         const bool mono = node.hasMonoInput();
-        monoNote.setVisible (isWidth && mono);
+        monoNote.setText (mono ? "Width needs a stereo input: set it with Configure Audio I/O"
+                               : "This sound is mono, so Width has nothing to change", juce::dontSendNotification);
+        monoNote.setVisible (isWidth && (mono || node.isSoundMono()));
         for (auto* c : std::initializer_list<juce::Component*> { &widthSlider, &widthLabel, &widthBassMonoSlider, &widthBassMonoLabel, &guardButton })
             c->setEnabled (! mono);
     }
 
     void timerCallback() override
     {
-        showMonoNote();   // the input's channels may change with Configure Audio I/O
+        showMonoNote();   // the sound may change, and the input's channels with Configure Audio I/O
         if (pictureKey() != shownKey)
             requestPicture();
     }
@@ -255,9 +273,10 @@ private:
     WidenerNode& node;
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> shownKey;
-    juce::Label titleLabel, monoNote;
+    juce::Label titleLabel, monoNote, qualityCaption;
+    FilledBox qualityBox { { "Live (no latency)", "Studio (30 ms latency)" } };
     std::array<juce::TextButton, 4> modelButtons;
-    std::array<juce::TextButton, 2> sourceButtons, qualityButtons, layoutButtons;
+    std::array<juce::TextButton, 2> sourceButtons, layoutButtons;
     juce::Slider tightnessSlider, levelSlider, monoFoldSlider, doubleBassMonoSlider, detuneSlider, leftDelaySlider, rightDelaySlider,
                  microMixSlider, microBassMonoSlider, amountSlider, spreadBassMonoSlider, widthSlider, widthBassMonoSlider;
     juce::Label tightnessLabel, levelLabel, monoFoldLabel, doubleBassMonoLabel, detuneLabel, leftDelayLabel, rightDelayLabel,
@@ -265,7 +284,7 @@ private:
     juce::ToggleButton guardButton { "Guard" };
 
     InternalChoiceButtonsBinding modelBinding     { node.getModelParameter(), { &modelButtons[0], &modelButtons[1], &modelButtons[2], &modelButtons[3] }, 1 };
-    InternalChoiceButtonsBinding qualityBinding   { node.getQualityParameter(), { &qualityButtons[0], &qualityButtons[1] }, 4 };
+    InternalComboBoxBinding qualityBinding        { node.getQualityParameter(), qualityBox };
     InternalChoiceButtonsBinding sourceBinding    { node.getSourceParameter(), { &sourceButtons[0], &sourceButtons[1] }, 2 };
     InternalChoiceButtonsBinding layoutBinding    { node.getLayoutParameter(), { &layoutButtons[0], &layoutButtons[1] }, 3 };
     InternalSliderBinding tightnessBinding        { node.getTightnessParameter(), tightnessSlider };

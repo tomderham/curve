@@ -173,6 +173,9 @@ public:
     /** From -1 to +1, or 0 for mono or silence. */
     float getCorrelation() const noexcept           { return correlation.load (std::memory_order_relaxed); }
 
+    /** Goes up with each block that has a sample over full scale, to tell a new one from one before. */
+    std::uint32_t getOverCount() const noexcept     { return overCount.load (std::memory_order_relaxed); }
+
     /** True once a sample has gone over full scale, until cleared. */
     bool hasOver (int channel) const noexcept       { return overFlags[(size_t) channel].load (std::memory_order_relaxed); }
 
@@ -308,7 +311,10 @@ private:
         raise (secondPeaks[(size_t) ch], peak);
 
         if (peak > 1.0f)
+        {
             overFlags[(size_t) ch].store (true, std::memory_order_relaxed);
+            overCount.fetch_add (1, std::memory_order_relaxed);
+        }
     }
 
     // The history is written twice, so that the last 12 samples are always contiguous
@@ -552,6 +558,7 @@ private:
 
     std::array<std::atomic<float>, maxChannels> peaks {}, secondPeaks {}, truePeaks {}, secondTruePeaks {}, rmsLevels {}, vuLevels {};
     std::array<std::atomic<bool>, maxChannels> overFlags {};
+    std::atomic<std::uint32_t> overCount { 0 };
     std::atomic<float> correlation { 0.0f };
     std::atomic<float> momentary { noLoudness }, shortTerm { noLoudness }, integrated { noLoudness };
     std::atomic<bool> measuring { false }, restartRequested { false }, resetRequested { false };

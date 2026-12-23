@@ -242,8 +242,8 @@ public:
             lowHarmonicCos[k] = std::cos (w * (double) (k + 1));
         // The five share one input, so their outputs add up more than independent ones would. And
         // notes at the resonators' own pitches build up much further than noise does, the more the
-        // longer Decay is: held back, by 8 dB at 3 s, so they stay near the input's level too
-        const double held = std::pow (minDecaySeconds / std::clamp (decaySeconds, minDecaySeconds, maxDecaySeconds), 0.27);
+        // longer Decay is: partly held back, by 4.4 dB at 3 s, so a longer Decay still rings more
+        const double held = std::pow (minDecaySeconds / std::clamp (decaySeconds, minDecaySeconds, maxDecaySeconds), 0.15);
         targetInput = (float) (held / (std::sqrt (gain) * voices));
     }
 

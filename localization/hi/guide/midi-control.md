@@ -113,4 +113,4 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | IR Loader | Next IR और Previous IR, और इसके नॉब |
 | NAM Loader | Next Model और Previous Model, Output Mode, और इसके नॉब |
 
-Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Delay मैप नहीं किया जा सकता।
+Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Sample Delay मैप नहीं किया जा सकता।

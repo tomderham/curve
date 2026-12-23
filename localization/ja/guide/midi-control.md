@@ -113,4 +113,4 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | IR Loader | Next IR、Previous IR、各ノブ |
 | NAM Loader | Next Model、Previous Model、Output Mode、各ノブ |
 
-Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Delayはマッピングできません。
+Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Sample Delayはマッピングできません。

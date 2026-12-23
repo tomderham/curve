@@ -106,6 +106,10 @@ public:
     /** Whether the input is mono (set with Configure Audio I/O): Width has nothing to widen then. */
     bool hasMonoInput() const    { return getTotalNumInputChannels() == 1; }
 
+    /** Whether the sound last heard on a stereo input, with Width, is the same on both sides: nothing to
+        widen either. Silence keeps the last answer. For the window. */
+    bool isSoundMono() const noexcept    { return soundIsMono.load (std::memory_order_relaxed); }
+
     /** What the model as set does to a sound in the center (Width: a stereo one): the levels in the
         center and at the sides, in dB against the sound's, over PreviewSpectrum's bands. For the
         window's picture; any thread but the audio thread. */
@@ -128,6 +132,7 @@ private:
     std::vector<InternalParameter*> continuousParameters() const;
     void processModel (int model, float* left, float* right, bool monoInput, int length) noexcept;
     void processEffect (juce::AudioBuffer<float>& buffer, int start, int length, bool monoInput);
+    void watchForMono (const juce::AudioBuffer<float>& buffer, bool monoInput) noexcept;
     static double bassMonoHz (const InternalParameter& p) noexcept;
 
     InternalParameter* modelParam = nullptr;
@@ -163,6 +168,9 @@ private:
     bool dipping = false;                    // fading to silence, to switch to another latency
     float dipGain = 1.0f;
     std::atomic<int> wantedLatency { 0 };
+    double heardMid = 0.0, heardSide = 0.0;  // the input's energy in the center and at the sides so far (see watchForMono())
+    int heardSamples = 0;
+    std::atomic<bool> soundIsMono { false };
     juce::AudioBuffer<float> dryBuffer, modelBuffer;
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, quality as they are

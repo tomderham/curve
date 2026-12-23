@@ -173,8 +173,8 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         result.push_back (invp);
 
         PluginDescription absw;
-        absw.name = "A/B Switch";
-        absw.descriptiveName = "A/B Switch";
+        absw.name = "A/B Switch (Inputs)";
+        absw.descriptiveName = "A/B Switch (Inputs)";
         absw.pluginFormatName = "Internal";
         absw.category = "Plugins";
         absw.fileOrIdentifier = "ABSwitch";
@@ -257,11 +257,11 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         result.push_back (msdc);
 
         PluginDescription dlay;
-        dlay.name = "Delay";
-        dlay.descriptiveName = "Delay";
+        dlay.name = "Sample Delay";
+        dlay.descriptiveName = "Sample Delay";
         dlay.pluginFormatName = "Internal";
         dlay.category = "Plugins";
-        dlay.fileOrIdentifier = "Delay";
+        dlay.fileOrIdentifier = "Delay";   // as before it was renamed, so earlier presets find it
         dlay.uniqueId = 0x444C4159; // "DLAY"
         dlay.isInstrument = false;
         dlay.numInputChannels = 2;
@@ -395,6 +395,20 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ChordsNode().fillInPluginDescription (chrd);
         result.push_back (chrd);
 
+        // The same node, added with outputs to switch between rather than inputs. A preset has it as
+        // an "A/B Switch" whichever it is, and its buses say which
+        PluginDescription abso;
+        abso.name = "A/B Switch (Outputs)";
+        abso.descriptiveName = "A/B Switch (Outputs)";
+        abso.pluginFormatName = "Internal";
+        abso.category = "Plugins";
+        abso.fileOrIdentifier = "ABSwitchOutputs";
+        abso.uniqueId = 0x4142534F; // "ABSO"
+        abso.isInstrument = false;
+        abso.numInputChannels = 2;
+        abso.numOutputChannels = 4;
+        result.push_back (abso);
+
         return result;
     }();
 
@@ -422,6 +436,10 @@ std::unique_ptr<AudioPluginInstance> InternalPluginFormat::InternalPluginFactory
         const auto index = (size_t) std::distance (begin, it);
         return constructors[index]();
     }
+
+    // The name in presets, whichever way it switches
+    if (name.equalsIgnoreCase ("A/B Switch"))
+        return std::make_unique<ABSwitchNode>();
 
     // Legacy node name compatibility
     if (name.equalsIgnoreCase ("System Audio Input") || name.equalsIgnoreCase ("SystemAudio")
@@ -491,7 +509,8 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); },
         [] { return std::make_unique<VolumeNode>(); },
         [] { return std::make_unique<LoopPlayerNode>(); },
-        [] { return std::make_unique<ChordsNode>(); }
+        [] { return std::make_unique<ChordsNode>(); },
+        [] { return std::make_unique<ABSwitchNode> (ABSwitchNode::Mode::outputs); }
     }
 {
 }

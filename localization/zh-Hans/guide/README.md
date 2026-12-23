@@ -22,7 +22,7 @@ Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单�
 - [Curve Plug-ins](curve-plugins.md)：内置插件的窗口和预设如何工作，以及各个插件在哪里介绍。
 - [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Looper、Player、Loop Player、Metronome
 - [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Gain、Volume、Noise Gate、Compressor、Clipper、Meter
-- [放大器、耳机与立体声](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Delay、Invert Phase、A/B Switch
+- [放大器、耳机与立体声](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Sample Delay、Invert Phase、A/B Switch
 - [调音与 Pitch](tuning-and-pitch.md)：Tuner、Pitch、Resonator
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter

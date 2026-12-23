@@ -113,4 +113,4 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | IR Loader | Next IR e Previous IR, e seus controles |
 | NAM Loader | Next Model e Previous Model, Output Mode e seus controles |
 
-Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Delay não pode ser mapeado.
+Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Sample Delay não pode ser mapeado.

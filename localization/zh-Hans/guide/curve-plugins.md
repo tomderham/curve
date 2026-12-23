@@ -7,11 +7,11 @@ Curve 包含以下插件。要将插件添加到预设，请右键点按编辑�
 将 Meter、Tuner、Audio Recorder、Looper、Player、Metronome 或 Music Remote 的窗口缩小（例如为了适应舞台布局）时，它会保留你演奏时用到的控件，并随着窗口变小而省略一些选项。将窗口放大即可恢复它们。
 
 
-Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch 以及效果器（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo 和 Tremolo）的窗口可以调整大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只显示脚踏开关，例如便于在舞台布局中开关它。窗口的标题栏会显示型号，例如 Rodent；如果锁定窗口的标题栏设为不显示任何内容（Nothing），名称则显示在脚踏开关上方，或 Live Controls、Custom Controls 上方。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volume 和各效果器会先只显示演奏时用到的控件，例如踏板自身的旋钮。A/B Switch、Delay、Gain、Pan 和 Stereo Utility 没有脚踏开关，只能缩小到控件仍可看清的大小。
+Graphic EQ、Exciter、Gain、Volume、Compressor、Clipper、Pan、Stereo Utility、Widener、Sample Delay、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader、NAM Loader、Noise Gate、A/B Switch 以及效果器（BBD Modulation、Digital Delay、Drive、Envelope Filter、Phaser、Pitch、Reverb、Resonator、Saturation、Tape Echo 和 Tremolo）的窗口可以调整大小，控件会随之放大或缩小。带脚踏开关的窗口足够小时，只显示脚踏开关，例如便于在舞台布局中开关它。窗口的标题栏会显示型号，例如 Rodent；如果锁定窗口的标题栏设为不显示任何内容（Nothing），名称则显示在脚踏开关上方，或 Live Controls、Custom Controls 上方。Compressor、Graphic EQ、NAM Loader、Noise Gate、Volume 和各效果器会先只显示演奏时用到的控件，例如踏板自身的旋钮。A/B Switch、Sample Delay、Gain、Pan 和 Stereo Utility 没有脚踏开关，只能缩小到控件仍可看清的大小。
 
 标题栏中的绿色按钮会将这些窗口中的任何一个调整到能显示其全部控件的大小，再按一次则恢复原来的大小。
 
-若要让窗口在任何大小下都显示相同的内容，请右键点按窗口背景或脚踏开关，或使用其节点菜单中的 Plug-in Window Shows，然后选择 Live Controls（演奏时用到的控件和脚踏开关）、Custom Controls（你选择的控件）或 Footswitch Only。选择 Native UI 后，窗口会重新随大小改变显示内容。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 和 Widener 没有 Live Controls。Clipper、Headphone Crossfeed 和 Headphone Speaker Emulation 用电源按钮代替脚踏开关，因此其菜单中为 Power Button Only。Gain、Pan、Stereo Utility、Delay 和 A/B Switch 也有电源按钮，并且在任何大小下都显示全部控件。绿色按钮仍会显示全部控件，再按一次则让窗口恢复原样。此选择会作为窗口布局的一部分存储。在其他 App 中将 Curve 的效果器用作插件时，此选择在窗口关闭前有效，且没有 Custom Controls。
+若要让窗口在任何大小下都显示相同的内容，请右键点按窗口背景或脚踏开关，或使用其节点菜单中的 Plug-in Window Shows，然后选择 Live Controls（演奏时用到的控件和脚踏开关）、Custom Controls（你选择的控件）或 Footswitch Only。选择 Native UI 后，窗口会重新随大小改变显示内容。Clipper、Exciter、Headphone Crossfeed、Headphone Speaker Emulation、IR Loader 和 Widener 没有 Live Controls。Clipper、Headphone Crossfeed 和 Headphone Speaker Emulation 用电源按钮代替脚踏开关，因此其菜单中为 Power Button Only。Gain、Pan、Stereo Utility、Sample Delay 和 A/B Switch 也有电源按钮，并且在任何大小下都显示全部控件。A/B Switch 缩小后只显示一个按钮，用来依次切换各个选项。绿色按钮仍会显示全部控件，再按一次则让窗口恢复原样。此选择会作为窗口布局的一部分存储。在其他 App 中将 Curve 的效果器用作插件时，此选择在窗口关闭前有效，且没有 Custom Controls。
 
 Custom Controls 会在脚踏开关旁显示你选择的控件，最多八个。开始时显示的是演奏时用到的控件。点按它们后面的 + 可选择其他控件；右键点按某个控件可移动或移除它，与[其他插件](editor.md)相同。当前型号不使用的控件会变暗，并保留其位置。IR Loader 可以加入 Next IR 和 Previous IR，NAM Loader 可以加入 Next Model 和 Previous Model。
 
@@ -25,7 +25,7 @@ Custom Controls 会在脚踏开关旁显示你选择的控件，最多八个。�
 
 - [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Looper、Player、Loop Player、Metronome
 - [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Gain、Volume、Noise Gate、Compressor、Clipper、Meter
-- [放大器、耳机与立体声](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Delay、Invert Phase、A/B Switch
+- [放大器、耳机与立体声](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Sample Delay、Invert Phase、A/B Switch
 - [调音与 Pitch](tuning-and-pitch.md)：Tuner、Pitch、Resonator
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter

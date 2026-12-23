@@ -113,4 +113,4 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | IR Loader | Next IR y Previous IR, y sus controles |
 | NAM Loader | Next Model y Previous Model, Output Mode y sus controles |
 
-Invert Phase y Mid/Side Encoder y Decoder no tienen ajustes, así que asigna su omisión. Delay no se puede asignar.
+Invert Phase y Mid/Side Encoder y Decoder no tienen ajustes, así que asigna su omisión. Sample Delay no se puede asignar.

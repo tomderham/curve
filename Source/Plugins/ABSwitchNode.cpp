@@ -22,10 +22,16 @@ double shape (double p) { return 0.5 - 0.5 * std::cos (juce::MathConstants<doubl
 }
 
 //==============================================================================
-ABSwitchNode::ABSwitchNode()
-    : AudioPluginInstance (BusesProperties().withInput ("A", juce::AudioChannelSet::stereo(), true)
-                                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-                                           .withInput ("B", juce::AudioChannelSet::stereo(), true))
+juce::AudioProcessor::BusesProperties ABSwitchNode::makeBuses (Mode mode)
+{
+    const auto main = BusesProperties().withInput ("A", juce::AudioChannelSet::stereo(), true)
+                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+    return mode == Mode::outputs ? main.withOutput ("B", juce::AudioChannelSet::stereo(), true)
+                                 : main.withInput ("B", juce::AudioChannelSet::stereo(), true);
+}
+
+ABSwitchNode::ABSwitchNode (Mode initialMode)
+    : AudioPluginInstance (makeBuses (initialMode))
 {
     // The parameter's ID stays "select" (MIDI mappings and automation go by it); its name is
     // for either mode
@@ -120,11 +126,22 @@ bool ABSwitchNode::canApplyBusCountChange (bool isInput, bool isAddingBuses, Bus
     return true;
 }
 
+void ABSwitchNode::setCustomName (int choice, const juce::String& name)
+{
+    const auto trimmed = name.trim().substring (0, maxNameLength).trim();
+    const auto kept = trimmed == choiceName (choice) ? juce::String() : trimmed;   // its letter is no name
+    if (customNames[(size_t) choice] == kept)
+        return;
+
+    customNames[(size_t) choice] = kept;
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
 juce::String ABSwitchNode::getBusDisplayName (bool isInput, int bus) const
 {
     if (getMode() == Mode::outputs)
-        return isInput ? juce::String ("Input") : choiceName (bus);
-    return isInput ? choiceName (bus) : juce::String ("Output");
+        return isInput ? juce::String ("Input") : getDisplayName (bus);
+    return isInput ? getDisplayName (bus) : juce::String ("Output");
 }
 
 int ABSwitchNode::getTarget() const noexcept
@@ -316,6 +333,9 @@ void ABSwitchNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("mode", getMode() == Mode::outputs ? "outputs" : "inputs");
     xml.setAttribute ("select", choiceName (selectParam->getIndex()));
     xml.setAttribute ("bypass", bypassParam->isOn());
+    for (int k = 0; k < maxChoices; ++k)
+        if (customNames[(size_t) k].isNotEmpty())
+            xml.setAttribute ("name" + choiceName (k), customNames[(size_t) k]);
     copyXmlToBinary (xml, destData);
 }
 
@@ -327,5 +347,7 @@ void ABSwitchNode::setStateInformation (const void* data, int sizeInBytes)
         const int choice = name.isNotEmpty() ? (int) name[0] - 'A' : 0;
         selectParam->set ((float) std::clamp (choice, 0, maxChoices - 1));
         bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+        for (int k = 0; k < maxChoices; ++k)
+            customNames[(size_t) k] = xml->getStringAttribute ("name" + choiceName (k)).trim().substring (0, maxNameLength);
     }
 }

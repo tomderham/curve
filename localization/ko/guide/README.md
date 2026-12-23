@@ -22,7 +22,7 @@ Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메�
 - [Curve Plug-ins](curve-plugins.md): 내장 플러그인의 창과 프리셋이 작동하는 방식, 그리고 각 플러그인의 설명이 있는 곳.
 - [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [앰프, 헤드폰 및 스테레오](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Delay, Invert Phase, A/B Switch
+- [앰프, 헤드폰 및 스테레오](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
 - [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter

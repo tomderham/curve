@@ -913,7 +913,7 @@ struct Feel
 
 inline const Feel& feelOf (Source s) noexcept
 {
-    static const Feel guitar { 9.0, 32.0, 16.0,   5.0, 1.5,   1.5, 0.5,   1.0, 0.3,   2.0, 0.002, 0.050, 0.070,   3.0,  0.0,   6.0,  2.0,  18.0,  9.0 };
+    static const Feel guitar { 9.0, 32.0, 16.0,   5.0, 1.5,   1.5, 0.5,   1.0, 0.3,   2.0, 0.006, 0.050, 0.070,   3.0,  0.0,   6.0,  2.0,  18.0,  9.0 };
     static const Feel vocal  { 12.0, 40.0, 22.0,  8.0, 2.5,   2.0, 0.7,   1.0, 0.3,   1.6, 0.005, 0.080, 0.120,   0.0, 10.0,  10.0,  1.5,  18.0, 10.0 };
     return s == Source::vocal ? vocal : guitar;
 }
@@ -923,8 +923,9 @@ inline const Feel& feelOf (Source s) noexcept
     fast power envelope with a slow one; a note starts when the fast one jumps over the slow one in at least two
     bands at once, above a floor, with a dead time after each. A pick or a consonant is broadband and rises in
     every band together; notes ringing together beat, but each beat rises in one band, not across them, so it
-    isn't taken for a note. Its delay is the fast envelope's, a millisecond or two, well within the double's
-    shortest lag. */
+    isn't taken for a note. The fast envelope has to be slow enough for that: at 2 ms it follows the ripple
+    between a held chord's strings, and finds notes that aren't there, each one a jump in the double. Its delay
+    is the fast envelope's, a few milliseconds, within the double's shortest lag. */
 class OnsetDetector
 {
 public:
@@ -1345,7 +1346,7 @@ public:
         const bool bass = controls.bassMonoHz > 0.0;
         const auto attackAmount = (float) (feel.attackDuckDb * controls.attackDuckScale / 6.0);
         const bool studio = controls.quality == Quality::studio;
-        const auto sideBalance = studio ? 1.0f : (float) std::pow (10.0, feel.sideBalanceDb / 20.0);
+        const auto liveBalance = (float) std::pow (10.0, feel.sideBalanceDb / 20.0), sideBalance = studio ? 1.0f : liveBalance;
         const auto lag = (double) latencySamples();
         const auto sibilanceFloor = (float) std::pow (10.0, -feel.sibilanceDuckDb / 20.0);
 
@@ -1428,9 +1429,15 @@ public:
                 // (the duck on its attacks), and by ear it balanced at about +2 dB on guitar. So Level 0 dB
                 // lifts it by the feel's sideBalanceDb. (Center has the dry sound between two late doubles,
                 // and Complementary puts the double in the side only: neither needs it.)
+                //
+                // In Studio the double comes before the dry sound as often as after, so it needs no lift against
+                // it. Instead both sides share what Live's lift adds, about 1 dB on guitar at Level 0 dB, so
+                // that the two are as loud. It goes with Mono Fold, whose mono sum is the dry sound as it is.
                 const float b = level * b1;
-                outLeft = dry;
-                outRight = (1.0f - fold) * sideBalance * b;
+                const float both = ! studio ? 1.0f
+                                            : 1.0f + (1.0f - fold) * (std::sqrt ((1.0f + square (level * liveBalance)) / (1.0f + square (level))) - 1.0f);
+                outLeft = both * dry;
+                outRight = (1.0f - fold) * sideBalance * both * b;
                 if (folding)
                 {
                     const float c = level * complementary[0].process (b1, 1.0f);
@@ -1471,6 +1478,7 @@ public:
         return controls.quality == Quality::studio ? (int) std::lround (studioLatencySeconds * sampleRate) : 0;
     }
 
+    static constexpr float square (float x) noexcept    { return x * x; }
     static constexpr double highsCrossoverHz = 1500.0;
     static constexpr float highsDirect = 0.8f, highsDecorrelated = 0.6f;   // power 1 between them
 

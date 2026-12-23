@@ -226,6 +226,12 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "A/B Switch")
         return "A/B Switch: Switches between inputs, or between outputs";
 
+    if (name == "A/B Switch (Inputs)")
+        return "A/B Switch (Inputs): Plays one of up to four inputs";
+
+    if (name == "A/B Switch (Outputs)")
+        return "A/B Switch (Outputs): Sends its input to one of up to four outputs";
+
     if (name == "Clipper")
         return "Clipper: Hard clips at a ceiling, with no latency";
 
@@ -247,8 +253,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Mid/Side Decoder")
         return "Mid/Side Decoder: Decodes Mid (pin 1) and Side (pin 2) back to L/R";
 
-    if (name == "Delay")
-        return "Delay: Delays each channel, by up to 2 seconds";
+    if (name == "Sample Delay")
+        return "Sample Delay: Delays each channel, by up to 2 seconds";
 
     if (name == "BBD Modulation")
         return "BBD Modulation: Flanger, stereo chorus, analog delay, vibrato and bass chorus";

@@ -132,6 +132,38 @@ int main()
                                                        && c.getGuardParameter().isOn() && near (c.getSpreadBassMonoParameter().get(), 150.0f));
     }
 
+    std::printf ("A mono sound on a stereo input\n");
+    {
+        WidenerNode node;
+        node.getModelParameter().set ((float) WidenerNode::widthModel);
+        node.setBusesLayout ({ { juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::stereo() } });
+        node.prepareToPlay (sr, block);
+        // Half a second of plucks, the right side at 'rightGain'
+        const auto play = [&] (float leftGain, float rightGain)
+        {
+            juce::AudioBuffer<float> buffer (2, block);
+            for (int b = 0; b < 100; ++b)
+            {
+                for (int n = 0; n < block; ++n)
+                {
+                    const float x = pluck ((long long) b * block + n, sr);
+                    buffer.setSample (0, n, leftGain * x);
+                    buffer.setSample (1, n, rightGain * x);
+                }
+                node.processBlock (buffer, midi);
+            }
+        };
+        check ("before any sound: not called mono", ! node.isSoundMono());
+        play (1.0f, 1.0f);
+        check ("the same on both sides: mono", node.isSoundMono());
+        play (0.0f, 0.0f);
+        check ("silence keeps the answer", node.isSoundMono());
+        play (1.0f, 0.9f);
+        check ("the sides 0.9 dB apart: not mono", ! node.isSoundMono());
+        play (1.0f, 0.0f);
+        check ("one side only: not mono", ! node.isSoundMono());
+    }
+
     std::printf ("Bass Mono\n");
     {
         WidenerNode node;
@@ -279,12 +311,15 @@ int main()
         };
         const double liveStep = run (100);
 
+        // Studio's sides are both up by their share of the lift that Live gives the double
+        const auto both = (float) std::sqrt (0.5 * (1.0 + std::pow (10.0, WidenerDsp::feelOf (WidenerDsp::Source::guitar).sideBalanceDb / 10.0)));
+
         node.getQualityParameter().set (1.0f);
         const double switchStep = run (100);
         check ("Studio: 30 ms of latency", node.getLatencySamples() == (int) std::lround (0.03 * sr));
-        check ("switching to Studio dips rather than clicks", switchStep <= liveStep * 1.05);
+        check ("switching to Studio dips rather than clicks", switchStep <= both * liveStep * 1.05);
 
-        // The left (dry) side is the input, 30 ms late
+        // The left (dry) side is the input, 30 ms late, and up by that
         bool late = true;
         for (int b = 0; b < 4; ++b)
         {
@@ -293,7 +328,7 @@ int main()
                 buffer.setSample (0, n, pluck (at + n, sr));
             node.processBlock (buffer, midi);
             for (int n = 0; n < block; ++n)
-                late = late && std::abs (buffer.getSample (0, n) - pluck (at + n - 1440, sr)) < 1e-7f;
+                late = late && std::abs (buffer.getSample (0, n) - both * pluck (at + n - 1440, sr)) < 1e-6f;
             at += block;
         }
         check ("Studio: the left is the input 30 ms late", late);

@@ -262,11 +262,12 @@ int main()
         const auto out = run (c, in, rate);
         char name[96];
         std::snprintf (name, sizeof name, "Noise in, Decay %.1f s: wet re input (dB)", decay);
-        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), decay < 1.0 ? -8.0 : decay < 10.0 ? -16.0 : -22.0, decay < 1.0 ? 3.0 : decay < 10.0 ? -9.0 : -15.0);
+        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), decay < 1.0 ? -9.0 : decay < 10.0 ? -12.0 : -16.0, decay < 1.0 ? -4.0 : decay < 10.0 ? -7.0 : -11.0);
     }
     for (double decay : { 0.3, 3.0, 20.0 })
     {
-        // A chord exactly on the resonators' own notes, the loudest they get: much the same whatever Decay
+        // A chord exactly on the resonators' own notes, the loudest they get: more the longer Decay is, but held
+        // back to within 10 dB or so over its range
         const double rate = 48000.0;
         Controls c;
         c.decaySeconds = decay;
@@ -286,7 +287,7 @@ int main()
         const auto out = run (c, in, rate);
         char name[96];
         std::snprintf (name, sizeof name, "Notes on its pitches, Decay %.1f s: out re input (dB)", decay);
-        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), 7.0, 16.0);
+        checkRange (name, db (power (out.left, rate, 4.0, 6.0) / power (in.left, rate, 4.0, 6.0)), decay < 1.0 ? 8.0 : decay < 10.0 ? 14.0 : 16.0, decay < 1.0 ? 13.0 : decay < 10.0 ? 18.0 : 21.0);
     }
     {
         const double rate = 48000.0;

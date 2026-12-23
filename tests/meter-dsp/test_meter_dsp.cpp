@@ -216,6 +216,11 @@ int main()
         check ("over stays latched", meter->hasOver (1), 1.0, 0.0);
         meter->clearOvers();
         check ("over clears", meter->hasOver (1), 0.0, 0.0);
+        const auto oversBefore = meter->getOverCount();
+        feed (*meter, rate, 1000.0, -60.0, 0.1);
+        check ("no new over from a quiet sound", (double) (meter->getOverCount() - oversBefore), 0.0, 0.0);
+        meter->process (overData, 2, 1);
+        check ("a new over counts once", (double) (meter->getOverCount() - oversBefore), 1.0, 0.0);
 
         // Reset clears integrated loudness, and silence doesn't count towards it
         meter = makeMeter (rate);

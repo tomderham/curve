@@ -368,6 +368,41 @@ int main()
         check ("State: an A/B Switch's B is restored", fromOld.getSelected() == 1);
     }
 
+    // Added as Outputs, and turned round a bus at a time, as Configure Audio I/O does
+    {
+        ABSwitchNode node (ABSwitchNode::Mode::outputs);
+        check ("Added as Outputs: an input and two outputs", node.getMode() == ABSwitchNode::Mode::outputs && node.getBusCount (true) == 1
+                                                                 && node.getNumChoices() == 2 && node.getTotalNumOutputChannels() == 4);
+        check ("Turned round: no input to add yet", ! node.canAddBus (true));
+        check ("Turned round: to Inputs", node.removeBus (false) && node.addBus (true) && node.getMode() == ABSwitchNode::Mode::inputs
+                                              && node.getNumChoices() == 2 && node.getBusCount (false) == 1);
+        check ("Turned round: and back", node.removeBus (true) && node.addBus (false) && node.getMode() == ABSwitchNode::Mode::outputs);
+    }
+
+    // Names of the user's own
+    {
+        ABSwitchNode named;
+        named.setCustomName (1, "  Lead ");
+        check ("Names: B's own, A's its letter", named.getDisplayName (1) == "Lead" && named.getDisplayName (0) == "A");
+        check ("Names: on the pins", named.getBusDisplayName (true, 1) == "Lead" && named.getBusDisplayName (true, 0) == "A");
+        named.setMode (ABSwitchNode::Mode::outputs);
+        check ("Names: kept from Inputs to Outputs", named.getBusDisplayName (false, 1) == "Lead");
+
+        named.select (1);
+        juce::MemoryBlock state;
+        named.getStateInformation (state);
+        ABSwitchNode restored;
+        restored.setCustomName (0, "Old");
+        restored.setStateInformation (state.getData(), (int) state.getSize());
+        check ("Names: restored with the choice, and one not saved cleared",
+               restored.getDisplayName (1) == "Lead" && restored.getDisplayName (0) == "A" && restored.getSelected() == 1);
+
+        named.setCustomName (1, "");
+        check ("Names: emptied, its letter again", named.getDisplayName (1) == "B");
+        named.setCustomName (1, juce::String::repeatedString ("x", 60));
+        check ("Names: cut to the longest allowed", named.getDisplayName (1).length() == ABSwitchNode::maxNameLength);
+    }
+
     // B unconnected: silence
     {
         ABSwitchNode single;

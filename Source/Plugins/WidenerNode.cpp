@@ -250,6 +250,9 @@ void WidenerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     modelFade = 1.0f;
     dipping = false;
     dipGain = 1.0f;
+    heardMid = heardSide = 0.0;
+    heardSamples = 0;
+    soundIsMono.store (false, std::memory_order_relaxed);
     updateControls();
     dryBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
     modelBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
@@ -347,6 +350,39 @@ void WidenerNode::processEffect (juce::AudioBuffer<float>& buffer, int start, in
         fadingModel = -1;
 }
 
+/** Every quarter second or so of sound, notes whether its two sides are the same, to within 50 dB. */
+void WidenerNode::watchForMono (const juce::AudioBuffer<float>& buffer, bool monoInput) noexcept
+{
+    if (monoInput)
+    {
+        soundIsMono.store (false, std::memory_order_relaxed);   // the input itself is what's mono
+        return;
+    }
+
+    const int length = buffer.getNumSamples();
+    const float* left = buffer.getReadPointer (0);
+    const float* right = buffer.getReadPointer (1);
+    float mid = 0.0f, side = 0.0f;
+    for (int n = 0; n < length; ++n)
+    {
+        const float m = 0.5f * (left[n] + right[n]), s = 0.5f * (left[n] - right[n]);
+        mid += m * m;
+        side += s * s;
+    }
+    if (mid + side < 1.0e-7f * (float) length)   // under -70 dBFS: too quiet to tell
+        return;
+
+    heardMid += mid;
+    heardSide += side;
+    heardSamples += length;
+    if (heardSamples >= (int) (0.25 * currentSampleRate))
+    {
+        soundIsMono.store (heardSide < 1.0e-5 * heardMid, std::memory_order_relaxed);
+        heardMid = heardSide = 0.0;
+        heardSamples = 0;
+    }
+}
+
 void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -366,6 +402,8 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     replaceNonFiniteSamples (buffer, monoInput ? 1 : 2);
     const int model = juce::jlimit (0, models - 1, modelParam->getIndex());
     const bool bypassed = bypassParam->isOn();
+    if (model == widthModel)
+        watchForMono (buffer, monoInput);
 
     // A switch that changes the latency (to or from Studio, or bypassing it) dips to silence, and the new
     // setting starts afresh with its latency reported. Until then, the running one carries on.

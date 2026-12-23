@@ -662,6 +662,31 @@ Stereo runDouble (const DoubleControls& c, Stereo s, double rate, bool mono, int
     return s;
 }
 
+/** Strings plucked together once and held, each with 12 slightly stretched, decaying partials; 'drive' over 0
+    distorts them. */
+Stereo heldChord (double rate, double seconds, const std::vector<double>& strings, double drive, unsigned seed)
+{
+    auto s = silence (rate, seconds);
+    std::mt19937 rng (seed);
+    std::uniform_real_distribution<double> phase (0.0, 2.0 * pi);
+    std::uniform_real_distribution<float> hiss (-2e-4f, 2e-4f);
+    for (double hz : strings)
+        for (int h = 1; h <= 12; ++h)
+        {
+            const double partial = hz * h * std::sqrt (1.0 + 1e-4 * h * h), start = phase (rng);
+            for (size_t i = 0; i < s.left.size(); ++i)
+            {
+                const double t = (double) i / rate;
+                s.left[i] += (float) (0.1 / h * std::sin (2.0 * pi * partial * t + start) * std::min (1.0, t / 0.001)
+                                      * (std::exp (-t * (0.25 + 0.18 * h)) + 0.8 * std::exp (-t * 40.0)));
+            }
+        }
+    for (auto& x : s.left)
+        x = (drive > 0.0 ? (float) (0.25 * std::tanh (drive * x)) : x) + hiss (rng);
+    s.right = s.left;
+    return s;
+}
+
 double standardDeviation (const std::vector<double>& v)
 {
     double mean = 0.0, sq = 0.0;
@@ -717,6 +742,28 @@ void testDouble()
         spread[(size_t) t] = standardDeviation (lags);
     }
     checkRange ("Double: loose lags' spread over tight lags', ratio", spread[0] / spread[1], 1.8, 10.0);
+
+    // A held chord is one note: its strings beating together, clean or distorted, don't make the double jump.
+    {
+        struct Held { const char* name; std::vector<double> strings; double drive; };
+        const std::vector<double> openE { 82.4, 123.5, 164.8, 207.7, 246.9, 329.6 };
+        for (const auto& held : { Held { "clean E chord", openE, 0.0 }, Held { "crunchy E chord", openE, 3.0 },
+                                  Held { "distorted power chord", { 82.4, 123.5, 164.8 }, 20.0 },
+                                  Held { "crunchy bent double stop", { 246.9, 293.7, 297.0 }, 4.0 } })
+        {
+            // How the strings beat depends on their phases: the worst of several
+            size_t most = 0;
+            for (unsigned seed = 1; seed <= 5; ++seed)
+            {
+                std::vector<double> lags;
+                runDouble ({}, heldChord (rate, 4.0, held.strings, held.drive, seed), rate, true, 0, 1, &lags);
+                most = std::max (most, lags.size());
+            }
+            char name[96];
+            std::snprintf (name, sizeof name, "Double, guitar, %s held for 4 s: lags", held.name);
+            checkRange (name, (double) most, 1.0, 4.0);   // the starting lag, the chord's, and at most two more
+        }
+    }
 
     // The double's tuning: the lag's slope during a note, in cents, stays within the feel's range.
     {
@@ -993,10 +1040,43 @@ void testStudio()
         }
         last = lag;
     }
+    // Both sides are up by what Live's lift of the double adds to the two together
+    const double lift = std::pow (10.0, feelOf (Source::guitar).sideBalanceDb / 10.0);
+    const auto both = (float) std::sqrt (0.5 * (1.0 + lift));
     bool dryLate = true;
     for (size_t i = (size_t) latency + (size_t) (0.006 * rate); i < s.left.size(); ++i)   // after its 5 ms fade-in from the start
-        dryLate = dryLate && s.left[i] == in.left[i - (size_t) latency];
-    checkTrue ("Studio, Side, Natural: the left is the input 30 ms late, bit for bit", dryLate);
+        dryLate = dryLate && std::abs (s.left[i] - both * in.left[i - (size_t) latency]) < 1e-6f;
+    checkTrue ("Studio, Side, Natural: the left is the input 30 ms late, up by its share of the lift", dryLate);
+
+    // As loud as Live, both sides together, at any Level; at Mono Fold 100% the mono sum is still the dry sound
+    for (const double levelDb : { 0.0, -10.0 })
+    {
+        double power[2] {};
+        for (int q = 0; q < 2; ++q)
+            for (uint32_t seed = 1; seed <= 4; ++seed)
+            {
+                DoubleControls k;
+                k.quality = q == 0 ? Quality::live : Quality::studio;
+                k.levelDb = levelDb;
+                const auto out = runDouble (k, in, rate, true, 0, seed);
+                for (size_t i = 0; i < out.left.size(); ++i)
+                    power[q] += (double) out.left[i] * out.left[i] + (double) out.right[i] * out.right[i];
+            }
+        char name[96];
+        std::snprintf (name, sizeof name, "Studio against Live, Side, Level %.0f dB: both sides' level, dB", levelDb);
+        checkRange (name, 10.0 * std::log10 (power[1] / power[0]), -0.4, 0.4);
+    }
+    {
+        DoubleControls k;
+        k.quality = Quality::studio;
+        k.monoFold = 1.0;
+        const auto out = runDouble (k, in, rate, true);
+        double worst = 0.0;
+        for (size_t i = (size_t) latency + (size_t) (0.006 * rate); i < out.left.size(); ++i)
+            worst = std::max (worst, (double) std::abs (0.5f * (out.left[i] + out.right[i]) - in.left[i - (size_t) latency]));
+        checkRange ("Studio, Side, Mono Fold 100%: the mono sum against the late input", worst, 0.0, 1e-6);
+    }
+
     // Starting mid-note (a sine at its peak), the dry sound fades in rather than jumping in
     {
         Double fresh;

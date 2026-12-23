@@ -82,23 +82,32 @@ public:
         const auto area = getLocalBounds().toFloat().reduced (0.5f);
         const auto radius = area.getHeight() / 2.0f;
         const auto on = getToggleState();
+        const bool isOutlined = outlined && ! on;
 
         g.setColour (on ? onColour : (isHovered ? Palette::panelEdge : Palette::panel).withMultipliedBrightness (isDown ? 0.85f : 1.0f));
         g.fillRoundedRectangle (area, radius);
 
         if (! on)
         {
-            g.setColour (Palette::panelEdge);
+            g.setColour (isOutlined ? onColour : Palette::panelEdge);
             g.drawRoundedRectangle (area, radius, 1.0f);
         }
 
-        g.setColour (on ? juce::Colours::white : (isHovered ? Palette::text : Palette::dimText));
+        g.setColour (on ? juce::Colours::white : isOutlined ? onColour : (isHovered ? Palette::text : Palette::dimText));
         g.setFont (fontOf (11.5f, on));
         g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred);
     }
 
+    /** Outlined in its colour while it's off: for Clip, when it has been lit. */
+    void setOutlined (bool shouldBeOutlined)
+    {
+        if (std::exchange (outlined, shouldBeOutlined) != shouldBeOutlined)
+            repaint();
+    }
+
 private:
     juce::Colour onColour;
+    bool outlined = false;
 };
 
 //==============================================================================
@@ -220,7 +229,7 @@ private:
     {
         state.add (numChannels);
         state.add (correlation, 0.005);    // it has two decimals
-        bars.addTo (state, numChannels, getWidth());
+        bars.addTo (state, numChannels, juce::roundToInt ((float) getWidth() * getApproximateScaleFactorForComponent (this)));
     }
 
     const float easing = MeterBallistics::easing (0.116);
@@ -316,10 +325,13 @@ private:
                                                  juce::Colour (0xffe3d0a4), face.getBottomLeft(), false));
         g.fillRoundedRectangle (face, 6.0f);
 
+        // On a large face, its marks and needle grow with it
+        const auto unit = juce::jmax (1.0f, juce::jmin (face.getWidth() / 181.0f, face.getHeight() / 116.0f));
+
         // The pivot sits at the bottom edge of the face, as on a real meter
-        const auto radius = juce::jmin ((face.getWidth() - 40.0f) / (2.0f * std::sin (sweepRadians)),
-                                        face.getHeight() - 27.0f);
-        const juce::Point<float> pivot { face.getCentreX(), face.getBottom() + 2.0f };
+        const auto radius = juce::jmin ((face.getWidth() - 40.0f * unit) / (2.0f * std::sin (sweepRadians)),
+                                        face.getHeight() - 27.0f * unit);
+        const juce::Point<float> pivot { face.getCentreX(), face.getBottom() + 2.0f * unit };
 
         const auto zero = angleOf (positionOf (0.0f));
 
@@ -328,11 +340,11 @@ private:
         redArc.addCentredArc (pivot.x, pivot.y, radius, radius, 0.0f, zero, angleOf (1.0f), true);
 
         g.setColour (ink);
-        g.strokePath (blackArc, juce::PathStrokeType (1.5f));
+        g.strokePath (blackArc, juce::PathStrokeType (1.5f * unit));
         g.setColour (scaleRed);
-        g.strokePath (redArc, juce::PathStrokeType (4.0f));
+        g.strokePath (redArc, juce::PathStrokeType (4.0f * unit));
 
-        g.setFont (fontOf (10.0f, true));
+        g.setFont (fontOf (10.0f * unit, true));
 
         for (const auto tick : { -20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3 })
         {
@@ -341,26 +353,40 @@ private:
             const auto colour = tick > 0 ? scaleRed : ink;
 
             g.setColour (colour);
-            g.drawLine ({ pointOn (pivot, radius, angle), pointOn (pivot, radius + (isLabelled ? 7.0f : 4.0f), angle) }, 1.25f);
+            g.drawLine ({ pointOn (pivot, radius, angle), pointOn (pivot, radius + (isLabelled ? 7.0f : 4.0f) * unit, angle) }, 1.25f * unit);
 
             if (isLabelled)
                 g.drawText ((tick > 0 ? "+" : "") + juce::String (tick),
-                            juce::Rectangle<float> (26.0f, 12.0f).withCentre (pointOn (pivot, radius + 14.0f, angle)),
+                            juce::Rectangle<float> (26.0f * unit, 12.0f * unit).withCentre (pointOn (pivot, radius + 14.0f * unit, angle)),
                             juce::Justification::centred);
         }
 
         g.setColour (ink.withAlpha (0.8f));
-        g.setFont (fontOf (11.0f, true));
-        g.drawText ("VU", juce::Rectangle<float> (40.0f, 14.0f).withCentre (pivot.translated (0.0f, -radius * 0.38f)), juce::Justification::centred);
+        g.setFont (fontOf (11.0f * unit, true));
+        g.drawText ("VU", juce::Rectangle<float> (40.0f * unit, 14.0f * unit).withCentre (pivot.translated (0.0f, -radius * 0.38f)), juce::Justification::centred);
 
         juce::Graphics::ScopedSaveState state (g);
         juce::Path clip;
         clip.addRoundedRectangle (face, 6.0f);
         g.reduceClipRegion (clip);
 
+        // The needle: tapered to its tip, with a shadow on the face, and the cap it turns under
+        const auto angle = angleOf (needle[ch]);
+        const auto tip = pointOn (pivot, radius + 5.0f * unit, angle);
+        const auto across = juce::Point<float> (std::cos (angle), std::sin (angle)) * unit;
+
+        juce::Path pointer;
+        pointer.startNewSubPath (pivot - across * 2.0f);
+        pointer.lineTo (tip - across * 0.6f);
+        pointer.lineTo (tip + across * 0.6f);
+        pointer.lineTo (pivot + across * 2.0f);
+        pointer.closeSubPath();
+
+        g.setColour (juce::Colours::black.withAlpha (0.16f));
+        g.fillPath (pointer, juce::AffineTransform::translation (2.0f * unit, 2.0f * unit));
         g.setColour (ink);
-        g.drawLine ({ pivot, pointOn (pivot, radius + 5.0f, angleOf (needle[ch])) }, 1.5f);
-        g.fillEllipse (juce::Rectangle<float> (20.0f, 20.0f).withCentre (pivot));
+        g.fillPath (pointer);
+        g.fillEllipse (juce::Rectangle<float> (20.0f * unit, 20.0f * unit).withCentre (pivot));
     }
 
     void drawReadout (juce::Graphics& g, juce::Rectangle<float> row, size_t ch)
@@ -394,7 +420,7 @@ private:
         // A needle's tip travels at most about the window's width
         for (size_t ch = 0; ch < MeterDsp::maxChannels; ++ch)
         {
-            addPixels (state, needle[ch] * (float) getWidth());
+            addPixels (state, needle[ch] * (float) getWidth() * getApproximateScaleFactorForComponent (this));
             state.add (vuReadouts[ch].get(), 0.05);
         }
     }
@@ -769,6 +795,9 @@ public:
           meterNode (owner),
           dsp (owner.getDsp())
     {
+        content.setInterceptsMouseClicks (false, true);
+        addAndMakeVisible (content);
+
         const auto addMode = [this] (PillButton& button, MeterNode::Mode mode)
         {
             button.setClickingTogglesState (true);
@@ -778,7 +807,7 @@ public:
                 if (button.getToggleState())
                     showMode (mode);
             };
-            addAndMakeVisible (button);
+            content.addAndMakeVisible (button);
         };
 
         addMode (levelsButton, MeterNode::Mode::levels);
@@ -790,18 +819,20 @@ public:
         vuButton.setTooltip ("VU needle meters");
         loudnessButton.setTooltip ("Loudness, in LUFS");
         spectrumButton.setTooltip ("Frequency spectrum");
-        clipButton.setTooltip ("Lights above 0 dBFS, until clicked");
+        clipButton.setTooltip ("Lights above 0 dBFS; stays outlined until clicked");
 
         clipButton.onClick = [this]
         {
             dsp.clearOvers();
-            clipButton.setToggleState (false, juce::dontSendNotification);
+            clipTicks = 0;
+            showClip();
         };
-        addAndMakeVisible (clipButton);
+        lastOverCount = dsp.getOverCount();
+        content.addAndMakeVisible (clipButton);
 
         vuReferenceButton.setTooltip ("Level that reads 0 VU");
         vuReferenceButton.onClick = [this] { showVuReferenceMenu(); };
-        addChildComponent (vuReferenceButton);
+        content.addChildComponent (vuReferenceButton);
 
         splitButton.setTooltip ("Show the left and right channels separately");
         splitButton.setClickingTogglesState (true);
@@ -811,7 +842,7 @@ public:
             meterNode.setSpectrumSplit (splitButton.getToggleState());
             spectrumView.setSplit (splitButton.getToggleState());
         };
-        addChildComponent (splitButton);
+        content.addChildComponent (splitButton);
         spectrumView.setSplit (meterNode.getSpectrumSplit());
 
         resetButton.setTooltip ("Restart the loudness measurement");
@@ -820,14 +851,14 @@ public:
             dsp.requestLoudnessReset();
             loudnessView.clearHistory();
         };
-        addChildComponent (resetButton);
+        content.addChildComponent (resetButton);
 
         updateVuReferenceText();
 
-        addChildComponent (levelsView);
-        addChildComponent (vuView);
-        addChildComponent (loudnessView);
-        addChildComponent (spectrumView);
+        content.addChildComponent (levelsView);
+        content.addChildComponent (vuView);
+        content.addChildComponent (loudnessView);
+        content.addChildComponent (spectrumView);
 
         meterNode.addMeasurer();
         lastBlocksProcessed = dsp.getBlocksProcessed();
@@ -864,6 +895,7 @@ public:
         if (hasAudio)
             return;
 
+        g.addTransform (juce::AffineTransform::scale (scale));
         const auto badge = getContentBounds().toFloat().withSizeKeepingCentre (84.0f, 24.0f);
 
         g.setColour (Palette::background.withAlpha (0.88f));
@@ -882,12 +914,18 @@ public:
         // are back as soon as there's room for them
         isCompact = getWidth() < 390 || getHeight() < 200;
 
+        // Larger than it opens, everything grows with the window, text and buttons included, up to a
+        // size that's easily read; past that, the views have more room instead
+        scale = juce::jlimit (1.0f, 2.5f, juce::jmin ((float) getWidth() / 390.0f, (float) getHeight() / 200.0f));
+        content.setTransform (juce::AffineTransform::scale (scale));
+        content.setBounds (0, 0, (int) ((float) getWidth() / scale), (int) ((float) getHeight() / scale));
+
         for (auto* button : { &levelsButton, &vuButton, &loudnessButton, &spectrumButton })
             button->setVisible (! isCompact);
 
         updateOptionButtons();
 
-        auto header = getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 8 : 10).removeFromTop (isCompact ? 20 : 24);
+        auto header = content.getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 8 : 10).removeFromTop (isCompact ? 20 : 24);
 
         const auto place = [&header] (PillButton& button, int width)
         {
@@ -908,11 +946,11 @@ public:
         for (auto* button : { &resetButton, &vuReferenceButton, &splitButton })
             button->setBounds (button == &vuReferenceButton ? optionWidth : optionWidth.withLeft (optionWidth.getRight() - 46));
 
-        const auto content = getContentBounds();
+        const auto viewBounds = getContentBounds();
 
         for (juce::Component* view : { static_cast<juce::Component*> (&levelsView), static_cast<juce::Component*> (&vuView),
                                        static_cast<juce::Component*> (&loudnessView), static_cast<juce::Component*> (&spectrumView) })
-            view->setBounds (content);
+            view->setBounds (viewBounds);
 
         meterNode.setEditorSize ({ getWidth(), getHeight() });
     }
@@ -920,10 +958,23 @@ public:
 private:
     juce::Rectangle<int> getContentBounds() const
     {
-        return getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 32 : 42).withTrimmedBottom (isCompact ? 8 : 10);
+        return content.getLocalBounds().reduced (10, 0).withTrimmedTop (isCompact ? 32 : 42).withTrimmedBottom (isCompact ? 8 : 10);
     }
 
+    juce::Component content;    // everything, scaled to the window
+    float scale = 1.0f;
     bool isCompact = false;
+
+    // Clip: lit for a few seconds after the last over, then outlined until it's clicked
+    static constexpr double clipSeconds = 5.0;
+    std::uint32_t lastOverCount = 0;
+    int clipTicks = 0;
+
+    void showClip()
+    {
+        clipButton.setToggleState (clipTicks > 0, juce::dontSendNotification);
+        clipButton.setOutlined (dsp.hasOver (0) || dsp.hasOver (1));
+    }
 
     // Each view's own option, only while the views can be chosen
     void updateOptionButtons()
@@ -1081,10 +1132,12 @@ private:
             case MeterNode::Mode::spectrum: if (! hidden) spectrumView.update (hasAudio); break;
         }
 
-        const auto over = dsp.hasOver (0) || dsp.hasOver (1);
+        if (const auto count = dsp.getOverCount(); std::exchange (lastOverCount, count) != count)
+            clipTicks = MeterBallistics::ticksFor (clipSeconds);
+        else if (clipTicks > 0)
+            --clipTicks;
 
-        if (over != clipButton.getToggleState())
-            clipButton.setToggleState (over, juce::dontSendNotification);
+        showClip();
     }
 
     MeterNode& meterNode;

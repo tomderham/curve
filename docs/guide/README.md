@@ -20,7 +20,7 @@ Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu b
 - [Curve Plug-ins](curve-plugins.md): how the built-in plug-ins' windows and presets work, and where each plug-in is described.
 - [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [Amps, Headphones and Stereo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Delay, Invert Phase, A/B Switch
+- [Amps, Headphones and Stereo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
 - [Tuning and Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
 - [Drive and Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation and Filters](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter

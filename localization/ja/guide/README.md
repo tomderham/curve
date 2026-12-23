@@ -22,7 +22,7 @@ Curveは、macOS用の無料で軽量なオーディオプラグインホスト�
 - [Curve Plug-ins](curve-plugins.md): 内蔵プラグインのウインドウとプリセットの仕組みと、各プラグインの説明がある場所。
 - [ツールと再生](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Looper、Player、Loop Player、Metronome
 - [EQとダイナミクス](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Gain、Volume、Noise Gate、Compressor、Clipper、Meter
-- [アンプ、ヘッドフォン、ステレオ](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Delay、Invert Phase、A/B Switch
+- [アンプ、ヘッドフォン、ステレオ](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Sample Delay、Invert Phase、A/B Switch
 - [チューニングとPitch](tuning-and-pitch.md)：Tuner、Pitch、Resonator
 - [DriveとSaturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulationとフィルター](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter

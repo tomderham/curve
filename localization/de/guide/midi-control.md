@@ -113,4 +113,4 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | IR Loader | Next IR und Previous IR sowie seine Regler |
 | NAM Loader | Next Model und Previous Model, Output Mode sowie seine Regler |
 
-Invert Phase sowie Mid/Side Encoder und Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Delay lässt sich nicht zuweisen.
+Invert Phase sowie Mid/Side Encoder und Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Sample Delay lässt sich nicht zuweisen.
