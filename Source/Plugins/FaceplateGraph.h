@@ -138,7 +138,9 @@ public:
 
     /** A gain (1 = unity) over the window's seconds, in equal slices, on a linear scale or in dB
         (-48 to 0); one line, or more, each named in a key after the caption (a second line takes
-        a lighter shade, a dim one gray, drawn under the others). */
+        a lighter shade, a dim one gray, drawn under the others). The linear scale reaches the
+        highest level, or leastTop if that's higher: one that holds every setting's keeps the
+        scale still as the controls move. */
     struct Level
     {
         std::vector<float> values;
@@ -146,7 +148,8 @@ public:
         bool dim = false;
     };
 
-    void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, bool inDecibels = false)
+    void setLevels (std::vector<Level> newLevels, juce::Colour newColour, juce::String newCaption, bool inDecibels = false,
+                    float leastTop = 1.0f)
     {
         values.clear();
         cycle = spectrum = pitch = false;
@@ -154,6 +157,7 @@ public:
         echoes.shown = false;
         tail = {};
         decibels = inDecibels;
+        lowestTop = leastTop;
         levels = std::move (newLevels);
         colour = newColour;
         caption = std::move (newCaption);
@@ -380,7 +384,7 @@ private:
 
     void drawLevels (juce::Graphics& g, juce::Rectangle<float> area, juce::Rectangle<float> plot)
     {
-        float top = 1.0f;
+        float top = lowestTop;
         for (const auto& l : levels)
             for (auto v : l.values)
                 top = std::max (top, v);
@@ -393,7 +397,8 @@ private:
             return plot.getBottom() - plot.getHeight() * juce::jlimit (0.0f, 1.0f, v / top);
         };
 
-        // In dB, lines at 0, -24 and -48; linear, at unity and 6 dB under, then the 0
+        // In dB, lines at 0, -24 and -48; linear, at unity, 6 dB over if the scale reaches it and 6 dB
+        // under, then the 0
         if (decibels)
         {
             for (float db : { 0.0f, -24.0f, floorDb })
@@ -402,9 +407,9 @@ private:
         else
         {
             // 6 dB under only where its label clears the 0's, as it doesn't with swings far over unity
-            for (float v : { 1.0f, 0.5f })
-                if (v >= 1.0f || plot.getBottom() - yFor (v) >= 10.0f)
-                    drawGridLine (g, area, plot, yFor (v), juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
+            for (float v : { 2.0f, 1.0f, 0.5f })
+                if (v > 1.0f ? v <= top : v == 1.0f || plot.getBottom() - yFor (v) >= 10.0f)
+                    drawGridLine (g, area, plot, yFor (v), (v > 1.0f ? "+" : "") + juce::String (juce::roundToInt (20.0f * std::log10 (v))) + " dB");
             drawGridLine (g, area, plot, plot.getBottom(), "off");
         }
         drawSeconds (g, plot);
@@ -804,6 +809,7 @@ private:
     std::vector<Level> levels;
     std::vector<Partial> partials;
     juce::StringArray markNames;
+    float lowestTop = 1.0f;
     bool decibels = false, cycle = false, spectrum = false, pitch = false, pitchOverTime = false;
     std::vector<PitchLabel> pitchLabels;
     static constexpr float pitchGutter = 58.0f;   // the room at the left for them

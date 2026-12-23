@@ -1700,6 +1700,7 @@ public:
             buildStage (ch, 1.0 / (oversampling * sampleRate));
         buildStage (silent, 1.0 / sampleRate);
         restingGain = stageGain (channels.front());
+        setControls (controls);    // the oscillator's circuit was built anew, at full Intensity
         reset();
     }
 

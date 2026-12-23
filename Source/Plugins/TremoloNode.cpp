@@ -257,7 +257,8 @@ private:
                     lines = { { levels[0], "lows (200 Hz)" }, { levels[1], "highs (2 kHz)" } };
                 else if (! levels.empty())
                     lines = { { levels[0], "level" } };
-                graph.setLevels (std::move (lines), modelColour (model), {});
+                // Harmonic's highs reach about +7 dB at the top of their swing: the same scale at every Intensity
+                graph.setLevels (std::move (lines), modelColour (model), {}, false, model == TremoloNode::Model::harmonic ? 2.3f : 1.0f);
             });
         });
     }

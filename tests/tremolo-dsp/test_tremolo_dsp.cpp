@@ -834,6 +834,20 @@ int main()
         const auto [chopLow, chopHigh] = spread (chopped, 20);
         checkRange ("picture: VCA square at full depth mutes between (min/max)", chopLow / chopHigh, 0.0, 0.05);
 
+        // Harmonic's swing in the picture follows Intensity
+        double swings[3] {};
+        for (int i = 0; i < 3; ++i)
+        {
+            AmpControls a;
+            a.intensity = 0.5 * i;
+            const auto highs = previewLevels<Harmonic> (a, { 200.0, 2000.0 }, 4.0, 400)[1];
+            const auto [low, high] = spread (highs, 100);
+            swings[i] = 20.0 * std::log10 (high / low);
+        }
+        checkRange ("picture: harmonic highs' swing at Intensity 0, dB", swings[0], 0.0, 0.1);
+        checkRange ("picture: ... at 50%, dB", swings[1], 3.0, 6.0);
+        checkRange ("picture: ... at 100%, dB", swings[2], 11.0, 18.0);
+
         AmpControls swing;
         swing.intensity = 1.0;
         const auto bands = previewLevels<Harmonic> (swing, { 200.0, 2000.0 }, 4.0, 400);
