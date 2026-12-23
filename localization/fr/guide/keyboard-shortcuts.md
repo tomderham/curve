@@ -27,7 +27,7 @@ Certaines interfaces audio n’ont pas de réglage de volume que macOS peut util
 
 Curve affiche alors son propre indicateur de volume sous l’icône Son de la barre des menus, comme macOS.
 
-- Les touches de volume parcourent 16 niveaux, comme dans macOS. Maintenez Shift et Option avec une touche de volume pour des pas plus fins.
+- Les touches de volume parcourent 16 niveaux, comme dans macOS. Maintenez Maj et Option avec une touche de volume pour des pas plus fins.
 - La touche de silence coupe et rétablit la sortie de Curve.
 
 Curve ne prend les touches que tant que la sortie de macOS est l’interface de sortie de Curve et que macOS ne peut pas régler le volume des canaux par lesquels Curve joue. Cela comprend les interfaces sans aucun réglage de volume, et celles dont le réglage de volume dans macOS ne couvre que certains de leurs canaux, pas ceux par lesquels Curve joue. Sinon, les touches fonctionnent normalement dans macOS. Pour que les touches règlent toujours le volume de Curve, sélectionnez plutôt Always.
@@ -46,7 +46,7 @@ Lorsque le panneau de la barre des menus ou le menu de Curve est ouvert, appuyez
 |---|---|
 | 1 à 10 | 1 à 0 |
 | 11 à 20 | Option avec 1 à 0 |
-| 21 à 30 | Shift avec 1 à 0 |
+| 21 à 30 | Maj avec 1 à 0 |
 
 Par exemple, appuyez sur le raccourci global puis sur 2 pour passer à votre deuxième preset depuis n’importe quelle app.
 
@@ -59,7 +59,7 @@ Par défaut, les touches suivent la liste dans l’ordre où le panneau affiche 
 | ⌘N | Nouveau preset, ou nouveau preset de master pendant que vous modifiez le master |
 | ⌘S | Enregistrer le preset, ou le preset de master, sous son propre nom |
 | ⇧⌘S | Save As Preset..., ou Save Master Preset As... |
-| Esc | Revenir du master au preset |
+| Échap | Revenir du master au preset |
 
 ## Dans l’éditeur pendant MIDI Learn ou un recadrage
 

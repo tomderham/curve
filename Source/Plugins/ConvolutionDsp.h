@@ -958,8 +958,10 @@ private:
 
     void processChunk (float* left, float* right, bool monoInput, int n) noexcept
     {
-        std::copy (left, left + n, dry[0].begin());
-        std::copy (monoInput ? left : right, (monoInput ? left : right) + n, dry[1].begin());
+        // One that isn't a number would stay in the filters for good, and is heard whatever the Mix
+        const auto finite = [] (float x) { return std::isfinite (x) ? x : 0.0f; };
+        std::transform (left, left + n, dry[0].begin(), finite);
+        std::transform (monoInput ? left : right, (monoInput ? left : right) + n, dry[1].begin(), finite);
 
         // Pre-delay, crossfading to a new time over 30 ms. The engine has one input (a stereo
         // input summed into it) or two
@@ -978,8 +980,7 @@ private:
                 float x = dry[(size_t) c][(size_t) k];
                 if (inputs == 1 && ! monoInput)
                     x = 0.5f * (dry[0][(size_t) k] + dry[1][(size_t) k]);
-                // One that isn't a number would stay in the filters for good
-                delay[(size_t) c][(size_t) writePos] = std::isfinite (x) ? x : 0.0f;
+                delay[(size_t) c][(size_t) writePos] = x;
             }
 
             for (int c = 0; c < inputs; ++c)

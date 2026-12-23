@@ -101,7 +101,7 @@ A loop's tempo, key and kind come from its file and folder names, then from info
 
 To choose and play loops:
 
-- Search by name, or use the buttons and menus to show only one kind, tempo, key or pack (a folder inside the one you added). Click a column's heading to sort by it. **Loops** leaves out files Curve can't tell are loops, unless their names or the files themselves give a tempo; **Loops and one-shots** shows them too.
+- Search by name, or use the buttons and menus to show only one kind, tempo, key or pack (a folder inside the one you added). Click a column's heading to sort by it. **Loops** leaves out files Curve can't tell are loops, unless their names or the files themselves give a tempo; **One-shots** shows only those, and **Loops and one-shots** shows both.
 - The second row of buttons shows only one genre, which comes from the names of a loop's pack and folders. **No Genre** shows the loops whose names don't give one. To set a genre for a whole pack, right-click one of its loops. **New Genre...** in the same menu adds one of your own, which you can rename or delete by right-clicking it in the row. In a narrow window, swipe either row sideways for the rest.
 - Click the star beside a loop to add it to your favorites. **★ Favorites** shows only those.
 - Click a loop to play it. The up and down arrow keys then choose the ones above and below it, and play them if a loop is playing. The round **Play** button, or the space bar, plays or pauses the loop shown beside it, and plays it on from the same place. If the transport is playing, the loop comes back in time with it. The square button stops the loop and goes back to its start.

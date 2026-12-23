@@ -720,11 +720,39 @@ static void testLoadThenNewRate()
     rig.looper.prepareToPlay (rate, blockSize);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     rig.silence (blockSize * 2);
-    check ("a loop loaded for the old rate isn't taken at the new one", rig.looper.getState() == State::empty && rig.looper.getLoopLength() == 0);
+    check ("a loop loaded for the old rate is taken along to the new one, as long in seconds",
+           rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - (int) (rate * (LooperNode::maxSeconds - 5))) <= 2);
 
     rig.looper.loadLoop (temp.getFile());
     rig.silence (blockSize);
     check ("loaded again, it's as long as it should be", std::abs (rig.looper.getLoopLength() - (int) (rate * (LooperNode::maxSeconds - 5))) <= 2);
+}
+
+// One recorded, then the device's rate changed: it's there, stopped, as long, at its own pitch
+static void testRecordThenNewRate()
+{
+    Rig rig (120.0);
+    rig.press (rig.looper.getLoopParameter());
+    rig.process (blockSize * 200, [] (int i) { return 0.4f * std::sin (6.2831853f * 480.0f * (float) i / (float) rate); });
+    rig.press (rig.looper.getLoopParameter());
+    rig.silence (blockSize);
+    const auto length = rig.looper.getLoopLength();
+    rig.looper.prepareToPlay (2.0 * rate, blockSize);
+    check ("a new rate: the loop's kept, stopped", length > 0 && rig.looper.getState() == State::stopped && std::abs (rig.looper.getLoopLength() - 2 * length) <= 2);
+
+    rig.press (rig.looper.getLoopParameter());
+    rig.out.clear();
+    rig.silence (9600);
+    int crossings = 0;
+
+    for (size_t i = 1; i < rig.out.size(); ++i)
+        crossings += rig.out[i - 1] < 0.0f && rig.out[i] >= 0.0f ? 1 : 0;
+
+    // 480 Hz, over a tenth of a second at 96 kHz
+    check ("and plays at its own pitch", rig.looper.getState() == State::playing && std::abs (crossings - 48) <= 2);
+
+    rig.looper.prepareToPlay (2.0 * rate, blockSize);
+    check ("the same rate again: nothing changes", rig.looper.getState() == State::playing);
 }
 
 int main()
@@ -743,6 +771,7 @@ int main()
     testLoad();
     testLoadInPlace();
     testLoadThenNewRate();
+    testRecordThenNewRate();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

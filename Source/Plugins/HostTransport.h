@@ -137,6 +137,8 @@ public:
             samplePosition.store (0);
         }
 
+        blockStartPpq.store (ppqPosition.load());
+        blockStartSamples.store (samplePosition.load());
         blockTempo.store (tempo.load());
         blockSignature.store (signature.load());
         blockPlaying.store (isPlayingNow);
@@ -155,9 +157,29 @@ public:
 
     juce::Optional<PositionInfo> getPosition() const override
     {
+        return getPositionAt (ppqPosition.load(), samplePosition.load());
+    }
+
+    /** For the master, which renders after the preset's graph in the same block, when the position
+        has already moved on to the next: the start of the block the preset's graph last rendered. */
+    juce::AudioPlayHead& getMasterPlayHead()    { return masterPlayHead; }
+
+private:
+    struct MasterPlayHead final : public juce::AudioPlayHead
+    {
+        explicit MasterPlayHead (const HostTransport& t) : transport (t) {}
+
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            return transport.getPositionAt (transport.blockStartPpq.load(), transport.blockStartSamples.load());
+        }
+
+        const HostTransport& transport;
+    };
+
+    PositionInfo getPositionAt (double ppq, int64_t samples) const
+    {
         PositionInfo info;
-        const auto ppq = ppqPosition.load();
-        const auto samples = samplePosition.load();
 
         // Bars from where it started, in the time signature it has now
         const auto sig = unpack (blockSignature.load());
@@ -177,7 +199,6 @@ public:
         return info;
     }
 
-private:
     std::atomic<double> tempo { defaultTempo }, blockTempo { defaultTempo };
     // Both parts in one, so a change from 4/4 to 6/8 is never read half made, as 6/4
     static std::uint32_t pack (TimeSignature sig)       { return ((std::uint32_t) sig.numerator << 16) | (std::uint32_t) sig.denominator; }
@@ -187,6 +208,9 @@ private:
     std::atomic<bool> playing { false }, restartRequested { false }, blockPlaying { false };
     std::atomic<double> ppqPosition { 0.0 }, sampleRate { 0.0 };
     std::atomic<int64_t> samplePosition { 0 };
+    std::atomic<double> blockStartPpq { 0.0 };
+    std::atomic<int64_t> blockStartSamples { 0 };
+    MasterPlayHead masterPlayHead { *this };
 
     std::vector<double> taps;   // message thread
 };

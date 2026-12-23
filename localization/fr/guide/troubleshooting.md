@@ -18,7 +18,7 @@ Curve s’exécute dans la barre des menus et n’ouvre normalement aucune fenê
 
 ## Un clic sur l’icône de Curve dans la barre des menus m’envoie sur un autre Space
 
-Lorsque Show Dock Icon est réglé sur Never, Curve n’a pas de barre des menus propre : tant qu’il est l’app active, la barre des menus appartient encore à l’app utilisée juste avant. Un clic sur la barre des menus réactive cette app, et si l’option « Lors du passage à une application, basculer vers un Space contenant des fenêtres ouvertes de l’application » est activée dans Réglages Système > Bureau et Dock, macOS passe sur le Space de cette app. Réglez Show Dock Icon sur While a Window Is Open ou Always dans Settings > Preferences....
+Lorsque Show Dock Icon est réglé sur Never, Curve n’a pas de barre des menus propre : tant qu’il est l’app active, la barre des menus appartient encore à l’app utilisée juste avant. Un clic sur la barre des menus réactive cette app, et si l’option « Lors du changement d’application, activer un Space avec les fenêtres de l’application » est activée dans Réglages Système > Bureau et Dock, macOS passe sur le Space de cette app. Réglez Show Dock Icon sur While a Window Is Open ou Always dans Settings > Preferences....
 
 ## Mes modifications d’un preset ont disparu
 
@@ -46,7 +46,7 @@ Release audio interface when idle est activé, et Curve a libéré l’interface
 
 Certains plug-ins ont leur propre contournement, qu’utilise le bouton de contournement de leur nœud, mais ne l’appliquent pas. Le bouton indique alors le plug-in comme contourné alors qu’il continue de traiter le son. Cliquez avec le bouton droit sur le nœud et sélectionnez Use Curve's Bypass : Curve contourne alors lui-même le plug-in. Voir [Menu du nœud](editor.md).
 
-## Le son craque avec un préréglage lourd
+## Le son craque avec un preset lourd
 
 Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Show Processing Load pour voir quels plug-ins prennent le plus. Vérifiez que Multi-Core Processing est réglé sur Automatic dans Preferences. Ce réglage répartit sur plusieurs cœurs les plug-ins de branches séparées, mais les plug-ins qui se suivent dans une chaîne passent toujours à tour de rôle sur un seul cœur : une longue chaîne de plug-ins lourds peut donc rester trop lourde. Une taille de mémoire tampon plus grande dans [Audio Settings](audio-settings.md) donne plus de temps à chaque plug-in, au prix de la latence. Voir [Voir ce que prend chaque nœud](editor.md).
 
@@ -58,7 +58,7 @@ Quelques plug-ins anciens ne fonctionnent pas quand deux copies d’eux tournent
 
 Dans Preferences, activez Record audio diagnostics for 24 hours, utilisez Curve jusqu’à ce que le problème survienne et notez l’heure. Cliquez sur Show Log in Finder pour voir le journal. Il indique chaque bloc que Curve n’a pas terminé à temps et les plug-ins qui ont pris le plus de temps, chaque fois que macOS a appelé Curve en retard, chaque fois que le [loopback](loopback.md) a manqué de données, la latence de l’interface et de chaque plug-in, et la répartition du travail entre les cœurs. Si rien n’est indiqué à cette heure, Curve suivait : vérifiez les plug-ins eux-mêmes, l’interface et ses câbles, ainsi que les autres apps.
 
-Le journal reste sur votre Mac, sauf si vous l’envoyez à quelqu’un. Il contient les noms de vos appareils audio, de vos préréglages et de vos plug-ins, mais aucun son. Si vous signalez un problème, joignez le journal et précisez quand le problème est survenu.
+Le journal reste sur votre Mac, sauf si vous l’envoyez à quelqu’un. Il contient les noms de vos appareils audio, de vos presets et de vos plug-ins, mais aucun son. Si vous signalez un problème, joignez le journal et précisez quand le problème est survenu.
 
 ## Un plug-in ne s’arrête pas avec Bypass Effects
 

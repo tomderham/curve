@@ -679,22 +679,26 @@ void IOConfigurationWindow::update()
         if (nodeID != AudioProcessorGraph::NodeID())
             graph->disconnectNode (nodeID);
 
-    if (auto* graphEditor = getGraphEditor())
-        if (auto* panel = graphEditor->graphPanel.get())
-            panel->updateComponents();
+    refreshGraphEditor();
 }
 
 void IOConfigurationWindow::refreshGraphEditor()
 {
     if (auto* graphEditor = getGraphEditor())
-        if (auto* panel = graphEditor->graphPanel.get())
-            panel->updateComponents();
+        for (auto* panel : { graphEditor->graphPanel.get(), graphEditor->masterPanel.get() })
+            if (panel != nullptr)
+                panel->updateComponents();
 }
 
 PluginGraph* IOConfigurationWindow::getPluginGraph() const
 {
+    // Whichever has the plug-in: the preset's, or the master's
     if (auto* graphEditor = getGraphEditor())
-        return graphEditor->graph.get();
+        for (auto* pluginGraph : { graphEditor->graph.get(), graphEditor->masterGraph.get() })
+            if (pluginGraph != nullptr)
+                for (auto* node : pluginGraph->graph.getNodes())
+                    if (node->getProcessor() == getAudioProcessor())
+                        return pluginGraph;
 
     return nullptr;
 }
@@ -730,9 +734,8 @@ GraphDocumentComponent* IOConfigurationWindow::getGraphEditor() const
 
 AudioProcessorGraph* IOConfigurationWindow::getGraph() const
 {
-    if (auto* graphEditor = getGraphEditor())
-        if (auto* panel = graphEditor->graph.get())
-            return &panel->graph;
+    if (auto* pluginGraph = getPluginGraph())
+        return &pluginGraph->graph;
 
     return nullptr;
 }

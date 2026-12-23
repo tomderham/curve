@@ -24,7 +24,7 @@ Controla la app Música o Spotify, para que puedas tocar sobre una canción sin 
 
 Su ventana muestra lo que se está reproduciendo, con su portada, y permite reproducirlo y pausarlo, ir a la pista siguiente o anterior y moverse por la canción.
 
-El deslizador que hay después de los controles ajusta el volumen en Música o Spotify, que es el volumen propio de la app, no el de tu Mac. Asigna Volume a un potenciómetro o a un pedal de expresión con [MIDI Learn](midi-control.md) para cambiarlo mientras tocas. Un cambio hecho en la propia app aparece la próxima vez que Music Remote pregunte a la app qué está sonando, lo que puede tardar hasta 15 segundos. Una ventana pequeña omite el deslizador cuando no hay sitio para él.
+El deslizador que hay después de los controles ajusta el volumen en Música o Spotify, que es el volumen propio de la app, no el de tu Mac. Asigna Volume a una perilla o a un pedal de expresión con [MIDI Learn](midi-control.md) para cambiarlo mientras tocas. Un cambio hecho en la propia app aparece la próxima vez que Music Remote pregunte a la app qué está sonando, lo que puede tardar hasta 15 segundos. Una ventana pequeña omite el deslizador cuando no hay sitio para él.
 
 - **Música:** busca en tu biblioteca en la pestaña Library, o reproduce una de tus listas. Search Apple Music abre la búsqueda en la app Música, para canciones que no están en tu biblioteca.
 - **Spotify:** Curve no puede buscar en Spotify. En Spotify, selecciona Compartir > Copiar enlace en una canción, un álbum o una lista, pega el enlace en Music Remote y pulsa Retorno.
@@ -101,7 +101,7 @@ El tempo, la tonalidad y el tipo de un loop salen de los nombres de su archivo y
 
 Para elegir y reproducir loops:
 
-- Busca por nombre, o usa los botones y menús para mostrar solo un tipo, tempo, tonalidad o pack (una carpeta dentro de la que añadiste). Haz clic en el título de una columna para ordenar por ella. **Loops** omite los archivos que Curve no puede identificar como loops, salvo que sus nombres o los propios archivos indiquen un tempo; **Loops and one-shots** también los muestra.
+- Busca por nombre, o usa los botones y menús para mostrar solo un tipo, tempo, tonalidad o pack (una carpeta dentro de la que añadiste). Haz clic en el título de una columna para ordenar por ella. **Loops** omite los archivos que Curve no puede identificar como loops, salvo que sus nombres o los propios archivos indiquen un tempo; **One-shots** muestra solo esos y **Loops and one-shots**, ambos.
 - La segunda fila de botones muestra solo un género, que sale de los nombres del pack y las carpetas del loop. **No Genre** muestra los loops cuyos nombres no indican ninguno. Para asignar un género a todo un pack, haz clic derecho en uno de sus loops. **New Genre...**, en el mismo menú, añade uno propio, que puedes renombrar o eliminar haciendo clic derecho en él en la fila. En una ventana estrecha, desliza cualquiera de las filas hacia los lados para ver el resto.
 - Haz clic en la estrella junto a un loop para añadirlo a tus favoritos. **★ Favorites** muestra solo esos.
 - Haz clic en un loop para reproducirlo. Las flechas arriba y abajo eligen entonces los de encima y debajo, y los reproducen si hay un loop sonando. El botón redondo **Play**, o la barra espaciadora, reproduce o pausa el loop que se muestra a su lado, y lo reanuda desde el mismo punto. Si el transporte está en marcha, el loop vuelve a entrar a tiempo con él. El botón cuadrado para el loop y vuelve a su inicio.

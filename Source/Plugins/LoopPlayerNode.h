@@ -269,6 +269,9 @@ public:
         editor's to set (search, filters, sort, the chosen loop's root and path). */
     juce::ValueTree& getBrowserState()              { return browserState; }
 
+    /** Changes when a saved state is loaded, and with it what the browser shows. */
+    int getStatesLoaded() const noexcept            { return statesLoaded; }
+
     InternalParameter& getLevelParameter() noexcept { return *levelParam; }
     InternalParameter& getSlotParameter() noexcept  { return *slotParam; }
 
@@ -446,6 +449,7 @@ private:
     int armedSlot = -1;                     // stopped with the Transport, to start with it again
     bool freeRunning = false;
     bool wasTransportPlaying = false;
+    double expectedPpq = 0.0;               // where the Transport is next, if this node's run each block
     double clock = 0.0;                     // beats: the Transport's position, or free-running
     double anchor = 0.0;                    // the beat the main voice's cycle started on
     juce::LinearSmoothedValue<float> level { 1.0f };
@@ -487,6 +491,7 @@ private:
     void takeControlParameters();
 
     juce::ValueTree browserState { "BROWSER" };
+    int statesLoaded = 0;
     double currentSampleRate = 48000.0;
     double renderedTempo = 120.0;           // what the slots were last asked to render at
     double renderedRate = 0.0;

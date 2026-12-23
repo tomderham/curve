@@ -502,7 +502,7 @@ std::vector<Curve::EffectPresets::Preset> TapeEchoNode::makeFactoryPresets()
                                  { "treble", 40.0 }, { "darkening", 60.0 } } },
         { "Worn Tape",         { { "mode", "2" }, { "repeatRate", 45.0 }, { "intensity", 45.0 }, { "tapeWear", 75.0 }, { "darkening", 50.0 },
                                  { "noise", true } } },
-        { "Runaway",           { { "mode", "1+3" }, { "repeatRate", 50.0 }, { "intensity", 92.0 }, { "echo", 65.0 } } },
+        { "Runaway",           { { "mode", "1+3" }, { "repeatRate", 50.0 }, { "intensity", 97.0 }, { "echo", 65.0 } } },
         { "Long Tape Ambience", { { "mode", "1+2+3" }, { "long", true }, { "repeatRate", 40.0 }, { "intensity", 60.0 }, { "echo", 55.0 },
                                   { "darkening", 40.0 } } },
         { "Quarter Note Sync", { { "mode", "2" }, { "sync", true }, { "division", "1/4" }, { "intensity", 40.0 } } },

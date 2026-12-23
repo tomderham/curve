@@ -6,7 +6,7 @@
 
 ## ヘッダ
 
-ヘッダには、出力インターフェイスとそのサンプルレートが表示されます。ポインタを合わせると、バッファサイズとプラグインのレイテンシが表示されます。何も再生していない間にCurveがインターフェイスを解放している場合は、Released while idleと表示されます。[AirPodsと自動切り替え](audio-settings.md)を参照してください。macOSがマイクを許可していないなど、Curveが入力やループバックを聞けない原因があるときは、ヘッダの下に警告が表示され、解決するための画面を開くボタンが付きます。
+ヘッダには、出力インターフェイスとそのサンプルレートが表示されます。ポインタを合わせると、バッファサイズとプラグインのレイテンシーが表示されます。何も再生していない間にCurveがインターフェイスを解放している場合は、Released while idleと表示されます。[AirPodsと自動切り替え](audio-settings.md)を参照してください。macOSがマイクを許可していないなど、Curveが入力やループバックを聞けない原因があるときは、ヘッダの下に警告が表示され、解決するための画面を開くボタンが付きます。
 
 歯車をクリックするとSettingsメニューが開き、Audio Settings...、Plug-in Manager、Preferences...、Restore Window Layout、Lock Plug-in Windows for This Preset、Curve Help、About Curve、Quit Curveがあります。
 

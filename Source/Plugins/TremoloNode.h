@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "LevelTrim.h"
+#include "ModelSwitch.h"
 #include "TremoloDsp.h"
 #include "WindowViews.h"
 
@@ -116,6 +117,8 @@ private:
     /** The gain that brings a model, at its controls as they are, to the others' level. */
     float trimFor (Model model) const;
     void resetModel (Model model);
+    /** A block, or part of one, on the model running. */
+    void processRunning (juce::AudioBuffer<float>&, int numChannels, double ppq, double bpm, bool playing);
     void processModel (Model model, float* const* data, int numChannels, int numSamples, const TremoloDsp::SongPosition& song);
 
     InternalParameter* modelParam = nullptr;
@@ -135,6 +138,7 @@ private:
     TremoloDsp::Optical optical;
     TremoloDsp::Harmonic harmonic;
     Curve::LevelTrim trim;
+    ModelSwitch modelSwitch;
     Model runningModel = Model::vca;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

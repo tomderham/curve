@@ -30,7 +30,8 @@ namespace Curve
     It lets clicks through between its buttons, to the title under it.
 */
 class EffectPresetBar final : public juce::Component,
-                              private juce::ChangeListener
+                              private juce::ChangeListener,
+                              private juce::Timer
 {
 public:
     /** Either may be missing: presets for an effect without them, the help for no guide. */
@@ -59,6 +60,7 @@ public:
 
             presets->addChangeListener (this);
             update();
+            startTimerHz (4);
         }
 
         if (EffectHelp::handler() != nullptr)
@@ -187,15 +189,23 @@ private:
     //==============================================================================
     void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
 
+    // A control moved by MIDI, on the audio thread, only sets it (see EffectPresets)
+    void timerCallback() override
+    {
+        if (presets->isModified() != shownModified)
+            update();
+    }
+
     void update()
     {
         if (presets == nullptr)
             return;
 
+        shownModified = presets->isModified();
         auto current = presets->getCurrentName();
         if (current.isEmpty())
             current = "Presets";
-        else if (presets->isModified())
+        else if (shownModified)
             current << " *";
 
         menu.setPreset (current, narrow);
@@ -230,21 +240,35 @@ private:
 
         // From none loaded: forward to the first, back to the last
         const int count = (int) all.size();
-        const int target = index < 0 ? (direction > 0 ? 0 : count - 1) : (index + direction + count) % count;
-        load (all[(size_t) target]);
+        int target = index < 0 ? (direction > 0 ? 0 : count - 1) : (index + direction + count) % count;
+
+        // Past any that can't be read
+        for (int tried = 0; tried < count && ! load (all[(size_t) target]); ++tried)
+            target = (target + direction + count) % count;
     }
 
-    void load (const std::pair<bool, juce::String>& preset)
+    bool load (const std::pair<bool, juce::String>& preset)
     {
         if (preset.first)
-        {
-            presets->loadUser (preset.second);
-            return;
-        }
+            return presets->loadUser (preset.second);
 
         for (int i = 0; i < presets->getNumFactory(); ++i)
+        {
             if (presets->getFactoryName (i) == preset.second)
+            {
                 presets->loadFactory (i);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void loadUser (const juce::String& preset)
+    {
+        if (! presets->loadUser (preset))
+            juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Cannot Load Preset",
+                                                         "\"" + preset + "\" couldn't be read as a preset for " + name + ".");
     }
 
     void showMenu()
@@ -272,7 +296,7 @@ private:
             m.addItem (n, true, currentIsUser && n == currentName, [safe = SafePointer (this), n]
             {
                 if (safe != nullptr)
-                    safe->presets->loadUser (n);
+                    safe->loadUser (n);
             });
 
         m.addSeparator();
@@ -397,6 +421,7 @@ private:
     PresetButton menu;
     HelpButton help;
     bool narrow = false;
+    bool shownModified = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EffectPresetBar)
 };

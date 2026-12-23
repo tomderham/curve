@@ -16,9 +16,9 @@ Curve Help solo se abre cuando Curve está en tu carpeta Aplicaciones. Muévelo 
 
 Curve se ejecuta en la barra de menús y normalmente no abre ninguna ventana. Haz clic en su icono de la barra de menús y luego en Show Editor, en la parte inferior del panel. Por defecto, Curve solo está en el Dock mientras el editor o la ventana de algún plug-in están abiertos. Para que se quede ahí, selecciona Settings > Preferences... y ajusta Show Dock Icon en Always.
 
-## Al hacer clic en el icono de Curve en la barra de menús voy a otro Espacio
+## Al hacer clic en el icono de Curve en la barra de menús voy a otro Space
 
-Con Show Dock Icon en Never, Curve no tiene barra de menús propia, así que mientras es la app activa la barra de menús sigue perteneciendo a la app que usabas antes. Al hacer clic en la barra de menús, esa app vuelve a activarse, y si la opción "Al cambiar a una aplicación, ir a un espacio con ventanas abiertas para la aplicación" está activada en Ajustes del Sistema > Escritorio y Dock, macOS va al Espacio de esa app. Ajusta Show Dock Icon en While a Window Is Open o en Always en Settings > Preferences....
+Con Show Dock Icon en Never, Curve no tiene barra de menús propia, así que mientras es la app activa la barra de menús sigue perteneciendo a la app que usabas antes. Al hacer clic en la barra de menús, esa app vuelve a activarse, y si la opción "Al cambiar de aplicación, ir a un Space con ventanas abiertas de esa aplicación" está activada en Ajustes del Sistema > Escritorio y Dock, macOS va al Space de esa app. Ajusta Show Dock Icon en While a Window Is Open o en Always en Settings > Preferences....
 
 ## Los cambios de un preset han desaparecido
 

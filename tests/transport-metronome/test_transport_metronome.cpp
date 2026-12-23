@@ -316,6 +316,26 @@ static void testMetronomeInGraph()
     graph.releaseResources();
 }
 
+// The Master's graph plays the block its preset's graph has just played, so it's told where that one
+// started, rather than where the Transport is by then
+static void testMasterPlayHead()
+{
+    HostTransport transport;
+    transport.setTempo (120.0);
+    transport.setPlaying (true);
+    transport.beginBlock (rate);
+    const auto start = transport.getPosition()->getPpqPosition().orFallback (-1.0);
+    transport.endBlock (24000);
+    transport.beginBlock (rate);
+    const auto second = transport.getPosition()->getPpqPosition().orFallback (-1.0);
+    transport.endBlock (24000);
+    const auto master = transport.getMasterPlayHead().getPosition();
+    check ("Master: told where its block started, not where it ended",
+           start == 0.0 && std::abs (second - 1.0) < 1.0e-9
+               && std::abs (transport.getPosition()->getPpqPosition().orFallback (-1.0) - 2.0) < 1.0e-9
+               && std::abs (master->getPpqPosition().orFallback (-1.0) - 1.0) < 1.0e-9 && master->getTimeInSamples().orFallback (-1) == 24000);
+}
+
 int main()
 {
     // The graph and parameters post to the message thread, which needs to exist
@@ -326,6 +346,7 @@ int main()
     testMetronomeBeats();
     testMetronomeOptions();
     testMetronomeInGraph();
+    testMasterPlayHead();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

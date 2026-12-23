@@ -61,7 +61,7 @@ MIDI에 반응하는 이펙트 플러그인도 같은 방식으로 연결합니�
 편집기 창 왼쪽 위의 메뉴 아이콘을 클릭하고 MIDI Mappings for Current Preset...을 선택하면 불러온 프리셋의 매핑을 볼 수 있습니다. MIDI Learn을 사용하거나 프리셋을 전환하는 동안에도 창을 열어 둘 수 있습니다. 매핑마다 다음을 설정할 수 있습니다.
 
 - **Mode:** 노브나 페이더가 값을 설정하는 Range, 누를 때마다 두 값 사이를 전환하는 Toggle, 또는 버튼을 누르고 있거나 래치된 동안 대상이 켜지는 Follow.
-- **Input:** 노브, 페이더 또는 페달이 움직임의 한쪽 끝에서 다른 쪽 끝까지 보내는 값으로, 바꾸지 않으면 0–127입니다. 익스프레션 페달이 0이나 127에 닿지 않아 파라미터가 From이나 To에 끝까지 닿지 않는다면, Learn을 클릭하고 페달을 한쪽 끝에서 다른 쪽 끝까지 끝까지 움직인 다음 Done을 클릭하세요. 또는 5–120처럼 두 값을 입력하세요. Input은 Range 모드에서만 쓰입니다.
+- **Input:** 노브, 페이더 또는 페달이 움직임의 한쪽 끝에서 다른 쪽 끝까지 보내는 값으로, 바꾸지 않으면 0–127입니다. 익스프레션 페달이 0이나 127에 닿지 않아 파라미터가 From이나 To에 끝까지 닿지 않는다면, Learn을 클릭하고 페달을 한쪽 끝에서 다른 쪽 끝까지 움직인 다음 Done을 클릭하십시오. 또는 5–120처럼 두 값을 입력하십시오. Input은 Range 모드에서만 쓰입니다.
 - **From 및 To:** 노브나 페이더가 오가는 값입니다. 범위를 좁히면 더 세밀하게 조절할 수 있습니다. 예를 들어 Gain 노드에서 -20 dB~+6 dB. Toggle과 Follow에서는 끄기 값과 켜기 값입니다. 파라미터 단위의 값이나 25% 같은 백분율을 입력합니다.
 - **Invert:** 컨트롤을 반대로 합니다.
 
@@ -97,10 +97,10 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise, Sensitivity |
 | Pan | 팬 |
 | Clipper | Ceiling |
-| Tuner | 뮤트, 기준음, Tone |
+| Tuner | Mute, Reference, Tone |
 | Stereo Utility | 모드 및 폭 |
 | Widener | Model, 버튼, 노브 |
-| Headphone Crossfeed | Model, 양, Angle |
+| Headphone Crossfeed | Model, Amount, Angle |
 | Headphone Speaker Emulation | Model, Finish, Monitors, Console, Hold Level, 노브 |
 | A/B Switch | Select |
 | Audio Recorder | 녹음 시작 및 정지, Auto(소리가 나면 시작) |
@@ -108,9 +108,10 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Player | Play/Pause, Stop, Next Track, Previous, Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time, Level |
 | Metronome | Volume, Accent, Clicks |
-| Music Remote | Play/Pause, Next Track, Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track, Volume |
 | Score Viewer | Next Page, Previous Page |
 | IR Loader | Next IR, Previous IR, 노브 |
 | NAM Loader | Next Model, Previous Model, Output Mode, 노브 |
+| Compressor, Drive, Phaser, Reverb 등 나머지 이펙트 | Model(선택할 수 있는 경우), 버튼, 노브 |
 
 Invert Phase, Mid/Side Encoder 및 Decoder에는 설정이 없으므로 대신 바이패스를 매핑하십시오. Sample Delay는 매핑할 수 없습니다.

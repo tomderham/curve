@@ -20,6 +20,7 @@
 // Each shortcut's hot key and what it does, by its ID (see GlobalShortcutManager::Shortcut)
 static std::map<uint32_t, EventHotKeyRef> sGlobalHotKeyRefs;
 static std::map<uint32_t, std::function<void()>> sGlobalCallbacks;
+static std::map<uint32_t, std::pair<uint32_t, uint32_t>> sGlobalKeys;   // key code and modifiers
 static EventHandlerRef sGlobalEventHandlerRef = nullptr;
 
 static OSStatus hotKeyHandler(EventHandlerCallRef nextHandler, EventRef theEvent, void* userData)
@@ -64,7 +65,10 @@ bool GlobalShortcutManager::registerGlobalShortcut(uint32_t carbonKeyCode, uint3
     OSStatus status = RegisterEventHotKey(carbonKeyCode, carbonModifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref);
 
     if (status == noErr)
+    {
         sGlobalHotKeyRefs[(uint32_t) shortcut] = ref;
+        sGlobalKeys[(uint32_t) shortcut] = { carbonKeyCode, carbonModifiers };
+    }
     else
         sGlobalCallbacks.erase((uint32_t) shortcut);
 
@@ -80,6 +84,23 @@ void GlobalShortcutManager::unregisterGlobalShortcut(Shortcut shortcut)
     }
 
     sGlobalCallbacks.erase((uint32_t) shortcut);
+    sGlobalKeys.erase((uint32_t) shortcut);
+}
+
+bool GlobalShortcutManager::isAvailable(uint32_t carbonKeyCode, uint32_t carbonModifiers, Shortcut forShortcut)
+{
+    for (const auto& [id, keys] : sGlobalKeys)
+        if (keys == std::make_pair(carbonKeyCode, carbonModifiers))
+            return id == (uint32_t) forShortcut;
+
+    // macOS says only by registering it
+    EventHotKeyRef ref = nullptr;
+
+    if (RegisterEventHotKey(carbonKeyCode, carbonModifiers, EventHotKeyID { 'CURV', 0 }, GetApplicationEventTarget(), 0, &ref) != noErr)
+        return false;
+
+    UnregisterEventHotKey(ref);
+    return true;
 }
 
 bool GlobalShortcutManager::isGlobalShortcutRegistered(Shortcut shortcut)
@@ -171,8 +192,37 @@ static uint32_t charToCarbonKeyCode(juce::juce_wchar ch)
     }
 }
 
+// What the key types on the keyboard layout in use, e.g. A for the French layout's key where the
+// US layout has Q. Empty for one that types nothing visible
+static juce::String getKeyNameOnLayout(uint32_t keyCode)
+{
+    juce::String name;
+
+    if (TISInputSourceRef source = TISCopyCurrentKeyboardLayoutInputSource())
+    {
+        if (auto data = (CFDataRef) TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData))
+        {
+            UInt32 deadKeys = 0;
+            UniChar chars[4] = {};
+            UniCharCount length = 0;
+
+            if (UCKeyTranslate((const UCKeyboardLayout*) (const void*) CFDataGetBytePtr(data), (UInt16) keyCode, kUCKeyActionDisplay, 0,
+                               LMGetKbdType(), kUCKeyTranslateNoDeadKeysMask, &deadKeys, 4, &length, chars) == noErr
+                && length == 1 && chars[0] > ' ' && chars[0] != 0x7f && chars[0] < 0xf700)
+                name = juce::String::charToString((juce::juce_wchar) chars[0]).toUpperCase();
+        }
+
+        CFRelease(source);
+    }
+
+    return name;
+}
+
 static juce::String carbonKeyCodeToString(uint32_t keyCode)
 {
+    if (const auto name = getKeyNameOnLayout(keyCode); name.isNotEmpty())
+        return name;
+
     switch (keyCode)
     {
         case 0x00: return "A";
@@ -256,6 +306,14 @@ bool GlobalShortcutManager::juceKeyPressToCarbon(const juce::KeyPress& keyPress,
             0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F
         };
         outCarbonKeyCode = fKeyCarbon[juceCode - juce::KeyPress::F1Key];
+        return true;
+    }
+
+    // The key itself, while its press is being handled: which key types a character depends on the
+    // keyboard layout, and the characters below are the US layout's
+    if (NSEvent* event = [NSApp currentEvent]; event != nil && [event type] == NSEventTypeKeyDown)
+    {
+        outCarbonKeyCode = (uint32_t) [event keyCode];
         return true;
     }
 

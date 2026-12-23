@@ -80,7 +80,8 @@ private:
         LoopRender::Channels audio;
         double seconds = 0;
         std::vector<size_t> onsets;
-        double beats = 0;                       // the cycle the method was chosen for
+        double beats = 0;                       // the cycle the method was chosen for, and the kind
+        int kind = 0;
         LoopRender::Method method = LoopRender::Method::slices;
         std::shared_ptr<const Overview> overview;
 
@@ -384,7 +385,7 @@ private:
         }
         else
         {
-            if (! juce::approximatelyEqual (source.beats, beats))
+            if (! juce::approximatelyEqual (source.beats, beats) || source.kind != job.loop.kind)
             {
                 const auto kind = (Loops::Kind) job.loop.kind;
 
@@ -394,6 +395,7 @@ private:
                 const auto stats = LoopRender::measureSlices (source.audio, source.onsets, beats);
                 source.method = LoopRender::chooseMethod (kind == Loops::Kind::pitched, Loops::isDrumKind (kind), stats);
                 source.beats = beats;
+                source.kind = job.loop.kind;
             }
 
             // Synced, at the Transport's tempo (or half or twice it); otherwise at its own, times the speed
@@ -571,9 +573,11 @@ void LoopPlayerNode::keepInSlot (int index, const Loop& loop)
     const auto& list = slots[(size_t) auditionSlot];
     auto& slot = slots[(size_t) index];
     const auto ownLevel = slot.level;
+    const auto ownLoop = slot.loop;
     const bool same = list.loop == loop;
     slot = list;
     slot.level = ownLevel;
+    slot.loop = ownLoop;        // assign() replaces it, and clears what was drawn of it
 
     if (! same)
     {
@@ -642,9 +646,8 @@ void LoopPlayerNode::assign (int index, const Loop& loop)
 
     if (loop.isEmpty())
     {
-        // Emptied: it stops, if it's playing
-        if (getPlayingSlot() == index || getQueuedSlot() == index)
-            send ({ Command::stop, index });
+        // Emptied: it stops, if it's playing, or was just asked to
+        send ({ Command::stop, index });
 
         retire (published[(size_t) index].exchange (nullptr));
     }
@@ -1407,7 +1410,8 @@ void LoopPlayerNode::startVoice (int slot, Render* render, double phaseBeats)
 void LoopPlayerNode::startResumed (int slot, Render* render, double share)
 {
     const auto length = render->audio.getNumSamples();
-    const auto through = juce::jlimit (0.0, 1.0, (share - render->partStart) / juce::jmax (1.0e-9, render->partEnd - render->partStart));
+    const auto inPart = (share - render->partStart) / juce::jmax (1.0e-9, render->partEnd - render->partStart);
+    const auto through = inPart > 0.0 && inPart < 1.0 ? inPart : 0.0;
     startVoice (slot, render, 0.0);
     main.position = juce::jlimit ((juce::int64) 0, (juce::int64) length - 1, (juce::int64) std::llround (through * length));
 
@@ -1536,6 +1540,10 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         freeRunning = false;
         armedSlot = -1;
 
+        // A loop playing on, not synced, has no place in the bars: synced now, it's from this start
+        if (! mainSynced)
+            anchor = 0.0;
+
         if (restart >= 0)
         {
             pendingSlot = restart;
@@ -1554,11 +1562,35 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         if (! freeRunning && mainSynced)
             fadeOut (main);
 
+        // One not synced plays on, and the beat with it, for what's launched next to start on
+        if (main.active() && main.step >= 0.0f && ! mainSynced)
+            freeRunning = true;
+
         pendingSlot = -1;
         pendingFrom = -1.0;
     }
+    else if (playing && std::abs (ppq - expectedPpq) > 0.001 * bpm / 60.0)
+    {
+        // The Transport went on without this node, which wasn't run meanwhile (bypassed, or muted),
+        // or it was moved: what plays goes back to its place in the bars
+        if (ppq < expectedPpq)
+            anchor = 0.0;
+
+        pendingBeat = -1.0;
+
+        if (main.active() && main.step >= 0.0f && mainSynced)
+        {
+            const auto slot = main.slot;
+            auto* render = main.render;
+            main = {};
+            startVoice (slot, render, std::fmod (juce::jmax (0.0, ppq - anchor), render->beats));
+        }
+
+        old = {};
+    }
 
     wasTransportPlaying = playing;
+    expectedPpq = ppq + numSamples * perSample;
 
     if (playing)
         clock = ppq;
@@ -1633,12 +1665,12 @@ void LoopPlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
                 clock = from;
             }
             // Not synced: at once
-            else if (pendingNow || render->beats <= 0.0 || (! playing && ! sounding && ! freeRunning))
+            else if (pendingNow || render->beats <= 0.0 || (! playing && ! freeRunning))
             {
                 at = 0;
 
                 // Nothing playing and no Transport: a clock of its own, from here
-                if (! playing && ! sounding)
+                if (! playing && (! sounding || ! freeRunning))
                 {
                     freeRunning = true;
                     clock = 0.0;
@@ -2063,6 +2095,7 @@ void LoopPlayerNode::setStateInformation (const void* data, int sizeInBytes)
         if (wasPlaying)
             send ({ Command::arm, getSelectedSlot() });
 
+        ++statesLoaded;
         sendChangeMessage();
     }
 }

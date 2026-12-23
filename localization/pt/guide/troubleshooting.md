@@ -18,7 +18,7 @@ O Curve fica na barra de menus e normalmente não abre nenhuma janela. Clique no
 
 ## Clicar no ícone do Curve na barra de menus me leva para outro Space
 
-Com Show Dock Icon definido como Never, o Curve não tem barra de menus própria, então, enquanto ele é o app ativo, a barra de menus continua pertencendo ao app que você usou antes. Clicar na barra de menus torna esse app ativo de novo e, se a opção "Ao alternar para um aplicativo, ir para um Espaço com janelas abertas do aplicativo" estiver ativa em Ajustes do Sistema > Mesa e Dock, o macOS vai para o Space desse app. Defina Show Dock Icon como While a Window Is Open ou Always em Settings > Preferences....
+Com Show Dock Icon definido como Never, o Curve não tem barra de menus própria, então, enquanto ele é o app ativo, a barra de menus continua pertencendo ao app que você usou antes. Clicar na barra de menus torna esse app ativo de novo e, se a opção "Ao mudar para um aplicativo, ir para um Space com janelas desse aplicativo abertas" estiver ativa em Ajustes do Sistema > Mesa e Dock, o macOS vai para o Space desse app. Defina Show Dock Icon como While a Window Is Open ou Always em Settings > Preferences....
 
 ## Minhas alterações em um preset sumiram
 

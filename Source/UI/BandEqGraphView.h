@@ -721,7 +721,7 @@ private:
 
         void mouseDrag (const juce::MouseEvent& e) override
         {
-            if (dragged < 0 || ! e.mouseWasDraggedSinceMouseDown())
+            if (! juce::isPositiveAndBelow (dragged, (int) owner.bands.size()) || ! e.mouseWasDraggedSinceMouseDown())
                 return;
 
             const auto& b = owner.bands[(size_t) dragged];
@@ -745,6 +745,19 @@ private:
         {
             if (std::exchange (dragged, -1) >= 0)
                 owner.endGestures();
+        }
+
+        /** With fewer bands than there were: none that's gone is still held or pointed at. */
+        void forgetBandsFrom (int numBands)
+        {
+            if (hovered >= numBands)
+                hovered = -1;
+
+            if (dragged >= numBands)
+            {
+                dragged = -1;
+                owner.endGestures();
+            }
         }
 
         void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -1231,6 +1244,8 @@ private:
 
             if (selected >= (int) numBands)
                 selected = -1;
+
+            graph.forgetBandsFrom ((int) numBands);
 
             resized();
         }

@@ -13,7 +13,7 @@ MIDI Learn solo puede llegar a los parámetros que un plug-in pone a disposició
 
 Si un plug-in tiene un pin de entrada ámbar y su propia función de aprendizaje MIDI, suele ser la opción más sencilla, porque normalmente llega a todos los controles. Conecta un nodo MIDI Input al plug-in y configura la asignación en la ventana del plug-in. Su manual explica cómo.
 
-Usa un solo método para cada potenciómetro o botón. Un control asignado con MIDI Learn de Curve no llega a los plug-ins a través del nodo MIDI Input, así que el plug-in no responderá a él.
+Usa un solo método para cada perilla o botón. Un control asignado con MIDI Learn de Curve no llega a los plug-ins a través del nodo MIDI Input, así que el plug-in no responderá a él.
 
 ## Tocar un plug-in de instrumento
 
@@ -33,7 +33,7 @@ Los plug-ins de efecto que responden a MIDI se conectan de la misma forma. Para 
    - Para la omisión de un nodo, haz clic en su botón de encendido.
    - Para silenciar un nodo, haz clic con el botón derecho en él y selecciona Mute.
    - Para el tempo, Tap o Start/Stop, haz clic en él en la barra superior del editor o en la ventana de la herramienta Transport.
-3. Mueve un potenciómetro, fader o botón de tu controlador. La asignación se crea al momento y puedes seguir asignando otros controles.
+3. Mueve una perilla, fader o botón de tu controlador. La asignación se crea al momento y puedes seguir asignando otros controles.
 4. Pulsa Esc, o vuelve a seleccionar MIDI Learn, para terminar.
 
 Las asignaciones se guardan con el preset, así que usa Save As Preset... para conservarlas.
@@ -46,11 +46,11 @@ Las asignaciones se guardan con el preset, así que usa Save As Preset... para c
 
 ## Cómo se comportan los controles asignados
 
-- Los potenciómetros y faders (CC) cubren todo el rango de un parámetro. Puedes reducirlo en MIDI Mappings for Current Preset..., más abajo.
+- Las perillas y los faders (CC) cubren todo el rango de un parámetro. Puedes reducirlo en MIDI Mappings for Current Preset..., más abajo.
 - Las notas y los cambios de programa alternan el destino.
 - Para la omisión y el silencio, y para parámetros de activado/desactivado como Record, Curve detecta si un botón CC es momentáneo, en el que cada pulsación lo alterna, o enclavado, en el que sigue el estado del botón.
-- Un control puede manejar varios destinos: vuelve a asignarlo con MIDI Learn para añadir otro. Un control con varios destinos no toca los parámetros de los nodos silenciados, así que en las [escenas](presets.md) un mismo potenciómetro puede controlar el instrumento que use cada escena.
-- Un potenciómetro o fader asignado al tempo recorre de 40 a 240 BPM, un rango que puedes reducir en MIDI Mappings for Current Preset.... Un botón en Tap marca el tempo, y uno en Start/Stop inicia y detiene el transporte.
+- Un control puede manejar varios destinos: vuelve a asignarlo con MIDI Learn para añadir otro. Un control con varios destinos no toca los parámetros de los nodos silenciados, así que en las [escenas](presets.md) una misma perilla puede controlar el instrumento que use cada escena.
+- Una perilla o un fader asignado al tempo recorre de 40 a 240 BPM, un rango que puedes reducir en MIDI Mappings for Current Preset.... Un botón en Tap marca el tempo, y uno en Start/Stop inicia y detiene el transporte.
 
 Los nodos con asignaciones muestran un pequeño icono de conector MIDI. Sitúa el puntero sobre el nodo para ver sus asignaciones en la barra de estado.
 
@@ -60,9 +60,9 @@ Los mensajes MIDI asignados no se pasan a los plug-ins a través del nodo MIDI I
 
 Haz clic en el icono de menú de la parte superior izquierda de la ventana del editor y selecciona MIDI Mappings for Current Preset... para ver las asignaciones del preset cargado. La ventana puede quedarse abierta mientras usas MIDI Learn o cambias de preset. Para cada asignación puedes ajustar:
 
-- **Mode:** Range, en el que un potenciómetro o fader fija el valor; Toggle, en el que cada pulsación cambia entre dos valores; o Follow, en el que el destino sigue a un botón y está activado mientras se mantiene pulsado o enclavado.
-- **Input:** los valores que envía un mando, fader o pedal de un extremo a otro de su recorrido, 0–127 si no lo cambias. Si un pedal de expresión no llega a 0 o 127, de modo que el parámetro nunca alcanza del todo From o To, haz clic en Learn, mueve el pedal de un extremo al otro y haz clic en Done. O escribe los dos valores, por ejemplo 5–120. Input solo se aplica al modo Range.
-- **From y To:** los valores entre los que se mueve un potenciómetro o fader. Un rango más estrecho da pasos más finos, por ejemplo de -20 dB a +6 dB en un nodo Gain. En Toggle y Follow, son los valores de desactivado y activado. Escribe un valor en las unidades del parámetro, o un porcentaje como 25%.
+- **Mode:** Range, en el que una perilla o fader fija el valor; Toggle, en el que cada pulsación cambia entre dos valores; o Follow, en el que el destino sigue a un botón y está activado mientras se mantiene pulsado o enclavado.
+- **Input:** los valores que envía una perilla, fader o pedal de un extremo a otro de su recorrido, 0–127 si no lo cambias. Si un pedal de expresión no llega a 0 o 127, de modo que el parámetro nunca alcanza del todo From o To, haz clic en Learn, mueve el pedal de un extremo al otro y haz clic en Done. O escribe los dos valores, por ejemplo 5–120. Input solo se aplica al modo Range.
+- **From y To:** los valores entre los que se mueve una perilla o fader. Un rango más estrecho da pasos más finos, por ejemplo de -20 dB a +6 dB en un nodo Gain. En Toggle y Follow, son los valores de desactivado y activado. Escribe un valor en las unidades del parámetro, o un porcentaje como 25%.
 - **Invert:** invierte el control.
 
 Las asignaciones de omisión y silencio no tienen From ni To. Haz clic en × para eliminar una asignación. Las asignaciones se guardan con el preset, así que usa Save As Preset... para conservar los cambios.
@@ -97,10 +97,10 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise y Sensitivity |
 | Pan | Panorama |
 | Clipper | Ceiling |
-| Tuner | Silencio, referencia y Tone |
-| Stereo Utility | Modo y anchura |
+| Tuner | Mute, Reference y Tone |
+| Stereo Utility | Mode y anchura |
 | Widener | Modelo, sus botones y sus controles |
-| Headphone Crossfeed | Modelo, Cantidad y Angle |
+| Headphone Crossfeed | Modelo, Amount y Angle |
 | Headphone Speaker Emulation | Modelo, Finish, Monitors, Console, Hold Level y sus controles |
 | A/B Switch | Select |
 | Audio Recorder | Inicio y parada de grabación, y Auto (iniciar con sonido) |
@@ -108,9 +108,10 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Player | Play/Pause, Stop, Next Track, Previous y Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time y Level |
 | Metronome | Volume, Accent y Clicks |
-| Music Remote | Play/Pause, Next Track y Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track y Volume |
 | Score Viewer | Next Page y Previous Page |
 | IR Loader | Next IR y Previous IR, y sus controles |
 | NAM Loader | Next Model y Previous Model, Output Mode y sus controles |
+| Los demás efectos, como Compressor, Drive, Phaser y Reverb | El modelo, si hay varios, sus botones y sus controles |
 
 Invert Phase y Mid/Side Encoder y Decoder no tienen ajustes, así que asigna su omisión. Sample Delay no se puede asignar.

@@ -97,10 +97,10 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise et Sensitivity |
 | Pan | Pan |
 | Clipper | Plafond (Ceiling) |
-| Tuner | Coupure du son, référence et Tone |
+| Tuner | Mute, Reference et Tone |
 | Stereo Utility | Mode et largeur |
 | Widener | Modèle, ses boutons et ses potentiomètres |
-| Headphone Crossfeed | Modèle, Quantité et Angle |
+| Headphone Crossfeed | Modèle, Amount et Angle |
 | Headphone Speaker Emulation | Modèle, Finish, Monitors, Console, Hold Level et ses potentiomètres |
 | A/B Switch | Select |
 | Audio Recorder | Démarrage et arrêt de l’enregistrement, et Auto (démarrage au son) |
@@ -108,9 +108,10 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Player | Play/Pause, Stop, Next Track, Previous et Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time et Level |
 | Metronome | Volume, Accent et Clicks |
-| Music Remote | Play/Pause, Next Track et Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track et Volume |
 | Score Viewer | Next Page et Previous Page |
 | IR Loader | Next IR et Previous IR, et ses boutons |
 | NAM Loader | Next Model et Previous Model, Output Mode et ses boutons |
+| Les autres effets, comme Compressor, Drive, Phaser et Reverb | Le modèle, s’il y en a plusieurs, leurs boutons et leurs potentiomètres |
 
 Invert Phase, Mid/Side Encoder et Mid/Side Decoder n’ont aucun réglage : assignez plutôt leur contournement. Sample Delay n’est pas assignable.

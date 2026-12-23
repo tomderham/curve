@@ -19,13 +19,13 @@ Custom Controls फ़ुटस्विच के साथ आपके चु
 
 इनमें से ज़्यादातर विंडो में सबसे ऊपर एक बार होता है। उस प्लग-इन के बारे में इस गाइड का हिस्सा खोलने के लिए बार के दाएँ सिरे पर ? पर क्लिक करें। जिन इफ़ेक्ट्स में प्रीसेट हैं (BBD Modulation, Compressor, Digital Delay, Drive, Envelope Filter, Exciter, Graphic EQ, Noise Gate, Phaser, Pitch, Resonator, Reverb, Saturation, Tape Echo, Tremolo, Volume और Widener), वे वहाँ मौजूदा प्रीसेट का नाम भी दिखाते हैं। Factory Presets में से कोई या अपने User Presets में से कोई लोड करने के लिए नाम पर क्लिक करें, या उनमें एक-एक करके आगे-पीछे जाने के लिए ‹ या › पर क्लिक करें। नाम के बाद * का मतलब है कि प्रीसेट लोड होने के बाद कोई सेटिंग बदली है।
 
-उसी मेनू में Save As... मौजूदा सेटिंग्स को आपके अपने प्रीसेट के रूप में सहेजता है, और Save, Rename... और Delete लोड किए गए प्रीसेट को बदलते हैं। आपके प्रीसेट ~/Library/Audio/Presets/Curve में, हर इफ़ेक्ट के लिए एक फ़ोल्डर में रखे जाते हैं; Show User Presets in Finder उसे खोलता है। प्रीसेट लोड करने पर Bypass जैसा है वैसा ही रहता है, और वे कंट्रोल भी जिन्हें आप सेट करने के बजाय बजाते हैं, जैसे Reverb में Freeze। Curve प्रीसेट हर प्लग-इन की सेटिंग्स को उस प्रीसेट के नाम के साथ रखता है जिससे वे आई थीं। विंडो को काफ़ी छोटा करें तो बार गायब हो जाता है।
+उसी मेनू में Save As... मौजूदा सेटिंग्स को आपके अपने प्रीसेट के रूप में सेव करता है, और Save, Rename... और Delete लोड किए गए प्रीसेट को बदलते हैं। आपके प्रीसेट ~/Library/Audio/Presets/Curve में, हर इफ़ेक्ट के लिए एक फ़ोल्डर में रखे जाते हैं; Show User Presets in Finder उसे खोलता है। प्रीसेट लोड करने पर Bypass जैसा है वैसा ही रहता है, और वे कंट्रोल भी जिन्हें आप सेट करने के बजाय बजाते हैं, जैसे Reverb में Freeze। Curve प्रीसेट हर प्लग-इन की सेटिंग्स को उस प्रीसेट के नाम के साथ रखता है जिससे वे आई थीं। विंडो को काफ़ी छोटा करें तो बार गायब हो जाता है।
 
 ## प्लग-इन खोजें
 
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [ऐम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
+- [एम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
 - [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter

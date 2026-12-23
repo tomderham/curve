@@ -1072,7 +1072,7 @@ public:
         *alive = false;
         signalThreadShouldExit();
         wake.signal();
-        stopThread (5000);
+        stopThread (-1);     // never killed, which would leave what it holds; long work asks whether to stop
     }
 
     void request (Work work)

@@ -1091,6 +1091,24 @@ int main()
             checkRange ("Plate: wet level re Modern, defaults, mono pink noise (dB)", db (plateLevel / modern), -1.0, 1.0);
         }
 
+        // As loud at every rate: a mid tone, the same at each
+        {
+            const auto levelAt = [] (double r)
+            {
+                auto in = noise (r, 3.0);
+                for (size_t n = 0; n < in.left.size(); ++n)
+                    in.left[n] = in.right[n] = 0.1f * (float) (std::sin (2.0 * 3.14159265358979 * 440.0 * (double) n / r)
+                                                               + std::sin (2.0 * 3.14159265358979 * 1210.0 * (double) n / r));
+                Controls c;
+                c.mix = 1.0;
+                c.character = plate;
+                return power (run (c, in, r).left, r, 1.5, 3.0);
+            };
+            const double at48 = levelAt (48000.0);
+            checkRange ("Plate: level at 44.1 kHz re 48 (dB)", db (levelAt (44100.0) / at48), -1.5, 1.5);
+            checkRange ("Plate: level at 96 kHz re 48 (dB)", db (levelAt (96000.0) / at48), -1.5, 1.5);
+        }
+
         // Freeze: held, and back to decaying after
         {
             auto c = platePlain (2.0);

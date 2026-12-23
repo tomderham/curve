@@ -208,7 +208,13 @@ private:
             isCabinet = ConvolutionDsp::ringSeconds (raw, fileRate) < cabinetSeconds;
         }
 
-        const auto response = isCabinet ? ConvolutionDsp::responseDb (raw, fileRate, job.length, 160, responseLowHz, responseHighHz)
+        // A silent file has nothing to draw, and says so
+        const bool isSilent = std::all_of (raw.begin(), raw.end(), [] (const auto& c)
+                                           { return std::all_of (c.begin(), c.end(), [] (float x) { return x == 0.0f; }); });
+        if (isSilent)
+            envelope.clear();
+
+        const auto response = isCabinet && ! isSilent ? ConvolutionDsp::responseDb (raw, fileRate, job.length, 160, responseLowHz, responseHighHz)
                                         : std::vector<float>();
 
         // At the session's rate, kept for Length's changes

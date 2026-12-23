@@ -27,7 +27,7 @@ Manche Audio-Interfaces haben keine Lautstärkeregelung, die macOS nutzen kann, 
 
 Curve zeigt dann wie macOS seine eigene Lautstärkeanzeige unter dem Ton-Symbol in der Menüleiste.
 
-- Die Lautstärketasten schalten wie in macOS durch 16 Stufen. Halte Shift und Option zusammen mit einer Lautstärketaste für feinere Stufen.
+- Die Lautstärketasten schalten wie in macOS durch 16 Stufen. Halte Umschalt und Option zusammen mit einer Lautstärketaste für feinere Stufen.
 - Die Stummtaste schaltet Curves Ausgang aus und wieder ein.
 
 Curve übernimmt die Tasten nur, solange der Ausgang von macOS Curves Ausgabe-Interface ist und macOS die Lautstärke der Kanäle, über die Curve spielt, nicht einstellen kann. Dazu gehören Interfaces ganz ohne Lautstärkeregelung und Interfaces, deren Lautstärkeregelung in macOS nur einige ihrer Kanäle umfasst, nicht die, über die Curve spielt. Andernfalls funktionieren die Tasten wie gewohnt in macOS. Damit die Tasten immer Curves Lautstärke einstellen, wähle stattdessen Always.
@@ -46,7 +46,7 @@ Solange das Menüleisten-Panel oder Curves Menü geöffnet ist, drücke eine Tas
 |---|---|
 | 1 bis 10 | 1 bis 0 |
 | 11 bis 20 | Option mit 1 bis 0 |
-| 21 bis 30 | Shift mit 1 bis 0 |
+| 21 bis 30 | Umschalt mit 1 bis 0 |
 
 Drücke zum Beispiel den globalen Kurzbefehl und dann 2, um aus jeder App zu deinem zweiten Preset zu wechseln.
 
@@ -57,7 +57,7 @@ Standardmäßig folgen die Tasten der Reihenfolge, in der das Panel die Presets 
 | Taste | Aktion |
 |---|---|
 | ⌘N | Neues Preset, oder ein neues Master-Preset, während du den Master bearbeitest |
-| ⌘S | Das Preset oder das Master-Preset unter seinem eigenen Namen sichern |
+| ⌘S | Das Preset oder das Master-Preset unter seinem eigenen Namen speichern |
 | ⇧⌘S | Save As Preset... oder Save Master Preset As... |
 | Esc | Vom Master zurück zum Preset |
 

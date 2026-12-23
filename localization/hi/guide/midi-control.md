@@ -97,7 +97,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise और Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
-| Tuner | mute, रेफ़रेंस और Tone |
+| Tuner | Mute, Reference और Tone |
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Model, Amount और Angle |
@@ -108,9 +108,10 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Player | Play/Pause, Stop, Next Track, Previous और Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time और Level |
 | Metronome | Volume, Accent और Clicks |
-| Music Remote | Play/Pause, Next Track और Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track और Volume |
 | Score Viewer | Next Page और Previous Page |
 | IR Loader | Next IR और Previous IR, और इसके नॉब |
 | NAM Loader | Next Model और Previous Model, Output Mode, और इसके नॉब |
+| बाकी इफ़ेक्ट, जैसे Compressor, Drive, Phaser और Reverb | Model, जहाँ चुनने को एक से ज़्यादा हों, उनके बटन और उनके नॉब |
 
 Invert Phase और Mid/Side Encoder और Decoder में कोई सेटिंग नहीं है, इसलिए इसके बजाय उनका बायपास मैप करें। Sample Delay मैप नहीं किया जा सकता।

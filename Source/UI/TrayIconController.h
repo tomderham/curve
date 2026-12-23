@@ -461,10 +461,15 @@ public:
     });
   }
 
-  static juce::String describeActionShortcut(const juce::String &prefix) {
+  // Shown when its keys couldn't be registered, so they do nothing
+  static juce::String describeKeys(const juce::String &keys, GlobalShortcutManager::Shortcut shortcut) {
+    return GlobalShortcutManager::isGlobalShortcutRegistered(shortcut) ? keys : keys + " (already in use)";
+  }
+
+  static juce::String describeActionShortcut(const juce::String &prefix, GlobalShortcutManager::Shortcut shortcut) {
     if (auto *settings = getAppProperties().getUserSettings())
       if (settings->getBoolValue(prefix + "Enabled", false))
-        return settings->getValue(prefix + "Text");
+        return describeKeys(settings->getValue(prefix + "Text"), shortcut);
     return "(Disabled)";
   }
 
@@ -472,7 +477,8 @@ public:
     if (auto *settings = getAppProperties().getUserSettings()) {
       if (!settings->getBoolValue("globalShortcutEnabled", false))
         return "(Disabled)";
-      return settings->getValue("globalShortcutText", GlobalShortcutManager::defaultShortcutText());
+      return describeKeys(settings->getValue("globalShortcutText", GlobalShortcutManager::defaultShortcutText()),
+                          GlobalShortcutManager::Shortcut::menu);
     }
     return "(Disabled)";
   }
@@ -490,12 +496,12 @@ public:
         if (auto *self = safeSelf.getComponent())
           self->showWindowsShortcutDialog();
       };
-      callbacks.describeWindowsShortcut = [] { return describeActionShortcut("windowsShortcut"); };
+      callbacks.describeWindowsShortcut = [] { return describeActionShortcut("windowsShortcut", GlobalShortcutManager::Shortcut::pluginWindows); };
       callbacks.changeLayoutShortcut = [safeSelf] {
         if (auto *self = safeSelf.getComponent())
           self->showActionShortcutDialog("layoutShortcut", GlobalShortcutDialog::windowLayoutPurpose());
       };
-      callbacks.describeLayoutShortcut = [] { return describeActionShortcut("layoutShortcut"); };
+      callbacks.describeLayoutShortcut = [] { return describeActionShortcut("layoutShortcut", GlobalShortcutManager::Shortcut::windowLayout); };
       preferencesWindow = std::make_unique<PreferencesWindow>(mainWindow, gitHubUpdater, std::move(callbacks));
     }
 

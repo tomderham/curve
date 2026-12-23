@@ -36,7 +36,8 @@ namespace Curve
     a VST3 host does, doesn't load the preset again over the user's changes.
 
     It's a ChangeBroadcaster: it tells listeners, on the message thread, when the preset loaded,
-    its modified state or the list of user presets changes.
+    its modified state or the list of user presets changes. A control moved on another thread, by
+    MIDI, changes only the modified state, which a window asks for now and then.
 */
 class EffectPresets final : public juce::ChangeBroadcaster,
                             private juce::AudioProcessorParameter::Listener
@@ -84,6 +85,12 @@ public:
     void attach (juce::AudioProcessor& owner)
     {
         processor = &owner;
+
+        for (auto* p : owner.getParameters())
+        {
+            auto* identified = dynamic_cast<juce::HostedAudioProcessorParameter*> (p);
+            isUntouched.push_back (identified != nullptr && untouched.contains (identified->getParameterID()));
+        }
 
         for (auto* p : owner.getParameters())
         {
@@ -211,6 +218,11 @@ public:
 
     juce::File getUserFile (const juce::String& name) const
     {
+        // As listed, for one named in the Finder with characters Curve wouldn't use
+        if (name.isNotEmpty() && ! name.containsAnyOf ("/\\"))
+            if (const auto listed = getUserFolder().getChildFile (name + fileSuffix); listed.existsAsFile())
+                return listed;
+
         return getUserFolder().getChildFile (fileNameFor (name) + fileSuffix);
     }
 
@@ -234,6 +246,10 @@ public:
 
         auto xml = juce::XmlDocument::parse (getUserFile (name));
         if (xml == nullptr || ! xml->hasTagName (fileTag) || xml->getFirstChildElement() == nullptr)
+            return false;
+
+        // Another effect's, put in this one's folder
+        if (xml->getStringAttribute ("effect", effect) != effect)
             return false;
 
         // The effect's own state, as it saved it, keeping the untouched controls as they are
@@ -375,17 +391,17 @@ private:
         sendChangeMessage();
     }
 
+    // May be the audio thread, moved by MIDI or a host's automation, where telling the listeners
+    // could allocate: they look at isModified() themselves as well
     void parameterValueChanged (int index, float) override
     {
-        if (applying || processor == nullptr || modified.load())
+        if (applying || modified.load() || (juce::isPositiveAndBelow (index, (int) isUntouched.size()) && isUntouched[(size_t) index]))
             return;
 
-        if (auto* withID = dynamic_cast<juce::HostedAudioProcessorParameter*> (processor->getParameters()[index]))
-            if (untouched.contains (withID->getParameterID()))
-                return;
-
         modified = true;
-        sendChangeMessage();
+
+        if (juce::MessageManager::existsAndIsCurrentThread())
+            sendChangeMessage();
     }
 
     void parameterGestureChanged (int, bool) override {}
@@ -393,6 +409,7 @@ private:
     const juce::String effect;
     const juce::StringArray untouched;
     std::vector<Preset> factory;
+    std::vector<bool> isUntouched;      // by parameter index; set once, in attach()
     juce::AudioProcessor* processor = nullptr;
     juce::File userFolderOverride;
 

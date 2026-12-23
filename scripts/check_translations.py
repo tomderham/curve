@@ -70,6 +70,9 @@ def structure(text):
     lines = text.splitlines()
     return {
         "headings": [len(m.group(1)) for line in lines if (m := re.match(r"^(#+) ", line))],
+        # Plain text, which has no marks of its own to compare
+        "paragraphs": sum(not re.match(r"^(#| *([-*]|\d+\.) |\||<|!\[|---|```)", block)
+                          for block in re.split(r"\n\s*\n", text.strip())),
         "list items": sum(bool(re.match(r"^ *([-*]|\d+\.) ", line)) for line in lines),
         "table rows": sum(line.startswith("|") for line in lines),
         "links": sorted(LINK.findall(text)),
@@ -89,6 +92,9 @@ def check_page(source, translated, terms):
         actual["links"].remove(CORRECTIONS_LINK)
     elif source.name == "README.md":
         problems.append("the machine translation note is missing")
+
+    if source.name == "README.md":
+        expected["paragraphs"] += 1  # That note
 
     expected["links"] = heading_numbers(expected["links"], source)
     actual["links"] = heading_numbers(actual["links"], translated)

@@ -25,6 +25,7 @@ public:
     struct Purpose {
         juce::String title, description;
         bool hasDefault = true; // ⌥⇧C, the menu shortcut's
+        GlobalShortcutManager::Shortcut shortcut = GlobalShortcutManager::Shortcut::menu;
     };
 
     static Purpose menuPurpose() {
@@ -34,12 +35,14 @@ public:
 
     static Purpose pluginWindowsPurpose() {
         return { "Plug-in Windows Shortcut",
-                 "Show or hide the current preset's plug-in windows from anywhere on macOS.", false };
+                 "Show or hide the current preset's plug-in windows from anywhere on macOS.", false,
+                 GlobalShortcutManager::Shortcut::pluginWindows };
     }
 
     static Purpose windowLayoutPurpose() {
         return { "Window Layout Shortcut",
-                 "Put the current preset's plug-in windows back as its window layout has them, from anywhere on macOS.", false };
+                 "Put the current preset's plug-in windows back as its window layout has them, from anywhere on macOS.", false,
+                 GlobalShortcutManager::Shortcut::windowLayout };
     }
 
     GlobalShortcutDialog(bool initialEnabled,
@@ -112,6 +115,12 @@ public:
 
         saveButton.setButtonText("Save");
         saveButton.onClick = [this] {
+            if (isEnabled && currentText.isNotEmpty()
+                && !GlobalShortcutManager::isAvailable(currentKeyCode, currentModifiers, purpose.shortcut)) {
+                hintLabel.setText(currentText + " is already another shortcut. Record a different one.", juce::dontSendNotification);
+                return;
+            }
+
             if (onSave)
                 onSave(isEnabled, currentKeyCode, currentModifiers, currentText);
             closeDialog();

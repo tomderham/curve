@@ -6,7 +6,7 @@ La barre d’état en bas de l’éditeur donne des conseils et décrit ce qui s
 
 ## Ajouter un nœud
 
-Cliquez sur le + en haut à gauche de l’éditeur, ou cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Search Plug-ins..., pour chercher un plug-in par son nom. Tapez une partie de son nom, de son fabricant ou de son groupe, par exemple reverb ou Effects. Cliquez sur un plug-in dans la liste, ou appuyez sur Retour pour ajouter celui qui est sélectionné. Les flèches haut et bas parcourent la liste, et Échap la ferme. Depuis le +, le node est placé dans un espace libre du graphe ; depuis le menu contextuel, là où vous avez cliqué.
+Cliquez sur le + en haut à gauche de l’éditeur, ou cliquez avec le bouton droit sur l’arrière-plan de l’éditeur et sélectionnez Search Plug-ins..., pour chercher un plug-in par son nom. Tapez une partie de son nom, de son fabricant ou de son groupe, par exemple reverb ou Effects. Cliquez sur un plug-in dans la liste, ou appuyez sur Retour pour ajouter celui qui est sélectionné. Les flèches haut et bas parcourent la liste, et Échap la ferme. Depuis le +, le nœud est placé dans un espace libre du graphe ; depuis le menu contextuel, là où vous avez cliqué.
 
 Cliquez avec le bouton droit sur l’arrière-plan de l’éditeur, puis choisissez parmi :
 
@@ -33,13 +33,15 @@ Les canaux consécutifs reliant les deux mêmes nœuds, comme une paire stéréo
 
 Faites glisser un nœud pour le déplacer. Les nœuds s’alignent sur une grille, de sorte que les nœuds alignés ont des connexions droites. Maintenez la touche Option enfoncée pendant le déplacement pour placer un nœud librement. Si vous le déplacez à nouveau sans Option, il revient sur la grille.
 
+Pour faire de la place dans une chaîne, par exemple pour un nouveau nœud, maintenez la touche Maj enfoncée pendant que vous faites glisser un nœud : les nœuds qu’il alimente se déplacent avec lui, et le reste de la chaîne garde son espacement. Quel que soit le sens de la chaîne, seuls les nœuds alimentés par leurs entrées principales suivent. Un nœud que la chaîne alimente par une entrée sidechain, et ce qui vient après lui, reste en place.
+
 Pour organiser tout le graphe selon le flux du signal, cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Tidy Up Layout. Si le graphe a besoin de plus de place, la fenêtre s’agrandit pour le contenir, jusqu’à la taille de votre écran. Undo Tidy Up restaure ensuite votre disposition et la taille de la fenêtre, jusqu’à ce que vous déplaciez de nouveau un nœud.
 
 ## Voir ce que prend chaque nœud
 
-Cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Show Processing Load. Chaque nœud indique alors la part du temps de mémoire tampon de l’interface audio que prend son traitement, sous forme de chiffre et de barre le long de son bord inférieur. Le vert indique moins d’un quart, l’orange moins de la moitié, et le rouge davantage. La barre d’état indique la charge du préréglage, la charge de sa plus longue chaîne, qui est le minimum que le préréglage peut prendre, et le nombre de cœurs qu’il utilise. Pendant que vous modifiez le master, elle indique celles du master. Un nœud marqué 1 core est exclu de Multi-Core Processing. Sélectionnez de nouveau Show Processing Load pour masquer l’affichage.
+Cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Show Processing Load. Chaque nœud indique alors la part du temps de mémoire tampon de l’interface audio que prend son traitement, sous forme de chiffre et de barre le long de son bord inférieur. Le vert indique moins d’un quart, l’orange moins de la moitié, et le rouge davantage. La barre d’état indique la charge du preset, la charge de sa plus longue chaîne, qui est le minimum que le preset peut prendre, et le nombre de cœurs qu’il utilise. Pendant que vous modifiez le master, elle indique celles du master. Sélectionnez de nouveau Show Processing Load pour masquer l’affichage.
 
-Si le son craque avec un préréglage lourd, vous voyez ainsi quels plug-ins examiner. Avec Multi-Core Processing activé, les plug-ins de branches séparées se partagent le travail entre plusieurs cœurs : un préréglage peut donc prendre plus d’un cœur, tant qu’aucune chaîne à elle seule n’en prend plus d’un. Voir [Référence des réglages](settings.md).
+Si le son craque avec un preset lourd, vous voyez ainsi quels plug-ins examiner. Avec Multi-Core Processing activé, les plug-ins de branches séparées se partagent le travail entre plusieurs cœurs : un preset peut donc prendre plus d’un cœur, tant qu’aucune chaîne à elle seule n’en prend plus d’un. Voir [Référence des réglages](settings.md).
 
 ## Contourner un nœud
 
@@ -58,14 +60,14 @@ En haut de l’éditeur se trouvent :
 - **Le menu de Curve**, à gauche.
 - **Le cadenas**, qui verrouille les fenêtres de plug-ins du preset. Voir Fenêtres des plug-ins, ci-dessous.
 - **Le tempo et le transport**, ci-dessous.
-- **Mono, Dim, Mute et le volume**, à droite, comme dans la section Sortie du panneau. Voir [Le panneau de la barre des menus](menu-bar-panel.md).
+- **Mono, Dim, Mute et le volume**, à droite, comme dans la section Output du panneau. Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 
 ## Tempo et transport
 
 Les commandes de tempo et de transport de la barre supérieure de l’éditeur règlent le tempo que suivent les plug-ins synchronisés, comme les delays, et démarrent et arrêtent le transport pour les plug-ins qui jouent avec l’hôte, comme les boîtes à rythmes.
 
 - Pour régler le tempo, cliquez dessus et saisissez une valeur, ou cliquez sur Tap en rythme au moins deux fois.
-- Pour régler la signature rythmique, cliquez dessus, à côté du tempo, et choisissez-en une. Elle est à 4/4 sauf si vous en choisissez une autre.
+- Pour régler la signature rythmique, cliquez dessus, à côté du tempo, et choisissez-en une, de 2/2 à 15/8. Elle est à 4/4 sauf si vous en choisissez une autre.
 - Cliquez sur le bouton de lecture pour démarrer le transport au début de la mesure 1, et cliquez de nouveau pour l’arrêter.
 
 Le tempo et la signature rythmique sont enregistrés avec le preset, et dans les [scènes](presets.md) chaque scène a les siens. Les plug-ins qui suivent les mesures de l’hôte utilisent la signature rythmique, et le Looper et le Metronome y comptent leurs temps. Le transport n’est pas enregistré et il est arrêté au démarrage de Curve.
@@ -115,6 +117,7 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 |---|---|
 | Bypass | Active ou désactive le contournement. Absent pour les nœuds d’E/S et les indicateurs de niveau. |
 | Mute | Coupe ou rétablit le son du nœud. Un nœud coupé ne laisse rien passer. Voir ci-dessus. Pour un nœud qui ne transmet rien, comme un Meter, l’élément s’appelle Turn Off. |
+| Replace With | Met un autre plug-in à la place du nœud, en gardant ses connexions. Non affiché pour les nœuds d’entrée, de sortie et master, ni pour les outils. |
 | Delete This Node | Supprime le nœud. |
 | Disconnect All Pins | Supprime toutes les connexions du nœud. |
 | Rename This Node | Modifie le nom affiché sur le nœud. |

@@ -54,6 +54,10 @@ public:
     static void unregisterGlobalShortcut(Shortcut = Shortcut::menu);
     static bool isGlobalShortcutRegistered(Shortcut = Shortcut::menu);
 
+    /** Whether the keys could be registered for a shortcut: not if another of Curve's has them, or
+        macOS refuses them. */
+    static bool isAvailable(uint32_t carbonKeyCode, uint32_t carbonModifiers, Shortcut forShortcut);
+
     // Key Conversion Helpers
     static bool juceKeyPressToCarbon(const juce::KeyPress& keyPress, uint32_t& outCarbonKeyCode, uint32_t& outCarbonModifiers);
     static juce::String carbonShortcutToString(uint32_t carbonKeyCode, uint32_t carbonModifiers);

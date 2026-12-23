@@ -34,6 +34,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "ReverbPlateDsp.h"
@@ -1564,8 +1565,9 @@ inline double pictureSeconds (const Controls& c) noexcept
 }
 
 /** The reverb as set after a 50 ms burst of noise, as dull as a guitar, at -12 dBFS. Frozen, it holds
-    the burst's tail. */
-inline Tail previewTail (Controls controls, int points)
+    the burst's tail. A long one takes a while: shouldStop, asked now and then, gives up on it, for an
+    empty picture. */
+inline Tail previewTail (Controls controls, int points, const std::function<bool()>& shouldStop = {})
 {
     Tail tail;
     tail.seconds = pictureSeconds (controls);
@@ -1600,7 +1602,11 @@ inline Tail previewTail (Controls controls, int points)
     reverb.prepare (rate);
     constexpr int block = 256;
     for (int at = 0; at < length; at += block)
+    {
+        if (shouldStop && shouldStop())
+            return {};
         reverb.process (left.data() + at, right.data() + at, false, std::min (block, length - at));
+    }
 
     const auto count = (size_t) std::max (1, points);
     std::array<std::vector<double>, 3> sums;      // the sides' power, and both's slope

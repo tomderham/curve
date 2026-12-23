@@ -112,5 +112,6 @@ Click MIDI Learn... next to one, then press the button on your controller. Each 
 | Score Viewer | Next Page and Previous Page |
 | IR Loader | Next IR and Previous IR, and its knobs |
 | NAM Loader | Next Model and Previous Model, Output Mode and its knobs |
+| The other effects, such as Compressor, Drive, Phaser and Reverb | Model, where there's a choice, its buttons and its knobs |
 
 Invert Phase and the Mid/Side Encoder and Decoder have no settings, so map their bypass instead. Sample Delay isn't mappable.

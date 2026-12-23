@@ -327,7 +327,7 @@ std::vector<Curve::EffectPresets::Preset> PhaserNode::makeFactoryPresets()
         { "Slow Optical",   { { "model", "Optical" }, { "opticalSpeed", 20.0 }, { "intensity", "2" } } },
         { "Liquid Optical", { { "model", "Optical" }, { "opticalSpeed", 40.0 }, { "intensity", "4" } } },
         { "Deep OTA",       { { "model", "OTA" }, { "otaRate", 30.0 }, { "color", true } } },
-        { "Fast Warble",    { { "model", "OTA" }, { "otaRate", 75.0 } } },
+        { "Fast Warble",    { { "model", "OTA" }, { "otaRate", 95.0 } } },
     };
 }
 
@@ -493,6 +493,7 @@ juce::Range<double> PhaserNode::stageRange (Model model)
 
 void PhaserNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    modelSwitch.prepare (sampleRate > 0.0 ? sampleRate : 48000.0);
     updateControls();
     runningModel = getModel();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -533,13 +534,25 @@ void PhaserNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 
     updateControls();
 
+    // Not yet prepared: the input passes through
+    if (dryBuffer.getNumSamples() <= 0)
+        return;
+
     // A model switched to starts afresh, at the start of its LFO's cycle
-    const auto model = getModel();
-    if (model != runningModel)
-    {
-        runningModel = model;
-        resetModel (model);
-    }
+    modelSwitch.process (buffer, numChannels, bypassParam->isOn() && bypassMix >= 1.0f,
+                         [this] { return getModel() != runningModel; },
+                         [this]
+                         {
+                             runningModel = getModel();
+                             resetModel (runningModel);
+                         },
+                         [&] (juce::AudioBuffer<float>& part, int) { processRunning (part, numChannels); });
+}
+
+void PhaserNode::processRunning (juce::AudioBuffer<float>& buffer, int numChannels)
+{
+    const auto model = runningModel;
+    const int numSamples = buffer.getNumSamples();
 
     // Bypassed and faded out: the input passes through, and nothing runs
     const bool bypassed = bypassParam->isOn();
@@ -561,8 +574,6 @@ void PhaserNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)    // not yet prepared: the input passes through
-        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

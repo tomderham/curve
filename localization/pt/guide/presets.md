@@ -37,7 +37,7 @@ A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque os ajus
 
 Se vários presets têm partes em comum, você pode transformá-los em cenas. Por exemplo, as cenas podem compartilhar a mesma correção de alto-falantes, mas usar instrumentos ou caminhos de sinal diferentes, ou usar os mesmos instrumentos com correções de alto-falantes diferentes. As cenas compartilham seus plug-ins e conexões, então você só faz uma alteração uma vez para atualizar todas. Cada cena continua no menu do Curve como qualquer outro preset, e você alterna para ela da mesma forma.
 
-Para uma correção que depende de onde você está ouvindo, e não do que está tocando, [o master](master.md) costuma ser mais simples: ele roda depois de qualquer preset que envie para ele, com presets próprios.
+Para uma correção que depende do que você usa para ouvir, e não do que está tocando, [o master](master.md) costuma ser mais simples: ele roda depois de qualquer preset que envie para ele, com presets próprios.
 
 Cenas que compartilham entre si são marcadas com a mesma cor no painel da barra de menus, no menu do Curve e na janela Save Preset.
 

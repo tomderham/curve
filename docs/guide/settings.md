@@ -7,6 +7,7 @@ The Settings menu is the gear at the top right of the [menu bar panel](menu-bar-
 | Audio Settings... | Choose audio and MIDI devices. See [Audio settings and devices](audio-settings.md). |
 | Plug-in Manager | Scan for and manage plug-ins. See [Getting started](getting-started.md). |
 | Preferences... | Opens the Preferences window, below. |
+| Restore Window Layout | In the panel's menu. Puts the preset's plug-in windows back as its layout has them. See [Window layouts](editor.md). |
 | Lock Plug-in Windows for This Preset | In the panel's menu. Locks the preset's plug-in windows in place. See [Plug-in windows](editor.md). |
 | Curve Help | Opens this guide. |
 | About Curve | Shows version and license details. |
@@ -77,5 +78,6 @@ Click Choose... to pick a folder. If a chosen folder is no longer there, Curve u
 | Next Preset Control, Previous Preset Control | Buttons on a controller that step through the presets. | |
 | Clear Preset Controls | Removes both of those button assignments. | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Buttons on a controller that show or hide the plug-in windows, put them back as the window layout has them, or switch Curve's output switches. See [App-wide controls](midi-control.md). | |
+| Next Master, Previous Master | Buttons on a controller that switch to the next or previous [master preset](master.md). | |
 
 The loaded preset's own MIDI mappings are in MIDI Mappings for Current Preset..., in the editor's menu. See [MIDI control](midi-control.md).

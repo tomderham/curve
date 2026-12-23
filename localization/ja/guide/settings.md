@@ -7,6 +7,7 @@ Settingsメニューは、[メニューバーパネル](menu-bar-panel.md)の右
 | Audio Settings... | オーディオデバイスとMIDIデバイスを選択します。[オーディオ設定とデバイス](audio-settings.md)を参照してください。 |
 | Plug-in Manager | プラグインをスキャンして管理します。[Curveを使い始める](getting-started.md)を参照してください。 |
 | Preferences... | 後述のPreferencesウインドウを開きます。 |
+| Restore Window Layout | パネルのメニューにあります。プリセットのプラグインウインドウを、そのレイアウトのとおりに戻します。[ウインドウレイアウト](editor.md)を参照してください。 |
 | Lock Plug-in Windows for This Preset | パネルのメニューにあります。プリセットのプラグインウインドウをその場所に固定します。[プラグインウインドウ](editor.md)を参照してください。 |
 | Curve Help | このガイドを開きます。 |
 | About Curve | バージョンとライセンスの情報を表示します。 |
@@ -32,7 +33,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curveの動作中にも変更を保存し、クラッシュ後に復元できるようにします。一部のプラグインでは、設定の保存中にオーディオが一瞬途切れることがあります。 | オフ |
 | Auto-Check for App Updates | 新しいバージョンを自動で確認します。 | オン |
 | Check for Updates... | 今すぐ新しいバージョンを確認します。 | |
-| Record audio diagnostics for 24 hours | クリックノイズ、音切れ、レイテンシの原因を調べるために、オーディオの動作状況をログに記録します。24時間後に自動でオフになります。Show Log in Finderでファイルを表示します。[トラブルシューティング](troubleshooting.md)を参照してください。 | Off |
+| Record audio diagnostics for 24 hours | クリックノイズ、音切れ、レイテンシーの原因を調べるために、オーディオの動作状況をログに記録します。24時間後に自動でオフになります。Show Log in Finderでファイルを表示します。[トラブルシューティング](troubleshooting.md)を参照してください。 | オフ |
 
 ### メニューバー (Menu Bar)
 
@@ -77,5 +78,6 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Next Preset Control、Previous Preset Control | プリセットを順に切り替えるコントローラのボタン。 | |
 | Clear Preset Controls | これら両方のボタンの割り当てを削除します。 | |
 | Show/Hide Windows、Restore Layout、Mono、Dim、Mute Output | プラグインウインドウを表示/非表示にしたり、ウインドウレイアウトのとおりに戻したり、Curveの出力スイッチを切り替えたりするコントローラのボタン。[アプリ全体のコントロール](midi-control.md)を参照してください。 | |
+| Next Master、Previous Master | 次または前の[マスタープリセット](master.md)に切り替えるコントローラのボタン。 | |
 
 読み込まれているプリセット自体のMIDIマッピングは、エディタのメニューのMIDI Mappings for Current Preset...にあります。[MIDIコントロール](midi-control.md)を参照してください。

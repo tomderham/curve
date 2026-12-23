@@ -33,11 +33,13 @@ Canais consecutivos que vão entre os mesmos dois nós, como um par estéreo, s�
 
 Arraste um nó para movê-lo. Os nós se encaixam em uma grade, então nós alinhados ficam com fios retos. Mantenha Option pressionada enquanto arrasta para posicionar um nó livremente. Arrastá-lo de novo sem Option o devolve à grade.
 
+Para abrir espaço em uma cadeia, por exemplo para um nó novo, mantenha Shift pressionada enquanto arrasta um nó: os nós que ele alimenta se movem com ele, então o resto da cadeia mantém o espaçamento. Seja qual for o sentido da cadeia, só se movem os nós alimentados por suas entradas principais. Um nó que a cadeia alimenta por uma entrada de sidechain, e o que vem depois dele, fica no lugar.
+
 Para organizar o grafo inteiro pelo fluxo do sinal, clique com o botão direito no fundo e selecione Tidy Up Layout. Se o grafo precisar de mais espaço, a janela cresce para caber, até o tamanho da sua tela. Undo Tidy Up restaura então seu layout e o tamanho da janela, até você mover um nó de novo.
 
 ## Veja quanto cada nó consome
 
-Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó passa a mostrar quanto do tempo de buffer da interface de áudio seu processamento consome, como número e como barra ao longo da borda inferior. Verde é menos de um quarto, laranja menos da metade e vermelho mais. A barra de status mostra a carga do preset, a carga da sua cadeia mais longa, que é o mínimo que o preset pode consumir, e em quantos núcleos ele está. Enquanto você edita o master, ela mostra os do master. Um nó marcado com 1 core está excluído do Multi-Core Processing. Selecione Show Processing Load de novo para ocultar.
+Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó passa a mostrar quanto do tempo de buffer da interface de áudio seu processamento consome, como número e como barra ao longo da borda inferior. Verde é menos de um quarto, laranja menos da metade e vermelho mais. A barra de status mostra a carga do preset, a carga da sua cadeia mais longa, que é o mínimo que o preset pode consumir, e em quantos núcleos ele está. Enquanto você edita o master, ela mostra os do master. Selecione Show Processing Load de novo para ocultar.
 
 Se o áudio estala com um preset pesado, isso mostra quais plug-ins examinar. Com o Multi-Core Processing ativado, plug-ins em ramos separados dividem o trabalho entre núcleos, então um preset pode consumir mais de um núcleo, desde que nenhuma cadeia sozinha consuma mais de um. Consulte [Referência de ajustes](settings.md).
 
@@ -65,7 +67,7 @@ Na parte superior do editor ficam:
 Os controles de tempo e transporte na barra superior do editor definem o tempo que os plug-ins sincronizados seguem, como delays, e iniciam e param o transporte para plug-ins que tocam junto com o host, como baterias eletrônicas.
 
 - Para definir o tempo, clique nele e digite um valor, ou clique em Tap no ritmo pelo menos duas vezes.
-- Para definir a fórmula de compasso, clique nela, ao lado do tempo, e escolha uma. Ela é 4/4, a menos que você escolha outra.
+- Para definir a fórmula de compasso, clique nela, ao lado do tempo, e escolha uma, de 2/2 a 15/8. Ela é 4/4, a menos que você escolha outra.
 - Clique no botão de play para iniciar o transporte do começo do compasso 1, e clique de novo para pará-lo.
 
 O tempo e a fórmula de compasso são salvos com o preset, e em [cenas](presets.md) cada cena tem os seus. Os plug-ins que seguem os compassos do host usam a fórmula de compasso, e o Looper e o Metronome contam seus tempos nela. O transporte não é salvo e fica parado quando o Curve inicia.
@@ -115,6 +117,7 @@ Clique com o botão direito em um nó para estas opções:
 |---|---|
 | Bypass | Ativa ou desativa o bypass. Não aparece para nós de E/S e medidores. |
 | Mute | Silencia o nó ou tira o silêncio. Um nó silenciado não passa nada adiante. Veja acima. Para um nó que não passa nada adiante, como um Meter, o item é Turn Off. |
+| Replace With | Coloca outro plug-in no lugar do nó, mantendo suas conexões. Não aparece em nós de entrada, de saída e master, nem em ferramentas. |
 | Delete This Node | Remove o nó. |
 | Disconnect All Pins | Remove todas as conexões do nó. |
 | Rename This Node | Muda o nome mostrado no nó. |
@@ -123,7 +126,7 @@ Clique com o botão direito em um nó para estas opções:
 | Keep Plug-in Window on Top | Mantém a janela do plug-in acima das janelas de outros apps. Faz parte do layout de janelas. |
 | Crop Plug-in Window | Mostra só parte da janela do plug-in. Arraste as bordas para dentro e selecione Done Cropping Plug-in Window. Depois de recortada, o item passa a ser Change Plug-in Window Crop. Veja acima. |
 | Remove Plug-in Window Crop | Remove o recorte. Só aparece se a janela estiver recortada. |
-| Plug-in Window Shows | Define o que a janela do plug-in mostra. Nos plug-ins do próprio Curve que têm footswitch: Native UI, Live Controls, Custom Controls (os que você escolher) ou Footswitch Only; veja [Plug-ins do próprio Curve](curve-plugins.md). Nos outros plug-ins: Native UI, a janela do próprio plug-in, ou Custom Controls, só os controles que você toca ao vivo, com um footswitch; veja acima. No Parametric EQ, EQ Graph fica no lugar de Custom Controls; veja [EQ de fones e AutoEQ](eq-and-autoeq.md). |
+| Plug-in Window Shows | Define o que a janela do plug-in mostra. Nos plug-ins do próprio Curve que têm footswitch: Native UI, Live Controls, Custom Controls (os que você escolher) ou Footswitch Only; veja [Plug-ins do próprio Curve](curve-plugins.md). Nos outros plug-ins: Native UI, a janela do próprio plug-in, ou Custom Controls, só os controles que você toca ao vivo, com um footswitch; veja acima. No Parametric EQ, EQ Graph fica no lugar de Custom Controls; veja [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Show in Menu Bar Panel | Lista o plug-in no [painel da barra de menus](menu-bar-panel.md). Ativado por padrão, e desativado para plug-ins no master. |
 | Import EQ from AutoEQ... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |
 | Import EQ from file... | Aparece em nós Parametric EQ. Consulte [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md). |

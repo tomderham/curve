@@ -345,11 +345,12 @@ private:
         // Each mode's input gain is its shape at the driver, and its outputs its shape at the
         // pickups. The impulse response of a mode, A cos(w t) e^{-s t}, is its complex one-pole's
         // response times two (the real part is taken at the end); at the band rate the pole's
-        // gain is the decimation times A / 2.
+        // gain is the decimation times A / 2. Its response is a value a sample, so A is over the
+        // rate too, for the same level at every rate: outputLevel is as at 48 kHz.
         double sum = 0.0;
         for (const auto& mode : modes)
             sum += mode.driver * mode.driver * 0.5 * (mode.left * mode.left + mode.right * mode.right);
-        const double norm = outputLevel / std::sqrt (std::max (sum, 1e-9));
+        const double norm = outputLevel * 48000.0 / sampleRate / std::sqrt (std::max (sum, 1e-9));
 
         bands.clear();
         modeHz.clear(); modeCos.clear(); modeSin.clear(); input.clear(); outLeft.clear(); outRight.clear();

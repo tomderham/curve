@@ -74,15 +74,17 @@ inline void removeDescriptionTimes (juce::XmlElement& node)
 }
 
 /** Whether a node attribute is about its plug-in window: where it is, its size, which display it's
-    on, how far forward it is, whether it's open, and whether it opens with the preset (see
-    PluginWindow::getArrangementProps()). Each scene has its own, so one scene can show the windows
+    on, how far forward it is, what it shows, whether it's open, and whether it opens with the preset
+    (every one of PluginWindow::getArrangementProps(), which tests/preset-scenes checks). Each scene has its own, so one scene can show the windows
     of the instruments it uses, and just opening or moving a window isn't a change to the shared graph.
 */
 inline bool isWindowAttribute (const juce::String& name)
 {
     for (const auto* prefix : { "uiopen_", "uiLastX_", "uiLastY_", "uiLastW_", "uiLastH_",
                                 "uiDisplay_", "uiDisplayX_", "uiDisplayY_", "uiStack_", "uiOnTop_",
-                                "uiCropL_", "uiCropT_", "uiCropR_", "uiCropB_" })
+                                "uiCropL_", "uiCropT_", "uiCropR_", "uiCropB_", "uiZoomW_", "uiZoomH_",
+                                "uiCompact_", "uiCompactW_", "uiCompactH_", "uiCompactCtl_", "uiCompactPrg_",
+                                "uiView_", "uiSpectrum_" })
         if (name.startsWith (prefix))
             return true;
 

@@ -6,12 +6,10 @@ Save backup every 5 minutes and restore on re-open after unexpected quit
 Use the system's music analysis for tempos and keys names don't give
 When macOS Can't Control the Interface's Volume
 Use Logic Pro's loop analysis where it has one
-'Scan for new or updated AudioUnit plug-ins'
 Default Presets for each output interface...
 Save when Curve quits and restore on re-open
 Force macOS system output to this interface
 Prevent macOS from automatically sleeping
-'Scan for new or updated VST3 plug-ins'
 Use output interface selected in macOS
 Automatic, from Its Place in the List
 Parametric EQ (import from AutoEQ...)
@@ -41,6 +39,7 @@ Start on sound, stop after
 Remove Plug-in Window Crop
 Change Plug-in Window Crop
 Count-in (First Bar Only)
+Very High (20 ms latency)
 Hide from Menu Bar Panel
 Import EQ from AutoEQ...
 Plug-in Windows Shortcut
@@ -65,6 +64,8 @@ Multi-Core Processing
 Show Program Selector
 Retry Failed Plug-ins
 Match to Audio Source
+Medium (5 ms latency)
+Best (200 ms latency)
 Check for Updates...
 Global Menu Shortcut
 Hide Plug-in Windows
@@ -73,11 +74,12 @@ Show Plug-in Windows
 Move to Applications
 Show Processing Load
 Plug-in Window Shows
+A/B Switch (Outputs)
+High (10 ms latency)
 Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O
 Disconnect All Pins
-A/B Switch (Outputs)
 A/B Switch (Inputs)
 Headphone Crossfeed
 Next Preset Control
@@ -131,12 +133,11 @@ Octave and Fifth
 Program selector
 Input and Output
 Double the Tempo
+Sidechain Listen
 Custom Notes...
 Plug-in Manager
 Record Shortcut
 Halve the Tempo
-Add Folder...
-Load File...
 Save as File...
 Turn Effects On
 Use legacy menu
@@ -151,6 +152,8 @@ Calibrate Input
 Footswitch Only
 Custom Controls
 Title bars show
+Optical Default
+Limiter Default
 Peak Reduction
 BBD Modulation
 Audio Recorder
@@ -172,18 +175,24 @@ File not found
 Previous Model
 Show Native UI
 Curve Plug-ins
+Guitar Default
+Studio Default
+Previous Track
+Add Folder...
 Follow System
 Open at Login
 Parametric EQ
 Sync to Tempo
-Toggle Bypass
 Vary by Scene
 2nd to 3rd Up
 Digital Delay
-Sample Delay
 Model Loaders
 Live Controls
 Only the Name
+Previous Slot
+Previous Page
+Load File...
+Sample Delay
 Audio Output
 Invert Phase
 Liquid Glass
@@ -196,13 +205,10 @@ Oversampling
 User Presets
 Analog Delay
 New Genre...
+Replace With
+Filter Sweep
 Preset Keys
 Loop Player
-Name Shown
-Rescan All
-Play/Pause
-Play Tone
-Native UI
 Temperament
 Sensitivity
 About Curve
@@ -236,13 +242,19 @@ Two Octaves
 Update List
 Bass Chorus
 Output Mode
+OTA Default
+VCA Default
+After Pause
+Reflections
+Name Shown
+Rescan All
+Play/Pause
 Start Over
 Compressor
 Curve Help
 MIDI Input
 MIDI Learn
 New Preset
-Options...
 Quit Curve
 Retry Scan
 Sync Index
@@ -257,7 +269,6 @@ Compressed
 2 Oct Down
 Noise Gate
 Hysteresis
-Sidechain Listen
 Auto Level
 Graphic EQ
 Interval 2
@@ -269,6 +280,13 @@ NAM Models
 Normalized
 Calibrated
 Next Model
+Hold Level
+Every Note
+Min Volume
+Half Speed
+Next Track
+Play Tone
+Native UI
 Listen To
 Chromatic
 Audio I/O
@@ -291,7 +309,6 @@ Tape Echo
 Tape Wear
 Darkening
 Overdrive
-Symmetric
 Semitones
 Dive Bomb
 Momentary
@@ -316,6 +333,11 @@ Play Once
 Very High
 Match Key
 Tune Kick
+One-shots
+Nearfield
+Treatment
+Next Slot
+Next Page
 EQ Graph
 Loudness
 MIDI I/O
@@ -328,13 +350,17 @@ Harmonic
 Feedback
 Position
 Envelope
-Clipping
 2 Oct Up
 1 Oct Up
 Interval
 Fifth Up
 Scan Now
 No Genre
+Monitors
+Midfield
+Distance
+Ambience
+Advanced
 Ceiling
 Sustain
 Limiter
@@ -351,11 +377,8 @@ Contour
 Quality
 Setting
 Harmony
-Latency
 Classic
 Vintage
-SC HPF
-SC LPF
 Next IR
 Widener
 Delay L
@@ -368,6 +391,14 @@ More...
 Tremolo
 Keys...
 Folders
+Room EQ
+Console
+Natural
+Coaxial
+Damping
+Restart
+SC HPF
+SC LPF
 Volume
 Chorus
 Smooth
@@ -393,7 +424,6 @@ Studio
 Spread
 12-bit
 16-bit
-1 core
 +Boost
 Op-Amp
 Bright
@@ -406,6 +436,11 @@ Middle
 Edited
 Launch
 Medium
+Panels
+Amount
+Accent
+Clicks
+Invert
 Color
 Tuner
 Depth
@@ -438,6 +473,12 @@ Boost
 Regen
 Bloom
 Slots
+Cloud
+Swell
+Guard
+Pinna
+Angle
+Empty
 Done
 Rate
 Sync
@@ -470,6 +511,7 @@ Solo
 Both
 Slim
 Best
+Snap
 VCA
 OTA
 Pan
@@ -485,5 +527,3 @@ SD
 OD
 DS
 FY
-Guitar Default
-Studio Default

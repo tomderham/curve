@@ -3334,8 +3334,13 @@ void GraphEditorPanel::showPopupMenu (Point<int> localMousePos)
             Curve::MultiCore::setLoadShown (! Curve::MultiCore::isLoadShown());
         });
 
-        menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localMousePos))),
-                             ModalCallbackFunction::create ([this, localMousePos] (int r) { addFromMenuID (r, localMousePos); }));
+        menu->showMenuAsync (PopupMenu::Options{}.withTargetScreenArea (Rectangle<int>{}.withPosition (localPointToGlobal (localMousePos)))
+                                                 .withDeletionCheck (*this),
+                             ModalCallbackFunction::create ([safeThis = SafePointer<GraphEditorPanel> (this), localMousePos] (int r)
+                             {
+                                 if (safeThis != nullptr)
+                                     safeThis->addFromMenuID (r, localMousePos);
+                             }));
     }
 }
 
@@ -3838,7 +3843,7 @@ void GraphDocumentComponent::init()
     graphPlayer.setProcessor (&graph->graph);
 
     // The master follows the preset's tempo and transport, as its plug-ins play along with it
-    masterGraph->graph.setPlayHead (&graph->graph.transport);
+    masterGraph->graph.setPlayHead (&graph->graph.transport.getMasterPlayHead());
     graphPlayer.setMasterProcessor (&masterGraph->graph);
 
     Curve::MultiCore::loadLoadShownSetting();

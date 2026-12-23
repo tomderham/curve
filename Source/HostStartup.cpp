@@ -541,10 +541,13 @@ public:
           if (app->mainWindow->graphHolder->graph->getTransport().isPlaying())
             return true;
 
-          for (auto *node : app->mainWindow->graphHolder->graph->graph.getNodes())
-            if (auto *recorder = dynamic_cast<AudioRecorderNode *>(node->getProcessor()))
-              if (recorder->isRecording())
-                return true;
+          for (auto *pluginGraph : {app->mainWindow->graphHolder->graph.get(),
+                                    app->mainWindow->graphHolder->masterGraph.get()})
+            if (pluginGraph != nullptr)
+              for (auto *node : pluginGraph->graph.getNodes())
+                if (auto *recorder = dynamic_cast<AudioRecorderNode *>(node->getProcessor()))
+                  if (recorder->isRecording())
+                    return true;
         }
       return false;
     }, [] {

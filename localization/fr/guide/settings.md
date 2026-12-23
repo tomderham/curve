@@ -7,6 +7,7 @@ Le menu Settings est l’engrenage en haut à droite du [panneau de la barre des
 | Audio Settings... | Choisir les appareils audio et MIDI. Voir [Réglages audio et appareils](audio-settings.md). |
 | Plug-in Manager | Rechercher et gérer les plug-ins. Voir [Prise en main](getting-started.md). |
 | Preferences... | Ouvre la fenêtre Preferences (voir ci-dessous). |
+| Restore Window Layout | Dans le menu du panneau. Remet les fenêtres de plug-ins du preset comme le prévoit sa disposition. Voir [Dispositions des fenêtres](editor.md). |
 | Lock Plug-in Windows for This Preset | Dans le menu du panneau. Verrouille en place les fenêtres de plug-ins du preset. Voir [Fenêtres des plug-ins](editor.md). |
 | Curve Help | Ouvre ce guide. |
 | About Curve | Affiche la version et les informations de licence. |
@@ -25,14 +26,14 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 | Release audio interface when idle | Libère l’interface après 5 secondes de silence, ce qui permet la bascule automatique des AirPods. Voir [Réglages audio](audio-settings.md). | Désactivé |
 | Show plug-in windows on all Spaces | Affiche les fenêtres de plug-ins sur tous les Spaces, et pas seulement sur celui où elles se trouvent. | Désactivé |
 | Show Dock Icon | Never, While a Window Is Open ou Always. While a Window Is Open couvre l’éditeur et les fenêtres de plug-ins, y compris celles qui sont masquées. Avec une icône dans le Dock, Curve apparaît aussi dans le sélecteur Commande-Tab, et un clic sur l’icône place ses fenêtres de plug-ins au premier plan, en les affichant si elles sont masquées, ainsi que l’éditeur s’il est ouvert. Si aucune fenêtre n’est ouverte, il ouvre l’éditeur. Cliquez avec le bouton droit sur l’icône pour retrouver les boutons de l’éditeur et des fenêtres de plug-ins du bas du panneau de la barre des menus. | While a Window Is Open |
-| Multi-Core Processing | Automatic ou Off. Quand un préréglage est lourd, Automatic traite en même temps, sur d’autres cœurs, les plug-ins de branches séparées : par exemple des instruments avec leurs propres effets. Les plug-ins qui se suivent dans une chaîne passent toujours à tour de rôle sur un seul cœur. Off traite tout sur un seul cœur. Voir [Voir ce que prend chaque nœud](editor.md). | Automatic |
+| Multi-Core Processing | Automatic ou Off. Quand un preset est lourd, Automatic traite en même temps, sur d’autres cœurs, les plug-ins de branches séparées : par exemple des instruments avec leurs propres effets. Les plug-ins qui se suivent dans une chaîne passent toujours à tour de rôle sur un seul cœur. Off traite tout sur un seul cœur. Voir [Voir ce que prend chaque nœud](editor.md). | Automatic |
 | When a preset's plug-in windows are locked: Title bars show | Only the Name : la barre de titre de chaque fenêtre verrouillée affiche son nom, sans les boutons, et les fenêtres restent comme elles ont été disposées. Nothing : les fenêtres de plug-ins verrouillées n’affichent que le plug-in. Voir [Fenêtres des plug-ins](editor.md). | Only the Name |
 | When a preset's plug-in windows are locked: Show a backdrop behind them | Couvre le bureau derrière les fenêtres de plug-ins verrouillées. | Activé |
 | Unsaved changes to current preset: Save when Curve quits and restore on re-open | Conserve les modifications non enregistrées du preset chargé, réglages des plug-ins compris, et les restaure à la prochaine ouverture de Curve. Le fichier du preset n’est pas modifié tant que vous ne l’enregistrez pas, et les modifications sont abandonnées si un autre preset est chargé. Curve demande confirmation avant de les restaurer s’il ne s’est pas fermé correctement, s’il lui a été demandé d’ouvrir un autre preset, ou si l’interface utilisée a un autre preset par défaut. | Activé |
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Les enregistre aussi pendant que Curve fonctionne, pour pouvoir les restaurer après un plantage. Quelques plug-ins interrompent brièvement leur audio pendant l’enregistrement de leurs réglages. | Désactivé |
 | Auto-Check for App Updates | Recherche automatiquement de nouvelles versions. | Activé |
 | Check for Updates... | Recherche immédiatement une nouvelle version. | |
-| Record audio diagnostics for 24 hours | Consigne le fonctionnement de l’audio, pour aider à trouver l’origine de craquements, de coupures ou de latence. Se désactive après 24 heures. Show Log in Finder affiche le fichier. Voir [Dépannage](troubleshooting.md). | Off |
+| Record audio diagnostics for 24 hours | Consigne le fonctionnement de l’audio, pour aider à trouver l’origine de craquements, de coupures ou de latence. Se désactive après 24 heures. Show Log in Finder affiche le fichier. Voir [Dépannage](troubleshooting.md). | Désactivé |
 
 ### Barre des menus (Menu Bar)
 
@@ -77,5 +78,6 @@ Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe p
 | Next Preset Control, Previous Preset Control | Boutons d’un contrôleur qui parcourent les presets. | |
 | Clear Preset Controls | Supprime ces deux assignations de boutons. | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Boutons d’un contrôleur qui affichent ou masquent les fenêtres de plug-ins, les remettent comme le prévoit la disposition des fenêtres, ou actionnent les commutateurs de sortie de Curve. Voir [Commandes globales](midi-control.md). | |
+| Next Master, Previous Master | Boutons d’un contrôleur qui passent au [preset de master](master.md) suivant ou précédent. | |
 
 Les assignations MIDI propres au preset chargé se trouvent dans MIDI Mappings for Current Preset..., dans le menu de l’éditeur. Voir [Contrôle MIDI](midi-control.md).

@@ -19,6 +19,7 @@
 #include "EffectPresets.h"
 #include "EnvelopeFilterDsp.h"
 #include "LevelTrim.h"
+#include "ModelSwitch.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -101,6 +102,8 @@ private:
     EnvelopeFilterDsp::WahControls wahControls() const;
     void resetModel (Model model);
     float trimFor (Model model) const noexcept;
+    /** A block, or part of one, on the model running. */
+    void processRunning (juce::AudioBuffer<float>&, int numChannels);
     void processModel (Model model, float* const* data, int numChannels, int numSamples, const float* const* key, int keyChannels);
     InternalParameter* add (std::unique_ptr<InternalParameter> p);
 
@@ -130,6 +133,7 @@ private:
     EnvelopeFilterDsp::Trigger trigger;
     EnvelopeFilterDsp::Wah wah;
     Curve::LevelTrim trim;
+    ModelSwitch modelSwitch;
     Model runningModel = Model::optical;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

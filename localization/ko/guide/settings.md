@@ -7,6 +7,7 @@ Settings 메뉴는 [메뉴 막대 패널](menu-bar-panel.md) 오른쪽 위의 �
 | Audio Settings... | 오디오 및 MIDI 기기를 선택합니다. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오. |
 | Plug-in Manager | 플러그인을 스캔하고 관리합니다. [Curve 시작하기](getting-started.md)를 참조하십시오. |
 | Preferences... | 아래의 Preferences 창을 엽니다. |
+| Restore Window Layout | 패널의 메뉴에 있습니다. 프리셋의 플러그인 창을 창 레이아웃대로 되돌립니다. [창 레이아웃](editor.md)을 참조하십시오. |
 | Lock Plug-in Windows for This Preset | 패널의 메뉴에 있습니다. 프리셋의 플러그인 창을 제자리에 잠급니다. [플러그인 창](editor.md)을 참조하십시오. |
 | Curve Help | 이 도움말을 엽니다. |
 | About Curve | 버전 및 라이선스 정보를 표시합니다. |
@@ -32,7 +33,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curve가 작동하는 동안에도 변경 사항을 저장하여 충돌 후에도 복원할 수 있게 합니다. 일부 플러그인은 설정이 저장되는 동안 오디오가 잠깐 멈출 수 있습니다. | 끔 |
 | Auto-Check for App Updates | 새 버전을 자동으로 확인합니다. | 켬 |
 | Check for Updates... | 지금 새 버전을 확인합니다. | |
-| Record audio diagnostics for 24 hours | 클릭음, 끊김 또는 레이턴시의 원인을 찾는 데 도움이 되도록 오디오 작동 상태를 로그로 기록합니다. 24시간이 지나면 자동으로 꺼집니다. Show Log in Finder를 클릭하면 파일이 표시됩니다. [문제 해결](troubleshooting.md)을 참조하십시오. | Off |
+| Record audio diagnostics for 24 hours | 클릭음, 끊김 또는 레이턴시의 원인을 찾는 데 도움이 되도록 오디오 작동 상태를 로그로 기록합니다. 24시간이 지나면 자동으로 꺼집니다. Show Log in Finder를 클릭하면 파일이 표시됩니다. [문제 해결](troubleshooting.md)을 참조하십시오. | 꺼짐 |
 
 ### 메뉴 막대 (Menu Bar)
 
@@ -77,5 +78,6 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Next Preset Control, Previous Preset Control | 프리셋을 차례로 넘기는 컨트롤러의 버튼입니다. | |
 | Clear Preset Controls | 두 버튼 할당을 모두 제거합니다. | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 플러그인 창을 보이거나 숨기거나, 창 레이아웃대로 되돌리거나, Curve의 출력 스위치를 전환하는 컨트롤러의 버튼입니다. [앱 전체 컨트롤](midi-control.md)을 참조하십시오. | |
+| Next Master, Previous Master | 다음 또는 이전 [마스터 프리셋](master.md)으로 전환하는 컨트롤러의 버튼입니다. | |
 
 불러온 프리셋 자체의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.

@@ -149,7 +149,20 @@ std::shared_ptr<const LoopIndex> LoopLibrary::withFixes (const Root& r, std::sha
         analysis.tempoFactor = fixed.tempoFactor;
 
         if (fixed.detected.tempoSource == Source::user)
-            analysis.detected = fixed.detected;
+        {
+            auto& d = analysis.detected;
+
+            // With what's been found of it since
+            if (d.present && d.size == fixed.detected.size && d.modifiedNs == fixed.detected.modifiedNs)
+            {
+                d.tempo = fixed.detected.tempo;
+                d.tempoSource = Source::user;
+            }
+            else
+            {
+                d = fixed.detected;
+            }
+        }
 
         copy->setAnalysis (path, analysis);
     }
@@ -277,6 +290,7 @@ void LoopLibrary::setBars (const juce::File& rootFolder, const std::string& rela
     LoopIndex::Analysis analysis;
     analysis.detected = entry->detected;
     auto& d = analysis.detected;
+    d.userOnly = d.userOnly || ! d.present || d.size != entry->facts.size || d.modifiedNs != entry->facts.modifiedNs;
     d.present = true;
     d.size = entry->facts.size;
     d.modifiedNs = entry->facts.modifiedNs;

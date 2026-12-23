@@ -7,6 +7,7 @@ Settings मेनू [मेनू बार पैनल](menu-bar-panel.md) �
 | Audio Settings... | ऑडियो और MIDI डिवाइस चुनें। [ऑडियो सेटिंग्स और डिवाइस](audio-settings.md) देखें। |
 | Plug-in Manager | प्लग-इन स्कैन और मैनेज करें। [शुरुआत करना](getting-started.md) देखें। |
 | Preferences... | Preferences विंडो खोलता है, नीचे देखें। |
+| Restore Window Layout | पैनल के मेनू में। प्रीसेट की प्लग-इन विंडो को वापस वैसे रखता है जैसे उसके लेआउट में हैं। [विंडो लेआउट](editor.md) देखें। |
 | Lock Plug-in Windows for This Preset | पैनल के मेनू में। प्रीसेट की प्लग-इन विंडो को उनकी जगह पर लॉक करता है। [प्लग-इन विंडो](editor.md) देखें। |
 | Curve Help | यह गाइड खोलता है। |
 | About Curve | वर्शन और लाइसेंस का विवरण दिखाता है। |
@@ -32,7 +33,7 @@ Preferences विंडो में पाँच टैब हैं। Curve 
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Curve चलते समय भी उन्हें सेव करता है, ताकि क्रैश के बाद उन्हें वापस लाया जा सके। कुछ प्लग-इन अपनी सेटिंग्स सेव होते समय थोड़ी देर के लिए अपना ऑडियो रोक देते हैं। | बंद |
 | Auto-Check for App Updates | नए वर्शन की अपने आप जाँच करता है। | चालू |
 | Check for Updates... | अभी नए वर्शन की जाँच करता है। | |
-| Record audio diagnostics for 24 hours | ऑडियो कैसे चल रहा है इसका लॉग रखता है, ताकि चटक, रुकावट या लेटेंसी का कारण ढूँढने में मदद मिले। 24 घंटे बाद अपने आप बंद हो जाता है। Show Log in Finder फ़ाइल दिखाता है। [समस्या निवारण](troubleshooting.md) देखें। | Off |
+| Record audio diagnostics for 24 hours | ऑडियो कैसे चल रहा है इसका लॉग रखता है, ताकि चटक, रुकावट या लेटेंसी का कारण ढूँढने में मदद मिले। 24 घंटे बाद अपने आप बंद हो जाता है। Show Log in Finder फ़ाइल दिखाता है। [समस्या निवारण](troubleshooting.md) देखें। | बंद |
 
 ### मेनू बार (Menu Bar)
 
@@ -77,5 +78,6 @@ Preferences विंडो में पाँच टैब हैं। Curve 
 | Next Preset Control, Previous Preset Control | कंट्रोलर पर ऐसे बटन जो प्रीसेट में एक-एक करके आगे-पीछे जाते हैं। | |
 | Clear Preset Controls | इन दोनों बटन असाइनमेंट को हटाता है। | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | कंट्रोलर पर ऐसे बटन जो प्लग-इन विंडो दिखाते या छिपाते हैं, उन्हें वापस वैसे रखते हैं जैसे विंडो लेआउट में हैं, या Curve के आउटपुट स्विच बदलते हैं। [पूरे ऐप के कंट्रोल](midi-control.md) देखें। | |
+| Next Master, Previous Master | कंट्रोलर पर ऐसे बटन जो अगले या पिछले [मास्टर प्रीसेट](master.md) पर स्विच करते हैं। | |
 
 लोड किए गए प्रीसेट की अपनी MIDI मैपिंग एडिटर के मेनू में MIDI Mappings for Current Preset... में हैं। [MIDI कंट्रोल](midi-control.md) देखें।

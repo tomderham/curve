@@ -563,6 +563,117 @@ static void testPause (const juce::File& folder)
     node.setPlayHead (nullptr);
 }
 
+// The beat kept: after the node wasn't run for a while (bypassed), with one not synced playing on as the
+// Transport stops, and for one synced only after the Transport started again. And slots kept and emptied
+static void testKeepsTheBeat (const juce::File& folder)
+{
+    using Launch = LoopPlayerNode::Launch;
+    LoopPlayerNode node;
+    node.setPlayConfigDetails (0, 2, rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+    TestTransport transport;
+    node.setPlayHead (&transport);
+
+    // Two bars at 120, clicking on each beat; and one drawn as steady
+    LoopPlayerNode::Loop clicks, steady;
+    clicks.root = folder.getFullPathName();
+    clicks.path = "Beat/clicks.wav";
+    clicks.tempo = 120.0;
+    clicks.kind = (int) Loops::Kind::fullKit;
+    writeWav (clicks.getFile(), 192000, 0.5f, { 0, 24000, 48000, 72000, 96000, 120000, 144000, 168000 });
+    steady = clicks;
+    steady.path = "Beat/steady.wav";
+    writeWav (steady.getFile(), 96000, 0.25f);
+
+    // How far off the beat the worst click is, in samples, from where the Transport is now
+    const auto worst = [&] (int blocks)
+    {
+        const auto start = transport.ppq * 24000.0;
+        const auto out = play (node, &transport, blocks);
+        const auto found = clicksIn (out, 0.3f);
+        double most = found.size() >= 3 ? 0.0 : 1.0e6;
+
+        for (auto c : found)
+            most = std::max (most, std::abs (std::remainder (start + (double) c, 24000.0)));
+
+        return most;
+    };
+
+    node.setSlot (0, clicks);
+    node.setSlot (1, clicks);
+    node.setSlotSync (1, false);
+    node.waitUntilRendered (5000);
+    node.setLaunch (Launch::bar);
+
+    transport.start();
+    node.launch (0);
+    check ("in time to begin with", worst (400) < 30.0);
+
+    // Not run, as when bypassed, while the Transport goes on
+    transport.advance (100000 + 77);
+    check ("bypassed for a while, then on: back on the beat", worst (400) < 60.0);
+    checkNear ("and where it would have been in its two bars", node.getPlayPosition(), std::fmod (transport.ppq, 8.0) / 8.0, 0.002);
+
+    // Not synced, it plays on past the Transport; one synced, launched then, isn't left waiting
+    node.launch (1);
+    play (node, &transport, 100);
+    transport.playing = false;
+    play (node, &transport, 40);
+    check ("not synced: plays on", node.getPlayingSlot() == 1);
+    node.launch (0);
+    play (node, &transport, 400);
+    check ("launched over it with the Transport stopped: plays by the next bar", node.getPlayingSlot() == 0 && node.getQueuedSlot() < 0);
+
+    // Not synced, and the Transport started again; then synced
+    node.launch (1);
+    play (node, &transport, 10);
+    transport.start();
+    transport.advance (50000);
+    play (node, &transport, 60);
+    transport.playing = false;
+    play (node, &transport, 20);
+    transport.start();
+    play (node, &transport, 60);
+    node.setSlotSync (1, true);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 10);
+    check ("synced after the Transport started again: on the beat", worst (400) < 60.0);
+    node.stop();
+    play (node, &transport, 40);
+
+    // A slot emptied straight after it's launched isn't left waiting
+    node.launch (0);
+    node.setSlot (0, {});
+    play (node, &transport, 40);
+    check ("emptied as it's launched: nothing waits", ! node.isActive());
+
+    // One kept over another: what was drawn of the other goes
+    node.setSlot (2, steady);
+    node.waitUntilRendered (5000);
+    const auto before = node.getOverview (2);
+    node.cue (clicks);
+    node.waitUntilRendered (5000);
+    node.keepInSlot (2, clicks);
+    check ("kept in a slot: not drawn as the loop it replaced", before != nullptr && node.getOverview (2) != before);
+    node.waitUntilRendered (5000);
+    check ("kept in a slot: drawn as itself", node.getOverview (2) != nullptr && node.getSlot (2).loop == clicks);
+
+    // Paused past the end of the part that's then chosen: from the part's start
+    node.setSlotSync (LoopPlayerNode::auditionSlot, false);
+    node.audition (clicks);
+    node.waitUntilRendered (5000);
+    play (node, &transport, 600);
+    node.pause();
+    play (node, &transport, 40);
+    const auto paused = node.getPausedPosition();
+    node.setSlotRange (LoopPlayerNode::auditionSlot, 0.0, 0.25);
+    node.waitUntilRendered (5000);
+    node.resume();
+    play (node, &transport, 1);
+    check ("paused past the part that plays now: from its start", paused > 0.3 && node.getPlayPosition() >= 0.0f && node.getPlayPosition() < 0.05f);
+    node.setPlayHead (nullptr);
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -998,6 +1109,7 @@ int main()
     testNoStaleLoop (folder);
     testPartAndTime (folder);
     testPause (folder);
+    testKeepsTheBeat (folder);
     folder.deleteRecursively();
 
     if (failures == 0)

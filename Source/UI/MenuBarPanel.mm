@@ -1690,8 +1690,9 @@ private:
 
         for (NSUInteger i = 0; i < [rows count]; ++i)
         {
-            // Not between a Meter plug-in and its measurements, which belong to its row
-            if (i > 0 && ! [[rows objectAtIndex: i] isKindOfClass: [CurvePanelMeterDetail class]])
+            // Not between a Meter or Tuner and its reading, which belongs to its row
+            if (i > 0 && ! [[rows objectAtIndex: i] isKindOfClass: [CurvePanelMeterDetail class]]
+                      && ! [[rows objectAtIndex: i] isKindOfClass: [CurvePanelTunerDetail class]])
             {
                 CurvePanelRowDivider* divider = [[[CurvePanelRowDivider alloc] init] autorelease];
                 divider->inset = dividerInset;
@@ -1730,6 +1731,7 @@ private:
     NSTextField* tempoField = nil;
     CurvePanelToggle* playButton = nil;
     CurvePanelToggle* signatureButton = nil;
+    CurvePanelToggle* outputSwitches[3] { nil, nil, nil };     // Mono, Dim and Mute
     // Meter plug-ins' levels: a bar in the row, and the rest under it if it's opened up
     struct PluginMeter { juce::uint32 id; CurvePanelMeter* bar; CurvePanelMeterDetail* detail; };
     std::vector<PluginMeter> pluginMeters;
@@ -1918,9 +1920,9 @@ private:
             }
         }
 
-        // The volume can change from the volume keys while the panel is open, and the tempo and
-        // transport from MIDI or the editor
-        if ((volumeSlider != nil || tempoField != nil) && ++ticksSinceVolume >= 8)
+        // The volume can change from the volume keys while the panel is open, and the tempo,
+        // transport and output switches from MIDI, shortcuts or the editor
+        if ((volumeSlider != nil || tempoField != nil || outputSwitches[0] != nil) && ++ticksSinceVolume >= 8)
         {
             ticksSinceVolume = 0;
             const auto state = source.getLiveState();
@@ -1929,6 +1931,21 @@ private:
                 updateVolume (state);
 
             updateTempo (state);
+            updateOutputSwitches (state);
+        }
+    }
+
+    void updateOutputSwitches (const MenuBarPanelState::State& state)
+    {
+        const bool on[3] { state.isMono, state.isDimmed, state.isMuted };
+
+        for (int i = 0; i < 3; ++i)
+        {
+            if (auto* toggle = outputSwitches[i]; toggle != nil && (bool) toggle->isOn != on[i])
+            {
+                toggle->isOn = on[i];
+                [toggle setNeedsDisplay: YES];
+            }
         }
     }
 
@@ -2038,6 +2055,7 @@ private:
         tempoField = nil;
         playButton = nil;
         signatureButton = nil;
+        std::fill (std::begin (outputSwitches), std::end (outputSwitches), nil);
         pluginMeters.clear();
         pluginTuners.clear();
         volumeLabel = nil;
@@ -2802,7 +2820,10 @@ private:
                 }
                 else if (plugin.isTuner && plugin.tunerHasOutput)
                 {
-                    add (plugin.isTunerMuted ? @"Unmute Output" : @"Mute Output", true, [this, nodeID, m = plugin.isTunerMuted] { source.setTunerMuted (nodeID, ! m); });
+                    // As it is now, which its window or MIDI may have changed since the row was made
+                    const auto reading = source.readTuner (nodeID);
+                    const bool isMuted = reading.isValid ? reading.isMuted : plugin.isTunerMuted;
+                    add (isMuted ? @"Unmute Output" : @"Mute Output", true, [this, nodeID, isMuted] { source.setTunerMuted (nodeID, ! isMuted); });
                 }
                 else if (plugin.canTurnOff)
                 {
@@ -2958,6 +2979,7 @@ private:
             toggle->onColour = [colour retain];
             toggle->isOn = on;
             toggle->onChange = [this, which] (bool isOn) { source.setOutputSwitch (which, isOn); };
+            outputSwitches[which == S::mono ? 0 : which == S::dim ? 1 : 2] = toggle;
             [toggle setToolTip: tip];
             [[[toggle heightAnchor] constraintEqualToConstant: 26] setActive: YES];
             return toggle;

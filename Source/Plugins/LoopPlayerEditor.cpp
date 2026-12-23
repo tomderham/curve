@@ -226,6 +226,8 @@ private:
             state = "Offline: not connected";
         else if (root.scanning)
             state = "Scanning... " + juce::String (root.filesSeen) + " files";
+        else if (root.summary.failed)
+            state = "Couldn't be read through: scan it again";
         else if (root.index != nullptr)
             state = juce::String ((int) root.index->getEntries().size()) + " audio files";
 
@@ -828,16 +830,7 @@ public:
         deck.findEntry = [this] (const LoopPlayerNode::Loop& loop) { return entryOf (loop); };
         addAndMakeVisible (deck);
 
-        // The slots: shown if asked for, or, the first time, if any is filled
-        if (! state.hasProperty (showSlotsId))
-        {
-            bool any = false;
-
-            for (int i = 0; i < LoopPlayerNode::numSlots; ++i)
-                any = any || ! node.getSlot (i).loop.isEmpty();
-
-            state.setProperty (showSlotsId, any, nullptr);
-        }
+        chooseWhetherSlotsShow();
 
         slotsButton.setButtonText ("Slots");
         slotsButton.setClickingTogglesState (true);
@@ -846,14 +839,7 @@ public:
         slotsButton.onClick = [this]
         {
             state.setProperty (showSlotsId, slotsButton.getToggleState(), nullptr);
-
-            for (auto& view : slotViews)
-                view->setVisible (slotsButton.getToggleState());
-
-            showEmptyButton();
-            previousButton.setVisible (slotsButton.getToggleState());
-            nextButton.setVisible (slotsButton.getToggleState());
-
+            showSlots();
             resized();
         };
         addAndMakeVisible (slotsButton);
@@ -1031,6 +1017,7 @@ public:
         library->addChangeListener (this);
         node.addChangeListener (this);
         shownTempo = node.getTransportTempo();
+        shownState = node.getStatesLoaded();
         rebuild();
 
         updatePlayButton();
@@ -1039,6 +1026,59 @@ public:
         setResizeLimits (700, 540, 2400, 1600);
         setSize (getZoomSize().x, getZoomSize().y);
         startTimerHz (10);
+    }
+
+    // The slots: shown if asked for, or, the first time, if any is filled
+    void chooseWhetherSlotsShow()
+    {
+        if (state.hasProperty (showSlotsId))
+            return;
+
+        bool any = false;
+
+        for (int i = 0; i < LoopPlayerNode::numSlots; ++i)
+            any = any || ! node.getSlot (i).loop.isEmpty();
+
+        state.setProperty (showSlotsId, any, nullptr);
+    }
+
+    void showSlots()
+    {
+        const bool shown = slotsButton.getToggleState();
+
+        for (auto& view : slotViews)
+            view->setVisible (shown);
+
+        showEmptyButton();
+        previousButton.setVisible (shown);
+        nextButton.setVisible (shown);
+    }
+
+    // Another scene, say, loaded while the window's open: the filters and what's shown, as saved with it
+    void showLoadedState()
+    {
+        const auto quietly = juce::dontSendNotification;
+        chooseWhetherSlotsShow();
+        slotsButton.setToggleState (state[showSlotsId], quietly);
+        showSlots();
+
+        const bool showFolders = state.hasProperty (foldersId) ? (bool) state[foldersId] : library->getRoots().empty();
+        foldersButton.setToggleState (showFolders, quietly);
+        folders.setVisible (showFolders);
+
+        // Saved before the list is sorted, which sets them
+        const int sortColumn = (int) state.getProperty (sortId, (int) fitColumn);
+        const bool sortForwards = (bool) state.getProperty (sortForwardsId, true);
+
+        search.setText (state[searchId].toString(), quietly);
+        tempoRange.setMinAndMaxValues ((double) state.getProperty (tempoLowId, 80.0), (double) state.getProperty (tempoHighId, 130.0), quietly);
+        tempoBox.setSelectedId (1 + (int) state.getProperty (tempoId, (int) TempoFilter::any), quietly);
+        keyBox.setSelectedId (keyFilterToId ((int) state.getProperty (keyId, -1)), quietly);
+        showBox.setSelectedId (1 + (int) getShow(), quietly);
+        showTypeColumn();
+        table.getHeader().setSortColumnId (sortColumn, sortForwards);
+        rebuild();
+        resized();
     }
 
     ~LoopPlayerEditor() override
@@ -1196,6 +1236,7 @@ private:
     juce::Slider tempoRange;
     juce::TextEditor search;
     juce::ComboBox tempoBox, keyBox, packBox, showBox;
+    int shownState = 0;         // see LoopPlayerNode::getStatesLoaded()
     juce::TableListBox table;
     juce::Rectangle<int> statusArea;
     DrawnState deckDrawn;
@@ -2004,6 +2045,9 @@ private:
         }
 
         // The node: what's playing, the slots, or a preset's state
+        if (std::exchange (shownState, node.getStatesLoaded()) != node.getStatesLoaded())
+            showLoadedState();
+
         for (auto& view : slotViews)
             view->update();
 

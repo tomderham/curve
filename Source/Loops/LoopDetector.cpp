@@ -118,7 +118,7 @@ bool LoopDetector::wants (const LoopIndex::Entry& e)
         return false;
 
     const auto& d = e.detected;
-    return ! (d.present && d.size == e.facts.size && d.modifiedNs == e.facts.modifiedNs);
+    return ! (d.present && ! d.userOnly && d.size == e.facts.size && d.modifiedNs == e.facts.modifiedNs);
 }
 
 bool LoopDetector::wantsSystem (const LoopIndex::Entry& e)
@@ -271,6 +271,10 @@ void LoopDetector::post (RootWork& work)
 
 void LoopDetector::store (RootWork& work, const std::string& path, LoopIndex::Analysis analysis)
 {
+    // It couldn't be read: nothing's known, so it's still to be analyzed
+    if (! analysis.detected.present)
+        return;
+
     if (const auto* entry = work.index->find (path))
     {
         analysis.tempoFactor = entry->tempoFactor;
@@ -478,7 +482,14 @@ LoopIndex::Analysis LoopDetector::analyze (const juce::File& file, const LoopInd
 
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-    if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate > 0)
+    // Not even opened (its drive just unplugged, say): not analyzed, so it's tried again another time
+    if (reader == nullptr && ! juce::FileInputStream (file).openedOk())
+    {
+        d.present = false;
+        return result;
+    }
+
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0 || ! (reader->sampleRate > 0)
         || reader->sampleRate > maxFileRate || (double) reader->lengthInSamples / reader->sampleRate > longestSeconds)
         return result;
 
@@ -486,7 +497,13 @@ LoopIndex::Analysis LoopDetector::analyze (const juce::File& file, const LoopInd
     const auto length = (int) reader->lengthInSamples;
     const auto seconds = length / rate;
     juce::AudioBuffer<float> buffer ((int) juce::jlimit (1u, 2u, reader->numChannels), length);
-    reader->read (&buffer, 0, length, 0, true, buffer.getNumChannels() > 1);
+    buffer.clear();
+
+    if (! reader->read (&buffer, 0, length, 0, true, buffer.getNumChannels() > 1))
+    {
+        d.present = false;
+        return result;
+    }
 
     std::vector<float> mono ((size_t) length, 0.0f);
 

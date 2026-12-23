@@ -1103,6 +1103,39 @@ void testStudio()
 }
 } // namespace
 
+// Mono Fold turned up long after the sound stopped doesn't bring back what was in it when it was turned down
+void testFoldForgets()
+{
+    const double rate = 48000.0;
+    Double d;
+    DoubleControls c;
+    c.monoFold = 1.0;
+    d.setControls (c);
+    d.prepare (rate);
+    std::mt19937 random (7);
+    std::uniform_real_distribution<float> noise (-0.3f, 0.3f);
+    const auto play = [&] (double seconds, bool sounding)
+    {
+        float loudest = 0.0f;
+        std::vector<float> l (64), r (64);
+        for (int b = 0; b < (int) (seconds * rate / 64.0); ++b)
+        {
+            for (size_t i = 0; i < l.size(); ++i) l[i] = r[i] = sounding ? noise (random) : 0.0f;
+            d.process (l.data(), r.data(), true, (int) l.size());
+            for (size_t i = 0; i < l.size(); ++i) loudest = std::max ({ loudest, std::abs (l[i]), std::abs (r[i]) });
+        }
+        return loudest;
+    };
+    play (1.0, true);
+    c.monoFold = 0.0;
+    d.setControls (c);
+    play (1.5, true);
+    play (6.0, false);
+    c.monoFold = 1.0;
+    d.setControls (c);
+    checkRange ("Double: Mono Fold turned up in silence: loudest", play (0.5, false), 0.0, 1.0e-3);
+}
+
 int main()
 {
     testMonoSum();
@@ -1116,6 +1149,7 @@ int main()
     testSilence();
     testWidth();
     testDouble();
+    testFoldForgets();
     testStudio();
     testMicroPitch();
     testCost();

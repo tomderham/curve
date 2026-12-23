@@ -1343,6 +1343,19 @@ void testCost()
         std::snprintf (name, sizeof name, "Time to make the responses at %.0f Hz (sanitized build, s)", rate);
         checkCost (name, seconds, 0.0, 1.0);
     }
+
+    // A bare room takes far longer: given up on when asked, with nothing made
+    {
+        Settings bare;
+        bare.model = Model::natural;
+        bare.treatment = 0.0;
+        const auto start = std::chrono::steady_clock::now();
+        const auto due = start + std::chrono::milliseconds (100);
+        const auto m = makeResponses (48000.0, bare, [due] { return std::chrono::steady_clock::now() > due; });
+        checkTrue ("A bare room given up on: nothing made", m[0][0].empty());
+        checkCost ("A bare room given up on after 0.1 s: over by then (sanitized build, s)",
+                   std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count(), 0.0, 2.5);
+    }
 }
 }
 

@@ -54,7 +54,7 @@ El deslizador ajusta el volumen propio de la interfaz de salida, como hace el me
 
 ## Pie
 
-- **Show Editor:** abre el editor. Si ya está abierto, el botón lo oculta, o lo trae al frente si está detrás de otras ventanas o en otro Espacio.
+- **Show Editor:** abre el editor. Si ya está abierto, el botón lo oculta, o lo trae al frente si está detrás de otras ventanas o en otro Space.
 - **Hide Plug-in Windows:** oculta a la vez las ventanas de plug-ins abiertas del preset, y Show Plug-in Windows las vuelve a mostrar. Consulta [Ventanas de plug-ins](editor.md).
 
 Mientras Curve tiene icono en el Dock, estas opciones también están en el menú del icono: haz clic en él con el botón derecho.
@@ -67,5 +67,5 @@ Selecciona Settings > Preferences... y luego la pestaña Menu Bar:
 |---|---|---|
 | Use legacy menu | Al hacer clic en el icono de la barra de menús se abre el menú de Curve en lugar del panel. | Desactivado |
 | Menu Bar Panel Shows | Elige qué secciones mostrar: Tools, Plug-ins, Output controls, Output volume, Output level meter y Tempo and transport. | Todas excepto Tools y Tempo and transport |
-| Panel Background | Frosted (same as macOS menus), Liquid Glass, que sigue el ajuste de Liquid Glass de Ajustes del Sistema > Apariencia, o Solid. | Frosted |
+| Panel Background | Frosted (same as macOS menus), Liquid Glass, que sigue el ajuste de Liquid Glass de Ajustes del Sistema > Aspecto, o Solid. | Frosted |
 | Panel Appearance | Follow System, Light o Dark. | Follow System |

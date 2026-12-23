@@ -1,6 +1,6 @@
 # O master
 
-O master é um segundo grafo que roda depois do seu preset. Ele tem presets próprios, que você escolhe separadamente dos seus presets. Use-o para processamentos que dependem de onde você está ouvindo, e não do que está tocando: correção para fones de ouvido ou caixas de som, um limitador ou um plug-in utilitário que você quer em algumas configurações e em outras não.
+O master é um segundo grafo que roda depois do seu preset. Ele tem presets próprios, que você escolhe separadamente dos seus presets. Use-o para processamentos que dependem do que você usa para ouvir, e não do que está tocando: correção para fones de ouvido ou caixas de som, um limitador ou um plug-in utilitário que você quer em algumas configurações e em outras não.
 
 Por exemplo, você pode ter presets para guitarra, piano e uma faixa de acompanhamento, e presets de master para seus fones de ouvido e seus monitores de estúdio. Combine qualquer preset com qualquer preset de master. Trocar de preset não recarrega os plug-ins do master, e o master continua tocando durante a troca.
 
@@ -38,7 +38,7 @@ No editor do master, clique no ícone de menu no canto superior esquerdo para:
 - **Show Master Presets in Finder**.
 - **Bus from Presets**: quantos canais o nó Master e From Preset têm. É o mesmo para todos os presets, estéreo por padrão. Alterá-lo remove as conexões com canais que não existem mais.
 
-O Curve lembra o último preset de master escolhido e o carrega quando ele é necessário. Quando você muda para um preset sem node Master, os plug-ins do master são descarregados, para que um master pesado, por exemplo um com um instrumento, não ocupe memória enquanto nada toca por ele. As alterações não salvas do master são descartadas, como as de um preset quando você muda para outro. Mudar entre presets que têm ambos um node Master mantém o master como está.
+O Curve lembra o último preset de master escolhido e o carrega quando ele é necessário. Quando você muda para um preset sem nó Master, os plug-ins do master são descarregados, para que um master pesado, por exemplo um com um instrumento, não ocupe memória enquanto nada toca por ele. As alterações não salvas do master são descartadas, como as de um preset quando você muda para outro. Mudar entre presets que têm ambos um nó Master mantém o master como está.
 
 ## Trocar de preset de master
 
@@ -48,10 +48,10 @@ Você também pode percorrer os presets de master com um controlador MIDI. Veja 
 
 ## Bom saber
 
-- O master segue o andamento e o transporte do preset. Ele não tem os seus próprios.
+- O master segue o tempo e o transporte do preset. Ele não tem os seus próprios.
 - O MIDI dos seus controladores chega à entrada MIDI do master, assim como à do preset. Os mapeamentos MIDI e o MIDI Learn valem apenas para os nós do preset.
 - Show/Hide Plug-in Windows, Restore Window Layout e o bloqueio das janelas de plug-ins agem sobre as janelas do preset, não sobre as do master.
-- O master tem um layout de janelas próprio: abra as janelas dos plug-ins dele e escolha Save Window Layout no editor do master. As janelas dele abrem quando você escolhe o preset de master e quando você muda de um preset sem node Master para um com ele. Elas fecham quando você muda para um preset sem node Master.
+- O master tem um layout de janelas próprio: abra as janelas dos plug-ins dele e escolha Save Window Layout no editor do master. As janelas dele abrem quando você escolhe o preset de master e quando você muda de um preset sem nó Master para um com ele. Elas fecham quando você muda para um preset sem nó Master.
 - Um preset de master não tem nó Audio Input: traga esse som pelo preset.
 - Um preset de master pode ter um nó [Interface Loopback (In)](loopback.md), em Audio I/O no menu do clique com o botão direito. Por exemplo, ele pode enviar o que o seu Mac toca direto para a correção dos seus alto-falantes, enquanto você usa os presets para instrumentos. Ele só funciona enquanto o preset tiver um nó Master: com outros presets, o áudio do seu Mac vai direto para a interface, sem a correção, a menos que o preset tenha seu próprio nó Interface Loopback (In) conectado. Se o preset também tiver um nó Interface Loopback (In) conectado, os dois são ouvidos, e o som fica dobrado se ambos chegarem às mesmas saídas.
 - Presets de master não têm cenas.

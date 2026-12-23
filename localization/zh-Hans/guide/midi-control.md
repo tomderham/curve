@@ -61,7 +61,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 点按编辑器窗口左上角的菜单图标，然后选择 MIDI Mappings for Current Preset...，即可查看已载入预设的映射。在你使用 MIDI Learn 或切换预设时，该窗口可以保持打开。对于每个映射，你可以设置：
 
 - **Mode：** Range，旋钮或推子设置数值；Toggle，每按一次在两个值之间切换；或 Follow，目标跟随按钮，按住或锁定时为开。
-- **Input:** 旋钮、推子或踏板从行程一端到另一端发送的值，不更改则为 0–127。如果表情踏板到不了 0 或 127，使参数始终达不到 From 或 To，请点击 Learn，把踏板从一端完全移到另一端，然后点击 Done。也可以输入这两个值，例如 5–120。Input 仅用于 Range 模式。
+- **Input:** 旋钮、推子或踏板从行程一端到另一端发送的值，不更改则为 0–127。如果表情踏板到不了 0 或 127，使参数始终达不到 From 或 To，请点按 Learn，把踏板从一端完全移到另一端，然后点按 Done。也可以输入这两个值，例如 5–120。Input 仅用于 Range 模式。
 - **From 和 To：** 旋钮或推子移动的数值范围。范围越窄，步进越精细，例如 Gain 节点上的 -20 dB 到 +6 dB。对于 Toggle 和 Follow，它们分别是关和开的值。可以按参数的单位输入数值，或输入百分比，例如 25%。
 - **Invert：** 反转控件方向。
 
@@ -97,20 +97,21 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Volume | Mode、Curve、Restart、Position、Min Volume、Rise 和 Sensitivity |
 | Pan | 声像 |
 | Clipper | Ceiling |
-| Tuner | 静音、基准音和 Tone |
+| Tuner | Mute、Reference 和 Tone |
 | Stereo Utility | 模式和宽度 |
 | Widener | Model、它的按钮和它的旋钮 |
-| Headphone Crossfeed | Model、强度和 Angle |
+| Headphone Crossfeed | Model、Amount 和 Angle |
 | Headphone Speaker Emulation | Model、Finish、Monitors、Console、Hold Level 和它的旋钮 |
 | A/B Switch | Select |
 | Audio Recorder | 录音开始和停止，以及 Auto（有声音时开始） |
 | Looper | Loop、Stop/Play、Undo/Redo、Clear、Play Once、Loop Volume、Older Layers、Reverse 和 Half Speed |
 | Player | Play/Pause、Stop、Next Track、Previous 和 Level |
 | Loop Player | Play/Pause、Stop/Play、Play Slot 1–8、Next Slot、Previous Slot、Launch、Pitch、Speed、Sync、Time 和 Level |
-| Metronome | 音量、重音和 Clicks |
-| Music Remote | Play/Pause、Next Track 和 Previous Track |
+| Metronome | Volume、Accent 和 Clicks |
+| Music Remote | Play/Pause、Next Track、Previous Track 和 Volume |
 | Score Viewer | Next Page 和 Previous Page |
 | IR Loader | Next IR 和 Previous IR，以及它的旋钮 |
 | NAM Loader | Next Model 和 Previous Model、Output Mode，以及它的旋钮 |
+| 其他效果器，例如 Compressor、Drive、Phaser 和 Reverb | Model（如有多种可选）、按钮和旋钮 |
 
 Invert Phase 以及 Mid/Side Encoder 和 Decoder 没有设置，因此请改为映射它们的旁通。Sample Delay 无法映射。

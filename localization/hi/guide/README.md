@@ -22,7 +22,7 @@ Curve, macOS के लिए एक मुफ़्त और हल्का �
 - [Curve Plug-ins](curve-plugins.md): बिल्ट-इन प्लग-इन की विंडो और प्रीसेट कैसे काम करते हैं, और हर प्लग-इन का वर्णन कहाँ है।
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [ऐम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
+- [एम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
 - [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter

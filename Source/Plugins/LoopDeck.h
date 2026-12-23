@@ -415,7 +415,7 @@ public:
         if (shown != slot)
         {
             slot = shown;
-            drag = Drag::none;
+            drag = grabbed = Drag::none;
         }
 
         const auto& s = node.getSlot (slot);
@@ -1174,7 +1174,7 @@ private:
             pitch.marks.push_back (i);
 
         pitch.textFromValueFunction = [] (double v) { return LoopText::semitones (juce::roundToInt (v)); };
-        pitch.valueFromTextFunction = [] (const juce::String& t) { return (double) t.retainCharacters ("-0123456789").getIntValue(); };
+        pitch.valueFromTextFunction = [] (const juce::String& t) { return (double) t.retainCharacters ("-.0123456789").getDoubleValue(); };
         pitch.setTooltip ("Pitch in semitones; click the number to type, double-click for 0");
 
         // With gestures, here and below, so MIDI Learn picks these up

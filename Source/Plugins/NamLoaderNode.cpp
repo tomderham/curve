@@ -397,12 +397,14 @@ bool NamLoaderNode::waitUntilLoaded (int milliseconds)
 
 void NamLoaderNode::requestLoad (bool force)
 {
-    // Slim only matters to a slimmable model: for others it doesn't load the model again
+    // Slim only matters to a slimmable model: for others it stays as it was loaded with, or the
+    // model would be loaded again for nothing
     const auto info = loader->getInfo();
     const bool knownNotSlimmable = info.status == Info::Status::loaded && ! info.model.slimmable && loader->getInfoFile() == file;
-    const double slim = knownNotSlimmable ? 0.0 : (double) slimParam->get();
+    if (! knownNotSlimmable)
+        postedSlim = (double) slimParam->get();
 
-    loader->post ({ file, preparedRate, preparedBlock, slim }, force);
+    loader->post ({ file, preparedRate, preparedBlock, postedSlim }, force);
 }
 
 void NamLoaderNode::parameterValueChanged (int index, float newValue)

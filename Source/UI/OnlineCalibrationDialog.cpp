@@ -341,9 +341,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
                 return;
 
             safeThis->refreshButton.setEnabled (true);
-            safeThis->statusLabel.setText (msg, juce::dontSendNotification);
-            safeThis->refreshSourceDropdown();
-            safeThis->applyFilter();
+            safeThis->showSyncResult (msg);
         });
     };
     addAndMakeVisible (refreshButton);
@@ -454,9 +452,7 @@ OnlineCalibrationDialog::OnlineCalibrationDialog (Mode dialogMode)
             if (safeThis == nullptr)
                 return;
 
-            safeThis->statusLabel.setText (msg, juce::dontSendNotification);
-            safeThis->refreshSourceDropdown();
-            safeThis->applyFilter();
+            safeThis->showSyncResult (msg);
         });
     }
 }
@@ -762,8 +758,15 @@ void OnlineCalibrationDialog::textEditorEscapeKeyPressed (juce::TextEditor&)
 
 void OnlineCalibrationDialog::changeListenerCallback (juce::ChangeBroadcaster*)
 {
+    // The list is new, not the message on how fetching it went, which may already be shown
+    showSyncResult (statusLabel.getText());
+}
+
+void OnlineCalibrationDialog::showSyncResult (const juce::String& message)
+{
     refreshSourceDropdown();
-    applyFilter();
+    applyFilter();   // clears the message
+    statusLabel.setText (message, juce::dontSendNotification);
 }
 
 void OnlineCalibrationDialog::confirmSelection()

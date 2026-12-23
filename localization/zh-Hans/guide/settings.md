@@ -7,6 +7,7 @@ Settings 菜单是[菜单栏面板](menu-bar-panel.md)右上角的齿轮，也�
 | Audio Settings... | 选择音频和 MIDI 设备。请参阅[音频设置和设备](audio-settings.md)。 |
 | Plug-in Manager | 扫描和管理插件。请参阅[入门指南](getting-started.md)。 |
 | Preferences... | 打开 Preferences 窗口，见下文。 |
+| Restore Window Layout | 位于面板的菜单中。让预设的插件窗口恢复到其布局中的样子。请参阅[窗口布局](editor.md)。 |
 | Lock Plug-in Windows for This Preset | 位于面板的菜单中。将预设的插件窗口锁定在原位。请参阅[插件窗口](editor.md)。 |
 | Curve Help | 打开本指南。 |
 | About Curve | 显示版本和许可证信息。 |
@@ -32,7 +33,7 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | 在 Curve 运行期间也会存储这些更改，以便在崩溃后恢复。少数插件在存储其设置时会短暂中断音频。 | 关 |
 | Auto-Check for App Updates | 自动检查新版本。 | 开 |
 | Check for Updates... | 立即检查新版本。 | |
-| Record audio diagnostics for 24 hours | 记录音频的运行情况，帮助找出爆音、断音或延迟的原因。24 小时后自动关闭。Show Log in Finder 会显示该文件。请参阅[故障排除](troubleshooting.md)。 | Off |
+| Record audio diagnostics for 24 hours | 记录音频的运行情况，帮助找出爆音、断音或延迟的原因。24 小时后自动关闭。Show Log in Finder 会显示该文件。请参阅[故障排除](troubleshooting.md)。 | 关 |
 
 ### 菜单栏 (Menu Bar)
 
@@ -77,5 +78,6 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Next Preset Control, Previous Preset Control | 控制器上用于逐个切换预设的按钮。 | |
 | Clear Preset Controls | 移除这两个按钮分配。 | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 控制器上用于显示或隐藏插件窗口、让它们恢复到窗口布局中的样子，或切换 Curve 输出开关的按钮。请参阅[全局控制](midi-control.md)。 | |
+| Next Master, Previous Master | 控制器上用于切换到下一个或上一个[母线预设](master.md)的按钮。 | |
 
 已载入预设自己的 MIDI 映射位于编辑器菜单的 MIDI Mappings for Current Preset... 中。请参阅 [MIDI 控制](midi-control.md)。

@@ -86,6 +86,25 @@ void LooperNode::prepareToPlay (double sampleRate, int)
     // Kept through a re-prepare at the same rate, e.g. a change elsewhere in the graph
     if (! juce::approximatelyEqual (rate, currentSampleRate) || loops[0].getNumSamples() != samples)
     {
+        // At another rate, the loop is taken along, at its own pitch, stopped, with nothing to undo:
+        // the one waiting to be loaded, if there is one. A recording not finished isn't a loop yet
+        const auto current = getState();
+        juce::AudioBuffer<float> kept;
+        int keptLength = 0;
+
+        if (loadedLoop != nullptr)
+        {
+            kept = std::move (*loadedLoop);
+            keptLength = kept.getNumSamples();
+        }
+        else if (current == State::playing || current == State::overdubbing || current == State::stopped)
+        {
+            kept.makeCopyOf (loops[active.load()]);
+            keptLength = loopLength.load();
+        }
+
+        const auto ratio = currentSampleRate / rate;
+        const auto keptLayers = juce::jmax (1, loadedLoop != nullptr ? 1 : layers.load()), keptBars = loadedLoop != nullptr ? 0 : bars.load();
         currentSampleRate = rate;
 
         for (auto& loop : loops)
@@ -105,8 +124,21 @@ void LooperNode::prepareToPlay (double sampleRate, int)
         dubIndex = -1;
         pendingRequest.store (none);
 
-        // One still waiting to be taken is at the old rate, and may be longer than there's room for now
         loadedLoop.reset();
+
+        if (keptLength > 0)
+        {
+            const auto length = juce::jlimit (1, samples, juce::roundToInt (keptLength / ratio));
+
+            for (int ch = 0; ch < 2; ++ch)
+                FileResampler::resample (kept.getReadPointer (juce::jmin (ch, kept.getNumChannels() - 1)), keptLength, ratio,
+                                         loops[active.load()].getWritePointer (ch), length);
+
+            loopLength = length;
+            layers = keptLayers;
+            bars = keptBars;
+            state = (int) State::stopped;
+        }
     }
 
     level.reset (rate, 0.05);

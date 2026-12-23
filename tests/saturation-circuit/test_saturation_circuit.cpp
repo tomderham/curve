@@ -875,6 +875,48 @@ void testCost (const NamedDesign& p, double limitNs)
 }
 } // namespace
 
+// Drive moved right across at once: it waits for its level match, so there's no burst before it. Loudest in the
+// half second after, against the louder of the two settled levels
+void testDriveJumps()
+{
+    const double rate = 48000.0;
+    const struct { const char* name; const Design* design; double most; } pedals[] {
+        { "Tube", &TubePreamp::design, 5.0 }, { "Two-stage fuzz", &TwoStageFuzz::design, 6.0 }, { "Contour distortion", &Contour::design, 3.0 } };
+    for (const auto& p : pedals)
+        for (double to : { 12.0, -12.0 })
+        {
+            CircuitPedal<4> pedal (*p.design);
+            Knobs k;
+            k.gain = 0.5;
+            k.driveDb = -to;
+            pedal.setControls (k);
+            pedal.prepare (rate, 1);
+            std::vector<float> block (128);
+            double t = 0.0, before = 0.0, jump = 0.0, after = 0.0;
+            for (int b = 0; b < 750; ++b)
+            {
+                if (b == 375) { k.driveDb = to; pedal.setControls (k); }
+                for (auto& x : block)
+                {
+                    x = (float) (0.2 * (std::sin (2.0 * 3.14159265358979 * 110.0 * t) + 0.5 * std::sin (2.0 * 3.14159265358979 * 330.0 * t)));
+                    t += 1.0 / rate;
+                }
+                float* data[1] = { block.data() };
+                pedal.process (data, 1, (int) block.size());
+                for (auto x : block)
+                {
+                    const double a = std::abs (x);
+                    if (b > 300 && b < 375) before = std::max (before, a);
+                    if (b >= 375 && b < 562) jump = std::max (jump, a);
+                    if (b > 650) after = std::max (after, a);
+                }
+            }
+            char name[160];
+            std::snprintf (name, sizeof name, "%s: Drive %+.0f to %+.0f dB at once: loudest re settled (dB)", p.name, -to, to);
+            checkRange (name, 20.0 * std::log10 (jump / std::max (before, after)), -0.5, p.most);
+        }
+}
+
 int main()
 {
     testLinear();
@@ -884,6 +926,7 @@ int main()
     testJfet();
     testTriode();
     testTube();
+    testDriveJumps();
 
     const NamedDesign designs[] {
         { "Three-band LED distortion", &ThreeBand::design, { "gain", "bass", "mid", "treble" } },

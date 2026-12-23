@@ -61,7 +61,7 @@ As mensagens MIDI mapeadas não são repassadas aos plug-ins pelo nó MIDI Input
 Clique no ícone de menu no canto superior esquerdo da janela do editor e selecione MIDI Mappings for Current Preset... para ver os mapeamentos do preset carregado. A janela pode ficar aberta enquanto você usa o MIDI Learn ou alterna presets. Para cada mapeamento, você pode definir:
 
 - **Mode:** Range, em que um botão giratório ou fader define o valor; Toggle, em que cada toque alterna entre dois valores; ou Follow, em que o destino segue um botão, ativo enquanto ele estiver pressionado ou travado.
-- **Input:** os valores que um botão, fader ou pedal envia de uma ponta à outra do seu curso, 0–127 se você não mudar. Se um pedal de expressão não chega a 0 ou 127, de modo que o parâmetro nunca alcança totalmente From ou To, clique em Learn, mova o pedal de uma ponta à outra e clique em Done. Ou digite os dois valores, por exemplo 5–120. Input vale apenas para o modo Range.
+- **Input:** os valores que um botão giratório, fader ou pedal envia de uma ponta à outra do seu curso, 0–127 se você não mudar. Se um pedal de expressão não chega a 0 ou 127, de modo que o parâmetro nunca alcança totalmente From ou To, clique em Learn, mova o pedal de uma ponta à outra e clique em Done. Ou digite os dois valores, por exemplo 5–120. Input vale apenas para o modo Range.
 - **From e To:** os valores entre os quais um botão giratório ou fader se move. Uma faixa mais estreita dá passos mais finos, por exemplo de -20 dB a +6 dB em um nó Gain. Para Toggle e Follow, são os valores de desligado e ligado. Digite um valor na unidade do parâmetro ou uma porcentagem como 25%.
 - **Invert:** inverte o controle.
 
@@ -97,7 +97,7 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise e Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
-| Tuner | Mute, referência e Tone |
+| Tuner | Mute, Reference e Tone |
 | Stereo Utility | Mode e width |
 | Widener | Modelo, seus botões e seus controles |
 | Headphone Crossfeed | Modelo, Amount e Angle |
@@ -108,9 +108,10 @@ Clique em MIDI Learn... ao lado de um deles e pressione o botão no controlador.
 | Player | Play/Pause, Stop, Next Track, Previous e Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time e Level |
 | Metronome | Volume, Accent e Clicks |
-| Music Remote | Play/Pause, Next Track e Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track e Volume |
 | Score Viewer | Next Page e Previous Page |
 | IR Loader | Next IR e Previous IR, e seus controles |
 | NAM Loader | Next Model e Previous Model, Output Mode e seus controles |
+| Os demais efeitos, como Compressor, Drive, Phaser e Reverb | O modelo, quando há mais de um, seus botões e seus controles |
 
 Invert Phase e o Mid/Side Encoder e Decoder não têm ajustes, então mapeie o bypass deles. O Sample Delay não pode ser mapeado.

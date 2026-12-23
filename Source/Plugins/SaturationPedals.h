@@ -1209,7 +1209,7 @@ public:
         measurement.active = false;
         reset();
         updateLevelMatch (std::numeric_limits<int>::max());
-        levelMatch.snap();
+        appear.snap();
     }
 
     /** Starts afresh. On the audio thread too (a switch to this circuit, or bypass switched off):
@@ -1218,7 +1218,7 @@ public:
     void reset()
     {
         applyTargets();
-        drive.snap(); gain.snap(); tone.snap(); bass.snap(); mid.snap(); treble.snap(); contour.snap(); level.snap();
+        gain.snap(); tone.snap(); bass.snap(); mid.snap(); treble.snap(); contour.snap(); level.snap();
         applyKnobs();
         const bool matchKept = matchedOnce && ! measurement.active && ! moved (matched.driveDb, target.driveDb)
                             && ! moved (matched.gain, target.gain) && matched.clip == target.clip;
@@ -1226,9 +1226,12 @@ public:
         {
             matchedOnce = false;
             measurement.active = false;
-            levelMatch.target = 0.0;
         }
+        appear.target = matchKept ? 1.0 : 0.0;
+        appear.snap();
+        drive.snap();
         levelMatch.snap();
+        updateScales();
         for (auto& ch : channels)
         {
             ch.os.reset();
@@ -1313,8 +1316,13 @@ public:
 
         for (int n = 0; n < numSamples; ++n)
         {
-            drive.step (smoothing);
-            levelMatch.step (smoothing);
+            if (drive.moving() || levelMatch.moving())
+            {
+                drive.step (smoothing);
+                levelMatch.step (smoothing);
+                updateScales();
+            }
+            appear.step (smoothing);
             level.step (smoothing);
             if (--countdown <= 0)
             {
@@ -1327,8 +1335,8 @@ public:
                 }
             }
 
-            const double in = drive.current * Pedal::voltsAtFullScale;
-            const double out = levelMatch.current * level.current / Pedal::voltsAtFullScale;
+            const double in = inputScale;
+            const double out = outputScale * appear.current * level.current;
             for (int c = 0; c < count; ++c)
             {
                 auto& ch = channels[(size_t) c];
@@ -1426,7 +1434,6 @@ private:
 
     void applyTargets() noexcept
     {
-        drive.target = gainFor (target.driveDb);
         level.target = gainFor (target.levelDb);
         gain.target = std::clamp (target.gain, 0.0, 1.0);
         tone.target = std::clamp (target.tone, 0.0, 1.0);
@@ -1526,6 +1533,27 @@ private:
         return true;
     }
 
+    /** A level match measured: Drive goes where it was measured, and the level with it. Never Drive
+        ahead of its match, which would be as loud as Drive is far for the blocks a match takes. */
+    void setLevelMatch (double match) noexcept
+    {
+        levelMatch.target = std::log (std::max (match, 1e-9));
+        drive.target = std::log (gainFor (matched.driveDb));
+        if (appear.target < 1.0)   // the first since a reset, from silence
+        {
+            appear.target = 1.0;
+            drive.snap();
+            levelMatch.snap();
+        }
+        updateScales();
+    }
+
+    void updateScales() noexcept
+    {
+        inputScale = std::exp (drive.current) * Pedal::voltsAtFullScale;
+        outputScale = std::exp (levelMatch.current) / Pedal::voltsAtFullScale;
+    }
+
     /** Starts a level match when Drive, Gain or a switch has moved since the last, and runs the one
         in progress for up to maxSteps reference samples. One finishing before the controls move on
         is followed by another.
@@ -1544,7 +1572,7 @@ private:
             measurement.second = false;
             if (design.realGain && ! moved (target.driveDb, 0.0))
             {
-                levelMatch.target = 1.0;
+                setLevelMatch (1.0);
                 return;
             }
             Knobs first = target;
@@ -1556,7 +1584,7 @@ private:
         {
             if (! design.realGain)
             {
-                levelMatch.target = Pedal::levelMatchFor (measurement.gain);
+                setLevelMatch (Pedal::levelMatchFor (measurement.gain));
                 return;
             }
             if (! measurement.second)
@@ -1571,8 +1599,8 @@ private:
             }
             // Pedal::levelMatchFor() bounds it; a circuit turned all the way down has neither
             const double tiny = 1e-6;
-            levelMatch.target = measurement.unity < tiny || measurement.gain < tiny
-                                    ? 1.0 : Pedal::levelMatchFor (measurement.gain / measurement.unity);
+            setLevelMatch (measurement.unity < tiny || measurement.gain < tiny
+                               ? 1.0 : Pedal::levelMatchFor (measurement.gain / measurement.unity));
             return;
         }
     }
@@ -1588,7 +1616,10 @@ private:
     Measurement measurement;
     int countdown = 0;
     double sampleRate = 48000.0, smoothing = 0.01;
-    Smoothed drive, gain, tone, bass, mid, treble, contour, level, levelMatch;
+    Smoothed gain, tone, bass, mid, treble, contour, level;
+    Smoothed drive, levelMatch;   // natural logs, so as one rises the other falls as much, all the way
+    Smoothed appear;              // 0 until there's a level match, then 1
+    double inputScale = 1.0, outputScale = 1.0;
 };
 } // namespace Pedals
 } // namespace SaturationDsp

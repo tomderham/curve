@@ -25,9 +25,9 @@ public:
 
     ~Builder() override
     {
-        signalThreadShouldExit();
-        notify();
-        stopThread (4000);
+        // Without a time limit, as killing it would leave what it holds: it gives up on a room soon
+        // after it's asked to
+        stopThread (-1);
     }
 
     void run() override
@@ -40,7 +40,10 @@ public:
             if (rate > 0.0)
             {
                 busy = true;
-                owner.build (rate, owner.currentSettings());
+                owner.build (rate, owner.currentSettings(), [this, rate]
+                {
+                    return threadShouldExit() || std::abs (rate - owner.preparedRate.load()) >= 0.01;
+                });
                 busy = false;
             }
 
@@ -251,7 +254,7 @@ double SpeakerEmulationNode::getTailLengthSeconds() const
     return SpeakerEmulationDsp::responseSeconds (currentSettings());
 }
 
-void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settings& settings)
+void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settings& settings, const SpeakerEmulationDsp::ShouldStop& shouldStop)
 {
     const std::lock_guard<std::mutex> lock (buildLock);
 
@@ -266,7 +269,12 @@ void SpeakerEmulationNode::build (double rate, const SpeakerEmulationDsp::Settin
     auto sameButLevel = builtSettings;
     sameButLevel.holdLevel = settings.holdLevel;
     if (std::abs (rate - builtRate) >= 0.01 || settings != sameButLevel)
-        builtResponses = SpeakerEmulationDsp::makeResponses (rate, settings);
+    {
+        auto made = SpeakerEmulationDsp::makeResponses (rate, settings, shouldStop);
+        if (shouldStop())
+            return;
+        builtResponses = std::move (made);
+    }
 
     auto responses = builtResponses;
     if (const double gain = SpeakerEmulationDsp::outputGain (settings); gain != 1.0)
@@ -304,8 +312,9 @@ bool SpeakerEmulationNode::waitUntilBuilt (int milliseconds)
     while (juce::Time::getMillisecondCounter() < end)
     {
         {
-            const std::lock_guard<std::mutex> lock (buildLock);
-            if (std::abs (preparedRate.load() - builtRate) < 0.01 && currentSettings() == builtSettings && ! builder->busy)
+            // Held for as long as a room takes to make
+            const std::unique_lock<std::mutex> lock (buildLock, std::try_to_lock);
+            if (lock.owns_lock() && std::abs (preparedRate.load() - builtRate) < 0.01 && currentSettings() == builtSettings && ! builder->busy)
                 return true;
         }
         juce::Thread::sleep (5);
@@ -416,11 +425,13 @@ void SpeakerEmulationNode::prepareToPlay (double sampleRate, int samplesPerBlock
     player.setSettings (s);
     player.prepare (sampleRate, 2, maxBlock);   // keeps what's playing, if it's for this rate
 
-    // Here, so there's a room from the start; changes are made by the builder (a few tens of ms)
-    preparedRate = sampleRate;   // first, so the builder makes none for the last rate after these
-    build (sampleRate, currentSettings());
+    // Waited for, so there's a room from the start (a few tens of ms), but not for a bare one, which
+    // can take seconds: it's heard once it's made. Rendering to a file has the time
+    preparedRate = sampleRate;   // the builder gives up on any for the last rate
     if (! builder->isThreadRunning())
         builder->startThread (juce::Thread::Priority::normal);
+    builder->notify();
+    waitUntilBuilt (isNonRealtime() ? 60000 : 1000);
 
     dryBuffer.setSize (2, maxBlock, false, true, false);
     currentSampleRate = sampleRate;

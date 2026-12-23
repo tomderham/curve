@@ -863,6 +863,27 @@ int main()
         checkRange ("picture: harmonic lows and highs move in turn (correlation)", c / std::sqrt (vl * vh + 1e-30), -1.0, -0.5);
     }
 
+    // Drive turned right down at once: what the filters held isn't made louder
+    {
+        Harmonic h;
+        AmpControls loud;
+        loud.driveDb = 18.0;
+        loud.intensity = 0.0;
+        h.setControls (loud);
+        h.prepare (rate, 1);
+        std::vector<float> block (128);
+        double t = 0.0, before = 0.0, jump = 0.0;
+        for (int b = 0; b < 750; ++b)
+        {
+            if (b == 375) { loud.driveDb = -24.0; h.setControls (loud); }
+            for (auto& x : block) { x = (float) (0.2 * std::sin (2.0 * 3.14159265358979 * 110.0 * t)); t += 1.0 / rate; }
+            float* data[1] = { block.data() };
+            h.process (data, 1, (int) block.size());
+            for (auto x : block) (b < 375 ? before : jump) = std::max (b < 375 ? (b > 200 ? before : 0.0) : jump, (double) std::abs (x));
+        }
+        checkRange ("Harmonic: Drive +18 to -24 dB at once: loudest after re before, dB", 20.0 * std::log10 (jump / before), -3.0, 4.0);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All tremolo tests passed" : "Some tremolo tests FAILED");
     return failures == 0 ? 0 : 1;
 }

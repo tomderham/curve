@@ -1672,7 +1672,7 @@ public:
     static constexpr double stageCathodeR = 4.7e3, stageCathodeC = 4e-6, gridSourceR = 0.5e6;
     static constexpr double highC = 250e-12, millerC = 90e-12;
     static constexpr double lowR = 220e3, lowC1 = 0.01e-6, lowC2 = 0.005e-6;
-    static constexpr double fullScaleVolts = 2.0, couplingHz = 20.0;
+    static constexpr double fullScaleVolts = 2.0, couplingHz = 20.0, driveGlideSeconds = 0.025;
     static constexpr int oversampling = 2;
 
     static double minHz() noexcept { return Oscillator::minHz(); }
@@ -1694,6 +1694,7 @@ public:
         lowBand.setAnalog (0.0, lowC2 * gridSourceR, 0.0,
                            1.0, lowC2 * gridSourceR + lowR * (lowC1 + lowC2), lowR * gridSourceR * lowC1 * lowC2, sampleRate);
         outputHighPass.set (couplingHz, sampleRate);
+        driveGlide = 1.0 - std::exp (-1.0 / (driveGlideSeconds * sampleRate));
 
         channels.assign ((size_t) std::max (1, numChannels), {});
         for (auto& ch : channels)
@@ -1718,7 +1719,7 @@ public:
     {
         oscillator.reset();
         wasPlaying = false;
-        runningInputScale = inputScaleFor (controls.driveDb);
+        runningDriveDb = controls.driveDb;
 
         scaleToIntensity();
 
@@ -1764,9 +1765,10 @@ public:
         const int count = std::min (numChannels, (int) channels.size());
         double top = 0.0;
 
-        // Drive moves sample by sample across the block, and the output's compensation with it
-        const double fromScale = runningInputScale, toScale = inputScaleFor (controls.driveDb);
-        runningInputScale = toScale;
+        // Drive glides, and the output's compensation with it: slowly enough that what the filters
+        // still hold from a high Drive isn't made louder as it's turned down
+        const bool driveMoving = std::abs (controls.driveDb - runningDriveDb) > 1.0e-6;
+        double inputScale = inputScaleFor (runningDriveDb);
 
         if (song.playing && ! wasPlaying && oscillator.transportStarted (syncPhase (song.division, song.ppq)))
             scaleToIntensity();
@@ -1782,7 +1784,11 @@ public:
                 return true;
             });
             top = lfo[0];
-            const double inputScale = fromScale + (toScale - fromScale) * (n + 1) / numSamples;
+            if (driveMoving)
+            {
+                runningDriveDb += driveGlide * (controls.driveDb - runningDriveDb);
+                inputScale = inputScaleFor (runningDriveDb);
+            }
             const double outputScale = -1.0 / (restingGain * highBandLevel() * inputScale);
 
             silent.stage.setSupply (silent.topSource, lfo[0]);
@@ -1891,7 +1897,7 @@ private:
     std::vector<Channel> channels;
     Channel silent;    // the LFO with no signal, for its thump
     typename Stage::State restState;
-    double restingGain = 1.0, runningInputScale = fullScaleVolts;
+    double restingGain = 1.0, runningDriveDb = 0.0, driveGlide = 1.0;
     bool wasPlaying = false;
     RelaxedValue shownTop;
 };

@@ -31,6 +31,6 @@ Custom Controlsは、自分で選んだコントロールを最大8つまで、�
 - [Modulationとフィルター](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter
 - [DelayとReverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Reverb
 
-## MIDIで学習できるコントロール
+## MIDI Learnに対応するコントロール
 
 各プラグインが公開しているコントロールについては、[MIDIコントロール](midi-control.md)を参照してください。

@@ -429,7 +429,7 @@ std::vector<Curve::EffectPresets::Preset> ModulationNode::makeFactoryPresets()
         { "Lush Chorus",     { { "model", "Chorus" }, { "chorusRate", 20.0 }, { "chorusDepth", 80.0 } } },
         { "Chorus Vibrato",  { { "model", "Chorus" }, { "chorusMode", "II" }, { "chorusRate", 50.0 }, { "chorusDepth", 60.0 } } },
         { "Analog Echo",     { { "model", "Analog Delay" }, { "repeatRate", 30.0 }, { "echo", 50.0 }, { "intensity", 45.0 } } },
-        { "Analog Slapback", { { "model", "Analog Delay" }, { "repeatRate", 75.0 }, { "echo", 45.0 }, { "intensity", 10.0 } } },
+        { "Analog Slapback", { { "model", "Analog Delay" }, { "repeatRate", 85.0 }, { "echo", 45.0 }, { "intensity", 10.0 } } },
         { "Warble",          { { "model", "Vibrato" }, { "vibratoRate", 35.0 }, { "vibratoDepth", 55.0 } } },
         { "Bass Chorus",     { { "model", "Bass Chorus" }, { "bassRate", 25.0 }, { "bassDepth", 50.0 }, { "bassLevel", 70.0 } } },
     };
@@ -707,6 +707,7 @@ juce::Range<double> ModulationNode::delayRange (Model model)
 
 void ModulationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    modelSwitch.prepare (sampleRate > 0.0 ? sampleRate : 48000.0);
     updateControls();
     runningModel = getModel();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -751,14 +752,26 @@ void ModulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     updateControls();
 
+    // Not yet prepared: the input passes through
+    if (dryBuffer.getNumSamples() <= 0)
+        return;
+
     // A model switched to starts afresh: at the top of its sweep, with no echoes, or with the
     // vibrato rising
-    const auto model = getModel();
-    if (model != runningModel)
-    {
-        runningModel = model;
-        resetModel (model);
-    }
+    modelSwitch.process (buffer, numChannels, bypassParam->isOn() && bypassMix >= 1.0f,
+                         [this] { return getModel() != runningModel; },
+                         [this]
+                         {
+                             runningModel = getModel();
+                             resetModel (runningModel);
+                         },
+                         [&] (juce::AudioBuffer<float>& part, int) { processRunning (part, numChannels); });
+}
+
+void ModulationNode::processRunning (juce::AudioBuffer<float>& buffer, int numChannels)
+{
+    const auto model = runningModel;
+    const int numSamples = buffer.getNumSamples();
 
     // Bypassed and faded out: the input passes through, and nothing runs (the readout follows
     // the model chosen meanwhile)
@@ -784,8 +797,6 @@ void ModulationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)    // not yet prepared: the input passes through
-        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

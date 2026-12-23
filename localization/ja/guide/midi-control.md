@@ -97,7 +97,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Volume | Mode、Curve、Restart、Position、Min Volume、Rise、Sensitivity |
 | Pan | パン |
 | Clipper | Ceiling |
-| Tuner | ミュート、基準音、Tone |
+| Tuner | Mute、Reference、Tone |
 | Stereo Utility | モードと幅 |
 | Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Model、Amount、Angle |
@@ -108,9 +108,10 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Player | Play/Pause、Stop、Next Track、Previous、Level |
 | Loop Player | Play/Pause、Stop/Play、Play Slot 1–8、Next Slot、Previous Slot、Launch、Pitch、Speed、Sync、Time、Level |
 | Metronome | Volume、Accent、Clicks |
-| Music Remote | Play/Pause、Next Track、Previous Track |
+| Music Remote | Play/Pause、Next Track、Previous Track、Volume |
 | Score Viewer | Next Page、Previous Page |
 | IR Loader | Next IR、Previous IR、各ノブ |
 | NAM Loader | Next Model、Previous Model、Output Mode、各ノブ |
+| Compressor、Drive、Phaser、Reverbなど、その他のエフェクト | Model（選べる場合）、各ボタン、各ノブ |
 
 Invert Phase、Mid/Side EncoderとDecoderには設定がないため、代わりにバイパスをマッピングします。Sample Delayはマッピングできません。

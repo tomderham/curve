@@ -505,6 +505,42 @@ static void testWindowCropIsEachScenes()
     CHECK (node (*createOtherScene (*whole, *cropped), 2)->getIntAttribute ("uiCropL_Normal") == 40);
 }
 
+// So are its zoom, its Custom Controls and its view
+static void testWindowViewIsEachScenes()
+{
+    auto set = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4" uiZoomW_Normal="400" uiZoomH_Normal="300" uiCompact_Normal="1" uiCompactW_Normal="200" uiCompactH_Normal="100" uiCompactCtl_Normal="a" uiCompactPrg_Normal="1" uiView_Normal="2" uiSpectrum_Normal="1"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+    auto plain = parse (R"(<FILTERGRAPH sceneGroup="g"><FILTER uid="2" x="0.5" y="0.4"><STATE>eq</STATE></FILTER></FILTERGRAPH>)");
+
+    CHECK (shareGraph (*set, *plain));
+    CHECK (shareStructure (*set, *plain));
+    CHECK (! node (*createOtherScene (*set, *plain), 2)->hasAttribute ("uiCompact_Normal"));
+    CHECK (node (*createOtherScene (*plain, *set), 2)->getIntAttribute ("uiView_Normal") == 2);
+}
+
+// Every property a window's arrangement is kept in, as PluginWindow.h names them, is each scene's own
+static void testEveryWindowPropertyIsEachScenes()
+{
+    const auto source = juce::File (__FILE__).getParentDirectory().getChildFile ("../../Source/UI/PluginWindow.h").loadFileAsString();
+    int found = 0;
+
+    for (int at = source.indexOf ("\"ui"); at >= 0; at = source.indexOf (at + 1, "\"ui"))
+    {
+        const auto name = source.substring (at + 1, source.indexOf (at + 1, "\""));
+
+        if (! name.endsWithChar ('_'))
+            continue;
+
+        ++found;
+
+        if (! isWindowAttribute (name + "Normal"))
+            std::printf ("Not taken as a window's: %s\n", name.toRawUTF8());
+
+        CHECK (isWindowAttribute (name + "Normal"));
+    }
+
+    CHECK (found >= 20);
+}
+
 // The time signature is each scene's own too, and none is 4/4
 static void testTimeSignatureIsEachScenes()
 {
@@ -604,6 +640,8 @@ int main()
     testOtherSceneFromBeforeLayoutsKeepsItsWindows();
     testTimeSignatureIsEachScenes();
     testWindowCropIsEachScenes();
+    testWindowViewIsEachScenes();
+    testEveryWindowPropertyIsEachScenes();
     testShareStructureIgnoresState();
     testPluginVersionIsIgnored();
     testSaveThatWouldLosePlugins();

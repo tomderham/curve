@@ -335,6 +335,7 @@ public:
     ~ScalingEditor() override
     {
         content.removeMouseListener (&labelClicks);
+        setConstrainer (nullptr);     // `limits`, which goes before the editor's base does
     }
 
     /** Whether the window can be set to show less (see HasWindowViews). */

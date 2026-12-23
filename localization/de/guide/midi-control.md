@@ -97,10 +97,10 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Volume | Mode, Curve, Restart, Position, Min Volume, Rise und Sensitivity |
 | Pan | Pan |
 | Clipper | Ceiling |
-| Tuner | Stummschaltung, Kammerton und Tone |
+| Tuner | Mute, Reference und Tone |
 | Stereo Utility | Modus und Breite |
 | Widener | Modell, seine Tasten und seine Regler |
-| Headphone Crossfeed | Modell, Stärke und Angle |
+| Headphone Crossfeed | Modell, Amount und Angle |
 | Headphone Speaker Emulation | Modell, Finish, Monitors, Console, Hold Level und seine Regler |
 | A/B Switch | Select |
 | Audio Recorder | Aufnahme starten und stoppen sowie Auto (Start bei Ton) |
@@ -108,9 +108,10 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Player | Play/Pause, Stop, Next Track, Previous und Level |
 | Loop Player | Play/Pause, Stop/Play, Play Slot 1–8, Next Slot, Previous Slot, Launch, Pitch, Speed, Sync, Time und Level |
 | Metronome | Volume, Accent und Clicks |
-| Music Remote | Play/Pause, Next Track und Previous Track |
+| Music Remote | Play/Pause, Next Track, Previous Track und Volume |
 | Score Viewer | Next Page und Previous Page |
 | IR Loader | Next IR und Previous IR sowie seine Regler |
 | NAM Loader | Next Model und Previous Model, Output Mode sowie seine Regler |
+| Die übrigen Effekte, etwa Compressor, Drive, Phaser und Reverb | Modell, sofern es eine Auswahl gibt, die Tasten und die Regler |
 
 Invert Phase sowie Mid/Side Encoder und Decoder haben keine Einstellungen, weise daher stattdessen ihren Bypass zu. Sample Delay lässt sich nicht zuweisen.

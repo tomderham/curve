@@ -545,6 +545,7 @@ void TremoloNode::updateControls (double bpm)
 
 void TremoloNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    modelSwitch.prepare (sampleRate > 0.0 ? sampleRate : 48000.0);
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     const int channels = juce::jmax (1, getTotalNumInputChannels());
 
@@ -621,23 +622,33 @@ void TremoloNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 
     updateControls (bpm);
 
+    // Not yet prepared: the input passes through
+    if (dryBuffer.getNumSamples() <= 0 || (int) partPointers.size() < numChannels)
+        return;
+
     // A model switched to starts afresh, at the start of its LFO's cycle
-    const auto model = getModel();
-    bool restarted = false;
-    if (model != runningModel)
-    {
-        runningModel = model;
-        resetModel (model);
-        restarted = true;
-    }
+    modelSwitch.process (buffer, numChannels, bypassParam->isOn() && bypassMix >= 1.0f,
+                         [this] { return getModel() != runningModel; },
+                         [this]
+                         {
+                             runningModel = getModel();
+                             resetModel (runningModel);
+                         },
+                         [&] (juce::AudioBuffer<float>& part, int start) { processRunning (part, numChannels, ppq + start * bpm / 60.0 / currentSampleRate, bpm, playing); });
+}
+
+void TremoloNode::processRunning (juce::AudioBuffer<float>& buffer, int numChannels, double ppq, double bpm, bool playing)
+{
+    const auto model = runningModel;
+    const int numSamples = buffer.getNumSamples();
 
     // Bypassed and faded out: the input passes through, and nothing runs
     const bool bypassed = bypassParam->isOn();
     if (bypassed && bypassMix >= 1.0f)
         return;
 
-    // Switched back on: afresh, as when the pedal is switched on (once, if the model just changed too)
-    if (! bypassed && bypassMix >= 1.0f && ! restarted)
+    // Switched back on: afresh, as when the pedal is switched on
+    if (! bypassed && bypassMix >= 1.0f)
         resetModel (model);
 
     // Synced to a playing transport, the LFO follows the song position: the pedal's phase is set
@@ -662,8 +673,6 @@ void TremoloNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0 || (int) partPointers.size() < numChannels)    // not yet prepared: the input passes through
-        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

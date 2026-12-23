@@ -127,6 +127,7 @@ private:
     juce::Component rowsHolder;
     std::vector<std::unique_ptr<Row>> rows;
     juce::String shownMappings;
+    juce::uint32 shownGeneration = 0;   // the loaded preset the rows are for
 
     // The row whose control's input range is being learned, and the lowest and highest values it
     // has sent since Learn was clicked (-1 before any)
@@ -182,8 +183,12 @@ private:
             return;
         }
 
+        // Another preset's now: what was being learned was for the last one's
+        if (graph.getGraphGeneration() != shownGeneration)
+            stopLearningInput (false);
+
         const auto current = describeMappings();
-        if (current == shownMappings)
+        if (current == shownMappings && graph.getGraphGeneration() == shownGeneration)
             return;
 
         if (learning != nullptr)
@@ -245,6 +250,7 @@ private:
     void rebuild()
     {
         shownMappings = describeMappings();
+        shownGeneration = graph.getGraphGeneration();
         learning = nullptr;
         rows.clear();
 
@@ -478,6 +484,11 @@ private:
 
     void assign (Row& r, const MidiMapping& updated)
     {
+        // Another preset was loaded meanwhile: this row's mapping isn't one of its, and the timer
+        // shows the ones it has
+        if (graph.getGraphGeneration() != shownGeneration)
+            return;
+
         // Only absorb this change if nothing else changed since the last rebuild, such as a
         // mapping learned while a value was being typed, so the timer still rebuilds for that
         const bool wasCurrent = describeMappings() == shownMappings;

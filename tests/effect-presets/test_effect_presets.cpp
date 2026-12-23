@@ -6,6 +6,7 @@
 #include "../../Source/Plugins/EffectPresets.h"
 
 #include <cstdio>
+#include <thread>
 
 namespace
 {
@@ -179,6 +180,33 @@ int main()
         check ("deleted",                                 presets.deleteUser ("Another"));
         check ("deleted: no longer current",              presets.getCurrentName().isEmpty());
         check ("deleted: not listed",                     presets.getUserNames() == juce::StringArray { "Hall 2" });
+
+        check ("renamed in case only",                    presets.renameUser ("Hall 2", "hall 2") && presets.getUserNames() == juce::StringArray { "hall 2" });
+
+        // Named in the Finder, with characters Curve leaves out; one that isn't a preset; and another effect's
+        presets.saveUser ("Lead 2");
+        presets.getUserFile ("Lead 2").moveFileTo (folder.getChildFile ("Lead #2.curvepreset"));
+        check ("one named in the Finder is found",        presets.getUserNames().contains ("Lead #2") && presets.loadUser ("Lead #2") && presets.isCurrentUser ("Lead #2"));
+        check ("and renamed",                             presets.renameUser ("Lead #2", "Lead 3") && ! presets.getUserNames().contains ("Lead #2"));
+        folder.getChildFile ("Broken.curvepreset").replaceWithText ("<nothing");
+        check ("a damaged one isn't loaded",              ! presets.loadUser ("Broken") && presets.isCurrentUser ("Lead 3"));
+        const auto other = folder.getChildFile ("Other.curvepreset");
+        other.replaceWithText (presets.getUserFile ("Lead 3").loadFileAsString().replace ("effect=\"Fake\"", "effect=\"Another\""));
+        check ("nor another effect's",                    ! presets.loadUser ("Other"));
+
+        // Moved on another thread, as by MIDI on the audio thread: modified, without a message
+        presets.loadUser ("Lead 3");
+        presets.dispatchPendingMessages();
+        struct Counter final : public juce::ChangeListener
+        {
+            int count = 0;
+            void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; }
+        } counter;
+        presets.addChangeListener (&counter);
+        std::thread ([&fx] { fx.mix->setValueNotifyingHost (0.9f); }).join();
+        presets.dispatchPendingMessages();
+        check ("moved on another thread: modified, no message sent", presets.isModified() && counter.count == 0);
+        presets.removeChangeListener (&counter);
     }
 
     folder.deleteRecursively();

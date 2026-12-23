@@ -12,6 +12,7 @@
 ==============================================================================
 */
 
+#include "FiniteInput.h"
 #include "ReverbNode.h"
 #include "ScalingEditor.h"
 #include "FaceplateGraph.h"
@@ -510,7 +511,7 @@ void ReverbNode::updateControls()
 
 ReverbDsp::Tail ReverbNode::previewTail (int points) const
 {
-    return ReverbDsp::previewTail (makeControls(), points);
+    return ReverbDsp::previewTail (makeControls(), points, [] { return juce::Thread::currentThreadShouldExit(); });
 }
 
 ReverbDsp::Controls ReverbNode::makeControls() const
@@ -603,6 +604,7 @@ void ReverbNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 
     updateControls();
     const bool monoInput = getTotalNumInputChannels() == 1;
+    replaceNonFiniteSamples (buffer, monoInput ? 1 : 2);
 
     // Bypassed and faded out: the input passes through (to both sides, from a mono input), and
     // nothing runs

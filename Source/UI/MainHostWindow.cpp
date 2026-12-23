@@ -1803,14 +1803,15 @@ void MainHostWindow::showAudioSettings()
                                  if (safeThis->deviceManager.getCurrentAudioDevice() != nullptr)
                                  {
                                      auto audioState = safeThis->deviceManager.createStateXml();
+                                     auto* settings = getUserSettings();
 
                                      // Following macOS, Curve runs without an input that isn't
                                      // connected but keeps it in its settings: don't lose it here
-                                     if (audioState != nullptr && AudioResilienceManager::isFollowingSystemOutput())
-                                         if (auto previous = getUserSettings()->getXmlValue ("audioDeviceState"))
+                                     if (audioState != nullptr && settings != nullptr && AudioResilienceManager::isFollowingSystemOutput())
+                                         if (auto previous = settings->getXmlValue ("audioDeviceState"))
                                              keepMissingInputDevice (*audioState, *previous, safeThis->deviceManager);
 
-                                     if (auto* settings = getUserSettings())
+                                     if (settings != nullptr)
                                      {
                                          settings->setValue ("audioDeviceState", audioState.get());
                                          settings->saveIfNeeded();
@@ -2733,6 +2734,9 @@ void MainHostWindow::showOnlineCalibrationDialogForCreation (Point<int> pos)
 
     AudioProcessorGraph::NodeID newNodeId = node->nodeID;
 
+    // The node itself too, as another preset's node can have its ID: only compared, not kept alive
+    const auto* createdNode = node.get();
+
     juce::Process::makeForegroundProcess();
 
     auto* dialogComp = new OnlineCalibrationDialog (OnlineCalibrationDialog::Mode::createNewNode);
@@ -2751,22 +2755,23 @@ void MainHostWindow::showOnlineCalibrationDialogForCreation (Point<int> pos)
     SafePointer<MainHostWindow> safeThis (this);
 
     // Instant Audition: update newly created node each time a profile loads
-    dialogComp->setAuditionCallback ([safeThis, newNodeId, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (const CalibrationProfile& profile)
+    dialogComp->setAuditionCallback ([safeThis, newNodeId, createdNode, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (const CalibrationProfile& profile)
     {
         if (safeThis == nullptr || targetGraph == nullptr)
             return;
 
         auto targetNode = targetGraph->graph.getNodeForId (newNodeId);
-        if (targetNode != nullptr && targetNode->getProcessor() != nullptr)
+        if (targetNode != nullptr && targetNode == createdNode && targetNode->getProcessor() != nullptr)
         {
             AUNBandEQConverter::applyProfileToAUNBandEQ (targetNode->getProcessor(), profile);
             targetGraph->changed();
         }
     });
 
-    dialogComp->setCompletionCallback ([safeThis, newNodeId, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
+    dialogComp->setCompletionCallback ([safeThis, newNodeId, createdNode, targetGraph = juce::WeakReference<PluginGraph> (&pluginGraph)] (bool confirmed, const std::optional<CalibrationProfile>& finalProfile)
     {
-        if (safeThis != nullptr && targetGraph != nullptr)
+        // Nothing to do if another preset was loaded meanwhile, e.g. by MIDI
+        if (safeThis != nullptr && targetGraph != nullptr && targetGraph->graph.getNodeForId (newNodeId) == createdNode)
         {
             if (! confirmed)
             {
@@ -2985,10 +2990,14 @@ void MainHostWindow::importCalibrationFileForNode (juce::AudioProcessorGraph::No
     auto nodeId = node->nodeID;
     juce::WeakReference<PluginGraph> targetGraph (graphHolder != nullptr ? graphHolder->getEditedGraph() : nullptr);
 
-    chooser->launchAsync (flags, [safeThis, chooser, nodeId, targetGraph] (const juce::FileChooser& fc)
+    // Only compared: another preset, loaded while choosing, can have a node with the same ID
+    const auto* nodeAtOpen = node;
+
+    chooser->launchAsync (flags, [safeThis, chooser, nodeId, nodeAtOpen, targetGraph] (const juce::FileChooser& fc)
     {
         auto file = fc.getResult();
-        if (file.existsAsFile() && safeThis != nullptr && targetGraph != nullptr)
+        if (file.existsAsFile() && safeThis != nullptr && targetGraph != nullptr
+            && targetGraph->graph.getNodeForId (nodeId) == nodeAtOpen)
             safeThis->importCalibrationFile (*targetGraph, nodeId, file);
     });
 }

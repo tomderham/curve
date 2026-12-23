@@ -1249,7 +1249,7 @@ void testIndex()
         LoopIndex again (root);
         again.load (again.getIndexFile (indexFolder));
         const auto second = scanRoot (again, options);
-        check ("rescan: every file reused, none read", second.reused == 10 && second.read == 0 && second.removed == 0);
+        check ("rescan: every file reused, but one that could not be read, tried again", second.reused == 9 && second.read == 1 && second.removed == 0);
     }
 
     check ("two scans wrote nothing into the root: every file's bytes and time the same, none added", snapshot (root) == before);
@@ -1263,7 +1263,7 @@ void testIndex()
         LoopIndex again (root);
         again.load (again.getIndexFile (indexFolder));
         const auto third = scanRoot (again, options);
-        check ("rescan after changes: the changed and new read, the rest reused", third.read == 2 && third.reused == 8 && third.removed == 1);
+        check ("rescan after changes: the changed, new and unreadable read, the rest reused", third.read == 3 && third.reused == 7 && third.removed == 1);
         check ("the removed file is gone from the index", again.find ("Funk/Loops/Mystery.wav") == nullptr);
     }
 
@@ -1654,6 +1654,60 @@ void testDetection()
 }
 } // namespace
 
+// What can't be read this time is tried again, and a loop's length given before it's analyzed doesn't
+// stand in for analyzing it
+static void testTriedAgain()
+{
+    const auto base = juce::File::createTempFile ("");
+    const auto root = base.getChildFile ("Loops"), kept = base.getChildFile ("Kept");
+    kept.createDirectory();
+    writeAudio (root.getChildFile ("Pack/one.wav"), grooveAudio (95.0, 2, 44100.0, 55.0), 44100.0);
+    writeAudio (root.getChildFile ("Closed/two.wav"), grooveAudio (95.0, 2, 44100.0, 55.0), 44100.0);
+
+    const auto closed = root.getChildFile ("Closed").getFullPathName();
+    const auto one = root.getChildFile ("Pack/one.wav").getFullPathName();
+    Loops::ScanOptions options;
+    options.useDawAnalysis = false;
+    Loops::LoopIndex index (root);
+
+    ::chmod (closed.toRawUTF8(), 0);
+    ::chmod (one.toRawUTF8(), 0);
+    auto summary = Loops::scanRoot (index, options, nullptr, nullptr);
+    check ("a folder that can't be opened: the rest scanned", ! summary.failed && summary.files == 1 && summary.unreadable == 1);
+
+    // Not analyzed either, rather than analyzed with nothing found
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    check ("a file that can't be opened: not taken as analyzed",
+           ! Loops::LoopDetector::analyze (juce::File (one), index.getEntries().front(), false, formats).detected.present);
+
+    ::chmod (closed.toRawUTF8(), 0755);
+    ::chmod (one.toRawUTF8(), 0644);
+    summary = Loops::scanRoot (index, options, nullptr, nullptr);
+    check ("opened again: both read", summary.files == 2 && summary.read == 2 && summary.unreadable == 0);
+    check ("then analyzed", Loops::LoopDetector::analyze (juce::File (one), index.getEntries().front(), false, formats).detected.present);
+
+    // A length before analysis: kept as only that, so detection still wants it; saved as such
+    {
+        Loops::LoopLibrary library (kept, false, false);
+        library.addRoot (root);
+        const auto until = juce::Time::getMillisecondCounter() + 10000;
+
+        while (library.isScanning() && juce::Time::getMillisecondCounter() < until)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+
+        library.setBars (root, "Pack/one.wav", 1);
+        const auto* entry = library.getRoots()[0]->index->find ("Pack/one.wav");
+        check ("a length before it's analyzed: its tempo's known, the rest still to come",
+               entry != nullptr && entry->detected.tempoSource == Loops::Source::user && entry->detected.userOnly && Loops::LoopDetector::wants (*entry));
+        Loops::LoopIndex loaded (root);
+        const auto* read = loaded.load (loaded.getIndexFile (kept)) ? loaded.find ("Pack/one.wav") : nullptr;
+        check ("and so once saved and read back", read != nullptr && read->detected.userOnly && Loops::LoopDetector::wants (*read));
+    }
+
+    base.deleteRecursively();
+}
+
 int main()
 {
     testReader();
@@ -1668,6 +1722,7 @@ int main()
     testIndex();
     testLibrary();
     testDetection();
+    testTriedAgain();
 
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "All passed" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

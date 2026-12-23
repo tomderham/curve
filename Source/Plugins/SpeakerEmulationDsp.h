@@ -72,10 +72,15 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <vector>
 
 namespace SpeakerEmulationDsp
 {
+/** Asked now and then as responses are made, from more than one thread: true gives up on them. */
+using ShouldStop = std::function<bool()>;
+
 constexpr double pi = 3.14159265358979323846;
 
 /** How long the impulse responses are. */
@@ -1508,9 +1513,10 @@ inline void forEachImage (const Layout& l, const Point& speaker, int maxOrder, d
 /** The room's parts, to make some only (for the tests and the tools). */
 enum Parts { earlyPart = 1, bassPart = 2, tailPart = 4, allParts = 7 };
 
-/** The room's four paths at ambienceRate (LL, LR, RL, RR), without the direct sound, n samples. */
+/** The room's four paths at ambienceRate (LL, LR, RL, RR), without the direct sound, n samples. Stopped
+    on the way, what it returns isn't the room. */
 inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, const Layout& l, double seconds, std::uint64_t noiseSeed,
-                                                   int parts = allParts)
+                                                   int parts = allParts, const ShouldStop& shouldStop = {})
 {
     const int n = (int) std::lround (seconds * ambienceRate);
     const double roomGain = std::pow (10.0, settings.ambienceDb / 20.0);
@@ -1695,8 +1701,6 @@ inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, con
                 bounce[w][b] = std::sqrt (1.0 - std::clamp (l.absorption (w, settings.treatment, bandHz[b]), 0.0, 0.99));
             orders[b] = patternOrder (settings.monitors, bandHz[b]);
         }
-        std::array<std::vector<std::array<double, numBands>>, numWalls> wallPowers;   // each wall's, n bounces
-
         // Each image's impulse: a Kaiser-windowed sinc
         const auto kaiser = [] (double x)
         {
@@ -1721,11 +1725,26 @@ inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, con
             kernel[j] = 0.9 * sinc (0.9 * pi * x) * kaiser (x / halfWidth);
         }
 
-        std::vector<std::vector<double>> buffers ((size_t) (4 * numBands), std::vector<double> ((size_t) k, 0.0));
-        for (int s = 0; s < 2; ++s)
+        // Each path's, the bands side by side
+        std::vector<std::vector<double>> buffers (4, std::vector<double> ((size_t) (k * numBands), 0.0));
+
+        // A bare room's many reflections take a while: the speakers' at the same time
+        const auto addSpeaker = [&] (int s)
         {
+            std::array<std::vector<std::array<double, numBands>>, numWalls> wallPowers;   // each wall's, n bounces
+            int untilAsked = 0;
+            bool stopped = false;
+
             const auto addImage = [&] (const Image& image)
             {
+                if (stopped)
+                    return;
+                if (++untilAsked >= 4096)
+                {
+                    untilAsked = 0;
+                    stopped = shouldStop && shouldStop();
+                }
+
                 // Where it comes from: its delay to each ear, and each ear's level in each band
                 const auto head = bassHead.at (Head::toward (l.listener, image.position));
                 const double lead = headSize * head.lead;
@@ -1777,6 +1796,10 @@ inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, con
                     const double at = t * bassRate + pre;
                     const int centre = (int) std::floor (at);
                     const double spread = l.distance / r;
+                    double heard[numBands];
+                    for (int b = 0; b < numBands; ++b)
+                        heard[b] = gains[b] * head.gains[e][b];
+                    auto* buffer = buffers[(size_t) (2 * s + e)].data();
                     for (int j = centre - halfWidth + 1; j <= centre + halfWidth; ++j)
                     {
                         const double x = std::abs ((double) j - at) * tableSteps;
@@ -1784,15 +1807,21 @@ inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, con
                         if (m + 1 >= kernel.size() || j < 0 || j >= k)
                             continue;
                         const double h = spread * (kernel[m] + (x - (double) m) * (kernel[m + 1] - kernel[m]));
+                        auto* at0 = buffer + j * numBands;
                         for (int b = 0; b < numBands; ++b)
-                            buffers[(size_t) ((2 * s + e) * numBands + b)][(size_t) j] += h * gains[b] * head.gains[e][b];
+                            at0[b] += h * heard[b];
                     }
                 }
             };
             forEachImage (l, l.speakers[s], -1, speedOfSound * (seconds + start[s] + 0.001), flush (settings.monitors), addImage);
             if (Image image {}; settings.console && consoleImage (l, l.speakers[s], image))
                 addImage (image);
-        }
+        };
+        auto right = std::async (std::launch::async, addSpeaker, 1);
+        addSpeaker (0);
+        right.get();
+        if (shouldStop && shouldStop())
+            return out;
 
         ConvolutionDsp::Fft fft (log2k);
         std::vector<float> time ((size_t) k), re ((size_t) bins), im ((size_t) bins), accRe ((size_t) bins), accIm ((size_t) bins);
@@ -1802,9 +1831,9 @@ inline std::array<std::vector<float>, 4> makeRoom (const Settings& settings, con
             std::fill (accIm.begin(), accIm.end(), 0.0f);
             for (int b = 0; b < numBands; ++b)
             {
-                const auto& buffer = buffers[(size_t) (p * numBands + b)];
+                const auto& buffer = buffers[(size_t) p];
                 for (int i = 0; i < k; ++i)
-                    time[(size_t) i] = (float) buffer[(size_t) i];
+                    time[(size_t) i] = (float) buffer[(size_t) (i * numBands + b)];
                 fft.forward (time.data(), re.data(), im.data());
 
                 // The band, below the crossover's top, through the head's reference and the speaker's roll-off
@@ -2002,7 +2031,8 @@ inline void correctRoom (ConvolutionDsp::Matrix& m, double rate, double amount, 
 /** Natural's four impulse responses at a rate, for ConvolutionDsp::Engine: ir[speaker][ear]. With
     room false, only the direct sound (for the tests). */
 inline ConvolutionDsp::Matrix makeNatural (double rate, const Settings& settings, bool room = true,
-                                           std::uint64_t seed = Natural::seed, int parts = Natural::allParts)
+                                           std::uint64_t seed = Natural::seed, int parts = Natural::allParts,
+                                           const ShouldStop& shouldStop = {})
 {
     const auto l = Natural::layout (settings);
     const double seconds = responseSeconds (settings);
@@ -2042,7 +2072,9 @@ inline ConvolutionDsp::Matrix makeNatural (double rate, const Settings& settings
     for (int i = 0; i < n; ++i)
         centered[(size_t) i] = m[0][0][(size_t) i] + m[1][0][(size_t) i];
 
-    const auto r = Natural::makeRoom (settings, l, seconds, seed, parts);
+    const auto r = Natural::makeRoom (settings, l, seconds, seed, parts, shouldStop);
+    if (shouldStop && shouldStop())
+        return {};
     for (int s = 0; s < 2; ++s)
         for (int e = 0; e < 2; ++e)
         {
@@ -2068,10 +2100,12 @@ inline double outputGain (const Settings& settings)
     return defaultDistanceMeters[(int) settings.monitors] / Natural::layout (settings).distance;
 }
 
-/** The model's four impulse responses at a rate, before outputGain. */
-inline ConvolutionDsp::Matrix makeResponses (double rate, const Settings& settings)
+/** The model's four impulse responses at a rate, before outputGain: a few tens of ms for most rooms, but
+    seconds for a bare one. Empty if shouldStop said to. */
+inline ConvolutionDsp::Matrix makeResponses (double rate, const Settings& settings, const ShouldStop& shouldStop = {})
 {
-    return settings.model == Model::natural ? makeNatural (rate, settings) : makeClassic (rate, settings);
+    return settings.model == Model::natural ? makeNatural (rate, settings, true, Natural::seed, Natural::allParts, shouldStop)
+                                            : makeClassic (rate, settings);
 }
 
 inline void applyGain (ConvolutionDsp::Matrix& responses, double gain)

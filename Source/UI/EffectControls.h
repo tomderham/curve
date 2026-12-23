@@ -58,7 +58,8 @@ namespace EffectControls
                       boosted = boost ? step ("boostCircuit") : -1;
 
             if (id == "level")              return ! boost;
-            if (id == "tone")               return over == 0 || over == 1 || over == 3 || dist == 0 || dist == 1;
+            if (id == "tone")               return over == 0 || over == 1 || over == 3 || dist == 1;
+            if (id == "filter")             return dist == 0;
             if (id == "bass")               return over == 2 || dist >= 2;
             if (id == "mid")                return dist == 2;
             if (id == "treble")             return over == 2 || over == 4 || dist >= 2;
@@ -182,7 +183,7 @@ namespace EffectControls
         else if (effect == "Volume")
         {
             if (id == "minVolume")                      return step ("mode") == 0;
-            if (is ({ "rise", "sensitivity" }))         return step ("mode") == 1;
+            if (is ({ "rise", "sensitivity", "restart" })) return step ("mode") == 1;
         }
         else if (effect == "Widener")
         {
@@ -207,7 +208,7 @@ namespace EffectControls
     {
         const auto candidates = [&]() -> std::vector<const char*>
         {
-            if (effect == "Drive")              return { "gain", "tone", "bass", "mid", "treble", "contour", "level" };
+            if (effect == "Drive")              return { "gain", "tone", "filter", "bass", "mid", "treble", "contour", "level" };
             if (effect == "Saturation")         return { "bias", "coreSize", "character", "drive", "blend" };
             if (effect == "BBD Modulation")     return { "manual", "depth", "rate", "resonance", "chorusRate", "chorusDepth", "repeatRate", "echo", "intensity",
                                                          "vibratoRate", "vibratoDepth", "riseTime", "bassRate", "bassDepth", "bassLevel", "lowFilter" };

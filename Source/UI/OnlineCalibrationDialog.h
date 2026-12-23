@@ -99,6 +99,7 @@ public:
 
 private:
     void applyFilter();
+    void showSyncResult (const juce::String& message);
     void refreshSourceDropdown();
     void updateFilterTableSize();
     void loadSelectedProfile();

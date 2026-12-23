@@ -7,6 +7,7 @@ O menu Settings é a engrenagem no canto superior direito do [painel da barra de
 | Audio Settings... | Escolhe os dispositivos de áudio e MIDI. Consulte [Ajustes de áudio e dispositivos](audio-settings.md). |
 | Plug-in Manager | Procura e gerencia plug-ins. Consulte [Primeiros passos](getting-started.md). |
 | Preferences... | Abre a janela Preferences, abaixo. |
+| Restore Window Layout | No menu do painel. Deixa as janelas de plug-in do preset de novo como seu layout as tem. Consulte [Layouts de janelas](editor.md). |
 | Lock Plug-in Windows for This Preset | No menu do painel. Trava no lugar as janelas de plug-in do preset. Consulte [Janelas de plug-ins](editor.md). |
 | Curve Help | Abre este guia. |
 | About Curve | Mostra a versão e os detalhes da licença. |
@@ -32,7 +33,7 @@ A janela Preferences tem cinco abas. Ela pode ficar aberta enquanto você usa o 
 | Unsaved changes to current preset: Save backup every 5 minutes and restore on re-open after unexpected quit | Também as salva enquanto o Curve está em execução, para que possam ser restauradas após uma falha. Alguns plug-ins seguram o áudio por um instante enquanto seus ajustes são salvos. | Desativado |
 | Auto-Check for App Updates | Procura novas versões automaticamente. | Ativado |
 | Check for Updates... | Procura uma nova versão agora. | |
-| Record audio diagnostics for 24 hours | Registra como o áudio está funcionando, para ajudar a encontrar a causa de estalos, falhas ou latência. Desliga sozinho após 24 horas. Show Log in Finder mostra o arquivo. Consulte [Solução de problemas](troubleshooting.md). | Off |
+| Record audio diagnostics for 24 hours | Registra como o áudio está funcionando, para ajudar a encontrar a causa de estalos, falhas ou latência. Desliga sozinho após 24 horas. Show Log in Finder mostra o arquivo. Consulte [Solução de problemas](troubleshooting.md). | Desativado |
 
 ### Barra de menus (Menu Bar)
 
@@ -77,5 +78,6 @@ Clique em Choose... para escolher uma pasta. Se uma pasta escolhida não existir
 | Next Preset Control, Previous Preset Control | Botões de um controlador que percorrem os presets. | |
 | Clear Preset Controls | Remove essas duas atribuições de botão. | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Botões de um controlador que mostram ou ocultam as janelas de plug-in, deixam-nas de novo como o layout de janelas as tem, ou acionam os interruptores de saída do Curve. Consulte [Controles para todo o app](midi-control.md). | |
+| Next Master, Previous Master | Botões de um controlador que trocam para o [preset de master](master.md) seguinte ou anterior. | |
 
 Os mapeamentos MIDI do próprio preset carregado ficam em MIDI Mappings for Current Preset..., no menu do editor. Consulte [Controle MIDI](midi-control.md).

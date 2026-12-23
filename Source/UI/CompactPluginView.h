@@ -419,9 +419,23 @@ private:
         }
     }
 
-    /** A trigger held while its button goes away is let go, so its gesture ends. */
+    /** A trigger or knob held while it goes away is let go, so its gesture ends. */
     void releaseTriggers()
     {
+        for (auto& c : controls)
+        {
+            if (! std::exchange (c->dragging, false))
+                continue;
+
+            // Unless the plug-in has made its parameters again since
+            if (processor.getParameters().contains (c->param))
+                c->param->endChangeGesture();
+
+            // Still held, it moves nothing more
+            c->knob->onDragEnd = nullptr;
+            c->knob->onValueChange = nullptr;
+        }
+
         for (auto& c : controls)
         {
             if (c->pressed)

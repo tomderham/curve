@@ -978,9 +978,10 @@ void PresetSaveDialog::promptRename (const juce::File& file)
             if (legalName.isNotEmpty())
             {
                 auto newFile = presetFileForName (file.getParentDirectory(), legalName);
-                if (newFile != file)
+                // Files are compared ignoring case, as the disk does, so one differing only in that is itself
+                if (newFile.getFullPathName() != file.getFullPathName())
                 {
-                    if (newFile.existsAsFile())
+                    if (newFile != file && newFile.existsAsFile())
                     {
                         juce::NativeMessageBox::showMessageBoxAsync (
                             juce::MessageBoxIconType::WarningIcon,

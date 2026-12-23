@@ -130,6 +130,7 @@ class HoldPad final : public juce::Component,
 {
 public:
     explicit HoldPad (InternalParameter& p) : parameter (p) {}
+    ~HoldPad() override     { release(); }
 
     juce::Colour colour = bendColour;
     bool lit = false;
@@ -148,17 +149,33 @@ public:
 
     void mouseDown (const juce::MouseEvent&) override
     {
+        if (std::exchange (held, true))
+            return;
+
         parameter.beginChangeGesture();
         parameter.set (1.0f);
     }
 
-    void mouseUp (const juce::MouseEvent&) override
+    void mouseUp (const juce::MouseEvent&) override     { release(); }
+
+    // Hidden while it's held (another model chosen, by MIDI), its mouse-up may not come
+    void visibilityChanged() override
     {
+        if (! isVisible())
+            release();
+    }
+
+private:
+    void release()
+    {
+        if (! std::exchange (held, false))
+            return;
+
         parameter.set (0.0f);
         parameter.endChangeGesture();
     }
 
-private:
+    bool held = false;
     InternalParameter& parameter;
 };
 }

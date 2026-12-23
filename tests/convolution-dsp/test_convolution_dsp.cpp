@@ -286,6 +286,19 @@ int main()
                                                                      std::vector<float> (x.begin() + 24000, x.end())) < 1.0e-5);
 
         // Pre-delay: an impulse comes out that much later
+        // One bad sample in, whatever the Mix: none out
+        Player bad;
+        Settings mixed;
+        mixed.mix = 0.5;
+        bad.setSettings (mixed);
+        bad.prepare (48000.0, 2, 64);
+        std::vector<float> badL (64, 0.1f), badR (64, 0.1f);
+        badL[10] = std::numeric_limits<float>::quiet_NaN();
+        badR[11] = std::numeric_limits<float>::infinity();
+        bad.process (badL.data(), badR.data(), false, 64);
+        const auto finite = [] (const std::vector<float>& v) { return std::all_of (v.begin(), v.end(), [] (float s) { return std::isfinite (s); }); };
+        check ("a sample that isn't a number isn't passed on", finite (badL) && finite (badR));
+
         Player delayed;
         delayed.prepare (48000.0, 1, 512);
         Settings d;

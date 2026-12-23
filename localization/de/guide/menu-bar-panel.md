@@ -16,7 +16,7 @@ Deine Presets sind alphabetisch aufgelistet. Jede Gruppe von [Szenen](presets.md
 
 Die Taste neben jedem Preset wählt es aus, solange das Panel geöffnet ist. Klicke mit der rechten Maustaste auf ein Preset und wähle Key, um ihm eine eigene Taste zuzuweisen. Siehe [Presets über die Tastatur wechseln](keyboard-shortcuts.md).
 
-Wenn das aktuelle Preset ungesicherte Änderungen hat, lautet die Überschrift Presets • modified. Klicke auf Save..., um es zu sichern. Siehe [Presets](presets.md).
+Wenn das aktuelle Preset ungesicherte Änderungen hat, lautet die Überschrift Presets • modified. Klicke auf Save..., um es zu speichern. Siehe [Presets](presets.md).
 
 ## Master
 

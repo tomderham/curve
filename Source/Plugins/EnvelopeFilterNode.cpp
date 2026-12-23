@@ -793,6 +793,7 @@ std::vector<double> EnvelopeFilterNode::previewFilterHz (double seconds, int poi
 
 void EnvelopeFilterNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    modelSwitch.prepare (sampleRate > 0.0 ? sampleRate : 48000.0);
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     const int channels = juce::jmax (1, getMainBusNumInputChannels());
 
@@ -885,13 +886,25 @@ void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
     updateControls();
 
+    // Not yet prepared: the input passes through
+    if (dryBuffer.getNumSamples() <= 0 || (int) partPointers.size() < numChannels)
+        return;
+
     // A model switched to starts afresh
-    const auto model = getModel();
-    if (model != runningModel)
-    {
-        runningModel = model;
-        resetModel (model);
-    }
+    modelSwitch.process (buffer, numChannels, bypassParam->isOn() && bypassMix >= 1.0f,
+                         [this] { return getModel() != runningModel; },
+                         [this]
+                         {
+                             runningModel = getModel();
+                             resetModel (runningModel);
+                         },
+                         [&] (juce::AudioBuffer<float>& part, int) { processRunning (part, numChannels); });
+}
+
+void EnvelopeFilterNode::processRunning (juce::AudioBuffer<float>& buffer, int numChannels)
+{
+    const auto model = runningModel;
+    const int numSamples = buffer.getNumSamples();
 
     // Bypassed and faded out: the input passes through, and nothing runs
     const bool bypassed = bypassParam->isOn();
@@ -927,8 +940,6 @@ void EnvelopeFilterNode::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     const float target = bypassed ? 1.0f : 0.0f;
     const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0 || (int) partPointers.size() < numChannels)    // not yet prepared: the input passes through
-        return;
     auto* const* data = buffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)

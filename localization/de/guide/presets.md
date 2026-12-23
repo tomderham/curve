@@ -7,9 +7,9 @@ Ein Preset speichert einen ganzen Graphen: seine Plug-ins und deren Einstellunge
 1. Klicke im [Menüleisten-Panel](menu-bar-panel.md) auf Save... oder wähle Save As Preset... in Curves Menü. Im Editor drückst du dafür ⇧⌘S.
 2. Gib einen Namen ein und klicke auf Save.
 
-Änderungen werden nicht automatisch im Preset gespeichert. Verwende Save As Preset..., wenn du sie behalten möchtest. Solange das aktuelle Preset ungespeicherte Änderungen hat, steht bei der Überschrift Presets im Panel modified. Der Titel des Editors zeigt dann Edited nach dem Namen des Presets, mit einem Punkt im Schließen-Knopf. Änderungen im eigenen Fenster eines Plug-ins, etwa an seinen Reglern, werden nicht bemerkt und markieren das Preset daher nicht, werden aber mit ihm gesichert.
+Änderungen werden nicht automatisch im Preset gespeichert. Verwende Save As Preset..., wenn du sie behalten möchtest. Solange das aktuelle Preset ungespeicherte Änderungen hat, steht bei der Überschrift Presets im Panel modified. Der Titel des Editors zeigt dann Edited nach dem Namen des Presets, mit einem Punkt im Schließen-Knopf. Änderungen im eigenen Fenster eines Plug-ins, etwa an seinen Reglern, werden nicht bemerkt und markieren das Preset daher nicht, werden aber mit ihm gespeichert.
 
-Drücke im Editor ⌘S oder wähle Save im Menü des Editors, um das aktuelle Preset ohne Nachfrage unter seinem eigenen Namen zu sichern. Bei einer [Szene](#szenen) öffnet sich stattdessen das Fenster Save Preset, das angibt, welche anderen Szenen das Sichern aktualisiert.
+Drücke im Editor ⌘S oder wähle Save im Menü des Editors, um das aktuelle Preset ohne Nachfrage unter seinem eigenen Namen zu speichern. Bei einer [Szene](#szenen) öffnet sich stattdessen das Fenster Save Preset, das angibt, welche anderen Szenen das Sichern aktualisiert.
 
 Wenn du Curve mit ungespeicherten Änderungen beendest, behält Curve sie standardmäßig und stellt sie beim nächsten Öffnen wieder her, ohne die Preset-Datei zu ändern. Beim Laden eines anderen Presets werden sie verworfen. Du kannst Curve auch alle 5 Minuten eine Sicherung davon anlegen lassen, damit sie nach einem unerwarteten Beenden wiederhergestellt werden können. Siehe [Einstellungen im Überblick](settings.md).
 

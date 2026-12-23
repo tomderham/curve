@@ -192,7 +192,13 @@ private:
                              center = node.getLayoutParameter().getIndex() == 1, vocal = node.getSourceParameter().getIndex() == 1]
             {
                 auto worked = node.previewCopies();
-                return std::function<void()> ([this, isDouble, center, vocal, copies = std::move (worked)] { showCopies (copies, isDouble, center, vocal); });
+                return std::function<void()> ([this, isDouble, center, vocal, copies = std::move (worked)]
+                {
+                    // Not of a model chosen since, which has its own coming
+                    if ((node.getModelParameter().getIndex() == WidenerNode::doubleModel) == isDouble
+                        && (node.getLayoutParameter().getIndex() == 1) == center)
+                        showCopies (copies, isDouble, center, vocal);
+                });
             });
             return;
         }

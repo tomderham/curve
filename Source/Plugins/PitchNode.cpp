@@ -268,7 +268,7 @@ void PitchNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     switching = false;
     switchGain = 1.0f;
     bypassMix = runningConfig == passThrough ? 1.0f : 0.0f;
-    silentWarmup = false;
+    silentWarmup = runningConfig != passThrough;    // starting from silence, rather than on the unshifted input
     shiftDry = blendDry();
     shiftWet = blendWet();
 
@@ -298,6 +298,7 @@ void PitchNode::reset()
         std::fill (ring.begin(), ring.end(), 0.0f);
 
     resetEngine (runningConfig);
+    silentWarmup = runningConfig != passThrough;
 }
 
 void PitchNode::resetEngine (int config)
@@ -524,7 +525,7 @@ void PitchNode::feedMatch (const juce::AudioBuffer<float>& buffer, int numChanne
             {
                 float sum = 0.0f;
                 for (int ch = 0; ch < keyChannels; ++ch) sum += buffer.getSample (keyOffset + ch, start + n);
-                matchMono[(size_t) n] = sum / (float) keyChannels;
+                matchMono[(size_t) n] = std::isfinite (sum) ? sum / (float) keyChannels : 0.0f;
                 keyHeard = keyHeard || matchMono[(size_t) n] != 0.0f;
             }
             matchKey.push (matchMono.data(), length);

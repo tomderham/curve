@@ -165,8 +165,8 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     juce::ScopedNoDenormals noDenormals;
 
     const int numSamples = buffer.getNumSamples();
-    const int channels = getMainBusNumInputChannels();
-    if (numSamples == 0 || channels == 0)
+    const int channels = juce::jmin (getMainBusNumInputChannels(), buffer.getNumChannels());
+    if (isSuspended() || numSamples == 0 || channels == 0)
         return;
 
     // A new choice: the fade starts from the mix as it stands, so a change of mind halfway is as

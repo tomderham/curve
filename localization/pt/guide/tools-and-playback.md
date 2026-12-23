@@ -20,18 +20,18 @@ O arquivo e a página são salvos com o preset. Defina-o como Vary by Scene para
 
 ### Music Remote
 
-Controla o app Music ou o Spotify, para você tocar junto com uma música sem sair do Curve. Ele não tem áudio próprio. Para ouvir o app pelos seus plug-ins, use [loopback](loopback.md).
+Controla o app Música ou o Spotify, para você tocar junto com uma música sem sair do Curve. Ele não tem áudio próprio. Para ouvir o app pelos seus plug-ins, use [loopback](loopback.md).
 
 A janela dele mostra o que está tocando, com a capa, e permite reproduzir e pausar, ir para a faixa seguinte ou anterior e avançar ou voltar na música.
 
-O controle deslizante depois dos botões ajusta o volume no Music ou no Spotify, que é o volume do próprio app, não o do seu Mac. Mapeie Volume para um knob ou um pedal de expressão com [MIDI Learn](midi-control.md) para mudá-lo enquanto toca. Uma mudança feita no próprio app aparece quando o Music Remote perguntar de novo ao app o que está tocando, o que pode levar até 15 segundos. Uma janela pequena omite o controle deslizante quando não há espaço para ele.
+O controle deslizante depois dos botões ajusta o volume no Música ou no Spotify, que é o volume do próprio app, não o do seu Mac. Mapeie Volume para um knob ou um pedal de expressão com [MIDI Learn](midi-control.md) para mudá-lo enquanto toca. Uma mudança feita no próprio app aparece quando o Music Remote perguntar de novo ao app o que está tocando, o que pode levar até 15 segundos. Uma janela pequena omite o controle deslizante quando não há espaço para ele.
 
-- **Music:** busque na sua biblioteca na aba Library, ou toque uma das suas playlists. Search Apple Music abre a busca no app Music, para músicas que não estão na sua biblioteca.
+- **Music:** busque na sua biblioteca na aba Library, ou toque uma das suas playlists. Search Apple Music abre a busca no app Música, para músicas que não estão na sua biblioteca.
 - **Spotify:** o Curve não consegue buscar no Spotify. No Spotify, selecione Compartilhar > Copiar link em uma música, álbum ou playlist, cole o link no Music Remote e pressione Return.
 
 Em uma janela menor, o que está tocando e os controles dividem uma fileira, com a biblioteca ainda abaixo deles. Menor ainda, até cerca de 200 pontos de altura, as abas e a busca dividem uma fileira, ao lado de uma imagem menor, com uma lista curta de resultados. Uma janela larga e baixa, como uma faixa na parte de baixo de um layout de palco, coloca a biblioteca ao lado do que está tocando. Só uma janela muito baixa e estreita mostra apenas o que está tocando.
 
-Na primeira vez, o macOS pergunta se o Curve pode controlar o Music ou o Spotify. Permita, ou o Music Remote não vai funcionar.
+Na primeira vez, o macOS pergunta se o Curve pode controlar o Música ou o Spotify. Permita, ou o Music Remote não vai funcionar.
 
 ## Gravação e reprodução (Record and Play)
 
@@ -101,7 +101,7 @@ O tempo, o tom e o tipo de um loop vêm dos nomes do arquivo e das pastas, e dep
 
 Para escolher e tocar loops:
 
-- Busque pelo nome, ou use os botões e menus para mostrar só um tipo, tempo, tom ou pack (uma pasta dentro da que você adicionou). Clique no título de uma coluna para ordenar por ela. **Loops** deixa de fora os arquivos que o Curve não consegue identificar como loops, a menos que os nomes ou os próprios arquivos indiquem um tempo; **Loops and one-shots** também os mostra.
+- Busque pelo nome, ou use os botões e menus para mostrar só um tipo, tempo, tom ou pack (uma pasta dentro da que você adicionou). Clique no título de uma coluna para ordenar por ela. **Loops** deixa de fora os arquivos que o Curve não consegue identificar como loops, a menos que os nomes ou os próprios arquivos indiquem um tempo; **One-shots** mostra só esses, e **Loops and one-shots** mostra os dois.
 - A segunda fileira de botões mostra só um gênero, que vem dos nomes do pack e das pastas do loop. **No Genre** mostra os loops cujos nomes não indicam nenhum. Para definir o gênero de um pack inteiro, clique com o botão direito em um dos loops dele. **New Genre...**, no mesmo menu, adiciona um seu, que você pode renomear ou apagar clicando nele com o botão direito na fileira. Em uma janela estreita, deslize qualquer uma das fileiras para o lado para ver o resto.
 - Clique na estrela ao lado de um loop para adicioná-lo aos seus favoritos. **★ Favorites** mostra só esses.
 - Clique em um loop para tocá-lo. As setas para cima e para baixo escolhem então os que estão acima e abaixo, e os tocam se houver um loop tocando. O botão redondo **Play**, ou a barra de espaço, toca ou pausa o loop mostrado ao lado, e o retoma do mesmo ponto. Se o transporte estiver tocando, o loop volta no tempo dele. O botão quadrado para o loop e volta ao início.

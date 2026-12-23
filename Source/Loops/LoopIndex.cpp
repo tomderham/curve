@@ -341,6 +341,7 @@ bool LoopIndex::loadAnalysis (const juce::File& analysisFile)
         found.size = rows.integer (1);
         found.modifiedNs = rows.integer (2);
         found.present = rows.integer (3) != 0;
+        found.userOnly = rows.integer (3) == 2;
         found.tempo = rows.real (4);
         found.tempoSource = (Source) rows.integer (5);
         found.key.root = (int) rows.integer (6);
@@ -448,7 +449,7 @@ bool AnalysisWriter::write (const std::string& relativePath, const LoopIndex::An
     row.bind (1, relativePath);
     row.bind (2, (int64_t) d.size);
     row.bind (3, (int64_t) d.modifiedNs);
-    row.bind (4, d.present ? 1 : 0);
+    row.bind (4, ! d.present ? 0 : d.userOnly ? 2 : 1);
     row.bind (5, d.tempo);
     row.bind (6, (int) d.tempoSource);
     row.bind (7, d.key.root);
@@ -640,70 +641,91 @@ ScanSummary scanRoot (LoopIndex& index, const ScanOptions& options,
     std::vector<LoopIndex::Entry> found;
     std::error_code error;
 
-    for (fs::recursive_directory_iterator it (rootPath, fs::directory_options::skip_permission_denied, error), end;
-         ! error && it != end; it.increment (error))
+    // Each folder with its own error, so one that can't be opened (not Curve's to read, or gone since)
+    // is skipped, rather than ending the walk
+    std::vector<fs::path> folders { rootPath };
+
+    while (! folders.empty() && ! error)
     {
-        if (shouldStop && shouldStop())
+        const auto folder = folders.back();
+        folders.pop_back();
+        std::error_code folderError;
+
+        for (fs::directory_iterator it (folder, folderError), end; ! folderError && it != end; it.increment (folderError))
         {
-            summary.cancelled = true;
-            return summary;
-        }
+            if (shouldStop && shouldStop())
+            {
+                summary.cancelled = true;
+                return summary;
+            }
 
-        const auto& path = it->path();
-        const auto name = path.filename().string();
+            const auto& path = it->path();
+            const auto name = path.filename().string();
 
-        // Asked of each file with its own error: one that can't be looked at is skipped, rather
-        // than ending the walk
-        std::error_code entryError;
+            // Asked of each file with its own error: one that can't be looked at is skipped, rather
+            // than ending the walk
+            std::error_code entryError;
 
-        // Hidden files and folders, and the "._" files macOS leaves on other disks
-        if (! name.empty() && name[0] == '.')
-        {
+            // Hidden files and folders, and the "._" files macOS leaves on other disks
+            if (! name.empty() && name[0] == '.')
+                continue;
+
+            if (it->is_symlink (entryError))
+                continue;
+
             if (it->is_directory (entryError))
-                it.disable_recursion_pending();
-            continue;
-        }
+            {
+                folders.push_back (path);
+                continue;
+            }
 
-        if (it->is_symlink (entryError) || ! it->is_regular_file (entryError) || ! isAudioFile (path))
-            continue;
+            if (! it->is_regular_file (entryError) || ! isAudioFile (path))
+                continue;
 
-        struct stat info {};
+            struct stat info {};
 
-        if (::lstat (path.c_str(), &info) != 0)
-            continue;
+            if (::lstat (path.c_str(), &info) != 0)
+                continue;
 
-        auto relative = path.string().substr (std::min (rootText.size() + 1, path.string().size()));
+            auto relative = path.string().substr (std::min (rootText.size() + 1, path.string().size()));
 
-        LoopIndex::Entry e;
-        e.facts.relativePath = relative;
-        e.facts.size = (int64_t) info.st_size;
-        e.facts.modifiedNs = (int64_t) info.st_mtimespec.tv_sec * 1000000000 + info.st_mtimespec.tv_nsec;
+            LoopIndex::Entry e;
+            e.facts.relativePath = relative;
+            e.facts.size = (int64_t) info.st_size;
+            e.facts.modifiedNs = (int64_t) info.st_mtimespec.tv_sec * 1000000000 + info.st_mtimespec.tv_nsec;
 
-        ++summary.files;
+            ++summary.files;
 
-        if (filesSeen != nullptr)
-            filesSeen->store (summary.files);
+            if (filesSeen != nullptr)
+                filesSeen->store (summary.files);
 
-        if (const auto* previous = index.find (relative);
-            previous != nullptr && previous->facts.size == e.facts.size && previous->facts.modifiedNs == e.facts.modifiedNs)
-        {
-            e.facts = previous->facts;
-            ++summary.reused;
-        }
-        else
-        {
-            const auto header = readAudioHeader (path.string());
-            e.facts.readable = header.has_value();
-
-            if (header)
-                e.facts.header = *header;
+            if (const auto* previous = index.find (relative);
+                previous != nullptr && previous->facts.readable && previous->facts.size == e.facts.size && previous->facts.modifiedNs == e.facts.modifiedNs)
+            {
+                e.facts = previous->facts;
+                ++summary.reused;
+            }
             else
-                ++summary.unreadable;
+            {
+                const auto header = readAudioHeader (path.string());
+                e.facts.readable = header.has_value();
 
-            ++summary.read;
+                if (header)
+                    e.facts.header = *header;
+                else
+                    ++summary.unreadable;
+
+                ++summary.read;
+            }
+
+            found.push_back (std::move (e));
         }
 
-        found.push_back (std::move (e));
+        const bool canSkip = folderError == std::errc::permission_denied || folderError == std::errc::operation_not_permitted
+                          || (folderError == std::errc::no_such_file_or_directory && rootFile.isDirectory());
+
+        if (folderError && (folder == rootPath || ! canSkip))
+            error = folderError;
     }
 
     // The walk itself failed part way (the drive unplugged, say): what was found is only part of

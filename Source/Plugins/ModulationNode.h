@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "LevelTrim.h"
+#include "ModelSwitch.h"
 #include "ModulationDsp.h"
 #include "WindowViews.h"
 
@@ -135,6 +136,8 @@ private:
     ModulationDsp::VibratoControls vibratoControls() const;
     ModulationDsp::BassChorusControls bassChorusControls() const;
     void resetModel (Model);
+    /** A block, or part of one, on the model running. */
+    void processRunning (juce::AudioBuffer<float>&, int numChannels);
     void processModel (Model, float* const* data, int numChannels, int numSamples);
     double delaySeconds (Model) const noexcept;
     double noiseGain() const;
@@ -169,6 +172,7 @@ private:
     ModulationDsp::Vibrato vibrato;
     ModulationDsp::BassChorus bassChorus;
     Curve::LevelTrim trim;
+    ModelSwitch modelSwitch;
     Model runningModel = Model::flanger;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

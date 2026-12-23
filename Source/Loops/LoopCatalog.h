@@ -146,6 +146,7 @@ struct DetectedFacts
     Source kindSource = Source::none;
     double swing = -1;                  // the off-beat eighths' place in the beat; -1 unknown
     double hitsPerBeat = 0;
+    bool userOnly = false;              // only the user's tempo so far: still to be analyzed
     bool systemTried = false;           // the system's music analysis has had its say
 };
 

@@ -221,6 +221,7 @@ private:
     int preparedBlock = 0;
     std::atomic<int> playingLatency { 0 };
     std::atomic<int> pendingSteps { 0 };
+    double postedSlim = 0.0;                    // what the last load was asked for with
     std::atomic<bool> slimChanged { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NamLoaderNode)

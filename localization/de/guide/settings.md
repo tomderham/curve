@@ -7,6 +7,7 @@ Das Menü Settings ist das Zahnrad oben rechts im [Menüleisten-Panel](menu-bar-
 | Audio Settings... | Audio- und MIDI-Geräte auswählen. Siehe [Audioeinstellungen und Geräte](audio-settings.md). |
 | Plug-in Manager | Nach Plug-ins suchen und sie verwalten. Siehe [Erste Schritte](getting-started.md). |
 | Preferences... | Öffnet das Fenster Preferences (siehe unten). |
+| Restore Window Layout | Im Menü des Panels. Setzt die Plug-in-Fenster des Presets wieder so, wie sein Layout sie hat. Siehe [Fensterlayouts](editor.md). |
 | Lock Plug-in Windows for This Preset | Im Menü des Panels. Sperrt die Plug-in-Fenster des Presets an ihrem Platz. Siehe [Plug-in-Fenster](editor.md). |
 | Curve Help | Öffnet diese Anleitung. |
 | About Curve | Zeigt Version und Lizenzangaben an. |
@@ -77,5 +78,6 @@ Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ord
 | Next Preset Control, Previous Preset Control | Tasten an einem Controller, mit denen du durch die Presets schaltest. | |
 | Clear Preset Controls | Entfernt beide Tastenzuweisungen. | |
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Tasten an einem Controller, die die Plug-in-Fenster ein- oder ausblenden, sie wieder so setzen, wie das Fensterlayout sie hat, oder Curves Ausgabeschalter umschalten. Siehe [App-weite Bedienelemente](midi-control.md). | |
+| Next Master, Previous Master | Tasten an einem Controller, die zum nächsten oder vorherigen [Master-Preset](master.md) wechseln. | |
 
 Die MIDI-Zuweisungen des geladenen Presets findest du unter MIDI Mappings for Current Preset... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).

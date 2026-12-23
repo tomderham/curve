@@ -32,11 +32,13 @@ Keep a piano, synth or guitar rig ready without opening a DAW. Loop, play backin
 - Bit-perfect, low-latency system audio loopback without drivers, with full control of device, channels, sample rate and buffer size.
 - Menu bar panel for presets, plug-in bypass, Mono, Dim, Mute and volume.
 - Presets and scenes, switched from the panel, keyboard or MIDI, with MIDI Learn for plug-in controls.
+- A master with its own presets, such as speaker or headphone correction, that stays in place as you switch presets.
+- Multi-Core Processing, which shares heavy presets across your Mac's cores.
 - Plug-in window layouts saved with each preset: lock, snap, crop and keep on top.
-- Built-in plug-ins for EQ, crossfeed, metering, tuning, routing, recording, looping and playback, plus Transport, Score Viewer and Music Remote.
-- Built-in effects: compressors, saturation, phasers, tremolo, envelope filters, chorus, flanger, analog delay and reverb, many modeled on classic pedal and studio equipment circuits.
+- Built-in plug-ins for EQ, crossfeed, metering, tuning, routing, recording, looping, playback, impulse responses and NAM amp models, plus Transport, Score Viewer and Music Remote.
+- Built-in effects: compressors, noise gate, drive, saturation, exciter, phasers, tremolo, envelope filters, chorus, flanger, delays, tape echo, reverb, pitch shifting and stereo widening, many modeled on classic pedal and studio equipment circuits.
 - Follows your Mac's output device if you like, and recovers by itself after sleep or reconnecting an interface.
-- Stable hosting based on JUCE 8.0.16 with backported fixes. Help in nine languages.
+- Stable hosting based on JUCE 8.0.18 with backported fixes. Help in nine languages.
 
 ## Quick start
 
@@ -89,7 +91,7 @@ The project is built using CMake. It is not necessary to use Projucer or Xcode I
     cd curve
     mkdir -p build
     ```
-    In an existing clone, run `git submodule update --init` instead.
+    In an existing clone, run `git submodule update --init --recursive` instead.
 2.  **Configure the project and compile with CMake:** Run CMake from the new build directory
     ```sh
     cd build

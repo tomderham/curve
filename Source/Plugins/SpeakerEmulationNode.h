@@ -132,7 +132,7 @@ private:
 
     /** Makes and hands over the responses for this rate and these settings, unless they're the last
         ones handed over. Any thread but the audio thread. */
-    void build (double rate, const SpeakerEmulationDsp::Settings& settings);
+    void build (double rate, const SpeakerEmulationDsp::Settings& settings, const SpeakerEmulationDsp::ShouldStop& shouldStop);
 
     InternalParameter* ambienceParam = nullptr;
     InternalParameter* sizeParam = nullptr;

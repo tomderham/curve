@@ -1406,6 +1406,9 @@ public:
 
             // Natural and Complementary, blended by Mono Fold.
             const bool folding = fold > 0.0f || foldTarget > 0.0f;
+            if (folding && ! wasFolding)   // they stand still without it, holding what's long gone
+                for (auto& d : complementary) d.clear();
+            wasFolding = folding;
             float outLeft, outRight;
             if (center)
             {
@@ -1494,6 +1497,7 @@ public:
 
 private:
     std::array<Decorrelator, 2> complementary, highs;
+    bool wasFolding = false;
     std::array<std::array<Biquad, 2>, 2> splitLow, splitHigh;   // per double: Linkwitz-Riley 4th order, low and high
 
     /** A double with its highs (over 1.5 kHz) partly decorrelated. The Linkwitz-Riley split adds back up to an

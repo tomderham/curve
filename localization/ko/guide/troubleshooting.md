@@ -18,7 +18,7 @@ Curve는 메뉴 막대에서 실행되며 보통 창을 열지 않습니다. 메
 
 ## Curve의 메뉴 막대 아이콘을 클릭하면 다른 Space로 이동함
 
-Show Dock Icon이 Never로 설정되어 있으면 Curve에는 자체 메뉴 막대가 없으므로, Curve가 활성 앱인 동안에도 메뉴 막대는 이전에 사용한 앱의 것입니다. 메뉴 막대를 클릭하면 그 앱이 다시 활성화되며, 시스템 설정 > 데스크탑 및 Dock에서 "응용 프로그램으로 전환할 때 해당 응용 프로그램의 윈도우가 열려 있는 Space로 전환"이 켜져 있으면 macOS가 그 앱의 Space로 이동합니다. Settings > Preferences...에서 Show Dock Icon을 While a Window Is Open 또는 Always로 설정하십시오.
+Show Dock Icon이 Never로 설정되어 있으면 Curve에는 자체 메뉴 막대가 없으므로, Curve가 활성 앱인 동안에도 메뉴 막대는 이전에 사용한 앱의 것입니다. 메뉴 막대를 클릭하면 그 앱이 다시 활성화되며, 시스템 설정 > 데스크탑 및 Dock에서 "응용 프로그램으로 전환할 때, 응용 프로그램에 대해 윈도우가 열려 있는 Space로 전환"이 켜져 있으면 macOS가 그 앱의 Space로 이동합니다. Settings > Preferences...에서 Show Dock Icon을 While a Window Is Open 또는 Always로 설정하십시오.
 
 ## 프리셋에 대한 변경 사항이 사라짐
 

@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "LevelTrim.h"
+#include "ModelSwitch.h"
 #include "PhaserDsp.h"
 #include "WindowViews.h"
 
@@ -107,6 +108,8 @@ private:
     PhaserDsp::OpticalControls opticalControls() const;
     PhaserDsp::OtaControls otaControls() const;
     void resetModel (Model);
+    /** A block, or part of one, on the model running. */
+    void processRunning (juce::AudioBuffer<float>&, int numChannels);
     void processModel (Model, float* const* data, int numChannels, int numSamples);
 
     InternalParameter* modelParam = nullptr;
@@ -124,6 +127,7 @@ private:
     PhaserDsp::Ota ota;
     Curve::LevelTrim trim;
     static constexpr float jfetTrim = 0.67f;     // -3.5 dB
+    ModelSwitch modelSwitch;
     Model runningModel = Model::jfet;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through

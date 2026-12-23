@@ -19,7 +19,7 @@ Custom Controls 会在脚踏开关旁显示你选择的控件，最多八个。�
 
 这些窗口大多在顶部有一个栏。点按其右端的 ? 即可打开本指南中介绍该插件的部分。带有预设的效果器（BBD Modulation、Compressor、Digital Delay、Drive、Envelope Filter、Exciter、Graphic EQ、Noise Gate、Phaser、Pitch、Resonator、Reverb、Saturation、Tape Echo、Tremolo、Volume 和 Widener）还会在那里显示当前预设的名称。点按名称可载入 Factory Presets 中的某个预设或你的 User Presets 中的某个预设，点按 ‹ 或 › 可逐个切换。名称后面的 * 表示载入预设后有设置被更改过。
 
-在同一菜单中，Save As... 会把当前设置存储为你自己的预设，Save、Rename... 和 Delete 则用于更改当前载入的预设。你的预设保存在 ~/Library/Audio/Presets/Curve 中，每个效果器一个文件夹；Show User Presets in Finder 会打开它。载入预设不会改变 Bypass，也不会改变那些用来演奏而非设置的控件，例如 Reverb 中的 Freeze。Curve 预设会保存每个插件的设置，以及这些设置所来自的预设名称。把窗口缩得足够小时，这个栏会消失。
+在同一菜单中，Save As... 会把当前设置存储为你自己的预设，Save、Rename... 和 Delete 则用于更改当前载入的预设。你的预设存储在 ~/Library/Audio/Presets/Curve 中，每个效果器一个文件夹；Show User Presets in Finder 会打开它。载入预设不会改变 Bypass，也不会改变那些用来演奏而非设置的控件，例如 Reverb 中的 Freeze。Curve 预设会存储每个插件的设置，以及这些设置所来自的预设名称。把窗口缩得足够小时，这个栏会消失。
 
 ## 查找插件
 

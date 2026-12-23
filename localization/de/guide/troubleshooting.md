@@ -18,7 +18,7 @@ Curve läuft in der Menüleiste und öffnet normalerweise keine Fenster. Klicke 
 
 ## Ein Klick auf Curves Menüleistensymbol bringt mich in einen anderen Space
 
-Ist Show Dock Icon auf Never gestellt, hat Curve keine eigene Menüleiste. Solange es die aktive App ist, gehört die Menüleiste daher noch der App, die du zuvor verwendet hast. Ein Klick auf die Menüleiste aktiviert diese App wieder, und wenn unter Systemeinstellungen > Schreibtisch & Dock „Beim Wechseln zu einem Programm zu einem Space mit offenen Fenstern des Programms wechseln“ aktiviert ist, wechselt macOS in den Space dieser App. Stelle Show Dock Icon unter Settings > Preferences... auf While a Window Is Open oder Always.
+Ist Show Dock Icon auf Never gestellt, hat Curve keine eigene Menüleiste. Solange es die aktive App ist, gehört die Menüleiste daher noch der App, die du zuvor verwendet hast. Ein Klick auf die Menüleiste aktiviert diese App wieder, und wenn unter Systemeinstellungen > Schreibtisch & Dock „Beim Programmwechsel Space auswählen, der geöffnete Fenster des Programms enthält“ aktiviert ist, wechselt macOS in den Space dieser App. Stelle Show Dock Icon unter Settings > Preferences... auf While a Window Is Open oder Always.
 
 ## Meine Änderungen an einem Preset sind weg
 
