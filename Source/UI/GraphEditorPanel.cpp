@@ -284,6 +284,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Tuner")
         return "Tuner: Needle and strobe tuner, with an intonation check";
 
+    if (name == "Chords")
+        return "Chords: Names the chords in what's playing, a little ahead, to play along to";
+
     if (name == "Saturation")
         return "Saturation: Tape, transformer and tube";
 

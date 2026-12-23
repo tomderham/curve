@@ -88,6 +88,7 @@
 #include "PitchNode.h"
 #include "MasterNodes.h"
 #include "TunerNode.h"
+#include "ChordsNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
 #include "../AudioConstants.h"
@@ -390,6 +391,9 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         PluginDescription lply;
         LoopPlayerNode::describe (lply);
         result.push_back (lply);
+        PluginDescription chrd;
+        ChordsNode().fillInPluginDescription (chrd);
+        result.push_back (chrd);
 
         return result;
     }();
@@ -486,7 +490,8 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::master); },
         [] { return std::make_unique<MasterBusNode> (MasterBusNode::End::fromPreset); },
         [] { return std::make_unique<VolumeNode>(); },
-        [] { return std::make_unique<LoopPlayerNode>(); }
+        [] { return std::make_unique<LoopPlayerNode>(); },
+        [] { return std::make_unique<ChordsNode>(); }
     }
 {
 }

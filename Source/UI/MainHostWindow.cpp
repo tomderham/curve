@@ -1557,7 +1557,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             { "Stereo",          { "Pan", "Stereo Utility", "Widener", "Mid/Side Encoder", "Mid/Side Decoder" } },
             { "Time and Phase",  { "Delay", "Invert Phase" } },
             { "Compare",         { "A/B Switch" } },
-            { "Tuning",          { "Tuner" } },
+            { "Tuning",          { "Tuner", "Chords" } },
             { "Effects",         { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
             { "Record and Play", { "Audio Recorder", "Looper", "Player", "Loop Player", "Metronome" } },
         };

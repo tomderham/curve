@@ -87,6 +87,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/GraphicEqNode.cpp
     Source/Plugins/GraphicEqEditor.cpp
     Source/Plugins/ExciterNode.cpp
+    Source/Plugins/ChordsNode.cpp
+    Source/Plugins/ChordsEditor.cpp
+    Source/Plugins/ChordModel.mm
     Source/Plugins/VolumeNode.cpp
     Source/Plugins/SaturationNode.cpp
     Source/Plugins/ScoreViewerNode.cpp
@@ -188,6 +191,7 @@ target_link_libraries(Curve PRIVATE
     "-framework AVFoundation"
     "-framework Carbon"
     "-framework ApplicationServices"
+    "-framework CoreML"
     sqlite3
     z
     "-framework PDFKit")
@@ -238,6 +242,15 @@ if(APPLE)
         message(STATUS "Loop Player: no system music analysis (swiftc or the framework not found); Curve's own detection only")
     endif()
 endif()
+
+# The Chords plug-in's model, compiled for Core ML already (see third_party/chord-model/README.md).
+# Before codesign, which seals the bundle's resources
+foreach(model ChordsNeuralEngine ChordsCpu)
+    add_custom_command(TARGET Curve POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/third_party/chord-model/${model}.mlmodelc"
+                "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Resources/ChordModel/${model}.mlmodelc"
+        COMMENT "Copying the chord model (${model})")
+endforeach()
 
 if(APPLE)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
