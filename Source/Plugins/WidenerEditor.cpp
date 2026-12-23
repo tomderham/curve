@@ -179,18 +179,49 @@ private:
         return key;
     }
 
-    /** What the model does to the center and the sides, worked out on the worker by the effect itself. */
+    /** Double and Micro-Pitch: where each copy sits against the dry sound, in time and tuning, the louder the
+        larger. Spread and Width: the levels in the center and at the sides, worked out on the worker by the
+        effect itself. */
     void requestPicture()
     {
         shownKey = pictureKey();
-        worker.request ([this]
+        const int model = node.getModelParameter().getIndex();
+        if (model == WidenerNode::doubleModel || model == WidenerNode::microPitchModel)
+        {
+            worker.request ([this, isDouble = model == WidenerNode::doubleModel,
+                             center = node.getLayoutParameter().getIndex() == 1, vocal = node.getSourceParameter().getIndex() == 1]
+            {
+                auto worked = node.previewCopies();
+                return std::function<void()> ([this, isDouble, center, vocal, copies = std::move (worked)] { showCopies (copies, isDouble, center, vocal); });
+            });
+            return;
+        }
+        worker.request ([this, floorDb = model == WidenerNode::widthModel ? -24.0f : -30.0f]
         {
             auto worked = node.previewLevels (96);
-            return std::function<void()> ([this, picture = std::move (worked)]
+            return std::function<void()> ([this, floorDb, picture = std::move (worked)]
             {
-                graph.setSpectrum ({ { picture.center, "center", true }, { picture.sides, "sides" } }, accent, {}, -30.0f, 6.0f);
+                graph.setSpectrum ({ { picture.center, "center", true }, { picture.sides, "sides" } }, accent, {}, floorDb, 6.0f);
             });
         });
+    }
+
+    void showCopies (const std::vector<WidenerNode::Copy>& copies, bool isDouble, bool center, bool vocal)
+    {
+        using Kind = WidenerNode::Copy::Kind;
+        std::vector<Curve::Faceplate::GraphPanel::Copy> dots;
+        double farthest = 0.0;
+        for (const auto& c : copies)
+        {
+            dots.push_back ({ c.ms, c.cents, (float) c.gain, c.kind == Kind::dry ? 0 : c.kind == Kind::left || (isDouble && ! center) ? 1 : 2 });
+            farthest = juce::jmax (farthest, std::abs (c.cents));
+        }
+        juce::StringArray names { "dry", "left copy", "right copy" };
+        if (isDouble)
+            names = center ? juce::StringArray { "dry", "left double", "right double" } : juce::StringArray { "dry (left)", "double's notes (right)" };
+        // Scales that hold still as the knobs turn: Double's hold the loosest notes, Micro-Pitch's one of two
+        graph.setCopies (std::move (dots), names, accent, isDouble ? juce::Range<double> (-20.0, 40.0) : juce::Range<double> (0.0, 50.0),
+                         isDouble ? (vocal ? 25 : 15) : farthest > 20.0 ? 50 : 20);
     }
 
     template <size_t N>

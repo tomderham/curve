@@ -188,7 +188,8 @@ void WidenerNode::updateControls()
 
 WidenerNode::Picture WidenerNode::previewLevels (int points) const
 {
-    // Pink noise in the center; for Width, which needs a stereo sound, with some more at the sides
+    // Pink noise in the center; for Width, which needs a stereo sound, with more at the sides, less of it in
+    // the lows and nearly the center's level in the highs, as in a mix: enough for Guard to act when widened
     constexpr double rate = 48000.0;
     const int model = juce::jlimit (0, models - 1, modelParam->getIndex());
     const int start = (int) (0.5 * rate), length = start + 3 * PreviewSpectrum::frameLength;
@@ -196,12 +197,18 @@ WidenerNode::Picture WidenerNode::previewLevels (int points) const
     std::vector<float> left (noise.begin(), noise.begin() + length), right = left;
     const auto reference = PreviewSpectrum::bandLevels (left, (size_t) start, rate, points);
     if (model == widthModel && ! hasMonoInput())
+    {
+        const auto pole = (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 1000.0 / rate);
+        float low = 0.0f;
         for (int n = 0; n < length; ++n)
         {
-            const float side = 0.35f * noise[(size_t) (length + n)];
+            const float x = noise[(size_t) (length + n)];
+            low = x + pole * (low - x);
+            const float side = 0.35f * x + 0.55f * (x - low);
             left[(size_t) n] += side;
             right[(size_t) n] -= side;
         }
+    }
 
     const auto run = [&] (auto effect, const auto& controls, auto... mono)
     {
@@ -228,6 +235,28 @@ WidenerNode::Picture WidenerNode::previewLevels (int points) const
                       PreviewSpectrum::bandLevels (right, (size_t) start, rate, points) };
     PreviewSpectrum::relativeTo (reference, { &picture.center, &picture.sides });
     return picture;
+}
+
+std::vector<WidenerNode::Copy> WidenerNode::previewCopies() const
+{
+    std::vector<Copy> copies;
+    if (modelParam->getIndex() == microPitchModel)
+    {
+        const auto m = microPitchControls();
+        const double turn = 0.5 * juce::MathConstants<double>::pi * m.mix;   // as MicroPitch's own Mix
+        copies = { { Copy::Kind::dry, 0.0, 0.0, std::cos (turn) },
+                   { Copy::Kind::left, m.leftDelayMs, m.detuneCents, std::sin (turn) },
+                   { Copy::Kind::right, m.rightDelayMs, -m.detuneCents, std::sin (turn) } };
+        return copies;
+    }
+
+    const auto c = doubleControls ((WidenerDsp::Quality) juce::jlimit (0, 1, qualityParam->getIndex()));
+    copies.push_back ({});
+    const auto doubles = WidenerDsp::previewTakes (c, c.layout == WidenerDsp::Layout::center ? 12 : 20);
+    for (size_t d = 0; d < doubles.size(); ++d)
+        for (const auto& take : doubles[d])
+            copies.push_back ({ doubles.size() == 2 && d == 0 ? Copy::Kind::left : Copy::Kind::right, take.ms, take.cents, take.gain });
+    return copies;
 }
 
 int WidenerNode::latencyFor (int model, bool bypassed) const noexcept

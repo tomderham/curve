@@ -47,7 +47,8 @@ namespace
 }
 
 //==============================================================================
-/** The IR's level over time, in dB, with the part Length leaves off shaded and the fade drawn. */
+/** A space's IR: its level over time, in dB, with the part Length leaves off shaded and the fade drawn. A
+    cabinet's, too short for that to say much: its frequency response, with Length, Low Cut and High Cut. */
 class IRPicture final : public juce::Component
 {
 public:
@@ -69,6 +70,17 @@ public:
         }
     }
 
+    /** What Low Cut and High Cut do in each of the response's bands, in dB. */
+    void setCuts (std::vector<float> newCutsDb)
+    {
+        if (newCutsDb != cutsDb)
+        {
+            cutsDb = std::move (newCutsDb);
+            if (! info.responseDb.empty())
+                repaint();
+        }
+    }
+
     void setDragHighlight (bool on)
     {
         if (on != dragging)
@@ -84,7 +96,12 @@ public:
         Curve::Faceplate::drawWell (g, r);
 
         using Status = IRLoaderNode::Info::Status;
-        if (info.status == Status::loaded && ! info.envelopeDb.empty())
+        if (info.status == Status::loaded && ! info.responseDb.empty())
+        {
+            drawResponse (g, r.reduced (8.0f, 4.0f).withTrimmedTop (15.0f).withTrimmedBottom (11.0f));
+            drawDescription (g, r);
+        }
+        else if (info.status == Status::loaded && ! info.envelopeDb.empty())
         {
             const auto plot = r.reduced (8.0f, 4.0f).withTrimmedTop (15.0f).withTrimmedBottom (11.0f);
             const float floorDb = -72.0f;
@@ -140,14 +157,7 @@ public:
                 g.drawVerticalLine (juce::roundToInt (keptX), plot.getY(), plot.getBottom());
             }
 
-            const auto dot = juce::String::fromUTF8 ("  \xc2\xb7  ");
-            auto text = describeChannels (info.numChannels) + dot + describeSeconds (info.seconds) + dot
-                      + juce::String (info.fileSampleRate / 1000.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz";
-            if (info.cut)
-                text << dot << "first " << juce::roundToInt (IRLoaderNode::maxSeconds) << " s";
-            g.setColour (Curve::Colours::dimText);
-            g.setFont (juce::FontOptions (10.0f));
-            g.drawText (text, r.reduced (8.0f, 4.0f).removeFromTop (13.0f), juce::Justification::centredLeft, true);
+            drawDescription (g, r);
         }
         else
         {
@@ -179,7 +189,70 @@ public:
     }
 
 private:
+    /** Its channels, length and sample rate, along the top. */
+    void drawDescription (juce::Graphics& g, juce::Rectangle<float> r) const
+    {
+        const auto dot = juce::String::fromUTF8 ("  \xc2\xb7  ");
+        auto text = describeChannels (info.numChannels) + dot + describeSeconds (info.seconds) + dot
+                  + juce::String (info.fileSampleRate / 1000.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz";
+        if (info.cut)
+            text << dot << "first " << juce::roundToInt (IRLoaderNode::maxSeconds) << " s";
+        g.setColour (Curve::Colours::dimText);
+        g.setFont (juce::FontOptions (10.0f));
+        g.drawText (text, r.reduced (8.0f, 4.0f).removeFromTop (13.0f), juce::Justification::centredLeft, true);
+    }
+
+    void drawResponse (juce::Graphics& g, juce::Rectangle<float> area) const
+    {
+        const auto plot = area.withTrimmedLeft (32.0f);
+        constexpr float topDb = 3.0f, floorDb = -36.0f;
+        const auto yFor = [&] (float db) { return juce::jmap (juce::jlimit (-90.0f, topDb, db), floorDb, topDb, plot.getBottom(), plot.getY()); };   // out of view below the floor
+        const auto count = info.responseDb.size();
+
+        g.setFont (juce::FontOptions (9.0f));
+        for (int db : { 0, -12, -24 })
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.drawHorizontalLine (juce::roundToInt (yFor ((float) db)), plot.getX(), plot.getRight());
+            g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+            g.drawText (juce::String (db) + " dB", juce::Rectangle<float> (area.getX(), yFor ((float) db) - 6.0f, 28.0f, 12.0f),
+                        juce::Justification::centredRight, false);
+        }
+        for (double hz : { 100.0, 1000.0, 10000.0 })
+        {
+            const float x = plot.getX() + plot.getWidth() * (float) (std::log (hz / IRLoaderNode::responseLowHz)
+                                                                     / std::log (IRLoaderNode::responseHighHz / IRLoaderNode::responseLowHz));
+            g.setColour (juce::Colours::white.withAlpha (0.12f));
+            g.drawVerticalLine (juce::roundToInt (x), plot.getY(), plot.getBottom());
+            g.setColour (Curve::Colours::dimText.withAlpha (0.8f));
+            g.drawText (hz >= 1000.0 ? juce::String ((int) (hz / 1000.0)) + " kHz" : juce::String ((int) hz) + " Hz",
+                        juce::Rectangle<float> (x - 24.0f, plot.getBottom() + 1.0f, 48.0f, 11.0f), juce::Justification::centred, false);
+        }
+
+        juce::Path line;
+        bool drawing = false;
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (info.responseDb[i] <= -120.0f)   // past what the file's rate holds
+                break;
+            const juce::Point<float> p { plot.getX() + plot.getWidth() * ((float) i + 0.5f) / (float) count,
+                                         yFor (info.responseDb[i] + (i < cutsDb.size() ? cutsDb[i] : 0.0f)) };
+            if (drawing)
+                line.lineTo (p);
+            else
+                line.startNewSubPath (p);
+            drawing = true;
+        }
+        const juce::Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (plot.withTrimmedTop (-1.0f).getSmallestIntegerContainer());
+        g.setColour (irAccent.withAlpha (0.25f));
+        g.strokePath (line, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (irAccent.brighter (0.25f));
+        g.strokePath (line, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
     IRLoaderNode::Info info;
+    std::vector<float> cutsDb;
     juce::File file;
     float length = 1.0f;
     bool dragging = false;
@@ -245,6 +318,7 @@ public:
         autoLevelButton.setTooltip ("Match each IR's level to the input, to compare IRs fairly");
         content.addAndMakeVisible (autoLevelButton);
 
+        lowCutBinding.onParameterChanged = highCutBinding.onParameterChanged = [this] { showCuts(); };
         node.addChangeListener (this);
         refresh();
 
@@ -371,6 +445,17 @@ private:
         fileButton.setTooltip (f == juce::File() ? juce::String ("Choose an IR from the IR folder") : f.getFullPathName());
         picture.setInfo (node.getInfo(), f);
         picture.setLength (node.getLengthParameter().get() / 100.0f);
+        showCuts();
+    }
+
+    void showCuts()
+    {
+        std::vector<float> cuts (node.getInfo().responseDb.size());
+        for (size_t i = 0; i < cuts.size(); ++i)
+            cuts[i] = (float) node.cutsDb (IRLoaderNode::responseLowHz * std::pow (IRLoaderNode::responseHighHz / IRLoaderNode::responseLowHz,
+                                                                                  ((double) i + 0.5) / (double) cuts.size()),
+                                           lowCutSlider.getValue(), highCutSlider.getValue());
+        picture.setCuts (std::move (cuts));
     }
 
     /** Length's picture follows the knob. */

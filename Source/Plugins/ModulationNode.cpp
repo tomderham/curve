@@ -333,8 +333,10 @@ private:
             return;
         }
 
-        sweepPanel.setTrace (node.previewDelays (Curve::Faceplate::GraphPanel::seconds, 400), ModulationNode::delayRange (model),
-                             Curve::Faceplate::GraphPanel::Scale::milliseconds(), modelColour (model), {}, {}, {}, "delay");
+        // A whole sweep, however slow
+        const double seconds = Curve::Faceplate::GraphPanel::secondsForSweep (node.sweepHz());
+        sweepPanel.setTrace (node.previewDelays (seconds, 400), ModulationNode::delayRange (model),
+                             Curve::Faceplate::GraphPanel::Scale::milliseconds(), modelColour (model), {}, {}, {}, "delay", seconds);
     }
 
     void timerCallback() override
@@ -638,6 +640,20 @@ std::vector<double> ModulationNode::previewDelays (double seconds, int points) c
         case Model::bassChorus: return ModulationDsp::previewDelays<BassChorus> (bassChorusControls(), seconds, points);
     }
     return {};
+}
+
+double ModulationNode::sweepHz() const
+{
+    using namespace ModulationDsp;
+    switch (getModel())
+    {
+        case Model::flanger:    return Flanger::lfoHz (flangerControls().rate);
+        case Model::chorus:     return Chorus::lfoHz (chorusControls().rate);
+        case Model::vibrato:    return Vibrato::lfoHz (vibratoControls().rate);
+        case Model::bassChorus: return BassChorus::lfoHz (bassChorusControls().rate);
+        case Model::delay:      break;
+    }
+    return 0.0;
 }
 
 juce::Range<double> ModulationNode::delayRange (Model model)

@@ -205,7 +205,11 @@ private:
             fileChannelCount = fileChannels;
             wasCut = reader->lengthInSamples > limit;
             envelope = ConvolutionDsp::envelopeDb (raw, 400);
+            isCabinet = ConvolutionDsp::ringSeconds (raw, fileRate) < cabinetSeconds;
         }
+
+        const auto response = isCabinet ? ConvolutionDsp::responseDb (raw, fileRate, job.length, 160, responseLowHz, responseHighHz)
+                                        : std::vector<float>();
 
         // At the session's rate, kept for Length's changes
         if (job.rate > 0.0 && ! juce::exactlyEqual (resampledRate, job.rate))
@@ -251,6 +255,7 @@ private:
             info.seconds = raw.empty() ? 0.0 : (double) raw[0].size() / fileRate;
             info.cut = wasCut;
             info.envelopeDb = envelope;
+            info.responseDb = response;
         }
         owner.triggerAsyncUpdate();
     }
@@ -295,7 +300,7 @@ private:
     std::vector<std::vector<float>> raw, resampled;
     double fileRate = 0.0, resampledRate = 0.0;
     int fileChannelCount = 0;
-    bool wasCut = false;
+    bool wasCut = false, isCabinet = false;
     std::vector<float> envelope;
 };
 
@@ -514,6 +519,27 @@ ConvolutionDsp::Settings IRLoaderNode::currentSettings() const
     s.levelDb = levelParam->get();
     s.autoLevel = autoLevelParam->isOn();
     return s;
+}
+
+double IRLoaderNode::cutsDb (double hz, double lowCutHz, double highCutHz) const
+{
+    // As the player has them
+    const double rate = preparedRate > 0.0 ? preparedRate : 48000.0;
+    if (hz >= 0.5 * rate)
+        return 0.0;
+    double db = 0.0;
+    ConvolutionDsp::Biquad f;
+    if (lowCutHz > ConvolutionDsp::lowCutOffHz + 0.01)
+    {
+        f.set (true, lowCutHz, rate);
+        db += f.gainDb (hz, rate);
+    }
+    if (highCutHz < ConvolutionDsp::highCutOffHz - 0.01)
+    {
+        f.set (false, highCutHz, rate);
+        db += f.gainDb (hz, rate);
+    }
+    return db;
 }
 
 double IRLoaderNode::getTailLengthSeconds() const

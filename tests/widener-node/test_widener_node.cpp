@@ -73,6 +73,59 @@ int main()
         node.getWidthParameter().set (200.0f);
         const float wide = average (node.previewLevels (96).sides);
         check ("Width at 200%: the sides 6 dB up", node.hasMonoInput() || std::abs (wide - unchanged - 6.0f) < 1.0f);
+        node.getGuardParameter().set (1.0f);
+        const auto guarded = node.previewLevels (96);
+        check ("Guard shows: the sides kept to the center's level", average (guarded.sides) < wide - 1.5f && guarded.sides[80] < guarded.center[80] + 1.0f);
+    }
+
+    std::printf ("Double's and Micro-Pitch's picture\n");
+    {
+        using Kind = WidenerNode::Copy::Kind;
+        WidenerNode node;
+        const auto spreadOf = [&] (auto value)
+        {
+            double low = 1.0e9, high = -1.0e9;
+            for (const auto& c : node.previewCopies())
+                if (c.kind != Kind::dry)
+                {
+                    low = std::min (low, value (c));
+                    high = std::max (high, value (c));
+                }
+            return std::array<double, 2> { low, high };
+        };
+        const auto ms = [] (const WidenerNode::Copy& c) { return c.ms; };
+        const auto cents = [] (const WidenerNode::Copy& c) { return c.cents; };
+        const auto length = [] (std::array<double, 2> r) { return r[1] - r[0]; };
+
+        node.getTightnessParameter().set (0.0f);
+        const auto looseMs = spreadOf (ms), looseCents = spreadOf (cents);
+        node.getTightnessParameter().set (100.0f);
+        const auto tightMs = spreadOf (ms), tightCents = spreadOf (cents);
+        check ("Tightness draws the notes together in time", length (tightMs) < 0.5 * length (looseMs));
+        check ("and in tuning", length (tightCents) < 0.5 * length (looseCents));
+        check ("Live: every note late", looseMs[0] >= 9.0 && looseMs[1] <= 32.0);
+        node.getQualityParameter().set (1.0f);
+        node.getTightnessParameter().set (0.0f);
+        const auto studio = spreadOf (ms);
+        check ("Studio: some early, some late, none within 4 ms", studio[0] < -4.0 && studio[1] > 4.0 && studio[0] >= -18.0 && studio[1] <= 18.0
+                                                                      && [&] { for (const auto& c : node.previewCopies()) if (c.kind != Kind::dry && std::abs (c.ms) < 3.99) return false; return true; }());
+        const auto once = node.previewCopies(), again = node.previewCopies();
+        check ("the same notes every time", once.size() == again.size() && juce::exactlyEqual (once.back().ms, again.back().ms));
+
+        node.getLayoutParameter().set (1.0f);
+        int left = 0, right = 0;
+        for (const auto& c : node.previewCopies()) { left += c.kind == Kind::left; right += c.kind == Kind::right; }
+        check ("Center: a double each side", left > 0 && left == right);
+
+        node.getModelParameter().set ((float) WidenerNode::microPitchModel);
+        node.getDetuneParameter().set (12.0f);
+        node.getLeftDelayParameter().set (10.0f);
+        node.getRightDelayParameter().set (20.0f);
+        node.getMicroMixParameter().set (100.0f);
+        const auto m = node.previewCopies();
+        check ("Micro-Pitch: the copies at their delays and tunings, and at Mix 100% no dry sound",
+               m.size() == 3 && near ((float) m[1].ms, 10.0f) && near ((float) m[1].cents, 12.0f) && near ((float) m[2].ms, 20.0f)
+                   && near ((float) m[2].cents, -12.0f) && std::abs (m[0].gain) < 1.0e-6 && near ((float) m[1].gain, 1.0f));
     }
 
     std::printf ("Saved state\n");

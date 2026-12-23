@@ -99,8 +99,18 @@ public:
         double seconds = 0.0;
         bool cut = false;                 // longer than maxSeconds: the rest is left off
         std::vector<float> envelopeDb;    // its level over time, for a picture
+        std::vector<float> responseDb;    // for one as short as a cabinet's, the picture instead: its frequency
+                                          // response, with Length, before Low Cut and High Cut (see cutsDb())
     };
     Info getInfo() const;
+
+    /** An IR that rings on for less than this is drawn as a frequency response: a cabinet and its microphone,
+        which shape the tone, rather than a space, which has a tail. */
+    static constexpr double cabinetSeconds = 0.15;
+    static constexpr double responseLowHz = 50.0, responseHighHz = 20000.0;
+
+    /** What Low Cut and High Cut, set to these, do at a frequency, in dB. */
+    double cutsDb (double hz, double lowCutHz, double highCutHz) const;
 
     static constexpr double maxSeconds = 30.0;
     static constexpr double maxFileRate = 768000.0;   // the highest sample rate a file is read at

@@ -66,6 +66,7 @@
 #include <cstdint>
 #include <mutex>
 #include <utility>
+#include <memory>
 #include <vector>
 
 namespace WidenerDsp
@@ -1147,6 +1148,15 @@ public:
 
     double currentDelay() const noexcept    { return heads[(size_t) active].delay; }
 
+    /** Where the note playing now sits against the dry sound: its lag (negative is early, in Studio), its tuning
+        and its level. Straight after onset(), as the note was dealt. */
+    struct Take { double ms = 0.0, cents = 0.0, gain = 1.0; };
+    Take currentTake() const noexcept
+    {
+        const auto& head = heads[(size_t) active];
+        return { 1000.0 * (head.delay - dryLag) / rate, 1200.0 * std::log2 (1.0 + head.rate), targetLevel };
+    }
+
 private:
     // rate: how much the lag shrinks per sample (the pitch ratio's excess over 1); direction: +-1, which way it
     // goes now; turn: follows direction smoothly, so the pitch eases through the turn rather than jumping.
@@ -1527,6 +1537,30 @@ private:
         bassMono[1].setCoefficientsFrom (Biquad::highPass (hz, 1.30656296, sampleRate));
     }
 };
+//==============================================================================
+/** For the editor's picture: `notes` notes of each double (one in Side, two in Center) as the voices deal them at
+    these controls, the same ones every time, so the picture moves only with the controls. */
+inline std::vector<std::vector<DoubleVoice::Take>> previewTakes (const DoubleControls& c, int notes)
+{
+    constexpr double rate = 48000.0;
+    std::vector<std::vector<DoubleVoice::Take>> doubles (c.layout == Layout::center ? 2 : 1);
+    const double level = std::pow (10.0, c.levelDb / 20.0);
+    auto voice = std::make_unique<DoubleVoice>();
+    for (size_t v = 0; v < doubles.size(); ++v)
+    {
+        voice->prepare (rate, 7919u + 101u + 7u * (uint32_t) v);
+        voice->setFeel (feelOf (c.source), c.tightness, c.quality == Quality::studio ? studioLatencySeconds * rate : 0.0);
+        for (int n = 0; n < notes; ++n)
+        {
+            voice->onset();
+            auto take = voice->currentTake();
+            take.gain *= level;
+            doubles[v].push_back (take);
+        }
+    }
+    return doubles;
+}
+
 //==============================================================================
 struct MicroPitchControls
 {

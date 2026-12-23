@@ -715,8 +715,7 @@ public:
         }
     }
 
-private:
-    // Exactly 0 and 1 at the ends, so the bend alone has no trace of the dry
+    // Exactly 0 and 1 at the ends, so the bend alone has no trace of the dry; the picture uses these too
     static float dryLevelFor (const Setting& s, double blend) noexcept
     {
         return s.dry ? 0.7071f : blend >= 1.0 ? 0.0f : blend <= 0.0 ? 1.0f : (float) std::cos (0.5 * pi * blend);
@@ -726,6 +725,7 @@ private:
         return s.dry ? 0.7071f : blend >= 1.0 ? 1.0f : blend <= 0.0 ? 0.0f : (float) std::sin (0.5 * pi * blend);
     }
 
+private:
     // Classic at 5 ms is Classic at 10 ms: its grains need the room
     GrainShifter& classicFor (LowDelayShifter::Delay d) noexcept { return d == LowDelayShifter::Delay::long20 ? classicBass : classic; }
     const GrainShifter& classicFor (LowDelayShifter::Delay d) const noexcept { return d == LowDelayShifter::Delay::long20 ? classicBass : classic; }

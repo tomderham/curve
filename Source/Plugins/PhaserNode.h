@@ -94,6 +94,9 @@ public:
         apart from the audio; call from the message thread. */
     std::vector<double> previewStageHz (double seconds, int points) const;
 
+    /** The model's LFO as its controls set it, in Hz. */
+    double sweepHz() const;
+
     /** The lowest and highest corners (Hz) a model's sweep reaches, for the picture's scale. */
     static juce::Range<double> stageRange (Model);
 

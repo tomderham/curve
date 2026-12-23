@@ -341,6 +341,37 @@ int main()
         check ("the 99.9th percentile is under 12 times the average", high < 12.0 * average);
     }
 
+    std::printf ("A cabinet's picture\n");
+    {
+        // An impulse is flat; a low-pass's own impulse response shows its slope (the bands average it, which
+        // near half the rate, where it's steepest, comes to half a dB)
+        std::vector<float> impulse (2000, 0.0f);
+        impulse[0] = 0.5f;
+        const auto flat = responseDb ({ impulse }, 48000.0, 1.0, 160, 50.0, 20000.0);
+        check ("an impulse: flat at 0 dB", std::all_of (flat.begin(), flat.end(), [] (float v) { return std::abs (v) < 0.01f; }));
+
+        Biquad f;
+        f.set (false, 2000.0, 48000.0);
+        auto low = impulse;
+        for (auto& v : low) v = f.process (v);
+        const auto response = responseDb ({ low }, 48000.0, 1.0, 160, 50.0, 20000.0);
+        double worst = 0.0;
+        for (size_t i = 0; i < response.size(); ++i)
+            worst = std::max (worst, std::abs (response[i] - f.gainDb (50.0 * std::pow (400.0, ((double) i + 0.5) / 160.0), 48000.0)));
+        std::printf ("        a low-pass's response against its gain: within %.2f dB\n", worst);
+        check ("a low-pass at 2 kHz: its response, within 1 dB", worst < 1.0);
+        check ("a filter's gain: 3 dB down at its corner", std::abs (f.gainDb (2000.0, 48000.0) + 3.01) < 0.02);
+        check ("past half the file's rate: nothing", responseDb ({ impulse }, 22050.0, 1.0, 160, 50.0, 20000.0).back() <= -120.0f);
+
+        // A cabinet rings for tens of milliseconds, a room for longer, whatever silence follows
+        auto cabinet = noise (4800, 60, 0.0f), room = noise (48000, 61, 0.0f);
+        for (size_t n = 0; n < cabinet.size(); ++n) cabinet[n] *= (float) std::exp (-(double) n / 480.0);
+        for (size_t n = 0; n < room.size(); ++n)    room[n] *= (float) std::exp (-(double) n / 4800.0);
+        cabinet.resize (48000, 0.0f);
+        check ("a cabinet's ring is short, a room's isn't", ringSeconds ({ cabinet }, 48000.0) < 0.06 && ringSeconds ({ room }, 48000.0) > 0.3);
+        check ("silence has none", ringSeconds ({ std::vector<float> (100, 0.0f) }, 48000.0) == 0.0);
+    }
+
     std::printf (failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

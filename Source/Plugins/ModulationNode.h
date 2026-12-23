@@ -112,6 +112,9 @@ public:
         audio; call from the message thread. */
     std::vector<double> previewDelays (double seconds, int points) const;
 
+    /** The model's LFO as its Rate sets it, in Hz; 0 for Analog Delay, which has none. */
+    double sweepHz() const;
+
     /** The shortest and longest delays (s) a model's controls reach, for the picture's scale. */
     static juce::Range<double> delayRange (Model);
 

@@ -34,6 +34,8 @@ const juce::Colour octaveColour { 0xff9a7fd1 };  // a violet
 
 juce::String signedText (double v, int decimals)
 {
+    if (decimals == 0)
+        v = std::round (v);   // juce::String (v, 0) prints 0.999999 in full
     return (v > 0.0 ? "+" : (v < 0.0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String())) + juce::String (std::abs (v), decimals);
 }
 
@@ -530,8 +532,27 @@ private:
         return key;
     }
 
-    /** The pitch out over the picture's seconds, in semitones from your note: worked out here, as
-        it's only a few lines, whenever a control it shows changes. */
+    /** Your note and a voice at a steady shift from it, each as high as Blend leaves it, on a scale of two
+        octaves either way, or for a shift in cents alone, a semitone. */
+    void showVoices (double shift, bool centsAlone, float dry, float wet, juce::Colour colour)
+    {
+        using Tick = Curve::Faceplate::GraphPanel::VoiceTick;
+        std::vector<Tick> ticks;
+        for (int i = -2; i <= 2; ++i)
+            ticks.push_back (centsAlone ? Tick { 0.5f * (float) i, i == 0 ? "0" : signedText (50.0 * i, 0) + " cents" }
+                                        : Tick { 12.0f * (float) i, i == 0 ? "0" : signedText (12.0 * i, 0) + " st" });
+        const float most = centsAlone ? 1.12f : 27.0f;
+        if (std::abs (shift) <= 0.0005)
+        {
+            graph.setVoices ({ { 0.0f, 1.0f, "Input" } }, colour, { -most, most }, std::move (ticks));
+            return;
+        }
+        graph.setVoices ({ { 0.0f, dry, "Input", true }, { (float) shift, wet, pitchText (shift) } }, colour, { -most, most }, std::move (ticks));
+    }
+
+    /** What comes out: for Shift and Octave, each voice's pitch and level; for Bend, the pitch over the
+        picture's seconds, in semitones from your note. Worked out here, as it's only a few lines, whenever
+        a control it shows changes. */
     void updatePicture()
     {
         using Level = Curve::Faceplate::GraphPanel::Level;
@@ -550,32 +571,28 @@ private:
         if (model == PitchNode::Model::shift)
         {
             const double shift = node.parameter ("semitones").get() + node.parameter ("cents").get() / 100.0;
-            lines.push_back ({ constant (shift), {} });
-            if (! fullBlend)
-                lines.push_back ({ constant (0.0), {}, true });
-            labels.push_back (input);
-            if (std::abs (shift) > 0.0005)
-                labels.push_back (labelFor (shift));
-            graph.setPitches (std::move (lines), std::move (labels), colour);
+            const PitchDsp::Bend::Setting plain { "", 0.0, 0.0, false };   // Shift's Blend has the same law as Bend's
+            const double blend = node.parameter ("blend").get() / 100.0;
+            const bool centsAlone = std::abs (node.parameter ("semitones").get()) < 0.5f;
+            showVoices (shift, centsAlone, PitchDsp::Bend::dryLevelFor (plain, blend), PitchDsp::Bend::wetLevelFor (plain, blend), colour);
         }
         else if (model == PitchNode::Model::octave)
         {
-            // Named as their knobs are
-            const auto add = [&] (const char* id, const char* name, float st, bool dim)
-            {
-                if (node.parameter (id).get() <= 0.0f)
-                    return;
-                lines.push_back ({ constant (st), {}, dim });
-                labels.push_back ({ st, name, dim });
-            };
-            add ("oct1", "Oct 1", -12.0f, false);
-            add ("oct2", "Oct 2", -24.0f, false);
-            add ("direct", "Direct", 0.0f, true);
-            graph.setPitches (std::move (lines), std::move (labels), colour);
+            // Named as their knobs are, each as high as its knob sets it
+            const auto level = [&] (const char* id) { return node.parameter (id).get() / 100.0f; };
+            graph.setVoices ({ { -24.0f, level ("oct2"), "Oct 2" }, { -12.0f, level ("oct1"), "Oct 1" }, { 0.0f, level ("direct"), "Direct", true } },
+                             colour, { -27.0f, 3.0f }, { { -24.0f, signedText (-24.0, 0) + " st" }, { -12.0f, signedText (-12.0, 0) + " st" }, { 0.0f, "0" } });
         }
         else
         {
             const auto& setting = PitchDsp::Bend::settings()[(size_t) node.parameter ("setting").getIndex()];
+            if (isDetune())
+            {
+                const double blend = node.parameter ("blend").get() / 100.0;
+                showVoices (setting.toe, true, PitchDsp::Bend::dryLevelFor (setting, blend), PitchDsp::Bend::wetLevelFor (setting, blend), colour);
+                return;
+            }
+
             const bool momentary = node.parameter ("momentary").isOn();
             const double rise = node.parameter ("rise").get(), fall = node.parameter ("fall").get();
             constexpr double length = Curve::Faceplate::GraphPanel::seconds, press = 0.5, release = 2.5;
@@ -609,9 +626,7 @@ private:
                 if (! juce::exactlyEqual (st, 0.0) && ! juce::exactlyEqual ((float) st, labels.back().semitones))
                     labels.push_back (labelFor (st));
 
-            if (isDetune())
-                graph.setPitches (std::move (lines), std::move (labels), colour);
-            else if (momentary)
+            if (momentary)
                 graph.setPitches (std::move (lines), std::move (labels), colour, true, { press, release }, { "Hold", "Let go" });
             else
                 graph.setPitches (std::move (lines), std::move (labels), colour, false, { 0.0, 0.5 * length }, { "Heel", "Toe" });

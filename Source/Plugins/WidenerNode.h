@@ -116,6 +116,17 @@ public:
     struct Picture { std::vector<float> center, sides; };
     Picture previewLevels (int points) const;
 
+    /** Where Double's notes and Micro-Pitch's copies sit against the dry sound, as set: how late (negative:
+        early), how sharp, and how loud (1 = the sound played). The dry sound comes first. For the window's
+        picture; any thread but the audio thread. */
+    struct Copy
+    {
+        enum class Kind { dry, left, right };
+        Kind kind = Kind::dry;
+        double ms = 0.0, cents = 0.0, gain = 1.0;
+    };
+    std::vector<Copy> previewCopies() const;
+
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     InternalParameter* addPercent (const juce::String& id, const juce::String& name, float maxPercent, float defaultPercent);

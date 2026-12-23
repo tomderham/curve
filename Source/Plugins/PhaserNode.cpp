@@ -260,9 +260,10 @@ private:
     {
         shownKey = sweepKey();
         const auto model = node.getModel();
-        auto hz = node.previewStageHz (Curve::Faceplate::GraphPanel::seconds, 400);
+        const double seconds = Curve::Faceplate::GraphPanel::secondsForSweep (node.sweepHz());   // a whole sweep, however slow
+        auto hz = node.previewStageHz (seconds, 400);
         graph.setTrace (std::move (hz), PhaserNode::stageRange (model), Curve::Faceplate::GraphPanel::Scale::hertz(), modelColour (model), {},
-                        {}, {}, "sweep");
+                        {}, {}, "sweep", seconds);
     }
 
     void timerCallback() override
@@ -440,6 +441,17 @@ std::vector<double> PhaserNode::previewStageHz (double seconds, int points) cons
         case Model::ota:     return PhaserDsp::previewStageHz<PhaserDsp::Ota> (otaControls(), seconds, points);
     }
     return {};
+}
+
+double PhaserNode::sweepHz() const
+{
+    switch (getModel())
+    {
+        case Model::jfet:    return PhaserDsp::Jfet::lfoHz (jfetControls().speed);
+        case Model::optical: return PhaserDsp::Optical::lfoHz (opticalControls().speed);
+        case Model::ota:     return PhaserDsp::Ota::lfoHz (otaControls().rate, otaControls().color);
+    }
+    return 0.0;
 }
 
 juce::Range<double> PhaserNode::stageRange (Model model)

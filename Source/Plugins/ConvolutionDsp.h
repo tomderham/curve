@@ -634,6 +634,97 @@ inline std::vector<float> envelopeDb (const std::vector<std::vector<float>>& cha
     return result;
 }
 
+/** When the last sample within `db` of the loudest comes, in seconds: how long the IR rings on at a level
+    that's heard, whatever silence or noise follows. A cabinet's is over in some tens of milliseconds, a
+    room's or a plate's isn't. */
+inline double ringSeconds (const std::vector<std::vector<float>>& channels, double sampleRate, double db = 40.0)
+{
+    float peak = 0.0f;
+    for (const auto& c : channels)
+        for (float v : c)
+            peak = std::max (peak, std::abs (v));
+    const auto floor = (float) (peak * std::pow (10.0, -db / 20.0));
+    size_t last = 0;
+    if (peak > 0.0f)
+        for (const auto& c : channels)
+            for (size_t n = c.size(); n > last; --n)
+                if (std::abs (c[n - 1]) >= floor)
+                {
+                    last = n;
+                    break;
+                }
+    return sampleRate > 0.0 ? (double) last / sampleRate : 0.0;
+}
+
+/** For a picture of a short IR: its response, as the power of its channels together, in `points` bands a
+    sixth of an octave wide, spaced evenly in log frequency from lowHz to highHz, in dB of the loudest band;
+    -120 past half the sample rate. With Length as makeEngine() has it: the share kept, faded out over its
+    last fifth. Only the first 65536 samples count. */
+inline std::vector<float> responseDb (const std::vector<std::vector<float>>& channels, double sampleRate, double lengthShare,
+                                      int points, double lowHz, double highHz)
+{
+    constexpr double emptyDb = -120.0;
+    std::vector<float> result ((size_t) std::max (0, points), (float) emptyDb);
+    size_t whole = 0;
+    for (const auto& c : channels)
+        whole = std::max (whole, c.size());
+    if (whole == 0 || points <= 0 || ! (sampleRate > 0.0))
+        return result;
+
+    const double share = std::clamp (lengthShare, 0.0, 1.0);
+    const size_t kept = std::clamp ((size_t) std::lround (share * (double) whole), (size_t) 1, whole);
+    const size_t fade = share < 1.0 ? kept / 5 : 0;
+    constexpr int log2n = 16;
+    constexpr size_t size = (size_t) 1 << log2n;
+
+    std::vector<double> power (size / 2 + 1, 0.0);
+    std::vector<float> re (size), im (size);
+    std::unique_ptr<OpaqueFFTSetup, void (*) (FFTSetup)> setup (vDSP_create_fftsetup (log2n, kFFTRadix2), vDSP_destroy_fftsetup);
+    if (setup == nullptr)
+        return result;
+    for (const auto& c : channels)
+    {
+        std::fill (re.begin(), re.end(), 0.0f);
+        std::fill (im.begin(), im.end(), 0.0f);
+        for (size_t n = 0; n < std::min ({ c.size(), kept, size }); ++n)
+        {
+            const double gain = n >= kept - fade ? 0.5 + 0.5 * std::cos (pi * (double) (n + 1 - (kept - fade)) / (double) (fade + 1)) : 1.0;
+            re[n] = (float) (gain * c[n]);
+        }
+        DSPSplitComplex z { re.data(), im.data() };
+        vDSP_fft_zip (setup.get(), &z, 1, log2n, kFFTDirection_Forward);
+        for (size_t k = 0; k < power.size(); ++k)
+            power[k] += (double) re[k] * re[k] + (double) im[k] * im[k];
+    }
+
+    // Each band's average, between bins at the bottom, where a band is narrower than one
+    const double binHz = sampleRate / (double) size, octaves = std::log2 (highHz / lowHz);
+    double loudest = -1.0e9;
+    std::vector<double> db (result.size(), emptyDb);
+    for (size_t i = 0; i < db.size(); ++i)
+    {
+        const double centre = lowHz * std::pow (2.0, octaves * ((double) i + 0.5) / points);
+        const double from = centre * std::pow (2.0, -1.0 / 12.0) / binHz, to = centre * std::pow (2.0, 1.0 / 12.0) / binHz;
+        if (centre > 0.5 * sampleRate)
+            continue;
+        double sum = 0.0;
+        int count = 0;
+        for (auto k = (size_t) std::ceil (from); k <= (size_t) std::floor (to) && k < power.size(); ++k, ++count)
+            sum += power[k];
+        if (count == 0)
+        {
+            sum = power[std::min (power.size() - 1, (size_t) std::lround (centre / binHz))];
+            count = 1;
+        }
+        db[i] = 10.0 * std::log10 (sum / count + 1.0e-30);
+        loudest = std::max (loudest, db[i]);
+    }
+    for (size_t i = 0; i < db.size(); ++i)
+        if (db[i] > emptyDb)
+            result[i] = (float) std::max (emptyDb + 1.0, db[i] - loudest);
+    return result;
+}
+
 //==============================================================================
 /** A 12 dB/octave Butterworth high- or low-pass, or none (passes through). */
 struct Biquad
@@ -672,6 +763,15 @@ struct Biquad
     }
 
     void reset() noexcept { z1 = z2 = 0; }
+
+    /** Its gain at a frequency, in dB. */
+    double gainDb (double hz, double sampleRate) const noexcept
+    {
+        const double c = std::cos (2.0 * pi * hz / sampleRate), c2 = std::cos (4.0 * pi * hz / sampleRate);
+        const double above = b0 * b0 + b1 * b1 + b2 * b2 + 2.0 * (b0 * b1 + b1 * b2) * c + 2.0 * b0 * b2 * c2;
+        const double below = 1.0 + a1 * a1 + a2 * a2 + 2.0 * (a1 + a1 * a2) * c + 2.0 * a2 * c2;
+        return 10.0 * std::log10 (std::max (1.0e-15, above) / std::max (1.0e-30, below));
+    }
 };
 
 //==============================================================================
