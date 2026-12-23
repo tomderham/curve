@@ -75,9 +75,9 @@ namespace EffectControls
         else if (effect == "Saturation")
         {
             const int model = step ("model");
-            if (is ({ "saturation", "bias", "speed" })) return model == 0;
-            if (id == "coreSize")                       return model == 1;
-            if (id == "character")                      return model == 2;
+            if (is ({ "bias", "speed" })) return model == 0;
+            if (id == "coreSize")         return model == 1;
+            if (id == "character")        return model == 2;
         }
         else if (effect == "BBD Modulation")
         {
@@ -208,7 +208,7 @@ namespace EffectControls
         const auto candidates = [&]() -> std::vector<const char*>
         {
             if (effect == "Drive")              return { "gain", "tone", "bass", "mid", "treble", "contour", "level" };
-            if (effect == "Saturation")         return { "saturation", "coreSize", "character", "drive", "blend" };
+            if (effect == "Saturation")         return { "bias", "coreSize", "character", "drive", "blend" };
             if (effect == "BBD Modulation")     return { "manual", "depth", "rate", "resonance", "chorusRate", "chorusDepth", "repeatRate", "echo", "intensity",
                                                          "vibratoRate", "vibratoDepth", "riseTime", "bassRate", "bassDepth", "bassLevel", "lowFilter" };
             if (effect == "Compressor")         return { "sensitivity", "output", "sustain", "attack", "tone", "level", "peakReduction", "gain", "input", "ceiling" };

@@ -22,11 +22,12 @@
 
 //==============================================================================
 /**
-    Two internal AudioProcessors in one class, by Kind: Saturation, with three studio models that
-    follow established open-source designs, and Drive (DriveNode), with four kinds of drive pedal,
+    Two internal AudioProcessors in one class, by Kind: Saturation, with three studio models,
+    and Drive (DriveNode), with four kinds of drive pedal,
     each with a choice of circuits modeled on classic pedals:
 
-    - Tape: magnetic hysteresis, after Jatin Chowdhury's tape model. Saturation, Bias, Speed.
+    - Tape: the curve of properly biased tape and a studio machine's playback head, from published
+      measurements. Bias, Speed.
     - Transformer: a core with hysteresis that saturates on the lows first, and the amplifier
       driving it. Core Size.
     - Tube: a preamp of two triode stages, a netlist. Character is the second's bias.
@@ -113,7 +114,6 @@ public:
 
     //==============================================================================
     InternalParameter& getModelParameter() noexcept      { return *modelParam; }
-    InternalParameter& getSaturationParameter() noexcept { return *saturationParam; }
     InternalParameter& getBiasParameter() noexcept       { return *biasParam; }
     InternalParameter& getSpeedParameter() noexcept      { return *speedParam; }
     InternalParameter& getCoreSizeParameter() noexcept   { return *coreSizeParam; }
@@ -174,7 +174,6 @@ private:
     void delayDry (int channels, int numSamples);
 
     InternalParameter* modelParam = nullptr;
-    InternalParameter* saturationParam = nullptr;
     InternalParameter* biasParam = nullptr;
     InternalParameter* speedParam = nullptr;
     InternalParameter* coreSizeParam = nullptr;

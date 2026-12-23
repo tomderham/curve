@@ -1,8 +1,9 @@
 // Checks the Saturation node's processing: the half-band oversampler and
-// the latency it reports, Tape's head losses, head bump and hysteresis, Transformer's frequency
-// dependence and harmonics, the pedals' quiet responses against their
-// circuits, Overdrive's even harmonics and Distortion's slew and rails, and for every model the
-// small-signal level, DC, aliasing, stability and cost.
+// the latency it reports, Tape's curve and head against a tape's data sheet,
+// Transformer's frequency dependence and harmonics, the pedals' quiet
+// responses against their circuits, Overdrive's even harmonics and
+// Distortion's slew and rails, and for every model the small-signal level,
+// DC, aliasing, stability and cost.
 // Build and run: tests/saturation-dsp/run.sh
 
 #include "../../Source/Plugins/SaturationDsp.h"
@@ -133,15 +134,6 @@ double thdDb (const std::vector<float>& out, double hz, double rate)
     for (int h = 2; h <= 9 && hz * h < 0.5 * rate; ++h)
         power += std::pow (gainAt (out, hz * h, 1.0, rate), 2.0);
     return 10.0 * std::log10 (std::max (power, 1e-30)) - dbOf (gainAt (out, hz, 1.0, rate));
-}
-
-/** The magnitude of an FIR at hz. */
-double firMagnitude (const std::vector<double>& h, double hz, double rate)
-{
-    cd sum = 0.0;
-    for (size_t n = 0; n < h.size(); ++n)
-        sum += h[n] * std::polar (1.0, -2.0 * pi * hz * (double) n / rate);
-    return std::abs (sum);
 }
 
 /**
@@ -324,63 +316,36 @@ int main()
 
     //==============================================================================
     std::printf ("\nTape: head\n");
-    checkRange ("bump at 7.5 ips, Hz", Tape::bumpHz (7.5), 38.0, 38.2);
-    checkRange ("bump at 15 ips, Hz", Tape::bumpHz (15.0), 76.1, 76.3);
-    checkRange ("bump at 30 ips, Hz", Tape::bumpHz (30.0), 152.3, 152.5);
-    checkRange ("bump gain at 15 ips, dB", dbOf (Tape::bumpGain (15.0)), 3.2, 3.4);
-    checkRange ("loss at 10 kHz, 15 ips, dB", dbOf (Tape::headLoss (10000.0, 15.0)), -1.6, -1.4);
-    checkRange ("loss at 20 kHz, 7.5 ips, dB", dbOf (Tape::headLoss (20000.0, 7.5)), -6.3, -6.1);
-
-    for (double rate : { 44100.0, 96000.0 })
-    {
+    for (double headRate : { 44100.0, 96000.0 })
         for (double ips : Tape::speedsIps)
         {
-            const auto h = minimumPhaseFir (Tape::firTaps (rate), rate, [ips] (double hz) { return Tape::headLoss (hz, ips); });
-            double worst = 0.0;
-            for (double hz = 20.0; hz < std::min (20000.0, 0.45 * rate); hz *= 1.05)
-                worst = std::max (worst, std::abs (dbOf (firMagnitude (h, hz, rate)) - dbOf (std::abs (Tape::headLoss (hz, ips)))));
+            TapeHead head;
+            head.prepare (ips, headRate);
+            auto db = [&] (double hz) { return dbOf (std::abs (biquadResponse (head.bump, hz, headRate) * biquadResponse (head.dip, hz, headRate)
+                                                                * biquadResponse (head.rollOff, hz, headRate))); };
+            double peakHz = 0.0, peak = -100.0;
+            for (double hz = 10.0; hz < 1000.0; hz *= 1.01)
+                if (db (hz) > peak) { peak = db (hz); peakHz = hz; }
             char name[96];
-            std::snprintf (name, sizeof name, "loss FIR against the formula to 20 kHz, %.1f ips at %.0f kHz, dB", ips, rate / 1000.0);
-            checkRange (name, worst, 0.0, 0.1);
-
-            double total = 0.0, early = 0.0;
-            for (size_t n = 0; n < h.size(); ++n)
-            {
-                total += h[n] * h[n];
-                if (n < 8) early += h[n] * h[n];
-            }
-            std::snprintf (name, sizeof name, "minimum phase: energy in the first 8 taps, %.1f ips at %.0f kHz", ips, rate / 1000.0);
-            checkRange (name, early / total, 0.999, 1.0);
+            std::snprintf (name, sizeof name, "head bump at %.1f ips, %.0f kHz: its frequency over 45 Hz x speed / 15", ips, headRate / 1000.0);
+            checkRange (name, peakHz / (45.0 * ips / 15.0), 0.85, 1.15);
+            std::snprintf (name, sizeof name, "head bump at %.1f ips, %.0f kHz, dB", ips, headRate / 1000.0);
+            checkRange (name, peak, 1.2, 2.2);
+            std::snprintf (name, sizeof name, "flat from 6 times the bump up, %.1f ips, dB", ips);
+            checkRange (name, std::abs (db (42.0 * 6.0 * ips / 15.0)), 0.0, 0.25);
         }
-    }
 
     //==============================================================================
-    std::printf ("\nTape: hysteresis\n");
+    std::printf ("\nTape: curve\n");
     {
-        // Remanence: M where a slow sine's H crosses zero falling, at full drive
-        auto remanence = [] (double bias)
-        {
-            Tape::Parameters p;
-            p.cook (0.5, bias);
-            Tape::Hysteresis h;
-            const double rate = 96000.0;
-            double result = 0.0, previous = 0.0;
-            for (int n = 0; n < (int) rate; ++n)
+        double worst = 0.0;
+        for (double u : { 0.0, 0.45 })
+            for (double q = -40.0; q < 40.0; q += 0.0371)
             {
-                const double field = 3.0 * std::sin (2.0 * pi * 10.0 * n / rate);
-                const double m = h.process (field, 1.0 / rate, p);
-                if (n > rate / 2 && previous > 0.0 && field <= 0.0)
-                    result = m;
-                previous = field;
+                const double slope = (TapeCurve::integralOf (q + 1e-4, u) - TapeCurve::integralOf (q - 1e-4, u)) / 2e-4;
+                worst = std::max (worst, std::abs (slope - TapeCurve::value (q, u)));
             }
-            return result;
-        };
-        const double low = remanence (0.1), mid = remanence (0.5), high = remanence (0.9);
-        report ("remanence at Bias 10%", low);
-        report ("remanence at Bias 50%", mid);
-        report ("remanence at Bias 90%", high);
-        checkRange ("loop narrows as Bias rises (10% over 50%)", low / std::max (mid, 1e-9), 1.05, 1e9);
-        checkRange ("loop narrows as Bias rises (50% over 90%)", mid / std::max (high, 1e-9), 1.05, 1e9);
+        checkRange ("the integral's slope is the curve", worst, 0.0, 1e-6);
     }
 
     const double rate = 48000.0;
@@ -391,25 +356,20 @@ int main()
         tape.prepare (rate, 1);
 
         std::printf ("\nTape: level and distortion (1 kHz, 15 ips)\n");
-        for (double drive : { -24.0, 0.0, 12.0 })
-            for (double sat : { 0.0, 0.5, 1.0 })
-                for (double bias : { 0.0, 0.5, 1.0 })
-                {
-                    TapeControls c;
-                    c.driveDb = drive;
-                    c.saturation = sat;
-                    c.bias = bias;
-                    tape.setControls (c);
-                    tape.reset();
-                    const auto out = run (tape, sine (referenceHz, referenceAmplitude, second, rate));
-                    const double level = rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0));
-                    char name[96];
-                    std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Saturation %.0f%%, Bias %.0f%%, dB", drive, 100 * sat, 100 * bias);
-                    if (bias >= 0.5 || drive >= 12.0)
-                        checkRange (name, level, -0.5, 0.5);
-                    else
-                        report (name, level);   // under-biased: quiet signals drop away, and the match is bounded at +12 dB
-                }
+        for (double drive : { -24.0, 0.0, 12.0, 24.0 })
+            for (double bias : { 0.0, 0.5, 1.0 })
+            {
+                TapeControls c;
+                c.driveDb = drive;
+                c.bias = bias;
+                tape.setControls (c);
+                tape.reset();
+                const auto out = run (tape, sine (referenceHz, referenceAmplitude, second, rate));
+                const double level = rmsDb (out) - dbOf (referenceAmplitude / std::sqrt (2.0));
+                char name[96];
+                std::snprintf (name, sizeof name, "reference (-12 dBFS) level, Drive %+.0f, Bias %.0f%%, dB", drive, 100 * bias);
+                checkRange (name, level, -0.5, 0.5);
+            }
 
         TapeControls c;
         tape.setControls (c);
@@ -430,22 +390,71 @@ int main()
         out = run (tape, sine (1000.0, 0.1, second, rate));
         checkRange ("Drive +12 dB raises THD at -20 dBFS, dB", thdDb (out, 1000.0, rate) - thdLow, 6.0, 100.0);
 
-        for (int speed = 0; speed < 3; ++speed)
+        // The tape's data sheet, at its proper bias: the 3rd harmonic 14 dB under the maximum output (3%
+        // at 1 kHz), and the most that comes out at higher frequencies against it. The level match is the
+        // same throughout, as it's set at one Drive
+        auto levelAndThird = [&] (int speed, double bias, double hz, double inDb)
         {
             TapeControls s;
+            s.speed = speed;
+            s.bias = bias;
+            s.driveDb = 0.0;
+            tape.setControls (s);
+            tape.reset();
+            const auto y = run (tape, sine (hz, gainFor (inDb), second / 4, rate));
+            return std::make_pair (dbOf (gainAt (y, hz, 1.0, rate)), 3.0 * hz < 0.45 * rate ? harmonicDb (y, hz, 3, rate) : -300.0);
+        };
+        auto maximumOutput = [&] (int speed, double bias, double& inDb)
+        {
+            double low = -20.0, high = 20.0;
+            for (int i = 0; i < 16; ++i)
+            {
+                inDb = 0.5 * (low + high);
+                (levelAndThird (speed, bias, 1000.0, inDb).second < -30.5 ? low : high) = inDb;
+            }
+            return levelAndThird (speed, bias, 1000.0, inDb).first;
+        };
+        struct Sheet { int speed; double maximum10k, highHz, maximumHigh; };
+        for (const Sheet& sheet : { Sheet { 0, -7.5, 12500.0, -9.5 }, Sheet { 1, -1.5, 16000.0, -4.0 }, Sheet { 2, -1.0, 16000.0, -3.0 } })
+        {
+            char name[96];
+            double inDb = 0.0;
+            const double maximum = maximumOutput (sheet.speed, 0.5, inDb);
+            const double ips = Tape::speedsIps[sheet.speed];
+            std::snprintf (name, sizeof name, "maximum output at 10 kHz over 1 kHz's, %.1f ips, dB (sheet %.1f)", ips, sheet.maximum10k);
+            checkRange (name, levelAndThird (sheet.speed, 0.5, 10000.0, 30.0).first - maximum, sheet.maximum10k - 1.0, sheet.maximum10k + 1.0);
+            std::snprintf (name, sizeof name, "maximum output at %.1f kHz over 1 kHz's, %.1f ips, dB (sheet %.1f)", sheet.highHz / 1000.0, ips, sheet.maximumHigh);
+            checkRange (name, levelAndThird (sheet.speed, 0.5, sheet.highHz, 30.0).first - maximum, sheet.maximumHigh - 1.5, sheet.maximumHigh + 1.5);
+
+            double low = -60.0, high = inDb;
+            for (int i = 0; i < 14; ++i)
+            {
+                const double mid = 0.5 * (low + high);
+                (levelAndThird (sheet.speed, 0.5, 1000.0, mid).first < maximum - 14.0 ? low : high) = mid;
+            }
+            std::snprintf (name, sizeof name, "3rd harmonic 14 dB under it, %.1f ips, dB", ips);
+            checkRange (name, levelAndThird (sheet.speed, 0.5, 1000.0, low).second, -61.0, -56.0);
+        }
+
+        // Bias: too little distorts sooner and brightens, too much dulls the highs
+        auto quiet = [&] (double bias, double hz, int speed)
+        {
+            TapeControls s;
+            s.bias = bias;
             s.speed = speed;
             s.driveDb = -24.0;
             tape.setControls (s);
             tape.reset();
-            const double ips = Tape::speedsIps[speed];
-            const double bump = Tape::bumpHz (ips);
-            const auto atBump = run (tape, sine (bump, 0.01, 2 * second, rate));
-            const auto atMid = run (tape, sine (1000.0, 0.01, 2 * second, rate));
-            char name[96];
-            std::snprintf (name, sizeof name, "head bump over 1 kHz at %.1f ips, dB (expected %.2f)", ips, dbOf (Tape::bumpGain (ips)));
-            checkRange (name, dbOf (gainAt (atBump, bump, 0.01, rate) / gainAt (atMid, 1000.0, 0.01, rate)),
-                        dbOf (Tape::bumpGain (ips)) - 0.6, dbOf (Tape::bumpGain (ips)) + 0.6);
-        }
+            return dbOf (gainAt (run (tape, sine (hz, 0.01, second / 2, rate)), hz, 0.01, rate));
+        };
+        checkRange ("Bias 0%: 10 kHz over 1 kHz, dB", quiet (0.0, 10000.0, 1) - quiet (0.0, 1000.0, 1), 3.0, 5.5);
+        checkRange ("Bias 50%: 10 kHz over 1 kHz, dB", quiet (0.5, 10000.0, 1) - quiet (0.5, 1000.0, 1), -0.5, 0.1);
+        checkRange ("Bias 100%: 10 kHz over 1 kHz, dB", quiet (1.0, 10000.0, 1) - quiet (1.0, 1000.0, 1), -3.0, -1.8);
+        checkRange ("7.5 ips: 10 kHz over 1 kHz, dB", quiet (0.5, 10000.0, 0) - quiet (0.5, 1000.0, 0), -1.3, -0.7);
+        const double under = levelAndThird (1, 0.0, 1000.0, -12.0).second, proper = levelAndThird (1, 0.5, 1000.0, -12.0).second,
+                     over = levelAndThird (1, 1.0, 1000.0, -12.0).second;
+        checkRange ("3rd harmonic at -12 dBFS, Bias 0% over 50%, dB", under - proper, 6.0, 16.0);
+        checkRange ("3rd harmonic at -12 dBFS, Bias 100% over 50%, dB", over - proper, -5.0, -1.0);
     }
 
     //==============================================================================
@@ -917,16 +926,15 @@ int main()
             const auto signal = torture (rate);
             double peak = 0.0;
             for (int speed = 0; speed < 3; ++speed)
-                for (double sat : { 0.0, 1.0 })
-                    for (double bias : { 0.0, 1.0 })
-                    {
-                        TapeControls c; c.driveDb = 24.0; c.speed = speed; c.saturation = sat; c.bias = bias;
-                        tape.setControls (c); tape.reset();
-                        const bool finite = allFinite (tape, signal, peak);
-                        char name[96];
-                        std::snprintf (name, sizeof name, "Tape stable at Drive +24, %.1f ips, Sat %.0f%%, Bias %.0f%% (peak)", Tape::speedsIps[speed], 100 * sat, 100 * bias);
-                        checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
-                    }
+                for (double bias : { 0.0, 1.0 })
+                {
+                    TapeControls c; c.driveDb = 24.0; c.speed = speed; c.bias = bias;
+                    tape.setControls (c); tape.reset();
+                    const bool finite = allFinite (tape, signal, peak);
+                    char name[96];
+                    std::snprintf (name, sizeof name, "Tape stable at Drive +24, %.1f ips, Bias %.0f%% (peak)", Tape::speedsIps[speed], 100 * bias);
+                    checkRange (name, finite ? peak : 1e9, 0.0, 2.0);
+                }
 
             for (double size : { 0.0, 1.0 })
             {

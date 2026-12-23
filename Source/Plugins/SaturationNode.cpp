@@ -78,8 +78,7 @@ public:
         boostButtons[1].setTooltip ("Flat, clean boost, up to 26 dB");
         boostButtons[2].setTooltip ("Slightly fuller, warmer boost");
 
-        setUpKnob (saturationSlider, saturationLabel, "Saturation", 50.0, "Higher saturates sooner");
-        setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Higher is cleaner");
+        setUpKnob (biasSlider, biasLabel, "Bias", 50.0, "Lower is brighter and grittier, higher is darker");
         setUpKnob (coreSizeSlider, coreSizeLabel, "Core Size", 50.0, "Lower saturates sooner");
         setUpKnob (characterSlider, characterLabel, "Character", 50.0, "Higher adds more even harmonics");
         setUpKnob (gainSlider, gainLabel, "Gain", 50.0, "Higher clips harder");
@@ -95,7 +94,7 @@ public:
 
         setUpCaption (speedLabel, "Speed (ips)");
         setUpSegments ({ &speedButtons[0], &speedButtons[1], &speedButtons[2] }, false);
-        speedButtons[0].setTooltip ("7.5 inches per second: darkest");
+        speedButtons[0].setTooltip ("7.5 inches per second: darkest, saturates soonest");
         speedButtons[1].setTooltip ("15 inches per second");
         speedButtons[2].setTooltip ("30 inches per second: brightest");
 
@@ -135,7 +134,7 @@ public:
 
         // The studio models' knobs as on studio gear, the pedals' as on pedals; Curve's own
         // (Drive, Blend) keep Curve's
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider })
+        for (auto* slider : { &biasSlider, &coreSizeSlider, &characterSlider })
             slider->setLookAndFeel (&studioLook);
         for (auto* slider : { &gainSlider, &toneSlider, &filterSlider, &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider })
             slider->setLookAndFeel (&pedalLook);
@@ -152,7 +151,7 @@ public:
     ~SaturationEditor() override
     {
         stopTimer();
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider, &bassSlider,
+        for (auto* slider : { &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider, &bassSlider,
                               &midSlider, &trebleSlider, &contourSlider, &levelSlider })
             slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
@@ -185,11 +184,10 @@ public:
             Curve::Faceplate::Layout::placeKnob (slider, label, left, studioTop, slot);
         };
 
-        // Tape's, Transformer's and Tube's controls to the left of the graph: Tape's two knobs over
-        // its Speed; the others' one knob, larger
+        // Tape's, Transformer's and Tube's controls to the left of the graph: Tape's knob over its
+        // Speed; the others' one knob, larger
         const int studioLeft = 10, studioWidth = studioGraphLeft - 4 - studioLeft;
-        place (saturationSlider, saturationLabel, studioLeft, studioWidth / 2);
-        place (biasSlider, biasLabel, studioLeft + studioWidth / 2, studioWidth / 2);
+        place (biasSlider, biasLabel, studioLeft, studioWidth);
         for (auto [slider, label] : { std::make_pair (&coreSizeSlider, &coreSizeLabel), std::make_pair (&characterSlider, &characterLabel) })
             Curve::Faceplate::Layout::placeKnob (*slider, *label, studioLeft, studioTop + 4, studioWidth, 106);
 
@@ -525,7 +523,7 @@ private:
 
         switch (node.getModel())
         {
-            case Model::tape:        return with (saturationSlider, saturationLabel);
+            case Model::tape:        return with (biasSlider, biasLabel);
             case Model::transformer: return with (coreSizeSlider, coreSizeLabel);
             case Model::tube:        return with (characterSlider, characterLabel);
             case Model::overdrive:
@@ -544,7 +542,7 @@ private:
         setAccent (colour);
         setCompactName (shortName (model, circuit));
 
-        for (auto* slider : { &saturationSlider, &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider,
+        for (auto* slider : { &biasSlider, &coreSizeSlider, &characterSlider, &gainSlider, &toneSlider, &filterSlider,
                               &bassSlider, &midSlider, &trebleSlider, &contourSlider, &levelSlider, &driveSlider, &blendSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
@@ -577,7 +575,7 @@ private:
             }
 
         const bool isTape = model == Model::tape;
-        for (auto* c : std::initializer_list<juce::Component*> { &saturationSlider, &saturationLabel, &biasSlider, &biasLabel, &speedLabel,
+        for (auto* c : std::initializer_list<juce::Component*> { &biasSlider, &biasLabel, &speedLabel,
                                                                  &speedButtons[0], &speedButtons[1], &speedButtons[2] })
             c->setVisible (isTape);
         coreSizeSlider.setVisible (model == Model::transformer);
@@ -695,15 +693,14 @@ private:
     juce::TextButton clipButtons[3] { juce::TextButton ("Compressed"), juce::TextButton ("Open"), juce::TextButton ("Asymmetric") };
     juce::TextButton modeButtons[2] { juce::TextButton ("Normal"), juce::TextButton ("Turbo") };
     juce::TextButton speedButtons[3] { juce::TextButton ("7.5"), juce::TextButton ("15"), juce::TextButton ("30") };
-    juce::Slider saturationSlider, biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, filterSlider, bassSlider, midSlider,
+    juce::Slider biasSlider, coreSizeSlider, characterSlider, gainSlider, toneSlider, filterSlider, bassSlider, midSlider,
                  trebleSlider, contourSlider, levelSlider, driveSlider, blendSlider;
-    juce::Label saturationLabel, biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, filterLabel, bassLabel, midLabel, trebleLabel,
+    juce::Label biasLabel, coreSizeLabel, characterLabel, gainLabel, toneLabel, filterLabel, bassLabel, midLabel, trebleLabel,
                 contourLabel, levelLabel, driveLabel, blendLabel, speedLabel, clipLabel, modeLabel, rangeLabel;
     juce::TextButton oversamplingButtons[2] { juce::TextButton ("High"), juce::TextButton ("Low") };
     juce::Label oversamplingLabel;
 
     std::unique_ptr<InternalChoiceButtonsBinding> modelBinding;
-    InternalSliderBinding saturationBinding   { node.getSaturationParameter(), saturationSlider };
     InternalSliderBinding biasBinding         { node.getBiasParameter(), biasSlider };
     InternalChoiceButtonsBinding speedBinding { node.getSpeedParameter(), { &speedButtons[0], &speedButtons[1], &speedButtons[2] }, 2 };
     InternalSliderBinding coreSizeBinding     { node.getCoreSizeParameter(), coreSizeSlider };
@@ -754,12 +751,15 @@ std::vector<Curve::EffectPresets::Preset> SaturationNode::makeFactoryPresets (Ki
         };
 
     return {
-        { "Warm Tape",          { { "model", "Tape" }, { "saturation", 40.0 }, { "bias", 55.0 }, { "speed", "15 ips" }, { "drive", 3.0 } } },
-        { "Hot Tape",           { { "model", "Tape" }, { "saturation", 70.0 }, { "bias", 45.0 }, { "speed", "7.5 ips" }, { "drive", 8.0 } } },
-        { "Clean 30 ips",       { { "model", "Tape" }, { "saturation", 30.0 }, { "bias", 65.0 }, { "speed", "30 ips" } } },
-        { "Transformer Weight", { { "model", "Transformer" }, { "coreSize", 40.0 }, { "drive", 6.0 } } },
-        { "Tube Warmth",        { { "model", "Tube" }, { "character", 40.0 }, { "drive", 4.0 } } },
-        { "Tube Crunch",        { { "model", "Tube" }, { "character", 75.0 }, { "drive", 12.0 } } },
+        { "Subtle Tape",        { { "model", "Tape" }, { "drive", 2.0 } } },
+        { "Pushed Tape",        { { "model", "Tape" }, { "drive", 10.0 } } },
+        { "Mix Bus Tape",       { { "model", "Tape" }, { "speed", "30 ips" } } },
+        { "Dark Tape",          { { "model", "Tape" }, { "speed", "7.5 ips" }, { "bias", 65.0 }, { "drive", 6.0 } } },
+        { "Gritty Tape",        { { "model", "Tape" }, { "bias", 15.0 }, { "drive", 8.0 } } },
+        { "Subtle Transformer", { { "model", "Transformer" }, { "coreSize", 70.0 }, { "drive", -3.0 } } },
+        { "Pushed Transformer", { { "model", "Transformer" }, { "coreSize", 50.0 }, { "drive", 4.0 } } },
+        { "Subtle Tube",        { { "model", "Tube" }, { "character", 30.0 }, { "drive", -6.0 } } },
+        { "Pushed Tube",        { { "model", "Tube" }, { "character", 50.0 }, { "drive", 3.0 } } },
     };
 }
 
@@ -776,7 +776,6 @@ SaturationNode::SaturationNode (Kind k)
     modelParam = adopt (InternalParameter::makeChoice ("model", "Model", pedals ? juce::StringArray { "Overdrive", "Distortion", "Fuzz", "Boost" }
                                                                                   : juce::StringArray { "Tape", "Transformer", "Tube" }, 0), true);
 
-    saturationParam = addPercent ("saturation", "Saturation", 50.0f, studio);
     biasParam = addPercent ("bias", "Bias", 50.0f, studio);
     speedParam = adopt (InternalParameter::makeChoice ("speed", "Speed", { "7.5 ips", "15 ips", "30 ips" }, 1), studio);
     coreSizeParam = addPercent ("coreSize", "Core Size", 50.0f, studio);
@@ -849,7 +848,6 @@ SaturationNode::ControlSet SaturationNode::makeControls() const
     const double drive = driveParam->get();
 
     SaturationDsp::TapeControls t;
-    t.saturation = saturationParam->get() / 100.0;
     t.bias = biasParam->get() / 100.0;
     t.speed = juce::jlimit (0, 2, speedParam->getIndex());
     t.driveDb = drive;
@@ -1364,7 +1362,6 @@ void SaturationNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("SATURATION_SETTINGS");
     const auto model = getModel();
     xml.setAttribute ("model", modelIds[(int) model]);
-    xml.setAttribute ("saturation", (double) saturationParam->get());
     xml.setAttribute ("bias", (double) biasParam->get());
     xml.setAttribute ("speed", speedParam->getIndex() == 0 ? "7.5" : speedParam->getIndex() == 2 ? "30" : "15");
     xml.setAttribute ("coreSize", (double) coreSizeParam->get());
@@ -1417,7 +1414,6 @@ void SaturationNode::setStateInformation (const void* data, int sizeInBytes)
             const int model = indexOf (xml->getStringAttribute ("model", "tape"), modelIds);
             const bool driveModel = model >= (int) Model::overdrive;
             modelParam->set (driveModel != (kind == Kind::drive) ? 0.0f : (float) (driveModel ? model - (int) Model::overdrive : model));
-            saturationParam->set ((float) xml->getDoubleAttribute ("saturation", 50.0));
             biasParam->set ((float) xml->getDoubleAttribute ("bias", 50.0));
             const auto speed = xml->getStringAttribute ("speed", "15");
             speedParam->set (speed == "7.5" ? 0.0f : speed == "30" ? 2.0f : 1.0f);

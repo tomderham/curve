@@ -38,13 +38,12 @@
 
 //==============================================================================
 /**
-    The Saturation node's processing: four saturation models. Tape follows an established
-    open-source design, reimplemented here; Overdrive and Distortion are drive pedals' circuits
-    (the node's Tube, its other pedal circuits, and Fuzz, run whole netlists: SaturationPedals.h):
+    The Saturation node's processing: four saturation models. Tape follows published
+    measurements and Transformer is a physical model; Overdrive and Distortion are drive pedals' circuits (the node's Tube, its
+    other pedal circuits, and Fuzz, run whole netlists: SaturationPedals.h):
 
-    - Tape: magnetic hysteresis (Jiles-Atherton) as in Jatin Chowdhury's analog tape model
-      (DAFx 2019), then the playback head's losses and head bump.
-    - Transformer: a core with Tape's hysteresis, driven through the source's and the winding's
+    - Tape: the biased tape's curve between a record equalizer and its inverse, then the playback head.
+    - Transformer: a core with hysteresis (Jiles-Atherton), driven through the source's and the winding's
       resistance: the lows saturate first, as the core's flux is the integral of the voltage.
     - Overdrive: an op-amp overdrive, its diodes in the feedback, in two variants.
     - Distortion: an LM308 distortion: its slew rate and bandwidth, then diodes to ground.
@@ -411,93 +410,17 @@ inline void fft (std::vector<std::complex<double>>& a, bool inverse)
     }
 }
 
-/** The minimum-phase FIR (taps long) whose magnitude follows magnitude(hz), by the real cepstrum. */
-template <typename Magnitude>
-std::vector<double> minimumPhaseFir (int taps, double sampleRate, Magnitude magnitude)
-{
-    constexpr size_t size = 8192;
-    std::vector<std::complex<double>> a (size);
-
-    for (size_t k = 0; k <= size / 2; ++k)
-    {
-        const double hz = (double) k * sampleRate / (double) size;
-        a[k] = std::log (std::max (std::abs (magnitude (hz)), 1e-6));
-        if (k > 0 && k < size / 2)
-            a[size - k] = a[k];
-    }
-
-    // The real cepstrum, folded onto its causal half
-    fft (a, true);
-    for (size_t n = 0; n < size; ++n)
-    {
-        const double c = a[n].real() / (double) size;
-        a[n] = (n == 0 || n == size / 2) ? c : (n < size / 2 ? 2.0 * c : 0.0);
-    }
-
-    fft (a, false);
-    for (auto& v : a)
-        v = std::exp (v);
-    fft (a, true);
-
-    std::vector<double> h ((size_t) taps);
-    for (size_t n = 0; n < h.size(); ++n)
-        h[n] = a[n].real() / (double) size;
-    return h;
-}
-
 //==============================================================================
 /**
-    Tape: Jiles-Atherton hysteresis, as in Chowdhury's tape model, oversampled. Then the
-    playback head's spacing, thickness and gap losses (a minimum-phase FIR) and its head bump.
+    Magnetic hysteresis, by the Jiles-Atherton equation as in Chowdhury's tape model (DAFx 2019).
+    Transformer's core and Tape Echo's tape use it; Tape doesn't (see TapeModel).
 */
-struct TapeControls
+struct Magnetics
 {
-    double saturation = 0.5;   // 0-1
-    double bias = 0.5;         // 0-1
-    int speed = 1;             // 0: 7.5 ips, 1: 15 ips, 2: 30 ips
-    double driveDb = 0.0;
-};
-
-template <int factor>
-class TapeModel
-{
-public:
-    static constexpr double speedsIps[3] = { 7.5, 15.0, 30.0 };
-
-    // Head geometry, fixed
-    static constexpr double spacingMetres = 0.5e-6;
-    static constexpr double thicknessMetres = 1.0e-6;
-    static constexpr double gapMetres = 2.0e-6;
-    static constexpr double bumpLengthMetres = 5.0e-3;   // 500 x a 10 µm gap, in the head bump's formula
-
-    // Hysteresis
     static constexpr double pinning = 0.47875;          // k
     static constexpr double coupling = 1.6e-3;          // alpha
     static constexpr double fieldLimit = 8.0;           // H is clipped here, for the solver's stability
     static constexpr double magnetizationLimit = 20.0;  // beyond it (or NaN) the state resets
-
-    /** The head's losses at hz, signed (the gap loss has lobes). */
-    static double headLoss (double hz, double ips) noexcept
-    {
-        const double k = 2.0 * pi * hz / (ips * 0.0254);
-        double h = std::exp (-k * spacingMetres);
-        const double kt = k * thicknessMetres;
-        h *= kt < 1e-9 ? 1.0 : (1.0 - std::exp (-kt)) / kt;
-        const double kg = 0.5 * k * gapMetres;
-        h *= kg < 1e-9 ? 1.0 : std::sin (kg) / kg;
-        return h;
-    }
-
-    static double bumpHz (double ips) noexcept { return ips * 0.0254 / bumpLengthMetres; }
-
-    static double bumpGain (double ips) noexcept
-    {
-        const double hz = bumpHz (ips);
-        return std::max (1.5 * (1000.0 - std::abs (hz - 100.0)) / 1000.0, 1.0);
-    }
-
-    /** The loss FIR's length: 64 taps at 44.1 kHz, scaled with the rate. */
-    static int firTaps (double sampleRate) noexcept { return std::max (16, (int) std::lround (64.0 * sampleRate / 44100.0)); }
 
     struct Parameters
     {
@@ -538,7 +461,7 @@ public:
         const double deltaM = (delta > 0.0 && mDiff > 0.0) || (delta < 0.0 && mDiff < 0.0) ? 1.0 : 0.0;
 
         // Its denominator would reach 0, and change sign, if M lagged its anhysteretic by nc k /
-        // alpha (3 at Bias 100%, Saturation 0): not seen, as the reversible part keeps M close,
+        // alpha (3 at a bias of 1 and a saturation of 0): not seen, as the reversible part keeps M close,
         // but held at a quarter of its resting size, its own sign, so it can't
         const double denominator = p.nc * delta * pinning - coupling * mDiff;
         const double least = 0.25 * p.nc * pinning;
@@ -587,27 +510,181 @@ public:
             return mNew;
         }
     };
+};
+
+//==============================================================================
+/**
+    Tape: a studio machine, recording and playing back.
+
+    With its bias on, a piece of tape is magnetized once, as it leaves the record head, and keeps
+    no memory of the sound before it: what stays on it follows the anhysteretic curve, here the
+    Langevin function. So the tape is a curve, not a hysteresis loop. Its maximum output, and how
+    much sooner it saturates at 10 kHz and above, follow a high-output studio tape's data sheet at
+    each speed: a record equalizer lifts the highs before the curve, and its exact inverse follows.
+
+    Bias at its middle is the data sheet's. Below it the tape distorts sooner and gets brighter;
+    above it, it loses highs, and is a little cleaner.
+
+    Then the playback head: its bump, the dip above it and the roll-off below, from published
+    measurements of studio machines. All three move with the speed. The highs are nearly flat, as a
+    machine's are once it's aligned.
+*/
+struct TapeControls
+{
+    double bias = 0.5;         // 0-1, 0.5 the tape's proper bias
+    int speed = 1;             // 0: 7.5 ips, 1: 15 ips, 2: 30 ips
+    double driveDb = 0.0;
+};
+
+/** The tape's magnetization against the field, in units of the curve's own scale: the Langevin
+    function, with a share u of it that saturates early when there's too little bias. */
+struct TapeCurve
+{
+    static constexpr double early = 3.0;   // how much sooner that share saturates
+
+    static double langevin (double q) noexcept
+    {
+        if (std::abs (q) < 0.05)
+        {
+            const double q2 = q * q;
+            return q * (1.0 / 3.0 - q2 * (1.0 / 45.0 - q2 * 2.0 / 945.0));
+        }
+        return 1.0 / std::tanh (q) - 1.0 / q;
+    }
+
+    /** The Langevin function's integral, ln (sinh q / q). */
+    static double integral (double q) noexcept
+    {
+        const double a = std::abs (q);
+        if (a < 0.05)
+        {
+            const double q2 = q * q;
+            return q2 * (1.0 / 6.0 - q2 * (1.0 / 180.0 - q2 / 2835.0));
+        }
+        return a + std::log ((1.0 - std::exp (-2.0 * a)) / (2.0 * a));
+    }
+
+    static double value (double q, double u) noexcept
+    {
+        const double y = langevin (q);
+        return u > 0.0 ? y + u * (langevin (early * q) / early - y) : y;
+    }
+
+    static double integralOf (double q, double u) noexcept
+    {
+        const double y = integral (q);
+        return u > 0.0 ? y + u * (integral (early * q) / (early * early) - y) : y;
+    }
+};
+
+/** The playback head's response at the lows. */
+struct TapeHead
+{
+    static double bumpHz (double ips) noexcept    { return 42.0 * ips / 15.0; }
+    static double dipHz (double ips) noexcept     { return 85.0 * ips / 15.0; }
+    static double rollOffHz (double ips) noexcept { return 18.0 * ips / 15.0; }
+    static constexpr double bumpDb = 2.0, dipDb = -0.8;
+
+    void prepare (double ips, double sampleRate) noexcept
+    {
+        bump.setPeak (bumpHz (ips), 0.9, gainFor (bumpDb), sampleRate);
+        dip.setPeak (dipHz (ips), 1.2, gainFor (dipDb), sampleRate);
+        rollOff.setHighPass (rollOffHz (ips), 1.0 / std::sqrt (2.0), sampleRate);
+    }
+
+    void reset() noexcept { bump.reset(); dip.reset(); rollOff.reset(); }
+    double process (double x) noexcept { return rollOff.process (dip.process (bump.process (x))); }
+
+    Biquad bump, dip, rollOff;
+};
+
+template <int factor>
+class TapeModel
+{
+public:
+    static constexpr double speedsIps[3] = { 7.5, 15.0, 30.0 };
+
+    // Per speed. The record equalizer, (1 + s / zero) / (1 + s / pole): at 15 and 30 ips the zero is
+    // the NAB standard's 50 us. The maximum output at 7.5 ips is 2.5 dB lower. treble: the corner of
+    // what the machine loses
+    static constexpr double recordZeroHz[3] = { 1850.0, 3183.0, 3183.0 };
+    static constexpr double recordPoleHz[3] = { 60000.0, 20000.0, 20000.0 };
+    static constexpr double kneeField = 1.25 / 3.01;   // the field that brings the curve to its knee
+    static constexpr double headroom[3] = { 0.75, 1.0, 1.0 };
+    static constexpr double trebleHz[3] = { 20000.0, 40000.0, 80000.0 };
+
+    // Bias, at the ends of its range: 6 dB under and 4 dB over the proper bias
+    static constexpr double underEarlyShare = 0.45;    // of the curve
+    static constexpr double underTreble = 2.8;         // a shelf's lift, as a gain less 1
+    static constexpr double underTrebleHz = 25000.0;
+    static constexpr double overTrebleHz = 12700.0;    // a low-pass's corner
+    static constexpr double overSensitivityDb = -1.5;
+
+    static constexpr double fieldLimit = 1000.0;       // only bad input gets here
+
+    /** What the controls set. All of it glides, so that nothing jumps. */
+    struct Parameters
+    {
+        double scale = kneeField;      // the field that brings the curve to its knee
+        double early = 0.0;            // the curve's early share
+        double sensitivity = 1.0;
+        double zero = 0.0, pole = 0.0; // the record equalizer's corners
+        double lift = 0.0;             // under-bias's treble
+        double loss = 0.0;             // 1 / the low-pass's corner
+
+        static Parameters of (const TapeControls& c) noexcept
+        {
+            const auto speed = (size_t) std::clamp (c.speed, 0, 2);
+            const double bias = std::clamp (c.bias, 0.0, 1.0);
+            const double under = std::max (0.0, 1.0 - 2.0 * bias), over = std::max (0.0, 2.0 * bias - 1.0);
+            const double lost = over / overTrebleHz, machine = 1.0 / trebleHz[speed];
+
+            Parameters p;
+            p.scale = kneeField * headroom[speed];
+            p.early = underEarlyShare * under;
+            p.sensitivity = gainFor (overSensitivityDb * over);
+            p.zero = recordZeroHz[speed];
+            p.pole = recordPoleHz[speed];
+            p.lift = underTreble * under;
+            p.loss = std::sqrt (lost * lost + machine * machine);
+            return p;
+        }
+
+        /** Moves that share of the way to t; false once there. */
+        bool glide (const Parameters& t, double share) noexcept
+        {
+            bool moving = false;
+            const auto approach = [&] (double& value, double to)
+            {
+                if (std::abs (to - value) <= 0.0)
+                    return;
+                value += share * (to - value);
+                if (std::abs (to - value) <= 1e-7 * std::abs (to) + 1e-12)
+                    value = to;
+                moving = true;
+            };
+            approach (scale, t.scale);
+            approach (early, t.early);
+            approach (sensitivity, t.sensitivity);
+            approach (zero, t.zero);
+            approach (pole, t.pole);
+            approach (lift, t.lift);
+            approach (loss, t.loss);
+            return moving;
+        }
+    };
 
     void prepare (double newSampleRate, int numChannels)
     {
         sampleRate = newSampleRate;
-        period = 1.0 / (factor * sampleRate);
         smoothing = smoothingFor (0.02, sampleRate);
         fadeStep = 1.0 / (0.02 * sampleRate);
-        taps = firTaps (sampleRate);
-
-        for (int s = 0; s < 3; ++s)
-        {
-            const double ips = speedsIps[s];
-            fir[(size_t) s] = minimumPhaseFir (taps, sampleRate, [ips] (double hz) { return headLoss (hz, ips); });
-        }
 
         channels.assign ((size_t) std::max (1, numChannels), Channel {});
         for (auto& ch : channels)
         {
-            ch.history.assign ((size_t) (2 * taps), 0.0);
-            for (int s = 0; s < 3; ++s)
-                ch.bump[(size_t) s].setPeak (bumpHz (speedsIps[s]), 2.0, bumpGain (speedsIps[s]), sampleRate);
+            for (size_t s = 0; s < 3; ++s)
+                ch.heads[s].prepare (speedsIps[s], sampleRate);
             setDcBlocker (ch.dc, sampleRate);
         }
         reset();
@@ -621,38 +698,35 @@ public:
         updateLevelMatch();
         levelMatch.snap();
         drive.snap();
-        saturation.snap();
-        bias.snap();
-        parameters.cook (saturation.current, bias.current);
+        parameters = targetParameters;
+        cook();
+        gliding = false;
         activeSpeed = previousSpeed = target.speed;
         fade = 1.0;
 
         for (auto& ch : channels)
         {
             ch.os.reset();
-            ch.hysteresis.reset();
             ch.dc.reset();
-            for (auto& b : ch.bump)
-                b.reset();
-            std::fill (ch.history.begin(), ch.history.end(), 0.0);
-            ch.position = 0;
+            for (auto& h : ch.heads)
+                h.reset();
+            ch.record = ch.lift = ch.playback = ch.loss = ch.field = 0.0;
         }
     }
 
     void setControls (const TapeControls& c) noexcept { target = c; }
     const TapeControls& controls() const noexcept { return target; }
 
-    /** The reference sine's gain through the hysteresis at these controls, after ÷ Drive. */
+    /** The reference sine's gain through the tape at these controls, after ÷ Drive. */
     double referenceGainFor (const TapeControls& c) const noexcept
     {
-        Parameters p;
-        p.cook (std::clamp (c.saturation, 0.0, 1.0), std::clamp (c.bias, 0.0, 1.0));
-        const double g = gainFor (c.driveDb);
-        Hysteresis h;
-        return referenceGain (referenceRate, [&] (double x)
-        {
-            return h.process (std::clamp (g * x, -fieldLimit, fieldLimit), 1.0 / referenceRate, p) / g;
-        });
+        const auto p = Parameters::of (c);
+        // The record equalizer's lift at the reference's own frequency; its inverse takes it off again
+        const double z = referenceHz / p.zero, q = referenceHz / p.pole;
+        const double lift = std::sqrt ((1.0 + z * z) / (1.0 + q * q));
+        const double g = gainFor (c.driveDb) * p.sensitivity * lift;
+        return referenceGain (referenceRate, [&] (double x) { return 3.0 * p.scale * TapeCurve::value (g * x / p.scale, p.early); })
+                 / (lift * gainFor (c.driveDb));
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
@@ -665,51 +739,39 @@ public:
             activeSpeed = target.speed;
             fade = 0.0;
         }
+        gliding = true;   // the targets may have moved
 
         const int count = std::min (numChannels, (int) channels.size());
         for (int n = 0; n < numSamples; ++n)
         {
             drive.step (smoothing);
-            if (saturation.moving() || bias.moving())
+            levelMatch.step (smoothing);
+            if (gliding)
             {
-                saturation.step (smoothing);
-                bias.step (smoothing);
-                parameters.cook (saturation.current, bias.current);
+                gliding = parameters.glide (targetParameters, smoothing);
+                if (gliding)
+                    cook();
             }
 
             const double fading = fade < 1.0 ? fade : 1.0;
-            levelMatch.step (smoothing);
             const double compensation = levelMatch.current / drive.current;
 
             for (int c = 0; c < count; ++c)
             {
                 auto& ch = channels[(size_t) c];
-                // Clipped at the oversampled rate, where it doesn't alias and the half-band's ringing
-                // can't take H past the limit. It's far past where the tape saturates.
                 double fast[factor];
                 ch.os.up (drive.current * finiteOrZero (data[c][n]), fast);
                 for (auto& v : fast)
-                    v = ch.hysteresis.process (std::clamp (v, -fieldLimit, fieldLimit), period, parameters);
+                    v = tape (ch, std::clamp (v, -fieldLimit, fieldLimit));
                 const double m = ch.dc.process (ch.os.down (fast));
 
-                // Head losses: the history is written twice so that taps read contiguously
-                ch.position = (ch.position == 0 ? taps : ch.position) - 1;
-                ch.history[(size_t) ch.position] = ch.history[(size_t) (ch.position + taps)] = m;
-                const double* x = ch.history.data() + ch.position;
-
-                const double lossed = dot (fir[(size_t) activeSpeed].data(), x);
-                double y = ch.bump[(size_t) activeSpeed].process (lossed);
+                // Every speed's head keeps running, so one switched to has no stale state
+                double heads[3];
+                for (size_t s = 0; s < 3; ++s)
+                    heads[s] = ch.heads[s].process (m);
+                double y = heads[(size_t) activeSpeed];
                 if (fading < 1.0)
-                {
-                    const double old = ch.bump[(size_t) previousSpeed].process (dot (fir[(size_t) previousSpeed].data(), x));
-                    y = old + fading * (y - old);
-                }
-
-                // The idle bumps keep running, so a speed switched to has no stale state. They take
-                // the active loss's output: the losses are flat where the bumps are.
-                for (int s = 0; s < 3; ++s)
-                    if (s != activeSpeed && ! (fading < 1.0 && s == previousSpeed))
-                        ch.bump[(size_t) s].process (lossed);
+                    y = heads[(size_t) previousSpeed] + fading * (y - heads[(size_t) previousSpeed]);
 
                 data[c][n] = (float) (y * compensation);
             }
@@ -723,46 +785,89 @@ private:
     struct Channel
     {
         Oversampler<factor> os;
-        Hysteresis hysteresis;
+        double record = 0.0, lift = 0.0, playback = 0.0, loss = 0.0;   // the one-pole filters' states
+        double field = 0.0;                                            // the curve's last input
         Biquad dc;
-        std::array<Biquad, 3> bump;
-        std::vector<double> history;
-        int position = 0;
+        std::array<TapeHead, 3> heads;
     };
 
-    double dot (const double* h, const double* x) const noexcept
+    /** A one-pole low-pass (trapezoidal) with g / (1 + g). The equalizers are built on it. */
+    static double lowPass (double x, double& state, double g) noexcept
     {
-        double sum = 0.0;
-        for (int j = 0; j < taps; ++j)
-            sum += h[j] * x[j];
-        return sum;
+        const double v = (x - state) * g, y = v + state;
+        state = y + v;
+        return y;
+    }
+
+    /** One sample at the oversampled rate. */
+    double tape (Channel& ch, double x) const noexcept
+    {
+        // Record: the equalizer's lift, and under-bias's own, which nothing takes off again
+        double h = x + k.recordLift * (x - lowPass (x, ch.record, k.pole));
+        if (k.biasLift > 0.0)
+            h += k.biasLift * (h - lowPass (h, ch.lift, k.bias));
+        h *= k.field;
+
+        // The curve, averaged between one sample and the next (its integral's slope), so that far
+        // less of what it adds above the fast rate folds back
+        const double from = ch.field, step = h - from;
+        ch.field = h;
+        const double m = std::abs (step) < 1e-4 ? TapeCurve::value (0.5 * (h + from), parameters.early)
+                                                : (TapeCurve::integralOf (h, parameters.early) - TapeCurve::integralOf (from, parameters.early)) / step;
+
+        // Playback: the equalizer's exact inverse, and the treble that's lost
+        const double y = k.output * m;
+        const double flat = y + k.playbackLift * (y - lowPass (y, ch.playback, k.zero));
+        return lowPass (flat, ch.loss, k.loss);
+    }
+
+    /** The filters' coefficients, from the parameters. The corners aren't prewarped, so the record
+        equalizer and its inverse cancel exactly. */
+    void cook() noexcept
+    {
+        const double w = pi / (factor * sampleRate);
+        const auto coefficient = [] (double g) { return g / (1.0 + g); };
+        k.pole = coefficient (w * parameters.pole);
+        k.zero = coefficient (w * parameters.zero);
+        k.recordLift = parameters.pole / parameters.zero - 1.0;
+        k.playbackLift = parameters.zero / parameters.pole - 1.0;
+        k.bias = coefficient (w * underTrebleHz);
+        k.biasLift = parameters.lift;
+        k.loss = coefficient (w / parameters.loss);
+        k.field = parameters.sensitivity / parameters.scale;
+        k.output = 3.0 * parameters.scale;   // unity for quiet sounds: the curve's slope is 1 / 3
     }
 
     void applyTargets() noexcept
     {
-        drive.target = gainFor (target.driveDb);
-        saturation.target = std::clamp (target.saturation, 0.0, 1.0);
-        bias.target = std::clamp (target.bias, 0.0, 1.0);
         target.speed = std::clamp (target.speed, 0, 2);
+        drive.target = gainFor (target.driveDb);
+        targetParameters = Parameters::of (target);
     }
 
     void updateLevelMatch() noexcept
     {
-        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.saturation, target.saturation) && ! moved (matched.bias, target.bias))
+        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.bias, target.bias) && matched.speed == target.speed)
             return;
         matched = target;
         matchedOnce = true;
         levelMatch.target = levelMatchFor (referenceGainFor (target));
     }
 
+    struct Coefficients
+    {
+        double pole = 0.0, zero = 0.0, recordLift = 0.0, playbackLift = 0.0, bias = 0.0, biasLift = 0.0, loss = 0.0;
+        double field = 1.0, output = 1.0;
+    };
+
     TapeControls target, matched;
-    bool matchedOnce = false;
-    Smoothed drive, saturation, bias, levelMatch;
-    Parameters parameters;
-    std::array<std::vector<double>, 3> fir;
+    bool matchedOnce = false, gliding = false;
+    Smoothed drive, levelMatch;
+    Parameters parameters, targetParameters;
+    Coefficients k;
     std::vector<Channel> channels;
-    double sampleRate = 48000.0, period = 1.0 / 96000.0, smoothing = 0.0, fadeStep = 0.0, fade = 1.0;
-    int taps = 64, activeSpeed = 1, previousSpeed = 1;
+    double sampleRate = 48000.0, smoothing = 0.0, fadeStep = 0.0, fade = 1.0;
+    int activeSpeed = 1, previousSpeed = 1;
 };
 
 using Tape = TapeModel<oversampling>;
@@ -773,7 +878,7 @@ using Tape = TapeModel<oversampling>;
     the voltage across it, so the lows saturate it first, and more the lower they go; the current
     that magnetizes it drops across the source's and the winding's resistance, which is the
     distortion. With x the amplifier's output, h the magnetizing field and M(h) the core's
-    magnetization, with hysteresis (Tape's equation), saturating at 1:
+    magnetization, with hysteresis (see Magnetics), saturating at 1:
 
         d (M(h) + air h) / dt = k x - r (h - bias),        y = x - (r / k) (h - bias)
 
@@ -827,10 +932,9 @@ public:
 
     struct Core
     {
-        using Magnetics = TapeModel<factor>;
 
         double h = biasField, m = 0.0;
-        typename Magnetics::Parameters parameters;
+        Magnetics::Parameters parameters;
 
         Core() noexcept
         {

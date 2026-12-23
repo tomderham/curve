@@ -55,7 +55,7 @@
       record path.
     - Record path: J and the Intensity feedback meet at a passive node, then the record preamp
       (clipping at its swing), the record amp's pre-emphasis (a zero at 2.34 kHz) and its swing,
-      then the tape's hysteresis (Saturation's Jiles-Atherton model, set close to its
+      then the tape's hysteresis (SaturationDsp::Magnetics, Jiles-Atherton, set close to its
       anhysteretic curve, as the bias makes it: quiet sounds record clean) and a little
       square-law second harmonic, 8x oversampled.
     - Tape: a running tape position; each playback head reads what was recorded a fixed distance
@@ -99,9 +99,9 @@ using TremoloDsp::RelaxedValue;
 
 constexpr int oversampling = SaturationDsp::oversampling;
 using Oversampler = SaturationDsp::Oversampler<oversampling>;
-using Hysteresis = SaturationDsp::TapeModel<oversampling>::Hysteresis;
-using HysteresisParameters = SaturationDsp::TapeModel<oversampling>::Parameters;
-constexpr double fieldLimit = SaturationDsp::TapeModel<oversampling>::fieldLimit;
+using Hysteresis = SaturationDsp::Magnetics::Hysteresis;
+using HysteresisParameters = SaturationDsp::Magnetics::Parameters;
+constexpr double fieldLimit = SaturationDsp::Magnetics::fieldLimit;
 
 //==============================================================================
 // The heads and the motor
