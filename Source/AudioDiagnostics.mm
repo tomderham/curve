@@ -43,6 +43,8 @@ namespace
         "  LATE CALLBACK  macOS or the device's driver called Curve late, though Curve had finished the last block in time.\n"
         "  LOOPBACK       Audio from other apps arrived too late (ran dry) or too fast (dropped). While Curve overruns it\n"
         "                 drops too, as Curve isn't there to take it: look at the overruns first.\n"
+        "  OUTPUT GUARD   After an interruption Curve's output is held to about as loud as before for some seconds, and\n"
+        "                 muted for a moment if it stays much louder, as feedback would. Also muted if it's extremely loud.\n"
         "  SETUP          The device, latency and preset, whenever they change.\n"
         "  10 s / 1 s     Figures for that time. Loads are fractions of a block: a chain at 100% has no time left.\n"
         "  If there's a click and none of these at that time, Curve kept up: look at the plug-ins' own output, the device,\n"
@@ -310,6 +312,17 @@ struct AudioDiagnostics::Impl final
 
         deliveries.fetch_add (1, std::memory_order_relaxed);
         deliverySize.store ((juce::uint32) juce::jmax (0, numSamples), std::memory_order_relaxed);
+    }
+
+    void outputGuard (int event, double level, double before) noexcept
+    {
+        Record r;
+        r.event = Event::outputGuard;
+        r.a = (juce::uint32) event;
+        r.b = toUint ((level + 200.0) * 100.0);
+        r.c = toUint ((before + 200.0) * 100.0);
+        r.ticks = juce::Time::getHighResolutionTicks();
+        queue.push (r);
     }
 
     void tapLevel (float peak) noexcept
@@ -651,6 +664,20 @@ struct AudioDiagnostics::Impl final
             case Event::fifoDrop:
                 text << "LOOPBACK dropped " << (int) r.c << " samples: " << (int) r.a << " buffered, at most " << (int) r.b;
                 break;
+
+            case Event::outputGuard:
+            {
+                const auto level = juce::String (r.b * 0.01 - 200.0, 1) + " dBFS", before = juce::String (r.c * 0.01 - 200.0, 1) + " dBFS";
+
+                if (r.a == 1)
+                    text << "OUTPUT GUARD watching, as the audio was interrupted: taken as " << before << " before";
+                else if (r.a == 2)
+                    text << "OUTPUT GUARD muted the output: " << level << ", against " << before << " before";
+                else
+                    text << "OUTPUT GUARD finished";
+
+                break;
+            }
         }
 
         return text;
@@ -809,6 +836,7 @@ void AudioDiagnostics::fifoUnderrun (int needed, int ready) noexcept        { im
 void AudioDiagnostics::fifoDrop (int ready, int most, int dropped) noexcept { impl->pushFifo (Event::fifoDrop, impl->drops, ready, most, dropped); }
 void AudioDiagnostics::tapDelivery (int numSamples) noexcept                { impl->tapDelivery (numSamples); }
 void AudioDiagnostics::tapLevel (float peak) noexcept                       { impl->tapLevel (peak); }
+void AudioDiagnostics::outputGuard (int event, double level, double before) noexcept { impl->outputGuard (event, level, before); }
 void AudioDiagnostics::tapEmpty() noexcept                                  { impl->emptyDeliveries.fetch_add (1, std::memory_order_relaxed); }
 
 void AudioDiagnostics::fifoLevel (int ready) noexcept

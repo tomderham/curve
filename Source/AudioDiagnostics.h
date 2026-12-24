@@ -99,6 +99,9 @@ public:
     static void recordTapLevel (float peak) noexcept                   { if (isRecording()) getInstance().tapLevel (peak); }
     static void recordTapEmpty() noexcept                              { if (isRecording()) getInstance().tapEmpty(); }
 
+    /** What the output guard did, from the audio thread (see OutputGuard::Event), with levels in dBFS. */
+    static void recordOutputGuard (int event, double level, double before) noexcept { if (isRecording()) getInstance().outputGuard (event, level, before); }
+
     //==============================================================================
     /** Writes a line at once, so not for the audio threads. Any other. See CURVE_AUDIO_LOG. */
     void log (const char* format, ...) __attribute__ ((format (printf, 2, 3)));
@@ -117,6 +120,7 @@ private:
     void tapDelivery (int numSamples) noexcept;
     void tapLevel (float peak) noexcept;
     void tapEmpty() noexcept;
+    void outputGuard (int event, double level, double before) noexcept;
 
     inline static std::atomic<bool> recording { false };
     std::unique_ptr<Impl> impl;

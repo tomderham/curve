@@ -61,6 +61,7 @@
 
 namespace CurveControls { class OutputStrip; class TransportStrip; }
 #include "OutputMeter.h"
+#include "OutputGuard.h"
 #include "OutputMonitor.h"
 
 class MainHostWindow;
@@ -335,6 +336,7 @@ public:
         volumeGain.setCurrentAndTargetValue (volume.outputGain());
         isFadedOut.store (false, std::memory_order_release);
         monitor.prepare (sr);
+        guard.prepare (sr);
 
         // Room for the largest block the device may give, and the master's output for it
         const int numOuts = device != nullptr ? device->getActiveOutputChannels().countNumberOfSetBits() : 0;
@@ -489,6 +491,14 @@ public:
                                  masterMidiDrain.clear();
                              });
 
+        // Before the volume keys, so it goes by what's played, not by how loud it's set
+        const auto sinceLast = std::exchange (lastGuardTicks, startTicks);
+        const auto guardEvent = guard.process (outputChannelData, numOutputChannels, numSamples,
+                                               sinceLast != 0 ? Time::highResolutionTicksToSeconds (startTicks - sinceLast) : 0.0);
+
+        if (guardEvent != OutputGuard::Event::none)
+            AudioDiagnostics::recordOutputGuard ((int) guardEvent, guard.getLevelDb(), guard.getReferenceDb());
+
         IdleAudioActivity::noteBlock (outputChannelData, numOutputChannels, numSamples);
 
         // Curve's output volume, on everything
@@ -544,6 +554,8 @@ private:
     juce::LinearSmoothedValue<float> fadeGain { 1.0f };
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
     OutputMonitor::Processor monitor; // audio thread only
+    OutputGuard::Processor guard; // audio thread only, and as the device starts
+    int64 lastGuardTicks = 0; // audio thread only: kept as the device restarts, unlike lastStartTicks
     int64 lastStartTicks = 0; // audio thread only, and as the device starts
     std::uint32_t volumeTarget = OutputVolume::none; // audio thread only
     std::atomic<float> targetGain { 1.0f };

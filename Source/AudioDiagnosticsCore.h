@@ -31,7 +31,8 @@ enum class Event : std::uint8_t
     nodeTiming,     // after its overrun. a: the node's ID, b: time taken, c: when it started, in us
     lateCallback,   // a: time since the last callback started, b: the block's, c: time the last one took, in us
     fifoUnderrun,   // a: samples needed, b: samples there
-    fifoDrop        // a: samples buffered, b: the most allowed, c: samples dropped
+    fifoDrop,       // a: samples buffered, b: the most allowed, c: samples dropped
+    outputGuard     // a: 1 watching, 2 muted, 3 finished, b: the level, c: the one before, in 0.01 dB over -200 dBFS
 };
 
 struct Record

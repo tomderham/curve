@@ -121,6 +121,7 @@ int main()
     AudioDiagnostics::recordFifoLevel (640);
     AudioDiagnostics::recordTapDelivery (512);
     AudioDiagnostics::recordTapLevel (0.5f);
+    AudioDiagnostics::recordOutputGuard (2, -3.5, -20.0);
     AudioDiagnostics::recordTapLevel (0.1f);
     CURVE_AUDIO_LOG ("[Test] a line from %s", "the app");
     setup = "      Buffer 128";
@@ -136,6 +137,7 @@ int main()
     check ("the loopback running dry, and dropping", text.contains ("256 samples needed, 100 there") && text.contains ("dropped 1500 samples"));
     check ("the figures, with macOS's dropouts since it was turned on", text.contains ("Overruns 1, late callbacks 1, dropouts macOS counted 2") && text.contains ("the loads"));
     check ("the loopback's highest level", text.contains ("peak -6.02 dB"));
+    check ("the output guard muting", text.contains ("muted the output: -3.5 dBFS, against -20.0 dBFS before"));
     check ("and the app's own lines", text.contains ("[Test] a line from the app"));
 
     //==============================================================================
