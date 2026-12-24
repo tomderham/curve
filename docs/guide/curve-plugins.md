@@ -25,7 +25,7 @@ In the same menu, Save As... saves the current settings as a preset of your own,
 - [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
 - [Amps, Headphones and Stereo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Tuning and Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
+- [Tuning and Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [Drive and Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation and Filters](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay and Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

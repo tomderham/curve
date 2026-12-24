@@ -23,7 +23,7 @@ Curve, macOS के लिए एक मुफ़्त और हल्का �
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
 - [एम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
+- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

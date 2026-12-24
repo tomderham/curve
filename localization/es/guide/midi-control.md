@@ -98,6 +98,7 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Pan | Panorama |
 | Clipper | Ceiling |
 | Tuner | Mute, Reference y Tone |
+| Chords | Delay y Capo |
 | Stereo Utility | Mode y anchura |
 | Widener | Modelo, sus botones y sus controles |
 | Headphone Crossfeed | Modelo, Amount y Angle |

@@ -207,6 +207,8 @@ Analog Delay
 New Genre...
 Replace With
 Filter Sweep
+Tuned down 1
+Tuned down 3
 Preset Keys
 Loop Player
 Temperament
@@ -441,6 +443,8 @@ Amount
 Accent
 Clicks
 Invert
+Capo 1
+Capo 9
 Color
 Tuner
 Depth

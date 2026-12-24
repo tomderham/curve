@@ -26,7 +26,7 @@ No mesmo menu, Save As... salva os ajustes atuais como um preset seu, e Save, Re
 - [Ferramentas e reprodução](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
 - [EQ e dinâmica](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
 - [Amplificadores, fones de ouvido e estéreo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Afinação e Pitch](tuning-and-pitch.md): Tuner, Pitch, Resonator
+- [Afinação e Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [Drive e Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation e filtros](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay e Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

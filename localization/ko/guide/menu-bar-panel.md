@@ -34,7 +34,7 @@
 
 플러그인을 오른쪽 클릭하면 더 많은 옵션이 있습니다: 창 열기 또는 닫기, Keep Window on Top, Crop Window, 자른 뒤에는 Change Window Crop과 Remove Window Crop([플러그인 창](editor.md) 참조), Bypass, Mute, Hide from Menu Bar Panel. 숨긴 플러그인을 다시 표시하려면 편집기에서 노드를 오른쪽 클릭하고 Show in Menu Bar Panel을 선택합니다.
 
-Bypass Effects를 클릭하면 프리셋의 모든 효과를 한 번에 바이패스하여 효과가 있을 때와 없을 때를 비교할 수 있습니다. 악기, Player, Looper 같은 오디오 소스와 Meter, Tuner는 계속 작동합니다. 다시 켜려면 Turn Effects On을 클릭합니다. 프리셋은 바뀌지 않습니다.
+Bypass Effects를 클릭하면 프리셋의 모든 효과를 한 번에 바이패스하여 효과가 있을 때와 없을 때를 비교할 수 있습니다. 악기, Player, Looper 같은 오디오 소스와 Meter, Tuner, Chords는 계속 작동합니다. 다시 켜려면 Turn Effects On을 클릭합니다. 프리셋은 바뀌지 않습니다.
 
 ## 템포 (Tempo)
 

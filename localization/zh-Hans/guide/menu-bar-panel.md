@@ -34,7 +34,7 @@
 
 右键点按插件可获得更多选项：打开或关闭其窗口、Keep Window on Top、Crop Window，裁剪后还有 Change Window Crop 和 Remove Window Crop（请参阅[插件窗口](editor.md)），以及 Bypass、Mute 或 Hide from Menu Bar Panel。要再次显示隐藏的插件，请在编辑器中右键点按其节点，然后选择 Show in Menu Bar Panel。
 
-点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter 和 Tuner 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
+点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter、Tuner 和 Chords 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
 
 ## 速度 (Tempo)
 

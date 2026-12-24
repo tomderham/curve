@@ -98,6 +98,7 @@ Settings > Preferences...を選択し、MIDIタブを開きます。これらの
 | Pan | パン |
 | Clipper | Ceiling |
 | Tuner | Mute、Reference、Tone |
+| Chords | Delay、Capo |
 | Stereo Utility | モードと幅 |
 | Widener | Model、各ボタン、各ノブ |
 | Headphone Crossfeed | Model、Amount、Angle |

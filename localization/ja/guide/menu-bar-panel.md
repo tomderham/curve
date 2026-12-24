@@ -34,7 +34,7 @@
 
 プラグインを右クリックすると、その他のオプションがあります。ウインドウの開閉、Keep Window on Top、Crop Window、クロップ後のChange Window CropとRemove Window Crop([プラグインウインドウ](editor.md)を参照)、Bypass、Mute、Hide from Menu Bar Panelです。非表示にしたプラグインを再び表示するには、エディタでそのノードを右クリックし、Show in Menu Bar Panelを選択します。
 
-Bypass Effectsをクリックすると、プリセット内のすべてのエフェクトを一度にバイパスして、エフェクトの有無を聴き比べられます。インストゥルメント、Player、Looperなどのオーディオソースと、MeterやTunerは動作し続けます。元に戻すにはTurn Effects Onをクリックします。これによってプリセットは変更されません。
+Bypass Effectsをクリックすると、プリセット内のすべてのエフェクトを一度にバイパスして、エフェクトの有無を聴き比べられます。インストゥルメント、Player、Looperなどのオーディオソースと、Meter、Tuner、Chordsは動作し続けます。元に戻すにはTurn Effects Onをクリックします。これによってプリセットは変更されません。
 
 ## テンポ (Tempo)
 

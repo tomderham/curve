@@ -39,6 +39,7 @@
 #include "InternalPlugins.h"
 #include "MeterNode.h"
 #include "TunerNode.h"
+#include "ChordsNode.h"
 #include "LooperNode.h"
 #include "PlayerNode.h"
 #include "MasterNodes.h"
@@ -1408,10 +1409,12 @@ void PluginGraph::setBypassingAll (bool shouldBypass)
             auto* processor = node->getProcessor();
 
             // Effects only: an instrument, with no audio in, would go silent, as would a loop or a
-            // backing track, which are what's being played along to rather than an effect on it
+            // backing track, which are what's being played along to rather than an effect on it. And
+            // Chords would make the song jump ahead by its delay
             if (processor == nullptr || ! canBeBypassed (*processor) || isConfiguredByAudioSettings (*processor)
                 || dynamic_cast<LooperNode*> (processor) != nullptr || dynamic_cast<PlayerNode*> (processor) != nullptr
-                || processor->getTotalNumInputChannels() == 0 || node->isBypassed() || isNodeMuted (node->nodeID))
+                || dynamic_cast<ChordsNode*> (processor) != nullptr || processor->getTotalNumInputChannels() == 0
+                || node->isBypassed() || isNodeMuted (node->nodeID))
                 continue;
 
             bypassedForComparison.insert (node->nodeID.uid);

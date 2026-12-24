@@ -34,7 +34,7 @@ While the preset has a Master node, plug-ins in the [master](master.md) can be l
 
 Right-click a plug-in for more options: open or close its window, Keep Window on Top, Crop Window, and Change Window Crop and Remove Window Crop once it's cropped (see [Plug-in windows](editor.md)), Bypass, Mute, or Hide from Menu Bar Panel. To show a hidden plug-in again, right-click its node in the editor and select Show in Menu Bar Panel.
 
-Click Bypass Effects to bypass all the effects in the preset at once, to compare with and without them. Audio sources, such as instruments, the Player and the Looper, keep running, as do Meters and Tuners. Click Turn Effects On to turn them back on. This doesn't change the preset.
+Click Bypass Effects to bypass all the effects in the preset at once, to compare with and without them. Audio sources, such as instruments, the Player and the Looper, keep running, as do Meters, Tuners and Chords. Click Turn Effects On to turn them back on. This doesn't change the preset.
 
 ## Tempo
 

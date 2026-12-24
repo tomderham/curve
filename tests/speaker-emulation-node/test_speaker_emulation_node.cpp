@@ -193,6 +193,7 @@ int main()
         node.getRoomEqParameter().set (50.0f);
         node.getFinishParameter().set (1.0f);
         node.prepareToPlay (rate, 64);
+        node.waitUntilBuilt (60000);   // prepareToPlay waits a second at most, which a busy machine can take longer than
         SpeakerEmulationDsp::Settings s;
         s.model = SpeakerEmulationDsp::Model::natural;
         s.treatment = 0.7;

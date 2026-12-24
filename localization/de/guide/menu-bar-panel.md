@@ -34,7 +34,7 @@ Solange das Preset einen Master-Node hat, können auch Plug-ins im [Master](mast
 
 Klicke mit der rechten Maustaste auf ein Plug-in für weitere Optionen: sein Fenster öffnen oder schließen, Keep Window on Top, Crop Window und, sobald es zugeschnitten ist, Change Window Crop und Remove Window Crop (siehe [Plug-in-Fenster](editor.md)), Bypass, Mute oder Hide from Menu Bar Panel. Um ein ausgeblendetes Plug-in wieder anzuzeigen, klicke im Editor mit der rechten Maustaste auf seinen Node und wähle Show in Menu Bar Panel.
 
-Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und so mit und ohne sie zu vergleichen. Audioquellen wie Instrumente, der Player und der Looper laufen weiter, ebenso Meter und Tuner. Klicke auf Turn Effects On, um sie wieder einzuschalten. Das Preset wird dadurch nicht verändert.
+Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und so mit und ohne sie zu vergleichen. Audioquellen wie Instrumente, der Player und der Looper laufen weiter, ebenso Meter, Tuner und Chords. Klicke auf Turn Effects On, um sie wieder einzuschalten. Das Preset wird dadurch nicht verändert.
 
 ## Tempo
 

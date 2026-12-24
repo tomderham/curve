@@ -33,7 +33,7 @@ Tant que le preset a un nœud Master, les plug-ins du [master](master.md) peuven
 
 Cliquez avec le bouton droit sur un plug-in pour d’autres options : ouvrir ou fermer sa fenêtre, Keep Window on Top, Crop Window, puis Change Window Crop et Remove Window Crop une fois la fenêtre recadrée (voir [Fenêtres des plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Pour afficher à nouveau un plug-in masqué, cliquez avec le bouton droit sur son nœud dans l’éditeur et sélectionnez Show in Menu Bar Panel.
 
-Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, continuent de fonctionner, de même que les Meters et les Tuners. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.
+Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, continuent de fonctionner, de même que les Meters, les Tuners et Chords. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.
 
 ## Tempo
 

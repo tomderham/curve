@@ -98,6 +98,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Pan | Pan |
 | Clipper | Ceiling |
 | Tuner | Mute, Reference और Tone |
+| Chords | Delay और Capo |
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Model, Amount और Angle |
