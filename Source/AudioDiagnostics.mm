@@ -146,6 +146,7 @@ struct AudioDiagnostics::Impl final
     std::atomic<juce::uint64> totalUs { 0 }, totalBlockUs { 0 };
     std::atomic<juce::uint32> underruns { 0 }, drops { 0 }, lowestLevel { noLevel }, highestLevel { 0 };
     std::atomic<juce::uint32> deliveries { 0 }, emptyDeliveries { 0 }, longestDeliveryGapUs { 0 }, deliverySize { 0 };
+    std::atomic<juce::uint32> tapPeak { 0 };     // in millionths of full scale
     std::atomic<juce::int64> lastDeliveryTicks { 0 };
     std::atomic<bool> timingRestarted { true };
 
@@ -311,6 +312,11 @@ struct AudioDiagnostics::Impl final
         deliverySize.store ((juce::uint32) juce::jmax (0, numSamples), std::memory_order_relaxed);
     }
 
+    void tapLevel (float peak) noexcept
+    {
+        keepHighest (tapPeak, toUint (juce::jlimit (0.0, 1000.0, (double) peak) * 1.0e6));
+    }
+
     //==============================================================================
     // The message thread's
 
@@ -323,7 +329,7 @@ struct AudioDiagnostics::Impl final
         juce::uint32 blocks = 0, overruns = 0, late = 0, longestUs = 0, longestGapUs = 0;
         juce::uint64 totalUs = 0, totalBlockUs = 0;
         juce::uint32 underruns = 0, drops = 0, lowest = noLevel, highest = 0;
-        juce::uint32 deliveries = 0, empty = 0, longestDeliveryGapUs = 0;
+        juce::uint32 deliveries = 0, empty = 0, longestDeliveryGapUs = 0, tapPeak = 0;
         juce::uint32 lost = 0, notListed = 0;
         int deviceDropouts = 0, ms = 0;
 
@@ -453,6 +459,7 @@ struct AudioDiagnostics::Impl final
         f.deliveries += take (deliveries);
         f.empty += take (emptyDeliveries);
         f.longestDeliveryGapUs = juce::jmax (f.longestDeliveryGapUs, take (longestDeliveryGapUs));
+        f.tapPeak = juce::jmax (f.tapPeak, take (tapPeak));
         f.lost += queue.takeNumLost();
 
         if (sources.getDeviceDropouts != nullptr)
@@ -506,6 +513,9 @@ struct AudioDiagnostics::Impl final
 
             if (f.lowest != noLevel)
                 line << ", buffered " << (int) f.lowest << " to " << (int) f.highest << " samples";
+
+            if (f.deliveries > 0)
+                line << ", peak " << juce::Decibels::toString (juce::Decibels::gainToDecibels (f.tapPeak * 1.0e-6));
 
             if (f.empty > 0)
                 line << ", " << (int) f.empty << " empty";
@@ -798,6 +808,7 @@ void AudioDiagnostics::restartTiming() noexcept                             { im
 void AudioDiagnostics::fifoUnderrun (int needed, int ready) noexcept        { impl->pushFifo (Event::fifoUnderrun, impl->underruns, needed, ready, 0); }
 void AudioDiagnostics::fifoDrop (int ready, int most, int dropped) noexcept { impl->pushFifo (Event::fifoDrop, impl->drops, ready, most, dropped); }
 void AudioDiagnostics::tapDelivery (int numSamples) noexcept                { impl->tapDelivery (numSamples); }
+void AudioDiagnostics::tapLevel (float peak) noexcept                       { impl->tapLevel (peak); }
 void AudioDiagnostics::tapEmpty() noexcept                                  { impl->emptyDeliveries.fetch_add (1, std::memory_order_relaxed); }
 
 void AudioDiagnostics::fifoLevel (int ready) noexcept

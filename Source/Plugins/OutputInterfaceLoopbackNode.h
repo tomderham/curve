@@ -110,6 +110,9 @@ private:
     std::uint32_t seenTargetSwitches = 0; // audio thread only
     void readCapturedAudio (juce::AudioBuffer<float>&);
 
+    // From silence, once the tap has been made again. Audio thread, or under the callback lock
+    juce::LinearSmoothedValue<float> restartFade { 1.0f };
+
     juce::String targetOutputDeviceName;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutputInterfaceLoopbackNode)

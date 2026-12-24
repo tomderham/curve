@@ -96,6 +96,7 @@ public:
     static void recordFifoDrop (int ready, int most, int dropped) noexcept { if (isRecording()) getInstance().fifoDrop (ready, most, dropped); }
     static void recordFifoLevel (int ready) noexcept                   { if (isRecording()) getInstance().fifoLevel (ready); }
     static void recordTapDelivery (int numSamples) noexcept            { if (isRecording()) getInstance().tapDelivery (numSamples); }
+    static void recordTapLevel (float peak) noexcept                   { if (isRecording()) getInstance().tapLevel (peak); }
     static void recordTapEmpty() noexcept                              { if (isRecording()) getInstance().tapEmpty(); }
 
     //==============================================================================
@@ -114,6 +115,7 @@ private:
     void fifoDrop (int ready, int most, int dropped) noexcept;
     void fifoLevel (int ready) noexcept;
     void tapDelivery (int numSamples) noexcept;
+    void tapLevel (float peak) noexcept;
     void tapEmpty() noexcept;
 
     inline static std::atomic<bool> recording { false };

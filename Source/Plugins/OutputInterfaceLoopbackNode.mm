@@ -13,6 +13,7 @@
 
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "OutputInterfaceLoopbackNode.h"
+#include "TapGuard.h"
 #include "../UI/AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
 #include "../UI/MicrophonePermission.h"
@@ -307,6 +308,27 @@ static AudioObjectID findDeviceID (const juce::String& targetNameOrUID)
     return kAudioObjectUnknown;
 }
 
+// -1 if macOS doesn't say, when nothing's taken for the tap's
+static int getNumInputStreams (AudioObjectID devID)
+{
+    AudioObjectPropertyAddress prop = { kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput, kAudioObjectPropertyElementMain };
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize (devID, &prop, 0, NULL, &size) != noErr)
+        return -1;
+    return (int) (size / sizeof (AudioObjectID));
+}
+
+// 0 if macOS doesn't say
+static int getTapChannelCount (AudioObjectID tap)
+{
+    AudioObjectPropertyAddress prop = { kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    AudioStreamBasicDescription format {};
+    UInt32 size = sizeof (format);
+    if (AudioObjectGetPropertyData (tap, &prop, 0, NULL, &size, &format) != noErr)
+        return 0;
+    return (int) format.mChannelsPerFrame;
+}
+
 static CFStringRef getDeviceUID (AudioObjectID devID)
 {
     AudioObjectPropertyAddress uidProp = { kAudioDevicePropertyDeviceUID, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
@@ -377,6 +399,11 @@ struct SharedTapSession {
     juce::uint32 missedBlocksAtLastCheck = 0;  // guarded by lock
     juce::uint32 lastTroubleCheckMs = 0;       // guarded by lock
     juce::uint32 lastTroubleRebuildMs = 0;     // guarded by lock
+
+    TapGuard::RestartGuard restartGuard;
+    TapGuard::RebuildPacing restartPacing;         // guarded by lock
+    std::atomic<float> blockedPeak { 0.0f };       // of what the guard held back, for the log
+    std::atomic<juce::uint32> unknownLayouts { 0 }; // callbacks whose buffers weren't as expected
 
     SharedTapSession() = default;
     
@@ -481,6 +508,11 @@ struct SharedTapSession {
             AudioHardwareDestroyProcessTap (tapID);
             tapID = 0;
         }
+
+        // Nothing calls back any more
+        restartGuard.reset();
+        blockedPeak.store (0.0f, std::memory_order_relaxed);
+
         if (activeTapUUIDString != nil)
         {
             [activeTapUUIDString release];
@@ -578,6 +610,20 @@ struct SharedTapSession {
             CURVE_AUDIO_LOG ("[TapHealth FAIL] Mute behavior mismatch: current=%d, expected=%d",
                              (int)currentMuteBehavior, (int)CATapMutedWhenTapped);
             return false;
+        }
+
+        if (const auto unknown = unknownLayouts.exchange (0, std::memory_order_relaxed); unknown > 0)
+            CURVE_AUDIO_LOG ("[TapGuard] %u callbacks without the tap's audio where it's expected: kept silent", unknown);
+
+        // The interface restarted under the tap, which has been silent since: made again, unless
+        // that keeps happening, when it stays silent for longer first
+        if (restartGuard.isBlocked())
+        {
+            const bool rebuild = restartPacing.shouldRebuild (juce::Time::getMillisecondCounter());
+            CURVE_AUDIO_LOG ("[TapGuard] The interface restarted under the loopback, a gap of %u ms. Silenced since, holding back a peak of %.1f dB. %s",
+                             restartGuard.getGapMs(), juce::Decibels::gainToDecibels (blockedPeak.load (std::memory_order_relaxed)),
+                             rebuild ? "Making the tap again" : "Waiting before making the tap again");
+            return ! rebuild;
         }
 
         AudioObjectPropertyAddress runProp = {
@@ -912,6 +958,11 @@ private:
                     CURVE_AUDIO_LOG ("[SharedTapSession] Tap buffer size: requested %u, applied %d (err=%d)",
                                      (unsigned) targetBufferSize, appliedBufferSize, (int) bsErr);
 
+                const int interfaceInputStreams = getNumInputStreams (outputDevID);
+                const int tapChannels = getTapChannelCount (tapID);
+                CURVE_AUDIO_LOG ("[TapGuard] Expecting %d input streams of the interface's, then the tap's %d channels",
+                                 interfaceInputStreams, tapChannels);
+
                 SharedTapSession* selfSession = this;
                 AudioDeviceIOBlock ioBlock = ^(const AudioTimeStamp *inNow, const AudioBufferList *inInputData, const AudioTimeStamp *inInputTime, AudioBufferList *outOutputData, const AudioTimeStamp *inOutputTime) {
                     juce::ignoreUnused(inNow, inInputTime, outOutputData, inOutputTime);
@@ -925,10 +976,43 @@ private:
                     }
 
                     UInt32 numBuffers = inInputData->mNumberBuffers;
+
+                    // Only the tap's own buffers, never the interface's inputs (see TapGuard)
+                    const int firstTapBuffer = TapGuard::firstTapBuffer ((int) numBuffers, interfaceInputStreams, tapChannels,
+                                                                         [inInputData] (int i) { return (int) inInputData->mBuffers[i].mNumberChannels; });
+                    if (firstTapBuffer < 0)
+                    {
+                        selfSession->unknownLayouts.fetch_add (1, std::memory_order_relaxed);
+                        AudioDiagnostics::recordTapEmpty();
+                        return;
+                    }
+
+                    const bool allowed = selfSession->restartGuard.allows (juce::Time::getMillisecondCounter());
+
+                    if (! allowed || AudioDiagnostics::isRecording())
+                    {
+                        float peak = 0.0f;
+                        for (UInt32 b = (UInt32) firstTapBuffer; b < numBuffers; ++b)
+                            if (const auto* samples = static_cast<const float*> (inInputData->mBuffers[b].mData))
+                            {
+                                const auto range = juce::FloatVectorOperations::findMinAndMax (samples, (int) (inInputData->mBuffers[b].mDataByteSize / sizeof (float)));
+                                peak = juce::jmax (peak, -range.getStart(), range.getEnd());
+                            }
+
+                        if (allowed)
+                            AudioDiagnostics::recordTapLevel (peak);
+                        else
+                            selfSession->blockedPeak.store (juce::jmax (peak, selfSession->blockedPeak.load (std::memory_order_relaxed)), std::memory_order_relaxed);
+                    }
+
+                    // Silent until the health check has made the tap again
+                    if (! allowed)
+                        return;
+
                     const ::AudioBuffer& tapBuffer = inInputData->mBuffers[numBuffers - 1];
 
                     int tapChannelCount = 0;
-                    for (int b = (int)numBuffers - 1; b >= 0; --b)
+                    for (int b = (int)numBuffers - 1; b >= firstTapBuffer; --b)
                     {
                         if (inInputData->mBuffers[b].mNumberChannels == 1 && inInputData->mBuffers[b].mData != nullptr)
                             ++tapChannelCount;
@@ -1264,6 +1348,8 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
         const auto volume = OutputVolume::setting.load (std::memory_order_relaxed);
         volumeGain.setCurrentAndTargetValue (volume.loopbackGain());
         seenTargetSwitches = OutputVolume::blockTargetSwitches.load (std::memory_order_relaxed);
+        restartFade.reset (sampleRate > 0.0 ? sampleRate : Curve::AudioConstants::defaultSampleRate, 0.3);
+        restartFade.setCurrentAndTargetValue (1.0f);
     }
     resetBuffers();
 
@@ -1452,6 +1538,9 @@ void OutputInterfaceLoopbackNode::processBlock (juce::AudioBuffer<float>& buffer
     juce::ScopedNoDenormals noDenormals;
     readCapturedAudio (buffer);
 
+    if (restartFade.isSmoothing() && isPrimed.load (std::memory_order_relaxed))
+        restartFade.applyGain (buffer, buffer.getNumSamples());
+
     // The volume keys, when they control the loopback volume. Left untouched at full volume,
     // so the audio stays bit-perfect.
     // When the volume moves to or from Curve's output, jump with the output player in the same
@@ -1499,6 +1588,8 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
         dropCrossfade.stop();
         isPrimed.store (false, std::memory_order_release);
         hadUnderrunLastBlock.store (false, std::memory_order_release);
+        restartFade.setCurrentAndTargetValue (0.0f);
+        restartFade.setTargetValue (1.0f);
     }
 
     const int numSamplesNeeded = buffer.getNumSamples();
