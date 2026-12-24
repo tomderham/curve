@@ -1103,7 +1103,8 @@ LooperNode::LoadResult LooperNode::loadLoop (const juce::File& file)
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels <= 0)
+    // Nor at a rate no real file has: a damaged header
+    if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate >= 1000.0 && reader->sampleRate <= 768000.0) || reader->numChannels <= 0)
         return LoadResult::unreadable;
 
     // As much of it as makes the longest loop, at the Looper's rate

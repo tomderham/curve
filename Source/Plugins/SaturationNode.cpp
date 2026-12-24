@@ -1116,6 +1116,7 @@ void SaturationNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
     blendMix = blendParam->get() / 100.0f;
+    modelSwitch.prepare (currentSampleRate);
 
     const int channels = juce::jmax (1, getTotalNumInputChannels());
     dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
@@ -1172,32 +1173,38 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         return;
 
     // Not yet prepared: the input passes through
-    const int chunk = dryBuffer.getNumSamples();
-    if (chunk <= 0)
+    if (dryBuffer.getNumSamples() <= 0)
         return;
 
     updateControls();
 
-    // A model, circuit or oversampling switched to starts afresh (the Turbo's switch picks one of
-    // two circuits)
+    // A model, circuit or oversampling switched to starts afresh, after a short dip (the Turbo's
+    // switch picks one of two circuits)
     const auto model = getModel();
     const int circuit = getCircuit (model);
     const bool turbo = turboFor (model, circuit), useLow = lowOversampling();
-    bool fresh = false;
-    if (model != runningModel || circuit != runningCircuit || turbo != runningTurbo || useLow != runningLow)
-    {
-        runningModel = model;
-        runningCircuit = circuit;
-        runningTurbo = turbo;
-        runningLow = useLow;
-        fresh = true;
-    }
 
+    // Switched back on: afresh
+    if (! bypassParam->isOn() && bypassMix >= 1.0f)
+        resetModel (runningModel, runningCircuit, runningTurbo, runningLow);
+
+    modelSwitch.process (buffer, numChannels, bypassMix >= 1.0f,
+                         [&] { return model != runningModel || circuit != runningCircuit || turbo != runningTurbo || useLow != runningLow; },
+                         [&]
+                         {
+                             runningModel = model;
+                             runningCircuit = circuit;
+                             runningTurbo = turbo;
+                             runningLow = useLow;
+                             resetModel (model, circuit, turbo, useLow);
+                         },
+                         [&] (juce::AudioBuffer<float>& part, int) { processRunning (part, numChannels); });
+}
+
+void SaturationNode::processRunning (juce::AudioBuffer<float>& buffer, int numChannels) noexcept
+{
+    const int numSamples = buffer.getNumSamples(), chunk = dryBuffer.getNumSamples();
     const bool bypassed = bypassParam->isOn();
-
-    // Switched back on: afresh. Once, if both
-    if (fresh || (! bypassed && bypassMix >= 1.0f))
-        resetModel (model, circuit, turbo, useLow);
 
     // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy
     // always runs through the latency's delay, so bypassing doesn't shift the timing.
@@ -1222,7 +1229,7 @@ void SaturationNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
 
         juce::AudioBuffer<float> piece (data, numChannels, start, length);
-        processModel (model, circuit, turbo, useLow, piece.getArrayOfWritePointers(), numChannels, length);
+        processModel (runningModel, runningCircuit, runningTurbo, runningLow, piece.getArrayOfWritePointers(), numChannels, length);
 
         // Blend: the model against the input, delayed alike, so they line up. Linear, as the two are
         // the same signal; at 100% the model's output is left as it is

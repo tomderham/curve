@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "ModelSwitch.h"
 #include "EffectPresets.h"
 #include "SaturationPedals.h"
 #include "WindowViews.h"
@@ -268,6 +269,7 @@ private:
     {
         return turboOn() && model == Model::overdrive && circuit == (int) OverdriveCircuit::turbo;
     }
+    void processRunning (juce::AudioBuffer<float>&, int numChannels) noexcept;     // on the model running
     void resetModel (Model, int circuit, bool turbo, bool low) noexcept;
     void processModel (Model, int circuit, bool turbo, bool low, float* const* data, int numChannels, int numSamples) noexcept;
 
@@ -276,6 +278,7 @@ private:
     Model runningModel = Model::tape;
     int runningCircuit = 0;
     bool runningTurbo = false, runningLow = false;
+    ModelSwitch modelSwitch;
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the (delayed) input through
     float blendMix = 1.0f;                   // Blend as it moves: 1 the model alone, 0 the (delayed) input

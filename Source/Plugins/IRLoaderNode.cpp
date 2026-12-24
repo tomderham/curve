@@ -155,7 +155,7 @@ private:
 
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (job.file));
             // A rate no real file has (a damaged header) would ask for more memory than there is
-            if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate > 0.0)
+            if (reader == nullptr || reader->lengthInSamples <= 0 || ! (reader->sampleRate >= minFileRate)
                 || reader->sampleRate > maxFileRate || reader->numChannels == 0)
             {
                 fail (job, Info::Status::unreadable);

@@ -161,8 +161,7 @@ PluginGraph::~PluginGraph()
     graph.removeChangeListener (this);
     closeAnyOpenPluginWindows();
     stopWatchingPluginStates();
-    for (auto* node : graph.getNodes())
-        node->getProcessor()->removeListener (&latencyWatcher);
+    stopWatchingLatencies();
     graph.clear();
     keptForLoad.clear();
 }
@@ -185,6 +184,12 @@ void PluginGraph::listenForEdits()
     lastTopology = getTopology();
     graph.addChangeListener (this);
     watchLatencies();
+}
+
+void PluginGraph::stopWatchingLatencies()
+{
+    for (auto* node : graph.getNodes())
+        node->getProcessor()->removeListener (&latencyWatcher);
 }
 
 void PluginGraph::watchLatencies()
@@ -772,7 +777,10 @@ void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind upd
         deactivateIfLoopback (*node);
 
     if (auto node = graph.getNodeForId (nodeID))
+    {
         node->getProcessor()->removeListener (this);
+        node->getProcessor()->removeListener (&latencyWatcher);
+    }
 
     midiMappings.removeForNode (nodeID);
     statesAsSaved.erase (nodeID.uid);
@@ -807,6 +815,7 @@ void PluginGraph::clear()
         deactivateIfLoopback (*node);
 
     stopWatchingPluginStates();
+    stopWatchingLatencies();
     graph.clear();
     keptForLoad.clear();   // from a load that hadn't finished
     changed();

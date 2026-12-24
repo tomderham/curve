@@ -149,6 +149,13 @@ namespace NamDsp
                 return {};
             }
 
+            // A damaged file's could ask for more memory than there is
+            if (const auto rate = model.GetExpectedSampleRate(); rate > 0.0 && ! (rate >= 8000.0 && rate <= 768000.0))
+            {
+                error = "The model's sample rate can't be right";
+                return {};
+            }
+
             auto& info = impl->info;
             info.architecture = config.architecture;
             info.sampleRateKnown = model.GetExpectedSampleRate() > 0.0;
@@ -156,12 +163,14 @@ namespace NamDsp
             info.sampleRate = info.sampleRateKnown ? model.GetExpectedSampleRate() : 48000.0;
             info.anyRate = model.SupportsArbitrarySampleRate();
             info.outputs = model.NumOutputChannels();
+            // Levels no model has are left out, as if the file didn't say
+            const auto sane = [] (double db) { return std::abs (db) <= 100.0 ? std::optional<double> (db) : std::nullopt; };
             if (model.HasLoudness())
-                info.loudness = model.GetLoudness();
+                info.loudness = sane (model.GetLoudness());
             if (model.HasInputLevel())
-                info.inputLevel = model.GetInputLevel();
+                info.inputLevel = sane (model.GetInputLevel());
             if (model.HasOutputLevel())
-                info.outputLevel = model.GetOutputLevel();
+                info.outputLevel = sane (model.GetOutputLevel());
 
             auto* slimmable = dynamic_cast<nam::SlimmableModel*> (impl->dsp.get());
             info.slimmable = slimmable != nullptr;

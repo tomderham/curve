@@ -210,6 +210,13 @@ int main()
         node.waitUntilLoaded (5000);
         check ("a file that isn't audio: says it can't be read", node.getInfo().status == IRLoaderNode::Info::Status::unreadable);
         fake.deleteFile();
+
+        const auto slow = folder.getChildFile ("slow.wav");
+        writeWav (slow, { click (100, 10, 1.0f) }, 100.0);
+        node.setFile (slow);
+        node.waitUntilLoaded (5000);
+        check ("nor one at a rate no real file has", node.getInfo().status == IRLoaderNode::Info::Status::unreadable);
+        slow.deleteFile();
     }
 
     std::printf ("Stepping through the folder\n");

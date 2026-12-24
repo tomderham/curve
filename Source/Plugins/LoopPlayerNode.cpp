@@ -37,6 +37,13 @@ juce::File LoopPlayerNode::Loop::getFile() const
     return juce::File::isAbsolutePath (root) && path.isNotEmpty() ? juce::File (root).getChildFile (path) : juce::File();
 }
 
+/** A loop's tempo, or none if no loop could have it: a damaged preset's or file's could ask for more
+    memory than there is. */
+static double saneTempo (double bpm)
+{
+    return bpm >= 1.0 && bpm <= 1000.0 ? bpm : 0.0;
+}
+
 //==============================================================================
 /** Reads slots' loops and renders them, one at a time, the one playing or waiting first. Keeps each
     slot's loop as read (resampled to the session's rate) and its onsets, so a new tempo only
@@ -340,7 +347,8 @@ private:
         result.status.semitones = job.semitones;
         LoopRender::Channels out;
 
-        const auto beats = LoopRender::cycleBeats (source.seconds, job.loop.tempo, job.loop.beatsPerBar);
+        const auto loopTempo = saneTempo (job.loop.tempo);
+        const auto beats = LoopRender::cycleBeats (source.seconds, loopTempo, job.loop.beatsPerBar);
         const auto ratio = LoopRender::ratioOf (job.semitones);
         const bool retuned = std::abs (job.semitones) > 1.0e-4;
 
@@ -348,11 +356,11 @@ private:
         const bool synced = job.sync && beats > 0 && job.tempo > 0;
         const auto time = synced ? job.time : 1.0;
         result.status.synced = synced;
-        result.status.speed = synced ? job.tempo * time / job.loop.tempo : speed;
+        result.status.speed = synced ? job.tempo * time / loopTempo : speed;
 
         // The whole loop, in samples: its beats at its own tempo, or its length
-        const bool hasTempo = beats > 0 && job.loop.tempo > 0;
-        const auto whole = hasTempo ? beats * 60.0 / job.loop.tempo * job.rate : (double) LoopRender::lengthOf (source.audio);
+        const bool hasTempo = beats > 0 && loopTempo > 0;
+        const auto whole = hasTempo ? beats * 60.0 / loopTempo * job.rate : (double) LoopRender::lengthOf (source.audio);
 
         if (source.overview == nullptr || ! juce::approximatelyEqual (source.overview->beats, hasTempo ? beats : 0.0))
             source.overview = draw (source, whole, hasTempo ? beats : 0.0);
@@ -399,12 +407,20 @@ private:
             }
 
             // Synced, at the Transport's tempo (or half or twice it); otherwise at its own, times the speed
-            const auto tempo = synced ? job.tempo * time : job.loop.tempo * speed;
+            const auto tempo = synced ? job.tempo * time : loopTempo * speed;
             auto playedBeats = beats * share;
 
             // Whole beats exactly, so they keep to the bars
             if (const auto rounded = std::round (playedBeats); std::abs (playedBeats - rounded) < 1.0e-6)
                 playedBeats = rounded;
+
+            // Its tempo's wrong, most likely: slowed down this much, it would take more memory than there is
+            if (playedBeats * 60.0 / tempo > longestRender)
+            {
+                result.status.state = SlotState::failed;
+                result.status.problem = "Too long to play at this tempo";
+                return result;
+            }
 
             const auto outLength = (size_t) juce::jmax ((juce::int64) 1, (juce::int64) std::llround (playedBeats * 60.0 / tempo * job.rate));
             out = LoopRender::render (source.method, audio, cycle, part ? source.cutOnsets : source.onsets, outLength, job.rate, ratio);
@@ -1911,7 +1927,7 @@ static LoopPlayerNode::Loop readLoop (const juce::XmlElement& e)
     loop.root = e.getStringAttribute ("root");
     loop.path = e.getStringAttribute ("path");
     loop.size = e.getStringAttribute ("size").getLargeIntValue();
-    loop.tempo = e.getDoubleAttribute ("tempo", 0.0);
+    loop.tempo = saneTempo (e.getDoubleAttribute ("tempo", 0.0));
     loop.beatsPerBar = e.getIntAttribute ("beatsPerBar", 4);
     loop.kind = e.getIntAttribute ("kind", 0);
     loop.keyRoot = e.getIntAttribute ("keyRoot", -1);

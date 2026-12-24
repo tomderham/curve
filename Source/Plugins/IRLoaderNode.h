@@ -113,7 +113,7 @@ public:
     double cutsDb (double hz, double lowCutHz, double highCutHz) const;
 
     static constexpr double maxSeconds = 30.0;
-    static constexpr double maxFileRate = 768000.0;   // the highest sample rate a file is read at
+    static constexpr double minFileRate = 1000.0, maxFileRate = 768000.0;   // the sample rates a file is read at
 
     //==============================================================================
     InternalParameter& getMixParameter() noexcept         { return *mixParam; }

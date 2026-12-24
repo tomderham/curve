@@ -328,7 +328,7 @@ public:
     static void describe (juce::PluginDescription&);
 
     /** Longer files aren't played: they aren't loops, and would take a lot of memory. */
-    static constexpr double longestSeconds = 120.0;
+    static constexpr double longestSeconds = 120.0, longestRender = 1200.0;     // as read, and slowed down to a tempo
     static constexpr double maxFileRate = 768000.0;   // the highest sample rate a file is read at
 
 private:

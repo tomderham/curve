@@ -1043,7 +1043,7 @@ private:
         endGestures();
 
         for (const auto id : ids)
-            if (auto it = parameters.find (id); it != parameters.end())
+            if (auto it = parameters.find (id); it != parameters.end() && processor.getParameters().contains (it->second))
             {
                 it->second->beginChangeGesture();
                 inGesture.push_back (it->second);
@@ -1052,8 +1052,10 @@ private:
 
     void endGestures()
     {
+        // Unless the audio unit has made its parameters again since
         for (auto* p : inGesture)
-            p->endChangeGesture();
+            if (processor.getParameters().contains (p))
+                p->endChangeGesture();
 
         inGesture.clear();
     }

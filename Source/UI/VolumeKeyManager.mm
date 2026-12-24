@@ -412,6 +412,7 @@ namespace
 
     void keyHandledOnTapThread();
     void systemOutputChanged();
+    void interfacesChanged();
 
     //==========================================================================
     /** A Quartz event tap for system-defined events, on its own thread, so the keys stay
@@ -645,8 +646,7 @@ namespace
 
             // An interface plugged in or out: Curve's output may be another device now, or none
             devicesListener = Block_copy (^(UInt32, const AudioObjectPropertyAddress*) {
-                interfaceKnown = false;
-                update();
+                interfacesChanged();
             });
             AudioObjectAddPropertyListenerBlock (kAudioObjectSystemObject, &devicesAddress,
                                                  dispatch_get_main_queue(), devicesListener);
@@ -756,6 +756,12 @@ namespace
 
             curveOutputDevice = name;
             curveOutputChannels = channels;
+            interfaceKnown = false;
+            update();
+        }
+
+        void forgetInterface()
+        {
             interfaceKnown = false;
             update();
         }
@@ -946,6 +952,13 @@ namespace
     {
         if (controller != nullptr)
             controller->update();
+    }
+
+    // Not called on the controller itself: one already queued may run after it has gone
+    void interfacesChanged()
+    {
+        if (controller != nullptr)
+            controller->forgetInterface();
     }
 
     void keyHandledOnTapThread()

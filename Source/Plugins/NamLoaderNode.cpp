@@ -679,6 +679,11 @@ void NamLoaderNode::processChunk (float* left, float* right, int numInputs, int 
 
     for (int c = 0; c < outputs; ++c)
     {
+        // As in the input: one that isn't a number would stay in the filters
+        for (int i = 0; i < frames; ++i)
+            if (! std::isfinite (outs[c][i]))
+                outs[c][i] = 0.0;
+
         auto& tone = toneStacks[(size_t) c];
         tone.set (bass, middle, treble);
         if (! tone.isFlat())

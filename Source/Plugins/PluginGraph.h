@@ -566,6 +566,7 @@ public:
     };
     LatencyWatcher latencyWatcher;
     void watchLatencies();   // the plug-ins in the graph now; again after adding some
+    void stopWatchingLatencies();
 
     TransportGraph graph;
 

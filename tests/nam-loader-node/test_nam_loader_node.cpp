@@ -353,6 +353,33 @@ int main (int argc, char** argv)
         check ("unreadable: says so, and why", node.getInfo().status == NamLoaderNode::Info::Status::unreadable && node.getInfo().error.isNotEmpty());
         check ("and the input passes through", maxDifference (run (node, input, 64, 48000.0), 0, input) == 0.0f);
 
+        // Damaged: a rate that would ask for more memory than there is, and levels no model has
+        const auto damaged = folder.getChildFile ("damaged.nam");
+        auto json = juce::JSON::parse (wavenet);
+        json.getDynamicObject()->setProperty ("sample_rate", 1.0e15);
+        damaged.replaceWithText (juce::JSON::toString (json));
+        node.setFile (damaged);
+        node.waitUntilLoaded (10000);
+        check ("an impossible sample rate: unreadable", node.getInfo().status == NamLoaderNode::Info::Status::unreadable);
+
+        json.getDynamicObject()->setProperty ("sample_rate", 48000.0);
+        for (const auto* name : { "loudness", "input_level_dbu", "output_level_dbu" })
+            json["metadata"].getDynamicObject()->setProperty (name, -1.0e9);
+        const auto levels = folder.getChildFile ("levels.nam");
+        levels.replaceWithText (juce::JSON::toString (json));
+        node.setFile (levels);
+        node.waitUntilLoaded (10000);
+        const auto model = node.getInfo().model;
+        const auto played = run (node, input, 64, 48000.0);
+        bool finite = true;
+        for (int n = 0; n < played.getNumSamples(); ++n)
+            finite = finite && std::isfinite (played.getSample (0, n));
+        check ("impossible levels: left out, and it plays", node.getInfo().status == NamLoaderNode::Info::Status::loaded && ! model.loudness.has_value()
+                                                             && ! model.inputLevel.has_value() && ! model.outputLevel.has_value() && finite);
+
+        damaged.deleteFile();
+        levels.deleteFile();
+
         // From a model to one that can't be read: the model goes, and the input passes through
         node.setFile (wavenet);
         node.waitUntilLoaded (10000);

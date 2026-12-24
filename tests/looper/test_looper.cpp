@@ -644,6 +644,9 @@ static void testLoad()
     check ("not audio, it says so and keeps the loop",
            rig.looper.loadLoop (notAudio.getFile()) == LooperNode::LoadResult::unreadable && rig.looper.getLoopLength() == rig.looper.getMaxLength());
 
+    const juce::TemporaryFile slow (".wav");
+    check ("nor at a rate no real file has", rig.looper.loadLoop (writeTone (slow, 100.0, 1, 2.0, 0.5f)) == LooperNode::LoadResult::unreadable);
+
     rig.looper.getBypassParam().setValueNotifyingHost (1.0f);
     check ("not while bypassed", rig.looper.loadLoop (saved.getFile()) == LooperNode::LoadResult::notReady);
 }

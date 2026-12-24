@@ -414,6 +414,21 @@ static void testPartAndTime (const juce::File& folder)
     node.audition (loop);
     check ("until another's launched", node.getControlSlot() == LoopPlayerNode::auditionSlot);
 
+    // A damaged preset's tempo, which would ask for more memory than there is: as if it had none
+    for (const double tempo : { 1.0e-9, 1.0e12 })
+    {
+        auto damaged = loop;
+        damaged.tempo = tempo;
+        node.setSlot (5, damaged);
+        node.waitUntilRendered (5000);
+        juce::MemoryBlock state;
+        node.getStateInformation (state);
+        LoopPlayerNode opened;
+        opened.setStateInformation (state.getData(), (int) state.getSize());
+        check ("an impossible tempo: plays at its own speed", node.getSlotStatus (5).state == LoopPlayerNode::SlotState::ready && ! node.getSlotStatus (5).synced
+                                                               && juce::exactlyEqual (opened.getSlot (5).loop.tempo, 0.0));
+    }
+
     // No tempo known: a part of its length
     auto untimed = loop;
     untimed.tempo = 0.0;

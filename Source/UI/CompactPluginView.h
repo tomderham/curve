@@ -441,8 +441,12 @@ private:
             if (c->pressed)
             {
                 c->pressed = false;
-                c->param->setValueNotifyingHost (0.0f);
-                c->param->endChangeGesture();
+
+                if (processor.getParameters().contains (c->param))
+                {
+                    c->param->setValueNotifyingHost (0.0f);
+                    c->param->endChangeGesture();
+                }
             }
         }
     }
