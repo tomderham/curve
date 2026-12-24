@@ -121,6 +121,8 @@ def inline(text):
 
     text = re.sub(r"`([^`]+)`", stash_code, text)
     text = html.escape(text, quote=False)
+    # A screenshot's shown at the size it was on a Retina display
+    text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+@2x\.\w+)\)", r'<img alt="\1" src="\2" srcset="\2 2x">', text)
     text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", r'<img alt="\1" src="\2">', text)
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", convert_link, text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
@@ -227,47 +229,49 @@ def page_title(markdown, fallback):
     return match.group(1) if match else fallback
 
 
-# The pages whose entries each get an anchor, for an effect window's help button to open. A name
-# used on more than one gets its anchor on the first listed here.
-PLUGIN_PAGES = ["eq-and-dynamics.md", "amps-headphones-stereo.md", "tuning-and-pitch.md",
-                "drive-and-saturation.md", "modulation-and-filters.md", "delay-and-reverb.md",
-                "tools-and-playback.md"]
-PLUGIN_ENTRY = re.compile(r"^- \*\*([^*]+?)[:\uff1a]\*\*", re.MULTILINE)
+# The pages whose "## " headings are plug-ins, each with an anchor for its window's help button to open
+PLUGIN_PAGES = ["eq-and-dynamics.md", "eq-and-autoeq.md", "amps-and-cabinets.md", "drive-and-saturation.md",
+                "modulation-and-filters.md", "delay-and-reverb.md", "tuning-and-pitch.md", "stereo.md",
+                "loops.md", "tools-and-playback.md", "utilities.md"]
+PLUGIN_HEADING = re.compile(r"^## +(.*)$", re.MULTILINE)
 
 
 def plugin_anchors(english_guide_dir):
-    """For each plug-in page, the anchor for each of its top-level entries in the English guide, in
+    """For each plug-in page, the anchor for each of its "## " headings in the English guide, in
     order, as Curve::EffectHelp::anchorFor() makes it from a plug-in's name: "plugin-" and its slug,
-    e.g. plugin-bbd-modulation. None for a name already used, e.g. the Metronome's Volume."""
-    pages, seen = {}, set()
-    for name in PLUGIN_PAGES:
-        anchors = []
-        for match in PLUGIN_ENTRY.finditer((english_guide_dir / name).read_text(encoding="utf-8")):
-            anchor = "plugin-" + re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
-            anchors.append(None if anchor in seen else anchor)
-            seen.add(anchor)
-        pages[name] = anchors
-    return pages
+    e.g. plugin-bbd-modulation. Headings that aren't plug-ins get one too, which nothing opens."""
+    return {name: ["plugin-" + re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
+                   for heading in PLUGIN_HEADING.findall((english_guide_dir / name).read_text(encoding="utf-8"))]
+            for name in PLUGIN_PAGES}
 
 
-def add_plugin_anchors(markdown, anchors):
-    """Marks each entry with its anchor, by position, so a translated page, whose names may be
-    translated, has the same anchors as the English one. convert_page() turns the marks into
-    <a name> tags, which hiutil indexes for Help Viewer to open."""
-    entries = iter(anchors)
+# Help Viewer opens a page at the first anchor its index has for the page, whichever was asked for. So
+# each plug-in's anchor is on a page of its own, which goes on to its section. Only its anchor is
+# indexed, so it isn't found by a search.
+SECTION_TEMPLATE = """<!doctype html>
+<html lang="{language}">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="anchors">
+<title>{title}</title>
+<script>location.replace("{target}");</script>
+</head>
+<body><a name="{anchor}"></a><a href="{target}">{title}</a></body>
+</html>
+"""
 
-    def mark(match):
-        anchor = next(entries, None)
-        return match.group(0) if anchor is None else f"- \x01{anchor}\x01" + match.group(0)[2:]
 
-    return PLUGIN_ENTRY.sub(mark, markdown)
+def write_section_pages(pages_dir, language, page, body, anchors):
+    """A page for each plug-in on a page of the guide. By position, so a translated page has the same
+    anchors as the English one."""
+    headings = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
 
+    if len(headings) != len(anchors):
+        raise SystemExit(f"{pages_dir.name}/{page} has {len(headings)} plug-in headings; the English page has {len(anchors)}")
 
-def convert_page(markdown, anchors=None):
-    if anchors is None:
-        return convert(markdown)
-    body = convert(add_plugin_anchors(markdown, anchors))
-    return re.sub("\x01([a-z0-9-]+)\x01", r'<a name="\1" id="\1"></a>', body)
+    for anchor, (heading, title) in zip(anchors, headings):
+        (pages_dir / f"{anchor}.html").write_text(SECTION_TEMPLATE.format(
+            language=language, title=re.sub(r"<[^>]+>", "", title), target=f"{page}#{heading}", anchor=anchor), encoding="utf-8")
 
 
 def build_book_pages(guide_dir, book, language, english_guide_dir):
@@ -285,14 +289,23 @@ def build_book_pages(guide_dir, book, language, english_guide_dir):
         is_index = source.name == "README.md"
         target = pages_dir / ("index.html" if is_index else source.with_suffix(".html").name)
 
+        body = convert(markdown)
+
+        if source.name in anchors:
+            write_section_pages(pages_dir, language, target.name, body, anchors[source.name])
+
         target.write_text(PAGE_TEMPLATE.format(
             language=language,
             # Help Viewer uses this tag to find the book's title page
             apple_title=f'<meta name="AppleTitle" content="{BOOK_TITLE}">\n' if is_index else "",
             title=html.escape(title),
-            body=convert_page(markdown, anchors.get(source.name))), encoding="utf-8")
+            body=body), encoding="utf-8")
 
     images = guide_dir / "images"
+
+    if not images.is_dir():
+        # Translations share the English pages' images
+        images = english_guide_dir / "images"
 
     if images.is_dir():
         shutil.copytree(images, pages_dir / "images")
@@ -303,7 +316,7 @@ def build_book_pages(guide_dir, book, language, english_guide_dir):
     subprocess.run(["hiutil", "-I", "lsm", *index_options, "-f", str(pages_dir / "Curve.helpindex"), str(pages_dir)], check=True)
 
 
-def build_book(guide_dir, translations, resources_dir, version):
+def build_book(guide_dir, translations, resources_dir, version, fingerprint):
     book = resources_dir / "Curve.help"
     shutil.rmtree(book, ignore_errors=True)
     (book / "Contents").mkdir(parents=True)
@@ -317,7 +330,8 @@ def build_book(guide_dir, translations, resources_dir, version):
             "CFBundlePackageType": "BNDL",
             "CFBundleShortVersionString": version,
             "CFBundleSignature": "hbwr",
-            "CFBundleVersion": version,
+            # macOS keeps a book's index until its version changes, so this one follows the contents
+            "CFBundleVersion": f"{version}.{int(fingerprint[:6], 16)}",
             "HPDBookAccessPath": "index.html",
             "HPDBookCSIndexPath": "Curve.cshelpindex",
             "HPDBookIndexPath": "Curve.helpindex",
@@ -370,7 +384,7 @@ def main():
     translations = {folder.name: folder for folder in sorted(args.localization.iterdir())
                     if (folder / "guide").is_dir()}
 
-    build_book(args.guide, translations, args.resources, args.version)
+    build_book(args.guide, translations, args.resources, args.version, fingerprint)
     copy_app_strings(args.localization, translations, args.resources)
     copy_plain_text_guide(args.guide, args.resources)
 

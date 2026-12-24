@@ -1,6 +1,12 @@
-# Kopfhörer-EQ und AutoEQ
+# Kopfhörer-EQ und Korrektur
 
-Curve kann einen Parametric EQ anhand eines gemessenen Kopfhörerprofils einrichten, sodass du den Frequenzgang deiner Kopfhörer für den gesamten Ton deines Mac korrigieren kannst.
+Kopfhörer klingen selten ausgewogen, und sie verlegen den Klang in deinen Kopf. Curve kann beides korrigieren:
+
+- **Parametric EQ** gleicht den Frequenzgang deiner Kopfhörer anhand eines gemessenen Profils aus.
+- **Headphone Crossfeed** lässt jedes Ohr ein wenig von der anderen Seite hören, wie bei Lautsprechern.
+- **Headphone Speaker Emulation** geht weiter und stellt zwei Lautsprecher in einen Raum um dich herum.
+
+Um sie mit mehr als einem Preset zu verwenden, setze sie in [den Master](master.md). Wie du auch den Ton deines Macs korrigierst, steht unter [Loopback und Systemaudio](loopback.md).
 
 ## Ein AutoEQ-Kopfhörerprofil verwenden
 
@@ -42,3 +48,52 @@ Doppelklicke auf den Node Parametric EQ, um sein Fenster zu öffnen. Es zeigt de
 - Die Liste unter der Grafik zeigt jedes Band, mit seiner Breite sowohl als Q als auch in Oktaven. Ziehe einen Wert nach oben oder unten, um ihn zu ändern, oder doppelklicke darauf, um einen neuen einzugeben.
 
 Um wieder Apples Fenster zu sehen, klicke auf den grünen Knopf in der Titelleiste des Fensters, oder klicke mit der rechten Maustaste auf die Grafik und wähle Show Native UI. Klicke erneut auf den grünen Knopf, um zur Grafik zurückzukehren.
+
+## Headphone Crossfeed
+
+Mit Kopfhörern hört jedes Ohr nur seinen eigenen Kanal. Crossfeed lässt jedes Ohr auch den anderen Kanal hören, leiser und etwas später, so wie es den anderen Lautsprecher hören würde, für natürlicheres Stereo. Stereo.
+
+- **Classic** ist ein Crossfeed mit starker Bassmischung.
+- **Natural** ist wie Lautsprecher in einem Winkel (**Angle**) zu beiden Seiten von dir (15 bis 60 Grad), mit der Verzögerung zwischen den Ohren eines echten Kopfes, sodass Klänge weiter außen an den Seiten sitzen. Ein Klang in der Mitte kommt genau so heraus, wie er hineinging.
+- **Amount** bestimmt die Stärke.
+
+Mit der Ein/Aus-Taste in seinem Fenster kannst du mit und ohne vergleichen.
+
+## Headphone Speaker Emulation
+
+Zwei Lautsprecher in einem Raum, auf Kopfhörern. Wähle ein Modell mit den Tasten oben. In beiden Modellen bestimmt **Ambience**, wie laut der Raum gegenüber den Lautsprechern ist (ganz unten, Off, bleibt nur der Direktschall der Lautsprecher). Stereo.
+
+![Headphone Speaker Emulation mit dem Modell Natural](images/speaker-emulation@2x.png)
+
+### Classic
+
+Der Klang eines Regieraums: der Headphone Crossfeed mit einigen frühen Reflexionen und dem Klang des Raums.
+
+- **Size** lässt die Reflexionen des Raums später kommen und seinen Klang länger dauern, oder umgekehrt.
+- **Damping** verkürzt, wie lange die Höhen nachklingen, für einen trockeneren, dunkleren Raum.
+
+### Natural
+
+Ein Raum, den du einrichtest. Es berechnet die Reflexionen an jeder Wand, am Boden und an der Decke, die Bassresonanzen des Raums und wie lange er nachklingt, alles gehört durch einen in einem reflexionsarmen Raum gemessenen Kopf. Es beginnt als gut behandelter Regieraum: Ändere von dort aus die Größe des Raums, drehe Treatment zurück für einen länger klingenden Raum, oder drehe Reflections auf, um seine Wände deutlicher zu hören.
+
+Der Raum:
+
+- **Width**, **Length** und **Height** legen seine Größe fest.
+- **Treatment** legt fest, wie viel seine Wände schlucken, von kahl bis stark behandelt.
+- **Finish** legt fest, woraus Behandlung und Boden bestehen. **Panels**, poröse Platten und Teppich, schlucken die Höhen mindestens so stark wie die Mitten, sodass der Klang beim Ausklingen dunkler wird. **Wood**, Holzlamellen und ein Holzboden, schluckt die Mitten stärker als die Höhen, für einen helleren Raum.
+- **Reflections** legt fest, wie viel vom Klang als klare Reflexionen zurückkommt, statt in den Raumklang gestreut zu werden.
+- **Console** stellt ein Mischpult vor dich, dessen Oberseite einen Teil des Lautsprecherklangs zu deinen Ohren hinauf reflektiert und einen Teil dessen abschirmt, was vom Boden kommt.
+- **Room EQ** korrigiert den Bass des Raums, wie es das EQ eines Regieraums täte.
+
+Die Lautsprecher:
+
+- **Monitors** legt ihre Art fest: **Mains**, in die Vorderwand eingebaut, oder **Midfield**-, **Coaxial**- oder **Nearfield**-Lautsprecher auf Ohrhöhe. Mains strahlen den Schall enger ab als die anderen und reichen tiefer in den Bass.
+- **Distance** und **Angle** legen fest, wo sie stehen. Jede Art von Lautsprecher beginnt in der Entfernung, aus der sie üblicherweise gehört wird, bis du Distance selbst einstellst. Ist der Raum für eine Einstellung zu klein, zeigen Distance und Angle stattdessen, was hineinpasst; in einem größeren Raum gilt deine Einstellung wieder.
+- **Hold Level** hält die Lautsprecher bei jeder Distance gleich laut, sodass beim Entfernen vor allem der Raum stärker hervortritt. Ausgeschaltet werden sie leiser, wenn sie sich entfernen, wie echte Lautsprecher.
+- Bei Mains sitzt du dort, wo Distance dich hinsetzt. Bei den anderen sitzt du 38 % der Raumlänge von der Stirnwand entfernt, oder weiter, wenn die Lautsprecher den Platz brauchen.
+
+Dein Kopf:
+
+- **Head** und **Pinna** passen diesen Kopf an deinen an: Ein größerer Kopf hört die Lautsprecher weiter auseinander, größere Ohren verschieben die Spitzen und Senken der Höhen nach unten.
+
+Nach einer Änderung zeigt Natural **Updating…**, bis der neue Raum berechnet ist, was bei einem großen, kahlen Raum einige Sekunden dauern kann. Bis dahin hörst du die vorherigen Einstellungen.

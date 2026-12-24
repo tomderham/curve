@@ -1,8 +1,13 @@
 # Der Master
 
-Der Master ist ein zweiter Graph, der nach deinem Preset läuft. Er hat eigene Presets, die du unabhängig von deinen Presets wählst. Nutze ihn für Bearbeitung, die davon abhängt, worüber du hörst, und nicht davon, was du spielst: Kopfhörer- oder Lautsprecherkorrektur, einen Limiter oder ein Utility-Plug-in, das du bei manchen Setups möchtest und bei anderen nicht.
+Der Master ist ein zweiter Graph, der nach deinem Preset läuft. Er hat eigene Presets, die du unabhängig von deinen Presets wählst. Verwende ihn für alles, was beim Wechseln der Presets bleiben soll oder was du wechseln möchtest, ohne das Preset zu ändern, statt es jedem Preset hinzuzufügen. Zum Beispiel:
 
-Du könntest zum Beispiel Presets für Gitarre, Klavier und einen Backing-Track haben und Master-Presets für deine Kopfhörer und deine Studiolautsprecher. Kombiniere jedes Preset mit jedem Master-Preset. Beim Wechseln des Presets werden die Plug-ins des Masters nicht neu geladen, und der Master spielt während des Wechsels weiter.
+- **Kopfhörer- oder Lautsprecherkorrektur oder ein Limiter:** Lege ein Master-Preset für deine Kopfhörer und ein anderes für deine Studiolautsprecher an, und wähle eines davon zu deinen Gitarren-, Klavier- oder Backing-Track-Presets.
+- **Werkzeuge, die du immer zur Hand haben möchtest:** ein Audio Recorder, der alles aufnimmt, was du spielst, oder ein Meter.
+- **Ein Instrument neben deinem Preset:** Mit einem Master-Preset, das ein Klavier enthält, kannst du kurz Klavier spielen, ohne das Preset mit deinem Gitarren-Rig anzurühren.
+- **Der Ton deines Macs:** Ein [Interface Loopback (In)](loopback.md)-Node im Master holt herein, was andere Apps wiedergeben, egal welches Preset du verwendest.
+
+Kombiniere jedes Preset mit jedem Master-Preset. Beim Wechsel zwischen Presets, die an den Master senden, werden seine Plug-ins nicht neu geladen, und er spielt während des Wechsels weiter.
 
 ## So funktioniert es
 
@@ -20,9 +25,11 @@ Du könntest zum Beispiel Presets für Gitarre, Klavier und einen Backing-Track 
 
 Der Master-Node zeigt, welches Master-Preset geladen ist, zum Beispiel Master: Headphones.
 
+![Ein Gitarren-Rig im Editor, das über seinen Master-Node an den Master geht](images/editor@2x.png)
+
 ## Den Master bearbeiten
 
-Doppelklicke auf den Master-Node, oder klicke mit der rechten Maustaste darauf und wähle Show Master. Der Editor zeigt dann den Graphen des Masters statt den des Presets, oben mit Master und dem Namen des Master-Presets. Füge Plug-ins hinzu und verbinde sie wie in einem Preset. Um eine Kopfhörerkorrektur hinzuzufügen, klicke mit der rechten Maustaste auf den Graphen und wähle Parametric EQ (import from AutoEQ...). Siehe [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md).
+Doppelklicke auf den Master-Node, oder klicke mit der rechten Maustaste darauf und wähle Show Master. Der Editor zeigt dann den Graphen des Masters statt den des Presets, oben mit Master und dem Namen des Master-Presets. Füge Plug-ins hinzu und verbinde sie wie in einem Preset. Um eine Kopfhörerkorrektur hinzuzufügen, klicke mit der rechten Maustaste auf den Graphen und wähle Parametric EQ (import from AutoEQ...). Siehe [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md).
 
 Um zum Preset zurückzukehren, klicke oben links auf Preset oder drücke Esc.
 
@@ -53,6 +60,6 @@ Du kannst Master-Presets auch mit einem MIDI-Controller durchschalten. Siehe [MI
 - Show/Hide Plug-in Windows, Restore Window Layout und das Sperren von Plug-in-Fenstern wirken auf die Fenster des Presets, nicht auf die des Masters.
 - Der Master hat ein eigenes Fensterlayout: Öffne seine Plug-in-Fenster und wähle dann Save Window Layout im Editor des Masters. Seine Fenster öffnen sich, wenn du das Master-Preset wählst und wenn du von einem Preset ohne Master-Node zu einem mit Master-Node wechselst. Sie schließen sich, wenn du zu einem Preset ohne Master-Node wechselst.
 - Ein Master-Preset hat keinen Node Audio Input: Hole diesen Klang über das Preset herein.
-- Ein Master-Preset kann einen Node [Interface Loopback (In)](loopback.md) haben, über Audio I/O im Rechtsklickmenü. So kann es zum Beispiel das, was dein Mac abspielt, direkt an deine Lautsprecherkorrektur senden, während du Presets für Instrumente verwendest. Er funktioniert nur, solange das Preset einen Master-Node hat: Bei anderen Presets geht der Ton deines Mac ohne die Korrektur direkt an das Interface, es sei denn, das Preset hat selbst einen verbundenen Node Interface Loopback (In). Hat auch das Preset einen verbundenen Node Interface Loopback (In), sind beide zu hören, der Klang ist also doppelt vorhanden, wenn beide dieselben Ausgänge erreichen.
+- Ein Master-Preset kann einen Node [Interface Loopback (In)](loopback.md) haben, über Audio I/O im Rechtsklickmenü. Er kann zum Beispiel das, was dein Mac wiedergibt, direkt an deine Lautsprecherkorrektur senden, und du kannst Presets für Instrumente verwenden. Er funktioniert nur, solange das Preset einen Master-Node hat: Bei anderen Presets geht der Ton deines Mac ohne die Korrektur direkt an das Interface, es sei denn, das Preset hat selbst einen verbundenen Node Interface Loopback (In). Hat auch das Preset einen verbundenen Node Interface Loopback (In), sind beide zu hören, der Klang ist also doppelt vorhanden, wenn beide dieselben Ausgänge erreichen.
 - Master-Presets haben keine Szenen.
 - Ungesicherte Änderungen am Master werden beim Beenden von Curve zusammen mit denen am Preset aufbewahrt und gespeichert (siehe [Einstellungen im Überblick](settings.md)). Beim Laden eines anderen Master-Presets werden sie verworfen.

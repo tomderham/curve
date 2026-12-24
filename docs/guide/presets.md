@@ -7,9 +7,11 @@ A preset stores a whole graph: its plug-ins and their settings, connections, aud
 1. Click Save... in the [menu bar panel](menu-bar-panel.md), or select Save As Preset... from Curve's menu. In the editor, press ⇧⌘S.
 2. Enter a name and click Save.
 
-Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. While the current preset has unsaved changes, the panel's Presets heading says modified, and the editor's title says Edited after the preset's name, with a dot in its close button. Changes made in a plug-in's own window, such as turning its knobs, aren't noticed, so they don't mark the preset, but they're saved with it.
+Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. When the current preset has unsaved changes, the panel's Presets heading says modified, and the editor's title says Edited after the preset's name, with a dot in its close button. Changes made in a plug-in's own window, such as turning its knobs, aren't noticed, so they don't mark the preset, but they're saved with it.
 
 In the editor, press ⌘S, or select Save from the editor's menu, to save the current preset under its own name without asking. A [scene](#scenes) opens the Save Preset window instead, which says which other scenes the save updates.
+
+⌘S doesn't save where your plug-in windows are. The preset keeps the window layout it already has, so windows you've opened or moved for a moment don't change how it opens next time. To save the windows as they are now, click the window layout button, beside the lock in the editor's top bar, and select Save Window Layout to, followed by the preset's name. If they differ from the saved layout, the button has a dot, and the status bar reminds you after ⌘S. Or use Save As Preset... and tick Save window layout: it's already ticked when you save under a new name, but not when you save over the current preset. See [Window layouts](editor.md#window-layouts).
 
 By default, if you quit Curve with unsaved changes, it keeps them and restores them when it opens again, without changing the preset file. Loading another preset discards them. You can also have Curve back them up every 5 minutes, so they can be restored after an unexpected quit. See [Settings reference](settings.md).
 
@@ -23,7 +25,7 @@ By default, if you quit Curve with unsaved changes, it keeps them and restores t
 
 Your presets are listed in the [menu bar panel](menu-bar-panel.md), in alphabetical order, with each group of scenes together, and the current one has a check mark. Click one to switch to it straight away. Curve doesn't ask first, so save any changes you want to keep before you switch. They're also listed in Curve's menu.
 
-While Curve is the active app, for example with a plug-in window in front, the loaded preset's name is in the macOS menu bar, just after Curve. Click it and choose Show Presets to open what the menu bar icon opens, the panel or its menu, where you can switch, or Show Editor. A preset that isn't saved yet shows as Untitled. The [Transport](tools-and-playback.md#transport) window shows the name too, which is useful in a stage layout. While the preset has a Master node, both also show the master preset's name, after a dot.
+When Curve is the active app, for example with a plug-in window in front, the loaded preset's name is in the macOS menu bar, just after Curve. Click it and choose Show Presets to open what the menu bar icon opens, the panel or its menu, where you can switch, or Show Editor. A preset that isn't saved yet shows as Untitled. The [Transport](tools-and-playback.md#transport) window shows the name too, which is useful in a stage layout. If the preset has a Master node, both also show the master preset's name, after a dot.
 
 You can also switch presets [from the keyboard](keyboard-shortcuts.md) or [from a MIDI controller](midi-control.md). To load a preset file directly, drag it onto the editor window.
 
@@ -35,9 +37,9 @@ Unless the graph has only those nodes, Curve asks first, because settings change
 
 ## Scenes
 
-If several presets have parts in common, you can make them scenes. For example, scenes can share the same speaker correction but use different instruments or signal paths, or use the same instruments with different speaker correction. Scenes share their plug-ins and connections, so you only make a change once to update them all. Each scene stays in Curve's menu like any other preset, and you switch to it the same way.
+If several presets have parts in common, you can make them scenes. For example, a guitar rig could have scenes for the clean, crunch and lead sounds of a song, with the same amp and pedals but different ones turned on, or set differently. Or the scenes of a live set could share a guitar, a piano and a synth, with a different one playing in each. Scenes share their plug-ins and connections, so you only make a change once to update them all. Each scene stays in Curve's menu like any other preset, and you switch to it the same way.
 
-For correction that depends on what you're listening on, rather than on what you're playing, [the master](master.md) is often simpler: it runs after any preset that sends to it, with presets of its own.
+To have the same plug-ins with presets that have nothing else in common, use [the master](master.md) instead. What's in it stays in place whichever preset you switch to, and has presets of its own that you choose separately. It suits headphone or speaker correction, a recorder, or a piano you want at hand beside any of your presets. You can use both: scenes for the parts of a rig that change together, and the master for what stays the same.
 
 Scenes that share with each other are marked in the same color in the menu bar panel, Curve's menu and the Save Preset window.
 
@@ -59,6 +61,8 @@ To make a scene:
 2. For each plug-in that should be set differently in the new scene, right-click it and select Vary by Scene.
 3. Make the changes for the new scene. To leave out a path, mute a node on it.
 4. Select Save As Preset..., enter a new name, choose the Scene option, and click Save.
+
+![The Save Preset window, saving a new scene of a guitar rig](images/save-preset@2x.png)
 
 Before you save, the Save Preset window says which other scenes the save updates, and names any shared nodes whose settings will change in them. If a change is meant for this scene only, cancel, right-click the node and select Vary by Scene, then save again. Each scene then keeps its own settings for that node. It stays a scene, and the scenes still share everything else.
 

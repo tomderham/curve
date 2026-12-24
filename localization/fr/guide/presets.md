@@ -11,6 +11,8 @@ Les modifications ne sont pas enregistrées automatiquement dans le preset. Util
 
 Dans l’éditeur, appuyez sur ⌘S, ou sélectionnez Save dans le menu de l’éditeur, pour enregistrer le preset actuel sous son propre nom sans confirmation. Une [scène](#scènes) ouvre plutôt la fenêtre Save Preset, qui indique quelles autres scènes l’enregistrement met à jour.
 
+⌘S n’enregistre pas l’emplacement de vos fenêtres de plug-ins. Le preset garde la disposition des fenêtres qu’il a déjà : les fenêtres que vous avez ouvertes ou déplacées un moment ne changent donc pas la façon dont il s’ouvrira la prochaine fois. Pour enregistrer les fenêtres telles qu’elles sont, cliquez sur le bouton de disposition des fenêtres, à côté du cadenas dans la barre supérieure de l’éditeur, et sélectionnez Save Window Layout to, suivi du nom du preset. Si elles diffèrent de la disposition enregistrée, le bouton porte un point, et la barre d’état vous le rappelle après ⌘S. Ou utilisez Save As Preset... et cochez Save window layout : l’option est déjà cochée quand vous enregistrez sous un nouveau nom, mais pas quand vous remplacez le preset actuel. Voir [Dispositions des fenêtres](editor.md#dispositions-des-fenêtres).
+
 Par défaut, si vous quittez Curve avec des modifications non enregistrées, il les conserve et les restaure à la prochaine ouverture, sans modifier le fichier du preset. Charger un autre preset les abandonne. Vous pouvez aussi demander à Curve de les sauvegarder toutes les 5 minutes, pour pouvoir les restaurer après une fermeture inattendue. Voir [Référence des réglages](settings.md).
 
 ## Modifier un preset existant
@@ -35,9 +37,9 @@ Sauf si le graphe ne contient que ces nœuds, Curve demande d’abord confirmati
 
 ## Scènes
 
-Si plusieurs presets ont des parties en commun, vous pouvez en faire des scènes. Par exemple, des scènes peuvent partager la même correction d’enceintes mais utiliser des instruments ou des chemins de signal différents, ou utiliser les mêmes instruments avec une correction d’enceintes différente. Les scènes partagent leurs plug-ins et leurs connexions : il suffit de faire une modification une fois pour toutes les mettre à jour. Chaque scène reste dans le menu de Curve comme n’importe quel autre preset, et vous y passez de la même façon.
+Si plusieurs presets ont des parties en commun, vous pouvez en faire des scènes. Par exemple, un rig de guitare pourrait avoir des scènes pour les sons clean, crunch et lead d’un morceau, avec le même ampli et les mêmes pédales, mais activées ou réglées différemment. Ou les scènes d’un set live pourraient partager une guitare, un piano et un synthé, avec un instrument différent qui joue dans chacune. Les scènes partagent leurs plug-ins et leurs connexions : il suffit de faire une modification une fois pour toutes les mettre à jour. Chaque scène reste dans le menu de Curve comme n’importe quel autre preset, et vous y passez de la même façon.
 
-Pour une correction qui dépend de ce sur quoi vous écoutez, plutôt que de ce que vous jouez, [le master](master.md) est souvent plus simple : il s’exécute après tout preset qui lui envoie du son, avec ses propres presets.
+Pour avoir les mêmes plug-ins avec des presets qui n’ont rien d’autre en commun, utilisez plutôt [le master](master.md). Ce qu’il contient reste en place quel que soit le preset choisi, et il a ses propres presets, que vous choisissez séparément. Il convient à une correction pour casque ou enceintes, à un enregistreur, ou à un piano que vous voulez sous la main à côté de n’importe quel preset. Vous pouvez utiliser les deux : des scènes pour les parties d’un rig qui changent ensemble, et le master pour ce qui reste pareil.
 
 Les scènes qui partagent entre elles sont marquées de la même couleur dans le panneau de la barre des menus, le menu de Curve et la fenêtre Save Preset.
 
@@ -59,6 +61,8 @@ Pour créer une scène :
 2. Pour chaque plug-in qui doit être réglé différemment dans la nouvelle scène, cliquez dessus avec le bouton droit et sélectionnez Vary by Scene.
 3. Faites les modifications pour la nouvelle scène. Pour écarter un chemin, coupez le son d’un nœud de ce chemin.
 4. Sélectionnez Save As Preset..., saisissez un nouveau nom, choisissez l’option Scene et cliquez sur Save.
+
+![La fenêtre Save Preset, enregistrant une nouvelle scène d’un rig de guitare](images/save-preset@2x.png)
 
 Avant l’enregistrement, la fenêtre Save Preset indique quelles autres scènes l’enregistrement met à jour et nomme les nœuds partagés dont les réglages y changeront. Si une modification ne concerne que cette scène, annulez, cliquez sur le nœud avec le bouton droit, sélectionnez Vary by Scene, puis enregistrez de nouveau. Chaque scène garde alors ses propres réglages pour ce nœud. Elle reste une scène, et les scènes partagent toujours tout le reste.
 

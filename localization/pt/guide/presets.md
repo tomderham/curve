@@ -11,6 +11,8 @@ As alterações não são salvas automaticamente no preset. Use Save As Preset..
 
 No editor, pressione ⌘S, ou selecione Save no menu do editor, para salvar o preset atual com o próprio nome sem perguntar. Uma [cena](#cenas) abre a janela Save Preset em vez disso, que informa quais outras cenas o salvamento atualiza.
 
+O ⌘S não salva onde estão as janelas dos seus plug-ins. O preset mantém o layout de janelas que já tem, então janelas que você abriu ou moveu por um momento não mudam como ele abrirá da próxima vez. Para salvar as janelas como estão agora, clique no botão de layout de janelas, ao lado do cadeado na barra superior do editor, e selecione Save Window Layout to, seguido do nome do preset. Se elas forem diferentes do layout salvo, o botão tem um ponto, e a barra de status lembra você depois do ⌘S. Ou use Save As Preset... e marque Save window layout: já vem marcado quando você salva com um nome novo, mas não quando sobrescreve o preset atual. Veja [Layouts de janelas](editor.md#layouts-de-janelas).
+
 Por padrão, se você sair do Curve com alterações não salvas, ele as mantém e as restaura quando abrir de novo, sem alterar o arquivo do preset. Carregar outro preset as descarta. Você também pode fazer o Curve criar um backup delas a cada 5 minutos, para que possam ser restauradas após um encerramento inesperado. Consulte a [Referência de ajustes](settings.md).
 
 ## Alterar um preset existente
@@ -35,9 +37,9 @@ A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque os ajus
 
 ## Cenas
 
-Se vários presets têm partes em comum, você pode transformá-los em cenas. Por exemplo, as cenas podem compartilhar a mesma correção de alto-falantes, mas usar instrumentos ou caminhos de sinal diferentes, ou usar os mesmos instrumentos com correções de alto-falantes diferentes. As cenas compartilham seus plug-ins e conexões, então você só faz uma alteração uma vez para atualizar todas. Cada cena continua no menu do Curve como qualquer outro preset, e você alterna para ela da mesma forma.
+Se vários presets têm partes em comum, você pode transformá-los em cenas. Por exemplo, um rig de guitarra pode ter cenas para os sons limpo, crunch e solo de uma música, com o mesmo amplificador e os mesmos pedais, mas com pedais diferentes ligados ou ajustados de outra forma. Ou as cenas de um show podem compartilhar uma guitarra, um piano e um sintetizador, com um diferente tocando em cada uma. As cenas compartilham seus plug-ins e conexões, então você só faz uma alteração uma vez para atualizar todas. Cada cena continua no menu do Curve como qualquer outro preset, e você alterna para ela da mesma forma.
 
-Para uma correção que depende do que você usa para ouvir, e não do que está tocando, [o master](master.md) costuma ser mais simples: ele roda depois de qualquer preset que envie para ele, com presets próprios.
+Para ter os mesmos plug-ins em presets que não têm mais nada em comum, use [o master](master.md). O que está nele fica no lugar seja qual for o preset escolhido, e ele tem presets próprios, que você escolhe separadamente. Ele serve para a correção de fones de ouvido ou caixas de som, um gravador, ou um piano que você queira à mão ao lado de qualquer preset. Você pode usar os dois: cenas para as partes de um rig que mudam juntas, e o master para o que permanece igual.
 
 Cenas que compartilham entre si são marcadas com a mesma cor no painel da barra de menus, no menu do Curve e na janela Save Preset.
 
@@ -59,6 +61,8 @@ Para criar uma cena:
 2. Para cada plug-in que deve ter ajustes diferentes na nova cena, clique nele com o botão direito e selecione Vary by Scene.
 3. Faça as alterações da nova cena. Para deixar um caminho de fora, silencie um nó nele.
 4. Selecione Save As Preset..., digite um novo nome, escolha a opção Scene e clique em Save.
+
+![A janela Save Preset, salvando uma nova cena de um rig de guitarra](images/save-preset@2x.png)
 
 Antes de salvar, a janela Save Preset informa quais outras cenas serão atualizadas e cita os nós compartilhados cujos ajustes vão mudar nelas. Se uma alteração for só para esta cena, cancele, clique com o botão direito no nó e selecione Vary by Scene, depois salve de novo. Cada cena passa a guardar seus próprios ajustes para esse nó. Ela continua sendo uma cena, e as cenas continuam compartilhando todo o resto.
 

@@ -1,15 +1,24 @@
+![L’icône de Curve](images/curve-icon@2x.png)
+
 # Curve Help
 
 Cette aide a été traduite automatiquement. Les corrections sont les bienvenues [sur GitHub](https://github.com/tomderham/curve/issues).
 
-Curve est un hôte de plug-ins audio gratuit et léger pour macOS. Il s’exécute dans la barre des menus et maintient en arrière-plan une chaîne de plug-ins Audio Unit et VST3, ce qui vous permet d’appliquer un EQ, un traitement pour casque et d’autres effets à l’audio de votre Mac, et de passer instantanément d’une configuration à une autre.
+Curve est un hôte de plug-ins audio gratuit et léger pour macOS. Il fonctionne dans la barre des menus et garde vos plug-ins Audio Unit et VST3 actifs en arrière-plan. Utilisez-le pour :
+
+- **Jouer en live :** jouez des instruments logiciels, comme des synthés et des pianos, avec un contrôleur MIDI, ou faites passer une guitare, une basse ou un micro par des amplis et des effets.
+- **Améliorer ce que vous entendez :** appliquez un EQ, une correction pour casque ou enceintes et d’autres effets à tout ce que joue votre Mac.
+
+Enregistrez chaque configuration comme preset, et passez de l’une à l’autre d’un clic, d’une touche ou d’un footswitch.
+
+Curve comprend aussi une quarantaine de [plug-ins maison](curve-plugins.md), de quoi monter un rig complet pour guitare, basse ou synthés sans rien acheter d’autre : accordeur, noise gate, compresseurs, drives, modèles d’amplis et baffles que vous chargez depuis des fichiers, modulation, delays et réverbs, plus un looper, un métronome et un enregistreur.
 
 ## Pour commencer
 
 - [Prise en main](getting-started.md) : installer Curve, rechercher des plug-ins et créer votre premier preset.
 - [Le panneau de la barre des menus](menu-bar-panel.md) : changer de preset, activer et désactiver des plug-ins et choisir la sortie de Curve depuis la barre des menus.
 - [Presets](presets.md) : enregistrer, charger, changer, renommer et supprimer des presets.
-- [Le master](master.md) : correction pour casque ou enceintes et autres traitements après votre preset, avec ses propres presets.
+- [Le master](master.md) : des plug-ins qui restent en place quand vous changez de preset, comme une correction pour casque ou enceintes, avec ses propres presets.
 - [L’éditeur](editor.md) : ajouter des nœuds, les connecter, les contourner, ouvrir et disposer les fenêtres des plug-ins, et voir ce que prend chaque nœud.
 
 ## Audio
@@ -20,14 +29,17 @@ Curve est un hôte de plug-ins audio gratuit et léger pour macOS. Il s’exécu
 ## Plug-ins et EQ
 
 - [Curve Plug-ins](curve-plugins.md) : comment fonctionnent les fenêtres et les presets des plug-ins intégrés, et où chacun est décrit.
-- [Outils et lecture](tools-and-playback.md) : Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ et dynamique](eq-and-dynamics.md) : Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [Amplis, casques et stéréo](amps-headphones-stereo.md) : IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Accordage et Pitch](tuning-and-pitch.md) : Tuner, Chords, Pitch, Resonator
+- [EQ et dynamique](eq-and-dynamics.md) : Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ et correction pour casque](eq-and-autoeq.md) : profils de casque AutoEQ, fichiers d’EQ, Headphone Crossfeed, Headphone Speaker Emulation
+- [Amplis et baffles](amps-and-cabinets.md) : NAM Loader, IR Loader
 - [Drive et Saturation](drive-and-saturation.md) : Drive, Saturation
 - [Modulation et filtres](modulation-and-filters.md) : BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay et Reverb](delay-and-reverb.md) : Digital Delay, Tape Echo, Reverb
-- [EQ de casque et AutoEQ](eq-and-autoeq.md) : trouver un profil de casque ou importer une courbe d’EQ depuis un fichier.
+- [Accordage et Pitch](tuning-and-pitch.md) : Tuner, Chords, Pitch, Resonator
+- [Stéréo](stereo.md) : Widener, Stereo Utility, Pan
+- [Boucles](loops.md) : Looper, Loop Player
+- [Outils et lecture](tools-and-playback.md) : Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [Utilitaires](utilities.md) : Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Contrôle
 

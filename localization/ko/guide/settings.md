@@ -80,4 +80,4 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 플러그인 창을 보이거나 숨기거나, 창 레이아웃대로 되돌리거나, Curve의 출력 스위치를 전환하는 컨트롤러의 버튼입니다. [앱 전체 컨트롤](midi-control.md)을 참조하십시오. | |
 | Next Master, Previous Master | 다음 또는 이전 [마스터 프리셋](master.md)으로 전환하는 컨트롤러의 버튼입니다. | |
 
-불러온 프리셋 자체의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.
+불러온 프리셋 자체의 MIDI 매핑은 편집기 메뉴의 MIDI Mappings for Current Preset...에 있습니다. [MIDI 제어](midi-control.md)를 참고하십시오.

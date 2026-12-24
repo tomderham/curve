@@ -14,15 +14,15 @@ A preset's connections to channels the interface doesn't have, or that you've tu
 
 ## Follow macOS's output
 
-Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is grayed out while this is on.
+Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is grayed out when this is on.
 
 Your preset's connections to outputs the new interface doesn't have are kept, but they're silent until you switch back to an interface that has them. Correction made for one interface, such as EQ for particular headphones, is applied to whatever macOS switches to.
 
-While it's on, select **Default Presets for each output interface...** to choose a preset for each interface. When macOS switches to an interface, Curve loads its default preset. Interfaces set to None keep the preset that's loaded. Turn on **Also load at launch** to load the default preset of the interface macOS is using when Curve starts, instead of the preset used last. If a default preset can't be found, Curve keeps the current preset and says so in the editor's status bar.
+When it's on, you can select **Default Presets for each output interface...** to choose a preset for each interface. When macOS switches to an interface, Curve loads its default preset. Interfaces set to None keep the preset that's loaded. Turn on **Also load at launch** to load the default preset of the interface macOS is using when Curve starts, instead of the preset used last. If a default preset can't be found, Curve keeps the current preset and says so in the editor's status bar.
 
 ## Keep macOS on Curve's interface
 
-**Force macOS system output to this interface** is on by default. It keeps macOS's system output set to Curve's output interface, so that the [Interface Loopback (In) node](loopback.md) receives all system audio. Turn it off if you want to choose the system output yourself. It's grayed out while Use output interface selected in macOS is on, because macOS's output is then always Curve's.
+**Force macOS system output to this interface** is on by default. It keeps macOS's system output set to Curve's output interface, so that the [Interface Loopback (In) node](loopback.md) receives all system audio. Turn it off if you want to choose the system output yourself. It's grayed out when Use output interface selected in macOS is on, because macOS's output is then always Curve's.
 
 ## Sample rate and buffer size
 
@@ -46,7 +46,7 @@ Curve handles common device changes for you:
 
 macOS may not switch AirPods automatically while Curve has an audio interface open. To allow it, select Settings > Preferences... and turn on Release audio interface when idle.
 
-Curve then releases the interface after 5 seconds of silence, and reopens it when another app starts using it. While it's released, the menu bar panel and the editor's status bar say Released while idle. This only happens if Curve can reliably wake again, so the interface isn't released in these cases:
+Curve then releases the interface after 5 seconds of silence, and reopens it when another app starts using it. When it's released, the menu bar panel and the editor's status bar say Released while idle. This only happens if Curve can reliably wake again, so the interface isn't released in these cases:
 
 - Your input is a physical microphone or line input on a separate device. Virtual devices such as BlackHole are fine. The same applies to an input on your output interface if the Audio Input node is connected in your preset.
 - Another app is using the device.

@@ -34,7 +34,7 @@ Curve는 macOS의 출력이 Curve의 출력 인터페이스이고, macOS가 Curv
 
 기본적으로 Curve의 음량은 플러그인을 거친 뒤 Curve가 출력하는 모든 소리에 적용됩니다. macOS와 다른 앱의 오디오 음량만 조절하려면 Volume Keys 아래의 메뉴에서 Control Interface Loopback Volume을 선택합니다. 그러면 키가 [Interface Loopback (In)](loopback.md) 노드만 줄이므로, Audio Input과 Curve 안의 악기 플러그인에서 나오는 오디오는 레벨이 유지됩니다. 프리셋에 연결된 Interface Loopback (In) 노드가 없으면 키는 macOS에서 평소처럼 작동합니다. 되돌리려면 Control Curve's Output Volume을 선택합니다.
 
-Curve의 음량은 키로 조절하는 동안에만 적용됩니다. Curve는 종료할 때 음량을 기억합니다. 최대 음량에서는 오디오를 전혀 건드리지 않습니다.
+Curve의 음량은 키로 조절할 때, 그리고 macOS가 조절할 수 있는 음량이 인터페이스에 없을 때 적용됩니다. 후자의 경우 [메뉴 막대 패널](menu-bar-panel.md)의 슬라이더가 이 음량을 조절합니다. 그 밖의 경우 Curve는 최대 레벨로 재생합니다. Curve는 종료할 때 음량을 기억합니다. 최대 음량에서는 오디오를 전혀 건드리지 않습니다.
 
 오버레이를 숨기려면 Keyboard 탭에서 Show Volume Overlay를 끕니다.
 

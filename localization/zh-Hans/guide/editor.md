@@ -15,7 +15,7 @@
 - **Curve Plug-ins：** [Curve 的内置插件](curve-plugins.md)。
 - **你扫描到的插件：** 列在这些菜单下方，按制造商排列。
 
-你也可以将插件文件或 [EQ 文件](eq-and-autoeq.md)拖到编辑器窗口上。
+你也可以将插件文件或 [耳机 EQ 与校正](eq-and-autoeq.md)拖到编辑器窗口上。
 
 ## 工具 (Tools)
 
@@ -85,20 +85,26 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 - **同时隐藏和显示：** 点按[菜单栏面板](menu-bar-panel.md)中的 Hide Plug-in Windows，或使用 Plug-in Windows Shortcut（[键盘快捷键](keyboard-shortcuts.md)）或 [MIDI 控制](midi-control.md)。
 - **整理窗口：** 点按编辑器顶部栏中锁旁边的窗口布局按钮，然后选择 Arrange Plug-in Windows，即可将窗口在所在显示器上整理成行。
 - **对齐：** 将窗口放在离对齐位置几个点以内的地方，它就会吸附对齐：紧贴旁边、上方或下方的窗口，与其边缘对齐，或贴着显示器的边缘或紧靠菜单栏下方。调整窗口大小时，你拖动的边缘也会以同样方式吸附对齐（前提是插件可以调整到该大小）。窗口连同标题栏一起对齐。锁定的窗口会保留标题栏来显示名称，因此锁定后布局看起来不变。如果将锁定窗口的标题栏设为不显示任何内容（Nothing），窗口则按内容对齐，因此锁定后布局严丝合缝，你还可以将窗口的标题栏藏到上方窗口的下面。
-- **让某个窗口保持在最前面：** 右键点按其节点并选择 Keep Plug-in Window on Top。它会一直位于其他 App 的窗口之上。 这属于窗口布局的一部分。
-- **裁剪窗口：** 如果只想显示插件的一部分（例如在舞台上隐藏它的预设浏览器），请右键点按其节点并选择 Crop Plug-in Window。向内拖动窗口边缘可裁剪插件（插件本身保持不动），向外拖动则显示更多内容。裁剪期间，编辑器会显示彩色边框，节点也会带有轮廓，与 MIDI Learn 时相同。要结束裁剪，请在编辑器中按 Esc 键或选择 Done Cropping Plug-in Window。插件本身不会改变。之后要更改裁剪，请选择 Change Plug-in Window Crop。要撤销裁剪，请选择 Remove Plug-in Window Crop。裁剪和窗口位置一样，属于窗口布局的一部分。可调整大小的插件仍然可以调整大小，裁剪的量保持不变。窗口锁定时无法裁剪。
-- **只显示你选择的控件：** 许多插件的窗口很大且无法缩小，例如音箱模拟器。要在其他窗口旁现场演奏某个插件，请右键点按其节点并选择 Plug-in Window Shows，然后选择 Custom Controls。窗口随后只显示你现场使用的控件，以 Curve 自己的旋钮、开关和列表呈现，旁边还有一个用于旁通的脚踏开关。Curve 会先选出几个控件，例如输入和输出电平、噪声门的阈值和音色控件，或乐器的音量和宏控件。如果插件有切换到下一个和上一个预设的控件，它们会显示为逐个切换预设的按钮。要更改它们，请点按控件后面的 +，或右键点按该窗口并选择 Choose Controls...，然后勾选要显示的控件，最多八个。可以按名称搜索列表。要更改它们的顺序，请右键点按某个控件并选择 Move Left 或 Move Right。要让控件以其他名称显示，请在旁边的 Name Shown 栏中输入名称；留空则使用它自己的名称。如果插件有程序，例如乐器的音色或音箱模拟器存储的 rig，可以用程序选择器显示它们：点按它选择一个，或用它的箭头逐个切换。对于乐器以及程序有各自名称的插件，它默认显示；要显示或隐藏它，请在控件列表中勾选 Program selector，或从窗口的右键菜单中选择 Show Program Selector。要用 MIDI 控制器操作该窗口，请像对任何插件一样使用 [MIDI Learn](midi-control.md)：打开它，在窗口中转动一个旋钮，然后转动控制器上的控件。在 MIDI Learn 中，脚踏开关会选择节点的旁通，就像节点的旁通按钮一样。要查看插件自己的窗口，例如载入另一个音箱模型，请点按窗口标题栏中的绿色按钮，或从窗口的右键菜单中选择 Show Native UI；再次点按绿色按钮即可返回。窗口总是以 Custom Controls 打开。你选择的控件会作为窗口布局的一部分随预设一起存储。插件窗口显示 Custom Controls 时无法裁剪。在 Plug-in Window Shows 中选择 Native UI 即可回到插件自己的窗口。
+- **让某个窗口保持在最前面：** 右键点按其节点并选择 Keep Plug-in Window on Top。它会一直位于其他 App 的窗口之上。这属于窗口布局的一部分。
+- **裁剪窗口：** 如果只想显示插件的一部分（例如在舞台上隐藏它的预设浏览器），请右键点按其节点并选择 Crop Plug-in Window。向内拖动窗口边缘可裁剪插件（插件本身保持不动），向外拖动则显示更多内容。裁剪期间，编辑器会显示彩色边框，节点也会带有轮廓，与 MIDI Learn 时相同。要结束裁剪，请在编辑器中按 Esc 键或选择 Done Cropping Plug-in Window。插件本身不会改变。之后要更改裁剪，请选择 Change Plug-in Window Crop。要撤销裁剪，请选择 Remove Plug-in Window Crop。裁剪和窗口位置一样，属于窗口布局的一部分。可调整大小的插件仍然可以调整大小，裁剪的量保持不变。锁定的窗口无法裁剪：请先解锁。
+- **只显示你选择的控件：** 某些插件（例如音箱模拟）的窗口太大，不便在现场与其他窗口并排使用。右键点按节点，选择 Plug-in Window Shows，然后选择 Custom Controls。窗口随后只显示少量控件，以 Curve 自己的旋钮、开关和列表呈现，旁边是一个可旁通该插件的脚踏开关。
+  - **选择控件：** Curve 会先选出几个，例如电平、音色控件或乐器的宏控件。要更改它们，请点按控件后面的 +，或右键点按窗口并选择 Choose Controls...，然后勾选最多八个。可以按名称搜索列表。
+  - **重新排序或重命名：** 右键点按某个控件，然后选择 Move Left 或 Move Right。要以其他名称显示它，请在列表的 Name Shown 一栏中键入该名称；留空则使用控件自身的名称。
+  - **逐个切换预设：** 如果插件有用于切换到下一个和上一个预设的控件，它们会显示为按钮。如果插件有程序，例如乐器的音色，程序选择器可以显示它们。对于乐器，以及程序有自己名称的插件，它默认显示。要显示或隐藏它，请在控件列表中勾选 Program selector，或在窗口的右键菜单中选择 Show Program Selector。
+  - **使用 MIDI 控制器：** 打开 [MIDI Learn](midi-control.md)，在窗口中转动一个旋钮，然后操作控制器上的控件。脚踏开关对应的是节点的旁通。
+  - **查看插件自身的窗口：** 点按窗口标题栏中的绿色按钮，或在其右键菜单中选择 Show Native UI。再次点按绿色按钮即可回到图表。要一直使用插件自身的窗口，请在 Plug-in Window Shows 下选择 Native UI。
+  - 你选择的控件是窗口布局的一部分，窗口打开时总会显示它们。显示 Custom Controls 的窗口无法裁剪。
 - **锁定：** 点按编辑器顶栏中的锁，或从面板的齿轮菜单中选择 Lock Plug-in Windows for This Preset。锁定的窗口无法通过边缘移动或调整大小（不过插件仍可以自行调整大小），并且标题栏只显示每个窗口的名称，不显示按钮。名称是节点的名称（如果你重命名过），否则是插件的名称；Curve 自带的效果器则显示型号，例如 Rodent 或 Optical Filter。将标题栏设为 Nothing，就只显示插件本身。锁定状态会随预设一起存储，在[场景](presets.md)中，每个场景都有自己的锁定状态。再次点按锁即可解锁。你移到其他空间的窗口在锁定时会留在那里，前往该空间时会显示它们的背景。
 
 在 Preferences 的 General 标签页中，你可以选择锁定窗口的标题栏显示什么、是否在它们后面显示覆盖桌面的背景，以及插件窗口是否在所有空间中显示。请参阅[设置参考](settings.md)。
 
 ## 窗口布局
 
-预设的窗口布局决定载入预设时打开哪些插件窗口，以及每个窗口的位置、大小、所在显示器、是否保持在最前面、裁剪方式以及显示的内容。在[场景](presets.md)中，每个场景都有自己的布局。
+预设的窗口布局决定载入预设时打开哪些插件窗口，以及每个窗口的位置、大小、所在显示器、是否保持在最前面、裁剪方式以及显示的内容。在[场景](presets.md)中，每个场景都有自己的静音状态。
 
 打开、关闭、移动或裁剪窗口不会改变预设。要保留窗口的当前状态：
 
-- **只存储布局：** 点按编辑器顶部栏中锁旁边的窗口布局按钮，然后选择 Save Window Layout to（后面跟着预设名称）。这只会把窗口直接存储到预设中，其他内容都不会存储，因此其他更改仍未存储。尚未存储过的预设没有布局，请先存储它。 Curve 会先请你确认。
+- **只存储布局：** 点按编辑器顶部栏中锁旁边的窗口布局按钮，然后选择 Save Window Layout to（后面跟着预设名称）。这只会把窗口直接存储到预设中，其他内容都不会存储，因此其他更改仍未存储。尚未存储过的预设没有布局，请先存储它。Curve 会先请你确认。
 - **随预设一起存储：** Save Preset 窗口有一个 Save window layout 选项。存储新预设或新场景，或以其他名称存储时，它处于打开状态；覆盖存储当前预设时，它处于关闭状态，预设会保留原有布局。
 
 当窗口与预设的布局不同时，窗口布局按钮上会显示一个蓝点。
@@ -126,10 +132,10 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Keep Plug-in Window on Top | 让插件窗口保持在其他 App 的窗口之上。 属于窗口布局的一部分。 |
 | Crop Plug-in Window | 只显示插件窗口的一部分。向内拖动窗口边缘，然后选择 Done Cropping Plug-in Window。裁剪后，此项变为 Change Plug-in Window Crop。请参阅上文。 |
 | Remove Plug-in Window Crop | 移除裁剪。仅在窗口已裁剪时显示。 |
-| Plug-in Window Shows | 设置插件窗口显示的内容。对于 Curve 自带的、有脚踏开关的插件：Native UI、Live Controls、Custom Controls（你选择的控件）或 Footswitch Only；请参阅 [Curve 自带的插件](curve-plugins.md)。对于其他插件：Native UI，即插件自己的窗口；或 Custom Controls，只显示你现场使用的控件，并带有脚踏开关；请参阅上文。对于 Parametric EQ，EQ Graph 取代 Custom Controls；请参阅 [耳机 EQ 与 AutoEQ](eq-and-autoeq.md)。 |
+| Plug-in Window Shows | 设置插件窗口显示的内容。对于 Curve 自带的、有脚踏开关的插件：Native UI、Live Controls、Custom Controls（你选择的控件）或 Footswitch Only；请参阅 [Curve 自带的插件](curve-plugins.md)。对于其他插件：Native UI，即插件自己的窗口；或 Custom Controls，只显示你现场使用的控件，并带有脚踏开关；请参阅上文。对于 Parametric EQ，EQ Graph 取代 Custom Controls；请参阅 [耳机 EQ 与校正](eq-and-autoeq.md)。 |
 | Show in Menu Bar Panel | 在[菜单栏面板](menu-bar-panel.md)中列出该插件。默认打开，母线中的插件默认关闭。 |
-| Import EQ from AutoEQ... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |
-| Import EQ from file... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 和 AutoEQ](eq-and-autoeq.md)。 |
+| Import EQ from AutoEQ... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 与校正](eq-and-autoeq.md)。 |
+| Import EQ from file... | 在 Parametric EQ 节点上显示。请参阅[耳机 EQ 与校正](eq-and-autoeq.md)。 |
 | Configure Audio I/O | 更改插件的通道布局，以及关闭或隐藏其引脚。请参阅下文。 |
 | Exclude from Multi-Core Processing | 针对插件显示。让插件不在 Multi-Core Processing 使用的其他核心上处理，适用于只在开启该功能时才出现爆音或崩溃的插件。此设置适用于该插件的所有实例，且不会让任何处理变快。请参阅[设置参考](settings.md)。 |
 | Use Curve's Bypass | 对于自带旁通功能（旁通按钮会使用它）的插件显示。有些插件不会响应自己的旁通：打开此项后，Curve 会自行旁通该插件，让其输入原样通过。在 Curve 旁通期间，有延迟的插件不会再带来延迟。 |

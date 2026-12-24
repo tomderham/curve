@@ -19,7 +19,7 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 
 ### Général (General)
 
-| Élément | Fonction | Par défaut |
+| Élément | Rôle | Par défaut |
 |---|---|---|
 | Open at Login | Lance Curve à l’ouverture de session. | |
 | Prevent macOS from automatically sleeping | Empêche votre Mac de se mettre en veille par inactivité pendant que l’audio de Curve fonctionne. | Désactivé |
@@ -37,7 +37,7 @@ La fenêtre Preferences comporte cinq onglets. Elle peut rester ouverte pendant 
 
 ### Barre des menus (Menu Bar)
 
-| Élément | Fonction | Par défaut |
+| Élément | Rôle | Par défaut |
 |---|---|---|
 | Use legacy menu | Un clic sur l’icône de la barre des menus ouvre le menu de Curve au lieu du panneau. | Désactivé |
 | Menu Bar Panel Shows | Les sections qu’affiche le panneau : Tools, Plug-ins, commandes de sortie (Output controls), volume de sortie (Output volume), indicateur de niveau de sortie (Output level meter), et tempo et transport (Tempo and transport). | Toutes sauf Tools, et Tempo and transport |
@@ -48,7 +48,7 @@ Voir [Le panneau de la barre des menus](menu-bar-panel.md).
 
 ### Fichiers (Files)
 
-| Élément | Fonction | Par défaut |
+| Élément | Rôle | Par défaut |
 |---|---|---|
 | Recordings | L’endroit où Audio Recorder enregistre les enregistrements, et que le Looper propose en premier pour enregistrer les boucles. | Bureau |
 | Scores | L’endroit où Score Viewer regarde en premier quand vous ouvrez une partition. | Documents |
@@ -60,7 +60,7 @@ Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe p
 
 ### Clavier (Keyboard)
 
-| Élément | Fonction | Par défaut |
+| Élément | Rôle | Par défaut |
 |---|---|---|
 | Volume Keys | Permet aux touches de volume du clavier de régler le volume de sortie de Curve, ou seulement le volume d’Interface Loopback (In), pour les interfaces sans réglage de volume propre. Voir [Raccourcis clavier](keyboard-shortcuts.md). | Désactivé |
 | Show Volume Overlay | Affiche le volume de Curve sous l’icône Son de la barre des menus lorsque les touches de volume le modifient. | Activé |
@@ -71,7 +71,7 @@ Cliquez sur Choose... pour choisir un dossier. Si un dossier choisi n’existe p
 
 ### MIDI
 
-| Élément | Fonction | Par défaut |
+| Élément | Rôle | Par défaut |
 |---|---|---|
 | Program Change Selects Preset | Les changements de programme d’un contrôleur chargent des presets. Voir [Contrôle MIDI](midi-control.md). | Désactivé |
 | Program Numbers... | Donne aux presets leurs propres numéros de programme. | Automatique |

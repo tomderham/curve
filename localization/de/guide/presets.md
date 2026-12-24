@@ -11,6 +11,8 @@ Ein Preset speichert einen ganzen Graphen: seine Plug-ins und deren Einstellunge
 
 Drücke im Editor ⌘S oder wähle Save im Menü des Editors, um das aktuelle Preset ohne Nachfrage unter seinem eigenen Namen zu speichern. Bei einer [Szene](#szenen) öffnet sich stattdessen das Fenster Save Preset, das angibt, welche anderen Szenen das Sichern aktualisiert.
 
+⌘S sichert nicht, wo deine Plug-in-Fenster sind. Das Preset behält sein bisheriges Fensterlayout, sodass Fenster, die du kurz geöffnet oder verschoben hast, nichts daran ändern, wie es sich beim nächsten Mal öffnet. Um die Fenster so zu sichern, wie sie jetzt sind, klicke auf die Fensterlayout-Taste neben dem Schloss in der oberen Leiste des Editors und wähle Save Window Layout to, gefolgt vom Namen des Presets. Weichen sie vom gesicherten Layout ab, hat die Taste einen Punkt, und die Statusleiste erinnert dich nach ⌘S daran. Oder verwende Save As Preset... und hake Save window layout an: Es ist bereits angehakt, wenn du unter einem neuen Namen sicherst, aber nicht, wenn du das aktuelle Preset überschreibst. Siehe [Fensterlayouts](editor.md#fensterlayouts).
+
 Wenn du Curve mit ungespeicherten Änderungen beendest, behält Curve sie standardmäßig und stellt sie beim nächsten Öffnen wieder her, ohne die Preset-Datei zu ändern. Beim Laden eines anderen Presets werden sie verworfen. Du kannst Curve auch alle 5 Minuten eine Sicherung davon anlegen lassen, damit sie nach einem unerwarteten Beenden wiederhergestellt werden können. Siehe [Einstellungen im Überblick](settings.md).
 
 ## Ein vorhandenes Preset ändern
@@ -35,9 +37,9 @@ Sofern der Graph nicht nur diese Nodes enthält, fragt Curve vorher nach, denn i
 
 ## Szenen
 
-Wenn mehrere Presets Teile gemeinsam haben, kannst du sie zu Szenen machen. Szenen können zum Beispiel dieselbe Lautsprecherkorrektur nutzen, aber unterschiedliche Instrumente oder Signalwege, oder dieselben Instrumente mit unterschiedlicher Lautsprecherkorrektur. Szenen teilen sich ihre Plug-ins und Verbindungen, sodass du eine Änderung nur einmal vornehmen musst, um alle zu aktualisieren. Jede Szene steht wie jedes andere Preset in Curves Menü, und du wechselst auf dieselbe Weise zu ihr.
+Wenn mehrere Presets Teile gemeinsam haben, kannst du sie zu Szenen machen. Ein Gitarren-Rig könnte zum Beispiel Szenen für den Clean-, Crunch- und Lead-Sound eines Songs haben, mit demselben Verstärker und denselben Pedalen, von denen aber jeweils andere eingeschaltet oder anders eingestellt sind. Oder die Szenen eines Live-Sets könnten sich eine Gitarre, ein Klavier und einen Synthesizer teilen, wobei in jeder ein anderes Instrument spielt. Szenen teilen sich ihre Plug-ins und Verbindungen, sodass du eine Änderung nur einmal vornehmen musst, um alle zu aktualisieren. Jede Szene steht wie jedes andere Preset in Curves Menü, und du wechselst auf dieselbe Weise zu ihr.
 
-Für Korrekturen, die davon abhängen, worüber du hörst, und nicht davon, was du spielst, ist [der Master](master.md) oft einfacher: Er läuft nach jedem Preset, das an ihn sendet, und hat eigene Presets.
+Um dieselben Plug-ins mit Presets zu verwenden, die sonst nichts gemeinsam haben, nimm stattdessen [den Master](master.md). Was darin ist, bleibt bestehen, egal zu welchem Preset du wechselst, und hat eigene Presets, die du separat wählst. Er eignet sich für Kopfhörer- oder Lautsprecherkorrektur, einen Recorder oder ein Klavier, das du neben jedem deiner Presets zur Hand haben möchtest. Du kannst beides verwenden: Szenen für die Teile eines Rigs, die sich gemeinsam ändern, und den Master für das, was gleich bleibt.
 
 Szenen, die miteinander teilen, sind im Menüleisten-Panel, in Curves Menü und im Fenster Save Preset mit derselben Farbe markiert.
 
@@ -59,6 +61,8 @@ So erstellst du eine Szene:
 2. Klicke für jedes Plug-in, das in der neuen Szene anders eingestellt sein soll, mit der rechten Maustaste darauf und wähle Vary by Scene.
 3. Nimm die Änderungen für die neue Szene vor. Um einen Signalweg wegzulassen, schalte einen Node darauf stumm.
 4. Wähle Save As Preset..., gib einen neuen Namen ein, wähle die Option Scene und klicke auf Save.
+
+![Das Fenster Save Preset beim Sichern einer neuen Szene eines Gitarren-Rigs](images/save-preset@2x.png)
 
 Vor dem Speichern zeigt das Fenster Save Preset an, welche anderen Szenen durch das Speichern aktualisiert werden, und nennt alle gemeinsamen Nodes, deren Einstellungen sich darin ändern. Ist eine Änderung nur für diese Szene gedacht, brich ab, klicke mit der rechten Maustaste auf den Node, wähle Vary by Scene und speichere erneut. Jede Szene behält dann ihre eigenen Einstellungen für diesen Node. Sie bleibt eine Szene, und die Szenen teilen weiterhin alles andere.
 

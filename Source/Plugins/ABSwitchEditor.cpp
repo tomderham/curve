@@ -22,6 +22,9 @@
 
 namespace
 {
+// Quieter than the app's accent, as the window's often left on screen: ice blue on dark slate
+const juce::Colour tileTop { 0xff2b3a47 }, tileBottom { 0xff1f2a34 }, tileEdge { 0xff456073 }, tileText { 0xffb4dcee };
+
 /** A choice's button: its name, with its letter, which is its key, above; or its letter alone.
     Double-clicked or right-clicked, it can be renamed. */
 class ChoiceButton final : public juce::TextButton
@@ -97,11 +100,15 @@ public:
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
         auto area = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (Curve::Colours::accent.withMultipliedBrightness (isDown ? 0.8f : isHighlighted ? 1.1f : 1.0f));
+        const float brightness = isDown ? 0.85f : isHighlighted ? 1.15f : 1.0f;
+        g.setGradientFill (juce::ColourGradient::vertical (tileTop.withMultipliedBrightness (brightness), area.getY(),
+                                                           tileBottom.withMultipliedBrightness (brightness), area.getBottom()));
         g.fillRoundedRectangle (area, 6.0f);
+        g.setColour (tileEdge.withMultipliedBrightness (brightness));
+        g.drawRoundedRectangle (area, 6.0f, 1.0f);
 
         const auto dots = area.removeFromBottom (18.0f);
-        g.setColour (Curve::Colours::text);
+        g.setColour (tileText);
         // As large as fits: a letter fills it, a name goes on two lines if it has to
         const auto text = area.reduced (5.0f, 0.0f);
         const auto fontOf = [] (float height) { return juce::Font (juce::FontOptions (height).withStyle ("Bold")); };
@@ -113,7 +120,7 @@ public:
         for (int i = 0; i < count; ++i)
         {
             const float x = dots.getCentreX() + ((float) i - 0.5f * (float) (count - 1)) * spacing;
-            g.setColour (Curve::Colours::text.withAlpha (i == choice ? 1.0f : 0.35f));
+            g.setColour (tileText.withAlpha (i == choice ? 1.0f : 0.3f));
             g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre ({ x, dots.getY() + 5.0f }));
         }
     }
@@ -148,8 +155,8 @@ public:
         {
             auto& b = buttons[i];
             b.onRename = [this, i] { startRenaming ((int) i); };
-            b.setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            b.setColour (juce::TextButton::textColourOnId, Curve::Colours::text);
+            b.setColour (juce::TextButton::buttonOnColourId, tileEdge);
+            b.setColour (juce::TextButton::textColourOnId, tileText.brighter (0.5f));
             b.setWantsKeyboardFocus (false);
             content.addChildComponent (b);
         }
@@ -173,8 +180,8 @@ public:
             b.setClickingTogglesState (true);
             b.setRadioGroupId (2);
             b.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i + 1 < counts.size() ? juce::Button::ConnectedOnRight : 0));
-            b.setColour (juce::TextButton::buttonOnColourId, Curve::Colours::accent);
-            b.setColour (juce::TextButton::textColourOnId, Curve::Colours::text);
+            b.setColour (juce::TextButton::buttonOnColourId, tileEdge);
+            b.setColour (juce::TextButton::textColourOnId, tileText.brighter (0.5f));
             b.setWantsKeyboardFocus (false);
             b.onClick = [this, count, &b]
             {

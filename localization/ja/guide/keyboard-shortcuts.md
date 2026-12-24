@@ -34,7 +34,7 @@ Curveがキーを受け取るのは、macOSの出力がCurveの出力インタ�
 
 デフォルトでは、Curveの音量はプラグインの後で、Curveが出力するすべての音に適用されます。macOSや他のアプリからのオーディオの音量だけを設定するには、Volume Keysの下のメニューでControl Interface Loopback Volumeを選択します。するとキーは[Interface Loopback (In)](loopback.md)ノードだけを下げるため、Audio InputやCurve内のインストゥルメントプラグインからのオーディオはレベルが保たれます。プリセットに接続されたInterface Loopback (In)ノードがない場合、キーはmacOSで通常どおりに動作します。元に戻すにはControl Curve's Output Volumeを選択します。
 
-Curveの音量は、キーで設定している間だけ適用されます。Curveは終了時に音量を記憶します。最大音量では、オーディオには一切手を加えません。
+Curveの音量が効くのは、キーで設定しているときと、macOSで設定できる音量がインターフェイスにないときです。後者の場合は、[メニューバーパネル](menu-bar-panel.md)のスライダーで設定します。それ以外のときは、Curveは最大レベルで再生します。Curveは終了時に音量を記憶します。最大音量では、オーディオには一切手を加えません。
 
 オーバーレイを非表示にするには、KeyboardタブでShow Volume Overlayをオフにします。
 

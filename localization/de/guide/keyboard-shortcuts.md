@@ -34,7 +34,7 @@ Curve übernimmt die Tasten nur, solange der Ausgang von macOS Curves Ausgabe-In
 
 Standardmäßig gilt Curves Lautstärke für alles, was Curve ausgibt, nach deinen Plug-ins. Um nur die Lautstärke des Audios von macOS und anderen Apps einzustellen, wähle im Menü unter Volume Keys Control Interface Loopback Volume. Die Tasten regeln dann nur den Node [Interface Loopback (In)](loopback.md), sodass Audio von Audio Input und von Instrument-Plug-ins in Curve seinen Pegel behält. Hat das Preset keinen verbundenen Node Interface Loopback (In), funktionieren die Tasten wie gewohnt in macOS. Wähle Control Curve's Output Volume, um zurückzuwechseln.
 
-Curves Lautstärke gilt nur, solange die Tasten sie einstellen. Curve merkt sie sich, wenn du es beendest. Bei voller Lautstärke bleibt das Audio unverändert.
+Curves Lautstärke gilt, wenn die Tasten sie einstellen, und wenn das Interface keine Lautstärke hat, die macOS einstellen kann, denn dann stellt der Regler im [Menüleisten-Panel](menu-bar-panel.md) sie ein. Sonst spielt Curve mit vollem Pegel. Curve merkt sie sich, wenn du es beendest. Bei voller Lautstärke bleibt das Audio unverändert.
 
 Um die Anzeige auszublenden, schalte Show Volume Overlay im Tab Keyboard aus.
 

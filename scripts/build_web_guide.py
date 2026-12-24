@@ -93,7 +93,7 @@ def site_strings(language):
 def description(markdown):
     """The page's first paragraph as plain text, skipping the note about machine translation."""
     for block in re.split(r"\n\s*\n", markdown):
-        if re.match(r"\s*([#|`>]|[-*] |\d+\. )", block) or "/curve/issues" in block:
+        if re.match(r"\s*([#|`>!]|[-*] |\d+\. )", block) or "/curve/issues" in block:
             continue
 
         text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(block.split()))

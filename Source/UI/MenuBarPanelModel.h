@@ -431,19 +431,6 @@ public:
             graph->setWindowKeptOnTop (nodeID, shouldKeepOnTop);
     }
 
-    // In front without taking the keys, which would close the panel (see PluginGraph)
-    void setWindowCropEditing (juce::uint32 id, bool shouldEdit) override
-    {
-        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
-            graph->setWindowCropEditing (nodeID, shouldEdit);
-    }
-
-    void removeWindowCrop (juce::uint32 id) override
-    {
-        if (auto [graph, nodeID] = resolve (id); graph != nullptr)
-            graph->removeWindowCrop (nodeID);
-    }
-
     void setPluginWindowPositionsLocked (bool shouldLock) override
     {
         if (auto* graph = getGraph())
@@ -664,8 +651,6 @@ private:
             plugin.hasEditor = processor->hasEditor() && ! PluginGraph::isConfiguredByAudioSettings (*processor);
             plugin.isWindowOpen = graph.isWindowShowing (*node, PluginWindow::Type::normal);
             plugin.isWindowKeptOnTop = graph.isWindowKeptOnTop (node->nodeID);
-            plugin.isWindowCropped = graph.isWindowCropped (node->nodeID);
-            plugin.isEditingWindowCrop = graph.isEditingWindowCrop (node->nodeID);
             if (auto* meter = dynamic_cast<MeterNode*> (processor))
             {
                 plugin.isMeter = true;

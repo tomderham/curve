@@ -45,6 +45,8 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 5. 连按插件节点，打开其窗口并进行调整。
 6. 从 Curve 的菜单中选择 Save As Preset...，然后为预设命名。
 
+一个预设所需的就是这些。如果你希望每个预设之后都有同样的耳机或扬声器校正，或其他插件，以后可以将预设连接到 Master 节点，而不是直接连接到 Audio Output。请参阅[母线 (Master)](master.md)。
+
 如果预设不使用 Interface Loopback (In) 节点，请将其移除，或至少不要连接其引脚。否则它可能会使你的音频静音。
 
 使用特殊路由时请务必小心。Curve 对反馈回路有一定的保护，但错误的配置仍可能损坏设备或你的听力。
@@ -58,5 +60,6 @@ Curve 运行在菜单栏中。编辑器窗口会在首次使用时打开。此�
 
 - [菜单栏面板](menu-bar-panel.md)
 - [预设](presets.md)
-- [耳机 EQ 和 AutoEQ](eq-and-autoeq.md)
+- [母线 (Master)](master.md)
+- [耳机 EQ 与校正](eq-and-autoeq.md)
 - [环回和系统音频](loopback.md)

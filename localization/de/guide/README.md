@@ -1,15 +1,24 @@
+![Das Curve-Symbol](images/curve-icon@2x.png)
+
 # Curve Help
 
 Diese Hilfe wurde maschinell übersetzt. Korrekturen sind [auf GitHub](https://github.com/tomderham/curve/issues) willkommen.
 
-Curve ist ein kostenloser, schlanker Audio-Plug-in-Host für macOS. Er läuft in der Menüleiste und hält im Hintergrund eine Kette aus Audio-Unit- und VST3-Plug-ins aktiv. So kannst du EQ, Kopfhörerbearbeitung und andere Effekte auf den Ton deines Mac anwenden und sofort zwischen verschiedenen Setups wechseln.
+Curve ist ein kostenloser, schlanker Audio-Plug-in-Host für macOS. Er läuft in der Menüleiste und hält deine Audio-Unit- und VST3-Plug-ins im Hintergrund aktiv. Damit kannst du:
+
+- **Live spielen:** Spiele Software-Instrumente wie Synthesizer und Klaviere mit einem MIDI-Controller, oder schicke Gitarre, Bass oder Mikrofon durch Verstärker und Effekte.
+- **Besser hören:** Wende EQ, Kopfhörer- oder Lautsprecherkorrektur und andere Effekte auf alles an, was dein Mac wiedergibt.
+
+Sichere jedes Setup als Preset und wechsle zwischen ihnen mit einem Klick, einer Taste oder einem Fußschalter.
+
+Curve bringt außerdem rund 40 [eigene Plug-ins](curve-plugins.md) mit, genug für ein komplettes Rig für Gitarre, Bass oder Synthesizer, ohne etwas dazuzukaufen: Stimmgerät, Noise Gate, Kompressoren, Drives, Verstärkermodelle und Boxen, die du aus Dateien lädst, Modulation, Delays und Reverbs, dazu Looper, Metronom und Recorder.
 
 ## Erste Schritte
 
 - [Erste Schritte](getting-started.md): Curve installieren, nach Plug-ins suchen und dein erstes Preset erstellen.
 - [Das Menüleisten-Panel](menu-bar-panel.md): Presets wechseln, Plug-ins ein- und ausschalten und Curves Ausgabe direkt in der Menüleiste festlegen.
 - [Presets](presets.md): Presets speichern, laden, wechseln, umbenennen und löschen.
-- [Der Master](master.md): Kopfhörer- oder Lautsprecherkorrektur und andere Bearbeitung nach deinem Preset, mit eigenen Presets.
+- [Der Master](master.md): Plug-ins, die beim Wechseln der Presets bestehen bleiben, etwa eine Kopfhörer- oder Lautsprecherkorrektur, mit eigenen Presets.
 - [Der Editor](editor.md): Nodes hinzufügen, verbinden und umgehen, Plug-in-Fenster öffnen und anordnen und sehen, wie viel jeder Node beansprucht.
 
 ## Audio
@@ -20,14 +29,17 @@ Curve ist ein kostenloser, schlanker Audio-Plug-in-Host für macOS. Er läuft in
 ## Plug-ins und EQ
 
 - [Curve Plug-ins](curve-plugins.md): wie die Fenster und Presets der integrierten Plug-ins funktionieren und wo jedes Plug-in beschrieben ist.
-- [Werkzeuge und Wiedergabe](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ und Dynamik](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [Verstärker, Kopfhörer und Stereo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Stimmen und Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [EQ und Dynamik](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md): Kopfhörerprofile von AutoEQ, EQ-Dateien, Headphone Crossfeed, Headphone Speaker Emulation
+- [Verstärker und Boxen](amps-and-cabinets.md): NAM Loader, IR Loader
 - [Drive und Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation und Filter](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay und Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md): ein Kopfhörerprofil finden oder eine EQ-Kurve aus einer Datei importieren.
+- [Stimmen und Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [Stereo](stereo.md): Widener, Stereo Utility, Pan
+- [Loops](loops.md): Looper, Loop Player
+- [Werkzeuge und Wiedergabe](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [Hilfsmittel](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Steuerung
 

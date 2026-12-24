@@ -2,7 +2,9 @@
 
 Haz clic en el icono de Curve en la barra de menús para abrir el panel. Desde él cambias de preset, activas y desactivas plug-ins y eliges la salida de Curve sin abrir el editor. Para cerrarlo, haz clic en cualquier lugar fuera de él o pulsa Esc.
 
-Si prefieres que se abra el menú de Curve, como en versiones anteriores, selecciona Settings > Preferences..., luego la pestaña Menu Bar, y activa Use legacy menu.
+![El panel de la barra de menús, con presets, presets de máster, plug-ins y salida](images/menu-bar-panel@2x.png)
+
+Si prefieres el menú sencillo que abrían desde el icono las versiones anteriores de Curve, selecciona Settings > Preferences..., luego la pestaña Menu Bar, y activa Use legacy menu.
 
 ## Cabecera
 
@@ -32,7 +34,7 @@ Los plug-ins del preset actual aparecen con un interruptor para activar o desact
 
 Mientras el preset tenga un nodo Master, los plug-ins del [máster](master.md) también pueden aparecer, bajo un título Master después de los del preset. No aparecen a menos que lo pidas: en el editor del máster, haz clic con el botón derecho en el nodo de un plug-in y elige Show in Menu Bar Panel. Bypass Effects no los omite.
 
-Haz clic con el botón derecho en un plug-in para ver más opciones: abrir o cerrar su ventana, Keep Window on Top, Crop Window, y Change Window Crop y Remove Window Crop una vez recortada (consulta [Ventanas de plug-ins](editor.md)), Bypass, Mute o Hide from Menu Bar Panel. Para volver a mostrar un plug-in oculto, haz clic con el botón derecho en su nodo en el editor y selecciona Show in Menu Bar Panel.
+Haz clic con el botón derecho en un plug-in para ver más opciones: abrir o cerrar su ventana, Keep Window on Top (consulta [Ventanas de plug-ins](editor.md)), Bypass, Mute o Hide from Menu Bar Panel. Para volver a mostrar un plug-in oculto, haz clic con el botón derecho en su nodo en el editor y selecciona Show in Menu Bar Panel.
 
 Haz clic en Bypass Effects para omitir todos los efectos del preset a la vez y comparar con y sin ellos. Las fuentes de audio, como los instrumentos, Player y Looper, siguen funcionando, igual que los Meter, los Tuner y Chords. Haz clic en Turn Effects On para volver a activarlos. Esto no modifica el preset.
 
@@ -50,14 +52,14 @@ Estos controles se aplican a todo lo que reproduce Curve, en todos los presets:
 
 Siguen activados hasta que los desactivas, y la barra de estado del editor indica cuándo hay alguno activado. También puedes asignarlos a un controlador MIDI. Consulta [Control MIDI](midi-control.md).
 
-El deslizador ajusta el volumen propio de la interfaz de salida, como hace el menú de volumen de macOS. Mientras las teclas de volumen ajustan el volumen propio de Curve, el deslizador ajusta ese. Consulta [Ajustar el volumen de Curve con las teclas de volumen](keyboard-shortcuts.md). Si no hay ningún volumen que pueda ajustar, no se muestra. El medidor de la derecha muestra el nivel de salida de Curve.
+El deslizador ajusta el volumen propio de la interfaz de salida, como hace el menú de volumen de macOS. Si la interfaz no tiene un volumen que macOS pueda ajustar, el control deslizante ajusta en su lugar el volumen propio de Curve. Para que las teclas de volumen de tu teclado ajusten también el volumen de Curve, actívalas en Volume Keys, en la pestaña Keyboard de Settings > Preferences.... Consulta [Ajustar el volumen de Curve con las teclas de volumen](keyboard-shortcuts.md). Si no hay ningún volumen que pueda ajustar, no se muestra. El medidor de la derecha muestra el nivel de salida de Curve.
 
 ## Pie
 
 - **Show Editor:** abre el editor. Si ya está abierto, el botón lo oculta, o lo trae al frente si está detrás de otras ventanas o en otro Space.
 - **Hide Plug-in Windows:** oculta a la vez las ventanas de plug-ins abiertas del preset, y Show Plug-in Windows las vuelve a mostrar. Consulta [Ventanas de plug-ins](editor.md).
 
-Mientras Curve tiene icono en el Dock, estas opciones también están en el menú del icono: haz clic en él con el botón derecho.
+Cuando Curve está en el Dock, también puedes hacer clic con el botón derecho en su icono para ver los mismos dos comandos.
 
 ## Personalizar el panel
 

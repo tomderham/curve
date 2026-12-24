@@ -45,6 +45,8 @@ A preset is a chain of connected nodes in the editor. If the editor isn't open, 
 5. Double-click the plug-in node to open its window and adjust it.
 6. Select Save As Preset... from Curve's menu and give the preset a name.
 
+This is all a preset needs. If you'd like the same headphone or speaker correction, or other plug-ins, after every preset, you can later connect your presets to a Master node instead of straight to Audio Output. See [The master](master.md).
+
 If a preset doesn't use the Interface Loopback (In) node, remove it, or at least leave its pins unconnected. Otherwise it can mute your audio.
 
 Take care with unusual routing. Curve has some protection against feedback loops, but a bad configuration can still damage equipment or your hearing.
@@ -58,5 +60,6 @@ Take care with unusual routing. Curve has some protection against feedback loops
 
 - [The menu bar panel](menu-bar-panel.md)
 - [Presets](presets.md)
-- [Headphone EQ and AutoEQ](eq-and-autoeq.md)
+- [The master](master.md)
+- [Headphone EQ and Correction](eq-and-autoeq.md)
 - [Loopback and system audio](loopback.md)

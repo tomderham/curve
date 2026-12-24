@@ -1,8 +1,13 @@
 # The master
 
-The master is a second graph that runs after your preset. It has presets of its own, which you choose separately from your presets. Use it for processing that depends on what you're listening on rather than on what you're playing: headphone or speaker correction, a limiter, or a utility plug-in you want with some setups but not others.
+The master is a second graph that runs after your preset. It has presets of its own, which you choose separately from your presets. Use it for anything you want to keep as you switch presets, or to switch without changing the preset, instead of adding it to every preset. For example:
 
-For example, you might have presets for guitar, piano and a backing track, and master presets for your headphones and your studio speakers. Choose any preset with any master preset. Switching presets doesn't reload the master's plug-ins, and the master keeps playing through the switch.
+- **Headphone or speaker correction, or a limiter:** have a master preset for your headphones and another for your studio speakers, and choose either one with your guitar, piano or backing track presets.
+- **Tools you always want at hand:** an Audio Recorder that records whatever you play, or a Meter.
+- **An instrument beside your preset:** a master preset with a piano in it lets you play the piano for a moment without touching the preset that has your guitar rig.
+- **Your Mac's own sound:** an [Interface Loopback (In)](loopback.md) node in the master brings in what other apps play, whichever preset you're using.
+
+Choose any preset with any master preset. Switching between presets that send to the master doesn't reload its plug-ins, and it keeps playing through the switch.
 
 ## How it works
 
@@ -20,9 +25,11 @@ For example, you might have presets for guitar, piano and a backing track, and m
 
 The Master node shows which master preset is loaded, for example Master: Headphones.
 
+![A guitar rig in the editor, sent to the master by its Master node](images/editor@2x.png)
+
 ## Edit the master
 
-Double-click the Master node, or right-click it and select Show Master. The editor shows the master's graph instead of the preset's, with Master and the master preset's name at the top. Add plug-ins and connect them as you would in a preset. To add headphone correction, right-click the graph and select Parametric EQ (import from AutoEQ...). See [Headphone EQ and AutoEQ](eq-and-autoeq.md).
+Double-click the Master node, or right-click it and select Show Master. The editor shows the master's graph instead of the preset's, with Master and the master preset's name at the top. Add plug-ins and connect them as you would in a preset. To add headphone correction, right-click the graph and select Parametric EQ (import from AutoEQ...). See [Headphone EQ and Correction](eq-and-autoeq.md).
 
 To go back to the preset, click Preset at the top left, or press Esc.
 
@@ -42,7 +49,7 @@ Curve remembers the master preset you chose last, and loads it when it's needed.
 
 ## Switch master presets
 
-While the current preset has a Master node, the [menu bar panel](menu-bar-panel.md) shows a Master column beside your presets. Click a master preset to switch to it. The column isn't shown for a preset without a Master node.
+If the current preset has a Master node, the [menu bar panel](menu-bar-panel.md) shows a Master column beside your presets. Click a master preset to switch to it. The column isn't shown for a preset without a Master node.
 
 You can also step through master presets from a MIDI controller. See [MIDI control](midi-control.md).
 
@@ -53,6 +60,6 @@ You can also step through master presets from a MIDI controller. See [MIDI contr
 - Show/Hide Plug-in Windows, Restore Window Layout and locking plug-in windows act on the preset's windows, not the master's.
 - The master has a window layout of its own: open its plug-in windows, then choose Save Window Layout in the master's editor. Its windows open when you choose the master preset, and when you switch to a preset with a Master node from one without. They close when you switch to a preset without a Master node.
 - A master preset has no Audio Input node: bring that sound in through the preset.
-- A master preset can have an [Interface Loopback (In)](loopback.md) node, from Audio I/O in the right-click menu. For example, it can send what your Mac plays straight to your speaker correction, while you use presets for instruments. It works only while the preset has a Master node: with other presets, your Mac's audio goes straight to the interface, without the correction, unless the preset has a connected Interface Loopback (In) node of its own. If the preset has a connected Interface Loopback (In) node too, both are heard, so the sound is doubled if both reach the same outputs.
+- A master preset can have an [Interface Loopback (In)](loopback.md) node, from Audio I/O in the right-click menu. For example, it can send what your Mac plays straight to your speaker correction, and you can use presets for instruments. It works only if the preset has a Master node: with other presets, your Mac's audio goes straight to the interface, without the correction, unless the preset has a connected Interface Loopback (In) node of its own. If the preset has a connected Interface Loopback (In) node too, both are heard, so the sound is doubled if both reach the same outputs.
 - Master presets have no scenes.
 - Unsaved changes to the master are kept when Curve quits, and backed up, along with the preset's (see [Settings reference](settings.md)). Loading another master preset discards them.

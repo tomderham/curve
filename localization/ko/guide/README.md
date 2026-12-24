@@ -1,15 +1,24 @@
+![Curve 아이콘](images/curve-icon@2x.png)
+
 # Curve Help
 
 이 도움말은 기계 번역되었습니다. 수정 사항은 [GitHub](https://github.com/tomderham/curve/issues)에서 알려 주십시오.
 
-Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메뉴 막대에서 실행되며 Audio Unit 및 VST3 플러그인 체인을 백그라운드에서 계속 작동시키므로, Mac의 오디오에 EQ, 헤드폰 처리 및 기타 효과를 적용하고 설정을 즉시 전환할 수 있습니다.
+Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메뉴 막대에서 실행되며 Audio Unit 및 VST3 플러그인을 백그라운드에서 계속 작동시킵니다. 다음과 같은 용도로 쓸 수 있습니다.
+
+- **라이브 연주:** 신스나 피아노 같은 소프트웨어 악기를 MIDI 컨트롤러로 연주하거나, 기타, 베이스, 마이크를 앰프와 이펙트에 통과시킵니다.
+- **듣는 소리 개선:** EQ, 헤드폰 또는 스피커 보정과 기타 이펙트를 Mac에서 재생되는 모든 소리에 적용합니다.
+
+각 설정을 프리셋으로 저장하고, 클릭이나 키, 풋스위치로 전환하십시오.
+
+Curve에는 약 40개의 [자체 플러그인](curve-plugins.md)도 들어 있어, 다른 것을 사지 않아도 기타, 베이스, 신스용 리그를 완전히 꾸밀 수 있습니다. 튜너, 노이즈 게이트, 컴프레서, 드라이브, 파일에서 불러오는 앰프 모델과 캐비닛, 모듈레이션, 딜레이와 리버브, 그리고 루퍼, 메트로놈, 레코더가 있습니다.
 
 ## 시작하기
 
 - [Curve 시작하기](getting-started.md): Curve를 설치하고, 플러그인을 스캔하고, 첫 프리셋을 만듭니다.
 - [메뉴 막대 패널](menu-bar-panel.md): 메뉴 막대에서 프리셋을 전환하고, 플러그인을 켜고 끄고, Curve의 출력을 설정합니다.
 - [프리셋](presets.md): 프리셋을 저장, 불러오기, 전환, 이름 변경 및 삭제합니다.
-- [마스터](master.md): 프리셋 뒤에 오는 헤드폰 또는 스피커 보정과 기타 처리. 마스터만의 프리셋이 있습니다.
+- [마스터](master.md): 헤드폰 또는 스피커 보정처럼 프리셋을 바꿔도 그대로 유지되는 플러그인. 마스터만의 프리셋이 있습니다.
 - [편집기](editor.md): 노드를 추가하고, 연결하고, 바이패스하고, 플러그인 창을 열고 정렬하며, 각 노드가 차지하는 부하를 확인합니다.
 
 ## 오디오
@@ -20,14 +29,17 @@ Curve는 macOS용 무료 경량 오디오 플러그인 호스트입니다. 메�
 ## 플러그인 및 EQ
 
 - [Curve Plug-ins](curve-plugins.md): 내장 플러그인의 창과 프리셋이 작동하는 방식, 그리고 각 플러그인의 설명이 있는 곳.
-- [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [앰프, 헤드폰 및 스테레오](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [헤드폰 EQ 및 보정](eq-and-autoeq.md): AutoEQ 헤드폰 프로파일, EQ 파일, Headphone Crossfeed, Headphone Speaker Emulation
+- [앰프 및 캐비닛](amps-and-cabinets.md): NAM Loader, IR Loader
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay 및 Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [헤드폰 EQ 및 AutoEQ](eq-and-autoeq.md): 헤드폰 프로필을 찾거나 파일에서 EQ 곡선을 가져옵니다.
+- [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [스테레오](stereo.md): Widener, Stereo Utility, Pan
+- [루프](loops.md): Looper, Loop Player
+- [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [유틸리티](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## 컨트롤
 

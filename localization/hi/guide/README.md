@@ -1,15 +1,24 @@
+![Curve का आइकन](images/curve-icon@2x.png)
+
 # Curve Help
 
 यह सहायता मशीन से अनुवादित है। सुधारों का [GitHub](https://github.com/tomderham/curve/issues) पर स्वागत है।
 
-Curve, macOS के लिए एक मुफ़्त और हल्का ऑडियो प्लग-इन होस्ट है। यह मेनू बार में चलता है और Audio Unit और VST3 प्लग-इन की एक चेन को बैकग्राउंड में चालू रखता है, ताकि आप अपने Mac के ऑडियो पर EQ, हेडफ़ोन प्रोसेसिंग और अन्य इफ़ेक्ट लगा सकें, और तुरंत अलग-अलग सेटअप के बीच स्विच कर सकें।
+Curve, macOS के लिए एक मुफ़्त और हल्का ऑडियो प्लग-इन होस्ट है। यह मेनू बार में चलता है और आपके Audio Unit और VST3 प्लग-इन को बैकग्राउंड में चालू रखता है। इसका इस्तेमाल इनके लिए करें:
+
+- **लाइव बजाना:** MIDI कंट्रोलर से सिंथ और पियानो जैसे सॉफ़्टवेयर इंस्ट्रूमेंट बजाएँ, या गिटार, बेस या माइक्रोफ़ोन को एम्प और इफ़ेक्ट से गुज़ारें।
+- **जो आप सुनते हैं उसे बेहतर बनाना:** आपका Mac जो भी बजाता है, उस पर EQ, हेडफ़ोन या स्पीकर करेक्शन और दूसरे इफ़ेक्ट लगाएँ।
+
+हर सेटअप को प्रीसेट के रूप में सेव करें, और एक क्लिक, एक की या एक फ़ुटस्विच से उनके बीच स्विच करें।
+
+Curve के साथ लगभग 40 [अपने प्लग-इन](curve-plugins.md) भी आते हैं, जो कुछ और ख़रीदे बिना गिटार, बेस या सिंथ का पूरा रिग बनाने के लिए काफ़ी हैं: ट्यूनर, नॉइज़ गेट, कंप्रेसर, ड्राइव, फ़ाइलों से लोड किए जाने वाले एम्प मॉडल और कैबिनेट, मॉड्यूलेशन, डिले और रिवर्ब, साथ ही लूपर, मेट्रोनोम और रिकॉर्डर।
 
 ## शुरुआत करें
 
 - [शुरुआत करना](getting-started.md): Curve इंस्टॉल करें, प्लग-इन स्कैन करें और अपना पहला प्रीसेट बनाएँ।
 - [मेनू बार पैनल](menu-bar-panel.md): मेनू बार से प्रीसेट स्विच करें, प्लग-इन चालू और बंद करें, और Curve का आउटपुट सेट करें।
 - [प्रीसेट](presets.md): प्रीसेट सेव, लोड, स्विच, रीनेम और डिलीट करें।
-- [मास्टर](master.md): आपके प्रीसेट के बाद हेडफ़ोन या स्पीकर करेक्शन और दूसरी प्रोसेसिंग, अपने खुद के प्रीसेट के साथ।
+- [मास्टर](master.md): प्रीसेट बदलने पर भी अपनी जगह बने रहने वाले प्लग-इन, जैसे हेडफ़ोन या स्पीकर करेक्शन, अपने खुद के प्रीसेट के साथ।
 - [एडिटर](editor.md): नोड जोड़ें, उन्हें कनेक्ट करें, बायपास करें, प्लग-इन विंडो खोलें और व्यवस्थित करें, और देखें कि हर नोड कितना लेता है।
 
 ## ऑडियो
@@ -20,14 +29,17 @@ Curve, macOS के लिए एक मुफ़्त और हल्का �
 ## प्लग-इन और EQ
 
 - [Curve Plug-ins](curve-plugins.md): बिल्ट-इन प्लग-इन की विंडो और प्रीसेट कैसे काम करते हैं, और हर प्लग-इन का वर्णन कहाँ है।
-- [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [एम्प, हेडफ़ोन और स्टीरियो](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [हेडफ़ोन EQ और करेक्शन](eq-and-autoeq.md): AutoEQ के हेडफ़ोन प्रोफ़ाइल, EQ फ़ाइलें, Headphone Crossfeed, Headphone Speaker Emulation
+- [एम्प और कैबिनेट](amps-and-cabinets.md): NAM Loader, IR Loader
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [हेडफ़ोन EQ और AutoEQ](eq-and-autoeq.md): हेडफ़ोन प्रोफ़ाइल खोजें, या किसी फ़ाइल से EQ कर्व इम्पोर्ट करें।
+- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [स्टीरियो](stereo.md): Widener, Stereo Utility, Pan
+- [लूप](loops.md): Looper, Loop Player
+- [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [यूटिलिटी](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## कंट्रोल
 

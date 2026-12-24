@@ -2,7 +2,9 @@
 
 Klicke auf Curves Symbol in der Menüleiste, um das Panel zu öffnen. Hier wechselst du Presets, schaltest Plug-ins ein und aus und legst Curves Ausgabe fest, ohne den Editor zu öffnen. Klicke irgendwo außerhalb des Panels oder drücke Esc, um es zu schließen.
 
-Wenn sich stattdessen wie in früheren Versionen Curves Menü öffnen soll, wähle Settings > Preferences..., dann den Tab Menu Bar, und aktiviere Use legacy menu.
+![Das Menüleisten-Panel mit Presets, Master-Presets, Plug-ins und Ausgabe](images/menu-bar-panel@2x.png)
+
+Wenn du das einfache Menü bevorzugst, das frühere Versionen von Curve über das Symbol öffneten, wähle Settings > Preferences..., dann den Tab Menu Bar, und schalte Use legacy menu ein.
 
 ## Kopfzeile
 
@@ -32,7 +34,7 @@ Die Plug-ins des aktuellen Presets sind mit einem Schalter zum Ein- und Ausschal
 
 Solange das Preset einen Master-Node hat, können auch Plug-ins im [Master](master.md) aufgeführt werden, unter der Überschrift Master nach denen des Presets. Sie fehlen, bis du sie anforderst: Klicke im Editor des Masters mit der rechten Maustaste auf den Node eines Plug-ins und wähle Show in Menu Bar Panel. Bypass Effects umgeht sie nicht.
 
-Klicke mit der rechten Maustaste auf ein Plug-in für weitere Optionen: sein Fenster öffnen oder schließen, Keep Window on Top, Crop Window und, sobald es zugeschnitten ist, Change Window Crop und Remove Window Crop (siehe [Plug-in-Fenster](editor.md)), Bypass, Mute oder Hide from Menu Bar Panel. Um ein ausgeblendetes Plug-in wieder anzuzeigen, klicke im Editor mit der rechten Maustaste auf seinen Node und wähle Show in Menu Bar Panel.
+Klicke mit der rechten Maustaste auf ein Plug-in für weitere Optionen: sein Fenster öffnen oder schließen, Keep Window on Top (siehe [Plug-in-Fenster](editor.md)), Bypass, Mute oder Hide from Menu Bar Panel. Um ein ausgeblendetes Plug-in wieder anzuzeigen, klicke im Editor mit der rechten Maustaste auf seinen Node und wähle Show in Menu Bar Panel.
 
 Klicke auf Bypass Effects, um alle Effekte im Preset auf einmal zu umgehen und so mit und ohne sie zu vergleichen. Audioquellen wie Instrumente, der Player und der Looper laufen weiter, ebenso Meter, Tuner und Chords. Klicke auf Turn Effects On, um sie wieder einzuschalten. Das Preset wird dadurch nicht verändert.
 
@@ -50,14 +52,14 @@ Diese Regler gelten für alles, was Curve abspielt, in jedem Preset:
 
 Sie bleiben aktiv, bis du sie ausschaltest, und die Statusleiste des Editors zeigt an, wenn einer davon aktiv ist. Du kannst sie auch einem MIDI-Controller zuweisen. Siehe [MIDI-Steuerung](midi-control.md).
 
-Der Schieberegler stellt die Lautstärke des Ausgabe-Interface selbst ein, wie das Lautstärkemenü von macOS. Solange die Lautstärketasten stattdessen Curves eigene Lautstärke einstellen, stellt er diese ein. Siehe [Curves Lautstärke mit den Lautstärketasten einstellen](keyboard-shortcuts.md). Gibt es keine Lautstärke, die er einstellen kann, wird er nicht angezeigt. Die Anzeige rechts zeigt Curves Ausgangspegel.
+Der Schieberegler stellt die Lautstärke des Ausgabe-Interface selbst ein, wie das Lautstärkemenü von macOS. Hat das Interface keine Lautstärke, die macOS einstellen kann, stellt der Regler stattdessen Curves eigene Lautstärke ein. Damit auch die Lautstärketasten deiner Tastatur Curves Lautstärke einstellen, schalte sie unter Volume Keys im Tab Keyboard von Settings > Preferences... ein. Siehe [Curves Lautstärke mit den Lautstärketasten einstellen](keyboard-shortcuts.md). Gibt es keine Lautstärke, die er einstellen kann, wird er nicht angezeigt. Die Anzeige rechts zeigt Curves Ausgangspegel.
 
 ## Fußzeile
 
 - **Show Editor:** öffnet den Editor. Ist er geöffnet, blendet die Taste ihn aus oder holt ihn nach vorn, wenn er hinter anderen Fenstern oder in einem anderen Space liegt.
 - **Hide Plug-in Windows:** blendet die geöffneten Plug-in-Fenster des Presets gemeinsam aus, und Show Plug-in Windows holt sie zurück. Siehe [Plug-in-Fenster](editor.md).
 
-Solange Curve ein Dock-Symbol hat, findest du diese Befehle auch in dessen Menü: Klicke mit der rechten Maustaste darauf.
+Wenn Curve im Dock ist, kannst du dort auch mit der rechten Maustaste auf sein Symbol klicken, um dieselben zwei Befehle zu erhalten.
 
 ## Das Panel anpassen
 

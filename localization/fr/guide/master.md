@@ -1,8 +1,13 @@
 # Le master
 
-Le master est un second graphe qui s’exécute après votre preset. Il a ses propres presets, que vous choisissez indépendamment de vos presets. Utilisez-le pour les traitements qui dépendent de ce sur quoi vous écoutez plutôt que de ce que vous jouez : correction pour casque ou enceintes, limiteur, ou plug-in utilitaire voulu dans certaines configurations mais pas dans d’autres.
+Le master est un second graphe qui s’exécute après votre preset. Il a ses propres presets, que vous choisissez indépendamment de vos presets. Utilisez-le pour tout ce que vous voulez garder en changeant de preset, ou changer sans changer de preset, au lieu de l’ajouter à chaque preset. Par exemple :
 
-Par exemple, vous pourriez avoir des presets pour la guitare, le piano et une piste d’accompagnement, et des presets de master pour votre casque et vos enceintes de studio. Associez n’importe quel preset à n’importe quel preset de master. Changer de preset ne recharge pas les plug-ins du master, et le master continue de jouer pendant le changement.
+- **Correction pour casque ou enceintes, ou limiteur :** ayez un preset de master pour votre casque et un autre pour vos enceintes de studio, et choisissez l’un ou l’autre avec vos presets de guitare, de piano ou de piste d’accompagnement.
+- **Outils que vous voulez toujours sous la main :** un Audio Recorder qui enregistre tout ce que vous jouez, ou un Meter.
+- **Un instrument à côté de votre preset :** un preset de master contenant un piano vous permet de jouer du piano un moment sans toucher au preset qui contient votre rig de guitare.
+- **Le son de votre Mac :** un nœud [Interface Loopback (In)](loopback.md) dans le master fait entrer ce que jouent les autres apps, quel que soit le preset utilisé.
+
+Associez n’importe quel preset à n’importe quel preset de master. Passer d’un preset à l’autre, lorsqu’ils envoient au master, ne recharge pas ses plug-ins, et il continue de jouer pendant le changement.
 
 ## Fonctionnement
 
@@ -20,9 +25,11 @@ Par exemple, vous pourriez avoir des presets pour la guitare, le piano et une pi
 
 Le nœud Master indique quel preset de master est chargé, par exemple Master: Headphones.
 
+![Un rig de guitare dans l’éditeur, envoyé au master par son nœud Master](images/editor@2x.png)
+
 ## Modifier le master
 
-Double-cliquez sur le nœud Master, ou cliquez dessus avec le bouton droit et sélectionnez Show Master. L’éditeur affiche alors le graphe du master au lieu de celui du preset, avec Master et le nom du preset de master en haut. Ajoutez des plug-ins et connectez-les comme dans un preset. Pour ajouter une correction de casque, cliquez avec le bouton droit sur le graphe et sélectionnez Parametric EQ (import from AutoEQ...). Voir [EQ casque et AutoEQ](eq-and-autoeq.md).
+Double-cliquez sur le nœud Master, ou cliquez dessus avec le bouton droit et sélectionnez Show Master. L’éditeur affiche alors le graphe du master au lieu de celui du preset, avec Master et le nom du preset de master en haut. Ajoutez des plug-ins et connectez-les comme dans un preset. Pour ajouter une correction de casque, cliquez avec le bouton droit sur le graphe et sélectionnez Parametric EQ (import from AutoEQ...). Voir [EQ et correction pour casque](eq-and-autoeq.md).
 
 Pour revenir au preset, cliquez sur Preset en haut à gauche, ou appuyez sur Échap.
 
@@ -53,6 +60,6 @@ Vous pouvez aussi parcourir les presets de master depuis un contrôleur MIDI. Vo
 - Show/Hide Plug-in Windows, Restore Window Layout et le verrouillage des fenêtres de plug-ins agissent sur les fenêtres du preset, pas sur celles du master.
 - Le master a sa propre disposition des fenêtres : ouvrez ses fenêtres de plug-ins, puis choisissez Save Window Layout dans l’éditeur du master. Ses fenêtres s’ouvrent quand vous choisissez le preset de master, et quand vous passez d’un preset sans nœud Master à un preset qui en a un. Elles se ferment quand vous passez à un preset sans nœud Master.
 - Un preset de master n’a pas de nœud Audio Input : faites entrer ce son par le preset.
-- Un preset de master peut avoir un nœud [Interface Loopback (In)](loopback.md), depuis Audio I/O dans le menu contextuel. Il peut par exemple envoyer ce que joue votre Mac directement à la correction de vos enceintes, pendant que vous utilisez les presets pour des instruments. Il ne fonctionne que tant que le preset comporte un nœud Master : avec les autres presets, le son de votre Mac va directement à l’interface, sans la correction, sauf si le preset a son propre nœud Interface Loopback (In) connecté. Si le preset a lui aussi un nœud Interface Loopback (In) connecté, on entend les deux, et le son est donc doublé s’ils atteignent les mêmes sorties.
+- Un preset de master peut avoir un nœud [Interface Loopback (In)](loopback.md), depuis Audio I/O dans le menu contextuel. Par exemple, il peut envoyer ce que joue votre Mac directement à la correction de vos enceintes, et vous pouvez utiliser des presets pour les instruments. Il ne fonctionne que tant que le preset comporte un nœud Master : avec les autres presets, le son de votre Mac va directement à l’interface, sans la correction, sauf si le preset a son propre nœud Interface Loopback (In) connecté. Si le preset a lui aussi un nœud Interface Loopback (In) connecté, on entend les deux, et le son est donc doublé s’ils atteignent les mêmes sorties.
 - Les presets de master n’ont pas de scènes.
 - Les modifications non enregistrées du master sont conservées quand Curve quitte, et sauvegardées, avec celles du preset (voir [Référence des réglages](settings.md)). Charger un autre preset de master les abandonne.

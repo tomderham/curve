@@ -45,6 +45,8 @@ Um preset é uma cadeia de nós conectados no editor. Se o editor não estiver a
 5. Clique duas vezes no nó do plug-in para abrir a janela dele e ajustá-lo.
 6. Selecione Save As Preset... no menu do Curve e dê um nome ao preset.
 
+Isso é tudo de que um preset precisa. Se você quiser a mesma correção para fones de ouvido ou caixas de som, ou outros plug-ins, depois de cada preset, mais tarde pode ligar seus presets a um nó Master em vez de diretamente ao Audio Output. Veja [O master](master.md).
+
 Se um preset não usar o nó Interface Loopback (In), remova-o ou, pelo menos, deixe os pinos dele desconectados. Caso contrário, ele pode silenciar seu áudio.
 
 Tenha cuidado com roteamentos incomuns. O Curve tem alguma proteção contra loops de realimentação, mas uma configuração ruim ainda pode danificar equipamentos ou sua audição.
@@ -58,5 +60,6 @@ Tenha cuidado com roteamentos incomuns. O Curve tem alguma proteção contra loo
 
 - [O painel da barra de menus](menu-bar-panel.md)
 - [Presets](presets.md)
-- [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md)
+- [O master](master.md)
+- [EQ e correção para fones de ouvido](eq-and-autoeq.md)
 - [Loopback e áudio do sistema](loopback.md)

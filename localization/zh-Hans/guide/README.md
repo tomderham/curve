@@ -1,15 +1,24 @@
+![Curve 图标](images/curve-icon@2x.png)
+
 # Curve Help
 
 本帮助由机器翻译。欢迎在 [GitHub](https://github.com/tomderham/curve/issues) 上提出更正。
 
-Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单栏中，让一条由 Audio Unit 和 VST3 插件组成的链在后台持续运行，因此你可以为 Mac 的音频应用 EQ、耳机处理和其他效果，并即时切换不同的设置。
+Curve 是一款免费、轻量的 macOS 音频插件宿主。它在菜单栏中运行，让你的 Audio Unit 和 VST3 插件在后台持续工作。你可以用它来：
+
+- **现场演奏：** 用 MIDI 控制器演奏合成器、钢琴等软件乐器，或让吉他、贝斯或麦克风经过音箱和效果。
+- **改善你听到的声音：** 为 Mac 播放的所有声音加上 EQ、耳机或扬声器校正以及其他效果。
+
+将每套设置存储为预设，然后用一次点按、一个按键或一个脚踏开关在它们之间切换。
+
+Curve 还自带约 40 个[插件](curve-plugins.md)，无需另外购买，就足以为吉他、贝斯或合成器搭建一套完整的设备：调音器、噪声门、压缩器、过载、从文件载入的音箱模型和箱体、调制、延迟和混响，还有循环录音器、节拍器和录音机。
 
 ## 入门
 
 - [入门指南](getting-started.md)：安装 Curve、扫描插件并创建你的第一个预设。
 - [菜单栏面板](menu-bar-panel.md)：在菜单栏中切换预设、打开或关闭插件，并设置 Curve 的输出。
 - [预设](presets.md)：存储、载入、切换、重命名和删除预设。
-- [母线 (Master)](master.md)：在预设之后进行耳机或扬声器校正等处理，并有自己的预设。
+- [母线 (Master)](master.md)：切换预设时保持不变的插件，例如耳机或扬声器校正，并有自己的预设。
 - [编辑器](editor.md)：添加节点、连接节点、旁通节点，打开和排列插件窗口，以及查看每个节点占用多少处理能力。
 
 ## 音频
@@ -20,14 +29,17 @@ Curve 是一款免费、轻量的 macOS 音频插件宿主。它运行在菜单�
 ## 插件和 EQ
 
 - [Curve Plug-ins](curve-plugins.md)：内置插件的窗口和预设如何工作，以及各个插件在哪里介绍。
-- [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Looper、Player、Loop Player、Metronome
-- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Gain、Volume、Noise Gate、Compressor、Clipper、Meter
-- [放大器、耳机与立体声](amps-headphones-stereo.md)：IR Loader、NAM Loader、Headphone Crossfeed、Headphone Speaker Emulation、Pan、Stereo Utility、Widener、Mid/Side Encoder、Mid/Side Decoder、Sample Delay、Invert Phase、A/B Switch
-- [调音与 Pitch](tuning-and-pitch.md)：Tuner、Chords、Pitch、Resonator
+- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、Clipper、Volume
+- [耳机 EQ 与校正](eq-and-autoeq.md)：AutoEQ 耳机配置、EQ 文件、Headphone Crossfeed、Headphone Speaker Emulation
+- [音箱与箱体](amps-and-cabinets.md)：NAM Loader、IR Loader
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter
 - [Delay 与 Reverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Reverb
-- [耳机 EQ 和 AutoEQ](eq-and-autoeq.md)：查找耳机配置文件，或从文件导入 EQ 曲线。
+- [调音与 Pitch](tuning-and-pitch.md)：Tuner、Chords、Pitch、Resonator
+- [立体声](stereo.md)：Widener、Stereo Utility、Pan
+- [循环](loops.md)：Looper、Loop Player
+- [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Player、Metronome
+- [实用插件](utilities.md)：Gain、Meter、A/B Switch、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
 
 ## 控制
 

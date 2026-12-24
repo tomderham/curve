@@ -77,4 +77,4 @@ Selecione Settings > Preferences... e ative Release audio interface when idle. C
 
 ## O Curve não responde ao meu controlador MIDI
 
-Verifique se o controlador está ativado em MIDI inputs em Audio Settings e se o mapeamento foi salvo com o preset. Consulte [Controle MIDI](midi-control.md).
+Verifique se o controlador está ativado em MIDI inputs em Audio Settings e se o mapeamento foi salvo com o preset. Veja [Controle MIDI](midi-control.md).

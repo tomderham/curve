@@ -2802,15 +2802,6 @@ private:
                 {
                     add (@"Keep Window on Top", true, [this, nodeID, onTop = plugin.isWindowKeptOnTop] { source.setWindowKeptOnTop (nodeID, ! onTop); });
                     [[menu itemArray].lastObject setState: plugin.isWindowKeptOnTop ? NSControlStateValueOn : NSControlStateValueOff];
-
-                    // Not while the windows are locked, when their edges can't be dragged
-                    // Once it's cropped, named so it's plain the crop can be changed or undone
-                    add (plugin.isEditingWindowCrop ? @"Done Cropping Window" : plugin.isWindowCropped ? @"Change Window Crop" : @"Crop Window",
-                         plugin.isEditingWindowCrop || ! source.getState().arePluginWindowPositionsLocked,
-                         [this, nodeID, editing = plugin.isEditingWindowCrop] { source.setWindowCropEditing (nodeID, ! editing); });
-
-                    if (plugin.isWindowCropped)
-                        add (@"Remove Window Crop", true, [this, nodeID] { source.removeWindowCrop (nodeID); });
                 }
 
                 if (plugin.canBypass)

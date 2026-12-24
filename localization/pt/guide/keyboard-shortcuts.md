@@ -34,7 +34,7 @@ O Curve só usa as teclas enquanto a saída do macOS for a interface de saída d
 
 Por padrão, o volume do Curve se aplica a tudo o que o Curve envia para a saída, depois dos seus plug-ins. Para ajustar só o volume do áudio do macOS e de outros apps, selecione Control Interface Loopback Volume no menu abaixo de Volume Keys. As teclas então abaixam apenas o nó [Interface Loopback (In)](loopback.md), de modo que o áudio do Audio Input e dos plug-ins de instrumento no Curve mantém seu nível. Se o preset não tiver um nó Interface Loopback (In) conectado, as teclas funcionam normalmente no macOS. Selecione Control Curve's Output Volume para voltar.
 
-O volume do Curve só se aplica enquanto as teclas o controlam. O Curve o lembra quando você sai. No volume máximo, o áudio fica intacto.
+O volume do Curve vale quando as teclas o ajustam e quando a interface não tem um volume que o macOS possa ajustar, pois nesse caso é ele que o controle deslizante do [painel da barra de menus](menu-bar-panel.md) ajusta. Nos demais casos, o Curve toca em nível máximo. O Curve o lembra quando você sai. No volume máximo, o áudio fica intacto.
 
 Para ocultar o indicador, desative Show Volume Overlay na aba Keyboard.
 

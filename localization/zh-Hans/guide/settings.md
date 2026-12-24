@@ -80,4 +80,4 @@ Preferences 窗口有五个标签页。使用 Curve 时它可以保持打开。
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | 控制器上用于显示或隐藏插件窗口、让它们恢复到窗口布局中的样子，或切换 Curve 输出开关的按钮。请参阅[全局控制](midi-control.md)。 | |
 | Next Master, Previous Master | 控制器上用于切换到下一个或上一个[母线预设](master.md)的按钮。 | |
 
-已载入预设自己的 MIDI 映射位于编辑器菜单的 MIDI Mappings for Current Preset... 中。请参阅 [MIDI 控制](midi-control.md)。
+已载入预设自己的 MIDI 映射位于编辑器菜单的 MIDI Mappings for Current Preset... 中。请参阅[MIDI 控制](midi-control.md)。

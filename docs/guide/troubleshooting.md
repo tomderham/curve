@@ -18,7 +18,7 @@ Curve runs in the menu bar and normally opens no windows. Click its menu bar ico
 
 ## Clicking Curve's menu bar icon takes me to another Space
 
-With Show Dock Icon set to Never, Curve has no menu bar of its own, so while it's the active app the menu bar still belongs to the app you used before. Clicking the menu bar makes that app active again, and if "When switching to an application, switch to a Space with open windows for the application" is on in System Settings > Desktop & Dock, macOS goes to that app's Space. Set Show Dock Icon to While a Window Is Open or Always in Settings > Preferences....
+With Show Dock Icon set to Never, Curve has no menu bar of its own, so when it's the active app the menu bar still belongs to the app you used before. Clicking the menu bar makes that app active again, and if "When switching to an application, switch to a Space with open windows for the application" is on in System Settings > Desktop & Dock, macOS goes to that app's Space. Set Show Dock Icon to While a Window Is Open or Always in Settings > Preferences....
 
 ## My changes to a preset are gone
 
@@ -73,7 +73,7 @@ Select Settings > Preferences... and turn on Release audio interface when idle. 
 - Check that Volume Keys, in the Keyboard tab of Settings > Preferences..., isn't set to Off.
 - If the Keyboard tab shows Allow Accessibility Access..., click it and turn on Curve in Accessibility. If Curve is already on there, turn it off and on again.
 - With When macOS Can't Control the Interface's Volume, macOS keeps the keys if it can set the volume of the channels Curve plays through, or if macOS's output isn't Curve's output interface. Turn on Force macOS system output to this interface in Audio Settings, or select Always. See [Keyboard shortcuts](keyboard-shortcuts.md).
-- With Control Interface Loopback Volume, Curve takes the keys only while the preset has a connected Interface Loopback (In) node. See [Loopback](loopback.md).
+- With Control Interface Loopback Volume, Curve takes the keys only if the preset has a connected Interface Loopback (In) node. See [Loopback](loopback.md).
 
 ## Curve doesn't respond to my MIDI controller
 

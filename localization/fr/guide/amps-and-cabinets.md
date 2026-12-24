@@ -1,0 +1,45 @@
+# Amplis et baffles
+
+Pour monter un ampli à partir de fichiers, chargez un modèle d’ampli dans le NAM Loader, puis un baffle dans un IR Loader placé après. Placez les pédales, comme [Drive](drive-and-saturation.md), avant, et le delay et la réverb après.
+
+## NAM Loader
+
+Lit un modèle Neural Amp Modeler (un fichier .nam) : un ampli, une pédale, ou un ampli avec son baffle, capturé sur le vrai matériel par un réseau de neurones. Des milliers sont partagés gratuitement en ligne, par exemple sur TONE3000. Il les lit comme le plug-in officiel Neural Amp Modeler, si bien qu’un modèle sonne pareil dans Curve. Sa sortie est stéréo, avec une entrée mono ou stéréo ; une entrée stéréo est d’abord mixée en mono, comme le fait le plug-in officiel.
+
+- **Open...** ouvre un modèle, ou déposez-en un sur la fenêtre. ◀ et ▶ passent au modèle précédent et suivant du même dossier, en revenant au début, et un clic sur le nom liste les modèles du dossier, un dossier à la fois, avec une recherche dans tous. Tant qu’aucune n’est ouverte, ils cherchent dans votre dossier Documents, ou dans le dossier choisi dans l’onglet Files des Preferences.
+- La fenêtre indique le type de modèle, sa fréquence d’échantillonnage, et s’il donne sa sonie et les niveaux auxquels il a été capturé.
+- Le preset enregistre l’emplacement du fichier, pas le fichier lui-même. S’il a été déplacé, la fenêtre indique File not found, et l’entrée passe telle quelle jusqu’à son retour. Changer de modèle baisse le son un instant, pour éviter un clic. Réglez le NAM Loader sur Vary by Scene pour donner à chaque [scène](presets.md) son propre modèle.
+- Un modèle d’ampli seul, ou d’une pédale, n’a pas de baffle : placez un **IR Loader** après lui, avec une IR de baffle. Un modèle d’une installation complète, avec son baffle, n’en a pas besoin.
+- Le NAM Loader n’a pas de gate à lui : placez un **Noise Gate** après lui, avec **Sidechain** activé et l’entrée de l’interface reliée à ses broches de sidechain, pour qu’il décide d’après la guitare propre et coupe aussi le bruit qu’ajoute le modèle.
+- **Input** règle le niveau entrant dans le modèle : plus le pousse davantage, comme le ferait une guitare plus forte ou un booster.
+- **Bass**, **Middle** et **Treble** façonnent le son après le modèle, neutres à 5.
+- **Output** règle le niveau de sortie.
+- **Output Mode** règle le volume auquel joue un modèle. Les modes qu’un modèle ne permet pas sont grisés, et sans effet avec lui.
+  - **Raw** lit le modèle aussi fort qu’il sort.
+  - **Normalized**, par défaut, amène chaque modèle à la même sonie, d’après ce que le modèle indique, pour passer d’un modèle à l’autre sans saut de niveau.
+  - **Calibrated** lit le modèle aussi fort que l’était le matériel capturé, d’après le niveau auquel le modèle a été capturé et celui de votre interface.
+- **Calibrate Input** et le niveau à côté décrivent votre interface : c’est donc un seul réglage pour tous les NAM Loader, dans tous les presets. Réglez le niveau sur le niveau d’entrée de votre interface à 0 dBFS, en dBu, d’après ses caractéristiques (12 dBu au départ). Avec Calibrate Input activé, un modèle qui indique le niveau auquel il a été capturé est attaqué comme l’était le vrai matériel par la même guitare : Input s’y ajoute.
+- **Slim** apparaît pour un modèle allégeable, qui contient plusieurs tailles de réseau : de la plus petite, qui consomme le moins de CPU (0 %), au modèle entier (100 %, par défaut). Le changer recharge le modèle.
+- Les modèles sont faits à une fréquence d’échantillonnage, presque toujours 48 kHz. À 48 kHz, il n’y a pas de latence. À une autre fréquence, le modèle tourne à la sienne entre deux rééchantillonneurs, ce qui ajoute un peu de latence, par exemple 27 échantillons à 44,1 kHz, que Curve compense ; la fenêtre affiche alors les deux fréquences et la latence.
+- Un modèle consomme plus de CPU que la plupart des plug-ins : un modèle standard quelques pour cent d’un cœur, un gros davantage.
+- Ses [Custom Controls](curve-plugins.md#fenêtres) peuvent inclure Next Model et Previous Model.
+- Neural Amp Modeler est un projet open source de Steven Atkinson ; le NAM Loader utilise son code (licence MIT). TONE3000 est une marque de son propriétaire, qui n’est pas affilié à Curve.
+
+## IR Loader
+
+Lit une réponse impulsionnelle (IR) depuis un fichier. Sa sortie est stéréo, avec une entrée mono ou stéréo.
+
+Une IR enregistre la façon dont un lieu ou un appareil répond à un simple clic, si bien que tout ce que vous jouez à travers elle sonne comme joué là-bas : un baffle de guitare et son micro, une pièce, une salle, un ressort ou une plaque, ou toute autre IR, y compris celles que vous faites vous-même.
+
+- **Open...** ouvre une IR, un fichier WAV, AIFF, FLAC ou CAF, ou vous pouvez en déposer un sur la fenêtre. ◀ et ▶ passent à l’IR précédente et à la suivante du même dossier, en revenant au début, et un clic sur le nom liste les IR du dossier, un dossier à la fois, avec une recherche dans tous. Tant qu’aucune n’est ouverte, ils cherchent dans votre dossier Documents, ou dans le dossier choisi dans l’onglet Files des Preferences.
+- **Canaux :** un fichier mono joue des deux côtés, un fichier stéréo de gauche à gauche et de droite à droite. Un fichier à quatre canaux est en vraie stéréo : de gauche à gauche, de gauche à droite, de droite à gauche et de droite à droite.
+- La fenêtre montre les canaux, la durée et la fréquence d’échantillonnage de l’IR, ainsi que son niveau dans le temps ou, si elle est aussi courte que celle d’un baffle, sa réponse en fréquence, qui suit Length, Low Cut et High Cut. Une IR à une autre fréquence d’échantillonnage est convertie au chargement. Seules les 30 premières secondes d’un fichier plus long sont utilisées.
+- Le preset enregistre l’emplacement du fichier, pas le fichier lui-même. S’il a été déplacé, la fenêtre indique File not found, et l’entrée passe telle quelle jusqu’à ce que le fichier revienne ou que vous en ouvriez un autre. Réglez l’IR Loader sur Vary by Scene pour donner à chaque [scène](presets.md) sa propre IR, par exemple un autre baffle pour un solo ; changer d’IR fait un fondu enchaîné de l’une à l’autre.
+- **Length** règle la part de l’IR jouée, depuis son début, pour raccourcir une réverbération ou la résonance d’un baffle : sous 100 %, le reste est laissé de côté, et ce qui est gardé s’estompe sur son dernier cinquième. Pour une IR plus longue, comme une réverbération, la fenêtre ombre ce qui est laissé de côté.
+- **Pre-delay** retarde le son de l’IR jusqu’à 250 ms, pour laisser de l’espace entre une note et sa réverbération.
+- **Low Cut** et **High Cut** filtrent le son de l’IR ; aux extrémités de leur plage, ils sont désactivés.
+- **Width** rétrécit le son de l’IR jusqu’au mono (0 %) ou l’élargit jusqu’au double (200 %). **Level** règle son niveau.
+- **Auto Level**, activé au départ, amène chaque IR à peu près au niveau de son entrée, pour comparer et changer d’IR au même niveau. Désactivé, une IR est aussi forte que son fichier la rend.
+- **Mix** dose l’entrée face au son de l’IR, de l’entrée seule au son de l’IR seul ; entre les deux, il mélange par exemple une guitare directe avec son baffle.
+- Ses [Custom Controls](curve-plugins.md#fenêtres) peuvent inclure Next IR et Previous IR.
+- Aucune latence, quelle que soit la longueur de l’IR. Une IR longue, comme une salle, utilise plus de CPU qu’une courte, comme un baffle, mais même une IR de 10 secondes en vraie stéréo à 96 kHz n’utilise que quelques pour cent d’un cœur.

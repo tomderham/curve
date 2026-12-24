@@ -1,15 +1,24 @@
+![O ícone do Curve](images/curve-icon@2x.png)
+
 # Curve Help
 
 Esta ajuda foi traduzida automaticamente. Correções são bem-vindas [no GitHub](https://github.com/tomderham/curve/issues).
 
-O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele fica na barra de menus e mantém uma cadeia de plug-ins Audio Unit e VST3 em execução em segundo plano, para que você possa aplicar EQ, processamento para fones de ouvido e outros efeitos ao áudio do seu Mac e alternar entre configurações instantaneamente.
+O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele roda na barra de menus e mantém seus plug-ins Audio Unit e VST3 ativos em segundo plano. Use-o para:
+
+- **Tocar ao vivo:** toque instrumentos de software, como sintetizadores e pianos, com um controlador MIDI, ou passe uma guitarra, um baixo ou um microfone por amplificadores e efeitos.
+- **Melhorar o que você ouve:** aplique EQ, correção para fones de ouvido ou caixas de som e outros efeitos a tudo o que o seu Mac toca.
+
+Salve cada configuração como um preset e alterne entre eles com um clique, uma tecla ou um footswitch.
+
+O Curve também traz cerca de 40 [plug-ins próprios](curve-plugins.md), o bastante para montar um rig completo de guitarra, baixo ou sintetizadores sem comprar mais nada: afinador, noise gate, compressores, drives, modelos de amplificador e gabinetes que você carrega de arquivos, modulação, delays e reverbs, além de looper, metrônomo e gravador.
 
 ## Comece aqui
 
 - [Primeiros passos](getting-started.md): instale o Curve, procure plug-ins e crie seu primeiro preset.
 - [O painel da barra de menus](menu-bar-panel.md): alterne presets, ligue e desligue plug-ins e defina a saída do Curve pela barra de menus.
 - [Presets](presets.md): salve, carregue, alterne, renomeie e apague presets.
-- [O master](master.md): correção para fones de ouvido ou caixas de som e outros processamentos depois do seu preset, com presets próprios.
+- [O master](master.md): plug-ins que ficam no lugar quando você troca de preset, como a correção para fones de ouvido ou caixas de som, com presets próprios.
 - [O editor](editor.md): adicione nós, conecte-os, coloque-os em bypass, abra e organize as janelas dos plug-ins e veja quanto cada nó consome.
 
 ## Áudio
@@ -20,14 +29,17 @@ O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele fica na
 ## Plug-ins e EQ
 
 - [Curve Plug-ins](curve-plugins.md): como funcionam as janelas e os presets dos plug-ins integrados, e onde cada um é descrito.
-- [Ferramentas e reprodução](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ e dinâmica](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [Amplificadores, fones de ouvido e estéreo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Afinação e Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [EQ e dinâmica](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ e correção para fones de ouvido](eq-and-autoeq.md): perfis de fones do AutoEQ, arquivos de EQ, Headphone Crossfeed, Headphone Speaker Emulation
+- [Amplificadores e gabinetes](amps-and-cabinets.md): NAM Loader, IR Loader
 - [Drive e Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation e filtros](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay e Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [EQ para fones de ouvido e AutoEQ](eq-and-autoeq.md): encontre um perfil de fone de ouvido ou importe uma curva de EQ de um arquivo.
+- [Afinação e Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [Estéreo](stereo.md): Widener, Stereo Utility, Pan
+- [Loops](loops.md): Looper, Loop Player
+- [Ferramentas e reprodução](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [Utilitários](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Controle
 

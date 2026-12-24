@@ -45,6 +45,8 @@ Ein Preset ist eine Kette verbundener Nodes im Editor. Wenn der Editor nicht ge�
 5. Doppelklicke auf den Plug-in-Node, um sein Fenster zu öffnen und es anzupassen.
 6. Wähle Save As Preset... in Curves Menü und gib dem Preset einen Namen.
 
+Mehr braucht ein Preset nicht. Wenn du nach jedem Preset dieselbe Kopfhörer- oder Lautsprecherkorrektur oder andere Plug-ins haben möchtest, kannst du deine Presets später mit einem Master-Node statt direkt mit Audio Output verbinden. Siehe [Der Master](master.md).
+
 Wenn ein Preset den Node Interface Loopback (In) nicht verwendet, entferne ihn oder lass zumindest seine Pins unverbunden. Sonst kann er deinen Ton stummschalten.
 
 Sei vorsichtig mit ungewöhnlichem Routing. Curve bietet einen gewissen Schutz vor Rückkopplungen, aber eine falsche Konfiguration kann trotzdem Geräte oder dein Gehör schädigen.
@@ -58,5 +60,6 @@ Sei vorsichtig mit ungewöhnlichem Routing. Curve bietet einen gewissen Schutz v
 
 - [Das Menüleisten-Panel](menu-bar-panel.md)
 - [Presets](presets.md)
-- [Kopfhörer-EQ und AutoEQ](eq-and-autoeq.md)
+- [Der Master](master.md)
+- [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md)
 - [Loopback und Systemaudio](loopback.md)

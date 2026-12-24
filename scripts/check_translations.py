@@ -18,6 +18,8 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 CODE = re.compile(r"`([^`]+)`")
 # Only on each language's home page, in the note that the translation is machine made
 CORRECTIONS_LINK = "https://github.com/tomderham/curve/issues"
+# Where the English guide starts a sentence with an ordinary word that's also a label
+NOT_LABELS = ("Save each setup", "Tools you always", "Volume trim")
 PLIST_KEYS = ("NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription",
               "NSBluetoothAlwaysUsageDescription", "NSBluetoothPeripheralUsageDescription",
               "NSAppleEventsUsageDescription")
@@ -102,6 +104,9 @@ def check_page(source, translated, terms):
     for name, value in expected.items():
         if actual[name] != value:
             problems.append(f"{name} differ: {actual[name]} vs English {value}")
+
+    for phrase in NOT_LABELS:
+        english = english.replace(phrase, "")
 
     for term in used_labels(english, terms):
         if term not in text:

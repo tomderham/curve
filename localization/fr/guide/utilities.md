@@ -1,0 +1,59 @@
+# Utilitaires
+
+## Gain
+
+Réglage du volume de -96 dB à +24 dB, avec un bouton de coupure du son. Multicanal. 0 dB se trouve au milieu du bouton. Pour plus de gain, ajoutez un second nœud Gain.
+
+## Meter
+
+Affiche l’une de quatre vues de ce que vous y connectez. Mono ou stéréo, sans latence.
+
+- **Levels** affiche le RMS, moyenné sur environ 300 ms (une sinusoïde se lit 3 dB sous sa crête), le true peak en dBTP et la corrélation stéréo, où +1 correspond au mono et -1 à une opposition de phase.
+- **VU** affiche des vumètres à aiguille avec un temps de montée de 300 ms, et vous pouvez choisir le niveau qui indique 0 VU : -20, -18, -14 ou -10 dBFS.
+- **Loudness** affiche les LUFS momentané, court terme et intégré (ITU-R BS.1770 / EBU R128), avec l’historique de la dernière minute.
+- **Spectrum** affiche la puissance combinée des deux canaux, et L/R les superpose séparément.
+
+Clip s’allume pendant 5 secondes lorsqu’un échantillon dépasse 0 dBFS, puis reste entouré de rouge jusqu’à ce que vous cliquiez dessus. Le Meter ne mesure que lorsque sa fenêtre est ouverte, ou lorsque le [panneau de la barre des menus](menu-bar-panel.md) l’affiche. Le loudness intégré repart de zéro à chaque ouverture de la fenêtre.
+
+Par défaut, il n’a pas de sorties : connectez-le donc en dérivation depuis n’importe quelle broche. Pour l’insérer dans la chaîne, ajoutez des sorties avec Configure Audio I/O ; l’audio le traverse alors sans modification.
+
+## A/B Switch
+
+Bascule entre des plug-ins ou des chaînes, pour les comparer ou pour changer de son au sein d’un même preset. Chaque bascule fait un fondu de 5 ms, sans clic, et Curve compense toute différence de latence, pour que les entrées restent synchrones. Mono ou stéréo.
+
+Il y en a deux dans le menu.
+
+**A/B Switch (Inputs)** joue l’une de ses entrées. Reliez la même source à chacune, à travers ses propres plug-ins.
+
+- Cliquez sur le bouton d’une entrée, ou appuyez sur sa lettre (ou 1 à 4) quand sa fenêtre est au premier plan. Espace revient à la précédente, pour basculer entre deux.
+- Les entrées sont **A** (broches 1-2) et **B** (broches 3-4). Cliquez sur **3** ou **4** dans sa fenêtre pour ajouter **C** (5-6) et **D** (7-8). Retirer une entrée ne retire que ses propres connexions.
+- En bypass, A joue.
+
+**A/B Switch (Outputs)** envoie son unique entrée vers l’une de ses sorties, **A** à **D**, et les autres reçoivent du silence.
+
+- Pour laisser un delay ou une réverb résonner quand vous changez de chaîne, faites passer chaque sortie par sa propre chaîne, puis reliez les deux chaînes à la même entrée après elles.
+- Ou passez d’une destination à une autre, comme vos enceintes et votre casque, avec Headphone Crossfeed seulement sur le chemin du casque.
+- En bypass, chaque sortie reçoit l’entrée.
+
+Pour les deux :
+
+- Pour basculer depuis un contrôleur MIDI, associez **Select** avec [MIDI Learn](midi-control.md).
+- Double-cliquez ou cliquez avec le bouton droit sur un bouton pour lui donner un nom, comme Clean ou Lead, qui s’affiche aussi sur ses broches. Effacez le nom pour retrouver la lettre. Les touches restent les mêmes.
+- Réduite, sa fenêtre est un seul bouton qui montre le choix actuel. Cliquez dessus pour passer au suivant.
+- Pour l’inverser plus tard, cliquez avec le bouton droit sur son nœud et sélectionnez Configure Audio I/O. Retirez des bus avec **-** jusqu’à ce que le côté qui bascule n’en ait plus qu’un, puis ajoutez-les de l’autre côté avec **+**. Cela déconnecte toutes ses broches : reconnectez-les ensuite.
+
+## Sample Delay
+
+Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en échantillons, millisecondes ou centimètres, pour aligner des enceintes ou synchroniser l’audio avec la vidéo. Le modifier pendant la lecture peut provoquer un bref clic. Multicanal.
+
+## Invert Phase
+
+Inverse la polarité de chaque canal. Multicanal.
+
+## Mid/Side Encoder
+
+Convertit la gauche et la droite en Mid sur la première broche et en Side sur la seconde. Stéréo.
+
+## Mid/Side Decoder
+
+Reconvertit Mid et Side en gauche et droite. Placez un encodeur et un décodeur de part et d’autre du traitement séparé des deux broches. L’aller-retour est exact au bit près. Stéréo.

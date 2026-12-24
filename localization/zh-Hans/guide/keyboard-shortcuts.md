@@ -34,7 +34,7 @@ Window Layout Shortcut 可以让当前预设的插件窗口恢复到窗口布局
 
 默认情况下，Curve 的音量作用于 Curve 输出的所有内容，位于你的插件之后。如果只想设置来自 macOS 和其他 App 的音频的音量，请在 Volume Keys 下方的菜单中选择 Control Interface Loopback Volume。这时按键只会调低 [Interface Loopback (In)](loopback.md) 节点的音量，因此来自 Audio Input 和 Curve 中乐器插件的音频会保持原有电平。如果预设中没有已连接的 Interface Loopback (In) 节点，按键在 macOS 中照常工作。选择 Control Curve's Output Volume 可恢复原设置。
 
-Curve 的音量只在由按键设置时才生效。退出时 Curve 会记住它。音量为最大时，音频不会受到任何改动。
+Curve 的音量在用按键设置它时生效；如果接口没有 macOS 可以设置的音量，它也会生效，因为此时[菜单栏面板](menu-bar-panel.md)中的滑块设置的就是它。除此之外，Curve 以满电平播放。退出时 Curve 会记住它。音量为最大时，音频不会受到任何改动。
 
 要隐藏浮层，请在 Keyboard 标签页中关闭 Show Volume Overlay。
 

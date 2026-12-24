@@ -11,6 +11,8 @@ Los cambios no se guardan automáticamente en el preset. Usa Save As Preset... s
 
 En el editor, pulsa ⌘S o selecciona Save en el menú del editor para guardar el preset actual con su propio nombre sin preguntar. Una [escena](#escenas) abre en su lugar la ventana Save Preset, que indica qué otras escenas actualiza el guardado.
 
+⌘S no guarda dónde están las ventanas de tus plug-ins. El preset conserva el diseño de ventanas que ya tiene, así que las ventanas que hayas abierto o movido un momento no cambian cómo se abrirá la próxima vez. Para guardar las ventanas tal como están ahora, haz clic en el botón de diseño de ventanas, junto al candado de la barra superior del editor, y selecciona Save Window Layout to, seguido del nombre del preset. Si difieren del diseño guardado, el botón tiene un punto, y la barra de estado te lo recuerda después de ⌘S. O usa Save As Preset... y marca Save window layout: ya está marcado cuando guardas con un nombre nuevo, pero no cuando sobrescribes el preset actual. Consulta [Diseños de ventanas](editor.md#diseños-de-ventanas).
+
 Por defecto, si sales de Curve con cambios sin guardar, los conserva y los restaura al volver a abrirse, sin modificar el archivo del preset. Cargar otro preset los descarta. También puedes hacer que Curve haga una copia de seguridad cada 5 minutos, para poder restaurarlos tras un cierre inesperado. Consulta [Referencia de ajustes](settings.md).
 
 ## Cambiar un preset existente
@@ -35,9 +37,9 @@ Salvo que el grafo solo tenga esos nodos, Curve pregunta antes, porque los ajust
 
 ## Escenas
 
-Si varios presets tienen partes en común, puedes convertirlos en escenas. Por ejemplo, las escenas pueden compartir la misma corrección de altavoces pero usar instrumentos o rutas de señal distintos, o usar los mismos instrumentos con distinta corrección de altavoces. Las escenas comparten sus plug-ins y conexiones, así que solo tienes que hacer un cambio una vez para actualizarlas todas. Cada escena sigue en el menú de Curve como cualquier otro preset, y cambias a ella de la misma forma.
+Si varios presets tienen partes en común, puedes convertirlos en escenas. Por ejemplo, un equipo de guitarra podría tener escenas para los sonidos limpio, crunch y solista de una canción, con el mismo amplificador y los mismos pedales, pero con distintos pedales activados o ajustados de otra forma. O las escenas de un concierto podrían compartir una guitarra, un piano y un sintetizador, y en cada una sonar uno distinto. Las escenas comparten sus plug-ins y conexiones, así que solo tienes que hacer un cambio una vez para actualizarlas todas. Cada escena sigue en el menú de Curve como cualquier otro preset, y cambias a ella de la misma forma.
 
-Para una corrección que depende de con qué escuchas, y no de lo que tocas, [el máster](master.md) suele ser más sencillo: se ejecuta después de cualquier preset que le envíe audio, con presets propios.
+Para tener los mismos plug-ins en presets que no tienen nada más en común, usa [el máster](master.md). Lo que hay en él sigue en su sitio cambies al preset que cambies, y tiene presets propios que eliges por separado. Es adecuado para la corrección de auriculares o altavoces, una grabadora, o un piano que quieras tener a mano junto a cualquiera de tus presets. Puedes usar ambos: escenas para las partes de un equipo que cambian juntas, y el máster para lo que sigue igual.
 
 Las escenas que comparten entre sí se marcan con el mismo color en el panel de la barra de menús, en el menú de Curve y en la ventana Save Preset.
 
@@ -59,6 +61,8 @@ Para crear una escena:
 2. Para cada plug-in que deba ajustarse de otra forma en la nueva escena, haz clic con el botón derecho en él y selecciona Vary by Scene.
 3. Haz los cambios para la nueva escena. Para dejar fuera una ruta, silencia un nodo de esa ruta.
 4. Selecciona Save As Preset..., escribe un nombre nuevo, elige la opción Scene y haz clic en Save.
+
+![La ventana Save Preset, guardando una escena nueva de un equipo de guitarra](images/save-preset@2x.png)
 
 Antes de guardar, la ventana Save Preset indica qué otras escenas se actualizan al guardar y nombra los nodos compartidos cuyos ajustes cambiarán en ellas. Si un cambio es solo para esta escena, cancela, haz clic con el botón derecho en el nodo, selecciona Vary by Scene y vuelve a guardar. Así cada escena conserva sus propios ajustes para ese nodo. Sigue siendo una escena, y las escenas siguen compartiendo todo lo demás.
 

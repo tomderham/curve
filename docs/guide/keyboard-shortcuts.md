@@ -30,17 +30,17 @@ Curve then shows its own volume overlay under the Sound icon in the menu bar, as
 - The volume keys step through 16 levels, as in macOS. Hold Shift and Option with a volume key for finer steps.
 - The mute key turns Curve's output off and on.
 
-Curve only takes the keys while macOS's output is Curve's output interface and macOS can't set the volume of the channels Curve plays through. This includes interfaces with no volume control at all, and interfaces whose macOS volume control covers only some of their channels, not the ones Curve plays through. Otherwise the keys work as usual in macOS. To make the keys always set Curve's volume, select Always instead.
+Curve only takes the keys if macOS's output is Curve's output interface and macOS can't set the volume of the channels Curve plays through. This includes interfaces with no volume control at all, and interfaces whose macOS volume control covers only some of their channels, not the ones Curve plays through. Otherwise the keys work as usual in macOS. To make the keys always set Curve's volume, select Always instead.
 
 By default, Curve's volume applies to everything Curve outputs, after your plug-ins. To set only the volume of the audio from macOS and other apps, select Control Interface Loopback Volume in the menu below Volume Keys. The keys then turn down only the [Interface Loopback (In)](loopback.md) node, so audio from Audio Input and from instrument plug-ins in Curve keeps its level. If the preset has no connected Interface Loopback (In) node, the keys work as usual in macOS. Select Control Curve's Output Volume to go back.
 
-Curve's volume applies only while the keys set it. Curve remembers it when you quit. At full volume the audio is left untouched.
+Curve's volume applies when the keys set it, and when the interface has no volume that macOS can set, as the slider in the [menu bar panel](menu-bar-panel.md) sets it then. Otherwise Curve plays at full level. Curve remembers it when you quit. At full volume the audio is left untouched.
 
 To hide the overlay, turn off Show Volume Overlay in the Keyboard tab.
 
 ## Switch presets from the keyboard
 
-While the menu bar panel or Curve's menu is open, press a key to select a preset. The key is shown beside each preset.
+With the menu bar panel or Curve's menu open, press a key to select a preset. The key is shown beside each preset.
 
 | Presets | Keys |
 |---|---|
@@ -56,7 +56,7 @@ By default, keys go down the list in the order the panel shows the presets, so a
 
 | Key | Action |
 |---|---|
-| ⌘N | New preset, or a new master preset while you're editing the master |
+| ⌘N | New preset, or a new master preset if you're editing the master |
 | ⌘S | Save the preset, or the master preset, under its own name |
 | ⇧⌘S | Save As Preset..., or Save Master Preset As... |
 | Esc | Go back from the master to the preset |

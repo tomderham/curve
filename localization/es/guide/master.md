@@ -1,8 +1,13 @@
 # El máster
 
-El máster es un segundo grafo que se ejecuta después de tu preset. Tiene presets propios, que eliges por separado de tus presets. Úsalo para el procesamiento que depende de con qué escuchas y no de lo que tocas: corrección de auriculares o altavoces, un limitador o un plug-in de utilidad que quieres en unas configuraciones y en otras no.
+El máster es un segundo grafo que se ejecuta después de tu preset. Tiene presets propios, que eliges por separado de tus presets. Úsalo para todo lo que quieras conservar al cambiar de preset, o cambiar sin cambiar de preset, en lugar de añadirlo a cada preset. Por ejemplo:
 
-Por ejemplo, podrías tener presets para guitarra, piano y una pista de acompañamiento, y presets de máster para tus auriculares y tus monitores de estudio. Combina cualquier preset con cualquier preset de máster. Al cambiar de preset no se vuelven a cargar los plug-ins del máster, y el máster sigue sonando durante el cambio.
+- **Corrección de auriculares o altavoces, o un limitador:** ten un preset de máster para tus auriculares y otro para tus monitores de estudio, y elige cualquiera de los dos con tus presets de guitarra, piano o pista de acompañamiento.
+- **Herramientas que siempre quieres a mano:** un Audio Recorder que grabe todo lo que tocas, o un Meter.
+- **Un instrumento junto a tu preset:** un preset de máster con un piano te permite tocar el piano un momento sin cambiar el preset que tiene tu equipo de guitarra.
+- **El sonido de tu Mac:** un nodo [Interface Loopback (In)](loopback.md) en el máster trae lo que reproducen otras apps, uses el preset que uses.
+
+Combina cualquier preset con cualquier preset de máster. Cambiar entre presets que envían al máster no recarga sus plug-ins, y el máster sigue sonando durante el cambio.
 
 ## Cómo funciona
 
@@ -20,9 +25,11 @@ Por ejemplo, podrías tener presets para guitarra, piano y una pista de acompañ
 
 El nodo Master muestra qué preset de máster está cargado, por ejemplo Master: Headphones.
 
+![Un equipo de guitarra en el editor, enviado al máster por su nodo Master](images/editor@2x.png)
+
 ## Editar el máster
 
-Haz doble clic en el nodo Master, o haz clic derecho en él y selecciona Show Master. El editor muestra el grafo del máster en lugar del del preset, con Master y el nombre del preset de máster arriba. Añade plug-ins y conéctalos como en un preset. Para añadir corrección de auriculares, haz clic derecho en el grafo y selecciona Parametric EQ (import from AutoEQ...). Consulta [EQ para auriculares y AutoEQ](eq-and-autoeq.md).
+Haz doble clic en el nodo Master, o haz clic derecho en él y selecciona Show Master. El editor muestra el grafo del máster en lugar del del preset, con Master y el nombre del preset de máster arriba. Añade plug-ins y conéctalos como en un preset. Para añadir corrección de auriculares, haz clic derecho en el grafo y selecciona Parametric EQ (import from AutoEQ...). Consulta [EQ y corrección para auriculares](eq-and-autoeq.md).
 
 Para volver al preset, haz clic en Preset arriba a la izquierda o pulsa Esc.
 
@@ -53,6 +60,6 @@ También puedes recorrer los presets de máster desde un controlador MIDI. Consu
 - Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
 - El máster tiene su propio diseño de ventanas: abre las ventanas de sus plug-ins y elige Save Window Layout en el editor del máster. Sus ventanas se abren cuando eliges el preset de máster y cuando cambias de un preset sin nodo Master a uno con él. Se cierran cuando cambias a un preset sin nodo Master.
 - Un preset de máster no tiene nodo Audio Input: haz entrar ese sonido a través del preset.
-- Un preset de máster puede tener un nodo [Interface Loopback (In)](loopback.md), desde Audio I/O en el menú contextual. Por ejemplo, puede enviar lo que reproduce tu Mac directamente a la corrección de tus altavoces, mientras usas los presets para instrumentos. Solo funciona mientras el preset tiene un nodo Master: con otros presets, el audio de tu Mac va directamente a la interfaz, sin la corrección, a menos que el preset tenga su propio nodo Interface Loopback (In) conectado. Si el preset también tiene un nodo Interface Loopback (In) conectado, se oyen los dos, así que el sonido se duplica si ambos llegan a las mismas salidas.
+- Un preset de máster puede tener un nodo [Interface Loopback (In)](loopback.md), desde Audio I/O en el menú contextual. Por ejemplo, puede enviar lo que reproduce tu Mac directamente a la corrección de altavoces, y puedes usar presets para instrumentos. Solo funciona mientras el preset tiene un nodo Master: con otros presets, el audio de tu Mac va directamente a la interfaz, sin la corrección, a menos que el preset tenga su propio nodo Interface Loopback (In) conectado. Si el preset también tiene un nodo Interface Loopback (In) conectado, se oyen los dos, así que el sonido se duplica si ambos llegan a las mismas salidas.
 - Los presets de máster no tienen escenas.
 - Los cambios sin guardar del máster se conservan al salir de Curve, y se respaldan, junto con los del preset (consulta [Referencia de ajustes](settings.md)). Cargar otro preset de máster los descarta.

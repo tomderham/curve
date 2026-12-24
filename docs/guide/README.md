@@ -1,13 +1,22 @@
+![The Curve icon](images/curve-icon@2x.png)
+
 # Curve Help
 
-Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu bar and keeps a chain of Audio Unit and VST3 plug-ins running in the background, so you can apply EQ, headphone processing and other effects to your Mac's audio, and switch between setups instantly.
+Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu bar and keeps your Audio Unit and VST3 plug-ins running in the background. Use it to:
+
+- **Play live:** play software instruments, such as synths and pianos, from a MIDI controller, or run a guitar, bass or microphone through amps and effects.
+- **Improve what you hear:** apply EQ, headphone or speaker correction and other effects to everything your Mac plays.
+
+Save each setup as a preset, and switch between them with a click, a key or a footswitch.
+
+Curve also comes with about 40 [plug-ins of its own](curve-plugins.md), enough to build a complete rig for guitar, bass or synths without buying anything else: a tuner, noise gate, compressors, drives, amp models and cabinets you load from files, modulation, delays and reverbs, plus a looper, metronome and recorder.
 
 ## Get started
 
 - [Getting started](getting-started.md): install Curve, scan for plug-ins and build your first preset.
 - [The menu bar panel](menu-bar-panel.md): switch presets, turn plug-ins on and off, and set Curve's output from the menu bar.
 - [Presets](presets.md): save, load, switch, rename and delete presets.
-- [The master](master.md): headphone or speaker correction and other processing after your preset, with presets of its own.
+- [The master](master.md): plug-ins that stay in place as you switch presets, such as headphone or speaker correction, with presets of their own.
 - [The editor](editor.md): add nodes, connect them, bypass them, open and arrange plug-in windows, and see how much each node takes.
 
 ## Audio
@@ -18,14 +27,17 @@ Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu b
 ## Plug-ins and EQ
 
 - [Curve Plug-ins](curve-plugins.md): how the built-in plug-ins' windows and presets work, and where each plug-in is described.
-- [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Looper, Player, Loop Player, Metronome
-- [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Gain, Volume, Noise Gate, Compressor, Clipper, Meter
-- [Amps, Headphones and Stereo](amps-headphones-stereo.md): IR Loader, NAM Loader, Headphone Crossfeed, Headphone Speaker Emulation, Pan, Stereo Utility, Widener, Mid/Side Encoder, Mid/Side Decoder, Sample Delay, Invert Phase, A/B Switch
-- [Tuning and Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [Headphone EQ and Correction](eq-and-autoeq.md): headphone profiles from AutoEQ, EQ files, Headphone Crossfeed, Headphone Speaker Emulation
+- [Amps and Cabinets](amps-and-cabinets.md): NAM Loader, IR Loader
 - [Drive and Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation and Filters](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay and Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [Headphone EQ and AutoEQ](eq-and-autoeq.md): find a headphone profile, or import an EQ curve from a file.
+- [Tuning and Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [Stereo](stereo.md): Widener, Stereo Utility, Pan
+- [Loops](loops.md): Looper, Loop Player
+- [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
+- [Utilities](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Control
 

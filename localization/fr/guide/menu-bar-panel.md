@@ -2,7 +2,9 @@
 
 Cliquez sur l’icône de Curve dans la barre des menus pour ouvrir le panneau. C’est là que vous changez de preset, activez et désactivez des plug-ins et choisissez la sortie de Curve, sans ouvrir l’éditeur. Cliquez n’importe où en dehors du panneau, ou appuyez sur Échap, pour le fermer.
 
-Pour ouvrir plutôt le menu de Curve, comme dans les versions précédentes, sélectionnez Settings > Preferences..., puis l’onglet Menu Bar, et activez Use legacy menu.
+![Le panneau de la barre des menus, avec les presets, les presets de master, les plug-ins et la sortie](images/menu-bar-panel@2x.png)
+
+Si vous préférez le menu simple que les versions précédentes de Curve ouvraient depuis l’icône, sélectionnez Settings > Preferences..., puis l’onglet Menu Bar, et activez Use legacy menu.
 
 ## En-tête
 
@@ -25,13 +27,14 @@ Tant que le preset actuel comporte un nœud Master, une colonne Master à côté
 ## Outils (Tools)
 
 Désactivé par défaut. Activez-le dans l’onglet Menu Bar des Preferences. Si le preset contient des outils, comme Transport ou Score Viewer, un bouton apparaît pour chacun. Il est allumé tant que la fenêtre de l’outil est ouverte. Cliquez dessus pour ouvrir ou fermer la fenêtre. Pour en exclure un, cliquez avec le bouton droit sur sa puce dans l’éditeur et désactivez Show in Menu Bar Panel. Voir [Curve Plug-ins](curve-plugins.md).
+
 ## Plug-ins
 
 Les plug-ins du preset actuel sont listés avec un interrupteur pour activer ou désactiver chacun d’eux, et un bouton pour ouvrir ou fermer sa fenêtre. Les plug-ins contournés et coupés sont estompés, et ceux qui sont coupés l’indiquent. Un plug-in Meter affiche son niveau. Cliquez sur la flèche à côté pour afficher ses mesures, telles que sa fenêtre les présente. Un Tuner affiche la note qu’il entend et un point indiquant son écart. Cliquez sur la flèche à côté pour une aiguille et les cordes, et utilisez son interrupteur pour couper la sortie pendant que vous accordez.
 
 Tant que le preset a un nœud Master, les plug-ins du [master](master.md) peuvent aussi être listés, sous un titre Master après ceux du preset. Ils n’apparaissent que si vous le demandez : dans l’éditeur du master, cliquez avec le bouton droit sur le nœud d’un plug-in et choisissez Show in Menu Bar Panel. Bypass Effects ne les contourne pas.
 
-Cliquez avec le bouton droit sur un plug-in pour d’autres options : ouvrir ou fermer sa fenêtre, Keep Window on Top, Crop Window, puis Change Window Crop et Remove Window Crop une fois la fenêtre recadrée (voir [Fenêtres des plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Pour afficher à nouveau un plug-in masqué, cliquez avec le bouton droit sur son nœud dans l’éditeur et sélectionnez Show in Menu Bar Panel.
+Cliquez avec le bouton droit sur un plug-in pour plus d’options : ouvrir ou fermer sa fenêtre, Keep Window on Top (voir [Fenêtres de plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Pour afficher à nouveau un plug-in masqué, cliquez avec le bouton droit sur son nœud dans l’éditeur et sélectionnez Show in Menu Bar Panel.
 
 Cliquez sur Bypass Effects pour contourner d’un coup tous les effets du preset, afin de comparer avec et sans eux. Les sources audio, comme les instruments, le Player et le Looper, continuent de fonctionner, de même que les Meters, les Tuners et Chords. Cliquez sur Turn Effects On pour les réactiver. Cela ne modifie pas le preset.
 
@@ -49,14 +52,14 @@ Ces commandes s’appliquent à tout ce que Curve lit, dans chaque preset :
 
 Elles restent actives jusqu’à ce que vous les désactiviez, et la barre d’état de l’éditeur indique quand l’une d’elles est active. Vous pouvez aussi les associer à un contrôleur MIDI. Voir [Contrôle MIDI](midi-control.md).
 
-Le curseur règle le volume propre de l’interface de sortie, comme le menu de volume de macOS. Lorsque les touches de volume règlent le volume propre de Curve, il règle celui-ci. Voir [Régler le volume de Curve avec les touches de volume](keyboard-shortcuts.md). S’il n’y a aucun volume à régler, il n’est pas affiché. L’indicateur à droite affiche le niveau de sortie de Curve.
+Le curseur règle le volume propre de l’interface de sortie, comme le menu de volume de macOS. Si l’interface n’a pas de volume que macOS puisse régler, le curseur règle à la place le volume propre à Curve. Pour que les touches de volume de votre clavier règlent aussi le volume de Curve, activez-les sous Volume Keys, dans l’onglet Keyboard de Settings > Preferences.... Voir [Régler le volume de Curve avec les touches de volume](keyboard-shortcuts.md). S’il n’y a aucun volume à régler, il n’est pas affiché. L’indicateur à droite affiche le niveau de sortie de Curve.
 
 ## Pied du panneau
 
 - **Show Editor :** ouvre l’éditeur. Lorsqu’il est ouvert, le bouton le masque, ou le place au premier plan s’il se trouve derrière d’autres fenêtres ou sur un autre Space.
 - **Hide Plug-in Windows :** masque ensemble les fenêtres de plug-ins ouvertes du preset, et Show Plug-in Windows les fait réapparaître. Voir [Fenêtres des plug-ins](editor.md).
 
-Lorsque Curve a une icône dans le Dock, ces commandes figurent aussi dans le menu de l’icône : cliquez dessus avec le bouton droit.
+Quand Curve est dans le Dock, vous pouvez aussi y cliquer avec le bouton droit sur son icône pour retrouver ces deux commandes.
 
 ## Personnaliser le panneau
 

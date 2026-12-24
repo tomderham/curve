@@ -12,7 +12,7 @@ No extra software or drivers are needed.
 
 The node receives bit-perfect audio that would otherwise have gone straight to the output interface. Add it from Audio I/O in the editor's right-click menu if it isn't there.
 
-While the node is connected, what macOS and other apps play no longer goes straight to the output interface: you hear it through Curve, so connect the node on to Audio Output. If macOS isn't allowing Curve to record system audio or use the microphone, or the loopback can't start, the node is outlined in orange, and the editor's status bar and the menu bar panel say so, with a button that opens the right page of System Settings.
+When the node is connected, what macOS and other apps play no longer goes straight to the output interface: you hear it through Curve, so connect the node on to Audio Output. If macOS isn't allowing Curve to record system audio or use the microphone, or the loopback can't start, the node is outlined in orange, and the editor's status bar and the menu bar panel say so, with a button that opens the right page of System Settings.
 
 ## Send all system audio to Curve
 

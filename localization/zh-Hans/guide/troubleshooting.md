@@ -77,4 +77,4 @@ Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）
 
 ## Curve 对我的 MIDI 控制器没有反应
 
-检查是否已在 Audio Settings 的 MIDI 输入中启用该控制器，以及映射是否已随预设一起存储。请参阅 [MIDI 控制](midi-control.md)。
+检查是否已在 Audio Settings 的 MIDI 输入中启用该控制器，以及映射是否已随预设一起存储。请参阅[MIDI 控制](midi-control.md)。

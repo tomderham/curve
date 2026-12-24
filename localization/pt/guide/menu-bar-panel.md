@@ -2,7 +2,9 @@
 
 Clique no ícone do Curve na barra de menus para abrir o painel. É nele que você alterna presets, liga e desliga plug-ins e define a saída do Curve, sem abrir o editor. Clique em qualquer lugar fora dele, ou pressione Esc, para fechá-lo.
 
-Para abrir o menu do Curve em vez do painel, como nas versões anteriores, selecione Settings > Preferences..., depois a aba Menu Bar, e ative Use legacy menu.
+![O painel da barra de menus, com presets, presets de master, plug-ins e saída](images/menu-bar-panel@2x.png)
+
+Se você prefere o menu simples que versões anteriores do Curve abriam pelo ícone, selecione Settings > Preferences..., depois a aba Menu Bar, e ative Use legacy menu.
 
 ## Cabeçalho
 
@@ -32,7 +34,7 @@ Os plug-ins do preset atual aparecem com um interruptor para ligar ou desligar c
 
 Enquanto o preset tiver um nó Master, os plug-ins do [master](master.md) também podem ser listados, sob um título Master depois dos do preset. Eles ficam de fora a menos que você peça: no editor do master, clique com o botão direito no nó de um plug-in e selecione Show in Menu Bar Panel. Bypass Effects não os coloca em bypass.
 
-Clique com o botão direito em um plug-in para mais opções: abrir ou fechar a janela dele, Keep Window on Top, Crop Window, e Change Window Crop e Remove Window Crop depois de recortada (consulte [Janelas de plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Para mostrar de novo um plug-in oculto, clique com o botão direito no nó dele no editor e selecione Show in Menu Bar Panel.
+Clique com o botão direito em um plug-in para mais opções: abrir ou fechar a janela dele, Keep Window on Top (veja [Janelas de plug-ins](editor.md)), Bypass, Mute ou Hide from Menu Bar Panel. Para mostrar de novo um plug-in oculto, clique com o botão direito no nó dele no editor e selecione Show in Menu Bar Panel.
 
 Clique em Bypass Effects para colocar todos os efeitos do preset em bypass de uma vez, para comparar o som com e sem eles. Fontes de áudio, como instrumentos, o Player e o Looper, continuam funcionando, assim como os Meters, os Tuners e o Chords. Clique em Turn Effects On para ligá-los de novo. Isso não altera o preset.
 
@@ -48,16 +50,16 @@ Estes controles se aplicam a tudo o que o Curve reproduz, em todos os presets:
 - **Dim:** abaixa a saída do Curve em 20 dB.
 - **Mute:** silencia a saída do Curve.
 
-Eles ficam ativos até você desativá-los, e a barra de status do editor indica quando um deles está ativo. Você também pode mapeá-los para um controlador MIDI. Consulte [Controle MIDI](midi-control.md).
+Eles ficam ativos até você desativá-los, e a barra de status do editor indica quando um deles está ativo. Você também pode mapeá-los para um controlador MIDI. Veja [Controle MIDI](midi-control.md).
 
-O controle deslizante define o volume da própria interface de saída, como o menu de volume do macOS. Enquanto as teclas de volume controlam o volume do próprio Curve, ele controla esse volume. Consulte [Ajustar o volume do Curve com as teclas de volume](keyboard-shortcuts.md). Se não houver nenhum volume que ele possa ajustar, ele não aparece. O medidor à direita mostra o nível de saída do Curve.
+O controle deslizante define o volume da própria interface de saída, como o menu de volume do macOS. Se a interface não tiver um volume que o macOS possa ajustar, o controle deslizante ajusta o volume do próprio Curve. Para que as teclas de volume do seu teclado também ajustem o volume do Curve, ative-as em Volume Keys, na aba Keyboard de Settings > Preferences.... Consulte [Ajustar o volume do Curve com as teclas de volume](keyboard-shortcuts.md). Se não houver nenhum volume que ele possa ajustar, ele não aparece. O medidor à direita mostra o nível de saída do Curve.
 
 ## Rodapé
 
 - **Show Editor:** abre o editor. Quando ele está aberto, o botão o oculta, ou o traz para a frente se estiver atrás de outras janelas ou em outro Space.
 - **Hide Plug-in Windows:** oculta juntas as janelas de plug-in abertas do preset, e Show Plug-in Windows as traz de volta. Consulte [Janelas de plug-ins](editor.md).
 
-Enquanto o Curve tiver um ícone no Dock, esses itens também ficam no menu do ícone: clique nele com o botão direito.
+Quando o Curve está no Dock, você também pode clicar com o botão direito no ícone dele ali para ter os mesmos dois comandos.
 
 ## Personalizar o painel
 

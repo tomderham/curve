@@ -1,6 +1,12 @@
-# EQ para auriculares y AutoEQ
+# EQ y corrección para auriculares
 
-Curve puede configurar un Parametric EQ a partir de un perfil de auriculares medido, para que puedas corregir la respuesta en frecuencia de tus auriculares en todo el audio de tu Mac.
+Los auriculares rara vez suenan equilibrados, y sitúan el sonido dentro de tu cabeza. Curve puede corregir ambas cosas:
+
+- **Parametric EQ** iguala la respuesta en frecuencia de tus auriculares a partir de un perfil medido.
+- **Headphone Crossfeed** deja que cada oído oiga un poco del otro lado, como con altavoces.
+- **Headphone Speaker Emulation** va más allá y coloca dos altavoces en una sala a tu alrededor.
+
+Para usarlos con más de un preset, ponlos en [el máster](master.md). Para corregir también el sonido de tu Mac, consulta [Loopback y audio del sistema](loopback.md).
 
 ## Usar un perfil de auriculares de AutoEQ
 
@@ -42,3 +48,52 @@ Haz doble clic en el nodo Parametric EQ para abrir su ventana. Muestra el EQ com
 - La lista bajo el gráfico muestra todas las bandas, con su ancho como Q y en octavas. Arrastra un valor hacia arriba o hacia abajo para cambiarlo, o haz doble clic en él para escribir uno nuevo.
 
 Para volver a ver la ventana de Apple, haz clic en el botón verde de la barra de título de la ventana, o haz clic derecho en el gráfico y selecciona Show Native UI. Vuelve a hacer clic en el botón verde para volver al gráfico.
+
+## Headphone Crossfeed
+
+Con auriculares, cada oído oye solo su propio canal. El crossfeed deja que cada oído oiga también el otro canal, más bajo y un poco más tarde, como oiría el otro altavoz, para un estéreo más natural. Estéreo.
+
+- **Classic** es un crossfeed con una mezcla fuerte de graves.
+- **Natural** es como tener altavoces en un ángulo (**Angle**) a cada lado de ti (de 15 a 60 grados), con el retardo entre los oídos de una cabeza real, así que los sonidos se sitúan más hacia los lados. Un sonido en el centro sale exactamente como entró.
+- **Amount** fija la cantidad de crossfeed.
+
+Usa el botón de encendido de su ventana para comparar con y sin él.
+
+## Headphone Speaker Emulation
+
+Dos altavoces en una sala, con auriculares. Elige un modelo con los botones de arriba. En ambos modelos, **Ambience** ajusta el volumen de la sala frente a los altavoces (al mínimo, Off, queda solo el sonido directo de los altavoces). Estéreo.
+
+![Headphone Speaker Emulation, con su modelo Natural](images/speaker-emulation@2x.png)
+
+### Classic
+
+El sonido de una sala de control: el Headphone Crossfeed, con algunas reflexiones tempranas y el sonido de la sala.
+
+- **Size** hace que las reflexiones de la sala lleguen más tarde y que su sonido dure más, o al revés.
+- **Damping** acorta el tiempo que resuenan los agudos, para una sala más seca y oscura.
+
+### Natural
+
+Una sala que tú configuras. Calcula las reflexiones de cada pared, del suelo y del techo, las resonancias graves de la sala y cuánto tiempo resuena, todo oído a través de una cabeza medida en una cámara anecoica. Empieza como una sala de control bien tratada: a partir de ahí, cambia el tamaño de la sala, baja Treatment para una sala que resuene más, o sube Reflections para oír sus paredes con más claridad.
+
+La sala:
+
+- **Width**, **Length** y **Height** ajustan su tamaño.
+- **Treatment** ajusta cuánto absorben sus paredes, de desnudas a muy tratadas.
+- **Finish** define de qué están hechos el tratamiento y el suelo. **Panels**, paneles porosos y moqueta, absorbe los agudos al menos tanto como los medios, así que el sonido se oscurece al apagarse. **Wood**, listones de madera y suelo de madera, absorbe los medios más que los agudos, para una sala más brillante.
+- **Reflections** ajusta cuánto del sonido vuelve como reflexiones claras, en lugar de dispersarse en el sonido de la sala.
+- **Console** añade una mesa de mezclas delante de ti, cuya superficie refleja parte del sonido de los altavoces hacia tus oídos y bloquea parte de lo que llega del suelo.
+- **Room EQ** corrige los graves de la sala, como lo haría el ecualizador de una sala de control.
+
+Los altavoces:
+
+- **Monitors** define su tipo: **Mains**, empotrados en la pared frontal, o altavoces **Midfield**, **Coaxial** o **Nearfield** a la altura de los oídos. Mains dispersan menos el sonido que los demás y llegan más abajo en los graves.
+- **Distance** y **Angle** definen dónde están. Cada tipo de altavoz empieza a la distancia desde la que se suele escuchar, hasta que ajustes Distance tú mismo. Si la sala es demasiado pequeña para un ajuste, Distance y Angle muestran lo que cabe, y en una sala más grande vuelve tu ajuste.
+- **Hold Level** mantiene los altavoces igual de fuertes a cualquier Distance, así que al alejarlos lo que más sube es la sala. Desactivado, suenan más bajo al alejarse, como los altavoces reales.
+- Con Mains, te sientas donde te sitúa Distance. Con los demás, te sientas al 38 % del largo de la sala desde la pared frontal, o más atrás si los altavoces lo necesitan.
+
+Tu cabeza:
+
+- **Head** y **Pinna** ajustan esa cabeza a la tuya: una cabeza más grande oye los altavoces más separados, y unas orejas más grandes bajan los picos y valles de los agudos.
+
+Después de un cambio, Natural muestra **Updating…** mientras calcula la nueva sala, lo que puede tardar unos segundos si es grande y desnuda. Hasta entonces oyes los ajustes anteriores.

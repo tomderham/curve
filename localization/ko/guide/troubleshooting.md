@@ -77,4 +77,4 @@ Settings > Preferences...를 선택하고 Release audio interface when idle을 �
 
 ## Curve가 MIDI 컨트롤러에 반응하지 않음
 
-Audio Settings의 MIDI 입력에서 컨트롤러가 활성화되어 있는지, 매핑이 프리셋과 함께 저장되었는지 확인하십시오. [MIDI 컨트롤](midi-control.md)을 참조하십시오.
+Audio Settings의 MIDI 입력에서 컨트롤러가 활성화되어 있는지, 매핑이 프리셋과 함께 저장되었는지 확인하십시오. [MIDI 제어](midi-control.md)를 참고하십시오.

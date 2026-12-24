@@ -94,8 +94,6 @@ Program Numbers...
 Save Plug-in State
 Search Apple Music
 Use Curve's Bypass
-Change Window Crop
-Remove Window Crop
 Save window layout
 Choose Controls...
 Show Log in Finder
@@ -186,7 +184,6 @@ Sync to Tempo
 Vary by Scene
 2nd to 3rd Up
 Digital Delay
-Model Loaders
 Live Controls
 Only the Name
 Previous Slot
@@ -224,7 +221,6 @@ Scan failed
 Show Editor
 Use this EQ
 Volume Keys
-Crop Window
 Immediately
 Stop at End
 Transformer

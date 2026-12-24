@@ -2,7 +2,9 @@
 
 点按菜单栏中的 Curve 图标即可打开面板。你可以在这里切换预设、打开或关闭插件，以及设置 Curve 的输出，而无需打开编辑器。点按面板外的任意位置或按 Esc 键即可关闭面板。
 
-如果想像早期版本那样打开 Curve 的菜单，请选择 Settings > Preferences...，然后选择 Menu Bar 标签页，并打开 Use legacy menu。
+![菜单栏面板，显示预设、母线预设、插件和输出](images/menu-bar-panel@2x.png)
+
+如果你更喜欢早期版本的 Curve 从图标打开的简单菜单，请选择 Settings > Preferences...，再选择 Menu Bar 标签页，然后打开 Use legacy menu。
 
 ## 顶部
 
@@ -32,7 +34,7 @@
 
 当预设有 Master 节点时，也可以列出[母线](master.md)中的插件，它们位于预设的插件之后的 Master 标题下。除非你要求，否则它们不会列出：在母线的编辑器中右键点按插件的节点，然后选择 Show in Menu Bar Panel。Bypass Effects 不会旁通它们。
 
-右键点按插件可获得更多选项：打开或关闭其窗口、Keep Window on Top、Crop Window，裁剪后还有 Change Window Crop 和 Remove Window Crop（请参阅[插件窗口](editor.md)），以及 Bypass、Mute 或 Hide from Menu Bar Panel。要再次显示隐藏的插件，请在编辑器中右键点按其节点，然后选择 Show in Menu Bar Panel。
+右键点按插件可查看更多选项：打开或关闭其窗口、Keep Window on Top（请参阅[插件窗口](editor.md)）、Bypass、Mute 或 Hide from Menu Bar Panel。要再次显示隐藏的插件，请在编辑器中右键点按其节点，然后选择 Show in Menu Bar Panel。
 
 点按 Bypass Effects 可一次旁通预设中的所有效果，以便比较有无效果时的声音。音频源（例如乐器、Player 和 Looper）以及 Meter、Tuner 和 Chords 会继续运行。点按 Turn Effects On 可重新打开效果。这不会更改预设。
 
@@ -48,16 +50,16 @@
 - **Dim：** 将 Curve 的输出降低 20 dB。
 - **Mute：** 将 Curve 的输出静音。
 
-它们会一直保持打开，直到你将其关闭，并且任一项打开时，编辑器的状态栏都会提示。你也可以将它们映射到 MIDI 控制器。请参阅 [MIDI 控制](midi-control.md)。
+它们会一直保持打开，直到你将其关闭，并且任一项打开时，编辑器的状态栏都会提示。你也可以将它们映射到 MIDI 控制器。请参阅[MIDI 控制](midi-control.md)。
 
-滑块用于设置输出接口自身的音量，就像 macOS 的音量菜单一样。当音量键改为设置 Curve 自己的音量时，滑块也会设置该音量。请参阅[用音量键设置 Curve 的音量](keyboard-shortcuts.md)。如果没有可以设置的音量，滑块不会显示。右侧的电平表显示 Curve 的输出电平。
+滑块用于设置输出接口自身的音量，就像 macOS 的音量菜单一样。如果接口没有 macOS 可以设置的音量，滑块会改为设置 Curve 自身的音量。要让键盘的音量键也设置 Curve 的音量，请在 Settings > Preferences... 的 Keyboard 标签页中，在 Volume Keys 下打开它们。请参阅[用音量键设置 Curve 的音量](keyboard-shortcuts.md)。如果没有可以设置的音量，滑块不会显示。右侧的电平表显示 Curve 的输出电平。
 
 ## 底部
 
 - **Show Editor：** 打开编辑器。编辑器打开时，此按钮会隐藏它；如果编辑器位于其他窗口后面或在另一个空间中，则会将它移到最前面。
 - **Hide Plug-in Windows：** 同时隐藏预设中已打开的插件窗口，Show Plug-in Windows 则可将它们重新显示。请参阅[插件窗口](editor.md)。
 
-当 Curve 在程序坞中有图标时，这些按钮也位于该图标的菜单中：右键点按图标即可。
+当 Curve 位于程序坞中时，你也可以右键点按其图标，使用同样的两个命令。
 
 ## 自定面板
 

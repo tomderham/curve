@@ -2,7 +2,9 @@
 
 메뉴 막대에서 Curve의 아이콘을 클릭하면 패널이 열립니다. 편집기를 열지 않고도 여기에서 프리셋을 전환하고, 플러그인을 켜고 끄고, Curve의 출력을 설정합니다. 패널 바깥 아무 곳이나 클릭하거나 Esc 키를 누르면 닫힙니다.
 
-이전 버전처럼 대신 Curve의 메뉴를 열려면 Settings > Preferences...를 선택한 다음 Menu Bar 탭에서 Use legacy menu를 켭니다.
+![프리셋, 마스터 프리셋, 플러그인, 출력이 있는 메뉴 막대 패널](images/menu-bar-panel@2x.png)
+
+이전 버전의 Curve가 아이콘에서 열던 간단한 메뉴가 더 좋다면, Settings > Preferences...를 선택하고 Menu Bar 탭에서 Use legacy menu를 켜십시오.
 
 ## 헤더
 
@@ -32,7 +34,7 @@
 
 프리셋에 Master 노드가 있는 동안에는 [마스터](master.md)의 플러그인도 프리셋의 플러그인 뒤에 Master 제목 아래 표시할 수 있습니다. 직접 지정하지 않으면 표시되지 않습니다: 마스터 편집기에서 플러그인의 노드를 오른쪽 클릭하고 Show in Menu Bar Panel을 선택하십시오. Bypass Effects는 이 플러그인들을 바이패스하지 않습니다.
 
-플러그인을 오른쪽 클릭하면 더 많은 옵션이 있습니다: 창 열기 또는 닫기, Keep Window on Top, Crop Window, 자른 뒤에는 Change Window Crop과 Remove Window Crop([플러그인 창](editor.md) 참조), Bypass, Mute, Hide from Menu Bar Panel. 숨긴 플러그인을 다시 표시하려면 편집기에서 노드를 오른쪽 클릭하고 Show in Menu Bar Panel을 선택합니다.
+플러그인을 오른쪽 클릭하면 창 열기 또는 닫기, Keep Window on Top([플러그인 창](editor.md) 참고), Bypass, Mute, Hide from Menu Bar Panel 등의 옵션이 나옵니다. 숨긴 플러그인을 다시 표시하려면 편집기에서 노드를 오른쪽 클릭하고 Show in Menu Bar Panel을 선택합니다.
 
 Bypass Effects를 클릭하면 프리셋의 모든 효과를 한 번에 바이패스하여 효과가 있을 때와 없을 때를 비교할 수 있습니다. 악기, Player, Looper 같은 오디오 소스와 Meter, Tuner, Chords는 계속 작동합니다. 다시 켜려면 Turn Effects On을 클릭합니다. 프리셋은 바뀌지 않습니다.
 
@@ -48,16 +50,16 @@ Bypass Effects를 클릭하면 프리셋의 모든 효과를 한 번에 바이�
 - **Dim:** Curve의 출력을 20 dB 줄입니다.
 - **Mute:** Curve의 출력을 음소거합니다.
 
-이 항목들은 끌 때까지 켜져 있으며, 켜져 있으면 편집기의 상태 막대에 표시됩니다. MIDI 컨트롤러에 매핑할 수도 있습니다. [MIDI 컨트롤](midi-control.md)을 참조하십시오.
+이 항목들은 끌 때까지 켜져 있으며, 켜져 있으면 편집기의 상태 막대에 표시됩니다. MIDI 컨트롤러에 매핑할 수도 있습니다. [MIDI 제어](midi-control.md)를 참고하십시오.
 
-슬라이더는 macOS의 음량 메뉴처럼 출력 인터페이스 자체의 음량을 조절합니다. 음량 키가 대신 Curve 자체의 음량을 조절하는 동안에는 슬라이더도 그 음량을 조절합니다. [음량 키로 Curve의 음량 조절](keyboard-shortcuts.md)을 참조하십시오. 조절할 수 있는 음량이 없으면 슬라이더는 표시되지 않습니다. 오른쪽의 미터는 Curve의 출력 레벨을 보여 줍니다.
+슬라이더는 macOS의 음량 메뉴처럼 출력 인터페이스 자체의 음량을 조절합니다. 인터페이스에 macOS가 조절할 수 있는 음량이 없으면 슬라이더는 대신 Curve 자체의 음량을 조절합니다. 키보드의 음량 키로도 Curve의 음량을 조절하려면 Settings > Preferences...의 Keyboard 탭에 있는 Volume Keys에서 켜십시오. [음량 키로 Curve의 음량 조절](keyboard-shortcuts.md)을 참조하십시오. 조절할 수 있는 음량이 없으면 슬라이더는 표시되지 않습니다. 오른쪽의 미터는 Curve의 출력 레벨을 보여 줍니다.
 
 ## 하단
 
 - **Show Editor:** 편집기를 엽니다. 편집기가 열려 있으면 이 버튼으로 편집기를 숨기거나, 다른 창 뒤에 있거나 다른 Space에 있을 때 앞으로 가져옵니다.
 - **Hide Plug-in Windows:** 프리셋의 열려 있는 플러그인 창을 함께 숨기며, Show Plug-in Windows로 다시 보이게 합니다. [플러그인 창](editor.md)을 참조하십시오.
 
-Curve에 Dock 아이콘이 있는 동안에는 이 항목들이 아이콘의 메뉴에도 있습니다. 아이콘을 오른쪽 클릭하십시오.
+Curve가 Dock에 있으면 Dock의 아이콘을 오른쪽 클릭해도 같은 두 명령을 쓸 수 있습니다.
 
 ## 패널 사용자화
 

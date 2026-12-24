@@ -1551,15 +1551,15 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
 
         // StringArrays, which own their names (an initializer_list in a pair wouldn't outlive the line)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
-            { "Model Loaders",   { "IR Loader", "NAM Loader" } },
-            { "Headphones",      { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
-            { "Level",           { "Gain", "Volume", "Noise Gate", "Compressor", "Clipper", "Meter" } },
-            { "Stereo",          { "Pan", "Stereo Utility", "Widener", "Mid/Side Encoder", "Mid/Side Decoder" } },
-            { "Time and Phase",  { "Sample Delay", "Invert Phase" } },
-            { "Compare",         { "A/B Switch (Inputs)", "A/B Switch (Outputs)" } },
-            { "Tuning",          { "Tuner", "Chords" } },
-            { "Effects",         { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
-            { "Record and Play", { "Audio Recorder", "Looper", "Player", "Loop Player", "Metronome" } },
+            { "Dynamics",           { "Noise Gate", "Compressor", "Clipper", "Volume" } },
+            { "Headphones",         { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
+            { "Amps and Cabinets",  { "NAM Loader", "IR Loader" } },
+            { "Effects",            { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Saturation", "Tape Echo", "Tremolo" } },
+            { "Tuning",             { "Tuner", "Chords" } },
+            { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
+            { "Loops",              { "Looper", "Loop Player" } },
+            { "Record and Play",    { "Audio Recorder", "Player", "Metronome" } },
+            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
         };
 
         // Each heading starts its group, so no line between them
@@ -2444,6 +2444,19 @@ void MainHostWindow::newMasterPreset()
     });
 }
 
+// Shown once a preset's saved over with its window layout kept: if the windows aren't as in it, says how
+// to save them too
+static juce::String describeSave (const PluginGraph& graph)
+{
+    const auto saved = "Saved \"" + graph.getFile().getFileNameWithoutExtension() + "\".";
+
+    return graph.windowsDifferFromLayout()
+             ? saved + " To save the window layout too, use the button beside the lock."
+             : saved;
+}
+
+static int getSaveMessageTime (const PluginGraph& graph)  { return graph.windowsDifferFromLayout() ? 8000 : 3000; }
+
 void MainHostWindow::saveMasterPreset (bool asNewPreset)
 {
     if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
@@ -2475,6 +2488,8 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
 
         if (w->graphHolder->graph != nullptr)
             w->graphHolder->graph->sendChangeMessage();
+
+        w->graphHolder->showStatusMessage (describeSave (m), getSaveMessageTime (m));
     };
 
     if (! asNewPreset && current.existsAsFile())
@@ -2615,7 +2630,7 @@ void MainHostWindow::savePreset()
         }
 
         g.setLastDocumentOpened (file);
-        graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
+        graphHolder->showStatusMessage (describeSave (g), getSaveMessageTime (g));
     });
 }
 

@@ -80,4 +80,4 @@ Preferences विंडो में पाँच टैब हैं। Curve 
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | कंट्रोलर पर ऐसे बटन जो प्लग-इन विंडो दिखाते या छिपाते हैं, उन्हें वापस वैसे रखते हैं जैसे विंडो लेआउट में हैं, या Curve के आउटपुट स्विच बदलते हैं। [पूरे ऐप के कंट्रोल](midi-control.md) देखें। | |
 | Next Master, Previous Master | कंट्रोलर पर ऐसे बटन जो अगले या पिछले [मास्टर प्रीसेट](master.md) पर स्विच करते हैं। | |
 
-लोड किए गए प्रीसेट की अपनी MIDI मैपिंग एडिटर के मेनू में MIDI Mappings for Current Preset... में हैं। [MIDI कंट्रोल](midi-control.md) देखें।
+लोड किए गए प्रीसेट की अपनी MIDI मैपिंग एडिटर के मेनू में MIDI Mappings for Current Preset... में हैं। देखें [MIDI कंट्रोल](midi-control.md)।

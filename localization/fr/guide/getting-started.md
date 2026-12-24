@@ -45,6 +45,8 @@ Un preset est une chaîne de nœuds connectés dans l’éditeur. Si l’éditeu
 5. Double-cliquez sur le nœud du plug-in pour ouvrir sa fenêtre et le régler.
 6. Sélectionnez Save As Preset... dans le menu de Curve et donnez un nom au preset.
 
+Un preset n’a besoin de rien d’autre. Si vous voulez la même correction pour casque ou enceintes, ou d’autres plug-ins, après chaque preset, vous pourrez plus tard relier vos presets à un nœud Master au lieu de les relier directement à Audio Output. Voir [Le master](master.md).
+
 Si un preset n’utilise pas le nœud Interface Loopback (In), supprimez-le ou laissez au moins ses broches non connectées. Sinon, il peut couper votre audio.
 
 Soyez prudent avec les routages inhabituels. Curve offre une certaine protection contre les boucles de rétroaction, mais une mauvaise configuration peut tout de même endommager votre matériel ou votre audition.
@@ -58,5 +60,6 @@ Soyez prudent avec les routages inhabituels. Curve offre une certaine protection
 
 - [Le panneau de la barre des menus](menu-bar-panel.md)
 - [Presets](presets.md)
-- [EQ de casque et AutoEQ](eq-and-autoeq.md)
+- [Le master](master.md)
+- [EQ et correction pour casque](eq-and-autoeq.md)
 - [Loopback et audio du système](loopback.md)

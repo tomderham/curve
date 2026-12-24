@@ -2113,10 +2113,10 @@ class GraphEditorPanel::PluginPicker final : public Component,
                                              private KeyListener
 {
 public:
-    PluginPicker (const PopupMenu& menu, std::function<void (int)> chosen)
+    PluginPicker (const PopupMenu& menuToList, std::function<void (int)> chosen)
         : onChosen (std::move (chosen))
     {
-        collect (menu, {}, entries);
+        collect (menuToList, {}, entries);
 
         search.setTextToShowWhenEmpty ("Search plug-ins", Curve::Colours::dimText);
         search.setFont (FontOptions (14.0f));
@@ -2296,6 +2296,9 @@ private:
     {
         choose (row);
     }
+
+    // The search field's keys, as its listener
+    using Component::keyPressed;
 
     bool keyPressed (const KeyPress& key, Component*) override
     {

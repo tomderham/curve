@@ -77,4 +77,4 @@ Settings > Preferences... चुनें और Release audio interface when id
 
 ## Curve मेरे MIDI कंट्रोलर पर प्रतिक्रिया नहीं देता
 
-जाँचें कि कंट्रोलर Audio Settings में MIDI इनपुट के अंतर्गत चालू है, और मैपिंग प्रीसेट के साथ सेव की गई थी। [MIDI कंट्रोल](midi-control.md) देखें।
+जाँचें कि कंट्रोलर Audio Settings में MIDI इनपुट के अंतर्गत चालू है, और मैपिंग प्रीसेट के साथ सेव की गई थी। देखें [MIDI कंट्रोल](midi-control.md)।
