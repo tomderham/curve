@@ -389,6 +389,15 @@ IRLoaderNode::IRLoaderNode()
     nextParam = add (InternalParameter::makeBool ("nextIr", "Next IR", false));
     previousParam = add (InternalParameter::makeBool ("previousIr", "Previous IR", false));
 
+    // Last, so the others keep their places for a host that goes by them
+    {
+        InternalParameter::Options options;
+        options.label = "%";
+        options.valueToText = [] (float v) { return v < 0.05f ? juce::String ("Off") : juce::String (juce::jmax (1, juce::roundToInt (v))) + "%"; };
+        options.textToValue = [] (const juce::String& text) { return text.trim().getFloatValue(); };   // "Off" is 0
+        overloadParam = add (std::make_unique<InternalParameter> ("overload", "Overload", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, options));
+    }
+
     for (auto* p : { nextParam, previousParam, lengthParam })
         p->addListener (this);
 
@@ -526,6 +535,7 @@ ConvolutionDsp::Settings IRLoaderNode::currentSettings() const
     s.highCutHz = highCutParam->get();
     s.width = widthParam->get() / 100.0;
     s.levelDb = levelParam->get();
+    s.overload = overloadParam->get() / 100.0;
     s.autoLevel = autoLevelParam->isOn();
     return s;
 }
@@ -684,7 +694,7 @@ void IRLoaderNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("IR_LOADER_SETTINGS");
     xml.setAttribute ("file", file.getFullPathName());
-    for (auto* p : { mixParam, lengthParam, preDelayParam, lowCutParam, highCutParam, widthParam, levelParam })
+    for (auto* p : { mixParam, lengthParam, preDelayParam, lowCutParam, highCutParam, widthParam, levelParam, overloadParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { autoLevelParam, bypassParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
@@ -710,7 +720,7 @@ void IRLoaderNode::setStateInformation (const void* data, int sizeInBytes)
     if (xml == nullptr || ! xml->hasTagName ("IR_LOADER_SETTINGS"))
         return;
 
-    for (auto* p : { mixParam, lengthParam, preDelayParam, lowCutParam, highCutParam, widthParam, levelParam })
+    for (auto* p : { mixParam, lengthParam, preDelayParam, lowCutParam, highCutParam, widthParam, levelParam, overloadParam })
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
     autoLevelParam->set (xml->getBoolAttribute ("autoLevel", true) ? 1.0f : 0.0f);
     bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);

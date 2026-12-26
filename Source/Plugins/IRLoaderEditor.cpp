@@ -13,8 +13,8 @@
 */
 
 // The IR Loader's window: the file (◀ ▶ through its folder, its name a list of the folder's IRs,
-// Open...), a picture of the IR with what Length leaves off shaded, and Length, Pre-delay, Low Cut,
-// High Cut and Width on the panel; Level, Mix and Auto Level below it. A file dropped anywhere on it
+// Open...), a picture of the IR with what Length leaves off shaded, and Overload, Length, Pre-delay,
+// Low Cut, High Cut and Width on the panel; Level, Mix and Auto Level below it. A file dropped anywhere on it
 // is opened.
 
 #include "IRLoaderNode.h"
@@ -78,6 +78,7 @@ public:
         content.addAndMakeVisible (panel);
         panel.toBack();
 
+        setUpKnob (overloadSlider, overloadLabel, "Overload", 0.0, "Distorts the lows, as a guitar speaker pushed hard does");
         setUpKnob (lengthSlider, lengthLabel, "Length", 100.0, "How much of the IR plays; lower shortens the tail");
         setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 0.0, "Gap before the IR's sound starts");
         setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the IR's sound");
@@ -122,12 +123,13 @@ public:
         fileButton.setBounds (80, rowTop, openButton.getX() - 6 - 80, 24);
         picture.setBounds (L::well (width, 78, 90));
 
-        const int slot = (width - 20) / 5;
-        L::placeKnobInSlot (lengthSlider, lengthLabel, 0, slot, knobsTop);
-        L::placeKnobInSlot (preDelaySlider, preDelayLabel, 1, slot, knobsTop);
-        L::placeKnobInSlot (lowCutSlider, lowCutLabel, 2, slot, knobsTop);
-        L::placeKnobInSlot (highCutSlider, highCutLabel, 3, slot, knobsTop);
-        L::placeKnobInSlot (widthSlider, widthLabel, 4, slot, knobsTop);
+        const int slot = (width - 20) / 6;
+        L::placeKnobInSlot (overloadSlider, overloadLabel, 0, slot, knobsTop);
+        L::placeKnobInSlot (lengthSlider, lengthLabel, 1, slot, knobsTop);
+        L::placeKnobInSlot (preDelaySlider, preDelayLabel, 2, slot, knobsTop);
+        L::placeKnobInSlot (lowCutSlider, lowCutLabel, 3, slot, knobsTop);
+        L::placeKnobInSlot (highCutSlider, highCutLabel, 4, slot, knobsTop);
+        L::placeKnobInSlot (widthSlider, widthLabel, 5, slot, knobsTop);
 
         // Below it, how the IR's sound sits against the input
         L::placeKnobInSlot (levelSlider, levelLabel, 0, slot, panelBottom + L::belowGap, L::ownKnobHeight);
@@ -245,12 +247,13 @@ private:
     juce::TextButton previousButton, nextButton, fileButton, openButton;
     Curve::Faceplate::Backdrop panel;   // charcoal: a copper one would be brown
     IRPicture picture { irAccent };
-    juce::Slider lengthSlider, preDelaySlider, lowCutSlider, highCutSlider, widthSlider, levelSlider, mixSlider;
-    juce::Label lengthLabel, preDelayLabel, lowCutLabel, highCutLabel, widthLabel, levelLabel, mixLabel;
+    juce::Slider overloadSlider, lengthSlider, preDelaySlider, lowCutSlider, highCutSlider, widthSlider, levelSlider, mixSlider;
+    juce::Label overloadLabel, lengthLabel, preDelayLabel, lowCutLabel, highCutLabel, widthLabel, levelLabel, mixLabel;
     juce::ToggleButton autoLevelButton { "Auto Level" };
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Component::SafePointer<juce::CallOutBox> fileList;    // while it's open
 
+    InternalSliderBinding overloadBinding   { node.getOverloadParameter(), overloadSlider };
     InternalSliderBinding lengthBinding     { node.getLengthParameter(), lengthSlider };
     InternalSliderBinding preDelayBinding   { node.getPreDelayParameter(), preDelaySlider };
     InternalSliderBinding lowCutBinding     { node.getLowCutParameter(), lowCutSlider };

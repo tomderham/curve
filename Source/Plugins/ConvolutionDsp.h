@@ -50,7 +50,8 @@
 // Player: what's around the engine, on the audio thread. Engines are built elsewhere (a loader
 // thread) and handed over without locks; changing the IR crossfades from the old engine to the new
 // over 50 ms. Pre-delay (crossfaded when it changes), Width, Low Cut and High Cut, Level, the IR's
-// own level match (Auto Level), and Mix. With no IR, the input passes through.
+// own level match (Auto Level), and Mix. Overload, ahead of the IR, is what a speaker pushed hard adds
+// (see SpeakerOverloadDsp.h). With no IR, the input passes through.
 //
 // Also here: building an engine from a file's channels (mono, stereo or true stereo; trimmed to
 // Length with a fade), the level match, and the offline resampler that brings an IR to the
@@ -66,6 +67,7 @@
 #include <iterator>
 #include <memory>
 #include <vector>
+#include "SpeakerOverloadDsp.h"
 
 namespace ConvolutionDsp
 {
@@ -815,6 +817,7 @@ struct Settings
     double highCutHz = 20000.0;    // at or above 20 kHz: off
     double width = 1.0;            // 0 mono, 1 as the IR has it, 2 twice as wide
     double levelDb = 0.0;
+    double overload = 0.0;         // 0 off, to 1
     bool autoLevel = true;
 };
 
@@ -859,6 +862,8 @@ public:
         for (auto* set : { &dry, &delayed, &wet, &wetOld })
             for (auto& b : *set)
                 b.assign ((size_t) blockSize, 0.0f);
+        for (auto& s : speakers)
+            s.prepare (rate);
 
         reset();
     }
@@ -868,6 +873,11 @@ public:
         for (auto& d : delay)
             std::fill (d.begin(), d.end(), 0.0f);
         writePos = 0;
+        for (auto& s : speakers)
+        {
+            s.setAmount (settings.overload);
+            s.reset();
+        }
         for (auto& f : lowCut)  f.reset();
         for (auto& f : highCut) f.reset();
         if (current != nullptr)
@@ -999,6 +1009,8 @@ private:
         // input summed into it) or two
         const int size = (int) delay[0].size();
         const double delayStep = 1.0 / (0.03 * rate);
+        for (auto& s : speakers)
+            s.setAmount (settings.overload);
         for (int k = 0; k < n; ++k)
         {
             if (delayFade >= 1.0 && targetDelaySamples() != delaySamples)
@@ -1012,7 +1024,7 @@ private:
                 float x = dry[(size_t) c][(size_t) k];
                 if (inputs == 1 && ! monoInput)
                     x = 0.5f * (dry[0][(size_t) k] + dry[1][(size_t) k]);
-                delay[(size_t) c][(size_t) writePos] = x;
+                delay[(size_t) c][(size_t) writePos] = speakers[(size_t) c].process (x);
             }
 
             for (int c = 0; c < inputs; ++c)
@@ -1113,6 +1125,7 @@ private:
     int writePos = 0, delaySamples = 0, nextDelaySamples = 0;
     double delayFade = 1.0, fade = 1.0;
     double mixNow = 1.0, levelNow = 1.0, autoNow = 1.0, presenceNow = 0.0;
+    std::array<SpeakerOverloadDsp::Speaker, 2> speakers;
     std::array<Biquad, 2> lowCut, highCut;
     std::array<double, 2> filtersFor {};
 };

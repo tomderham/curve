@@ -147,7 +147,48 @@ int main()
         check ("plays it: the click 10 samples later, on both sides", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-4f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-4f
                                                                        && std::abs (out.getSample (0, 0)) < 1.0e-5f);
 
-        node.getAutoLevelParameter().set (1.0f);
+// Overload, at a level that pushes the lows: none until it's on, then a 2nd harmonic; nothing in the dry sound
+        const auto secondHarmonic = [&] (float amount, float mix)
+        {
+            node.getOverloadParameter().set (amount);
+            node.getMixParameter().set (mix);
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> b (2, 64);
+            double re = 0.0, im = 0.0;
+            for (int n = 0; n < 96000; ++n)
+            {
+                if (n % 64 == 0)
+                {
+                    for (int k = 0; k < 64; ++k)
+                        for (int ch = 0; ch < 2; ++ch)
+                            b.setSample (ch, k, (float) std::sin (juce::MathConstants<double>::twoPi * 80.0 * (n + k) / 48000.0));
+                    node.processBlock (b, midi);
+                }
+                if (n >= 48000)
+                {
+                    re += b.getSample (0, n % 64) * std::cos (juce::MathConstants<double>::twoPi * 160.0 * n / 48000.0);
+                    im += b.getSample (0, n % 64) * std::sin (juce::MathConstants<double>::twoPi * 160.0 * n / 48000.0);
+                }
+            }
+            return std::sqrt (re * re + im * im) / 24000.0;
+        };
+        auto& overload = node.getOverloadParameter();
+        check ("Overload is off at first, and says so", overload.get() == 0.0f && overload.getText (overload.getValue(), 16) == "Off");
+        check ("Overload off: no harmonics", secondHarmonic (0.0f, 100.0f) < 1.0e-5);
+        check ("on: a 2nd harmonic", secondHarmonic (50.0f, 100.0f) > 0.01);
+        check ("not in the dry sound", secondHarmonic (50.0f, 0.0f) < 1.0e-5);
+        {
+            juce::MemoryBlock state;
+            node.getStateInformation (state);
+            IRLoaderNode other;
+            other.setStateInformation (state.getData(), (int) state.getSize());
+            check ("and it's saved", other.getOverloadParameter().get() == 50.0f);
+        }
+        overload.set (0.0f);
+        node.getMixParameter().set (100.0f);
+        impulseResponse (node, 64, true, 1.0);
+
+                node.getAutoLevelParameter().set (1.0f);
         const auto matched = impulseResponse (node, 256);
         check ("Auto Level brings it to 0 dB", std::abs (matched.getSample (0, 10) - 1.0f) < 1.0e-3f);
 

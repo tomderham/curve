@@ -31,7 +31,7 @@
     right, right to left, right to right). Brought to the session's sample rate when loaded. No
     latency, whatever the IR's length. The file's path is saved, not the file.
 
-    Length (a share of the IR, faded out), Pre-delay, Low Cut and High Cut, Width, Level, Auto
+    Overload (what a speaker pushed hard adds, ahead of the IR), Length (a share of the IR, faded out), Pre-delay, Low Cut and High Cut, Width, Level, Auto
     Level (matches each IR's level), and Mix. ◀ ▶ step through the IRs in the file's folder, as
     parameters, so MIDI can do it too.
 
@@ -129,6 +129,7 @@ public:
     InternalParameter& getHighCutParameter() noexcept     { return *highCutParam; }
     InternalParameter& getWidthParameter() noexcept       { return *widthParam; }
     InternalParameter& getLevelParameter() noexcept       { return *levelParam; }
+    InternalParameter& getOverloadParameter() noexcept    { return *overloadParam; }
     InternalParameter& getAutoLevelParameter() noexcept   { return *autoLevelParam; }
     InternalParameter& getBypassParam() noexcept          { return *bypassParam; }
     InternalParameter& getNextParameter() noexcept        { return *nextParam; }
@@ -160,6 +161,7 @@ private:
     InternalParameter* bypassParam = nullptr;
     InternalParameter* nextParam = nullptr;
     InternalParameter* previousParam = nullptr;
+    InternalParameter* overloadParam = nullptr;
 
     juce::File file;
     ConvolutionDsp::Player player;

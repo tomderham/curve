@@ -319,6 +319,7 @@ Two Pages
 Metronome
 Low Decay
 Pre-delay
+Overload
 Core Size
 Character
 Normalize
