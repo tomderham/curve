@@ -36,13 +36,13 @@
       Transparent (with a three-way Clip switch), OD (Normal and Turbo paths) and Clean Blend.
     - Distortion: diodes to ground: Rodent (an LM308, hand-derived), DS, Guv and Shred.
     - Fuzz: two transistors: Face (germanium) and FY (silicon), behind a passive pickup's impedance.
-    - Boost: Treble (a germanium treble booster with a Range switch, behind a pickup), Op-Amp and
-      JFET (with Bright and +Boost switches). Their Boost knob is real gain, as on the pedal, and
-      they have no Level: the level match holds the level only as Drive moves.
+    - Boost: Treble (a germanium treble booster with a Range switch, behind a pickup), Op-Amp,
+      JFET (with Bright and +Boost switches) and Tube (one triode stage). Their Boost knob is real gain, as on the pedal, and
+      the level match holds the level only as Drive moves.
 
     The circuits other than the hand-derived ones run as whole netlists (SaturationPedals.h). Each
     shows its own knobs; they share Gain, Tone, Bass, Mid, Treble, Contour and Level where the
-    meaning matches. Level is a flat gain after the level match (Volume on the Distortion and Fuzz).
+    meaning matches. Level is a flat gain after the level match (Volume on the Distortion, Fuzz and Boost).
 
     All have Drive, which sets how hard the model is driven; the level is matched, so a signal at
     -12 dBFS stays at the same level (on Drive, a guitar peaking there stays about as loud, see
@@ -63,7 +63,7 @@ public:
     enum class OverdriveCircuit { classic = 0, asymmetric = 1, transparent = 2, turbo = 3, cleanBlend = 4 };
     enum class DistortionCircuit { filter = 0, scooped = 1, led = 2, contour = 3 };
     enum class FuzzCircuit { germanium = 0, twoStage = 1 };
-    enum class BoostCircuit { treble = 0, opAmp = 1, jfet = 2 };
+    enum class BoostCircuit { treble = 0, opAmp = 1, jfet = 2, tube = 3 };
 
     /** Saturation: Tape, Transformer and Tube. Drive: Overdrive, Distortion, Fuzz and Boost. Each
         hosts only its own models' parameters (the others are kept, unhosted, at their defaults). */
@@ -149,7 +149,7 @@ public:
     OverdriveCircuit getOverdriveCircuit() const noexcept   { return (OverdriveCircuit) juce::jlimit (0, 4, overdriveCircuitParam->getIndex()); }
     DistortionCircuit getDistortionCircuit() const noexcept { return (DistortionCircuit) juce::jlimit (0, 3, distortionCircuitParam->getIndex()); }
     FuzzCircuit getFuzzCircuit() const noexcept             { return (FuzzCircuit) juce::jlimit (0, 1, fuzzCircuitParam->getIndex()); }
-    BoostCircuit getBoostCircuit() const noexcept           { return (BoostCircuit) juce::jlimit (0, 2, boostCircuitParam->getIndex()); }
+    BoostCircuit getBoostCircuit() const noexcept           { return (BoostCircuit) juce::jlimit (0, 3, boostCircuitParam->getIndex()); }
 
     /** The model's circuit (0 for the models without a choice). */
     int getCircuit (Model) const noexcept;
@@ -213,7 +213,7 @@ private:
         void setControls (const SaturationDsp::TapeControls&, const SaturationDsp::TransformerControls&,
                           const SaturationDsp::Pedals::Knobs& tubeKnobs, const SaturationDsp::OverdriveControls&,
                           const SaturationDsp::DistortionControls&, const SaturationDsp::Pedals::Knobs&,
-                          const std::array<SaturationDsp::Pedals::Knobs, 3>& boostKnobs) noexcept;
+                          const std::array<SaturationDsp::Pedals::Knobs, 4>& boostKnobs) noexcept;
         void prepare (double sampleRate, int channels);
         void prepare (Model, int circuit, bool turbo, double sampleRate, int channels);   // only the one
         void reset() noexcept;
@@ -236,15 +236,16 @@ private:
               twoStage { SaturationDsp::Pedals::TwoStageFuzz::design },
               trebleBoost { SaturationDsp::Pedals::TrebleBooster::design },
               opAmpBoost { SaturationDsp::Pedals::OpAmpBooster::design },
-              jfetBoost { SaturationDsp::Pedals::JfetBooster::design };
+              jfetBoost { SaturationDsp::Pedals::JfetBooster::design },
+              tubeBoost { SaturationDsp::Pedals::TubeBooster::design };
 
         /** The drive pedals', which share their knobs (the boosts' then replaced). */
-        std::array<Pedal*, 12> pedals() noexcept
+        std::array<Pedal*, 13> pedals() noexcept
         {
             return { &transparent, &turboNormal, &turboBoosted, &cleanBlend, &scooped, &led, &contour, &germanium, &twoStage,
-                     &trebleBoost, &opAmpBoost, &jfetBoost };
+                     &trebleBoost, &opAmpBoost, &jfetBoost, &tubeBoost };
         }
-        std::array<Pedal*, 3> boosts() noexcept { return { &trebleBoost, &opAmpBoost, &jfetBoost }; }
+        std::array<Pedal*, 4> boosts() noexcept { return { &trebleBoost, &opAmpBoost, &jfetBoost, &tubeBoost }; }
     };
 
     /** Every model's controls, from the parameters. */
@@ -256,7 +257,7 @@ private:
         SaturationDsp::OverdriveControls o;
         SaturationDsp::DistortionControls d;
         SaturationDsp::Pedals::Knobs k;
-        std::array<SaturationDsp::Pedals::Knobs, 3> b;
+        std::array<SaturationDsp::Pedals::Knobs, 4> b;
     };
     ControlSet makeControls() const;
 

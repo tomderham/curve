@@ -1111,6 +1111,49 @@ namespace JfetBooster
 }
 
 //==============================================================================
+/** A tube boost: one 12AX7 stage, on 190 V with a 100k plate resistor, as the clean path of a tube
+    echo pedal, its echo turned down. The small cap across the cathode resistor lets the full gain
+    through above about 2 kHz only, for a lift in the treble. The Boost pot is after the tube: it
+    sets the level, not how hard the tube works. */
+namespace TubeBooster
+{
+    inline const SaturationCircuit::TriodeModel triode {};
+
+    inline void build (Circuit& c, Wiring& w)
+    {
+        const auto n = [&c] { return c.node(); };
+        const int in = n(), g = n(), p = n(), k = n(), ht = n(), a = n(), r = n(), x = n(), v = n(), out = n();
+        c.input (in);
+        c.supply (ht, 190.0);
+        c.resistor (in, g, 47e3);
+        c.resistor (g, Circuit::ground, 1e6);
+        c.capacitor (g, Circuit::ground, 100e-12);   // the triode's own, grid to plate, as its gain magnifies it
+        c.triode (p, g, k, triode);
+        c.resistor (ht, p, 100e3);
+        c.resistor (k, Circuit::ground, 2.2e3);
+        c.capacitor (k, Circuit::ground, 47e-9);
+        c.capacitor (p, a, 100e-9);
+        // What the echo's input takes from the plate
+        c.capacitor (a, r, 220e-12);
+        c.resistor (r, Circuit::ground, 33e3);
+        c.resistor (a, Circuit::ground, 520e3);   // 470k, and its Drive control about halfway
+        // The mixer, all the way to clean: the echo's side is at ground
+        c.resistor (a, x, 220e3);
+        c.capacitor (a, x, 100e-12);
+        c.resistor (x, Circuit::ground, 500e3);
+        c.resistor (x, v, 220e3);
+        c.resistor (v, Circuit::ground, 220e3);
+        w.pots.push_back (pot (c, Circuit::ground, out, v, 500e3));   // 0: Boost
+        c.resistor (out, Circuit::ground, 1e6);   // the amp
+        c.output (out);
+    }
+
+    inline void set (Circuit& c, const Wiring& w, const Knobs& k) { setPot (c, w.pots[0], linearTaper (k.gain)); }
+
+    inline const Design design { build, set, 20, whole<5, 2, 3, 2, 1>, true };
+}
+
+//==============================================================================
 /** The Saturation plug-in's Tube: a line-level preamp of two common-cathode triode stages, 250 V
     on 100k plates. The input is padded so that at Drive 0 dB the first stage is nearly clean and
     the second works; the second's cathode resistor is Character, which sets its bias from hot (the

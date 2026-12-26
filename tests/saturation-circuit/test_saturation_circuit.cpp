@@ -946,6 +946,7 @@ int main()
         { "Treble booster", &TrebleBooster::design, { "gain" }, 3 },
         { "Op-amp boost", &OpAmpBooster::design, { "gain" } },
         { "JFET boost", &JfetBooster::design, { "gain" }, 4 },
+        { "Tube boost", &TubeBooster::design, { "gain" } },
     };
     for (const auto& p : boosts)
     {
@@ -965,7 +966,8 @@ int main()
     // The op-amp boost spans 1 + 56k / 502k7 to 1 + 56k / 2k7 (0.9 to 26.7 dB, less 0.4 dB in the
     // output's 470R into 10k). The JFET boost
     // idles at about 0.2 mA (its drain near 6.8 V); Bright lifts 5 kHz, the second switch the
-    // level by 47k / 65k (2.8 dB)
+    // level by 47k / 65k (2.8 dB). The tube boost's plate idles near 138 V, with about 0.5 mA in its
+    // 100k; its small cathode cap lifts the treble; its 2nd harmonic is low, and grows as it's pushed
     {
         Circuit t = built (TrebleBooster::design, Knobs {});
         checkRange ("Treble booster: collector at DC (V)", t.operatingVoltage (6), -7.5, -5.5);
@@ -997,6 +999,18 @@ int main()
                     gainAt (JfetBooster::design, hot, 1000.0) - gainAt (JfetBooster::design, plain, 1000.0), 2.5, 3.1);
         checkRange ("JFET boost: Boost range at 1 kHz (dB)",
                     gainAt (JfetBooster::design, high, 1000.0) - gainAt (JfetBooster::design, low, 1000.0), 10.0, 16.0);
+
+        Circuit v = built (TubeBooster::design, Knobs {});
+        checkRange ("Tube boost: plate at DC (V)", v.operatingVoltage (3), 125.0, 150.0);
+        checkRange ("Tube boost: gain at the highest Boost, 1 kHz (dB)", gainAt (TubeBooster::design, high, 1000.0), 10.0, 14.0);
+        checkRange ("Tube boost: 5 kHz against 1 kHz (dB)",
+                    gainAt (TubeBooster::design, high, 5000.0) - gainAt (TubeBooster::design, high, 1000.0), 3.5, 6.5);
+        checkRange ("Tube boost: 100 Hz against 1 kHz (dB)",
+                    gainAt (TubeBooster::design, high, 100.0) - gainAt (TubeBooster::design, high, 1000.0), -2.0, -0.5);
+        Knobs pushed;
+        pushed.driveDb = 12.0;
+        checkRange ("Tube boost: 2nd harmonic, -12 dBFS (dBc)", harmonicOf (TubeBooster::design, Knobs {}, 0.25, 2), -42.0, -32.0);
+        checkRange ("Tube boost: 2nd harmonic, -12 dBFS, Drive +12 (dBc)", harmonicOf (TubeBooster::design, pushed, 0.25, 2), -26.0, -14.0);
     }
 
     for (const auto& p : designs)

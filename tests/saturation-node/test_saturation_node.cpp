@@ -107,6 +107,58 @@ int main()
         testSwitch (node, "Model");
         testSwitch (node, "Overdrive Circuit");
     }
+    {
+        DriveNode node;
+        auto* model = find (node, "Model");
+        model->setValueNotifyingHost (model->getValueForText ("Boost"));
+        testSwitch (node, "Boost Circuit");
+    }
+
+    std::printf ("Boost's Volume\n");
+    {
+        DriveNode node;
+        auto* model = find (node, "Model");
+        auto* level = find (node, "Level");
+        const auto peak = [&]
+        {
+            Rig rig (node);
+            rig.run (48000);
+            const auto out = rig.run (4800);
+            return *std::max_element (out.begin(), out.end());
+        };
+        model->setValueNotifyingHost (model->getValueForText ("Boost"));
+        auto* circuit = find (node, "Boost Circuit");
+        for (int c = 0; c < circuit->getNumSteps(); ++c)
+        {
+            circuit->setValueNotifyingHost ((float) c / (float) (circuit->getNumSteps() - 1));
+            level->setValueNotifyingHost (level->getValueForText ("0"));
+            const float own = peak();
+            level->setValueNotifyingHost (level->getValueForText ("-12"));
+            const float down = 20.0f * std::log10 (peak() / own);
+            level->setValueNotifyingHost (level->getValueForText ("6"));
+            const float up = 20.0f * std::log10 (peak() / own);
+            check (circuit->getCurrentValueAsText() + ": -12 and +6 dB", std::abs (down + 12.0f) < 0.1f && std::abs (up - 6.0f) < 0.1f);
+        }
+
+        // A state from before it: the level left by another model stays unheard
+        const auto stateWith = [&] (bool before, const char* modelId)
+        {
+            juce::MemoryBlock data;
+            node.getStateInformation (data);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (data.getData(), (int) data.getSize());
+            xml->setAttribute ("model", modelId);
+            xml->setAttribute ("level", -9.0);
+            if (before)
+                xml->removeAttribute ("boostVolume");
+            juce::AudioProcessor::copyXmlToBinary (*xml, data);
+            DriveNode loaded;
+            loaded.setStateInformation (data.getData(), (int) data.getSize());
+            return loaded.getLevelParameter().get();
+        };
+        check ("loaded from a state with it", std::abs (stateWith (false, "boost") + 9.0f) < 0.05f);
+        check ("0 dB from a state before it", std::abs (stateWith (true, "boost")) < 0.05f);
+        check ("another model's level kept from a state before it", std::abs (stateWith (true, "fuzz") + 9.0f) < 0.05f);
+    }
 
     std::printf ("Bypassed\n");
     {

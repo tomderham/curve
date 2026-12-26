@@ -57,7 +57,6 @@ namespace EffectControls
             const int over = overdrive ? step ("overdriveCircuit") : -1, dist = distortion ? step ("distortionCircuit") : -1,
                       boosted = boost ? step ("boostCircuit") : -1;
 
-            if (id == "level")              return ! boost;
             if (id == "tone")               return over == 0 || over == 1 || over == 3 || dist == 1;
             if (id == "filter")             return dist == 0;
             if (id == "bass")               return over == 2 || dist >= 2;
@@ -295,7 +294,7 @@ namespace EffectControls
                 case 0:  return pick (step ("overdriveCircuit"),  { 0xff62a65a, 0xffd8b82c, 0xff9b72c8, 0xffdcab2a, 0xffc9a24a });
                 case 1:  return pick (step ("distortionCircuit"), { 0xffe6e6e6, 0xfff08a24, 0xffe0503a, 0xffb8975a });
                 case 2:  return pick (step ("fuzzCircuit"),       { 0xffb03a3a, 0xff7c93b5 });
-                default: return pick (step ("boostCircuit"),      { 0xffc0c6cc, 0xff8fa3b8, 0xffd07a3a });
+                default: return pick (step ("boostCircuit"),      { 0xffc0c6cc, 0xff8fa3b8, 0xffd07a3a, 0xffd8574a });
             }
         }
 
