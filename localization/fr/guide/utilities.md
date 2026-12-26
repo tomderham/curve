@@ -6,16 +6,24 @@ Réglage du volume de -96 dB à +24 dB, avec un bouton de coupure du son. Multic
 
 ## Meter
 
-Affiche l’une de quatre vues de ce que vous y connectez. Mono ou stéréo, sans latence.
+Affiche l’une de cinq vues de ce que vous y connectez. Mono ou stéréo, sans latence.
 
-- **Levels** affiche le RMS, moyenné sur environ 300 ms (une sinusoïde se lit 3 dB sous sa crête), le true peak en dBTP et la corrélation stéréo, où +1 correspond au mono et -1 à une opposition de phase.
+- **Levels** affiche le RMS, moyenné sur environ 300 ms (une sinusoïde se lit 3 dB sous sa crête), le true peak en dBTP, le facteur de crête et la corrélation stéréo, où +1 correspond au mono et -1 à une opposition de phase. Le facteur de crête indique de combien la crête dépasse le RMS sur les 3 dernières secondes : la compression le réduit donc.
 - **VU** affiche des vumètres à aiguille avec un temps de montée de 300 ms, et vous pouvez choisir le niveau qui indique 0 VU : -20, -18, -14 ou -10 dBFS.
-- **Loudness** affiche les LUFS momentané, court terme et intégré (ITU-R BS.1770 / EBU R128), avec l’historique de la dernière minute.
-- **Spectrum** affiche la puissance combinée des deux canaux, et L/R les superpose séparément.
+- **Loudness** affiche les LUFS momentané, court terme et intégré (ITU-R BS.1770 / EBU R128), avec l’historique de la dernière minute. Il affiche aussi, depuis la dernière remise à zéro, la plage de loudness en LU (EBU Tech 3342 ; laissez-lui environ une minute), de combien la crête dépasse le loudness intégré, et le true peak le plus élevé.
+- **Spectrum** affiche la puissance combinée des deux canaux. Le menu à côté de Clip peut afficher à la place les canaux gauche et droit séparément, ou un spectrogramme : les 20 dernières secondes, avec le niveau en couleur.
+- **Stereo** affiche un vectorscope, la corrélation à chaque fréquence et la balance entre gauche et droite. Sur le vectorscope, le mono est une ligne verticale, et un son large s’étale sur les côtés. Les fréquences sous la ligne du milieu sont en opposition de phase et s’affaiblissent donc en mono.
+
+Pour comparer deux sons, par exemple une source avec et sans vos plug-ins, cliquez sur **Compare**. Cela ajoute une seconde entrée, **B** (broches 3-4), et chaque vue affiche les deux. Curve compense toute différence de latence.
+
+- La ligne du bas indique de combien B est plus fort que A, mesuré uniquement quand les deux ont du son.
+- **Match Levels** trace les courbes de B dans Loudness et Spectrum comme si B était aussi fort que A. Les chiffres restent tels que mesurés.
+- Spectrum affiche aussi la différence entre les deux, moyennée sur la durée choisie à côté de Match Levels. Pour comparer deux enregistrements différents, choisissez 5 minutes. Reset recommence les moyennes.
+- Cliquez de nouveau sur **Compare** pour retirer B et ses connexions.
 
 Clip s’allume pendant 5 secondes lorsqu’un échantillon dépasse 0 dBFS, puis reste entouré de rouge jusqu’à ce que vous cliquiez dessus. Le Meter ne mesure que lorsque sa fenêtre est ouverte, ou lorsque le [panneau de la barre des menus](menu-bar-panel.md) l’affiche. Le loudness intégré repart de zéro à chaque ouverture de la fenêtre.
 
-Par défaut, il n’a pas de sorties : connectez-le donc en dérivation depuis n’importe quelle broche. Pour l’insérer dans la chaîne, ajoutez des sorties avec Configure Audio I/O ; l’audio le traverse alors sans modification.
+Par défaut, il n’a pas de sorties : connectez-le donc en dérivation depuis n’importe quelle broche. Pour l’insérer dans la chaîne, ajoutez des sorties avec Configure Audio I/O ; l’audio le traverse alors sans modification. En comparaison, seul A passe.
 
 ## A/B Switch
 
@@ -27,6 +35,7 @@ Il y en a deux dans le menu.
 
 - Cliquez sur le bouton d’une entrée, ou appuyez sur sa lettre (ou 1 à 4) quand sa fenêtre est au premier plan. Espace revient à la précédente, pour basculer entre deux.
 - Les entrées sont **A** (broches 1-2) et **B** (broches 3-4). Cliquez sur **3** ou **4** dans sa fenêtre pour ajouter **C** (5-6) et **D** (7-8). Retirer une entrée ne retire que ses propres connexions.
+- Ce qui est plus fort semble souvent meilleur : cliquez sur **Match Levels** et jouez quelques secondes pour comparer équitablement. Les entrées les plus fortes sont baissées au niveau de la plus faible, de 24 dB au maximum, et y restent. Cliquez de nouveau pour annuler. Si vous changez ensuite un niveau dans une chaîne, recommencez.
 - En bypass, A joue.
 
 **A/B Switch (Outputs)** envoie son unique entrée vers l’une de ses sorties, **A** à **D**, et les autres reçoivent du silence.

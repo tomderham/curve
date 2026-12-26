@@ -37,6 +37,88 @@
 #include <cstdint>
 
 //==============================================================================
+/** The weighting that BS.1770 measures loudness through: a high shelf, then a high-pass. */
+struct KWeighting
+{
+    struct Biquad
+    {
+        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+    };
+
+    /** One channel's. */
+    struct State
+    {
+        double shelfZ1 = 0.0, shelfZ2 = 0.0, highPassZ1 = 0.0, highPassZ2 = 0.0;
+    };
+
+    Biquad shelf, highPass;
+
+    void prepare (double sampleRate) noexcept
+    {
+        constexpr double pi = 3.14159265358979323846;
+
+        // BS.1770 defines both filters at 48 kHz. These are the analogue prototypes,
+        // so that they're right at every sample rate.
+        {
+            constexpr double f0 = 1681.974450955533, gainDb = 3.999843853973347, q = 0.7071752369554196;
+
+            const auto k = std::tan (pi * f0 / sampleRate);
+            const auto vh = std::pow (10.0, gainDb / 20.0);
+            const auto vb = std::pow (vh, 0.4996667741545416);
+            const auto a0 = 1.0 + k / q + k * k;
+
+            shelf = { (vh + vb * k / q + k * k) / a0,
+                      2.0 * (k * k - vh) / a0,
+                      (vh - vb * k / q + k * k) / a0,
+                      2.0 * (k * k - 1.0) / a0,
+                      (1.0 - k / q + k * k) / a0 };
+        }
+
+        {
+            constexpr double f0 = 38.13547087602444, q = 0.5003270373238773;
+
+            const auto k = std::tan (pi * f0 / sampleRate);
+            const auto a0 = 1.0 + k / q + k * k;
+
+            highPass = { 1.0, -2.0, 1.0,
+                         2.0 * (k * k - 1.0) / a0,
+                         (1.0 - k / q + k * k) / a0 };
+        }
+    }
+
+    /** The sum of the weighted samples' squares. */
+    double energyOf (State& state, const float* samples, int numSamples) const noexcept
+    {
+        const auto s = shelf, h = highPass;
+        auto s1 = state.shelfZ1, s2 = state.shelfZ2, h1 = state.highPassZ1, h2 = state.highPassZ2;
+        double energy = 0.0;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto in = (double) samples[i];
+
+            const auto shelved = s.b0 * in + s1;
+            s1 = s.b1 * in - s.a1 * shelved + s2;
+            s2 = s.b2 * in - s.a2 * shelved;
+
+            const auto out = h.b0 * shelved + h1;
+            h1 = h.b1 * shelved - h.a1 * out + h2;
+            h2 = h.b2 * shelved - h.a2 * out;
+
+            energy += out * out;
+        }
+
+        state = { s1, s2, h1, h2 };
+        return energy;
+    }
+
+    static double energyToLufs (double energy) noexcept
+    {
+        return -0.691 + 10.0 * std::log10 (energy);
+    }
+};
+
+//==============================================================================
 /**
     The measurements behind the Meter node, on one or two channels:
 
@@ -49,6 +131,9 @@
       A sine reads its peak level, so a -18 dBFS sine reads 0 VU.
     - Loudness to ITU-R BS.1770-4 / EBU R128: momentary (400 ms), short-term (3 s)
       and gated integrated, in LUFS.
+    - Loudness range to EBU Tech 3342, in LU, and the highest true peak, both over the
+      same time as integrated loudness.
+    - Crest factor: how far the true peak is above the RMS, over the last 3 s. A sine's is 3 dB.
 
     It only measures between setMeasuring (true) and setMeasuring (false), so that a
     meter nobody is looking at costs one flag check per block. Each start begins
@@ -189,27 +274,31 @@ public:
     float getShortTermLufs() const noexcept         { return shortTerm.load (std::memory_order_relaxed); }
     float getIntegratedLufs() const noexcept        { return integrated.load (std::memory_order_relaxed); }
 
-private:
-    struct Biquad
-    {
-        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
-    };
+    /** In LU, or noLoudness until there are a few seconds to go by. */
+    float getLoudnessRange() const noexcept         { return loudnessRange.load (std::memory_order_relaxed); }
 
+    /** The highest of any channel since loudness was last reset. Linear. */
+    float getMaxTruePeak() const noexcept           { return maxTruePeak.load (std::memory_order_relaxed); }
+
+    /** In dB, or noLoudness for silence. */
+    float getCrestDb (int channel) const noexcept   { return crests[(size_t) channel].load (std::memory_order_relaxed); }
+
+    /** The channels' highest peak above their mean RMS. */
+    float getOverallCrestDb() const noexcept        { return overallCrest.load (std::memory_order_relaxed); }
+
+private:
     static constexpr int truePeakPhases = 3;    // the fourth is the sample itself
     static constexpr int truePeakTaps = 12;
 
     struct ChannelState
     {
-        double shelfZ1 = 0.0, shelfZ2 = 0.0, highPassZ1 = 0.0, highPassZ2 = 0.0;
+        KWeighting::State weighting;
         float vu1 = 0.0f, vu2 = 0.0f, meanSquare = 0.0f;
         std::array<float, 2 * truePeakTaps> truePeakHistory {};
         int truePeakIndex = 0;
     };
 
-    static double energyToLufs (double energy) noexcept
-    {
-        return -0.691 + 10.0 * std::log10 (energy);
-    }
+    static double energyToLufs (double energy) noexcept { return KWeighting::energyToLufs (energy); }
 
     void updateCoefficients() noexcept
     {
@@ -236,33 +325,7 @@ private:
                 truePeakFilters[(size_t) phase][(size_t) tap] = (float) (taps[(size_t) tap] / sum);
         }
 
-        // BS.1770 defines both filters at 48 kHz. These are the analogue prototypes,
-        // so that they're right at every sample rate.
-        {
-            constexpr double f0 = 1681.974450955533, gainDb = 3.999843853973347, q = 0.7071752369554196;
-
-            const auto k = std::tan (pi * f0 / sampleRate);
-            const auto vh = std::pow (10.0, gainDb / 20.0);
-            const auto vb = std::pow (vh, 0.4996667741545416);
-            const auto a0 = 1.0 + k / q + k * k;
-
-            shelf = { (vh + vb * k / q + k * k) / a0,
-                      2.0 * (k * k - vh) / a0,
-                      (vh - vb * k / q + k * k) / a0,
-                      2.0 * (k * k - 1.0) / a0,
-                      (1.0 - k / q + k * k) / a0 };
-        }
-
-        {
-            constexpr double f0 = 38.13547087602444, q = 0.5003270373238773;
-
-            const auto k = std::tan (pi * f0 / sampleRate);
-            const auto a0 = 1.0 + k / q + k * k;
-
-            highPass = { 1.0, -2.0, 1.0,
-                         2.0 * (k * k - 1.0) / a0,
-                         (1.0 - k / q + k * k) / a0 };
-        }
+        weighting.prepare (sampleRate);
 
         // Two equal one-pole stages reach 99% of a step after 6.64 time constants
         const auto timeConstantSamples = 0.3 / 6.638 * sampleRate;
@@ -279,6 +342,7 @@ private:
         auto& state = channels[(size_t) ch];
         const auto coefficient = vuCoefficient, rmsCoeff = rmsCoefficient;
         auto vu1 = state.vu1, vu2 = state.vu2, meanSquare = state.meanSquare, peak = 0.0f;
+        double energy = 0.0;
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -287,6 +351,7 @@ private:
             vu1 += coefficient * (rectified - vu1);
             vu2 += coefficient * (vu1 - vu2);
             meanSquare += rmsCoeff * (samples[i] * samples[i] - meanSquare);
+            energy += (double) samples[i] * samples[i];
         }
 
         state.vu1 = vu1;
@@ -298,6 +363,12 @@ private:
         vuLevels[(size_t) ch].store (vu2 * 1.5707963f, std::memory_order_relaxed);
 
         const auto truePeak = std::max (peak, measureTruePeak (state, samples, numSamples));
+        crestNow.energy[(size_t) ch] += energy;
+        crestNow.peak[(size_t) ch] = std::max (crestNow.peak[(size_t) ch], truePeak);
+
+        if (truePeak > maxTruePeak.load (std::memory_order_relaxed))
+            maxTruePeak.store (truePeak, std::memory_order_relaxed);
+
         // Raised only if higher, and not lost if a reader takes it meanwhile
         const auto raise = [] (std::atomic<float>& stored, float value)
         {
@@ -361,35 +432,6 @@ private:
         correlation.store (std::clamp (value, -1.0f, 1.0f), std::memory_order_relaxed);
     }
 
-    double weightedEnergy (ChannelState& state, const float* samples, int numSamples) const noexcept
-    {
-        const auto s = shelf, h = highPass;
-        auto s1 = state.shelfZ1, s2 = state.shelfZ2, h1 = state.highPassZ1, h2 = state.highPassZ2;
-        double energy = 0.0;
-
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const auto in = (double) samples[i];
-
-            const auto shelved = s.b0 * in + s1;
-            s1 = s.b1 * in - s.a1 * shelved + s2;
-            s2 = s.b2 * in - s.a2 * shelved;
-
-            const auto out = h.b0 * shelved + h1;
-            h1 = h.b1 * shelved - h.a1 * out + h2;
-            h2 = h.b2 * shelved - h.a2 * out;
-
-            energy += out * out;
-        }
-
-        state.shelfZ1 = s1;
-        state.shelfZ2 = s2;
-        state.highPassZ1 = h1;
-        state.highPassZ2 = h2;
-
-        return energy;
-    }
-
     void finish100MsBlock() noexcept
     {
         recentBlocks[(size_t) recentWriteIndex] = blockEnergy / samplesPer100Ms;
@@ -397,6 +439,7 @@ private:
         recentCount = std::min (recentCount + 1, blocksPerShortTerm);
         blockEnergy = 0.0;
         blockSamplesDone = 0;
+        finishCrestBlock();
 
         if (recentCount < blocksPerGate)
             return;
@@ -408,6 +451,86 @@ private:
 
         // Each momentary window is one 400 ms gating block, overlapping by 75%
         addGatingBlock (momentaryEnergy);
+
+        if (recentCount == blocksPerShortTerm)
+            addRangeBlock (meanOfRecent (blocksPerShortTerm));
+    }
+
+    // The last 3 s, of blocks as long as the loudness's, give or take a chunk
+    void finishCrestBlock() noexcept
+    {
+        crestBlocks[(size_t) crestIndex] = crestNow;
+        crestIndex = (crestIndex + 1) % blocksPerShortTerm;
+        crestNow = {};
+
+        CrestBlock sum;
+
+        for (const auto& b : crestBlocks)
+        {
+            sum.samples += b.samples;
+
+            for (size_t ch = 0; ch < maxChannels; ++ch)
+            {
+                sum.energy[ch] += b.energy[ch];
+                sum.peak[ch] = std::max (sum.peak[ch], b.peak[ch]);
+            }
+        }
+
+        const auto crest = [] (double peak, double meanSquare)
+        {
+            return meanSquare > 1.0e-8 ? (float) (20.0 * std::log10 (peak) - 10.0 * std::log10 (meanSquare)) : noLoudness;
+        };
+
+        const auto samples = (double) std::max (1, sum.samples);
+
+        for (size_t ch = 0; ch < maxChannels; ++ch)
+            crests[ch].store (crest (sum.peak[ch], sum.energy[ch] / samples), std::memory_order_relaxed);
+
+        overallCrest.store (crest (std::max (sum.peak[0], sum.peak[1]),
+                                   (sum.energy[0] + sum.energy[1]) / (samples * std::max (1, crestChannels))), std::memory_order_relaxed);
+    }
+
+    // EBU Tech 3342: from the 10th to the 95th percentile of the short-term loudness, of what's
+    // over -70 LUFS and not 20 LU under the mean of that. Kept in a histogram, as integrated is
+    void addRangeBlock (double energy) noexcept
+    {
+        if (! std::isfinite (energy) || energy <= 0.0 || energyToLufs (energy) <= absoluteGateLufs)
+            return;
+
+        rangeCounts[(size_t) binFor (energyToLufs (energy))] += 1;
+        rangeEnergy += energy;
+
+        if (++rangeCount % 10 != 0 || rangeCount < blocksPerShortTerm)      // once a second
+            return;
+
+        const auto gate = energyToLufs (rangeEnergy / (double) rangeCount) - 20.0;
+        const auto firstBin = gate > absoluteGateLufs ? binFor (gate) : 0;
+        std::uint64_t count = 0;
+
+        for (int i = firstBin; i < numBins; ++i)
+            count += rangeCounts[(size_t) i];
+
+        if (count == 0)
+            return;
+
+        const auto percentile = [&] (double proportion)
+        {
+            const auto rank = (std::uint64_t) std::llround (proportion * (double) (count - 1));
+            std::uint64_t below = 0;
+
+            for (int i = firstBin; i < numBins; ++i)
+                if ((below += rangeCounts[(size_t) i]) > rank)
+                    return i * lufsPerBin;
+
+            return numBins * lufsPerBin;
+        };
+
+        loudnessRange.store ((float) (percentile (0.95) - percentile (0.10)), std::memory_order_relaxed);
+    }
+
+    static int binFor (double lufs) noexcept
+    {
+        return (int) std::clamp ((lufs - absoluteGateLufs) / lufsPerBin, 0.0, (double) (numBins - 1));
     }
 
     double meanOfRecent (int count) const noexcept
@@ -436,12 +559,15 @@ private:
         if (numChannels == 2)
             measureCorrelation (data[0], data[1], numSamples);
 
+        crestNow.samples += numSamples;
+        crestChannels = numChannels;
+
         for (int done = 0; done < numSamples;)
         {
             const auto count = std::min (numSamples - done, samplesPer100Ms - blockSamplesDone);
 
             for (int ch = 0; ch < numChannels; ++ch)
-                blockEnergy += weightedEnergy (channels[(size_t) ch], data[ch] + done, count);
+                blockEnergy += weighting.energyOf (channels[(size_t) ch].weighting, data[ch] + done, count);
 
             done += count;
             blockSamplesDone += count;
@@ -464,7 +590,7 @@ private:
         if (lufs <= absoluteGateLufs)
             return;
 
-        const auto bin = (int) std::clamp ((lufs - absoluteGateLufs) / lufsPerBin, 0.0, (double) (numBins - 1));
+        const auto bin = binFor (lufs);
         histogramCounts[(size_t) bin] += 1;
         histogramEnergy[(size_t) bin] += energy;
         aboveAbsoluteGateCount += 1;
@@ -494,6 +620,8 @@ private:
         meanProduct = 0.0f;
         blockEnergy = 0.0;
         blockSamplesDone = 0;
+        crestBlocks.fill ({});
+        crestNow = {};
         resetRequested.store (false, std::memory_order_relaxed);
         resetLoudness();
     }
@@ -510,7 +638,10 @@ private:
             truePeaks[ch].store (0.0f, std::memory_order_relaxed);
             rmsLevels[ch].store (0.0f, std::memory_order_relaxed);
             vuLevels[ch].store (0.0f, std::memory_order_relaxed);
+            crests[ch].store (noLoudness, std::memory_order_relaxed);
         }
+
+        overallCrest.store (noLoudness, std::memory_order_relaxed);
     }
 
     void clearPublishedLoudness() noexcept
@@ -518,6 +649,8 @@ private:
         momentary.store (noLoudness, std::memory_order_relaxed);
         shortTerm.store (noLoudness, std::memory_order_relaxed);
         integrated.store (noLoudness, std::memory_order_relaxed);
+        loudnessRange.store (noLoudness, std::memory_order_relaxed);
+        maxTruePeak.store (0.0f, std::memory_order_relaxed);
     }
 
     void resetLoudness() noexcept
@@ -529,6 +662,9 @@ private:
         histogramEnergy.fill (0.0);
         aboveAbsoluteGateCount = 0;
         aboveAbsoluteGateEnergy = 0.0;
+        rangeCounts.fill (0);
+        rangeCount = 0;
+        rangeEnergy = 0.0;
         clearPublishedLoudness();
     }
 
@@ -539,7 +675,7 @@ private:
     static constexpr int numBins = 4000;            // up to +10 LUFS
 
     double sampleRate = 0.0;
-    Biquad shelf, highPass;
+    KWeighting weighting;
     float vuCoefficient = 1.0f, rmsCoefficient = 1.0f, meanProduct = 0.0f;
     std::array<std::array<float, truePeakTaps>, truePeakPhases> truePeakFilters {};
     int samplesPer100Ms = 4800;
@@ -556,6 +692,23 @@ private:
     std::uint64_t aboveAbsoluteGateCount = 0;
     double aboveAbsoluteGateEnergy = 0.0;
 
+    std::array<std::uint32_t, numBins> rangeCounts {};
+    std::uint64_t rangeCount = 0;
+    double rangeEnergy = 0.0;
+
+    struct CrestBlock
+    {
+        std::array<double, maxChannels> energy {};
+        std::array<float, maxChannels> peak {};
+        int samples = 0;
+    };
+
+    std::array<CrestBlock, blocksPerShortTerm> crestBlocks {};
+    CrestBlock crestNow;
+    int crestIndex = 0, crestChannels = maxChannels;
+
+    std::array<std::atomic<float>, maxChannels> crests { noLoudness, noLoudness };
+    std::atomic<float> overallCrest { noLoudness }, loudnessRange { noLoudness }, maxTruePeak { 0.0f };
     std::array<std::atomic<float>, maxChannels> peaks {}, secondPeaks {}, truePeaks {}, secondTruePeaks {}, rmsLevels {}, vuLevels {};
     std::array<std::atomic<bool>, maxChannels> overFlags {};
     std::atomic<std::uint32_t> overCount { 0 };

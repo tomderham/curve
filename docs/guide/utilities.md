@@ -6,16 +6,24 @@ Volume trim from -96 dB to +24 dB, with a mute toggle. Multi-channel. 0 dB is at
 
 ## Meter
 
-Shows one of four views of whatever you connect to it. Mono or stereo, with no latency.
+Shows one of five views of whatever you connect to it. Mono or stereo, with no latency.
 
-- **Levels** shows RMS, averaged over about 300 ms (a sine reads 3 dB below its peak), true peak in dBTP, and stereo correlation, where +1 is mono and -1 is out of phase.
+- **Levels** shows RMS, averaged over about 300 ms (a sine reads 3 dB below its peak), true peak in dBTP, crest factor, and stereo correlation, where +1 is mono and -1 is out of phase. Crest factor is how far the peak is above the RMS over the last 3 seconds, so compression lowers it.
 - **VU** shows needle meters with a 300 ms rise, and you can choose the level that reads 0 VU: -20, -18, -14 or -10 dBFS.
-- **Loudness** shows momentary, short-term and integrated LUFS (ITU-R BS.1770 / EBU R128), with the last minute of history.
-- **Spectrum** shows both channels' combined power, and L/R overlays them separately.
+- **Loudness** shows momentary, short-term and integrated LUFS (ITU-R BS.1770 / EBU R128), with the last minute of history. It also shows, since it was last reset, the loudness range in LU (EBU Tech 3342; give it about a minute), how far the peak is above the integrated loudness, and the highest true peak.
+- **Spectrum** shows both channels' combined power. The menu beside Clip can show the left and right channels separately instead, or a spectrogram: the last 20 seconds, with level as color.
+- **Stereo** shows a vectorscope, correlation at each frequency, and the balance between left and right. On the vectorscope, mono is a vertical line, and a wide sound spreads to the sides. Frequencies below the middle line are out of phase, so they get quieter in mono.
+
+To compare two sounds, such as one source with and without your plug-ins, click **Compare**. This adds a second input, **B** (pins 3-4), and every view shows both. Curve makes up for any difference in latency.
+
+- The bottom row says how much louder B is than A, measured only while both have sound.
+- **Match Levels** draws B's curves in Loudness and Spectrum as if B were as loud as A. The numbers stay as measured.
+- Spectrum also shows the difference between the two, averaged over the time you choose beside Match Levels. To compare two different recordings, choose 5 minutes. Reset starts the averages again.
+- Click **Compare** again to remove B and its connections.
 
 Clip lights for 5 seconds when a sample goes over 0 dBFS, then stays outlined in red until clicked. The Meter measures only when its window is open, or when the [menu bar panel](menu-bar-panel.md) shows it. Integrated loudness restarts each time the window opens.
 
-It has no outputs by default, so connect it as a branch from any pin. To put it inline, add outputs with Configure Audio I/O, and audio then passes through unchanged.
+It has no outputs by default, so connect it as a branch from any pin. To put it inline, add outputs with Configure Audio I/O, and audio then passes through unchanged. When comparing, only A passes through.
 
 ## A/B Switch
 
@@ -27,6 +35,7 @@ There are two in the menu.
 
 - Click an input's button, or press its letter (or 1 to 4) with its window in front. Space goes back to the one before, to flip between two.
 - The inputs are **A** (pins 1-2) and **B** (pins 3-4). Click **3** or **4** in its window to add **C** (5-6) and **D** (7-8). Removing an input removes only its own connections.
+- Louder tends to sound better, so click **Match Levels** and play for a few seconds to compare fairly. It turns the louder inputs down to the quietest, by up to 24 dB, and keeps them there. Click it again to undo. If you then change a level inside a chain, match again.
 - Bypassed, A plays.
 
 **A/B Switch (Outputs)** sends its one input to one of its outputs, **A** to **D**, and the others get silence.

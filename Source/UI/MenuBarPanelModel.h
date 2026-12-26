@@ -279,7 +279,7 @@ public:
 
         using Mode = MenuBarPanelState::MeterReading::Mode;
         auto& dsp = meter->getDsp();
-        const auto channels = juce::jlimit (1, 2, meter->getTotalNumInputChannels());
+        const auto channels = juce::jlimit (1, 2, meter->getMainBusNumInputChannels());     // comparing, the first input's
 
         reading.isValid = true;
         reading.mode = (Mode) (int) meter->getMode();

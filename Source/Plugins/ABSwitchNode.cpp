@@ -144,6 +144,82 @@ juce::String ABSwitchNode::getBusDisplayName (bool isInput, int bus) const
     return isInput ? getDisplayName (bus) : juce::String ("Output");
 }
 
+void ABSwitchNode::startMatching()
+{
+    if (getMode() != Mode::inputs)
+        return;
+
+    clearTrims();
+    matchRestart.store (true, std::memory_order_relaxed);
+    match.store (Match::listening, std::memory_order_release);
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void ABSwitchNode::stopMatching()
+{
+    match.store (Match::off, std::memory_order_release);
+    clearTrims();
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void ABSwitchNode::clearTrims() noexcept
+{
+    for (auto& t : trimsDb)
+        t.store (0.0f, std::memory_order_relaxed);
+}
+
+double ABSwitchNode::getTargetTrim (int k) const noexcept
+{
+    // Only once matched, so that trims half written aren't heard
+    const float db = getTrimDb (k);
+    return getMatch() != Match::matched || bypassParam->isOn() || db >= 0.0f ? 1.0 : std::pow (10.0, db / 20.0);
+}
+
+void ABSwitchNode::listen (const juce::AudioBuffer<float>& buffer, int numSamples, int channels)
+{
+    if (matchRestart.exchange (false, std::memory_order_relaxed))
+        loudness.reset();
+
+    LoudnessMatch::Inputs inputs {};
+    const int numInputs = std::min (getBusCount (true), maxChoices);
+
+    for (int k = 0; k < numInputs; ++k)
+    {
+        const auto* bus = getBus (true, k);
+        const int width = bus != nullptr && bus->isEnabled() ? std::min ({ channels, bus->getNumberOfChannels(), LoudnessMatch::maxChannels }) : 0;
+        const int first = getChannelIndexInProcessBlockBuffer (true, k, 0);
+        for (int c = 0; c < width; ++c)
+            if (first + c < buffer.getNumChannels())
+                inputs[(size_t) k][(size_t) c] = buffer.getReadPointer (first + c);
+    }
+
+    if (! loudness.process (inputs, numSamples) || loudness.getNumBlocks() < matchSeconds * LoudnessMatch::blocksPerSecond)
+        return;
+
+    // Down to the quietest of those heard, never up, so matching can't clip
+    float quietest = 1000.0f;
+    int heard = 0;
+    for (int k = 0; k < numInputs; ++k)
+        if (const float lufs = loudness.getLoudness (k); lufs > LoudnessMatch::noLoudness)
+        {
+            quietest = std::min (quietest, lufs);
+            ++heard;
+        }
+
+    if (heard < 2)
+        return;     // it goes on listening, to the latest seconds
+
+    for (int k = 0; k < maxChoices; ++k)
+    {
+        const float lufs = loudness.getLoudness (k);
+        trimsDb[(size_t) k].store (lufs > LoudnessMatch::noLoudness ? std::max (-maxTrimDb, quietest - lufs) : 0.0f, std::memory_order_relaxed);
+    }
+
+    // Unless it's been turned off meanwhile
+    auto expected = Match::listening;
+    match.compare_exchange_strong (expected, Match::matched, std::memory_order_acq_rel);
+}
+
 int ABSwitchNode::getTarget() const noexcept
 {
     if (bypassParam->isOn())
@@ -158,6 +234,11 @@ void ABSwitchNode::prepareToPlay (double sampleRate, int)
     for (int k = 0; k < maxChoices; ++k)
         from[(size_t) k] = targetGain (k);
     position = 1.0;
+
+    trimStep = 1.0 / (0.02 * (sampleRate > 0.0 ? sampleRate : 48000.0));
+    for (int k = 0; k < maxChoices; ++k)
+        trims[(size_t) k] = getTargetTrim (k);
+    loudness.prepare (sampleRate);
 }
 
 void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -181,9 +262,14 @@ void ABSwitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     }
 
     if (getMode() == Mode::outputs)
+    {
         switchOutputs (buffer, numSamples, channels);
-    else
-        switchInputs (buffer, numSamples, channels);
+        return;
+    }
+
+    if (getMatch() == Match::listening)
+        listen (buffer, numSamples, channels);      // before A's channels become the output's
+    switchInputs (buffer, numSamples, channels);
 }
 
 void ABSwitchNode::switchInputs (juce::AudioBuffer<float>& buffer, int numSamples, int channels)
@@ -201,14 +287,29 @@ void ABSwitchNode::switchInputs (juce::AudioBuffer<float>& buffer, int numSample
             in[(size_t) k][(size_t) c] = c < width && first + c < buffer.getNumChannels() ? buffer.getReadPointer (first + c) : nullptr;
     }
 
-    if (position >= 1.0)   // settled
+    // The trims, each on its way to where it should be over some ms, so matching doesn't click
+    std::array<double, maxChoices> trimTargets {};
+    bool trimsMoving = false;
+    for (int k = 0; k < maxChoices; ++k)
     {
+        trimTargets[(size_t) k] = getTargetTrim (k);
+        trimsMoving = trimsMoving || std::abs (trimTargets[(size_t) k] - trims[(size_t) k]) > 0.0;
+    }
+
+    if (position >= 1.0 && ! trimsMoving)   // settled
+    {
+        const auto trim = (float) trims[(size_t) target];
         if (target == 0)
+        {
+            if (trim < 1.0f)
+                for (int c = 0; c < channels; ++c)
+                    buffer.applyGain (c, 0, numSamples, trim);
             return;   // A, already in place
+        }
         for (int c = 0; c < channels; ++c)
         {
             if (const auto* x = c < 2 ? in[(size_t) target][(size_t) c] : nullptr)
-                buffer.copyFrom (c, 0, x, numSamples);
+                buffer.copyFrom (c, 0, x, numSamples, trim);
             else
                 buffer.clear (c, 0, numSamples);
         }
@@ -216,8 +317,10 @@ void ABSwitchNode::switchInputs (juce::AudioBuffer<float>& buffer, int numSample
     }
 
     const double start = position;
+    const auto startTrims = trims;
     for (int c = 0; c < std::min (channels, 2); ++c)
     {
+        trims = startTrims;
         auto* out = buffer.getWritePointer (c);
         const auto* to = target == 0 ? nullptr : in[(size_t) target][(size_t) c];
         double p = start;
@@ -225,11 +328,14 @@ void ABSwitchNode::switchInputs (juce::AudioBuffer<float>& buffer, int numSample
         {
             p = std::min (1.0, p + step);
             const double s = shape (p);
-            double mix = from[0] * out[i];
+            for (size_t k = 0; k < trims.size(); ++k)
+                trims[k] += std::clamp (trimTargets[k] - trims[k], -trimStep, trimStep);
+            const double a = trims[0] * out[i];
+            double mix = from[0] * a;
             for (int k = 1; k < inputs; ++k)
                 if (const auto* x = in[(size_t) k][(size_t) c]; x != nullptr && from[(size_t) k] != 0.0)
-                    mix += from[(size_t) k] * x[i];
-            const double next = target == 0 ? out[i] : (to != nullptr ? to[i] : 0.0);
+                    mix += from[(size_t) k] * trims[(size_t) k] * x[i];
+            const double next = target == 0 ? a : (to != nullptr ? trims[(size_t) target] * to[i] : 0.0);
             out[i] = (float) ((1.0 - s) * mix + s * next);
         }
         position = p;
@@ -336,6 +442,9 @@ void ABSwitchNode::getStateInformation (juce::MemoryBlock& destData)
     for (int k = 0; k < maxChoices; ++k)
         if (customNames[(size_t) k].isNotEmpty())
             xml.setAttribute ("name" + choiceName (k), customNames[(size_t) k]);
+    if (getMatch() == Match::matched)
+        for (int k = 0; k < maxChoices; ++k)
+            xml.setAttribute ("trim" + choiceName (k), getTrimDb (k));
     copyXmlToBinary (xml, destData);
 }
 
@@ -349,5 +458,12 @@ void ABSwitchNode::setStateInformation (const void* data, int sizeInBytes)
         bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
         for (int k = 0; k < maxChoices; ++k)
             customNames[(size_t) k] = xml->getStringAttribute ("name" + choiceName (k)).trim().substring (0, maxNameLength);
+
+        for (int k = 0; k < maxChoices; ++k)
+        {
+            const auto db = (float) xml->getDoubleAttribute ("trim" + choiceName (k), 0.0);
+            trimsDb[(size_t) k].store (std::isfinite (db) ? std::clamp (db, -maxTrimDb, 0.0f) : 0.0f, std::memory_order_relaxed);
+        }
+        match.store (xml->hasAttribute ("trimA") ? Match::matched : Match::off, std::memory_order_release);
     }
 }

@@ -137,6 +137,15 @@ public:
             bins[k] = 0.25f * (re[(size_t) k] * re[(size_t) k] + im[(size_t) k] * im[(size_t) k]);
     }
 
+    /** n samples in; n / 2 complex bins out, twice the unscaled transform. Bin 0 packs DC and
+        Nyquist, so it isn't for use. */
+    void transform (const float* time, float* real, float* imaginary) noexcept
+    {
+        DSPSplitComplex z { real, imaginary };
+        vDSP_ctoz (reinterpret_cast<const DSPComplex*> (time), 2, &z, 1, (vDSP_Length) (n / 2));
+        vDSP_fft_zrip (setup, &z, 1, (vDSP_Length) log2n, kFFTDirection_Forward);
+    }
+
 private:
     int log2n, n;
     FFTSetup setup;
@@ -189,6 +198,7 @@ public:
 
             windowed.assign (n, 0.0f);
             power.assign (n / 2 + 1, 0.0f);
+            combinedPower.assign (n / 2 + 1, 0.0f);
 
             for (auto* curves : { &targetDb, &smoothedDb })
                 for (auto& c : *curves)
@@ -211,6 +221,7 @@ public:
                 std::fill (c.begin(), c.end(), floorDb);
 
         std::fill (heldDb.begin(), heldDb.end(), floorDb);
+        std::fill (combinedPower.begin(), combinedPower.end(), 0.0f);
         writeIndex = 0;
     }
 
@@ -318,13 +329,31 @@ public:
 
         // Powers add, so that anti-phase content doesn't vanish as a sum of samples would
         for (size_t i = 0; i < bins; ++i)
-            total[i] = toDb (total[i] / 2.0f);
+        {
+            combinedPower[i] = total[i] / 2.0f;
+            total[i] = toDb (combinedPower[i]);
+        }
     }
 
     /** The level drawn between two frequencies: between bins, Catmull-Rom; where they span
         several, the highest, so narrow peaks still show. */
     float levelBetween (double fromHz, double toHz, Curve c) const noexcept     { return levelBetween (fromHz, toHz, smoothedDb[(size_t) c]); }
     float heldBetween (double fromHz, double toHz) const noexcept               { return levelBetween (fromHz, toHz, heldDb); }
+
+    /** The combined level as last analysed, not eased, for a spectrogram. */
+    float latestBetween (double fromHz, double toHz) const noexcept             { return levelBetween (fromHz, toHz, targetDb[combined]); }
+
+    /** Each bin's combined power as last analysed. */
+    const std::vector<float>& getPower() const noexcept     { return combinedPower; }
+
+    /** The last samples of a channel, 0 or 1, oldest first: up to getFftSize() of them. */
+    void copyLatest (int channel, float* dest, int count) const noexcept
+    {
+        const auto n = fft->size();
+
+        for (int i = 0; i < count; ++i)
+            dest[i] = history[(size_t) channel][(size_t) ((writeIndex - count + i + n) % n)];
+    }
 
     double getSampleRate() const noexcept   { return sampleRate; }
     int getFftSize() const noexcept         { return fft->size(); }
@@ -360,12 +389,161 @@ private:
 
     double sampleRate = 0.0;
     std::unique_ptr<PowerFft> fft;
-    std::vector<float> window, windowed, power;
+    std::vector<float> window, windowed, power, combinedPower;
     std::array<std::vector<float>, 2> history;
     std::array<std::vector<float>, 3> targetDb, smoothedDb;
     std::vector<float> heldDb;
     int writeIndex = 0;     // where the next sample goes in the history
     uint32_t seenRun = 0;
+};
+
+//==============================================================================
+/**
+    A spectrum averaged over some seconds, to compare one sound's balance with another's: the mean
+    power of each bin, weighing the latest most once it has had that long. Until then, it's the
+    plain mean of what it has had. Message thread, added to at MeterBallistics::refreshHz.
+*/
+class AverageSpectrum
+{
+public:
+    void setSeconds (double seconds) noexcept   { frames = std::max (1, MeterBallistics::ticksFor (seconds)); }
+    void reset() noexcept                       { count = 0; }
+    bool isEmpty() const noexcept               { return count == 0; }
+
+    void add (const std::vector<float>& power, double hzPerBin)
+    {
+        if (power.size() != mean.size() || std::abs (hzPerBin - binHz) > 0.0)   // a new sample rate
+        {
+            mean.assign (power.size(), 0.0);
+            sums.assign (power.size() + 1, 0.0);
+            binHz = hzPerBin;
+            count = 0;
+        }
+
+        count = std::min (count + 1, frames);
+        const auto weight = 1.0 / count;
+
+        for (size_t i = 0; i < mean.size(); ++i)
+        {
+            mean[i] += weight * (power[i] - mean[i]);
+            sums[i + 1] = sums[i] + mean[i];
+        }
+    }
+
+    /** The mean level about a frequency, in dB, over a part of an octave, or a bin if that's wider. */
+    float levelAround (double hz, double octaves) const noexcept
+    {
+        if (isEmpty())
+            return Analyser::floorDb;
+
+        const auto ratio = std::exp2 (octaves / 2.0);
+        const auto centre = hz / binHz + 0.5;     // bin i reaches from i to i + 1
+        const auto from = std::min (hz / ratio / binHz + 0.5, centre - 0.5), to = std::max (hz * ratio / binHz + 0.5, centre + 0.5);
+        const auto power = (sumTo (to) - sumTo (from)) / (to - from);
+        return std::max (Analyser::floorDb, (float) (10.0 * std::log10 (std::max (power, 1.0e-12))));
+    }
+
+private:
+    double sumTo (double position) const noexcept
+    {
+        const auto p = std::clamp (position, 0.0, (double) mean.size());
+        const auto i = std::min ((size_t) p, mean.size() - 1);
+        return sums[i] + (p - (double) i) * mean[i];
+    }
+
+    std::vector<double> mean, sums;     // each bin's mean power, and the sum of those before it
+    double binHz = 1.0;
+    int frames = MeterBallistics::ticksFor (10.0), count = 0;
+};
+
+//==============================================================================
+/**
+    How alike the two channels are at each frequency: their correlation, from -1 (out of phase) to
+    +1 (mono), in bands a third of an octave wide, over about the last third of a second. Reads the
+    samples an Analyser has. Message thread, at MeterBallistics::refreshHz.
+*/
+class StereoField
+{
+public:
+    static constexpr int numBands = 29;     // 31.5 Hz to 20 kHz
+
+    static double bandHz (int band) noexcept    { return 1000.0 * std::exp2 ((band - 15) / 3.0); }
+
+    void reset() noexcept   { bands.fill ({}); }
+
+    void update (const Analyser& analyser)
+    {
+        const auto n = analyser.getFftSize();
+
+        if (fft == nullptr || fft->size() != n)
+        {
+            fft = std::make_unique<PowerFft> ((int) std::lround (std::log2 (n)));
+            window.resize ((size_t) n);
+
+            for (int i = 0; i < n; ++i)
+                window[(size_t) i] = 0.5f - 0.5f * std::cos (2.0f * 3.14159265358979f * (float) i / (float) n);
+
+            time.resize ((size_t) n);
+
+            for (auto* v : { &real[0], &real[1], &imaginary[0], &imaginary[1] })
+                v->resize ((size_t) n / 2);
+
+            reset();
+        }
+
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            analyser.copyLatest ((int) ch, time.data(), n);
+
+            for (size_t i = 0; i < (size_t) n; ++i)
+                time[i] = std::isfinite (time[i]) ? std::clamp (time[i], -1.0e6f, 1.0e6f) * window[i] : 0.0f;
+
+            fft->transform (time.data(), real[ch].data(), imaginary[ch].data());
+        }
+
+        // As Analyser's calibration, with vDSP's factor of 2
+        const auto scale = 4.0 / (n * (double) n);
+        const auto binHz = analyser.binHz();
+
+        for (int b = 0; b < numBands; ++b)
+        {
+            const auto centre = bandHz (b) / binHz, edge = std::exp2 (1.0 / 6.0);
+            const auto first = std::max (1, (int) std::lround (centre / edge)), last = std::max (first, (int) std::lround (centre * edge) - 1);
+            Band now;
+
+            for (auto i = (size_t) first; i <= (size_t) last && i < real[0].size(); ++i)
+            {
+                now.left  += scale * ((double) real[0][i] * real[0][i] + (double) imaginary[0][i] * imaginary[0][i]);
+                now.right += scale * ((double) real[1][i] * real[1][i] + (double) imaginary[1][i] * imaginary[1][i]);
+                now.cross += scale * ((double) real[0][i] * real[1][i] + (double) imaginary[0][i] * imaginary[1][i]);
+            }
+
+            auto& band = bands[(size_t) b];
+            band.left  += easing * (now.left - band.left);
+            band.right += easing * (now.right - band.right);
+            band.cross += easing * (now.cross - band.cross);
+        }
+    }
+
+    /** Whether there's enough in a band, over about -80 dBFS, to say. */
+    bool hasSound (int band) const noexcept     { return bands[(size_t) band].left + bands[(size_t) band].right > 1.0e-8; }
+
+    /** 0 where only one channel has anything. */
+    float getCorrelation (int band) const noexcept
+    {
+        const auto& b = bands[(size_t) band];
+        const auto product = b.left * b.right;
+        return product > 1.0e-22 ? (float) std::clamp (b.cross / std::sqrt (product), -1.0, 1.0) : 0.0f;
+    }
+
+private:
+    struct Band { double left = 0.0, right = 0.0, cross = 0.0; };
+
+    const double easing = MeterBallistics::easing (0.3);
+    std::array<Band, numBands> bands {};
+    std::unique_ptr<PowerFft> fft;
+    std::vector<float> window, time;
+    std::array<std::vector<float>, 2> real, imaginary;
 };
 
 } // namespace SpectrumDsp

@@ -291,6 +291,84 @@ static void testTwoThreads()
     check ("always prepared for one of the rates written, with its FFT", rightRate);
 }
 
+// Two averages of the same sine at two levels: their difference, at its frequency, whatever the
+// width it's read over; and a longer average follows a change more slowly
+static void testAverage()
+{
+    using SpectrumDsp::AverageSpectrum;
+    AverageSpectrum averages[2];
+    int phase = 0;
+
+    for (int k = 0; k < 2; ++k)
+    {
+        Fifo fifo;
+        Analyser a;
+        pushSine (fifo, 48000.0, 1000.0, 0.1f, 256, phase);
+        a.read (fifo);     // which starts at the rate, dropping what came before
+        pushSine (fifo, 48000.0, 1000.0, k == 0 ? 0.1f : 0.2f, 8192, phase);
+        a.read (fifo);
+        a.analyse();
+        for (int i = 0; i < 20; ++i)
+            averages[k].add (a.getPower(), a.binHz());
+    }
+
+    checkNear ("average: twice the level is 6 dB more", averages[1].levelAround (1000.0, 1.0 / 6.0) - averages[0].levelAround (1000.0, 1.0 / 6.0), 5.9, 6.1);
+    checkNear ("average: at 20 Hz, under a bin's width, a number", averages[0].levelAround (20.0, 1.0 / 6.0), -100.0, -60.0);
+    checkNear ("average: past the last bin, a number", averages[0].levelAround (30000.0, 1.0 / 6.0), -100.0, -60.0);
+
+    AverageSpectrum quick, slow;
+    quick.setSeconds (1.0);
+    slow.setSeconds (60.0);
+    const std::vector<float> loud (2049, 1.0f), quiet (2049, 1.0e-4f);
+
+    for (auto* a : { &quick, &slow })
+    {
+        for (int i = 0; i < 300; ++i) a->add (loud, 11.7);
+        for (int i = 0; i < 60; ++i)  a->add (quiet, 11.7);
+    }
+
+    check ("average: a short one follows a change, a long one doesn't yet",
+           quick.levelAround (1000.0, 0.2) < -15.0f && slow.levelAround (1000.0, 0.2) > -2.0f);
+    quick.add (std::vector<float> (4097, 1.0f), 11.7);
+    checkNear ("average: started again at a new size", quick.levelAround (1000.0, 0.2), -0.1, 0.1);
+    quick.reset();
+    check ("average: empty once reset", quick.isEmpty());
+}
+
+// In phase at 200 Hz, out of phase at 2 kHz, and only the left at 8 kHz
+static void testStereoField()
+{
+    using Field = SpectrumDsp::StereoField;
+
+    for (const double rate : { 44100.0, 96000.0 })
+    {
+        Fifo fifo;
+        Analyser a;
+        Field field;
+        int phase = 0;
+
+        for (int refresh = 0; refresh < 30; ++refresh)
+        {
+            std::vector<float> l ((size_t) (rate / 15.0)), r (l.size());
+            for (size_t i = 0; i < l.size(); ++i, ++phase)
+            {
+                const auto s = [&] (double hz) { return 0.1f * (float) std::sin (2.0 * pi * hz * phase / rate); };
+                l[i] = s (200.0) + s (2000.0) + s (8000.0);
+                r[i] = s (200.0) - s (2000.0);
+            }
+            fifo.push (l.data(), r.data(), (int) l.size(), rate);
+            a.read (fifo);
+            field.update (a);
+        }
+
+        checkNear ("field: 200 Hz in phase", field.getCorrelation (8), 0.99, 1.0);
+        checkNear ("field: 2 kHz out of phase", field.getCorrelation (18), -1.0, -0.99);
+        checkNear ("field: 8 kHz on the left alone", field.getCorrelation (24), -0.3, 0.3);
+        check ("field: sound at 2 kHz, none at 500 Hz", field.hasSound (18) && ! field.hasSound (12));
+        checkNear ("field: band 18 is 2 kHz", Field::bandHz (18), 1999.0, 2001.0);
+    }
+}
+
 int main()
 {
     testOrders();
@@ -300,6 +378,8 @@ int main()
     testNewFifoAtAnotherRate();
     testSilenceAndNaN();
     testTwoThreads();
+    testAverage();
+    testStereoField();
 
     if (failures > 0)
     {

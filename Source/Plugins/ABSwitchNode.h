@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "LoudnessMatch.h"
 #include "NodeBuses.h"
 
 //==============================================================================
@@ -32,6 +33,10 @@
 
     The mode is the buses: more than one output is Outputs. A switch crossfades over 5 ms, so it
     doesn't click. 0 added latency.
+
+    In Inputs mode, Match Levels listens to all the inputs for a few seconds, then turns the louder
+    ones down to the quietest, so that the louder one doesn't sound better for being louder. The
+    trims then stay as they are until it's turned off.
 
     Bypassed, nothing's switched: Outputs sends its input to every output, and Inputs plays A.
 */
@@ -114,6 +119,19 @@ public:
     /** What a choice is shown as: its own name, or its letter. */
     juce::String getDisplayName (int choice) const { return customNames[(size_t) choice].isNotEmpty() ? customNames[(size_t) choice] : choiceName (choice); }
 
+    /** Match Levels, for Inputs mode, on the message thread. Listening, it waits for enough sound,
+        and is matched once it has it, if two inputs or more are heard. */
+    enum class Match { off, listening, matched };
+    Match getMatch() const noexcept { return match.load (std::memory_order_acquire); }
+    void startMatching();
+    void stopMatching();
+
+    /** How far an input is turned down, in dB: 0 or less. */
+    float getTrimDb (int choice) const noexcept { return trimsDb[(size_t) choice].load (std::memory_order_relaxed); }
+
+    static constexpr int matchSeconds = 5;
+    static constexpr float maxTrimDb = 24.0f;
+
     /** A choice's letter: its key, and how it's saved. */
     static juce::String choiceName (int choice) { return juce::String::charToString ((juce::juce_wchar) ('A' + choice)); }
 
@@ -125,6 +143,9 @@ private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
 
+    void listen (const juce::AudioBuffer<float>&, int numSamples, int channels);
+    void clearTrims() noexcept;
+    double getTargetTrim (int k) const noexcept;
     void switchInputs (juce::AudioBuffer<float>&, int numSamples, int channels);
     void switchOutputs (juce::AudioBuffer<float>&, int numSamples, int channels);
 
@@ -140,6 +161,14 @@ private:
     int getTarget() const noexcept;
     double targetGain (int k) const noexcept { return k == target || target == everyOutput ? 1.0 : 0.0; }
     double position = 1.0, step = 1.0;   // 0 to 1, per sample
+
+    // Match Levels: asked for on the message thread, worked out on the audio thread
+    std::atomic<Match> match { Match::off };
+    std::atomic<bool> matchRestart { false };
+    std::array<std::atomic<float>, maxChoices> trimsDb {};
+    LoudnessMatch loudness { matchSeconds * LoudnessMatch::blocksPerSecond };
+    std::array<double, maxChoices> trims { 1.0, 1.0, 1.0, 1.0 };     // the gains as they are, on their way to the trims
+    double trimStep = 1.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ABSwitchNode)
 };

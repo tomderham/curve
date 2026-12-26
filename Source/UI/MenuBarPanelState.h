@@ -103,7 +103,7 @@ namespace MenuBarPanelState
     /** What a Meter plug-in measures, as its window shows it: levels, VU or loudness. */
     struct MeterReading
     {
-        enum class Mode { levels, vu, loudness, spectrum };
+        enum class Mode { levels, vu, loudness, spectrum, stereo };   // The last two show as levels
         Mode mode = Mode::levels;
         int numChannels = 2;
         float peak[2] {}, truePeak[2] {}, rms[2] {}, vu[2] {}; // Linear: peaks since the last reading

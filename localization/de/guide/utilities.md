@@ -6,16 +6,24 @@ Lautstärkeanpassung von -96 dB bis +24 dB, mit Stummschalter. Mehrkanalig. 0 dB
 
 ## Meter
 
-Zeigt für alles, was du damit verbindest, eine von vier Ansichten. Mono oder Stereo, ohne Latenz.
+Zeigt für alles, was du damit verbindest, eine von fünf Ansichten. Mono oder Stereo, ohne Latenz.
 
-- **Levels** zeigt RMS, gemittelt über etwa 300 ms (ein Sinus liegt 3 dB unter seinem Spitzenwert), True Peak in dBTP und die Stereokorrelation, wobei +1 Mono und -1 gegenphasig bedeutet.
+- **Levels** zeigt RMS, gemittelt über etwa 300 ms (ein Sinus liegt 3 dB unter seinem Spitzenwert), True Peak in dBTP, den Crest-Faktor und die Stereokorrelation, wobei +1 Mono und -1 gegenphasig bedeutet. Der Crest-Faktor gibt an, wie weit der Spitzenwert in den letzten 3 Sekunden über dem RMS liegt. Kompression senkt ihn also.
 - **VU** zeigt Zeigerinstrumente mit 300 ms Anstiegszeit, und du kannst wählen, welcher Pegel 0 VU anzeigt: -20, -18, -14 oder -10 dBFS.
-- **Loudness** zeigt Momentary, Short-term und Integrated LUFS (ITU-R BS.1770 / EBU R128) mit dem Verlauf der letzten Minute.
-- **Spectrum** zeigt die kombinierte Leistung beider Kanäle, und L/R legt sie getrennt übereinander.
+- **Loudness** zeigt Momentary, Short-term und Integrated LUFS (ITU-R BS.1770 / EBU R128) mit dem Verlauf der letzten Minute. Außerdem zeigt es seit dem letzten Zurücksetzen den Lautheitsbereich in LU (EBU Tech 3342, gib ihm etwa eine Minute), wie weit der Spitzenwert über der integrierten Lautheit liegt, und den höchsten True Peak.
+- **Spectrum** zeigt die kombinierte Leistung beider Kanäle. Über das Menü neben Clip zeigt es stattdessen den linken und rechten Kanal getrennt oder ein Spektrogramm: die letzten 20 Sekunden, mit dem Pegel als Farbe.
+- **Stereo** zeigt ein Vektorskop, die Korrelation bei jeder Frequenz und die Balance zwischen links und rechts. Auf dem Vektorskop ist Mono eine senkrechte Linie, und ein breiter Klang dehnt sich zu den Seiten aus. Frequenzen unter der Mittellinie sind gegenphasig und werden in Mono also leiser.
+
+Um zwei Klänge zu vergleichen, etwa eine Quelle mit und ohne deine Plug-ins, klicke auf **Compare**. Das fügt einen zweiten Eingang hinzu, **B** (Pins 3-4), und jede Ansicht zeigt beide. Curve gleicht Latenzunterschiede aus.
+
+- Die untere Zeile zeigt, wie viel lauter B als A ist, gemessen nur, solange beide Ton haben.
+- **Match Levels** zeichnet die Kurven von B in Loudness und Spectrum so, als wäre B so laut wie A. Die Zahlen bleiben wie gemessen.
+- Spectrum zeigt auch den Unterschied zwischen beiden, gemittelt über die Zeit, die du neben Match Levels wählst. Um zwei verschiedene Aufnahmen zu vergleichen, wähle 5 Minuten. Reset beginnt die Mittelung neu.
+- Klicke erneut auf **Compare**, um B und seine Verbindungen zu entfernen.
 
 Clip leuchtet 5 Sekunden lang, wenn ein Sample 0 dBFS überschreitet, und bleibt danach rot umrandet, bis du darauf klickst. Das Meter misst nur, wenn sein Fenster offen ist oder wenn das [Menüleisten-Panel](menu-bar-panel.md) es zeigt. Die integrierte Lautheit beginnt bei jedem Öffnen des Fensters neu.
 
-Standardmäßig hat es keine Ausgänge, verbinde es also als Abzweig von einem beliebigen Pin. Um es in die Kette einzufügen, ergänze mit Configure Audio I/O Ausgänge. Der Ton läuft dann unverändert durch.
+Standardmäßig hat es keine Ausgänge, verbinde es also als Abzweig von einem beliebigen Pin. Um es in die Kette einzufügen, ergänze mit Configure Audio I/O Ausgänge. Der Ton läuft dann unverändert durch. Beim Vergleichen läuft nur A durch.
 
 ## A/B Switch
 
@@ -27,6 +35,7 @@ Im Menü gibt es zwei davon.
 
 - Klicke auf die Taste eines Eingangs oder drücke seinen Buchstaben (oder 1 bis 4), wenn sein Fenster vorne ist. Die Leertaste springt zum vorherigen zurück, um zwischen zwei zu wechseln.
 - Die Eingänge sind **A** (Pins 1-2) und **B** (Pins 3-4). Klicke in seinem Fenster auf **3** oder **4**, um **C** (5-6) und **D** (7-8) hinzuzufügen. Entfernst du einen Eingang, gehen nur seine eigenen Verbindungen.
+- Lauter klingt oft besser. Für einen fairen Vergleich klicke auf **Match Levels** und spiele ein paar Sekunden. Es senkt die lauteren Eingänge um bis zu 24 dB auf den leisesten ab und lässt sie so. Klicke erneut, um es rückgängig zu machen. Änderst du danach einen Pegel in einer Kette, gleiche neu ab.
 - Umgangen spielt A.
 
 **A/B Switch (Outputs)** sendet seinen einen Eingang an einen seiner Ausgänge, **A** bis **D**, und die anderen erhalten Stille.

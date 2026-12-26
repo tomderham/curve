@@ -6,16 +6,24 @@ Ajuste de volume de -96 dB a +24 dB, com um botão de mute. Multicanal. 0 dB fic
 
 ## Meter
 
-Mostra uma de quatro visualizações do que você conectar a ele. Mono ou estéreo, sem latência.
+Mostra uma de cinco visualizações do que você conectar a ele. Mono ou estéreo, sem latência.
 
-- **Levels** mostra RMS, com média de cerca de 300 ms (uma senoide marca 3 dB abaixo do pico), true peak em dBTP e correlação estéreo, em que +1 é mono e -1 é fora de fase.
+- **Levels** mostra RMS, com média de cerca de 300 ms (uma senoide marca 3 dB abaixo do pico), true peak em dBTP, fator de crista e correlação estéreo, em que +1 é mono e -1 é fora de fase. O fator de crista é quanto o pico fica acima do RMS nos últimos 3 segundos, então a compressão o reduz.
 - **VU** mostra medidores de ponteiro com subida de 300 ms, e você pode escolher o nível que marca 0 VU: -20, -18, -14 ou -10 dBFS.
-- **Loudness** mostra LUFS momentâneo, de curto prazo e integrado (ITU-R BS.1770 / EBU R128), com o histórico do último minuto.
-- **Spectrum** mostra a potência combinada dos dois canais, e L/R os sobrepõe separadamente.
+- **Loudness** mostra LUFS momentâneo, de curto prazo e integrado (ITU-R BS.1770 / EBU R128), com o histórico do último minuto. Também mostra, desde a última reinicialização, a faixa de loudness em LU (EBU Tech 3342; dê a ela cerca de um minuto), quanto o pico fica acima do loudness integrado e o true peak mais alto.
+- **Spectrum** mostra a potência combinada dos dois canais. O menu ao lado de Clip pode mostrar, em vez disso, os canais esquerdo e direito separadamente, ou um espectrograma: os últimos 20 segundos, com o nível como cor.
+- **Stereo** mostra um vetorscópio, a correlação em cada frequência e o balanço entre esquerda e direita. No vetorscópio, mono é uma linha vertical, e um som amplo se espalha para os lados. As frequências abaixo da linha do meio estão fora de fase, então ficam mais baixas em mono.
+
+Para comparar dois sons, como uma fonte com e sem os seus plug-ins, clique em **Compare**. Isso adiciona uma segunda entrada, **B** (pinos 3-4), e cada visualização mostra as duas. O Curve compensa qualquer diferença de latência.
+
+- A linha inferior diz quanto B está mais alto que A, medido só enquanto os dois têm som.
+- **Match Levels** desenha as curvas de B em Loudness e Spectrum como se B fosse tão alto quanto A. Os números continuam como medidos.
+- Spectrum também mostra a diferença entre os dois, com a média do tempo que você escolher ao lado de Match Levels. Para comparar duas gravações diferentes, escolha 5 minutos. Reset recomeça as médias.
+- Clique em **Compare** de novo para remover B e as conexões dele.
 
 Clip acende por 5 segundos quando uma amostra passa de 0 dBFS e depois fica com o contorno vermelho até você clicar nele. O Meter só mede quando a janela dele está aberta, ou quando o [painel da barra de menus](menu-bar-panel.md) o mostra. O loudness integrado recomeça cada vez que a janela abre.
 
-Por padrão ele não tem saídas, então conecte-o como uma derivação a partir de qualquer pino. Para colocá-lo em linha, adicione saídas com Configure Audio I/O, e o áudio então passa por ele sem alteração.
+Por padrão ele não tem saídas, então conecte-o como uma derivação a partir de qualquer pino. Para colocá-lo em linha, adicione saídas com Configure Audio I/O, e o áudio então passa por ele sem alteração. Na comparação, só A passa.
 
 ## A/B Switch
 
@@ -27,6 +35,7 @@ Há dois no menu.
 
 - Clique no botão de uma entrada, ou pressione a letra dela (ou 1 a 4) com a janela à frente. Espaço volta à anterior, para alternar entre duas.
 - As entradas são **A** (pinos 1-2) e **B** (pinos 3-4). Clique em **3** ou **4** na janela para adicionar **C** (5-6) e **D** (7-8). Remover uma entrada remove só as conexões dela.
+- O que está mais alto costuma parecer melhor, então clique em **Match Levels** e toque por alguns segundos para comparar de forma justa. Ele abaixa as entradas mais altas até a mais baixa, em até 24 dB, e as mantém assim. Clique de novo para desfazer. Se depois você mudar um nível dentro de uma cadeia, iguale outra vez.
 - Em bypass, A toca.
 
 **A/B Switch (Outputs)** envia sua única entrada para uma de suas saídas, de **A** a **D**, e as outras recebem silêncio.

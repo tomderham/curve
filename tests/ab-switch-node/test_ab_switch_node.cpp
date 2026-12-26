@@ -120,6 +120,92 @@ static bool sendsTo (ABSwitchNode& node, int k, int& clock)
     return exact;
 }
 
+/** Match Levels, with each input a sine at its level: A 0.5, B 0.25, C unconnected. */
+static void testMatch()
+{
+    using Match = ABSwitchNode::Match;
+
+    ABSwitchNode node;
+    node.setNumChoices (3);
+    node.setRateAndBufferSizeDetails (rate, blockSize);
+    node.prepareToPlay (rate, blockSize);
+
+    int clock = 0;
+    bool inputsUntouched = true;
+    std::vector<float> out;
+
+    // Some seconds, of B alone or both; returns the output's peak over the last block
+    const auto play = [&] (double seconds, bool withA = true)
+    {
+        juce::AudioBuffer<float> buffer (6, blockSize);
+        juce::MidiBuffer midi;
+        float peak = 0.0f;
+        for (int b = 0; b < (int) (seconds * rate / blockSize); ++b)
+        {
+            buffer.clear();
+            const int start = clock;
+            const auto sine = [] (int i) { return (float) std::sin (2.0 * juce::MathConstants<double>::pi * 750.0 * i / rate); };
+            for (int i = 0; i < blockSize; ++i, ++clock)
+                for (int c = 0; c < 2; ++c)
+                {
+                    buffer.setSample (c, i, withA ? 0.5f * sine (clock) : 0.0f);
+                    buffer.setSample (2 + c, i, 0.25f * sine (clock));
+                }
+            node.processBlock (buffer, midi);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                inputsUntouched = inputsUntouched && buffer.getSample (2, i) == 0.25f * sine (start + i);
+                out.push_back (buffer.getSample (0, i));
+            }
+            peak = buffer.getMagnitude (0, 0, blockSize);
+        }
+        return peak;
+    };
+
+    checkRange ("Match: off, A as it is", play (0.1), 0.499, 0.501);
+    node.startMatching();
+    check ("Match: listening", node.getMatch() == Match::listening);
+    play (2.0);
+    check ("Match: not until there's enough", node.getMatch() == Match::listening);
+    out.clear();
+    checkRange ("Match: A turned down to B", play (4.0), 0.249, 0.251);
+    check ("Match: matched", node.getMatch() == Match::matched);
+    checkRange ("Match: no jump as it's turned down", largestStep (out), 0.0, 0.05);
+    checkRange ("Match: A's trim", node.getTrimDb (0), -6.1, -5.95);
+    check ("Match: B and C, which isn't heard, left as they are", node.getTrimDb (1) == 0.0f && node.getTrimDb (2) == 0.0f);
+
+    node.select (1);
+    out.clear();
+    checkRange ("Match: B as it was", play (0.1), 0.2499, 0.2501);
+    checkRange ("Match: no jump on the way to B", largestStep (out), 0.0, 0.05);
+    check ("Match: other inputs' pins never written to", inputsUntouched);
+    node.select (0);
+
+    juce::MemoryBlock state;
+    node.getStateInformation (state);
+    ABSwitchNode restored;
+    restored.setStateInformation (state.getData(), (int) state.getSize());
+    check ("Match: saved", restored.getMatch() == Match::matched && std::abs (restored.getTrimDb (0) - node.getTrimDb (0)) < 0.01f);
+
+    node.getBypassParam().set (1.0f);
+    checkRange ("Match: bypassed, A as it is", play (0.2), 0.499, 0.501);
+    node.getBypassParam().set (0.0f);
+
+    node.stopMatching();
+    checkRange ("Match: undone", play (0.2), 0.499, 0.501);
+    node.getStateInformation (state);
+    restored.setStateInformation (state.getData(), (int) state.getSize());
+    check ("Match: and saved so", restored.getMatch() == Match::off && restored.getTrimDb (0) == 0.0f);
+
+    node.startMatching();
+    play (7.0, false);
+    check ("Match: with only one heard, goes on listening", node.getMatch() == Match::listening);
+
+    ABSwitchNode outputs (ABSwitchNode::Mode::outputs);
+    outputs.startMatching();
+    check ("Match: not for outputs", outputs.getMatch() == Match::off);
+}
+
 static void testOutputs()
 {
     using Mode = ABSwitchNode::Mode;
@@ -425,6 +511,7 @@ int main()
     }
 
     testOutputs();
+    testMatch();
 
     std::printf (failures == 0 ? "All A/B Switch node tests passed\n" : "%d A/B Switch node test(s) FAILED\n", failures);
     return failures == 0 ? 0 : 1;

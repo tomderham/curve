@@ -267,6 +267,29 @@ int main()
         check ("momentary recovers after NaN and infinity", meter->getMomentaryLufs(), -23.0, 0.2);
         check ("RMS, VU and correlation stay numbers after NaN and infinity", std::isfinite (meter->getRms (0)) && std::isfinite (meter->getVu (0)) && std::isfinite (meter->getCorrelation()) ? 1.0 : 0.0, 1.0, 0.0);
 
+        // Crest factor: 3 dB for a sine, 0 for a square
+        meter = makeMeter (rate);
+        feed (*meter, rate, 997.0, -12.0, 4.0, 0.5);
+        check ("crest of a sine, left", meter->getCrestDb (0), 3.01, 0.05);
+        check ("crest of a sine, right at half the level", meter->getCrestDb (1), 3.01, 0.05);
+        check ("crest overall: the left's peak over both's mean", meter->getOverallCrestDb(), 3.01 + 10.0 * std::log10 (2.0 / 1.25), 0.05);
+        check ("highest true peak", 20.0 * std::log10 (meter->getMaxTruePeak()), -12.0, 0.1);
+
+        // Loudness range: EBU Tech 3342's minimum requirement tests 1 to 3, two levels for 20 s each
+        for (const auto& test : { std::array<double, 3> { -20.0, -30.0, 10.0 }, { -20.0, -15.0, 5.0 }, { -40.0, -20.0, 20.0 } })
+        {
+            meter = makeMeter (rate);
+            feed (*meter, rate, 1000.0, test[0], 20.0);
+            feed (*meter, rate, 1000.0, test[1], 20.0);
+            check ("loudness range (Tech 3342)", meter->getLoudnessRange(), test[2], 1.0);
+        }
+
+        feed (*meter, rate, 1000.0, -30.0, 0.1);     // past the step down, which has a peak of its own
+        meter->requestLoudnessReset();
+        feed (*meter, rate, 1000.0, -30.0, 0.5);
+        check ("no range just after a reset", meter->getLoudnessRange(), MeterDsp::noLoudness, 0.0);
+        check ("nor the peak from before it", 20.0 * std::log10 (meter->getMaxTruePeak()), -30.0, 0.2);
+
         // A rate of 0, e.g. from a device that hasn't said, keeps the one it had
         meter->prepare (0.0);
         feed (*meter, rate, 1000.0, -23.0, 1.0);

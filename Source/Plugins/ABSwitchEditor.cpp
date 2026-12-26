@@ -192,6 +192,19 @@ public:
             content.addAndMakeVisible (b);
         }
 
+        matchButton.setColour (juce::TextButton::buttonOnColourId, tileEdge);
+        matchButton.setColour (juce::TextButton::textColourOnId, tileText.brighter (0.5f));
+        matchButton.setWantsKeyboardFocus (false);
+        matchButton.onClick = [this]
+        {
+            if (node.getMatch() == ABSwitchNode::Match::off)
+                node.startMatching();
+            else
+                node.stopMatching();
+            showMatch();
+        };
+        content.addChildComponent (matchButton);
+
         nameEditor.setInputRestrictions (ABSwitchNode::maxNameLength);
         nameEditor.setJustification (juce::Justification::centred);
         nameEditor.onReturnKey = nameEditor.onFocusLost = [this] { finishRenaming (true); };
@@ -222,7 +235,7 @@ public:
         if (isReduced())
         {
             finishRenaming (true);
-            for (auto* c : std::initializer_list<juce::Component*> { &titleLabel, &hint, &buttons[0], &buttons[1], &buttons[2], &buttons[3],
+            for (auto* c : std::initializer_list<juce::Component*> { &titleLabel, &hint, &matchButton, &buttons[0], &buttons[1], &buttons[2], &buttons[3],
                                                                      &modeLabel, &counts[0], &counts[1], &counts[2] })
                 c->setBounds ({});
             cycleButton.setBounds (content.getLocalBounds().reduced (8));
@@ -232,6 +245,7 @@ public:
         constexpr int margin = 12, width = baseWidth - 2 * margin;
         const int n = shown;
         titleLabel.setBounds (10, 10, baseWidth - 20, 20);
+        matchButton.setBounds (baseWidth - 34 - 92, 9, 92, 22);     // left of the help button
         for (int i = 0; i < n; ++i)
         {
             const int x0 = margin + width * i / n, x1 = margin + width * (i + 1) / n;
@@ -296,6 +310,8 @@ private:
     {
         if (node.getNumChoices() != shown || node.getMode() != shownMode || getNames() != shownNames)
             showChoices();
+        if (node.getMatch() != shownMatch)
+            showMatch();
     }
 
     juce::StringArray getNames() const
@@ -304,6 +320,23 @@ private:
         for (int k = 0; k < ABSwitchNode::maxChoices; ++k)
             names.add (node.getCustomName (k));
         return names;
+    }
+
+    void showMatch()
+    {
+        using Match = ABSwitchNode::Match;
+        shownMatch = node.getMatch();
+        matchButton.setVisible (node.getMode() == ABSwitchNode::Mode::inputs);
+        matchButton.setToggleState (shownMatch != Match::off, juce::dontSendNotification);
+        matchButton.setButtonText (shownMatch == Match::listening ? "Listening..." : shownMatch == Match::matched ? "Matched" : "Match Levels");
+
+        juce::StringArray trims;
+        for (int k = 0; k < node.getNumChoices(); ++k)
+            trims.add (node.getDisplayName (k) + " " + juce::String (node.getTrimDb (k), 1) + " dB");
+
+        matchButton.setTooltip (shownMatch == Match::listening ? "Play for a few seconds; click to cancel"
+                                : shownMatch == Match::matched ? trims.joinIntoString (", ") + ". Click to undo"
+                                                               : "Make the inputs equally loud");
     }
 
     void showCycle()
@@ -385,6 +418,7 @@ private:
             counts[i].setToggleState (ABSwitchNode::minChoices + (int) i == shown, juce::dontSendNotification);
 
         showCycle();
+        showMatch();
         const auto last = ABSwitchNode::choiceName (shown - 1);
         hint.setText (shown <= 2 ? "Keys A, B or Space" : "Keys A-" + last + ", or Space", juce::dontSendNotification);
         layoutContent();
@@ -397,6 +431,8 @@ private:
     std::array<juce::TextButton, ABSwitchNode::maxChoices - ABSwitchNode::minChoices + 1> counts;
     CycleButton cycleButton;
     juce::StringArray shownNames;
+    juce::TextButton matchButton;
+    ABSwitchNode::Match shownMatch = ABSwitchNode::Match::off;
     int renaming = -1;   // the choice whose name is being typed, if any
     juce::TextEditor nameEditor;
     juce::Label titleLabel, modeLabel, hint;
