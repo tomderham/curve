@@ -6,7 +6,7 @@ Point at any control to see what it does, and, in most windows, click ? at the t
 
 ## Find a plug-in
 
-- [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [Headphone EQ and Correction](eq-and-autoeq.md): headphone profiles from AutoEQ, EQ files, Headphone Crossfeed, Headphone Speaker Emulation
 - [Amps and Cabinets](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive and Saturation](drive-and-saturation.md): Drive, Saturation

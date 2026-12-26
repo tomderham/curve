@@ -244,6 +244,7 @@ namespace EffectControls
             if (effect == "Phaser")             return { "jfetSpeed", "opticalSpeed", "intensity", "otaRate", "color" };
             if (effect == "Tremolo")            return { "division", "vcaRate", "vcaWave", "vcaDepth", "opticalSpeed", "opticalIntensity", "harmonicSpeed", "harmonicIntensity" };
             if (effect == "Rotary")             return { "speed", "brake", "drive" };
+            if (effect == "De-Esser")           return { "frequency", "sensitivity", "reduction" };
             if (effect == "Noise Gate")         return { "threshold", "decay", "range", "release" };
             if (effect == "Pitch")              return { "semitones", "cents", "treadle", "engage", "direct", "oct1", "oct2" };
             if (effect == "Tape Echo")          return { "division", "repeatRate", "intensity", "echo" };
@@ -327,6 +328,7 @@ namespace EffectControls
         if (effect == "Exciter")            return 0xff7fcfe0;
         if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a });
         if (effect == "Rotary")             return 0xffc98f6a;
+        if (effect == "De-Esser")           return 0xffe08fa8;
         return 0;
     }
 }

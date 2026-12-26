@@ -29,7 +29,7 @@ Curve comprend aussi une quarantaine de [plug-ins maison](curve-plugins.md), de 
 ## Plug-ins et EQ
 
 - [Curve Plug-ins](curve-plugins.md) : comment fonctionnent les fenêtres et les presets des plug-ins intégrés, et où chacun est décrit.
-- [EQ et dynamique](eq-and-dynamics.md) : Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ et dynamique](eq-and-dynamics.md) : Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [EQ et correction pour casque](eq-and-autoeq.md) : profils de casque AutoEQ, fichiers d’EQ, Headphone Crossfeed, Headphone Speaker Emulation
 - [Amplis et baffles](amps-and-cabinets.md) : Guitar Amp, NAM Loader, IR Loader
 - [Drive et Saturation](drive-and-saturation.md) : Drive, Saturation

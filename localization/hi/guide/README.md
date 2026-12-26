@@ -29,7 +29,7 @@ Curve के साथ लगभग 40 [अपने प्लग-इन](curve-
 ## प्लग-इन और EQ
 
 - [Curve Plug-ins](curve-plugins.md): बिल्ट-इन प्लग-इन की विंडो और प्रीसेट कैसे काम करते हैं, और हर प्लग-इन का वर्णन कहाँ है।
-- [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ और डायनामिक्स](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [हेडफ़ोन EQ और करेक्शन](eq-and-autoeq.md): AutoEQ के हेडफ़ोन प्रोफ़ाइल, EQ फ़ाइलें, Headphone Crossfeed, Headphone Speaker Emulation
 - [एम्प और कैबिनेट](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation

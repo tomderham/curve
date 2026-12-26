@@ -29,7 +29,7 @@ Curve 还自带约 40 个[插件](curve-plugins.md)，无需另外购买，就�
 ## 插件和 EQ
 
 - [Curve Plug-ins](curve-plugins.md)：内置插件的窗口和预设如何工作，以及各个插件在哪里介绍。
-- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、Clipper、Volume
+- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、De-Esser、Clipper、Volume
 - [耳机 EQ 与校正](eq-and-autoeq.md)：AutoEQ 耳机配置、EQ 文件、Headphone Crossfeed、Headphone Speaker Emulation
 - [音箱与箱体](amps-and-cabinets.md)：Guitar Amp、NAM Loader、IR Loader
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation

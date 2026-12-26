@@ -6,7 +6,7 @@ Curve에는 자체 플러그인이 들어 있습니다. 프리셋에 추가하�
 
 ## 플러그인 찾기
 
-- [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [헤드폰 EQ 및 보정](eq-and-autoeq.md): AutoEQ 헤드폰 프로파일, EQ 파일, Headphone Crossfeed, Headphone Speaker Emulation
 - [앰프 및 캐비닛](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation

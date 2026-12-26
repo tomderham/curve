@@ -91,6 +91,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/ExciterNode.cpp
     Source/Plugins/GuitarAmpNode.cpp
     Source/Plugins/GuitarAmpEditor.cpp
+    Source/Plugins/DeEsserNode.cpp
+    Source/Plugins/DeEsserEditor.cpp
     Source/Plugins/RotaryNode.cpp
     Source/Plugins/RotaryEditor.cpp
     Source/Plugins/ChordsNode.cpp

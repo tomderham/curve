@@ -83,6 +83,7 @@
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
 #include "GuitarAmpNode.h"
+#include "DeEsserNode.h"
 #include "RotaryNode.h"
 #include "SaturationNode.h"
 #include "TapeEchoNode.h"
@@ -343,6 +344,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         RotaryNode().fillInPluginDescription (roty);
         result.push_back (roty);
 
+        PluginDescription dess;
+        DeEsserNode().fillInPluginDescription (dess);
+        result.push_back (dess);
+
         PluginDescription tpec;
         TapeEchoNode().fillInPluginDescription (tpec);
         result.push_back (tpec);
@@ -512,6 +517,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<DriveNode>(); },
         [] { return std::make_unique<TremoloNode>(); },
         [] { return std::make_unique<RotaryNode>(); },
+        [] { return std::make_unique<DeEsserNode>(); },
         [] { return std::make_unique<TapeEchoNode>(); },
         [] { return std::make_unique<EnvelopeFilterNode>(); },
         [] { return std::make_unique<PitchNode>(); },

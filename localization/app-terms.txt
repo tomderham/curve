@@ -377,6 +377,7 @@ Midfield
 Distance
 Ambience
 Advanced
+De-Esser
 Bridged
 Ceiling
 Sustain

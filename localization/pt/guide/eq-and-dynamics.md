@@ -65,6 +65,17 @@ O medidor embaixo mostra quanto o ganho está sendo reduzido ou, com **Output** 
 - Com **Output**, **Level** ou **Gain** em 50%, a saída fica abaixo de -1 dBFS seja qual for o resto dos ajustes, mesmo nos ataques mais fortes. Os valores padrão tiram cerca de 10 dB de uma execução com picos por volta de -12 dBFS; para tocar mais suave, por volta de -24 dBFS, suba Sensitivity, Sustain ou Peak Reduction para cerca de 75%. No Optical, mais Peak Reduction também baixa o nível, como no original: traga-o de volta com Gain, que arredonda em vez de passar da escala cheia. Os valores padrão do Limiter deixam essa execução intacta e só pegam os picos.
 - 2 ms de latência (96 amostras a 48 kHz), a mesma para todos os modelos, porque o Limiter olha à frente. O Curve compensa isso, e o Bypass mantém o mesmo atraso, então trocar de modelo ou usar o bypass não desloca o tempo. Multicanal.
 
+## De-Esser
+
+Suaviza os sons de “s” e “ch” estridentes de uma voz e deixa o resto como está. Ele os compara com o volume recente da voz, então funciona do mesmo jeito se a pessoa canta baixo ou alto, e não há threshold para ajustar.
+
+- **Split**, o padrão, reduz só os agudos, e a voz mantém seu corpo. **Wide** reduz o som inteiro naquele momento, o que pode ser mais natural em fala.
+- **Frequency** ajusta onde os sons estridentes começam, de 2 a 12 kHz: mais baixo para uma voz grave, mais alto para uma aguda. Ligue **Listen** para ouvir só o que ele retira: devem ser os “s” e nada mais. Se ouvir palavras, aumente Frequency ou diminua Sensitivity.
+- **Sensitivity** ajusta quão fraco um “s” pode ser e ainda ser detectado. Se palavras comuns ficarem abafadas, diminua.
+- **Reduction** ajusta quanto ele os reduz no máximo, até 20 dB. Demais, e a voz fica com a língua presa.
+- A barra embaixo mostra quanto ele está reduzindo agora.
+- Coloque-o depois de um compressor, que realça os “s”, e antes de um delay ou de uma reverberação, que os repetiriam. Sem latência. Multicanal, todos os canais são reduzidos juntos.
+
 ## Clipper
 
 Faz clipping rígido de cada canal em um teto de -50 a 0 dBFS, como proteção contra reforços de EQ, com indicador de clipping. Só adiciona proteção quando o teto está abaixo de 0 dBFS. Sem latência. Multicanal.

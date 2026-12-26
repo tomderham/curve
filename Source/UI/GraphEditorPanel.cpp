@@ -315,6 +315,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Rotary")
         return "Rotary: A rotating speaker, with slow, fast and brake";
 
+    if (name == "De-Esser")
+        return "De-Esser: Softens the sharp \"s\" sounds of a voice";
+
     if (name == "Tremolo")
         return "Tremolo: VCA, optical and harmonic tremolos";
 

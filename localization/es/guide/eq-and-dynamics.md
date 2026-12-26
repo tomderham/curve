@@ -65,6 +65,17 @@ El medidor de abajo muestra cuánto se está bajando la ganancia o, con **Output
 - Con **Output**, **Level** o **Gain** al 50 %, la salida se mantiene por debajo de -1 dBFS ajustes lo que ajustes, incluso en los ataques más fuertes. Los valores por defecto quitan unos 10 dB a una interpretación con picos en torno a -12 dBFS; para tocar más suave, en torno a -24 dBFS, sube Sensitivity, Sustain o Peak Reduction a un 75 % aproximadamente. En Optical, más Peak Reduction también baja el nivel, como en el original: recupéralo con Gain, que redondea en lugar de pasar de la escala completa. Los valores por defecto del Limiter dejan esa interpretación intacta y solo atrapan los picos.
 - 2 ms de latencia (96 muestras a 48 kHz), la misma para todos los modelos, porque el Limiter mira hacia adelante. Curve la compensa, y Bypass mantiene el mismo retardo, así que cambiar de modelo o activar el bypass no desplaza el tiempo. Multicanal.
 
+## De-Esser
+
+Suaviza los sonidos «s» y «sh» estridentes de una voz y deja el resto intacto. Los compara con lo fuerte que ha sonado la voz, así que funciona igual si se canta bajo o fuerte, y no hay ningún umbral que ajustar.
+
+- **Split**, el valor por defecto, baja solo los agudos, así que la voz conserva su cuerpo. **Wide** baja todo el sonido durante ese momento, lo que puede resultar más natural en voz hablada.
+- **Frequency** ajusta dónde empiezan los sonidos estridentes, de 2 a 12 kHz: más bajo para una voz grave, más alto para una aguda. Activa **Listen** para oír solo lo que quita: deberían ser las «s» y nada más. Si oyes palabras, sube Frequency o baja Sensitivity.
+- **Sensitivity** ajusta lo suave que puede ser una «s» para que aún la detecte. Si las palabras normales pierden brillo, bájala.
+- **Reduction** ajusta cuánto las baja como máximo, hasta 20 dB. Demasiado hace que la voz cecee.
+- La barra de abajo muestra cuánto está bajando ahora.
+- Ponlo después de un compresor, que realza las «s», y antes de un delay o una reverberación, que las repetirían. Sin latencia. Multicanal, todos los canales bajan juntos.
+
 ## Clipper
 
 Recorta cada canal de forma dura en un techo de -50 a 0 dBFS, como protección frente a realces de EQ, con un indicador de clipping. Solo aporta protección cuando el techo está por debajo de 0 dBFS. Sin latencia. Multicanal.

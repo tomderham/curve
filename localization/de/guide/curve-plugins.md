@@ -6,7 +6,7 @@ Zeige auf ein Bedienelement, um zu sehen, was es tut, und klicke in den meisten 
 
 ## Ein Plug-in finden
 
-- [EQ und Dynamik](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
+- [EQ und Dynamik](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md): Kopfhörerprofile von AutoEQ, EQ-Dateien, Headphone Crossfeed, Headphone Speaker Emulation
 - [Verstärker und Boxen](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive und Saturation](drive-and-saturation.md): Drive, Saturation

@@ -30,7 +30,7 @@
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
     X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
-    X (Pitch) X (Resonator) X (Reverb) X (Rotary) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
+    X (Pitch) X (Resonator) X (Reverb) X (Rotary) X (DeEsser) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
 // Those with no picture, but whose text is checked
@@ -57,6 +57,7 @@
 #include "ResonatorNode.h"
 #include "ReverbNode.h"
 #include "RotaryNode.h"
+#include "DeEsserNode.h"
 #include "SaturationNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"

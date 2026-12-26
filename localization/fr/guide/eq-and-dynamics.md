@@ -65,6 +65,17 @@ L'indicateur du bas montre de combien le gain est réduit ou, avec **Output** s�
 - Avec **Output**, **Level** ou **Gain** à 50 %, la sortie reste sous -1 dBFS quels que soient les autres réglages, même sur les attaques les plus dures. Les valeurs par défaut retirent environ 10 dB à un jeu dont les crêtes tournent autour de -12 dBFS ; pour un jeu plus doux, vers -24 dBFS, montez Sensitivity, Sustain ou Peak Reduction vers 75 %. Sur Optical, plus de Peak Reduction baisse aussi le niveau, comme sur l'original : remontez-le avec Gain, qui arrondit plutôt que de dépasser la pleine échelle. Les valeurs par défaut du Limiter laissent un tel jeu intact et n'attrapent que les crêtes.
 - 2 ms de latence (96 échantillons à 48 kHz), la même pour chaque modèle, car le Limiter anticipe. Curve la compense, et Bypass garde le même retard, donc changer de modèle ou passer en bypass ne décale pas le placement dans le temps. Multicanal.
 
+## De-Esser
+
+Adoucit les « s » et les « ch » perçants d'une voix, et laisse le reste intact. Il les compare au niveau récent de la voix : il fonctionne donc de la même façon que l'on chante doucement ou fort, et il n'y a pas de seuil à régler.
+
+- **Split**, le choix par défaut, ne baisse que les aigus, et la voix garde son corps. **Wide** baisse tout le son pendant cet instant, ce qui peut être plus naturel sur la voix parlée.
+- **Frequency** règle où commencent les sons perçants, de 2 à 12 kHz : plus bas pour une voix grave, plus haut pour une voix aiguë. Activez **Listen** pour n'entendre que ce qu'il enlève : ce devrait être les « s » et rien d'autre. Si vous y entendez des mots, montez Frequency ou baissez Sensitivity.
+- **Sensitivity** règle à quel point un « s » peut être faible et être encore détecté. Si les mots ordinaires deviennent ternes, baissez-le.
+- **Reduction** règle de combien il les baisse au maximum, jusqu'à 20 dB. Trop, et la voix zézaie.
+- La barre du bas montre de combien il baisse en ce moment.
+- Placez-le après un compresseur, qui fait ressortir les « s », et avant un delay ou une réverbération, qui les répéteraient. Aucune latence. Multicanal, tous les canaux sont baissés ensemble.
+
 ## Clipper
 
 Écrête chaque canal à un plafond compris entre -50 et 0 dBFS, comme protection contre les accentuations d’EQ, avec un indicateur d’écrêtage. Il n’apporte une protection que si le plafond est inférieur à 0 dBFS. Aucune latence. Multicanal.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds and runs the Rotary node tests against JUCE's audio modules, sanitized.
+# Builds and runs the Rotary and De-Esser node tests against JUCE's audio modules, sanitized.
 set -e
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,7 +11,7 @@ objects="$(sh "$here/../common/juce_modules.sh")"
 flags="$(sh "$here/../common/juce_modules.sh" --flags)"
 frameworks="$(sh "$here/../common/juce_modules.sh" --frameworks)"
 
-for file in Rotary; do
+for file in Rotary DeEsser; do
     # shellcheck disable=SC2086
     clang++ $flags -Wall -Wextra -c "$src/Plugins/${file}Node.cpp" -o "$out/$file.o" &
 done

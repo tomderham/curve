@@ -6,7 +6,7 @@ Curveには独自のプラグインが付属しています。プリセットに
 
 ## プラグインを探す
 
-- [EQとダイナミクス](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、Clipper、Volume
+- [EQとダイナミクス](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、De-Esser、Clipper、Volume
 - [ヘッドフォンEQと補正](eq-and-autoeq.md)：AutoEQのヘッドフォンプロファイル、EQファイル、Headphone Crossfeed、Headphone Speaker Emulation
 - [アンプとキャビネット](amps-and-cabinets.md)：Guitar Amp、NAM Loader、IR Loader
 - [DriveとSaturation](drive-and-saturation.md)：Drive、Saturation

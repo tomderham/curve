@@ -65,6 +65,17 @@ The meter at the bottom shows how much the gain is being turned down, or, with *
 - With **Output**, **Level** or **Gain** at 50%, the output stays below -1 dBFS whatever else you set, even on the hardest attacks. The defaults take about 10 dB off playing that peaks around -12 dBFS; for softer playing, around -24 dBFS, turn Sensitivity, Sustain or Peak Reduction up to about 75%. On Optical, more Peak Reduction also lowers the level, as on the original: bring it back with Gain, which rounds off rather than going over full scale. The Limiter's defaults leave such playing alone and catch only peaks.
 - 2 ms of latency (96 samples at 48 kHz), the same for every model, because the Limiter looks ahead. Curve compensates for it, and Bypass keeps the same delay, so switching models or bypassing doesn't shift the timing. Multi-channel.
 
+## De-Esser
+
+Softens the sharp "s" and "sh" sounds of a voice, and leaves the rest alone. It compares them with how loud the voice has been, so it works the same whether the singer is quiet or loud, and there's no threshold to set.
+
+- **Split**, the default, turns down only the highs, so the voice keeps its body. **Wide** turns down the whole sound for that moment, which can be more natural on speech.
+- **Frequency** sets where the harsh sounds start, from 2 to 12 kHz: lower for a low voice, higher for a high one. Turn **Listen** on to hear only what it takes away: it should be the "s" sounds and nothing else. If you hear words in it, turn Frequency up or Sensitivity down.
+- **Sensitivity** sets how soft an "s" can be and still be caught. If ordinary words are getting dull, turn it down.
+- **Reduction** sets the most it turns them down, up to 20 dB. Too much makes a singer lisp.
+- The bar at the bottom shows how much it's turning down now.
+- Put it after a compressor, which brings the "s" sounds up, and before a delay or reverb, which would repeat them. No latency. Multi-channel, every channel turned down together.
+
 ## Clipper
 
 Hard clips each channel at a ceiling from -50 to 0 dBFS, as a safety guard against EQ boosts, with a clip indicator. It only adds protection when the ceiling is below 0 dBFS. No latency. Multi-channel.

@@ -1,16 +1,18 @@
-/*  The Rotary node: every factory preset plays a
+/*  The Rotary and De-Esser nodes: every factory preset plays a
     finite sound at a sensible level, the settings come back from a saved state, one wire or a mono
     input plays both sides, and bypass passes the sound through.
 
-    Its engine is tested in tests/rotary-dsp.
+    Their engines are tested in tests/rotary-dsp and tests/de-esser-dsp.
 */
 
 #include "../../Source/Plugins/RotaryNode.h"
+#include "../../Source/Plugins/DeEsserNode.h"
 #include <cmath>
 #include <cstdio>
 #include <random>
 
 juce::AudioProcessorEditor* RotaryNode::createEditor() { return nullptr; }
+juce::AudioProcessorEditor* DeEsserNode::createEditor() { return nullptr; }
 
 static int failures = 0;
 
@@ -99,6 +101,7 @@ int main()
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     testPresets<RotaryNode>();
+    testPresets<DeEsserNode>();
 
     {
         // One wire, on either side, plays both sides, as the mix of the two would
@@ -163,6 +166,7 @@ int main()
         check (node.getName() + ": bypassed, the sound passes unchanged", most == 0.0f);
     };
     { RotaryNode n; bypassed (n); }
+    { DeEsserNode n; bypassed (n); }
 
     std::printf ("\n%s\n", failures == 0 ? "All live effect node tests passed" : "FAILED");
     return failures == 0 ? 0 : 1;

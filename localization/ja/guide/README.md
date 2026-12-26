@@ -29,7 +29,7 @@ Curveには約40種類の[独自のプラグイン](curve-plugins.md)も付属�
 ## プラグインとEQ
 
 - [Curve Plug-ins](curve-plugins.md): 内蔵プラグインのウインドウとプリセットの仕組みと、各プラグインの説明がある場所。
-- [EQとダイナミクス](eq-and-dynamics.md): Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、Clipper、Volume
+- [EQとダイナミクス](eq-and-dynamics.md): Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、De-Esser、Clipper、Volume
 - [ヘッドフォンEQと補正](eq-and-autoeq.md): AutoEQのヘッドフォンプロファイル、EQファイル、Headphone Crossfeed、Headphone Speaker Emulation
 - [アンプとキャビネット](amps-and-cabinets.md): Guitar Amp、NAM Loader、IR Loader
 - [DriveとSaturation](drive-and-saturation.md)：Drive、Saturation

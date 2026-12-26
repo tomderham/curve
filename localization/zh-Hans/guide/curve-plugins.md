@@ -6,7 +6,7 @@ Curve 自带插件。要将其中一个添加到预设，请右键点按编辑�
 
 ## 查找插件
 
-- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、Clipper、Volume
+- [EQ 与动态](eq-and-dynamics.md)：Parametric EQ、Graphic EQ、Exciter、Noise Gate、Compressor、De-Esser、Clipper、Volume
 - [耳机 EQ 与校正](eq-and-autoeq.md)：AutoEQ 耳机配置、EQ 文件、Headphone Crossfeed、Headphone Speaker Emulation
 - [音箱与箱体](amps-and-cabinets.md)：Guitar Amp、NAM Loader、IR Loader
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation

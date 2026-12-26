@@ -65,6 +65,17 @@ Die Anzeige unten zeigt, wie weit die Verstärkung gerade abgesenkt wird, oder, 
 - Mit **Output**, **Level** oder **Gain** bei 50 % bleibt der Ausgang unter -1 dBFS, egal was sonst eingestellt ist, selbst bei den härtesten Anschlägen. Die Standardwerte nehmen etwa 10 dB von Spiel, das um -12 dBFS herum Spitzen hat; für leiseres Spiel, um -24 dBFS, dreh Sensitivity, Sustain oder Peak Reduction auf etwa 75 %. Bei Optical senkt mehr Peak Reduction auch den Pegel, wie beim Original: hol ihn mit Gain zurück, das weich abrundet, statt über Vollaussteuerung zu gehen. Die Standardwerte des Limiters lassen solches Spiel unverändert und fangen nur Spitzen ab.
 - 2 ms Latenz (96 Samples bei 48 kHz), gleich für jedes Modell, weil der Limiter vorausschaut. Curve gleicht sie aus, und Bypass behält dieselbe Verzögerung bei, damit sich das Timing beim Wechsel des Modells oder beim Bypass nicht verschiebt. Mehrkanalig.
 
+## De-Esser
+
+Mildert die scharfen „s“- und „sch“-Laute einer Stimme und lässt den Rest in Ruhe. Er vergleicht sie damit, wie laut die Stimme zuletzt war, und arbeitet deshalb bei leisem wie bei lautem Gesang gleich; einen Schwellenwert musst du nicht einstellen.
+
+- **Split**, die Voreinstellung, senkt nur die Höhen ab, sodass die Stimme ihren Körper behält. **Wide** senkt für diesen Moment den ganzen Klang ab, was bei Sprache natürlicher wirken kann.
+- **Frequency** legt fest, wo die scharfen Laute beginnen, von 2 bis 12 kHz: niedriger für eine tiefe Stimme, höher für eine hohe. Schalte **Listen** ein, um nur das zu hören, was er wegnimmt: Das sollten nur die „s“-Laute sein. Hörst du darin Wörter, drehe Frequency auf oder Sensitivity zurück.
+- **Sensitivity** legt fest, wie leise ein „s“ sein darf, um noch erfasst zu werden. Werden gewöhnliche Wörter dumpf, drehe es zurück.
+- **Reduction** legt fest, wie weit er sie höchstens absenkt, bis zu 20 dB. Zu viel lässt eine Stimme lispeln.
+- Der Balken unten zeigt, wie weit gerade abgesenkt wird.
+- Setze ihn hinter einen Kompressor, der die „s“-Laute anhebt, und vor ein Delay oder einen Hall, die sie wiederholen würden. Keine Latenz. Mehrkanalig, alle Kanäle werden gemeinsam abgesenkt.
+
 ## Clipper
 
 Begrenzt jeden Kanal hart an einem Ceiling zwischen -50 und 0 dBFS, als Schutz vor EQ-Anhebungen, mit Clipping-Anzeige. Zusätzlichen Schutz bietet er nur, wenn das Ceiling unter 0 dBFS liegt. Keine Latenz. Mehrkanalig.
