@@ -8,6 +8,7 @@
 */
 
 #include "../../Source/Plugins/MasterNodes.h"
+#include "../../Source/Plugins/OutputSwitch.h"
 #include <cstdio>
 
 static int failures = 0;
@@ -135,6 +136,28 @@ int main()
         runBlock();
         check ("no Master node: nothing sent", ! bus.wasWritten());
         check ("no Master node: the master gets silence", masterIO.getMagnitude (0, block) == 0.0f);
+    }
+
+    std::printf ("Audio Output changed for Master\n");
+    {
+        juce::AudioProcessorGraph graph;
+        graph.setPlayConfigDetails (2, 4, rate, block);
+        auto in = graph.addNode (std::make_unique<IO> (IO::audioInputNode));
+        auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode));
+        auto send = graph.addNode (std::make_unique<MasterBusNode> (MasterBusNode::End::master));
+
+        const auto has = [&] (int from, const auto& to, int ch) { return graph.isConnected ({ { in->nodeID, from }, { to->nodeID, ch } }); };
+
+        for (int ch = 0; ch < 4; ++ch)
+            graph.addConnection ({ { in->nodeID, ch % 2 }, { out->nodeID, ch } });
+
+        graph.addConnection ({ { in->nodeID, 0 }, { send->nodeID, 0 } });   // to both already
+
+        check ("outputs 3 and 4 stay, past the stereo bus", Curve::OutputSwitch::moveInputs (graph, out->nodeID, send->nodeID) == 2);
+        check ("1 and 2 go to the master", has (0, send, 0) && has (1, send, 1) && ! has (0, out, 0) && ! has (1, out, 1));
+        check ("3 and 4 still go to the output", has (0, out, 2) && has (1, out, 3));
+        check ("and back again, all of them", Curve::OutputSwitch::moveInputs (graph, send->nodeID, out->nodeID) == 0);
+        check ("as they were", has (0, out, 0) && has (1, out, 1) && graph.getConnections().size() == 4);
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All master node tests passed" : "Some master node tests FAILED");

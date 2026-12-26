@@ -29,6 +29,7 @@ Program Change Selects Preset
 Show Master Presets in Finder
 Convert to Standalone Preset
 Done Cropping Plug-in Window
+Send to Audio Output Instead
 Headphone Speaker Emulation
 Show a backdrop behind them
 Show User Presets in Finder
@@ -55,6 +56,7 @@ Import EQ from file...
 Show in Menu Bar Panel
 After a 1-Bar Count-in
 Window Layout Shortcut
+Send to Master Instead
 Clear Preset Controls
 Discard and Start New
 Scan for New Plug-ins
@@ -76,6 +78,7 @@ Show Processing Load
 Plug-in Window Shows
 A/B Switch (Outputs)
 High (10 ms latency)
+System Sound with EQ
 Also load at launch
 Clear MIDI Mappings
 Configure Audio I/O
@@ -101,6 +104,8 @@ No audio interface
 Search Plug-ins...
 Save Master Preset
 Set Length to Snap
+Blank, with Master
+Discard and Create
 Temperament's Key
 Learn from a Note
 Capo or Tune Down

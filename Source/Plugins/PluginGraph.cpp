@@ -36,6 +36,7 @@
 #include "../UI/MainHostWindow.h"
 #include "PluginGraph.h"
 #include "NodeReplacement.h"
+#include "OutputSwitch.h"
 #include "InternalPlugins.h"
 #include "MeterNode.h"
 #include "TunerNode.h"
@@ -53,6 +54,7 @@
 #include "../UI/IdleReleaseController.h"
 #include "../UI/MultiCoreProcessing.h"
 #include "../UI/PluginChangeWatcher.h"
+#include "../Calibration/AUNBandEQConverter.h"
 
 
 //==============================================================================
@@ -2285,7 +2287,7 @@ static void preConfigureGraphChannels (AudioProcessorGraph& graph, const XmlElem
     graph.setPlayConfigDetails (numIns, numOuts, targetSampleRate, targetBlockSize);
 }
 
-void PluginGraph::newDocument()
+void PluginGraph::newDocument (Curve::PresetTemplate start)
 {
     clear();
     setFile ({});
@@ -2309,6 +2311,11 @@ void PluginGraph::newDocument()
         if (isMaster() && ! isAudioOutput)
             continue;
 
+        // One that sends to the master has Master in its place, and one for the Mac's own sound no input
+        if (! isMaster() && ((isAudioOutput && start == Curve::PresetTemplate::withMaster)
+                             || (isAudioInput && start == Curve::PresetTemplate::systemSoundEQ)))
+            continue;
+
         if (isAudioInput || isLoopback || isAudioOutput)
         {
             if (auto instance = formatManager.createPluginInstance (desc, graph.getSampleRate(), graph.getBlockSize(), errorMessage))
@@ -2326,7 +2333,7 @@ void PluginGraph::newDocument()
                     }
                     else if (isLoopback)
                     {
-                        xPos = 0.65;
+                        xPos = start == Curve::PresetTemplate::systemSoundEQ ? 0.5 : 0.65;
                         yPos = 0.1;
                     }
 
@@ -2340,9 +2347,186 @@ void PluginGraph::newDocument()
 
     if (isMaster())
         addFromPresetToOutput();
+    else if (start == Curve::PresetTemplate::withMaster)
+        addMasterNode ({ 0.5, 0.9 });
+    else if (start == Curve::PresetTemplate::systemSoundEQ)
+        addSystemSoundEQ();
 
     setChangedFlag (false);
     listenForEdits();
+}
+
+AudioProcessorGraph::Node* PluginGraph::findAudioOutput() const
+{
+    using IONode = AudioProcessorGraph::AudioGraphIOProcessor;
+
+    for (auto* node : graph.getNodes())
+        if (auto* io = dynamic_cast<IONode*> (node->getProcessor()); io != nullptr && io->getType() == IONode::audioOutputNode)
+            return node;
+
+    return nullptr;
+}
+
+AudioProcessorGraph::Node::Ptr PluginGraph::addMasterNode (Point<double> pos)
+{
+    auto node = addPinnedNode (std::make_unique<MasterBusNode> (MasterBusNode::End::master), std::nullopt,
+                               AudioProcessorGraph::UpdateKind::none);
+
+    if (node != nullptr)
+    {
+        node->properties.set ("x", pos.x);
+        node->properties.set ("y", pos.y);
+        node->properties.set ("useARA", false);
+    }
+
+    return node;
+}
+
+void PluginGraph::addSystemSoundEQ()
+{
+    AudioProcessorGraph::Node* loopback = nullptr;
+
+    for (auto* node : graph.getNodes())
+        if (dynamic_cast<OutputInterfaceLoopbackNode*> (node->getProcessor()) != nullptr)
+            loopback = node;
+
+    auto* output = findAudioOutput();
+    const auto description = AUNBandEQConverter::findAUNBandEQ (knownPlugins);
+
+    if (loopback == nullptr || output == nullptr || ! description.has_value())
+        return;
+
+    String error;
+    auto instance = formatManager.createPluginInstance (*description, graph.getSampleRate(), graph.getBlockSize(), error);
+
+    // Without it, the loopback is left unconnected, so the Mac's sound plays as it did
+    if (instance == nullptr)
+    {
+        showCouldNotCreate (error);
+        return;
+    }
+
+    prepareNewInstance (instance, PluginDescriptionAndPreference::UseARA::no);
+    auto eq = addPinnedNode (std::move (instance));
+
+    if (eq == nullptr)
+        return;
+
+    eq->properties.set ("x", 0.5);
+    eq->properties.set ("y", 0.5);
+    eq->properties.set ("useARA", false);
+
+    const auto connect = [this] (AudioProcessorGraph::Node& from, AudioProcessorGraph::Node& to)
+    {
+        const auto channels = jmin (2, from.getProcessor()->getTotalNumOutputChannels(), to.getProcessor()->getTotalNumInputChannels());
+
+        for (int ch = 0; ch < channels; ++ch)
+            graph.addConnection ({ { from.nodeID, ch }, { to.nodeID, ch } });
+    };
+
+    // To the output first, so what the loopback takes over always has somewhere to go
+    connect (*eq, *output);
+    connect (*loopback, *eq);
+}
+
+bool PluginGraph::canSwitchOutput (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr && ! isMaster() && (node == findAudioOutput() || isMasterBusNode (*node->getProcessor()));
+}
+
+String PluginGraph::switchOutput (NodeID fromID)
+{
+    using UpdateKind = AudioProcessorGraph::UpdateKind;
+
+    if (! canSwitchOutput (fromID))
+        return {};
+
+    auto from = AudioProcessorGraph::Node::Ptr (graph.getNodeForId (fromID));
+    const bool toMaster = ! isMasterBusNode (*from->getProcessor());
+    const auto pos = getNodePosition (fromID);
+
+    auto to = AudioProcessorGraph::Node::Ptr (toMaster ? findMasterBusNode() : findAudioOutput());
+    const bool isNew = to == nullptr;
+
+    if (isNew && toMaster)
+    {
+        to = addMasterNode (pos);
+    }
+    else if (isNew)
+    {
+        String error;
+
+        for (const auto& desc : InternalPluginFormat().getAllTypes())
+        {
+            if (desc.name != Curve::AudioConstants::audioOutputName)
+                continue;
+
+            auto instance = formatManager.createPluginInstance (desc, graph.getSampleRate(), graph.getBlockSize(), error);
+
+            if (instance == nullptr)
+            {
+                showCouldNotCreate (error);
+                return {};
+            }
+
+            instance->enableAllBuses();
+            to = addPinnedNode (std::move (instance), std::nullopt, UpdateKind::none);
+            break;
+        }
+
+        if (to != nullptr)
+        {
+            to->properties.set ("x", pos.x);
+            to->properties.set ("y", pos.y);
+            to->properties.set ("useARA", false);
+        }
+    }
+
+    if (to == nullptr)
+        return {};
+
+    const auto toID = to->nodeID;
+    const int numLeft = Curve::OutputSwitch::moveInputs (graph, fromID, toID);
+
+    // Turned off, it stays so: switching it mustn't start sound that was stopped
+    if (isNew)
+        setNodeMuted (toID, isNodeMuted (fromID));
+
+    if (numLeft == 0)
+    {
+        std::vector<MidiMapping> mappings;
+
+        if (isNew)
+            for (const auto& m : midiMappings.getMappings())
+                if (m.target.isNodeTarget() && m.target.nodeID == fromID && m.target.kind == MidiMappingTarget::Kind::mute)
+                    mappings.push_back (m);
+
+        from = nullptr;
+        removeNode (fromID, UpdateKind::none);
+
+        for (auto& m : mappings)
+        {
+            m.target.nodeID = toID;
+            midiMappings.assign (m);
+        }
+    }
+    else if (isNew)
+    {
+        // Beside the one that stays, on whichever side has room
+        setNodePosition (toID, { pos.x > 0.6 ? pos.x - 0.25 : pos.x + 0.25, pos.y });
+    }
+
+    graph.rebuild();
+    watchLatencies();
+    changed();
+
+    if (numLeft == 0)
+        return {};
+
+    return String (numLeft) + (numLeft == 1 ? " connection stays on " : " connections stay on ")
+         + (toMaster ? "Audio Output: the master's bus doesn't have " : "Master: Audio Output doesn't have ")
+         + (numLeft == 1 ? "that channel." : "those channels.");
 }
 
 void PluginGraph::addFromPresetToOutput()
@@ -3207,13 +3391,13 @@ void PluginGraph::stopWatchingPluginStates()
 
 bool PluginGraph::hasOnlyDefaultNodes() const
 {
-    // A master preset's default also has From Preset, connected to the Audio Output channel for
-    // channel (see addFromPresetToOutput())
+    // A preset may start with Master, not connected (see Curve::PresetTemplate). A master preset's
+    // default has From Preset, connected to the Audio Output channel for channel (see addFromPresetToOutput())
     const bool master = isMaster();
 
-    const bool onlyDefaultNodes = std::all_of (graph.getNodes().begin(), graph.getNodes().end(), [master] (auto* node)
+    const bool onlyDefaultNodes = std::all_of (graph.getNodes().begin(), graph.getNodes().end(), [] (auto* node)
     {
-        return isConfiguredByAudioSettings (*node->getProcessor()) || (master && isMasterBusNode (*node->getProcessor()));
+        return isConfiguredByAudioSettings (*node->getProcessor()) || isMasterBusNode (*node->getProcessor());
     });
 
     if (! onlyDefaultNodes)

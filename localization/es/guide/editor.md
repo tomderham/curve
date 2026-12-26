@@ -124,6 +124,7 @@ Haz clic con el botón derecho en un nodo para ver estas opciones:
 | Bypass | Activa o desactiva la omisión. No aparece en los nodos de E/S ni en los medidores. |
 | Mute | Silencia el nodo o le quita el silencio. Un nodo silenciado no deja pasar nada. Consulta más arriba. En un nodo que no deja pasar nada, como Meter, es Turn Off. |
 | Replace With | Pone otro plug-in en el lugar del nodo y conserva sus conexiones. No aparece en los nodos de entrada, de salida y máster, ni en las herramientas. |
+| Send to Master Instead, Send to Audio Output Instead | Aparece en los nodos Audio Output y Master de un preset. Pone el otro en el lugar del nodo, con sus conexiones. Consulta [El máster](master.md). |
 | Delete This Node | Elimina el nodo. |
 | Disconnect All Pins | Elimina todas las conexiones del nodo. |
 | Rename This Node | Cambia el nombre que se muestra en el nodo. |

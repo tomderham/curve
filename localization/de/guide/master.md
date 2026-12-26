@@ -23,6 +23,8 @@ Kombiniere jedes Preset mit jedem Master-Preset. Beim Wechsel zwischen Presets, 
 2. Verbinde, was du senden möchtest. Meist ist das, was mit Audio Output verbunden war.
 3. Sichere das Preset.
 
+Um ein Preset umzustellen, das schon mit Audio Output verbunden ist, klicke mit der rechten Maustaste auf Audio Output und wähle Send to Master Instead. Master nimmt seinen Platz ein und übernimmt die Verbindungen. Verbindungen zu Ausgängen, die der Bus des Masters nicht hat, bleiben an Audio Output. Send to Audio Output Instead im Menü des Master-Nodes macht das rückgängig.
+
 Der Master-Node zeigt, welches Master-Preset geladen ist, zum Beispiel Master: Headphones.
 
 ![Ein Gitarren-Rig im Editor, das über seinen Master-Node an den Master geht](images/editor@2x.png)

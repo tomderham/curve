@@ -124,6 +124,7 @@ Cliquez avec le bouton droit sur un nœud pour accéder aux options suivantes :
 | Bypass | Active ou désactive le contournement. Absent pour les nœuds d’E/S et les indicateurs de niveau. |
 | Mute | Coupe ou rétablit le son du nœud. Un nœud coupé ne laisse rien passer. Voir ci-dessus. Pour un nœud qui ne transmet rien, comme un Meter, l’élément s’appelle Turn Off. |
 | Replace With | Met un autre plug-in à la place du nœud, en gardant ses connexions. Non affiché pour les nœuds d’entrée, de sortie et master, ni pour les outils. |
+| Send to Master Instead, Send to Audio Output Instead | Affiché sur les nœuds Audio Output et Master d’un preset. Met l’autre à la place du nœud, avec ses connexions. Voir [Le master](master.md). |
 | Delete This Node | Supprime le nœud. |
 | Disconnect All Pins | Supprime toutes les connexions du nœud. |
 | Rename This Node | Modifie le nom affiché sur le nœud. |

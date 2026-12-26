@@ -124,6 +124,7 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Bypass | 打开或关闭旁通。I/O 节点和电平表不显示此项。 |
 | Mute | 将节点静音或取消静音。被静音的节点不输出任何内容。请参阅上文。对于本来就不输出任何内容的节点（例如 Meter），此项为 Turn Off。 |
 | Replace With | 用另一个插件替换该节点，并保留其连接。输入、输出和母线节点以及工具不显示此项。 |
+| Send to Master Instead, Send to Audio Output Instead | 显示在预设的 Audio Output 和 Master 节点上。用另一个节点取代该节点，并保留其连接。请参阅[母线](master.md)。 |
 | Delete This Node | 移除节点。 |
 | Disconnect All Pins | 移除节点的所有连接。 |
 | Rename This Node | 更改节点上显示的名称。 |

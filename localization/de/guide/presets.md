@@ -31,9 +31,13 @@ Du kannst Presets auch [über die Tastatur](keyboard-shortcuts.md) oder [über e
 
 ## Ein neues Preset beginnen
 
-Um mit einem leeren Graphen neu zu beginnen, klicke auf das Menüsymbol oben links im Editorfenster und wähle New Preset. Alle Nodes außer Audio Input, Interface Loopback (In) und Audio Output werden entfernt. Diese sind nicht verbunden, du hörst also nichts, bis du sie verbindest. Im Editor geht das auch mit ⌘N.
+Um neu zu beginnen, klicke auf das Menüsymbol oben links im Editorfenster und wähle New Preset, oder drücke im Editor ⌘N. Wähle, womit das neue Preset beginnt:
 
-Sofern der Graph nicht nur diese Nodes enthält, fragt Curve vorher nach, denn im Fenster eines Plug-ins geänderte Einstellungen werden nicht als Änderungen erfasst. Wähle Save As Preset..., um das aktuelle Setup zu behalten, oder Discard and Start New.
+- **Blank**: Audio Input, Interface Loopback (In) und Audio Output. Sie sind nicht verbunden, du hörst also nichts, bis du sie verbindest.
+- **Blank, with Master**: dasselbe, mit einem Master-Node anstelle von Audio Output, für ein Preset, das an [den Master](master.md) sendet. Das ist bereits ausgewählt, wenn das aktuelle Preset das tut.
+- **System Sound with EQ**: Interface Loopback (In) über einen Parametric EQ zu Audio Output, um das, was dein Mac wiedergibt, für deine Kopfhörer oder deinen Raum zu korrigieren. Der Ton deines Mac läuft durch Curve, sobald das Preset erstellt ist, und das Fenster des EQ öffnet sich, damit du ihn einstellen kannst. Siehe [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md).
+
+Alle Nodes im aktuellen Graphen werden ersetzt. Sofern er nicht nur die Nodes enthält, mit denen ein neues Preset beginnt, warnt Curve dich, denn im Fenster eines Plug-ins geänderte Einstellungen werden nicht als Änderungen erfasst. Wähle Save As Preset..., um das aktuelle Setup zuerst zu sichern, oder Discard and Create.
 
 ## Szenen
 

@@ -124,6 +124,7 @@ Right-click a node for these options:
 | Bypass | Turns bypass on or off. Not shown for I/O nodes and meters. |
 | Mute | Mutes or unmutes the node. A muted node passes on nothing. See above. For a node that passes nothing on, such as a Meter, it's Turn Off. |
 | Replace With | Puts another plug-in in the node's place, keeping its connections. Not shown for input, output and master nodes, or for tools. |
+| Send to Master Instead, Send to Audio Output Instead | Shown on a preset's Audio Output and Master nodes. Puts the other in the node's place, with its connections. See [The master](master.md). |
 | Delete This Node | Removes the node. |
 | Disconnect All Pins | Removes all of the node's connections. |
 | Rename This Node | Changes the name shown on the node. |

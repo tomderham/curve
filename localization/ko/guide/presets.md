@@ -31,9 +31,13 @@ Curve가 활성 앱일 때(예: 플러그인 창이 앞에 있을 때), 불러�
 
 ## 새 프리셋 시작
 
-빈 그래프에서 다시 시작하려면 편집기 창 왼쪽 위의 메뉴 아이콘을 클릭하고 New Preset을 선택합니다. Audio Input, Interface Loopback (In), Audio Output을 제외한 모든 노드가 제거되며, 남은 노드는 연결되어 있지 않으므로 연결하기 전까지는 소리가 나지 않습니다. 편집기에서 ⌘N을 눌러도 됩니다.
+새로 시작하려면 편집기 창 왼쪽 위의 메뉴 아이콘을 클릭하고 New Preset을 선택하거나, 편집기에서 ⌘N을 누릅니다. 새 프리셋을 무엇으로 시작할지 선택합니다.
 
-플러그인 창에서 바꾼 설정은 변경 사항으로 추적되지 않으므로, 그래프에 이 노드들만 있는 경우가 아니면 Curve가 먼저 묻습니다. 현재 구성을 유지하려면 Save As Preset...을, 그렇지 않으면 Discard and Start New를 선택합니다.
+- **Blank**: Audio Input, Interface Loopback (In), Audio Output. 연결되어 있지 않으므로 연결하기 전까지는 소리가 나지 않습니다.
+- **Blank, with Master**: 같은 구성이지만 Audio Output 대신 Master 노드가 있으며, [마스터](master.md)로 보내는 프리셋에 사용합니다. 현재 프리셋이 마스터로 보내고 있으면 이미 선택되어 있습니다.
+- **System Sound with EQ**: Interface Loopback (In)에서 Parametric EQ를 거쳐 Audio Output으로 연결되며, Mac에서 재생되는 소리를 헤드폰이나 방에 맞게 보정합니다. 만들자마자 Mac의 소리가 Curve를 거치고, 설정할 수 있도록 EQ 창이 열립니다. [헤드폰 EQ 및 보정](eq-and-autoeq.md)을 참고하세요.
+
+현재 그래프의 모든 노드가 교체됩니다. 플러그인 창에서 바꾼 설정은 변경 사항으로 추적되지 않으므로, 새 프리셋이 시작할 때의 노드들만 있는 경우가 아니면 Curve가 경고합니다. 현재 구성을 먼저 저장하려면 Save As Preset...을, 그렇지 않으면 Discard and Create를 선택합니다.
 
 ## 장면
 

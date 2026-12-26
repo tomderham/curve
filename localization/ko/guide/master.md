@@ -23,6 +23,8 @@
 2. 보내려는 것을 연결합니다. 보통은 Audio Output에 연결되어 있던 것입니다.
 3. 프리셋을 저장합니다.
 
+이미 Audio Output에 연결된 프리셋을 바꾸려면 Audio Output을 오른쪽 클릭하고 Send to Master Instead를 선택합니다. Master가 연결을 그대로 이어받아 그 자리에 들어갑니다. 마스터의 버스에 없는 출력으로 가는 연결은 Audio Output에 남습니다. Master 노드의 메뉴에서 Send to Audio Output Instead를 선택하면 되돌아갑니다.
+
 Master 노드에는 불러온 마스터 프리셋이 표시됩니다(예: Master: Headphones).
 
 ![Master 노드를 통해 마스터로 보내지는, 편집기의 기타 리그](images/editor@2x.png)

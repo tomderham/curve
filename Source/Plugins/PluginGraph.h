@@ -34,6 +34,7 @@
 
 #pragma once
 
+#include "PresetTemplate.h"
 #include "../UI/PluginWindow.h"
 #include "../UI/LoginItemManager.h"
 #include "../Midi/MidiMapping.h"
@@ -148,6 +149,14 @@ public:
 
     /** A plug-in node, which can be replaced: not the graph's I/O, the master's bus, or a tool. */
     static bool canBeReplaced (AudioProcessor&);
+
+    /** Whether a preset's node is an end switchOutput() can change for the other: Audio Output or Master. */
+    bool canSwitchOutput (NodeID) const;
+
+    /** Puts Master in Audio Output's place, or Audio Output in Master's, with its connections. If the
+        preset has the other already, they go to that. Connections to channels the other doesn't have
+        stay, and so does the node: returns what to show about them, or nothing if all were moved. */
+    String switchOutput (NodeID);
 
     AudioProcessorGraph::Node::Ptr getNodeForName (const String& name) const;
 
@@ -509,7 +518,7 @@ public:
     void forgetFile() { setFile ({}); sceneGroup.clear(); loadedXml.reset(); }
 
     //==============================================================================
-    void newDocument();
+    void newDocument (Curve::PresetTemplate = Curve::PresetTemplate::blank);   // a master preset has one start only
     String getDocumentTitle() override;
     Result loadDocument (const File& file) override;
     Result saveDocument (const File& file) override;
@@ -591,6 +600,10 @@ private:
 
     // A new master preset's From Preset node, connected to the Audio Output
     void addFromPresetToOutput();
+
+    AudioProcessorGraph::Node* findAudioOutput() const;
+    AudioProcessorGraph::Node::Ptr addMasterNode (Point<double> pos);
+    void addSystemSoundEQ();   // the EQ of a new preset for the Mac's own sound, connected
 
     // Whether a node from a preset file is left out as it loads: a Master node in a master preset,
     // From Preset in a preset, or a second of either

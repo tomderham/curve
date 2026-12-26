@@ -23,6 +23,8 @@
 2. 送りたいものをつなぎます。通常は、Audio Outputにつながっていたものです。
 3. プリセットを保存します。
 
+すでにAudio Outputにつながっているプリセットを変更するには、Audio Outputを右クリックし、Send to Master Insteadを選択します。Masterが接続を引き継いでその場所に入ります。マスターのバスにない出力への接続は、Audio Outputに残ります。元に戻すには、MasterノードのメニューでSend to Audio Output Insteadを選択します。
+
 Masterノードには、読み込まれているマスタープリセットが表示されます(例: Master: Headphones)。
 
 ![Masterノードでマスターに送られる、エディタ内のギターのリグ](images/editor@2x.png)

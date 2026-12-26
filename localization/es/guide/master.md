@@ -23,6 +23,8 @@ Combina cualquier preset con cualquier preset de máster. Cambiar entre presets 
 2. Conecta lo que quieras enviar. Normalmente es lo que estaba conectado a Audio Output.
 3. Guarda el preset.
 
+Para cambiar un preset que ya está conectado a Audio Output, haz clic derecho en Audio Output y selecciona Send to Master Instead. Master ocupa su lugar, con sus conexiones. Las conexiones a salidas que el bus del máster no tiene se quedan en Audio Output. Send to Audio Output Instead, en el menú del nodo Master, lo deshace.
+
 El nodo Master muestra qué preset de máster está cargado, por ejemplo Master: Headphones.
 
 ![Un equipo de guitarra en el editor, enviado al máster por su nodo Master](images/editor@2x.png)

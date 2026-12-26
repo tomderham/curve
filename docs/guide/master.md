@@ -23,6 +23,8 @@ Choose any preset with any master preset. Switching between presets that send to
 2. Connect what you want to send. Usually that's what was connected to Audio Output.
 3. Save the preset.
 
+To change a preset that's already connected to Audio Output, right-click Audio Output and select Send to Master Instead. Master takes its place, with its connections. Connections to outputs the master's bus doesn't have stay on Audio Output. Send to Audio Output Instead, in the Master node's menu, changes it back.
+
 The Master node shows which master preset is loaded, for example Master: Headphones.
 
 ![A guitar rig in the editor, sent to the master by its Master node](images/editor@2x.png)

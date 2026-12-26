@@ -56,6 +56,7 @@
 #include "FilteredAudioDeviceSelectorComponent.h"
 #include "MidiMappingsComponent.h"
 #include "PresetSaveDialog.h"
+#include "NewPresetDialog.h"
 #include "SessionRecovery.h"
 #include "OnlineCalibrationDialog.h"
 #include "PluginChangeWatcher.h"
@@ -2189,75 +2190,100 @@ void MainHostWindow::restoreUnsavedMasterChanges (const juce::XmlElement& kept, 
 
 void MainHostWindow::newPreset()
 {
-    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+    if (graphHolder == nullptr || graphHolder->graph == nullptr || isWaitingOnDialog())
         return;
 
-    auto startNewPreset = [safeThis = SafePointer<MainHostWindow> (this)]
-    {
-        if (auto* w = safeThis.getComponent())
-        {
-            // A preset still to load from switching quickly, or windows still to open for one, would
-            // replace the new preset, or open over it
-            w->pendingPresetFile = juce::File();
-            ++w->windowsOpenGeneration;
+    // Settings changed inside a plug-in don't mark the preset as changed, so always warn,
+    // unless there's nothing yet beyond the nodes a new preset starts with
+    auto& graph = *graphHolder->graph;
+    String warning;
 
-            if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-                w->graphHolder->graph->setPresetWindowsDeferred (false);
-
-            w->replaceGraph ([w]
-            {
-                w->graphHolder->graph->newDocument();
-                w->graphHolder->propagateDeviceSettingsToNodes();
-            });
-        }
-    };
-
-    // Settings changed inside a plug-in don't mark the preset as changed, so always ask,
-    // unless there's nothing yet beyond the default audio nodes
-    auto& audioGraph = graphHolder->graph->graph;
-    const auto isDefaultGraph = audioGraph.getConnections().empty()
-                             && std::all_of (audioGraph.getNodes().begin(), audioGraph.getNodes().end(), [] (auto* node)
-                                {
-                                    return PluginGraph::isConfiguredByAudioSettings (*node->getProcessor());
-                                });
-
-    if (isDefaultGraph)
-    {
-        startNewPreset();
-        return;
-    }
+    if (! graph.hasOnlyDefaultNodes())
+        warning = graph.getFile().existsAsFile()
+                    ? "This replaces every node in the graph. Anything changed since \"" + graph.getFile().getFileNameWithoutExtension()
+                        + "\" was last saved, including settings inside plug-ins, will be lost."
+                    : String ("This replaces every node in the graph. Your current setup hasn't been saved as a preset and will be lost.");
 
     juce::Process::makeForegroundProcess();
 
-    const auto current = graphHolder->graph->getFile();
-    const auto message = current.existsAsFile()
-                           ? "This removes every node from the graph. Anything changed since \"" + current.getFileNameWithoutExtension()
-                               + "\" was last saved, including settings inside plug-ins, will be lost."
-                           : String ("This removes every node from the graph. Your current setup hasn't been saved as a preset and will be lost.");
+    // The next preset most likely ends as this one does
+    auto* dialogComp = new NewPresetDialog (graph.sendsToMaster() ? Curve::PresetTemplate::withMaster : Curve::PresetTemplate::blank,
+                                            AUNBandEQConverter::findAUNBandEQ (knownPluginList).has_value(), warning);
 
-    auto options = MessageBoxOptions()
-                       .withIconType (MessageBoxIconType::WarningIcon)
-                       .withTitle ("Start a New Preset?")
-                       .withMessage (message)
-                       .withButton ("Save As Preset...")
-                       .withButton ("Discard and Start New")
-                       .withButton ("Cancel")
-                       .withAssociatedComponent ((isOnDesktop() && isVisible()) ? this : nullptr);
+    DialogWindow::LaunchOptions o;
+    o.content.setOwned (dialogComp);
+    o.dialogTitle                   = "New Preset";
+    o.componentToCentreAround       = (isOnDesktop() && isVisible()) ? this : nullptr;
+    o.dialogBackgroundColour        = getLookAndFeel().findColour (ResizableWindow::backgroundColourId);
+    o.escapeKeyTriggersCloseButton  = true;
+    o.useNativeTitleBar             = true;
+    o.resizable                     = false;
 
-    messageBox = AlertWindow::showScopedAsync (options, [safeThis = SafePointer<MainHostWindow> (this), startNewPreset] (int result)
+    SafePointer<DialogWindow> dialog (o.launchAsync());
+
+    dialogComp->onChosen = [safeThis = SafePointer<MainHostWindow> (this), dialog] (NewPresetDialog::Action action, Curve::PresetTemplate start)
     {
-        // Buttons are numbered 1, 2, then 0 for the last
-        if (result == 1)
+        if (dialog != nullptr)
         {
-            // Started once it's saved, and not if the save is cancelled
-            if (auto* w = safeThis.getComponent())
-                w->saveAsPreset (startNewPreset);
+            dialog->exitModalState (0);
+            dialog->setVisible (false);
         }
-        else if (result == 2)
+
+        // Once the dialog's gone, as the Save dialog or a plug-in's window opens next
+        juce::MessageManager::callAsync ([safeThis, action, start]
         {
-            startNewPreset();
-        }
+            if (safeThis == nullptr)
+                return;
+
+            if (action == NewPresetDialog::Action::create)
+                safeThis->startNewPreset (start);
+            else if (action == NewPresetDialog::Action::saveFirst)
+                safeThis->saveAsPreset ([safeThis, start]   // started once it's saved, and not if the save is cancelled
+                {
+                    if (safeThis != nullptr)
+                        safeThis->startNewPreset (start);
+                });
+        });
+    };
+}
+
+void MainHostWindow::startNewPreset (Curve::PresetTemplate start)
+{
+    // A preset still to load from switching quickly, or windows still to open for one, would
+    // replace the new preset, or open over it
+    pendingPresetFile = juce::File();
+    ++windowsOpenGeneration;
+
+    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+        return;
+
+    graphHolder->graph->setPresetWindowsDeferred (false);
+
+    replaceGraph ([this, start]
+    {
+        graphHolder->graph->newDocument (start);
+        graphHolder->propagateDeviceSettingsToNodes();
     });
+
+    // The master's, if this is the first preset to send to it
+    graphHolder->openMasterWindowsIfDue();
+
+    // The EQ is flat until it's set, so its window is what comes next
+    if (start == Curve::PresetTemplate::systemSoundEQ)
+    {
+        auto& graph = *graphHolder->graph;
+
+        for (auto* node : graph.graph.getNodes())
+        {
+            if (! AUNBandEQConverter::isAUNBandEQ (node->getProcessor()))
+                continue;
+
+            if (auto* window = graph.getOrCreateWindowFor (node, PluginWindow::Type::normal))
+                window->toFront (true);
+
+            break;
+        }
+    }
 }
 
 void MainHostWindow::replaceGraph (const std::function<void()>& replace)

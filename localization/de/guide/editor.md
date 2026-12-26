@@ -124,6 +124,7 @@ Klicke mit der rechten Maustaste auf einen Node, um diese Optionen zu sehen:
 | Bypass | Schaltet den Bypass ein oder aus. Nicht für I/O-Nodes und Meter. |
 | Mute | Schaltet den Node stumm oder hebt die Stummschaltung auf. Ein stummgeschalteter Node gibt nichts weiter. Siehe oben. Bei einem Node, der nichts weitergibt, etwa einem Meter, heißt der Eintrag Turn Off. |
 | Replace With | Setzt ein anderes Plug-in an die Stelle des Nodes und behält seine Verbindungen. Wird bei Eingangs-, Ausgangs- und Master-Nodes sowie bei Werkzeugen nicht angezeigt. |
+| Send to Master Instead, Send to Audio Output Instead | Wird bei den Nodes Audio Output und Master eines Presets angezeigt. Setzt den jeweils anderen an die Stelle des Nodes, mit seinen Verbindungen. Siehe [Der Master](master.md). |
 | Delete This Node | Entfernt den Node. |
 | Disconnect All Pins | Entfernt alle Verbindungen des Nodes. |
 | Rename This Node | Ändert den auf dem Node angezeigten Namen. |

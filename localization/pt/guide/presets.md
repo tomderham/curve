@@ -31,9 +31,13 @@ Você também pode alternar presets [pelo teclado](keyboard-shortcuts.md) ou [a 
 
 ## Começar um preset novo
 
-Para recomeçar com um grafo vazio, clique no ícone de menu no canto superior esquerdo da janela do editor e selecione New Preset. Todos os nós são removidos, exceto Audio Input, Interface Loopback (In) e Audio Output, que ficam desconectados, então não há som até você conectá-los. No editor, você também pode pressionar ⌘N.
+Para recomeçar, clique no ícone de menu no canto superior esquerdo da janela do editor e selecione New Preset, ou pressione ⌘N no editor. Escolha com o que o novo preset começa:
 
-A menos que o grafo tenha só esses nós, o Curve pergunta antes, porque os ajustes alterados na janela de um plug-in não são registrados como alterações. Selecione Save As Preset... para manter a configuração atual, ou Discard and Start New.
+- **Blank**: Audio Input, Interface Loopback (In) e Audio Output, que ficam desconectados, então não há som até você conectá-los.
+- **Blank, with Master**: o mesmo, com um nó Master no lugar de Audio Output, para um preset que envia ao [master](master.md). Já vem selecionado se o preset atual faz isso.
+- **System Sound with EQ**: Interface Loopback (In) passando por um Parametric EQ até Audio Output, para corrigir o que o seu Mac reproduz para os seus fones ou a sua sala. O som do Mac passa pelo Curve assim que o preset é criado, e a janela do EQ se abre para você ajustá-lo. Veja [EQ e correção para fones de ouvido](eq-and-autoeq.md).
+
+Todos os nós do grafo atual são substituídos. A menos que ele tenha só os nós com que um novo preset começa, o Curve avisa, porque os ajustes alterados na janela de um plug-in não são registrados como alterações. Selecione Save As Preset... para salvar antes a configuração atual, ou Discard and Create.
 
 ## Cenas
 

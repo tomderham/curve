@@ -31,9 +31,13 @@
 
 ## 新建预设
 
-要从空白图重新开始，请点按编辑器窗口左上角的菜单图标，然后选择 New Preset。除 Audio Input、Interface Loopback (In) 和 Audio Output 外，所有节点都会被移除，而这三个节点之间没有连接，因此在你连接它们之前不会有声音。在编辑器中也可以按 ⌘N。
+要重新开始，请点按编辑器窗口左上角的菜单图标，然后选择 New Preset，或在编辑器中按 ⌘N。选择新预设的初始内容：
 
-除非图中只有这些节点，否则 Curve 会先询问，因为在插件窗口中更改的设置不会被记录为更改。选择 Save As Preset... 可保留当前设置，或选择 Discard and Start New。
+- **Blank**：Audio Input、Interface Loopback (In) 和 Audio Output，它们之间没有连接，因此在你连接它们之前不会有声音。
+- **Blank, with Master**：与上面相同，但用 Master 节点代替 Audio Output，适合发送到[母线](master.md)的预设。如果当前预设发送到母线，则已默认选中此项。
+- **System Sound with EQ**：Interface Loopback (In) 经过 Parametric EQ 连接到 Audio Output，针对你的耳机或房间校正 Mac 播放的声音。创建后，Mac 的声音会立即经过 Curve，并打开 EQ 的窗口供你设置。请参阅[耳机 EQ 与校正](eq-and-autoeq.md)。
+
+当前图中的所有节点都会被替换。除非图中只有新预设的初始节点，否则 Curve 会发出警告，因为在插件窗口中更改的设置不会被记录为更改。选择 Save As Preset... 可先存储当前设置，或选择 Discard and Create。
 
 ## 场景
 

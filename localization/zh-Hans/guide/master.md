@@ -23,6 +23,8 @@
 2. 连接你想发送的内容。通常就是原来连接到 Audio Output 的内容。
 3. 存储预设。
 
+要更改已连接到 Audio Output 的预设，请右键点按 Audio Output，然后选择 Send to Master Instead。Master 会取代它的位置，并接管其连接。如果母线的总线没有某些输出，连到这些输出的连接会留在 Audio Output 上。在 Master 节点的菜单中选择 Send to Audio Output Instead 可改回来。
+
 Master 节点会显示已载入的母线预设，例如 Master: Headphones。
 
 ![编辑器中的一套吉他设备，通过其 Master 节点发送到母线](images/editor@2x.png)

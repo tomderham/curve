@@ -124,6 +124,7 @@ Preferences의 General 탭에서 잠긴 창의 제목 막대에 무엇을 표시
 | Bypass | 바이패스를 켜거나 끕니다. I/O 노드와 미터에는 표시되지 않습니다. |
 | Mute | 노드를 뮤트하거나 뮤트를 해제합니다. 뮤트된 노드는 아무것도 내보내지 않습니다. 위를 참조하십시오. Meter처럼 아무것도 내보내지 않는 노드에서는 Turn Off입니다. |
 | Replace With | 연결을 그대로 둔 채 노드 자리에 다른 플러그인을 넣습니다. 입력, 출력, 마스터 노드와 도구에는 표시되지 않습니다. |
+| Send to Master Instead, Send to Audio Output Instead | 프리셋의 Audio Output 노드와 Master 노드에 표시됩니다. 연결을 유지한 채 노드 자리에 다른 쪽을 넣습니다. [마스터](master.md)를 참고하세요. |
 | Delete This Node | 노드를 제거합니다. |
 | Disconnect All Pins | 노드의 모든 연결을 제거합니다. |
 | Rename This Node | 노드에 표시되는 이름을 바꿉니다. |

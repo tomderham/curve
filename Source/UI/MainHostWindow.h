@@ -177,7 +177,8 @@ public:
     SessionRecovery* getSessionRecovery() const  { return sessionRecovery.get(); }
 
     // Clears the graph back to its default audio nodes, asking first if there are unsaved changes
-    void newPreset();
+    void newPreset();   // asks what it starts with
+    void startNewPreset (Curve::PresetTemplate);
     void showOnlineCalibrationDialogForCreation (juce::Point<int> pos);
     void showOnlineCalibrationDialogForNode (juce::AudioProcessorGraph::Node* node);
     void applyCalibrationProfileAtLocation (const CalibrationProfile& profile, juce::Point<int> pos);

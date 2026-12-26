@@ -1248,6 +1248,18 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         if (isMasterSend())
         {
             menu->addItem ("Show Master", [this] { showMaster(); });
+        }
+
+        // A preset's end: Audio Output changed for Master, or back, with its connections
+        if (graph.canSwitchOutput (pluginID))
+        {
+            menu->addItem (isMasterSend() ? "Send to Audio Output Instead" : "Send to Master Instead", [this]
+            {
+                SafePointer<GraphDocumentComponent> doc (findParentComponentOfClass<GraphDocumentComponent>());
+
+                if (const auto whatStays = graph.switchOutput (pluginID); doc != nullptr && whatStays.isNotEmpty())
+                    doc->showStatusMessage (whatStays, 8000);
+            });
             menu->addSeparator();
         }
 
@@ -3844,7 +3856,7 @@ void GraphDocumentComponent::init()
         return text;
     };
 
-    // Only the default nodes: Audio Input, Interface Loopback (In) and Audio Output
+    // Only the default nodes: Audio Input, Interface Loopback (In), and Audio Output or Master
     statusBar->isGraphEmpty = [this] { return graph != nullptr && graph->graph.getNumNodes() <= 3; };
 
     graphPlayer.setProcessor (&graph->graph);

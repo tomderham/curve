@@ -124,6 +124,7 @@ Clique com o botão direito em um nó para estas opções:
 | Bypass | Ativa ou desativa o bypass. Não aparece para nós de E/S e medidores. |
 | Mute | Silencia o nó ou tira o silêncio. Um nó silenciado não passa nada adiante. Veja acima. Para um nó que não passa nada adiante, como um Meter, o item é Turn Off. |
 | Replace With | Coloca outro plug-in no lugar do nó, mantendo suas conexões. Não aparece em nós de entrada, de saída e master, nem em ferramentas. |
+| Send to Master Instead, Send to Audio Output Instead | Aparece nos nós Audio Output e Master de um preset. Coloca o outro no lugar do nó, com suas conexões. Veja [O master](master.md). |
 | Delete This Node | Remove o nó. |
 | Disconnect All Pins | Remove todas as conexões do nó. |
 | Rename This Node | Muda o nome mostrado no nó. |

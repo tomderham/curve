@@ -31,9 +31,13 @@ You can also switch presets [from the keyboard](keyboard-shortcuts.md) or [from 
 
 ## Start a new preset
 
-To start again from an empty graph, click the menu icon at the top left of the editor window and select New Preset, or press ⌘N. Every node is removed except Audio Input, Interface Loopback (In) and Audio Output, which aren't connected, so there's no sound until you connect them.
+To start again, click the menu icon at the top left of the editor window and select New Preset, or press ⌘N. Choose what the new preset starts with:
 
-Unless the graph has only those nodes, Curve asks first, because settings changed in a plug-in's window aren't tracked as changes. Select Save As Preset... to keep the current setup, or Discard and Start New.
+- **Blank**: Audio Input, Interface Loopback (In) and Audio Output, which aren't connected, so there's no sound until you connect them.
+- **Blank, with Master**: the same, with a Master node in place of Audio Output, for a preset that sends to [the master](master.md). It's already selected if the current preset does.
+- **System Sound with EQ**: Interface Loopback (In) through a Parametric EQ to Audio Output, to correct what your Mac plays for your headphones or room. Your Mac's sound goes through Curve as soon as it's created, and the EQ's window opens for you to set it. See [Headphone EQ and Correction](eq-and-autoeq.md).
+
+Every node in the current graph is replaced. Unless it has only the nodes a new preset starts with, Curve warns you, because settings changed in a plug-in's window aren't tracked as changes. Select Save As Preset... to keep the current setup first, or Discard and Create.
 
 ## Scenes
 

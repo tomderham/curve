@@ -124,6 +124,7 @@ PreferencesのGeneralタブでは、ロックされたウインドウのタイ�
 | Bypass | バイパスをオン/オフします。I/Oノードとメーターには表示されません。 |
 | Mute | ノードをミュートまたはミュート解除します。ミュートされたノードは何も通しません。上記を参照してください。Meterのように何も先に通さないノードでは、Turn Offになります。 |
 | Replace With | 接続を保ったまま、ノードを別のプラグインに置き換えます。入力、出力、マスターのノードと、ツールでは表示されません。 |
+| Send to Master Instead, Send to Audio Output Instead | プリセットのAudio OutputノードとMasterノードに表示されます。接続を保ったまま、ノードをもう一方に置き換えます。[マスター](master.md)を参照してください。 |
 | Delete This Node | ノードを削除します。 |
 | Disconnect All Pins | ノードのすべての接続を削除します。 |
 | Rename This Node | ノードに表示される名前を変更します。 |
