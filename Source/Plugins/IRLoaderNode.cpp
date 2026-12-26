@@ -393,6 +393,7 @@ IRLoaderNode::IRLoaderNode()
         p->addListener (this);
 
     loader = std::make_unique<Loader> (*this);
+    presets.attach (*this);
 }
 
 IRLoaderNode::~IRLoaderNode()
@@ -425,6 +426,8 @@ juce::Array<juce::File> IRLoaderNode::listIrs (const juce::File& folder)
 
 void IRLoaderNode::setFile (const juce::File& newFile)
 {
+    if (newFile != file)
+        presets.savedSettingChanged();
     file = newFile;
     loader->post ({ file, preparedRate, preparedInputs, lengthParam->get() / 100.0 }, true);
     sendChangeMessage();
@@ -685,11 +688,24 @@ void IRLoaderNode::getStateInformation (juce::MemoryBlock& destData)
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { autoLevelParam, bypassParam })
         xml.setAttribute (p->getParameterID(), p->isOn());
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void IRLoaderNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls and the file, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName ("IR_LOADER_SETTINGS"))
         return;

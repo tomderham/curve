@@ -110,6 +110,18 @@ public:
        #endif
     }
 
+    /** Call when something the effect saves that isn't a control changes, e.g. the file it plays. The
+        user's presets have it, so one loaded is now modified; the factory presets leave it alone.
+        Message thread. */
+    void savedSettingChanged()
+    {
+        if (applying || modified.load() || ! isCurrentUserPreset())
+            return;
+
+        modified = true;
+        sendChangeMessage();
+    }
+
     /** For tests: what's wrong with the factory presets, if anything: a control the effect doesn't
         have, a number outside a control's range, or text a control doesn't read back the same. */
     juce::StringArray findProblems() const

@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "ConvolutionDsp.h"
 #include "SingleInput.h"
 #include "WindowViews.h"
@@ -41,6 +42,7 @@
 */
 class IRLoaderNode final : public juce::AudioPluginInstance,
                            public Curve::HasWindowViews,
+                           public Curve::HasEffectPresets,
                            public Curve::HasSingleInput,
                            public juce::ChangeBroadcaster,
                            private juce::AudioProcessorParameter::Listener,
@@ -63,10 +65,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -168,6 +172,10 @@ private:
     juce::AudioBuffer<float> monoBuffer;                 // both sides, for a mono output
     std::atomic<int> pendingSteps { 0 };
     std::atomic<bool> lengthChanged { false };
+
+    // Default, then the user's presets (see Curve::EffectPresets), which have the file as well as the controls:
+    // Default leaves the file as it is. Loading one leaves bypass as it is, and doesn't step to another IR
+    Curve::EffectPresets presets { "IR Loader", {}, { "bypass", "nextIr", "previousIr" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IRLoaderNode)
 };

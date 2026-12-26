@@ -595,6 +595,41 @@ int main (int argc, char** argv)
         missing.waitUntilLoaded (5000);
     }
 
+    std::printf ("Presets\n");
+    {
+        const auto presetFolder = folder.getChildFile ("presets");
+        const auto a = folder.getChildFile ("a.nam"), b = folder.getChildFile ("c.nam");
+        NamLoaderNode node;
+        auto& presets = node.getEffectPresets();
+        presets.setUserFolder (presetFolder);
+        node.setFile (a);
+        node.getBassParameter().set (7.0f);
+        check ("saved", presets.saveUser ("Mine"));
+
+        node.setCurrentProgram (0);
+        check ("Default: the controls back, the file left as it is", std::abs (node.getBassParameter().get() - 5.0f) < 0.01f && node.getFile() == a);
+        node.setFile (b);
+        check ("another file isn't a change to Default", presets.getCurrentName() == "Default" && ! presets.isModified());
+
+        node.getBypassParam().set (1.0f);
+        check ("a user preset loads its file and controls", presets.loadUser ("Mine") && node.getFile() == a
+                                                             && std::abs (node.getBassParameter().get() - 7.0f) < 0.01f && ! presets.isModified());
+        check ("Bypass left as it was", node.getBypassParam().isOn());
+        node.setFile (a);
+        check ("the same file again isn't a change", ! presets.isModified());
+        node.setFile (b);
+        check ("another file is", presets.isModified());
+
+        juce::MemoryBlock state;
+        node.getStateInformation (state);
+        NamLoaderNode other;
+        other.setStateInformation (state.getData(), (int) state.getSize());
+        check ("restored: the file, the preset's name, and that it's changed", other.getFile() == b && other.getEffectPresets().isCurrentUser ("Mine")
+                                                                               && other.getEffectPresets().isModified());
+        node.waitUntilLoaded (10000);
+        other.waitUntilLoaded (10000);
+    }
+
     pump();
     folder.deleteRecursively();
     std::printf (failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);
