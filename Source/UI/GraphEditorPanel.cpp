@@ -312,6 +312,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Tape Echo")
         return "Tape Echo: Echo with three playback heads";
 
+    if (name == "Rotary")
+        return "Rotary: A rotating speaker, with slow, fast and brake";
+
     if (name == "Tremolo")
         return "Tremolo: VCA, optical and harmonic tremolos";
 

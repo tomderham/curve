@@ -39,6 +39,7 @@
 #include "OutputSwitch.h"
 #include "InternalPlugins.h"
 #include "MeterNode.h"
+#include "SingleInput.h"
 #include "TunerNode.h"
 #include "ChordsNode.h"
 #include "LooperNode.h"
@@ -181,8 +182,28 @@ PluginGraph::Topology PluginGraph::getTopology() const
     return topology;
 }
 
+void PluginGraph::updateSingleInputs()
+{
+    std::map<NodeID, int> wired;   // which of a node's first two inputs have wires, as bits
+
+    for (const auto& c : graph.getConnections())
+        if (c.destination.channelIndex == 0 || c.destination.channelIndex == 1)
+            wired[c.destination.nodeID] |= 1 << c.destination.channelIndex;
+
+    for (auto* node : graph.getNodes())
+    {
+        if (auto* effect = dynamic_cast<Curve::HasSingleInput*> (node->getProcessor()))
+        {
+            const auto found = wired.find (node->nodeID);
+            const int inputs = found != wired.end() ? found->second : 0;
+            effect->setSingleInput (inputs == 1 ? 0 : inputs == 2 ? 1 : -1);
+        }
+    }
+}
+
 void PluginGraph::listenForEdits()
 {
+    updateSingleInputs();
     lastTopology = getTopology();
     graph.addChangeListener (this);
     watchLatencies();
@@ -214,6 +235,7 @@ void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
 {
     if (auto topology = getTopology(); ! (topology == lastTopology))
     {
+        updateSingleInputs();
         lastTopology = std::move (topology);
         changed();
         watchLatencies();
@@ -573,6 +595,8 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
         if (fromHidden || ! graph.addConnection ({ { NodeID (c.sourceNode), c.sourceChannel }, { NodeID (c.destNode), c.destChannel } }, UpdateKind::none))
             ++connectionsLeft;
     }
+
+    updateSingleInputs();
 
     // Bypassed and muted as the old one was before it first plays: the rebuild starts it so,
     // rather than fading from it playing
@@ -2980,6 +3004,8 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
                     && ! graph.isConnectionLegal (connection))
                     graph.removeConnection (connection);
 
+            updateSingleInputs();
+
             CURVE_AUDIO_LOG ("[PresetRestore] Async restore succeeded for '%s' (node uid=%u)",
                              description.pluginDescription.name.toRawUTF8(), (unsigned) nodeID.uid);
         }
@@ -3246,6 +3272,7 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
         graph.addConnection (connection);
 
     graph.removeIllegalConnections();
+    updateSingleInputs();   // edits aren't listened for until the load is done
 
     // Targets are looked up when a message arrives, so nodes still restoring asynchronously are fine
     if (auto* mappingsXml = xml.getChildByName (MidiMappingSet::xmlTag))

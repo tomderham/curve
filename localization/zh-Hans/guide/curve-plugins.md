@@ -10,7 +10,7 @@ Curve 自带插件。要将其中一个添加到预设，请右键点按编辑�
 - [耳机 EQ 与校正](eq-and-autoeq.md)：AutoEQ 耳机配置、EQ 文件、Headphone Crossfeed、Headphone Speaker Emulation
 - [音箱与箱体](amps-and-cabinets.md)：Guitar Amp、NAM Loader、IR Loader
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation
-- [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Envelope Filter
+- [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Rotary、Envelope Filter
 - [Delay 与 Reverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Reverb
 - [调音与 Pitch](tuning-and-pitch.md)：Tuner、Chords、Pitch、Resonator
 - [立体声](stereo.md)：Widener、Stereo Utility、Pan

@@ -746,6 +746,9 @@ private:
 
     Topology getTopology() const;
     void listenForEdits();   // from the graph as it is now
+
+    /** Tells each effect that plays a single wire on both sides which input that is (see Curve::HasSingleInput). */
+    void updateSingleInputs();
     Topology lastTopology;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (PluginGraph)

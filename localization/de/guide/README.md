@@ -33,7 +33,7 @@ Curve bringt außerdem rund 40 [eigene Plug-ins](curve-plugins.md) mit, genug f�
 - [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md): Kopfhörerprofile von AutoEQ, EQ-Dateien, Headphone Crossfeed, Headphone Speaker Emulation
 - [Verstärker und Boxen](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive und Saturation](drive-and-saturation.md): Drive, Saturation
-- [Modulation und Filter](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
+- [Modulation und Filter](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay und Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
 - [Stimmen und Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [Stereo](stereo.md): Widener, Stereo Utility, Pan

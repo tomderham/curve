@@ -10,7 +10,7 @@ Curve अपने खुद के प्लग-इन के साथ आत�
 - [हेडफ़ोन EQ और करेक्शन](eq-and-autoeq.md): AutoEQ के हेडफ़ोन प्रोफ़ाइल, EQ फ़ाइलें, Headphone Crossfeed, Headphone Speaker Emulation
 - [एम्प और कैबिनेट](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
-- [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
+- [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
 - [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [स्टीरियो](stereo.md): Widener, Stereo Utility, Pan

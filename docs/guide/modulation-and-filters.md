@@ -51,6 +51,24 @@ Three tremolos, each modeled on the circuit of a classic tremolo: a 1990s pedal 
 - The readout at the top right of the picture shows the LFO's rate now. Switched on, or to another model, the LFO starts afresh, at the top of its cycle.
 - No latency. Multi-channel, with one LFO for every channel so the stereo image stays put. Harmonic uses the most CPU of the three.
 
+## Rotary
+
+A rotating speaker and its tube amp, heard through two microphones. As the speaker turns, the sound swells, wavers in pitch and moves from side to side. Choose one of two cabinets with the buttons at the top.
+
+- **Horn & Drum** is an organ's cabinet, in the style of a Leslie: the highs, above about 800 Hz, come from a spinning horn, and the lows from a spinning drum. The two turn at slightly different speeds, and the heavy drum takes much longer than the horn to change speed.
+- **Drum** is a guitarist's cabinet, in the style of a Vibratone: one speaker playing into one spinning drum, for a darker, simpler sound.
+- **Speaker**, on Drum, is the cabinet's own amp and speaker. Turn it off to use a cabinet IR instead: only the spinning drum and the microphones' positions are left, and Drive goes away.
+- The first footswitch switches between **Slow** and **Fast**, and the rotors take their time to get there. **Brake** lets them run down to a stop. Map either to a pedal with [MIDI Learn](midi-control.md).
+- The **Slow** and **Fast** knobs trim the two speeds; 100% is the cabinet's own, about 40 and 400 turns a minute. **Acceleration** sets how quickly the rotors change speed: at 200%, twice as quickly.
+- **Drive** sets how hard the amp is driven, from clean to a growl.
+- **Balance**, on Horn & Drum, favors the drum to the left and the horn to the right.
+- **Distance** sets how far the microphones are from the cabinet: close is choppier, far is smoother. **Width** sets how far apart they are around it, for a wider stereo sound; at 0% both are in the same place, and the sound is mono.
+- The picture shows the cabinet from above with the microphones, and how fast the rotors are turning now.
+- No latency. Mono or stereo in, stereo out. The cabinet has one amp, so a stereo sound is mixed to mono on its way in.
+- **Where to put it**: Rotary is a whole cabinet, so it needs no cabinet IR.
+  - For an organ, synth or voice, put it after the instrument, with delay and reverb after it.
+  - For a guitar, put Drum after the [Guitar Amp](amps-and-cabinets.md) or an amp model. For a particular speaker's sound, or if a distorted amp sounds fizzy, turn Speaker off and add an **IR Loader** with a cabinet IR, before or after Rotary. After it, a stereo IR stays stereo.
+
 ## Envelope Filter
 
 Three auto-wahs and a wah pedal. Choose one with the buttons at the top. An auto-wah sweeps a resonant filter with your playing: each note opens it, and it closes as the note fades.

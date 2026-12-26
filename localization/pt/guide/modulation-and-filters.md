@@ -51,6 +51,24 @@ Três tremolos, cada um modelado no circuito de um tremolo clássico: um pedal d
 - O mostrador no canto superior direito da imagem mostra a velocidade atual do LFO. Ao ligar, ou ao trocar de modelo, o LFO recomeça no alto do seu ciclo.
 - Sem latência. Multicanal, com um único LFO para todos os canais, para que a imagem estéreo não se mova. Harmonic é o que mais usa CPU dos três.
 
+## Rotary
+
+Um alto-falante giratório e seu amplificador valvulado, captados por dois microfones. Quando ele gira, o som cresce e diminui, oscila na afinação e se move de um lado para o outro. Escolha uma das duas caixas com os botões no topo.
+
+- **Horn & Drum** é a caixa de um órgão, no estilo de uma Leslie: os agudos, acima de cerca de 800 Hz, saem de uma corneta giratória, e os graves de um tambor giratório. Os dois giram a velocidades um pouco diferentes, e o tambor, mais pesado, demora muito mais que a corneta para mudar de velocidade.
+- **Drum** é uma caixa para guitarra, no estilo de uma Vibratone: um só alto-falante tocando dentro de um tambor giratório, para um som mais escuro e simples.
+- **Speaker**, em Drum, é o amplificador e o alto-falante da própria caixa. Desligue-o para usar uma IR de gabinete no lugar: restam só o tambor giratório e as posições dos microfones, e Drive desaparece.
+- O primeiro footswitch alterna entre **Slow** e **Fast**, e os rotores levam seu tempo para chegar lá. **Brake** os deixa desacelerar até parar. Mapeie qualquer um deles para um pedal com [MIDI Learn](midi-control.md).
+- Os botões **Slow** e **Fast** ajustam as duas velocidades; 100% é a da própria caixa, cerca de 40 e 400 voltas por minuto. **Acceleration** ajusta a rapidez com que os rotores mudam de velocidade: em 200%, duas vezes mais rápido.
+- **Drive** ajusta quanto o amplificador é forçado, de limpo a um rosnado.
+- **Balance**, em Horn & Drum, favorece o tambor para a esquerda e a corneta para a direita.
+- **Distance** ajusta a distância entre os microfones e a caixa: perto o som é mais picotado, longe é mais suave. **Width** ajusta quanto eles se afastam um do outro ao redor dela, para um estéreo mais largo; em 0%, os dois ficam no mesmo lugar e o som é mono.
+- A imagem mostra a caixa vista de cima com os microfones, e a velocidade dos rotores agora.
+- Sem latência. Entrada mono ou estéreo, saída estéreo. A caixa tem um só amplificador, então um som estéreo é mixado para mono na entrada.
+- **Onde colocar**: o Rotary é uma caixa completa, então não precisa de uma IR de gabinete.
+  - Para um órgão, sintetizador ou voz, coloque-o depois do instrumento, com o delay e o reverb depois dele.
+  - Para uma guitarra, coloque Drum depois do [Guitar Amp](amps-and-cabinets.md) ou de um modelo de amplificador. Para o som de um alto-falante específico, ou se um amplificador distorcido soar áspero, desligue Speaker e adicione um **IR Loader** com uma IR de gabinete, antes ou depois do Rotary. Depois dele, uma IR estéreo continua estéreo.
+
 ## Envelope Filter
 
 Três auto-wahs e um pedal wah. Escolha um modelo com os botões no topo. Um auto-wah varre um filtro ressonante com o que você toca: cada nota o abre, e ele se fecha conforme a nota some.

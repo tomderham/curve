@@ -51,6 +51,24 @@ Trois trémolos, chacun modélisé sur le circuit d'un trémolo classique : une 
 - L'affichage en haut à droite de l'image indique la vitesse actuelle du LFO. À l'activation, ou au changement de modèle, le LFO repart en haut de son cycle.
 - Aucune latence. Multicanal, avec un seul LFO pour tous les canaux afin que l'image stéréo reste stable. Harmonic est celui des trois qui utilise le plus de CPU.
 
+## Rotary
+
+Un haut-parleur rotatif et son ampli à lampes, captés par deux micros. Quand il tourne, le son enfle et retombe, ondule en hauteur et se déplace d'un côté à l'autre. Choisissez l'une des deux cabines avec les boutons du haut.
+
+- **Horn & Drum** est la cabine d'un orgue, dans le style d'une Leslie : les aigus, au-dessus d'environ 800 Hz, sortent d'un pavillon tournant, et les graves d'un tambour tournant. Les deux tournent à des vitesses légèrement différentes, et le tambour, plus lourd, met bien plus longtemps que le pavillon à changer de vitesse.
+- **Drum** est une cabine pour guitare, dans le style d'une Vibratone : un seul haut-parleur qui joue dans un tambour tournant, pour un son plus sombre et plus simple.
+- **Speaker**, sur Drum, est l'ampli et le haut-parleur de la cabine elle-même. Désactivez-le pour utiliser une IR de baffle à la place : il ne reste que le tambour tournant et la position des micros, et Drive disparaît.
+- Le premier commutateur au pied passe de **Slow** à **Fast**, et les rotors prennent leur temps pour y arriver. **Brake** les laisse ralentir jusqu'à l'arrêt. Associez l'un ou l'autre à une pédale avec [MIDI Learn](midi-control.md).
+- Les boutons **Slow** et **Fast** ajustent les deux vitesses ; 100 % est celle de la cabine, environ 40 et 400 tours par minute. **Acceleration** règle la rapidité avec laquelle les rotors changent de vitesse : à 200 %, deux fois plus vite.
+- **Drive** règle à quel point l'ampli est poussé, du son clair au grondement.
+- **Balance**, sur Horn & Drum, favorise le tambour vers la gauche et le pavillon vers la droite.
+- **Distance** règle la distance entre les micros et la cabine : de près, le son est plus haché ; de loin, plus doux. **Width** règle leur écartement autour d'elle, pour un son stéréo plus large ; à 0 %, les deux sont au même endroit et le son est mono.
+- L'image montre la cabine vue de dessus avec les micros, et la vitesse actuelle des rotors.
+- Aucune latence. Entrée mono ou stéréo, sortie stéréo. La cabine n'a qu'un ampli : un son stéréo est donc mixé en mono à l'entrée.
+- **Où le placer** : Rotary est une cabine complète, il n'a donc pas besoin d'IR de baffle.
+  - Pour un orgue, un synthé ou une voix, placez-le après l'instrument, avec le delay et la réverb après lui.
+  - Pour une guitare, placez Drum après le [Guitar Amp](amps-and-cabinets.md) ou un modèle d'ampli. Pour le son d'un haut-parleur précis, ou si un ampli saturé sonne trop grésillant, désactivez Speaker et ajoutez un **IR Loader** avec une IR de baffle, avant ou après Rotary. Placée après, une IR stéréo reste stéréo.
+
 ## Envelope Filter
 
 Trois auto-wahs et une pédale wah. Choisissez un modèle avec les boutons du haut. Un auto-wah balaie un filtre résonant avec votre jeu : chaque note l'ouvre, et il se referme à mesure que la note s'éteint.

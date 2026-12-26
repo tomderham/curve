@@ -51,6 +51,24 @@ Tres trémolos, cada uno modelado sobre el circuito de un trémolo clásico: un 
 - El indicador de arriba a la derecha de la imagen muestra la velocidad actual del LFO. Al activarlo, o al cambiar de modelo, el LFO empieza de nuevo, en lo alto de su ciclo.
 - Sin latencia. Multicanal, con un solo LFO para todos los canales para que la imagen estéreo no se mueva. Harmonic es el que más CPU usa de los tres.
 
+## Rotary
+
+Un altavoz giratorio y su amplificador de válvulas, captados con dos micrófonos. Al girar, el sonido crece y decrece, oscila en afinación y se mueve de un lado a otro. Elige uno de los dos muebles con los botones de arriba.
+
+- **Horn & Drum** es el mueble de un órgano, al estilo de un Leslie: los agudos, por encima de unos 800 Hz, salen de una bocina giratoria, y los graves de un tambor giratorio. Los dos giran a velocidades algo distintas, y el tambor, más pesado, tarda mucho más que la bocina en cambiar de velocidad.
+- **Drum** es un mueble para guitarra, al estilo de un Vibratone: un solo altavoz que suena dentro de un tambor giratorio, para un sonido más oscuro y sencillo.
+- **Speaker**, en Drum, es el amplificador y el altavoz propios del mueble. Apágalo para usar en su lugar una IR de gabinete: solo quedan el tambor giratorio y las posiciones de los micrófonos, y Drive desaparece.
+- El primer pedal alterna entre **Slow** y **Fast**, y los rotores se toman su tiempo en llegar. **Brake** los deja frenar hasta pararse. Asigna cualquiera de los dos a un pedal con [MIDI Learn](midi-control.md).
+- Las perillas **Slow** y **Fast** retocan las dos velocidades; el 100 % es la propia del mueble, unas 40 y 400 vueltas por minuto. **Acceleration** ajusta lo rápido que los rotores cambian de velocidad: al 200 %, el doble de rápido.
+- **Drive** ajusta cuánto se fuerza el amplificador, de limpio a rugiente.
+- **Balance**, en Horn & Drum, favorece el tambor hacia la izquierda y la bocina hacia la derecha.
+- **Distance** ajusta a qué distancia del mueble están los micrófonos: cerca suena más entrecortado, lejos más suave. **Width** ajusta cuánto se separan alrededor de él, para un estéreo más amplio; al 0 % están los dos en el mismo sitio y el sonido es mono.
+- La imagen muestra el mueble desde arriba con los micrófonos, y a qué velocidad giran ahora los rotores.
+- Sin latencia. Entrada mono o estéreo, salida estéreo. El mueble tiene un solo amplificador, así que un sonido estéreo se mezcla a mono al entrar.
+- **Dónde ponerlo**: Rotary es un mueble completo, así que no necesita una IR de gabinete.
+  - Para un órgano, un sintetizador o una voz, ponlo después del instrumento, con el delay y la reverb detrás.
+  - Para una guitarra, pon Drum después del [Guitar Amp](amps-and-cabinets.md) o de un modelo de amplificador. Para el sonido de un altavoz concreto, o si un amplificador distorsionado suena áspero, apaga Speaker y añade un **IR Loader** con una IR de gabinete, antes o después de Rotary. Después, una IR estéreo sigue siendo estéreo.
+
 ## Envelope Filter
 
 Tres auto-wahs y un pedal wah. Elige un modelo con los botones de arriba. Un auto-wah mueve un filtro resonante con lo que tocas: cada nota lo abre, y se cierra a medida que la nota se apaga.

@@ -10,7 +10,7 @@ Curve에는 자체 플러그인이 들어 있습니다. 프리셋에 추가하�
 - [헤드폰 EQ 및 보정](eq-and-autoeq.md): AutoEQ 헤드폰 프로파일, EQ 파일, Headphone Crossfeed, Headphone Speaker Emulation
 - [앰프 및 캐비닛](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
-- [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
+- [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay 및 Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
 - [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [스테레오](stereo.md): Widener, Stereo Utility, Pan

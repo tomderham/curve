@@ -51,6 +51,24 @@ Drei Tremolos, jedes nach der Schaltung eines klassischen Tremolos modelliert: e
 - Die Anzeige oben rechts im Bild zeigt die aktuelle Rate des LFO. Eingeschaltet oder auf ein anderes Modell umgeschaltet, beginnt der LFO neu, oben in seinem Zyklus.
 - Keine Latenz. Mehrkanalig, mit einem LFO für alle Kanäle, damit das Stereobild stabil bleibt. Harmonic braucht von den dreien am meisten CPU.
 
+## Rotary
+
+Ein rotierender Lautsprecher mit seinem Röhrenverstärker, abgenommen mit zwei Mikrofonen. Während er sich dreht, schwillt der Klang an und ab, schwankt in der Tonhöhe und wandert von Seite zu Seite. Wähle eines von zwei Gehäusen mit den Tasten oben aus.
+
+- **Horn & Drum** ist das Gehäuse einer Orgel im Stil eines Leslie: Die Höhen, ab etwa 800 Hz, kommen aus einem rotierenden Horn, die Tiefen aus einer rotierenden Trommel. Beide drehen sich etwas unterschiedlich schnell, und die schwere Trommel braucht viel länger als das Horn, um ihre Geschwindigkeit zu ändern.
+- **Drum** ist ein Gehäuse für Gitarre im Stil eines Vibratone: ein Lautsprecher, der in eine rotierende Trommel spielt, für einen dunkleren, einfacheren Klang.
+- **Speaker**, bei Drum, ist der eigene Verstärker und Lautsprecher des Gehäuses. Schalte ihn aus, um stattdessen eine Boxen-IR zu verwenden: Dann bleiben nur die rotierende Trommel und die Positionen der Mikrofone, und Drive verschwindet.
+- Der erste Fußschalter wechselt zwischen **Slow** und **Fast**, und die Rotoren lassen sich dabei Zeit. **Brake** lässt sie bis zum Stillstand auslaufen. Weise beide mit [MIDI Learn](midi-control.md) einem Pedal zu.
+- Die Regler **Slow** und **Fast** passen die beiden Geschwindigkeiten an; 100 % ist die des Gehäuses selbst, etwa 40 und 400 Umdrehungen pro Minute. **Acceleration** legt fest, wie schnell die Rotoren ihre Geschwindigkeit ändern: bei 200 % doppelt so schnell.
+- **Drive** legt fest, wie stark der Verstärker angesteuert wird, von sauber bis knurrend.
+- **Balance**, bei Horn & Drum, betont nach links die Trommel und nach rechts das Horn.
+- **Distance** legt fest, wie weit die Mikrofone vom Gehäuse entfernt sind: nah klingt es zerhackter, fern weicher. **Width** legt fest, wie weit sie um das Gehäuse herum auseinanderstehen, für einen breiteren Stereoklang; bei 0 % stehen beide am selben Ort, und der Klang ist mono.
+- Das Bild zeigt das Gehäuse mit den Mikrofonen von oben und wie schnell sich die Rotoren gerade drehen.
+- Keine Latenz. Mono oder Stereo am Eingang, Stereo am Ausgang. Das Gehäuse hat nur einen Verstärker, daher wird ein Stereoklang am Eingang zu Mono gemischt.
+- **Wohin damit**: Rotary ist ein vollständiges Gehäuse und braucht daher keine Boxen-IR.
+  - Bei Orgel, Synthesizer oder Stimme setze es hinter das Instrument, Delay und Hall danach.
+  - Bei Gitarre setze Drum hinter den [Guitar Amp](amps-and-cabinets.md) oder ein Verstärkermodell. Für den Klang eines bestimmten Lautsprechers, oder wenn ein verzerrter Verstärker kratzig klingt, schalte Speaker aus und füge einen **IR Loader** mit einer Boxen-IR hinzu, vor oder hinter Rotary. Dahinter bleibt eine Stereo-IR stereo.
+
 ## Envelope Filter
 
 Drei Auto-Wahs und ein Wah-Pedal. Wähle eines der Modelle mit den Tasten oben aus. Ein Auto-Wah bewegt einen resonanten Filter mit deinem Spiel: Jeder Ton öffnet ihn, und er schließt sich, während der Ton ausklingt.

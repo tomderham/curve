@@ -10,7 +10,7 @@ Aponte para qualquer controle para ver o que ele faz e, na maioria das janelas, 
 - [EQ e correção para fones de ouvido](eq-and-autoeq.md): perfis de fones do AutoEQ, arquivos de EQ, Headphone Crossfeed, Headphone Speaker Emulation
 - [Amplificadores e gabinetes](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive e Saturation](drive-and-saturation.md): Drive, Saturation
-- [Modulation e filtros](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
+- [Modulation e filtros](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay e Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
 - [Afinação e Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
 - [Estéreo](stereo.md): Widener, Stereo Utility, Pan

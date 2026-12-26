@@ -213,6 +213,7 @@ Replace With
 Filter Sweep
 Tuned down 1
 Tuned down 3
+Acceleration
 American 85
 British 100
 American 100
@@ -254,6 +255,7 @@ OTA Default
 VCA Default
 After Pause
 Reflections
+Horn & Drum
 Bypass Cap
 Guitar Amp
 Attenuator
@@ -412,6 +414,8 @@ Natural
 Coaxial
 Damping
 Restart
+Balance
+Speaker
 SC HPF
 SC LPF
 Volume
@@ -458,6 +462,7 @@ Clicks
 Invert
 Capo 1
 Capo 9
+Rotary
 Color
 Tuner
 Depth
@@ -496,6 +501,7 @@ Guard
 Pinna
 Angle
 Empty
+Brake
 Done
 Rate
 Sync
@@ -529,6 +535,8 @@ Both
 Slim
 Best
 Snap
+Slow
+Fast
 Cut
 VCA
 OTA

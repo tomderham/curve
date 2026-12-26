@@ -179,6 +179,13 @@ namespace EffectControls
             if (is ({ "shimmerAmount", "shimmerInterval", "shimmerInterval2" }))    return step ("shimmer") != 0;
             if (id == "bloomFeedback")                                              return step ("bloom") != 0;
         }
+        else if (effect == "Rotary")
+        {
+            const bool drumOnly = step ("model") == 1;
+            if (id == "balance") return ! drumOnly;
+            if (id == "speaker") return drumOnly;
+            if (id == "drive")   return ! drumOnly || step ("speaker") != 0;
+        }
         else if (effect == "Volume")
         {
             if (id == "minVolume")                      return step ("mode") == 0;
@@ -235,6 +242,7 @@ namespace EffectControls
             if (effect == "Compressor")         return { "sensitivity", "output", "sustain", "attack", "tone", "level", "peakReduction", "gain", "input", "ceiling" };
             if (effect == "Phaser")             return { "jfetSpeed", "opticalSpeed", "intensity", "otaRate", "color" };
             if (effect == "Tremolo")            return { "division", "vcaRate", "vcaWave", "vcaDepth", "opticalSpeed", "opticalIntensity", "harmonicSpeed", "harmonicIntensity" };
+            if (effect == "Rotary")             return { "speed", "brake", "drive" };
             if (effect == "Noise Gate")         return { "threshold", "decay", "range", "release" };
             if (effect == "Pitch")              return { "semitones", "cents", "treadle", "engage", "direct", "oct1", "oct2" };
             if (effect == "Tape Echo")          return { "division", "repeatRate", "intensity", "echo" };
@@ -317,6 +325,7 @@ namespace EffectControls
         if (effect == "IR Loader")          return 0xffd9825b;
         if (effect == "Exciter")            return 0xff7fcfe0;
         if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a });
+        if (effect == "Rotary")             return 0xffc98f6a;
         return 0;
     }
 }

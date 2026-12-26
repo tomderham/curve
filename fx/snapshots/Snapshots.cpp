@@ -30,7 +30,7 @@
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
     X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
-    X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
+    X (Pitch) X (Resonator) X (Reverb) X (Rotary) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
 // Those with no picture, but whose text is checked
@@ -56,6 +56,7 @@
 #include "PitchNode.h"
 #include "ResonatorNode.h"
 #include "ReverbNode.h"
+#include "RotaryNode.h"
 #include "SaturationNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
@@ -191,6 +192,15 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                         save ("-model" + juce::String (i + 1) + "-circuit" + juce::String (c + 1));
                     }
                     circuit.setValueNotifyingHost (chosen);
+                }
+
+                // Rotary's Drum without its speaker, which has no amp to drive
+                if (auto* rotary = dynamic_cast<RotaryNode*> (&processor); rotary != nullptr && i == 1)
+                {
+                    rotary->getSpeakerParameter().setValueNotifyingHost (0.0f);
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+                    save ("-model2-no-speaker");
+                    rotary->getSpeakerParameter().setValueNotifyingHost (1.0f);
                 }
 
                 // The Digital Delay's modes, which change its picture and a knob
