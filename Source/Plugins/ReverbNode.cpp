@@ -42,6 +42,7 @@ public:
         setUpKnob (lowDecaySlider, lowDecayLabel, "Low Decay", 60.0, "How long the lows ring, relative to Decay");
         setUpKnob (highDecaySlider, highDecayLabel, "High Decay", 50.0, "How long the highs ring, relative to Decay");
         setUpKnob (widthSlider, widthLabel, "Width", 100.0, "Stereo width of the reverb");
+        setUpKnob (duckSlider, duckLabel, "Duck", 0.0, "Turns the reverb down while you play");
 
 
         const std::array<const char*, 6> characterTips {
@@ -136,6 +137,7 @@ public:
 private:
     /** The buttons' order, left to right: Spring beside Plate, though it was added last. */
     static constexpr std::array<size_t, 6> characterOrder { 0, 1, 2, 3, 5, 4 };
+    static constexpr int ownSlotWidth = 70;     // six in the row below the panel
     static constexpr int slotWidth = 84, baseWidth = 10 + 6 * slotWidth + 96 + 10;
 
     void layoutContent() override
@@ -151,8 +153,8 @@ private:
         // Curve's own controls, below the panel: smaller than the unit's
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot, int y)
         {
-            const int x = 10 + slot * slotWidth;
-            Curve::Faceplate::Layout::placeKnob (slider, label, x, y, slotWidth, Curve::Faceplate::Layout::ownKnobHeight);
+            const int x = 10 + slot * ownSlotWidth;
+            Curve::Faceplate::Layout::placeKnob (slider, label, x, y, ownSlotWidth, Curve::Faceplate::Layout::ownKnobHeight);
         };
 
         // The top two rows spread five knobs across the six slots' width
@@ -206,13 +208,14 @@ private:
         spread (bloomSlider, bloomLabel, 3, stage + 18);
         spread (bloomFeedbackSlider, bloomFeedbackLabel, 4, stage + 18);
 
-        // Curve's own below: Width and the tone, then the Freeze and On footswitches
+        // Curve's own below: Width, the tone and Duck, then the Freeze and On footswitches
         const int below = panelBottom + 8;
         place (widthSlider, widthLabel, 0, below);
         place (lowCutSlider, lowCutLabel, 1, below);
         place (highCutSlider, highCutLabel, 2, below);
         place (lowDecaySlider, lowDecayLabel, 3, below);
         place (highDecaySlider, highDecayLabel, 4, below);
+        place (duckSlider, duckLabel, 5, below);
         freezeSwitch.setBounds (Curve::Faceplate::Layout::footswitch (width, panelBottom, 1));
     }
 
@@ -327,9 +330,9 @@ private:
     juce::ComboBox shimmerBox, intervalBox, interval2Box;
     juce::Slider shimmerAmountSlider, bloomSlider, bloomFeedbackSlider;
     juce::Label shimmerAmountLabel, bloomLabel, bloomFeedbackLabel;
-    juce::Slider dwellSlider, mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
+    juce::Slider dwellSlider, duckSlider, mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
-    juce::Label dwellLabel, mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
+    juce::Label dwellLabel, duckLabel, mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
                 lowCutLabel, highCutLabel, lowDecayLabel, highDecayLabel, widthLabel;
 
     InternalSliderBinding mixBinding        { node.getMixParameter(), mixSlider };
@@ -351,6 +354,7 @@ private:
     InternalSliderBinding bloomBinding         { node.getBloomParameter(), bloomSlider };
     InternalSliderBinding bloomFeedbackBinding { node.getBloomFeedbackParameter(), bloomFeedbackSlider };
     InternalSliderBinding dwellBinding         { node.getDwellParameter(), dwellSlider };
+    InternalSliderBinding duckBinding          { node.getDuckParameter(), duckSlider };
     std::unique_ptr<InternalComboBoxBinding> shimmerBinding, intervalBinding, interval2Binding;
 
     // Last, so it stops before anything its results use goes
@@ -409,6 +413,8 @@ static std::vector<Curve::EffectPresets::Preset> makeReverbPresets()
                              { "lowCut", 150.0 }, { "highCut", 9000.0 }, { "bloom", 0.6 }, { "bloomFeedback", 30.0 } } },
         { "Dark Ambience", { { "mix", 35.0 }, { "preDelay", 20.0 }, { "size", 95.0 }, { "decay", 12.0 }, { "modulation", 50.0 },
                              { "lowCut", 60.0 }, { "highCut", 3000.0 }, { "lowDecay", 120.0 }, { "highDecay", 20.0 } } },
+        { "Ducked Hall",   { { "mix", 42.0 }, { "preDelay", 30.0 }, { "size", 85.0 }, { "decay", 3.5 }, { "modulation", 30.0 },
+                             { "lowCut", 100.0 }, { "highCut", 8000.0 }, { "lowDecay", 90.0 }, { "highDecay", 45.0 }, { "duck", 12.0 } } },
         { "Amp Spring",    { { "character", "Spring" }, { "mix", 25.0 }, { "preDelay", 0.0 }, { "decay", 2.0 }, { "lowCut", 100.0 },
                              { "highDecay", 80.0 }, { "dwell", 30.0 } } },
         { "Surf Drip",     { { "character", "Spring" }, { "mix", 42.0 }, { "preDelay", 0.0 }, { "decay", 3.0 }, { "lowCut", 150.0 },
@@ -477,6 +483,14 @@ ReverbNode::ReverbNode()
         bloomParam = add (std::make_unique<InternalParameter> ("bloom", "Bloom", juce::NormalisableRange<float> (bloomOff, (float) ReverbDsp::maxBloomSeconds, 0.01f), bloomOff, options));
     }
     bloomFeedbackParam = addPercent ("bloomFeedback", "Bloom Feedback", 0.0f, 100.0f, 0.0f);
+    {
+        InternalParameter::Options options;
+        options.label = "dB";
+        options.valueToText = [] (float v) { return v < 0.05f ? juce::String ("Off") : juce::String (v, 1) + " dB"; };
+        options.textToValue = [] (const juce::String& text) { return std::abs (text.getFloatValue()); };     // "Off" is 0
+        duckParam = add (std::make_unique<InternalParameter> ("duck", "Duck",
+            juce::NormalisableRange<float> (0.0f, (float) DuckerDsp::maxAmountDb, 0.1f), 0.0f, options));
+    }
     dwellParam = addPercent ("dwell", "Dwell", 0.0f, 100.0f, 30.0f);
 
     presets.attach (*this);
@@ -553,6 +567,7 @@ ReverbDsp::Controls ReverbNode::makeControls() const
     c.shimmerInterval2 = interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1);
     c.bloomSeconds = bloomSeconds();
     c.bloomFeedback = bloomFeedbackParam->get() / 100.0;
+    c.duckDb = duckParam->get();
     c.dwell = dwellParam->get() / 100.0;
     return c;
 }
@@ -715,6 +730,7 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("shimmerInterval2", interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1));
     xml.setAttribute ("bloom", bloomSeconds());
     xml.setAttribute ("bloomFeedback", (double) bloomFeedbackParam->get());
+    xml.setAttribute ("duck", (double) duckParam->get());
     xml.setAttribute ("dwell", (double) dwellParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
     if (const auto preset = presets.getStateName(); preset.isNotEmpty())
@@ -759,6 +775,7 @@ void ReverbNode::setStateInformation (const void* data, int sizeInBytes)
             const double bloom = xml->getDoubleAttribute ("bloom", 0.0);
             bloomParam->set (bloom <= 0.0 ? bloomOff : (float) juce::jlimit (ReverbDsp::minBloomSeconds, ReverbDsp::maxBloomSeconds, bloom));
             bloomFeedbackParam->set ((float) xml->getDoubleAttribute ("bloomFeedback", 0.0));
+            duckParam->set ((float) xml->getDoubleAttribute ("duck", 0.0));
             dwellParam->set ((float) xml->getDoubleAttribute ("dwell", 30.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
             presets.restoreFromState (xml->getStringAttribute ("preset"), xml->getBoolAttribute ("presetModified", false));

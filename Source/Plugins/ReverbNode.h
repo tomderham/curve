@@ -27,7 +27,8 @@
     High Decay and Width, with Freeze, and Character: Modern, a 1980s digital reverb
     (Vintage, Lo-Fi), a studio plate (Plate), an ambient wash (Cloud) or a guitar amp's springs
     (Spring, with Dwell). Shimmer (Off, Input, Regen, Both, with Amount,
-    Interval and Interval 2) and Bloom (its time, and Bloom Feedback) work with every Character.
+    Interval and Interval 2) and Bloom (its time, and Bloom Feedback) work with every Character, as
+    does Duck, which turns the reverb down while you play.
     See ReverbDsp.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its
@@ -88,6 +89,7 @@ public:
     InternalParameter& getInterval2Parameter() noexcept   { return *interval2Param; }
     InternalParameter& getBloomParameter() noexcept       { return *bloomParam; }
     InternalParameter& getBloomFeedbackParameter() noexcept { return *bloomFeedbackParam; }
+    InternalParameter& getDuckParameter() noexcept        { return *duckParam; }
     InternalParameter& getDwellParameter() noexcept       { return *dwellParam; }
 
     /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
@@ -139,6 +141,7 @@ private:
     InternalParameter* interval2Param = nullptr;
     InternalParameter* bloomParam = nullptr;
     InternalParameter* bloomFeedbackParam = nullptr;
+    InternalParameter* duckParam = nullptr;
     InternalParameter* dwellParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 

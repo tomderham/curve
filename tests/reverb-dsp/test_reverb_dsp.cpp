@@ -1563,6 +1563,36 @@ int main()
         checkRange ("picture: Freeze holds level (dB over the second half)", 20.0 * std::log10 (held.left[75] / held.left[45]), -2.0, 2.0);
     }
 
+    // Duck
+    for (int character : { (int) modern, (int) plate, (int) spring })
+    {
+        auto c = plain (3.0);
+        c.character = character;
+        auto in = noise (48000.0, 1.0);
+        in.left.resize (48000 * 4, 0.0f);
+        in.right.resize (48000 * 4, 0.0f);
+        const auto without = run (c, in, 48000.0);
+        c.duckDb = 12.0;
+        const auto with = run (c, in, 48000.0);
+        const auto change = [&] (double from, double to)
+        {
+            double a = 0.0, b = 0.0;
+            for (auto n = (size_t) (from * 48000.0); n < (size_t) (to * 48000.0); ++n)
+            {
+                a += (double) with.left[n] * with.left[n];
+                b += (double) without.left[n] * without.left[n];
+            }
+            return db (a / b);
+        };
+        checkRange ("Duck 12 dB: the tail under the playing (dB)", change (0.3, 0.95), -12.1, -11.8);
+        checkRange ("Duck: the tail 1.5 s after (dB)", change (2.4, 2.8), -0.6, 0.0);
+
+        const auto before = previewTail (c, 80);
+        c.duckDb = 0.0;
+        const auto after = previewTail (c, 80);
+        checkTrue ("Duck: the picture is as without it", before.left == after.left && before.right == after.right);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All reverb tests passed" : "Some reverb tests FAILED");
     return failures == 0 ? 0 : 1;
 }

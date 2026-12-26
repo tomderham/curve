@@ -19,6 +19,7 @@ A rack digital delay of the 1980s, the kind on many records of the late '80s and
 - **Reverse** plays each stretch of Time backwards, as the next is recorded, for the classic backwards-guitar sound; set Mix to 100% to hear only the reversed sound. What's fed back is reversed again, so with Feedback, alternate repeats play forwards. It isn't in Multi-Tap, and switching it clears the repeats.
 - **Low Cut** and **High Cut** filter the repeats, again each time round, so with a lower High Cut each repeat is darker than the last; at the ends of their range they're off.
 - **Drive** pushes the analog input stage into saturation, by up to 30 dB, with its level made up so your playing stays about as loud: the more Drive, the more the repeats saturate and sustain, and the quieter notes come up.
+- **Duck** turns the repeats down while you play, by up to 24 dB, and lets them come back up as you stop, so a long delay doesn't bury your playing. It goes by how loud you've been playing, so there's no threshold to set. The repeats keep building up underneath, and what Hold loops ducks too. At 0, the default, it's off.
 - **Rate** and **Depth** sweep the delay, for a chorus-like shimmer or a vibrato on the repeats. With **Filter Sweep**, they sweep a filter over the repeats instead, around 1 kHz and up to two octaves each way, for a talking, wah-like movement; Depth then shows as a percentage, and at 0% the filter holds still, for thin, telephone-like repeats.
 - **Mix** sets the dry sound against the repeats, from dry to all repeats. Switched back on, the delay starts with no repeats.
 - The window shows what you play, in gray, then the repeats: left above the line, right below, and darker as they lose treble.
@@ -55,6 +56,7 @@ A smooth stereo reverb for everyday use, from a small room to a large hall, tune
 - **Low Cut** and **High Cut** filter what goes into the reverb.
 - **Low Decay** and **High Decay** set how long the lows, below about 200 Hz, and the highs, above about 4 kHz, ring, as a share of Decay. A lower Low Decay keeps bass and pads from turning to mud, and a lower High Decay gives a darker, softer tail.
 - **Width** narrows the reverb from full stereo to mono.
+- **Duck** turns the reverb down while you play, by up to 24 dB, and lets it come back up as you stop, so a long tail doesn't bury your playing. It goes by how loud you've been playing, so there's no threshold to set. What Freeze holds ducks too. At 0, the default, it's off.
 - **Freeze**, a footswitch of its own beside the effect's, holds the reverb as it is, for as long as it's on, and lets nothing new in, for a drone or pad under what you play; its light is on while Freeze is. With nothing in the reverb yet, Freeze waits for you to play, then holds what has built up. A held sound stays when you switch **Character**. Freeze isn't saved with your setup.
 - The window shows what you play, in gray, then the reverb: left above the line, right below, and darker as it loses treble.
 - **Character** sets what kind of reverb it is. Switching Character crossfades over 20 ms.

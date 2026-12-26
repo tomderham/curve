@@ -14,7 +14,7 @@
 
 // The Digital Delay's window. The unit's panel: Model and Mode, a picture of the repeats, Time
 // (or its note value, with Sync), Right or Taps, Feedback, the modulation's Rate and Depth, Mix;
-// under them, Sync, Reverse and Filter Sweep. Below the panel: Low Cut, High Cut and Drive, then
+// under them, Sync, Reverse and Filter Sweep. Below the panel: Low Cut, High Cut, Drive and Duck, then
 // Hold and On footswitches.
 
 #include "DigitalDelayNode.h"
@@ -59,6 +59,7 @@ public:
         setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 20.0, "Cuts lows from the repeats. Off at minimum");
         setUpKnob (highCutSlider, highCutLabel, "High Cut", 20000.0, "Cuts highs from the repeats, more each time. Off at maximum");
         setUpKnob (driveSlider, driveLabel, "Drive", 0.0, "Higher saturates and sustains the repeats more");
+        setUpKnob (duckSlider, duckLabel, "Duck", 0.0, "Turns the repeats down while you play");
         setUpKnob (rateSlider, rateLabel, "Rate", 0.5, "Modulation speed");
         setUpKnob (depthSlider, depthLabel, "Depth", 0.0, "How much the repeats waver: low for shimmer, high for vibrato");
         setUpKnob (mixSlider, mixLabel, "Mix", 35.0, "Balance of dry sound and repeats");
@@ -175,16 +176,17 @@ public:
         };
         graph.setDividers ({ between (feedbackSlider, rateSlider), between (depthSlider, mixSlider) });
 
-        // Curve's own below: the repeats' tone and drive, then the footswitches
+        // Curve's own below: the repeats' tone and drive, and Duck, then the footswitches
         const int below = panelBottom + 8;
         const auto place = [&] (juce::Slider& slider, juce::Label& label, int slot)
         {
-            const int left = 14 + slot * 112;
+            const int left = 14 + slot * 90;
             Curve::Faceplate::Layout::placeKnob (slider, label, left, below, slotWidth, Curve::Faceplate::Layout::ownKnobHeight);
         };
         place (lowCutSlider, lowCutLabel, 0);
         place (highCutSlider, highCutLabel, 1);
         place (driveSlider, driveLabel, 2);
+        place (duckSlider, duckLabel, 3);
         holdSwitch.setBounds (Curve::Faceplate::Layout::footswitch (width, panelBottom, 1));
     }
 
@@ -328,9 +330,9 @@ private:
     std::array<juce::TextButton, 3> modelButtons;
     std::array<juce::TextButton, 4> modeButtons;
     juce::Slider timeSlider, divisionSlider, rightSlider, tapsSlider, feedbackSlider, lowCutSlider, highCutSlider,
-                 driveSlider, rateSlider, depthSlider, mixSlider;
+                 driveSlider, duckSlider, rateSlider, depthSlider, mixSlider;
     juce::Label timeLabel, divisionLabel, rightLabel, tapsLabel, feedbackLabel, lowCutLabel, highCutLabel,
-                driveLabel, rateLabel, depthLabel, mixLabel;
+                driveLabel, duckLabel, rateLabel, depthLabel, mixLabel;
     juce::ToggleButton syncButton { "Sync" }, reverseButton { "Reverse" }, filterSweepButton { "Filter Sweep" };
 
     InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &modelButtons[0], &modelButtons[1], &modelButtons[2] }, 1 };
@@ -343,6 +345,7 @@ private:
     InternalSliderBinding lowCutBinding       { node.getLowCutParameter(), lowCutSlider };
     InternalSliderBinding highCutBinding      { node.getHighCutParameter(), highCutSlider };
     InternalSliderBinding driveBinding        { node.getDriveParameter(), driveSlider };
+    InternalSliderBinding duckBinding         { node.getDuckParameter(), duckSlider };
     InternalSliderBinding rateBinding         { node.getRateParameter(), rateSlider };
     InternalSliderBinding depthBinding        { node.getDepthParameter(), depthSlider };
     InternalSliderBinding mixBinding          { node.getMixParameter(), mixSlider };

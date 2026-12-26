@@ -37,6 +37,7 @@
 #include <functional>
 #include <vector>
 
+#include "DuckerDsp.h"
 #include "ReverbPlateDsp.h"
 #include "ReverbSpringDsp.h"
 #include "SaturationDsp.h"
@@ -122,6 +123,7 @@ struct Controls
     double bloomSeconds = 0.0;      // 0: off, else minBloomSeconds .. maxBloomSeconds, the time to the tail's peak
     double bloomFeedback = 0.0;     // 0 .. 1
     double dwell = 0.3;             // Spring only: 0 .. 1, how hard its driver is pushed
+    double duckDb = 0.0;            // how far the reverb is turned down while you play (DuckerDsp)
 };
 
 enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3, cloud = 4, spring = 5 };
@@ -625,6 +627,7 @@ public:
     void prepare (double newSampleRate)
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+        ducker.prepare (sampleRate);
         const double maxScale = sizeScale (1.0);
         // 8 spare: lengths are whole samples at the target Size, stretched while Size glides, so a
         // jump from the top to the bottom scales a half-sample rounding by 10; the cubic reads 2 more
@@ -752,6 +755,7 @@ public:
         settleStages();
         inputFade = 0.0f;     // fades in, unless the next block is silent
         quietSamples = 0;
+        ducker.reset();
         asleep = true;
     }
 
@@ -776,6 +780,7 @@ public:
         }
 
         asleep = false;
+        ducker.setAmount (controls.duckDb);
         float tankPeak = 0.0f, inputPeak = 0.0f;
 
         // Switched to an engine that had stopped: its tail was cleared when it stopped
@@ -941,7 +946,9 @@ public:
 
             // Width and mix
             const float mid = 0.5f * (heardL + heardR), side = 0.5f * width * (heardL - heardR);
-            const float outL = (mid + side) * wetGain, outR = (mid - side) * wetGain;
+            // Duck: last, so the tail goes on as it would without it
+            const float wet = wetGain * ducker.next (std::max (std::abs (inL), std::abs (inR)));
+            const float outL = (mid + side) * wet, outR = (mid - side) * wet;
 
             left[n] = dryGain * inL + outL;
             right[n] = dryGain * inR + outR;
@@ -1631,6 +1638,7 @@ private:
     float scale = 1.0f, preDelaySamples = 0.0f;
     float injection = 0.0f, injectionTarget = 0.0f;
     float dryGain = 1.0f, dryTarget = 1.0f, wetGain = 0.0f, wetTarget = 0.0f;
+    DuckerDsp::Ducker ducker;
     float width = 1.0f, widthTarget = 1.0f, modulationSamples = 0.0f, modulationTarget = 0.0f, maxModulation = 0.0f;
     float smoothing = 0.0f, gainSmoothing = 0.0f;
     float inputFade = 1.0f, inputStep = 0.0f;
@@ -1707,6 +1715,7 @@ inline Tail previewTail (Controls controls, int points, const std::function<bool
     tail.played = (float) std::cos (0.5 * pi * mix);
     const double wet = std::sin (0.5 * pi * mix);
     controls.mix = 1.0;
+    controls.duckDb = 0.0;      // the burst alone, as it would be with nothing played after it
 
     const int length = (int) std::lround (tail.seconds * rate), burst = (int) std::lround (0.05 * rate);
     std::vector<float> left ((size_t) length, 0.0f);

@@ -55,6 +55,9 @@ int main()
         check ("typing 8k sets 8 kHz", std::abs (high.getRange().convertFrom0to1 (high.getValueForText ("8k")) - 8000.0f) < 20.0f);
         auto& low = node.getLowCutParameter();
         check ("Low Cut at the bottom shows Off", low.getText (low.getValue(), 16) == "Off");
+        auto& duck = node.getDuckParameter();
+        check ("Duck at 0 shows Off", duck.getText (duck.getValue(), 16) == "Off");
+        check ("typing 12 dB sets 12", std::abs (duck.getRange().convertFrom0to1 (duck.getValueForText ("12 dB")) - 12.0f) < 0.05f);
         check ("16-bit and Mono by default", node.getModelParameter().getIndex() == 1 && node.getModeParameter().getIndex() == 0);
     }
 
@@ -102,6 +105,7 @@ int main()
         a.getRateParameter().set (2.5f);
         a.getDepthParameter().set (1.25f);
         a.getMixParameter().set (44.0f);
+        a.getDuckParameter().set (7.5f);
         a.getBypassParam().set (1.0f);
         juce::MemoryBlock state;
         a.getStateInformation (state);

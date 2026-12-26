@@ -37,6 +37,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "DuckerDsp.h"
+
 //==============================================================================
 /**
     The Digital Delay's processing: a rack digital delay of the 1980s, or a clean one.
@@ -114,6 +116,7 @@ struct Controls
     double mix = 0.35;              // 0 dry .. 1 wet, equal power
     bool reverse = false;           // not in Multi-Tap
     bool filterSweep = false;       // the modulation sweeps a band-pass on the repeats, not the time
+    double duckDb = 0.0;            // how far the repeats are turned down while you play (DuckerDsp)
 };
 
 constexpr double sweepCenterHz = 1000.0, sweepOctaves = 2.0, sweepQ = 1.5;
@@ -330,6 +333,7 @@ public:
             m.assign ((size_t) size, 0.0f);
         mask = size - 1;
         interpolator.build();
+        ducker.prepare (sampleRate);
         smoothing = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate)));
         timeGlide = 1.0 - std::exp (-1.0 / (0.15 * sampleRate));
         switchStep = (float) (1.0 / (switchSeconds * sampleRate));
@@ -372,6 +376,7 @@ public:
         switchGain = 1.0f;
         switching = false;
         quietSamples = 0;
+        ducker.reset();
         asleep = true;
     }
 
@@ -407,6 +412,7 @@ public:
             return;
         }
         asleep = false;
+        ducker.setAmount (controls.duckDb);
 
         float inputPeak = 0.0f, wetPeak = 0.0f;
         for (int n = 0; n < numSamples; ++n)
@@ -464,8 +470,10 @@ public:
             wetR *= switchGain;
             wetPeak = std::max (wetPeak, std::max (std::abs (wetL), std::abs (wetR)));
 
-            left[n] = gains.dry * inL + gains.wet * wetL;
-            right[n] = gains.dry * inR + gains.wet * wetR;
+            // Duck: last, so the repeats go on building up underneath as they would without it
+            const float wet = gains.wet * ducker.next (std::max (std::abs (inL), std::abs (inR)));
+            left[n] = gains.dry * inL + wet * wetL;
+            right[n] = gains.dry * inR + wet * wetR;
         }
 
         // Reversed, a repeat can come up to two stretches of Time after what made it
@@ -973,6 +981,7 @@ private:
     bool holding = false, switching = false, asleep = true, gliding = false;
     Gains gains, goal;      // now, and where they're going
     int quietSamples = 0;
+    DuckerDsp::Ducker ducker;
     int sinceSound = 1 << 30, sinceStart = 0;    // in converter samples (see hasLoop())
 };
 
@@ -1021,6 +1030,7 @@ inline Echoes previewEchoes (Controls controls)
     echoes.played = 0.25f * (float) std::cos (0.5 * pi * mix);
     const float wet = (float) std::sin (0.5 * pi * mix);
     controls.mix = 1.0;
+    controls.duckDb = 0.0;      // the burst alone, as it would be with nothing played after it
     controls.hold = false;
 
     // On past the end, to tell the start of a repeat there from one of its own

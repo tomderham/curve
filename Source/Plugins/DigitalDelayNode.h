@@ -29,7 +29,7 @@
     Multi-Tap. Time, up to 4 s, or with Sync a note value at the host's tempo; Right (Stereo) and
     Taps (Multi-Tap); Feedback and Hold; Low Cut and High Cut on the repeats; Drive, the analog
     input stage; Rate and Depth of the modulation, which sweeps the delay or, with Filter Sweep, a
-    band-pass on the repeats; Reverse; Mix.
+    band-pass on the repeats; Reverse; Mix; and Duck, which turns the repeats down while you play.
 
     Stereo out, from a mono or stereo input. No latency. It has its own bypass, so its window can
     have a Bypass button; Curve's bypass drives the same parameter. Switching it fades over 15 ms,
@@ -92,6 +92,7 @@ public:
     InternalParameter& getBypassParam() noexcept        { return *bypassParam; }
     InternalParameter& getReverseParameter() noexcept   { return *reverseParam; }
     InternalParameter& getFilterSweepParameter() noexcept { return *filterSweepParam; }
+    InternalParameter& getDuckParameter() noexcept      { return *duckParam; }
 
     /** The delay: Time, or what Sync gives at the tempo last heard, in seconds (limited to 4 s), and whether
         the note was longer than that. */
@@ -131,6 +132,7 @@ private:
     InternalParameter* bypassParam = nullptr;
     InternalParameter* reverseParam = nullptr;
     InternalParameter* filterSweepParam = nullptr;
+    InternalParameter* duckParam = nullptr;
 
     DigitalDelayDsp::Delay delay;
     double currentSampleRate = 48000.0;

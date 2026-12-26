@@ -46,6 +46,7 @@ std::vector<Curve::EffectPresets::Preset> DigitalDelayNode::makeFactoryPresets()
                                  { "feedback", 25.0 }, { "mix", 30.0 } } },
         { "Ambient Wash",      { { "model", "16-bit" }, { "mode", "Stereo" }, { "time", 700.0 }, { "right", 140.0 }, { "feedback", 65.0 }, { "mix", 40.0 },
                                  { "lowCut", 200.0 }, { "highCut", 5000.0 }, { "rate", 0.4 }, { "depth", 1.0 } } },
+        { "Ducked Quarter",    { { "model", "16-bit" }, { "sync", true }, { "division", "1/4" }, { "feedback", 45.0 }, { "mix", 45.0 }, { "duck", 12.0 } } },
     };
 }
 
@@ -166,6 +167,14 @@ DigitalDelayNode::DigitalDelayNode()
     // After the others, so their indices stay as they were
     reverseParam = add (InternalParameter::makeBool ("reverse", "Reverse", false));
     filterSweepParam = add (InternalParameter::makeBool ("filterSweep", "Filter Sweep", false));
+    {
+        InternalParameter::Options options;
+        options.label = "dB";
+        options.valueToText = [] (float v) { return v < 0.05f ? juce::String ("Off") : juce::String (v, 1) + " dB"; };
+        options.textToValue = [] (const juce::String& text) { return std::abs (text.getFloatValue()); };     // "Off" is 0
+        duckParam = add (std::make_unique<InternalParameter> ("duck", "Duck",
+            juce::NormalisableRange<float> (0.0f, (float) DuckerDsp::maxAmountDb, 0.1f), 0.0f, options));
+    }
 
     presets.attach (*this);
 }
@@ -215,6 +224,7 @@ DigitalDelayDsp::Controls DigitalDelayNode::makeControls (double bpm, bool* tooL
     c.mix = mixParam->get() / 100.0;
     c.reverse = reverseParam->isOn();
     c.filterSweep = filterSweepParam->isOn();
+    c.duckDb = duckParam->get();
     return c;
 }
 
@@ -380,7 +390,7 @@ void DigitalDelayNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("model", modelNames[modelParam->getIndex()]);
     xml.setAttribute ("mode", modeNames[modeParam->getIndex()]);
     xml.setAttribute ("division", TremoloDsp::syncDivisions()[(size_t) juce::jlimit (0, (int) TremoloDsp::syncDivisions().size() - 1, divisionParam->getIndex())].name);
-    for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
+    for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam, duckParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     // Not Hold: what it held isn't saved
     for (auto* p : { syncParam, bypassParam, reverseParam, filterSweepParam })
@@ -419,7 +429,7 @@ void DigitalDelayNode::setStateInformation (const void* data, int sizeInBytes)
         divisions.add (d.name);
     choice (divisionParam, divisions, "division");
 
-    for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam })
+    for (auto* p : { timeParam, rightParam, tapsParam, feedbackParam, lowCutParam, highCutParam, driveParam, rateParam, depthParam, mixParam, duckParam })
         p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) p->getRange().convertFrom0to1 (p->getDefaultValue())));
     holdParam->set (0.0f);
     for (auto* p : { syncParam, bypassParam, reverseParam, filterSweepParam })

@@ -785,6 +785,98 @@ int main()
                                  && (double) echoes.repeats.size() <= echoes.seconds / time + 0.5);
         }
 
+    std::printf ("\nDuck (the ducker alone)\n");
+    {
+        // The wet's gain in dB, from an input given by its level over time
+        const auto gains = [] (double rate, double seconds, double amount, auto inputAt)
+        {
+            DuckerDsp::Ducker ducker;
+            ducker.prepare (rate);
+            ducker.setAmount (amount);
+            std::vector<double> g ((size_t) (seconds * rate));
+            for (size_t n = 0; n < g.size(); ++n)
+                g[n] = 20.0 * std::log10 ((double) ducker.next ((float) std::abs (inputAt ((double) n / rate))));
+            return g;
+        };
+        // Four plucks half a second apart, dying away, then a rest
+        const auto plucks = [] (double level)
+        {
+            return [level] (double t)
+            {
+                double x = 0.0;
+                for (int k = 0; k < 4; ++k)
+                    if (const double s = t - 0.5 * k; s >= 0.0)
+                        x += level * std::exp (-s / 0.6) * std::sin (2.0 * 3.14159265358979 * 220.0 * s);
+                return x;
+            };
+        };
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto g = gains (rate, 4.0, 12.0, plucks (0.5));
+            const auto at = [&] (double t) { return g[(size_t) (t * rate)]; };
+            char name[96];
+            std::snprintf (name, sizeof name, "%.1f kHz: down after 50 ms", rate / 1000.0);
+            checkRange (name, at (0.05), -12.1, -11.5);
+            checkRange ("  down between plucks", at (0.95), -12.1, -11.0);
+            checkRange ("  coming back 1.5 s after the last", at (3.0), -7.5, -4.5);
+            checkRange ("  nearly back after 2.4 s", at (3.9), -1.5, 0.0);
+            double steepest = 0.0;
+            for (size_t n = 1; n < g.size(); ++n)
+                steepest = std::max (steepest, std::abs (g[n] - g[n - 1]));
+            checkRange ("  largest step from sample to sample (dB)", steepest, 0.0, 0.05);
+        }
+        const auto loud = gains (48000.0, 4.0, 12.0, plucks (0.5)), quiet = gains (48000.0, 4.0, 12.0, plucks (0.05));
+        double apart = 0.0;
+        for (size_t n = 0; n < loud.size(); ++n)
+            apart = std::max (apart, std::abs (loud[n] - quiet[n]));
+        checkRange ("20 dB quieter ducks the same (largest difference, dB)", apart, 0.0, 0.3);
+        checkRange ("a held note stays down", gains (48000.0, 10.0, 12.0, [] (double) { return 0.3; }).back(), -12.1, -11.9);
+        checkRange ("noise under -60 dBFS doesn't duck", gains (48000.0, 1.0, 12.0, [] (double) { return 0.0009; }).back(), -0.001, 0.001);
+        checkRange ("off is exactly 1", gains (48000.0, 1.0, 0.0, [] (double) { return 0.5; }).back(), 0.0, 0.0);
+
+        DuckerDsp::Ducker ducker;
+        ducker.prepare (48000.0);
+        ducker.setAmount (24.0);
+        for (int n = 0; n < 48000; ++n)
+            ducker.next (0.5f);
+        checkRange ("24 dB down", 20.0 * std::log10 ((double) ducker.next (0.5f)), -24.1, -23.9);
+        ducker.setAmount (0.0);
+        const float straightAfter = ducker.next (0.5f);
+        for (int n = 0; n < 48000 * 5; ++n)
+            ducker.next (0.5f);
+        checkTrue ("turned off while down: no jump, then exactly 1", straightAfter < 0.1f && ducker.next (0.5f) >= 1.0f);
+    }
+
+    std::printf ("\nDuck (in the delay)\n");
+    {
+        // A 1 s tone, then silence: the repeats under it and after it, with and without Duck
+        auto c = wetOnly (clean, 0.4);
+        c.feedback = 0.7;
+        auto in = tone (48000.0, 1.0, 1000.0, 0.25f);
+        in.left.resize (48000 * 4, 0.0f);
+        in.right.resize (48000 * 4, 0.0f);
+        const auto plain = run (c, in, 48000.0);
+        c.duckDb = 12.0;
+        const auto ducked = run (c, in, 48000.0);
+        const auto change = [&] (double from, double to) { return db (rms (ducked.left, 48000.0, from, to) / rms (plain.left, 48000.0, from, to)); };
+        checkRange ("repeats while playing (dB)", change (0.5, 0.95), -12.1, -11.9);
+        checkRange ("repeats 1.5 s after (dB)", change (2.4, 2.8), -0.6, 0.0);
+
+        c.mix = 0.0;
+        const auto dry = run (c, in, 48000.0);
+        double difference = 0.0;
+        for (size_t n = 0; n < in.left.size(); ++n)
+            difference = std::max (difference, (double) std::abs (dry.left[n] - in.left[n]));
+        checkRange ("the dry sound isn't ducked", difference, 0.0, 1.0e-6);
+
+        Controls p;
+        const auto before = previewEchoes (p);
+        p.duckDb = 24.0;
+        const auto after = previewEchoes (p);
+        checkTrue ("the picture is as without it", ! before.repeats.empty() && before.repeats.size() == after.repeats.size()
+                       && std::abs (before.repeats[0].left - after.repeats[0].left) < 1.0e-9f);
+    }
+
     std::printf (failures == 0 ? "\nAll digital delay tests passed\n" : "\nSome digital delay tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }

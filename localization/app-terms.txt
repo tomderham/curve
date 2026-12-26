@@ -509,6 +509,7 @@ Rate
 Sync
 Long
 Wave
+Duck
 Gain
 Quit
 Save
