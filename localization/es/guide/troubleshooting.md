@@ -66,7 +66,7 @@ Bypass Effects solo omite los efectos. Las fuentes de audio, como los instrument
 
 ## Los AirPods no cambian automáticamente
 
-Selecciona Settings > Preferences... y activa Release audio interface when idle. Consulta [Ajustes de audio y dispositivos](audio-settings.md).
+Comprueba si hay algo conectado a un nodo Audio Input en tu preset. macOS no cambia los AirPods mientras Curve tiene abierta una entrada de audio, así que desconéctala si no la necesitas. Para oír lo que reproduce tu Mac, usa en su lugar el nodo Interface Loopback (In). Si necesitas Audio Input con un dispositivo virtual como BlackHole, selecciona Settings > Preferences... y activa Release audio interface when idle. Consulta [Ajustes de audio y dispositivos](audio-settings.md).
 
 ## Las teclas de volumen no cambian el volumen de Curve
 

@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 //==============================================================================
 /**
@@ -61,8 +62,14 @@ namespace OutputGuard
     class Processor
     {
     public:
-        /** As the device starts. What it knows of the time before is kept. */
-        void prepare (double newSampleRate) noexcept   { sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0; }
+        /** As the device starts. What it knows of the time before is kept. With inputChanged, Curve's
+            input has been opened or closed since it last ran, so something else is about to be
+            played: how loud it was before says nothing, so it's held to full scale instead. */
+        void prepare (double newSampleRate, bool inputChanged = false) noexcept
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            expectsOther = expectsOther || inputChanged;
+        }
 
         /** secondsSinceLast: between the start of this callback and the last one's, or 0 if there was none. */
         Event process (float* const* channels, int numChannels, int numSamples, double secondsSinceLast) noexcept
@@ -71,6 +78,7 @@ namespace OutputGuard
                 return Event::none;
 
             const bool on = enabled.load (std::memory_order_relaxed);
+            const bool isOther = std::exchange (expectsOther, false);
             auto event = Event::none;
             const auto seconds = numSamples / sampleRate;
             const auto power = measure (channels, numChannels, numSamples);
@@ -86,7 +94,9 @@ namespace OutputGuard
 
             if (on && secondsSinceLast >= shortestGap && secondsSinceLast <= longestGap)
             {
-                if (! watching)
+                if (isOther)
+                    reference = toPower (highestReference);
+                else if (! watching)
                     reference = std::clamp (loudest, toPower (lowestReference), toPower (highestReference));
 
                 watching = true;
@@ -204,6 +214,6 @@ namespace OutputGuard
         double level = 0.0, loudest = 0.0, reference = 0.0;
         double elapsed = 0.0, calm = 0.0, loud = 0.0, muteLeft = 0.0, nextMute = muteSeconds;
         float gain = 1.0f;
-        bool watching = false;
+        bool watching = false, expectsOther = false;
     };
 }

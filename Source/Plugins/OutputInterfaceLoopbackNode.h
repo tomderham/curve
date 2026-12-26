@@ -16,6 +16,7 @@
 #include <JuceHeader.h>
 #include "../AudioConstants.h"
 #include "LoopbackFifo.h"
+#include "LoopbackRing.h"
 
 //==============================================================================
 /**
@@ -72,6 +73,9 @@ public:
     // bufferSize 0 skips the buffer size check
     static bool isTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = 0);
     static void teardownTap();
+
+    /** Whether the tap is on this interface and running, so other apps are muted there. */
+    static bool isCapturingFrom (const juce::String& deviceName);
     void resetBuffers();
 
     // Lets the tap's own real-time thread join the same audio workgroup as the main
@@ -81,11 +85,13 @@ public:
     // Blocks Curve's audio thread missed, since it opened: the FIFOs' trouble then isn't the tap's
     inline static std::atomic<juce::uint32> missedBlocks { 0 };
 
-    // Pushes incoming samples from the Core Audio Delegate to the FIFO
-    void pushAudio (const float* const* channelData, int numChannels, int numSamples);
-    void pushAudioInterleaved (const float* interleavedData, int numChannels, int numSamples);
-
 private:
+    // What the tap captured since the last block, from the ring it writes to into this node's FIFO:
+    // audio thread, or under the callback lock
+    void takeCapturedAudio (LoopbackRing&);
+    void pushCaptured (const float* const* channelData, int numChannels, int numSamples);
+    LoopbackRing::Reader ringReader;
+
     // Lock-free ring buffer components
     static constexpr int maxTapChannels = 32;
     static constexpr int ringBufferCapacity = 32768; // 2^15 samples: power-of-two alignment & fits inside L2/L3 cache
@@ -100,7 +106,7 @@ private:
     std::atomic<int> lastTapChunk { 0 }; // frames in the tap's latest delivery (LoopbackFifo)
     LoopbackFifo::Crossfade dropCrossfade; // audio thread, or under the callback lock
 
-    // What a drop skipped, copied as it's dropped: once it's taken from the FIFO the tap can write
+    // What a drop skipped, copied as it's dropped: once it's taken from the FIFO, new audio can go
     // over it, while the crossfade still reads it. 2 ms at up to 384 kHz
     static constexpr int maxDropFade = 1024;
     juce::AudioBuffer<float> dropFadeBuffer { maxTapChannels, maxDropFade };

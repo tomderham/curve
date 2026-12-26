@@ -300,18 +300,13 @@ struct AudioDiagnostics::Impl final
         queue.push (r);
     }
 
-    void tapDelivery (int numSamples) noexcept
+    void tap (juce::uint32 numDeliveries, int samplesEach, juce::uint32 longestGapUs, float peak, juce::uint32 empty) noexcept
     {
-        const auto now = juce::Time::getHighResolutionTicks();
-        const auto last = lastDeliveryTicks.exchange (now, std::memory_order_relaxed);
-        const auto gap = last != 0 ? ticksToUs (now - last) : 0.0;
-
-        // Longer, and the tap was stopped, which is logged where it's done
-        if (gap < 5.0e6)
-            keepHighest (longestDeliveryGapUs, toUint (gap));
-
-        deliveries.fetch_add (1, std::memory_order_relaxed);
-        deliverySize.store ((juce::uint32) juce::jmax (0, numSamples), std::memory_order_relaxed);
+        keepHighest (longestDeliveryGapUs, longestGapUs);
+        keepHighest (tapPeak, toUint (juce::jlimit (0.0, 1000.0, (double) peak) * 1.0e6));
+        deliveries.fetch_add (numDeliveries, std::memory_order_relaxed);
+        emptyDeliveries.fetch_add (empty, std::memory_order_relaxed);
+        deliverySize.store ((juce::uint32) juce::jmax (0, samplesEach), std::memory_order_relaxed);
     }
 
     void outputGuard (int event, double level, double before) noexcept
@@ -323,11 +318,6 @@ struct AudioDiagnostics::Impl final
         r.c = toUint ((before + 200.0) * 100.0);
         r.ticks = juce::Time::getHighResolutionTicks();
         queue.push (r);
-    }
-
-    void tapLevel (float peak) noexcept
-    {
-        keepHighest (tapPeak, toUint (juce::jlimit (0.0, 1000.0, (double) peak) * 1.0e6));
     }
 
     //==============================================================================
@@ -834,10 +824,12 @@ void AudioDiagnostics::end (const Callback& c, const juce::AudioProcessorGraph* 
 void AudioDiagnostics::restartTiming() noexcept                             { impl->timingRestarted.store (true, std::memory_order_relaxed); }
 void AudioDiagnostics::fifoUnderrun (int needed, int ready) noexcept        { impl->pushFifo (Event::fifoUnderrun, impl->underruns, needed, ready, 0); }
 void AudioDiagnostics::fifoDrop (int ready, int most, int dropped) noexcept { impl->pushFifo (Event::fifoDrop, impl->drops, ready, most, dropped); }
-void AudioDiagnostics::tapDelivery (int numSamples) noexcept                { impl->tapDelivery (numSamples); }
-void AudioDiagnostics::tapLevel (float peak) noexcept                       { impl->tapLevel (peak); }
+void AudioDiagnostics::tap (juce::uint32 deliveries, int samplesEach, juce::uint32 longestGapUs, float peak, juce::uint32 empty) noexcept
+{
+    impl->tap (deliveries, samplesEach, longestGapUs, peak, empty);
+}
+
 void AudioDiagnostics::outputGuard (int event, double level, double before) noexcept { impl->outputGuard (event, level, before); }
-void AudioDiagnostics::tapEmpty() noexcept                                  { impl->emptyDeliveries.fetch_add (1, std::memory_order_relaxed); }
 
 void AudioDiagnostics::fifoLevel (int ready) noexcept
 {

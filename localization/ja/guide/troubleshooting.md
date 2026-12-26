@@ -66,7 +66,7 @@ Bypass Effectsはエフェクトだけをバイパスします。インストゥ
 
 ## AirPodsが自動で切り替わらない
 
-Settings > Preferences...を選択し、Release audio interface when idleをオンにします。[オーディオ設定とデバイス](audio-settings.md)を参照してください。
+プリセットのAudio Inputノードに何かが接続されていないか確認します。Curveがオーディオ入力を開いている間、macOSはAirPodsを切り替えないため、不要であれば接続を外します。Macで再生している音を聴くには、代わりにInterface Loopback (In)ノードを使います。BlackHoleなどの仮想デバイスでAudio Inputが必要な場合は、Settings > Preferences...を選択し、Release audio interface when idleをオンにします。[オーディオ設定とデバイス](audio-settings.md)を参照してください。
 
 ## 音量キーでCurveの音量が変わらない
 

@@ -113,6 +113,9 @@ public:
     /** A Master node that isn't turned off: the master's wanted, and heard, only then. */
     bool sendsToMaster() const;
 
+    /** Whether something is connected to an Audio Input node, a plug-in still loading included. */
+    bool usesAudioInput() const;
+
     /** Sets the Master or From Preset node to the bus's channel count, after the setting changes,
         and drops connections to channels it no longer has. */
     void applyMasterBusWidth();

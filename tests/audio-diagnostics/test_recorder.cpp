@@ -119,10 +119,9 @@ int main()
     AudioDiagnostics::recordFifoUnderrun (256, 100);
     AudioDiagnostics::recordFifoDrop (3000, 2000, 1500);
     AudioDiagnostics::recordFifoLevel (640);
-    AudioDiagnostics::recordTapDelivery (512);
-    AudioDiagnostics::recordTapLevel (0.5f);
+    AudioDiagnostics::recordTap (1, 512, 0, 0.5f, 0);
     AudioDiagnostics::recordOutputGuard (2, -3.5, -20.0);
-    AudioDiagnostics::recordTapLevel (0.1f);
+    AudioDiagnostics::recordTap (0, 512, 0, 0.1f, 0);
     CURVE_AUDIO_LOG ("[Test] a line from %s", "the app");
     setup = "      Buffer 128";
     runFor (2500);

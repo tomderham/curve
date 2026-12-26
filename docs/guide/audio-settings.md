@@ -8,13 +8,15 @@ Select an output interface, and an input interface if your preset uses one. Then
 
 If you're using Curve's [Interface Loopback (In) node](loopback.md), you don't need an input interface.
 
+Curve opens the input interface only while something is connected to an Audio Input node in your preset. The sound may stop briefly as the input opens, and again as it closes a few seconds after you disconnect it. The input doesn't open or close during a recording.
+
 Curve remembers the sample rate, buffer size and enabled output channels for each output interface, and restores them when you switch back to it.
 
 A preset's connections to channels the interface doesn't have, or that you've turned off, are kept, and are silent until the channels are there again. Turning all inputs off, for example, silences what the Audio Input node fed, and turning them back on restores it.
 
 ## Follow macOS's output
 
-Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is grayed out when this is on.
+Turn on **Use output interface selected in macOS** to let macOS choose Curve's output. When you choose an output in System Settings, Control Center or the menu bar, Curve moves its processing to it within about a second. If your preset uses the loopback, other apps are muted until the move is done. If that interface is disconnected, Curve moves to the output macOS uses next. Curve's Output menu is grayed out when this is on.
 
 Your preset's connections to outputs the new interface doesn't have are kept, but they're silent until you switch back to an interface that has them. Correction made for one interface, such as EQ for particular headphones, is applied to whatever macOS switches to.
 
@@ -44,10 +46,12 @@ Curve handles common device changes for you:
 
 ## AirPods and automatic switching
 
-macOS may not switch AirPods automatically while Curve has an audio interface open. To allow it, select Settings > Preferences... and turn on Release audio interface when idle.
+AirPods can switch automatically between your Mac and your other devices while Curve plays, as long as nothing is connected to an Audio Input node in your preset. macOS doesn't switch them while an app has both an audio input and an output open. The Interface Loopback (In) node doesn't prevent switching.
+
+If your preset uses Audio Input with a virtual device such as BlackHole, AirPods can switch only while Curve has released the interface. To allow that, select Settings > Preferences... and turn on Release audio interface when idle.
 
 Curve then releases the interface after 5 seconds of silence, and reopens it when another app starts using it. When it's released, the menu bar panel and the editor's status bar say Released while idle. This only happens if Curve can reliably wake again, so the interface isn't released in these cases:
 
-- Your input is a physical microphone or line input on a separate device. Virtual devices such as BlackHole are fine. The same applies to an input on your output interface if the Audio Input node is connected in your preset.
+- A physical microphone or line input is connected through the Audio Input node in your preset. Virtual devices such as BlackHole are fine.
 - Another app is using the device.
 - Curve is busy, for example recording.

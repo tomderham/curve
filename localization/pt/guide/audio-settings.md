@@ -8,13 +8,15 @@ Selecione uma interface de saída e, se o seu preset usar uma, uma interface de 
 
 Se você estiver usando o [nó Interface Loopback (In)](loopback.md) do Curve, não precisa de uma interface de entrada.
 
+O Curve só abre a interface de entrada enquanto houver algo conectado a um nó Audio Input no seu preset. O som pode parar por um instante quando a entrada é aberta, e de novo quando ela é fechada, alguns segundos depois de você desconectá-la. A entrada não é aberta nem fechada durante uma gravação.
+
 O Curve lembra a taxa de amostragem, o tamanho do buffer e os canais de saída ativados de cada interface de saída, e os restaura quando você volta a ela.
 
 As conexões de um preset com canais que a interface não tem, ou que você desativou, são mantidas e ficam em silêncio até os canais estarem disponíveis de novo. Desativar todas as entradas, por exemplo, silencia o que o nó Audio Input alimentava, e reativá-las restaura o sinal.
 
 ## Seguir a saída do macOS
 
-Ative **Use output interface selected in macOS** para deixar o macOS escolher a saída do Curve. Quando você escolhe uma saída nos Ajustes do Sistema, na Central de Controle ou na barra de menus, o Curve passa o processamento para ela em cerca de um segundo. Se essa interface for desconectada, o Curve passa para a saída que o macOS usar em seguida. O menu Output do Curve fica esmaecido enquanto esta opção está ativa.
+Ative **Use output interface selected in macOS** para deixar o macOS escolher a saída do Curve. Quando você escolhe uma saída nos Ajustes do Sistema, na Central de Controle ou na barra de menus, o Curve passa o processamento para ela em cerca de um segundo. Se o seu preset usa o loopback, os outros apps ficam sem som até a mudança terminar. Se essa interface for desconectada, o Curve passa para a saída que o macOS usar em seguida. O menu Output do Curve fica esmaecido enquanto esta opção está ativa.
 
 As conexões do seu preset com saídas que a nova interface não tem são mantidas, mas ficam em silêncio até você voltar a uma interface que as tenha. Uma correção feita para uma interface, como um EQ para determinados fones de ouvido, é aplicada a qualquer interface para a qual o macOS mudar.
 
@@ -44,10 +46,12 @@ O Curve cuida das mudanças de dispositivo mais comuns:
 
 ## AirPods e troca automática
 
-O macOS pode não trocar os AirPods automaticamente enquanto o Curve tiver uma interface de áudio aberta. Para permitir isso, selecione Settings > Preferences... e ative Release audio interface when idle.
+Os AirPods podem trocar automaticamente entre o Mac e seus outros dispositivos enquanto o Curve reproduz som, desde que nada esteja conectado a um nó Audio Input no seu preset. O macOS não os troca enquanto um app tiver uma entrada e uma saída de áudio abertas ao mesmo tempo. O nó Interface Loopback (In) não impede a troca.
+
+Se o seu preset usa Audio Input com um dispositivo virtual como o BlackHole, os AirPods só podem trocar enquanto o Curve tiver liberado a interface. Para permitir isso, selecione Settings > Preferences... e ative Release audio interface when idle.
 
 O Curve então libera a interface após 5 segundos de silêncio e a reabre quando outro app começa a usá-la. Enquanto ela está liberada, o painel da barra de menus e a barra de status do editor mostram Released while idle. Isso só acontece se o Curve puder ser reativado de forma confiável, então a interface não é liberada nestes casos:
 
-- Sua entrada é um microfone físico ou uma entrada de linha em um dispositivo separado. Dispositivos virtuais como o BlackHole não têm problema. O mesmo vale para uma entrada na sua interface de saída se o nó Audio Input estiver conectado no seu preset.
+- Um microfone físico ou uma entrada de linha está conectado pelo nó Audio Input no seu preset. Dispositivos virtuais como o BlackHole não têm problema.
 - Outro app está usando o dispositivo.
 - O Curve está ocupado, por exemplo gravando.

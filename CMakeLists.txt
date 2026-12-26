@@ -122,6 +122,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/SpeakerEmulationEditor.cpp
     Source/Plugins/SpeakerEmulationNode.cpp
     Source/Plugins/StereoUtilityNode.cpp
+    Source/Plugins/LoopbackCapture.h
+    Source/Plugins/LoopbackCapture.mm
+    Source/Plugins/LoopbackRing.h
     Source/Plugins/OutputInterfaceLoopbackNode.mm
     Source/Plugins/MusicAppNotifications.h
     Source/Plugins/MusicAppNotifications.mm

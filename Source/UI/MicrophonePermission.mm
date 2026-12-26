@@ -171,13 +171,14 @@ namespace MicrophonePermission
     {
         auto done = std::make_shared<std::function<void()>> (std::move (onDone));
         const auto executable = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+        const juce::String input (fallbackInput); // a block keeps a reference as one, not what it refers to
 
         dispatch_async (dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0), ^{
             const auto started = juce::Time::getMillisecondCounter();
 
             // For as long as the question is up: nothing waits on this but what's held up for the answer
             juce::ChildProcess check;
-            const bool ran = check.start (juce::StringArray { executable, checkArgument, fallbackInput }, 0);
+            const bool ran = check.start (juce::StringArray { executable, checkArgument, input }, 0);
 
             while (ran && check.isRunning())
                 juce::Thread::sleep (20);

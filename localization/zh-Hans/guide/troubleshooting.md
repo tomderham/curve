@@ -66,7 +66,7 @@ Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）
 
 ## AirPods 无法自动切换
 
-选择 Settings > Preferences...，然后打开 Release audio interface when idle。请参阅[音频设置和设备](audio-settings.md)。
+检查预设中是否有内容连接到 Audio Input 节点。当 Curve 打开了音频输入时，macOS 不会切换 AirPods，因此如果不需要，请断开连接。要听到 Mac 播放的声音，请改用 Interface Loopback (In) 节点。如果你需要将 Audio Input 与 BlackHole 等虚拟设备配合使用，请选择 Settings > Preferences...，然后打开 Release audio interface when idle。请参阅[音频设置和设备](audio-settings.md)。
 
 ## 音量键无法更改 Curve 的音量
 

@@ -23,7 +23,7 @@ The Preferences window has five tabs. It can stay open while you use Curve.
 |---|---|---|
 | Open at Login | Starts Curve when you log in. | |
 | Prevent macOS from automatically sleeping | Stops your Mac idle sleeping while Curve's audio is running. | Off |
-| Release audio interface when idle | Releases the interface after 5 seconds of silence, which allows AirPods automatic switching. See [Audio settings](audio-settings.md). | Off |
+| Release audio interface when idle | Releases the interface after 5 seconds of silence, so that AirPods can switch automatically even if your preset uses a virtual audio input. See [Audio settings](audio-settings.md). | Off |
 | Protect against sudden loud output | Right after the audio is interrupted, holds Curve's output to about as loud as it was before, and mutes it for a moment if it stays much louder, as feedback would. It can't catch everything at once, so keep the volume sensible, above all on headphones. | On |
 | Show plug-in windows on all Spaces | Shows plug-in windows on every Space, rather than only the one they're on. | Off |
 | Show Dock Icon | Never, While a Window Is Open, or Always. While a Window Is Open covers the editor and plug-in windows, including hidden ones. With a Dock icon, Curve is also in the Command-Tab switcher, and clicking the icon brings its plug-in windows to the front, showing them if they're hidden, and the editor if it's open. If no window is open, it opens the editor. Right-click the icon for the editor and plug-in window buttons at the bottom of the menu bar panel. | While a Window Is Open |

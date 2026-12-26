@@ -4482,8 +4482,10 @@ String GraphDocumentComponent::describeSetupForDiagnostics() const
     if (device != nullptr)
     {
         const auto setup = deviceManager.getAudioDeviceSetup();
+        const auto* rm = getResilienceManager();
+        const auto closedInput = rm != nullptr ? rm->getClosedInputName() : String();
         text << indent << "Output: " << setup.outputDeviceName << ", " << device->getActiveOutputChannels().countNumberOfSetBits() << " channels\n"
-             << indent << "Input: " << (setup.inputDeviceName.isNotEmpty() ? setup.inputDeviceName : String ("none"))
+             << indent << "Input: " << (setup.inputDeviceName.isNotEmpty() ? setup.inputDeviceName : closedInput.isNotEmpty() ? closedInput + " (closed, as Audio Input isn't connected)" : String ("none"))
              << ", " << device->getActiveInputChannels().countNumberOfSetBits() << " channels\n"
              << indent << "Sample rate " << String (rate, 0) << " Hz, buffer " << inMs (device->getCurrentBufferSizeSamples()) << "\n"
              << indent << "Latency: input " << inMs (device->getInputLatencyInSamples())
@@ -4706,8 +4708,14 @@ void GraphDocumentComponent::changeListenerCallback (ChangeBroadcaster* source)
 
     if (graph != nullptr && source == &graph->graph)
     {
+        // Not while a preset loads, which looks once it's in (see MainHostWindow::replaceGraph())
         if (auto* idle = getIdleReleaseController())
+        {
+            if (auto* rm = getResilienceManager(); rm != nullptr && ! isInPresetTransition && rm->updateInputNeed())
+                idle->resumeIfReleased();
+
             idle->graphChanged();
+        }
 
         // A Master node added or removed
         updateMasterWanted();

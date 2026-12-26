@@ -8,13 +8,15 @@
 
 如果你使用 Curve 的 [Interface Loopback (In) 节点](loopback.md)，则不需要输入接口。
 
+只有当预设中有内容连接到 Audio Input 节点时，Curve 才会打开输入接口。输入打开时，声音可能会短暂中断；断开连接几秒后输入关闭时，也可能再次中断。录音期间，输入不会打开或关闭。
+
 Curve 会为每个输出接口记住采样率、缓冲区大小和已启用的输出通道，并在你切换回该接口时恢复它们。
 
 如果预设连接到接口没有的通道或你已关闭的通道，这些连接会被保留，并在这些通道重新可用之前保持静音。例如，关闭所有输入会使 Audio Input 节点所馈送的内容静音，重新打开即可恢复。
 
 ## 跟随 macOS 的输出
 
-打开 **Use output interface selected in macOS**，即可让 macOS 选择 Curve 的输出。当你在“系统设置”、“控制中心”或菜单栏中选择输出时，Curve 会在大约一秒内将处理转移到该输出。如果该接口断开连接，Curve 会转到 macOS 接下来使用的输出。打开此选项时，Curve 的 Output 菜单会变灰。
+打开 **Use output interface selected in macOS**，即可让 macOS 选择 Curve 的输出。当你在“系统设置”、“控制中心”或菜单栏中选择输出时，Curve 会在大约一秒内将处理转移到该输出。如果预设使用环回，在转移完成之前，其他 App 会被静音。如果该接口断开连接，Curve 会转到 macOS 接下来使用的输出。打开此选项时，Curve 的 Output 菜单会变灰。
 
 预设中连接到新接口所没有的输出的连接会被保留，但在你切换回具有这些输出的接口之前保持静音。为某个接口所做的校正（例如针对特定耳机的 EQ）会应用到 macOS 切换到的任何接口上。
 
@@ -44,10 +46,12 @@ Curve 会为你处理常见的设备变化：
 
 ## AirPods 和自动切换
 
-当 Curve 打开了某个音频接口时，macOS 可能不会自动切换 AirPods。要允许自动切换，请选择 Settings > Preferences...，然后打开 Release audio interface when idle。
+只要预设中没有任何内容连接到 Audio Input 节点，AirPods 就可以在 Curve 播放时在 Mac 和你的其他设备之间自动切换。当一个 App 同时打开了音频输入和输出时，macOS 不会切换 AirPods。Interface Loopback (In) 节点不会妨碍切换。
+
+如果预设将 Audio Input 与 BlackHole 等虚拟设备配合使用，则只有在 Curve 释放接口期间，AirPods 才能切换。要允许这样做，请选择 Settings > Preferences...，然后打开 Release audio interface when idle。
 
 之后，Curve 会在静音 5 秒后释放接口，并在其他 App 开始使用它时重新打开。释放期间，菜单栏面板和编辑器的状态栏会显示 Released while idle。只有在 Curve 能够可靠地再次唤醒时才会这样做，因此在以下情况下不会释放接口：
 
-- 你的输入是独立设备上的物理麦克风或线路输入。BlackHole 等虚拟设备没有问题。如果预设中连接了 Audio Input 节点，输出接口上的输入也同样适用此规则。
+- 预设中通过 Audio Input 节点连接了物理麦克风或线路输入。BlackHole 等虚拟设备没有问题。
 - 其他 App 正在使用该设备。
 - Curve 正忙，例如正在录音。

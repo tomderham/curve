@@ -1143,6 +1143,15 @@ MainHostWindow::MainHostWindow()
         }
     }
 
+    // Without an input the preset didn't use when Curve last ran: opened if this one turns out to
+    if (savedState != nullptr && ! AudioResilienceManager::wasInputUsed()
+        && savedState->getStringAttribute ("audioInputDeviceName").isNotEmpty())
+    {
+        savedState->removeAttribute ("audioInputDeviceName");
+        savedState->removeAttribute ("audioDeviceInChans");
+        AudioInputNeed::channelsWhileClosed = AudioResilienceManager::getRememberedInputChannels();
+    }
+
     if (savedState != nullptr && savedState->getStringAttribute ("audioOutputDeviceName").isNotEmpty())
     {
         juce::String inputDeviceName = savedState->getStringAttribute ("audioInputDeviceName");
@@ -1749,15 +1758,16 @@ bool MainHostWindow::perform (const InvocationInfo& info)
 }
 
 static void keepMissingInputDevice (juce::XmlElement& newState, const juce::XmlElement& previousState,
-                                    juce::AudioDeviceManager& deviceManager)
+                                    juce::AudioDeviceManager& deviceManager, bool wasHidden)
 {
     const auto inputName = previousState.getStringAttribute ("audioInputDeviceName");
     if (inputName.isEmpty() || newState.getStringAttribute ("audioInputDeviceName").isNotEmpty())
         return;
 
-    for (auto* type : deviceManager.getAvailableDeviceTypes())
-        if (type->getDeviceNames (true).contains (inputName))
-            return; // connected, so the dialog left it out on purpose
+    if (! wasHidden)
+        for (auto* type : deviceManager.getAvailableDeviceTypes())
+            if (type->getDeviceNames (true).contains (inputName))
+                return; // connected, so the dialog left it out on purpose
 
     newState.setAttribute ("audioInputDeviceName", inputName);
     if (previousState.hasAttribute ("audioDeviceInChans"))
@@ -1771,7 +1781,10 @@ void MainHostWindow::showAudioSettings()
         idle->resumeIfReleased();
 
     if (auto* rm = getResilienceManager())
+    {
+        rm->audioSettingsOpening();
         rm->setSuspended (true);
+    }
 
     auto* audioSettingsComp = new FilteredAudioDeviceSelectorComponent (deviceManager,
                                                                         0, 256,
@@ -1808,10 +1821,14 @@ void MainHostWindow::showAudioSettings()
                                      auto* settings = getUserSettings();
 
                                      // Following macOS, Curve runs without an input that isn't
-                                     // connected but keeps it in its settings: don't lose it here
-                                     if (audioState != nullptr && settings != nullptr && AudioResilienceManager::isFollowingSystemOutput())
+                                     // connected but keeps it in its settings, and also without one
+                                     // that isn't used: don't lose it here
+                                     auto* manager = getResilienceManager();
+                                     const bool wasHidden = manager != nullptr && manager->isInputHiddenFromAudioSettings();
+
+                                     if (audioState != nullptr && settings != nullptr && (wasHidden || AudioResilienceManager::isFollowingSystemOutput()))
                                          if (auto previous = settings->getXmlValue ("audioDeviceState"))
-                                             keepMissingInputDevice (*audioState, *previous, safeThis->deviceManager);
+                                             keepMissingInputDevice (*audioState, *previous, safeThis->deviceManager, wasHidden);
 
                                      if (settings != nullptr)
                                      {
@@ -1824,6 +1841,7 @@ void MainHostWindow::showAudioSettings()
                                  {
                                      rm->userChangedSettings();
                                      rm->setSuspended (false);
+                                     rm->audioSettingsClosed();
                                  }
 
                                  if (safeThis->graphHolder != nullptr)
@@ -2321,6 +2339,17 @@ void MainHostWindow::replaceGraph (const std::function<void()>& replace)
         replace();
 
         audioGraph.suspendProcessing (false);
+
+        // The input opened or closed as this preset needs, while it's silent
+        if (auto* rm = getResilienceManager())
+        {
+            rm->setSuspended (wasResilienceSuspended);
+
+            if (hasActiveDevice)
+                graphHolder->holdOutputUntilFadeIn();
+
+            rm->updateInputNeed (true, false);
+        }
 
         // Smoothly fade in the new graph's audio
         if (hasActiveDevice)

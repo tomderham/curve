@@ -95,9 +95,10 @@ public:
     static void recordFifoUnderrun (int needed, int ready) noexcept    { if (isRecording()) getInstance().fifoUnderrun (needed, ready); }
     static void recordFifoDrop (int ready, int most, int dropped) noexcept { if (isRecording()) getInstance().fifoDrop (ready, most, dropped); }
     static void recordFifoLevel (int ready) noexcept                   { if (isRecording()) getInstance().fifoLevel (ready); }
-    static void recordTapDelivery (int numSamples) noexcept            { if (isRecording()) getInstance().tapDelivery (numSamples); }
-    static void recordTapLevel (float peak) noexcept                   { if (isRecording()) getInstance().tapLevel (peak); }
-    static void recordTapEmpty() noexcept                              { if (isRecording()) getInstance().tapEmpty(); }
+    /** What the loopback tap did since the last call: how many deliveries, of how many samples, the
+        longest apart, the peak, and how many times it had nothing. */
+    static void recordTap (juce::uint32 deliveries, int samplesEach, juce::uint32 longestGapUs, float peak, juce::uint32 empty) noexcept
+                                                                       { if (isRecording()) getInstance().tap (deliveries, samplesEach, longestGapUs, peak, empty); }
 
     /** What the output guard did, from the audio thread (see OutputGuard::Event), with levels in dBFS. */
     static void recordOutputGuard (int event, double level, double before) noexcept { if (isRecording()) getInstance().outputGuard (event, level, before); }
@@ -117,9 +118,7 @@ private:
     void fifoUnderrun (int needed, int ready) noexcept;
     void fifoDrop (int ready, int most, int dropped) noexcept;
     void fifoLevel (int ready) noexcept;
-    void tapDelivery (int numSamples) noexcept;
-    void tapLevel (float peak) noexcept;
-    void tapEmpty() noexcept;
+    void tap (juce::uint32 deliveries, int samplesEach, juce::uint32 longestGapUs, float peak, juce::uint32 empty) noexcept;
     void outputGuard (int event, double level, double before) noexcept;
 
     inline static std::atomic<bool> recording { false };

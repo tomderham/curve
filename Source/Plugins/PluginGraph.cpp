@@ -1142,6 +1142,30 @@ bool PluginGraph::changeNodeBuses (AudioProcessor& processor, const std::functio
     return true;
 }
 
+bool PluginGraph::usesAudioInput() const
+{
+    using IONode = AudioProcessorGraph::AudioGraphIOProcessor;
+
+    const auto isFromInput = [this] (const AudioProcessorGraph::Connection& connection)
+    {
+        const auto* node = graph.getNodeForId (connection.source.nodeID);
+        const auto* io = node != nullptr ? dynamic_cast<const IONode*> (node->getProcessor()) : nullptr;
+        return io != nullptr && io->getType() == IONode::audioInputNode;
+    };
+
+    for (const auto& connection : graph.getConnections())
+        if (isFromInput (connection))
+            return true;
+
+    // Its connections are made once it has loaded
+    if (pendingAsyncRestores > 0)
+        for (const auto& connection : restoredConnections)
+            if (graph.getNodeForId (connection.destination.nodeID) == nullptr && isFromInput (connection))
+                return true;
+
+    return false;
+}
+
 File PluginGraph::getMasterPresetsDirectory()
 {
     return getPresetsDirectory().getChildFile ("Master");

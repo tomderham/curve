@@ -8,13 +8,15 @@ Sélectionnez une interface de sortie, ainsi qu’une interface d’entrée si v
 
 Si vous utilisez le [nœud Interface Loopback (In)](loopback.md) de Curve, vous n’avez pas besoin d’interface d’entrée.
 
+Curve n’ouvre l’interface d’entrée que tant que quelque chose est connecté à un nœud Audio Input dans votre preset. Le son peut s’interrompre brièvement à l’ouverture de l’entrée, puis à sa fermeture, quelques secondes après que vous l’avez déconnectée. L’entrée ne s’ouvre pas et ne se ferme pas pendant un enregistrement.
+
 Curve mémorise la fréquence d’échantillonnage, la taille de la mémoire tampon et les canaux de sortie activés de chaque interface de sortie, et les rétablit lorsque vous revenez à cette interface.
 
 Les connexions d’un preset vers des canaux que l’interface ne possède pas, ou que vous avez désactivés, sont conservées et restent silencieuses jusqu’à ce que ces canaux soient de nouveau disponibles. Désactiver toutes les entrées, par exemple, rend silencieux ce qu’alimentait le nœud Audio Input, et les réactiver le rétablit.
 
 ## Suivre la sortie de macOS
 
-Activez **Use output interface selected in macOS** pour laisser macOS choisir la sortie de Curve. Lorsque vous choisissez une sortie dans Réglages Système, le Centre de contrôle ou la barre des menus, Curve y déplace son traitement en une seconde environ. Si cette interface est déconnectée, Curve passe à la sortie que macOS utilise ensuite. Le menu Output de Curve est grisé tant que cette option est activée.
+Activez **Use output interface selected in macOS** pour laisser macOS choisir la sortie de Curve. Lorsque vous choisissez une sortie dans Réglages Système, le Centre de contrôle ou la barre des menus, Curve y déplace son traitement en une seconde environ. Si votre preset utilise le loopback, le son des autres apps est coupé jusqu’à la fin du changement. Si cette interface est déconnectée, Curve passe à la sortie que macOS utilise ensuite. Le menu Output de Curve est grisé tant que cette option est activée.
 
 Les connexions de votre preset vers des sorties que la nouvelle interface ne possède pas sont conservées, mais restent silencieuses jusqu’à ce que vous reveniez à une interface qui les possède. Une correction prévue pour une interface, comme l’EQ d’un casque précis, s’applique à toute sortie vers laquelle macOS bascule.
 
@@ -44,10 +46,12 @@ Curve gère pour vous les changements d’appareils courants :
 
 ## AirPods et bascule automatique
 
-macOS peut ne pas basculer automatiquement les AirPods tant que Curve garde une interface audio ouverte. Pour l’autoriser, sélectionnez Settings > Preferences... et activez Release audio interface when idle.
+Les AirPods peuvent basculer automatiquement entre votre Mac et vos autres appareils pendant que Curve joue du son, à condition que rien ne soit connecté à un nœud Audio Input dans votre preset. macOS ne les bascule pas tant qu’une app a à la fois une entrée et une sortie audio ouvertes. Le nœud Interface Loopback (In) n’empêche pas la bascule.
+
+Si votre preset utilise Audio Input avec un appareil virtuel comme BlackHole, les AirPods ne peuvent basculer que lorsque Curve a libéré l’interface. Pour le permettre, sélectionnez Settings > Preferences... et activez Release audio interface when idle.
 
 Curve libère alors l’interface après 5 secondes de silence et la rouvre lorsqu’une autre app commence à l’utiliser. Tant qu’elle est libérée, le panneau de la barre des menus et la barre d’état de l’éditeur indiquent Released while idle. Cela ne se produit que si Curve peut se réveiller de façon fiable. L’interface n’est donc pas libérée dans les cas suivants :
 
-- Votre entrée est un microphone physique ou une entrée ligne sur un appareil distinct. Les appareils virtuels comme BlackHole ne posent pas de problème. Il en va de même pour une entrée de votre interface de sortie si le nœud Audio Input est connecté dans votre preset.
+- Un microphone physique ou une entrée ligne est connecté par le nœud Audio Input dans votre preset. Les appareils virtuels comme BlackHole ne posent pas de problème.
 - Une autre app utilise l’appareil.
 - Curve est occupé, par exemple par un enregistrement.

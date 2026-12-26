@@ -132,6 +132,34 @@ int main()
         check ("playing near full scale before and after an interruption isn't touched", r.watched && ! r.changed && r.finished);
     }
     {
+        Rig r;
+        r.run (5.0, -60.0);
+        r.guard.prepare (Rig::rate, true);
+        r.run (12.0, -6.0, 0.5);
+        check ("after the input's opened or closed, playing isn't touched, however quiet it was before", r.watched && ! r.changed && r.finished);
+        r.guard.prepare (Rig::rate, false);
+        r.run (240.0, -60.0);
+        r.run (1.0, -6.0, 0.5);
+        check ("but it is after the next interruption, once it's been quiet for minutes", r.muted);
+    }
+    {
+        Rig r;
+        r.run (5.0, -60.0);
+        r.guard.prepare (Rig::rate, true);
+        r.guard.prepare (Rig::rate, false);
+        r.run (1.0, -6.0, 0.5);
+        check ("nor when the interface starts twice before it plays", ! r.changed);
+    }
+    {
+        Rig r;
+        r.run (5.0, -60.0);
+        r.guard.prepare (Rig::rate, true);
+        r.loopGain = 1.4f;
+        r.run (25.0, -20.0, 0.5);
+        std::printf ("     loop as the input opens: muted after %.2f s, highest peak %.2f\n", r.mutedAt, r.peak);
+        check ("and a loop that starts then is held down, then muted", r.muted && r.peak < 3.0);
+    }
+    {
         OutputGuard::Processor guard;
         guard.prepare (48000.0);
         std::vector<float> data (256, 0.1f);

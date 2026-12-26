@@ -20,9 +20,12 @@
 juce::PropertiesFile* getUserSettings();
 
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
+#include "../Plugins/LoopbackCapture.h"
 #include "MicrophonePermission.h"
 #include "AppReplacement.h"
 #include "SystemSleepManager.h"
+#include "AudioInputNeed.h"
+#include "../AudioDiagnostics.h"
 struct MacOSSleepWakeNotifierBase
 {
     virtual ~MacOSSleepWakeNotifierBase() = default;
@@ -67,10 +70,21 @@ public:
         timerWakeRecovery        = 3
     };
 
-    AudioResilienceManager(juce::AudioDeviceManager& dm, ConfigRestoredCallback callback = nullptr)
-        : deviceManager(dm), onConfigRestored(callback)
+    /** What decides whether the input chosen is opened (see AudioInputNeed). */
+    struct InputUse
+    {
+        std::function<bool()> isUsed, isRecording, isPlaying;
+
+        /** With true, fades the output out, and holds the interface silent as it next starts;
+            with false, fades it in. */
+        std::function<void (bool)> holdOutput;
+    };
+
+    AudioResilienceManager(juce::AudioDeviceManager& dm, ConfigRestoredCallback callback = nullptr, InputUse inputUseIn = {})
+        : deviceManager(dm), inputUse (std::move (inputUseIn)), onConfigRestored(callback)
     {
         deviceManager.addChangeListener(this);
+        rememberInputChannels();
 
         if (auto* device = deviceManager.getCurrentAudioDevice())
         {
@@ -84,6 +98,7 @@ public:
         lastTimeCheckMonotonic = juce::Time::getMillisecondCounter();
         lastTimeCheckWallClock = juce::Time::getCurrentTime().toMilliseconds();
         updateTargetSettings();
+        updateChannelsWhileClosed();
 
         auto aliveToken = isAlive;
         sleepWakeNotifier = createMacOSSleepWakeNotifier ([this, aliveToken] (bool isWake)
@@ -137,12 +152,98 @@ public:
             if (! aliveToken->load (std::memory_order_acquire))
                 return;
 
+            if (! isIdleReleased)
+                muteAppsWhileFollowing();
+
             // Follow mode: switch soon after macOS does, rather than at the next health check
             if (isFollowingSystemOutput() && isWarmedUp && ! isSuspended && ! isIdleReleased)
                 startTimer (timerDebouncedResilience, 200);
         });
 
         startTimer (timerPeriodicHealthCheck, 5000);
+    }
+
+    //==============================================================================
+    // The input chosen in Audio Settings stays in the settings, but is only open while something is
+    // connected to an Audio Input node (see AudioInputNeed)
+
+    /** Whether the input was in use when Curve last ran, to open the interface with or without it
+        at launch, before the preset that decides it has loaded. */
+    static bool wasInputUsed()
+    {
+        auto* settings = getUserSettings();
+        return settings == nullptr || settings->getBoolValue ("audioInputUsed", true);
+    }
+
+    /** The input's channels when it was last open. */
+    static int getRememberedInputChannels()
+    {
+        auto* settings = getUserSettings();
+        return settings != nullptr ? settings->getIntValue ("audioInputChannels", 2) : 0;
+    }
+
+    /** Call when connections change, and once a preset has loaded, with atOnce. Opens or closes
+        the input if that's now wanted. canFade: false if the output's faded out and held already.
+        Returns true if the input's wanted now but the interface is released while idle, for the
+        caller to take it back. */
+    bool updateInputNeed (bool atOnce = false, bool canFade = true)
+    {
+        if (! updateInputNeedOnly (atOnce))
+            return false;
+
+        if (isIdleReleased)
+            return inputNeed.isOpen();
+
+        applyInputNeed (canFade);
+        return false;
+    }
+
+    /** The name of the input that's chosen but closed, as nothing's connected to Audio Input. */
+    juce::String getClosedInputName() const
+    {
+        return opensInput() ? juce::String() : targetInputDeviceName;
+    }
+
+    /** Audio Settings shows and edits what's open, so the input is opened for it, even if unused.
+        Call before suspending this. */
+    void audioSettingsOpening()
+    {
+        updateInputNeedOnly (false);
+
+        // Not in the middle of a recording, which it would end
+        isInputShown = ! inputNeed.isOpen() && targetInputDeviceName.isNotEmpty()
+                    && isDeviceAvailable (targetInputDeviceName, true, false)
+                    && ! (inputUse.isRecording != nullptr && inputUse.isRecording());
+
+        applyInputNeed (true);
+
+        // It may not have opened, e.g. until macOS's microphone question is answered
+        const auto openInput = getSetup().inputDeviceName;
+        isInputShown = isInputShown && openInput == targetInputDeviceName;
+        isInputHidden = targetInputDeviceName.isNotEmpty() && openInput.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr;
+        updateChannelsWhileClosed();
+    }
+
+    /** While Audio Settings is open: the input chosen isn't among what it shows, so its having none
+        doesn't mean that none was chosen. */
+    bool isInputHiddenFromAudioSettings() const
+    {
+        return isInputHidden;
+    }
+
+    /** Call when Audio Settings has closed, its settings are saved, and this is no longer suspended. */
+    void audioSettingsClosed()
+    {
+        rememberInputChannels();
+        isInputHidden = false;
+
+        // Closed again now, or if something has started playing or recording meanwhile, after it
+        if (std::exchange (isInputShown, false))
+            inputNeed.keepOpen();
+
+        updateInputNeedOnly (true);
+        updateChannelsWhileClosed();
+        applyInputNeed (true);
     }
 
     //==============================================================================
@@ -308,6 +409,9 @@ public:
         if (! isIdleReleased)
             return;
 
+        // Before the microphone check below, which takes a moment, with an app playing already
+        muteAppsWhileFollowing();
+
         // Not while going to sleep, e.g. as the microphone question's answered: on wake. Not
         // isSuspended, which Audio Settings and loading a preset set too, with nothing to reopen it after
         if (isAsleep)
@@ -325,9 +429,17 @@ public:
 
         isIdleReleased = false;
         consecutiveEnforceFailures = 0;
+        updateInputNeedOnly (true);
 
         // Following, and macOS changed output while released: open the new device instead
         if (resolveFollowedTarget())
+        {
+            enforceConfiguration (cachedAudioState.get(), true /* forceTapReinit */);
+            return;
+        }
+
+        // Audio Input was connected or disconnected meanwhile
+        if (cachedAudioState != nullptr && ! isInputMatching (getSetup()))
         {
             enforceConfiguration (cachedAudioState.get(), true /* forceTapReinit */);
             return;
@@ -573,9 +685,15 @@ public:
             && ! isDeviceAvailable (targetInputDeviceName, true, false);
     }
 
+    /** Whether the input chosen is one to open: it's used, or Audio Settings is showing it. */
+    bool opensInput() const
+    {
+        return inputNeed.isOpen() || isInputShown;
+    }
+
     bool isTargetInputPresent() const
     {
-        return isDeviceAvailable (targetInputDeviceName, true, false) || isInputMissingWhileFollowing();
+        return ! opensInput() || isDeviceAvailable (targetInputDeviceName, true, false) || isInputMissingWhileFollowing();
     }
 
     // callback when an audio config change occurs
@@ -583,7 +701,10 @@ public:
     {
         // Before the early return: also records changes made in Audio Settings, which suspends this
         if (! isRestarting)
+        {
             rememberDeviceSettings (deviceManager.getCurrentAudioDevice());
+            rememberInputChannels();
+        }
 
         if (isRestarting || isSuspended || isIdleReleased) return;
 
@@ -665,7 +786,7 @@ public:
             // Waits for the input too, even when following: after wake it's usually still
             // enumerating, and opening without it would mean reopening moments later
             bool isPresent = isDeviceAvailable (targetOutputDeviceName, false, false)
-                          && isDeviceAvailable (targetInputDeviceName, true, false);
+                          && (! opensInput() || isDeviceAvailable (targetInputDeviceName, true, false));
 
             auto now = juce::Time::getMillisecondCounter();
             bool timedOut = (now - wakeRecoveryStartTimeMs) > 4000;
@@ -693,7 +814,7 @@ public:
             {
                 scanDevices();
                 if (! (isDeviceAvailable (targetOutputDeviceName, false, false)
-                       && isDeviceAvailable (targetInputDeviceName, true, false)))
+                       && (! opensInput() || isDeviceAvailable (targetInputDeviceName, true, false))))
                 {
                     return;
                 }
@@ -717,6 +838,7 @@ public:
             if (isTimerRunning (timerDebouncedResilience) || isTimerRunning (timerWakeRecovery))
                 return;
 
+            updateInputNeed();
             doResilience();
             return;
         }
@@ -851,11 +973,9 @@ public:
         deviceManager.getAudioDeviceSetup (currentSetup);
 
         bool isOutputMatching = (currentSetup.outputDeviceName == targetOutputDeviceName);
-        bool isInputMatching  = (targetInputDeviceName.isEmpty() || currentSetup.inputDeviceName == targetInputDeviceName
-                                 || isInputMissingWhileFollowing());
         bool isBufferMatching = (targetBufferSize <= 0 || currentDevice->getCurrentBufferSizeSamples() == targetBufferSize);
 
-        if (! isOutputMatching || ! isInputMatching || ! isBufferMatching)
+        if (! isOutputMatching || ! isInputMatching (currentSetup) || ! isBufferMatching)
             return false;
 
         if (alwaysEnforceSampleRate)
@@ -868,8 +988,118 @@ public:
         return true;
     }
 
+    /** Whether a setup has the input chosen if it's one to open, and none if it isn't. */
+    bool isInputMatching (const juce::AudioDeviceManager::AudioDeviceSetup& setup) const
+    {
+        if (targetInputDeviceName.isEmpty() || isInputMissingWhileFollowing())
+            return true;
+
+        return opensInput() ? setup.inputDeviceName == targetInputDeviceName : setup.inputDeviceName.isEmpty();
+    }
+
 private:
     juce::AudioDeviceManager& deviceManager;
+    LoopbackSwitchMute switchMute;
+    InputUse inputUse;
+    AudioInputNeed inputNeed { wasInputUsed() };
+    bool isInputShown = false; // open for Audio Settings, though it isn't used
+    bool isInputHidden = false; // chosen, but not open while Audio Settings is
+
+    juce::AudioDeviceManager::AudioDeviceSetup getSetup() const
+    {
+        juce::AudioDeviceManager::AudioDeviceSetup setup;
+        deviceManager.getAudioDeviceSetup (setup);
+        return setup;
+    }
+
+    // Decides, without opening or closing anything. Returns true if it changed
+    bool updateInputNeedOnly (bool atOnce)
+    {
+        if (inputUse.isUsed == nullptr)
+            return false;
+
+        AudioInputNeed::State state;
+        state.isUsed = inputUse.isUsed();
+
+        // The rest only matters if that's a change
+        if (state.isUsed != inputNeed.isOpen())
+        {
+            state.isAvailable = isFollowingSystemOutput() || isDeviceAvailable (targetInputDeviceName, true, false);
+            state.isRecording = inputUse.isRecording != nullptr && inputUse.isRecording();
+            state.isPlaying = inputUse.isPlaying != nullptr && inputUse.isPlaying();
+        }
+
+        if (! inputNeed.update (state, juce::Time::getMillisecondCounter(), atOnce))
+            return false;
+
+        if (auto* settings = getUserSettings())
+            settings->setValue ("audioInputUsed", inputNeed.isOpen());
+
+        updateChannelsWhileClosed();
+        CURVE_AUDIO_LOG ("[InputNeed] Audio Input is %s", inputNeed.isOpen() ? "used: the input opens" : "unused: the input closes");
+        return true;
+    }
+
+    // macOS has changed output, other apps with it, and Curve is about to follow: they're muted until
+    // the loopback has them there (see LoopbackSwitchMute). Not on resuming to the same interface,
+    // which would lose the start of the sound that woke Curve, all of it if it's an alert
+    void muteAppsWhileFollowing()
+    {
+        if (! isFollowingSystemOutput() || isAsleep || ! OutputInterfaceLoopbackNode::isAnyTapActiveInGraph())
+            return;
+
+        const auto name = getFollowedOutputDeviceName();
+
+        // Only if making a tap can't make macOS ask anything
+        if (name.isEmpty() || name == targetOutputDeviceName
+            || MicrophonePermission::isUndetermined() || SystemAudioPermission::isDenied() || AppReplacement::holdIfReplaced())
+            return;
+
+        switchMute.begin ([]
+        {
+            return ! isFollowingSystemOutput() || ! OutputInterfaceLoopbackNode::isAnyTapActiveInGraph()
+                || OutputInterfaceLoopbackNode::isCapturingFrom (getFollowedOutputDeviceName());
+        });
+    }
+
+    // Restarts the interface with or without the input, if it isn't as wanted
+    void applyInputNeed (bool canFade)
+    {
+        // Suspended, asleep or released: as wanted when the interface next opens or is checked
+        if (isSuspended || isAsleep || isIdleReleased || isRestarting || isInputMatching (getSetup()))
+            return;
+
+        auto* device = deviceManager.getCurrentAudioDevice();
+        const bool fades = canFade && inputUse.holdOutput != nullptr && device != nullptr && device->isPlaying();
+
+        if (fades)
+            inputUse.holdOutput (true);
+
+        consecutiveEnforceFailures = 0;
+        doResilience();
+
+        if (fades)
+            inputUse.holdOutput (false);
+    }
+
+    // The input's channels, for the Audio Input node to keep while it's closed
+    void rememberInputChannels()
+    {
+        auto* device = deviceManager.getCurrentAudioDevice();
+        auto* settings = getUserSettings();
+
+        if (device == nullptr || settings == nullptr || getSetup().inputDeviceName.isEmpty())
+            return;
+
+        if (const auto channels = device->getActiveInputChannels().countNumberOfSetBits(); channels != getRememberedInputChannels())
+            settings->setValue ("audioInputChannels", channels);
+    }
+
+    void updateChannelsWhileClosed()
+    {
+        AudioInputNeed::channelsWhileClosed = targetInputDeviceName.isEmpty() || opensInput() ? 0 : getRememberedInputChannels();
+    }
+
     juce::uint32 lastTimeCheckMonotonic;
     juce::int64 lastTimeCheckWallClock;
     bool isRestarting = false;
@@ -944,7 +1174,7 @@ private:
         if (isWaitingForMicrophone)
             return true;
 
-        const bool usesInput = targetInputDeviceName.isNotEmpty();
+        const bool usesInput = targetInputDeviceName.isNotEmpty() && opensInput();
 
         if (! usesInput && ! OutputInterfaceLoopbackNode::isAnyTapActiveInGraph())
             return false;
@@ -989,7 +1219,7 @@ private:
         if (! microphoneConfirmed)
         {
             isWaitingForMicrophone = true;
-            MicrophonePermission::checkInAnotherProcess (targetInputDeviceName, std::move (onAnswered));
+            MicrophonePermission::checkInAnotherProcess (usesInput ? targetInputDeviceName : juce::String(), std::move (onAnswered));
             return true;
         }
 
@@ -1017,16 +1247,17 @@ private:
                 savedState->setAttribute ("audioDeviceBufferSize", targetBufferSize);
         }
 
-        // Following, without an input that isn't connected (see isInputMissingWhileFollowing())
+        // Without an input that isn't used (see AudioInputNeed), or, following, that isn't connected
+        // (see isInputMissingWhileFollowing()). numInputs stays, as JUCE keeps it for the next setup
         std::unique_ptr<juce::XmlElement> withoutInput;
-        if (savedState != nullptr && isInputMissingWhileFollowing())
+        if (savedState != nullptr && targetInputDeviceName.isNotEmpty() && (! opensInput() || isInputMissingWhileFollowing()))
         {
             withoutInput = std::make_unique<juce::XmlElement> (*savedState);
             withoutInput->removeAttribute ("audioInputDeviceName");
             withoutInput->removeAttribute ("audioDeviceInChans");
-            numInputs = 0;
         }
 
+        updateChannelsWhileClosed();
         auto error = deviceManager.initialise (numInputs, 256, withoutInput != nullptr ? withoutInput.get() : savedState, false);
         isRestarting = false;
 

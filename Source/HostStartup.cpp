@@ -61,8 +61,11 @@
 #include "UI/AppReplacement.h"
 #include "UI/ApplicationsFolder.h"
 #include "UI/IdleReleaseController.h"
+#include "Plugins/LoopbackCapture.h"
 #include "Plugins/AudioWake.h"
 #include "Plugins/AudioRecorderNode.h"
+#include "Plugins/LooperNode.h"
+#include "Plugins/LoopPlayerNode.h"
 #include "UI/GitHubUpdater.h"
 #include "UI/LoginItemManager.h"
 #include "UI/SystemSleepManager.h"
@@ -523,6 +526,67 @@ public:
 
     // initialize audio resilience manager
     auto &deviceManager = mainWindow->getDeviceManager();
+    const auto anyNode = [](const std::function<bool(juce::AudioProcessor &)> &matches) {
+      if (auto *app = dynamic_cast<PluginHostApp *>(
+              juce::JUCEApplication::getInstance()))
+        if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr)
+          for (auto *pluginGraph : {app->mainWindow->graphHolder->graph.get(),
+                                    app->mainWindow->graphHolder->masterGraph.get()})
+            if (pluginGraph != nullptr)
+              for (auto *node : pluginGraph->graph.getNodes())
+                if (matches(*node->getProcessor()))
+                  return true;
+      return false;
+    };
+
+    // Whether the input is opened (see AudioInputNeed)
+    AudioResilienceManager::InputUse inputUse;
+    inputUse.isUsed = [] {
+      if (auto *app = dynamic_cast<PluginHostApp *>(
+              juce::JUCEApplication::getInstance()))
+        if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr) {
+          auto &holder = *app->mainWindow->graphHolder;
+          if (holder.graph == nullptr)
+            return false;
+          return holder.graph->usesAudioInput() ||
+                 (holder.masterGraph != nullptr && holder.graph->sendsToMaster() &&
+                  holder.masterGraph->usesAudioInput());
+        }
+      return false;
+    };
+    inputUse.isRecording = [anyNode] {
+      return anyNode([](juce::AudioProcessor &p) {
+        auto *recorder = dynamic_cast<AudioRecorderNode *>(&p);
+        return recorder != nullptr && recorder->isRecording();
+      });
+    };
+    inputUse.isPlaying = [anyNode] {
+      if (auto *app = dynamic_cast<PluginHostApp *>(
+              juce::JUCEApplication::getInstance()))
+        if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr &&
+            app->mainWindow->graphHolder->graph != nullptr &&
+            app->mainWindow->graphHolder->graph->getTransport().isPlaying())
+          return true;
+
+      return anyNode([](juce::AudioProcessor &p) {
+        if (auto *looper = dynamic_cast<LooperNode *>(&p))
+          return looper->getState() != LooperNode::State::empty &&
+                 looper->getState() != LooperNode::State::stopped;
+        auto *loops = dynamic_cast<LoopPlayerNode *>(&p);
+        return loops != nullptr && loops->isActive();
+      });
+    };
+    inputUse.holdOutput = [](bool shouldHold) {
+      if (auto *app = dynamic_cast<PluginHostApp *>(
+              juce::JUCEApplication::getInstance()))
+        if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr) {
+          if (shouldHold)
+            app->mainWindow->graphHolder->fadeOutForRestart();
+          else
+            app->mainWindow->graphHolder->fadeInOutput();
+        }
+    };
+
     resilienceManager.reset(new AudioResilienceManager(deviceManager, [] {
       if (auto *app = dynamic_cast<PluginHostApp *>(
               juce::JUCEApplication::getInstance())) {
@@ -531,7 +595,7 @@ public:
           app->mainWindow->graphHolder->propagateDeviceSettingsToNodes();
         }
       }
-    }));
+    }, std::move(inputUse)));
 
     idleReleaseController.reset(new IdleReleaseController(deviceManager, [] {
       // Never release the interface mid-recording, or while the transport plays, which may be
@@ -1211,4 +1275,12 @@ juce::String getCurrentPresetName() {
 }
 
 // Application entry point
-START_JUCE_APPLICATION(PluginHostApp)
+JUCE_CREATE_APPLICATION_DEFINE(PluginHostApp)
+
+int main(int argc, char *argv[]) {
+  // A copy started to capture the loopback's audio for Curve: only that, with no app around it
+  LoopbackCaptureHost::runHelperIfAsked(argc, argv);
+
+  juce::JUCEApplicationBase::createInstance = &juce_CreateApplication;
+  return juce::JUCEApplicationBase::main(argc, (const char **)argv);
+}

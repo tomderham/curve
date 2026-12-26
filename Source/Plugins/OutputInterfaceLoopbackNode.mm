@@ -13,6 +13,7 @@
 
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "OutputInterfaceLoopbackNode.h"
+#include "LoopbackCapture.h"
 #include "TapGuard.h"
 #include "../UI/AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
@@ -24,8 +25,6 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <CoreAudio/CoreAudio.h>
-#import <CoreAudio/AudioHardwareTapping.h>
-#import <CoreAudio/CATapDescription.h>
 #import <AVFoundation/AVFoundation.h>
 #include <unistd.h>
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -308,27 +307,6 @@ static AudioObjectID findDeviceID (const juce::String& targetNameOrUID)
     return kAudioObjectUnknown;
 }
 
-// -1 if macOS doesn't say, when nothing's taken for the tap's
-static int getNumInputStreams (AudioObjectID devID)
-{
-    AudioObjectPropertyAddress prop = { kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput, kAudioObjectPropertyElementMain };
-    UInt32 size = 0;
-    if (AudioObjectGetPropertyDataSize (devID, &prop, 0, NULL, &size) != noErr)
-        return -1;
-    return (int) (size / sizeof (AudioObjectID));
-}
-
-// 0 if macOS doesn't say
-static int getTapChannelCount (AudioObjectID tap)
-{
-    AudioObjectPropertyAddress prop = { kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-    AudioStreamBasicDescription format {};
-    UInt32 size = sizeof (format);
-    if (AudioObjectGetPropertyData (tap, &prop, 0, NULL, &size, &format) != noErr)
-        return 0;
-    return (int) format.mChannelsPerFrame;
-}
-
 static CFStringRef getDeviceUID (AudioObjectID devID)
 {
     AudioObjectPropertyAddress uidProp = { kAudioDevicePropertyDeviceUID, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
@@ -354,32 +332,19 @@ static int tapBufferSizeFor (int samplesPerBlock)
     return juce::jlimit (64, 1024, samplesPerBlock > 0 ? samplesPerBlock : Curve::AudioConstants::defaultTapBufferSize);
 }
 
-static int getBufferFrameSize (AudioObjectID devID)
-{
-    AudioObjectPropertyAddress prop = { kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-    UInt32 frames = 0;
-    UInt32 size = sizeof (frames);
-    if (AudioObjectGetPropertyData (devID, &prop, 0, NULL, &size, &frames) != noErr)
-        return 0;
-    return (int) frames;
-}
-
 //==============================================================================
 // Process-wide Shared Tap Session to maintain persistent CoreAudio client hooks
 // across node destructions, preset changes, and graph topology updates.
 struct SharedTapSession {
     juce::CriticalSection lock;
-    AudioObjectID tapID = 0;
-    AudioObjectID aggregateDeviceID = 0;
-    AudioDeviceIOProcID ioProcID = nullptr;
+    LoopbackCaptureHost capture;
+    LoopbackRing& ring { capture.getRing() };
+    bool hasTap = false; // it was made, and hasn't been stopped since
     juce::String currentDeviceName;
     double currentSampleRate = 0.0;
     int currentBufferSize = 0;
     int requestedTapBufferSize = 0; // asked of the aggregate device when the tap was built
-    CATapMuteBehavior currentMuteBehavior = CATapMutedWhenTapped;
-    NSString* activeTapUUIDString = nil;
 
-    
     juce::SpinLock listenerLock;
     static constexpr size_t maxListeners = 8;
     std::array<OutputInterfaceLoopbackNode*, maxListeners> listeners {};
@@ -388,8 +353,6 @@ struct SharedTapSession {
     std::atomic<juce::uint32> sessionStartTimeMs { 0 };
     std::atomic<juce::uint32> lastRunningTimeMs { 0 };
     std::atomic<juce::uint32> lastResumeTimeMs { 0 };
-    std::atomic<juce::uint32> lastBufferDeliveredTimeMs { 0 };
-    std::atomic<juce::uint32> lastIoBlockCallbackTimeMs { 0 };
     bool wasRunningAtLastCheck = false; // guarded by lock
 
     // FIFO drops and underruns in the listening nodes. When they keep happening, the
@@ -400,12 +363,19 @@ struct SharedTapSession {
     juce::uint32 lastTroubleCheckMs = 0;       // guarded by lock
     juce::uint32 lastTroubleRebuildMs = 0;     // guarded by lock
 
-    TapGuard::RestartGuard restartGuard;
     TapGuard::RebuildPacing restartPacing;         // guarded by lock
-    std::atomic<float> blockedPeak { 0.0f };       // of what the guard held back, for the log
-    std::atomic<juce::uint32> unknownLayouts { 0 }; // callbacks whose buffers weren't as expected
 
-    SharedTapSession() = default;
+    SharedTapSession()
+    {
+        // The tap went with it, so other apps are heard as they are until it's made again: now,
+        // rather than at the next health check
+        capture.onHelperEnded = []
+        {
+            CURVE_AUDIO_LOG ("[SharedTapSession] The helper process ended: making the tap again");
+            if (auto* resilience = getResilienceManager())
+                resilience->doResilience();
+        };
+    }
     
     void addListener (OutputInterfaceLoopbackNode* node)
     {
@@ -435,89 +405,31 @@ struct SharedTapSession {
         }
     }
     
-    void broadcastAudioInterleaved (const float* data, int numChannels, int numSamples)
-    {
-        const juce::SpinLock::ScopedLockType sl (listenerLock);
-        for (size_t i = 0; i < numListeners; ++i)
-            if (auto* l = listeners[i])
-                l->pushAudioInterleaved (data, numChannels, numSamples);
-    }
-    
-    void broadcastAudio (const float* const* channelData, int numChannels, int numSamples)
-    {
-        const juce::SpinLock::ScopedLockType sl (listenerLock);
-        for (size_t i = 0; i < numListeners; ++i)
-            if (auto* l = listeners[i])
-                l->pushAudio (channelData, numChannels, numSamples);
-    }
-    
+    // The tap mutes other apps' own output for as long as it's there
     void updateMuteBehavior (bool shouldBeActive)
     {
         if (! shouldBeActive)
-        {
             stopAndDestroy();
-            return;
-        }
-
-        // The session's state is read under its lock, as it's changed under it
-        const juce::ScopedLock sl (lock);
-        CATapMuteBehavior targetBehavior = CATapMutedWhenTapped;
-        if (tapID != 0 && currentMuteBehavior != targetBehavior)
-        {
-            CURVE_AUDIO_LOG ("[SharedTapSession] updateMuteBehavior: rebuilding tap for muteBehavior switch (%d -> %d)",
-                             (int)currentMuteBehavior, (int)targetBehavior);
-            int bs = currentBufferSize > 0 ? currentBufferSize : Curve::AudioConstants::defaultTapBufferSize;
-            ensureInitialized (currentDeviceName, currentSampleRate, bs, true /* forceReinit */);
-        }
     }
 
     void stopAndDestroy()
     {
         const juce::ScopedLock sl (lock);
-        if (tapID == 0 && aggregateDeviceID == 0 && ioProcID == nullptr)
+        if (! hasTap)
             return;
 
-        CURVE_AUDIO_LOG ("[SharedTapSession] stopAndDestroy executed! (tapID=%u, aggID=%u, ioProc=%p)",
-                         tapID, aggregateDeviceID, (void*) ioProcID);
+        CURVE_AUDIO_LOG ("[SharedTapSession] stopAndDestroy executed!");
+        hasTap = false;
         currentDeviceName.clear();
         currentSampleRate = 0.0;
         currentBufferSize = 0;
         requestedTapBufferSize = 0;
-        currentMuteBehavior = CATapMutedWhenTapped;
         lastTroubleCheckMs = 0;
         sessionStartTimeMs.store (0, std::memory_order_relaxed);
         lastRunningTimeMs.store (0, std::memory_order_relaxed);
         lastResumeTimeMs.store (0, std::memory_order_relaxed);
-        lastBufferDeliveredTimeMs.store (0, std::memory_order_relaxed);
-        lastIoBlockCallbackTimeMs.store (0, std::memory_order_relaxed);
         wasRunningAtLastCheck = false;
-        
-        if (ioProcID != nullptr && aggregateDeviceID != 0)
-        {
-            AudioDeviceStop (aggregateDeviceID, ioProcID);
-            AudioDeviceDestroyIOProcID (aggregateDeviceID, ioProcID);
-            ioProcID = nullptr;
-        }
-        if (aggregateDeviceID != 0)
-        {
-            AudioHardwareDestroyAggregateDevice (aggregateDeviceID);
-            aggregateDeviceID = 0;
-        }
-        if (tapID != 0)
-        {
-            AudioHardwareDestroyProcessTap (tapID);
-            tapID = 0;
-        }
-
-        // Nothing calls back any more
-        restartGuard.reset();
-        blockedPeak.store (0.0f, std::memory_order_relaxed);
-
-        if (activeTapUUIDString != nil)
-        {
-            [activeTapUUIDString release];
-            activeTapUUIDString = nil;
-        }
+        capture.stop();
     }
 
     bool isTapHealthyInternal (const juce::String& targetDevice, double sampleRate, int bufferSize)
@@ -525,15 +437,16 @@ struct SharedTapSession {
         if (activeTapCount.load (std::memory_order_relaxed) <= 0)
             return false;
 
-        if (tapID == 0 || aggregateDeviceID == 0 || ioProcID == nullptr)
+        if (! hasTap)
+            return false;
+
+        if (! capture.isActive())
         {
-            if (tapID != 0 || aggregateDeviceID != 0 || ioProcID != nullptr)
-            {
-                CURVE_AUDIO_LOG ("[TapHealth FAIL] Incomplete handles: tapID=%u, aggID=%u, ioProc=%p",
-                                 tapID, aggregateDeviceID, (void*) ioProcID);
-            }
+            CURVE_AUDIO_LOG ("[TapHealth FAIL] Nothing's capturing any more");
             return false;
         }
+
+        capture.updateHealth();
 
         if (sampleRate > 0.0 && std::abs (currentSampleRate - sampleRate) >= 1.0)
         {
@@ -605,45 +518,26 @@ struct SharedTapSession {
             }
         }
 
-        if (currentMuteBehavior != CATapMutedWhenTapped)
-        {
-            CURVE_AUDIO_LOG ("[TapHealth FAIL] Mute behavior mismatch: current=%d, expected=%d",
-                             (int)currentMuteBehavior, (int)CATapMutedWhenTapped);
-            return false;
-        }
-
-        if (const auto unknown = unknownLayouts.exchange (0, std::memory_order_relaxed); unknown > 0)
+        if (const auto unknown = ring.unknownLayouts.exchange (0, std::memory_order_relaxed); unknown > 0)
             CURVE_AUDIO_LOG ("[TapGuard] %u callbacks without the tap's audio where it's expected: kept silent", unknown);
 
         // The interface restarted under the tap, which has been silent since: made again, unless
         // that keeps happening, when it stays silent for longer first
-        if (restartGuard.isBlocked())
+        if (ring.guard.isBlocked())
         {
             const bool rebuild = restartPacing.shouldRebuild (juce::Time::getMillisecondCounter());
             CURVE_AUDIO_LOG ("[TapGuard] The interface restarted under the loopback, a gap of %u ms. Silenced since, holding back a peak of %.1f dB. %s",
-                             restartGuard.getGapMs(), juce::Decibels::gainToDecibels (blockedPeak.load (std::memory_order_relaxed)),
+                             ring.guard.getGapMs(), juce::Decibels::gainToDecibels (ring.blockedPeak.load (std::memory_order_relaxed)),
                              rebuild ? "Making the tap again" : "Waiting before making the tap again");
             return ! rebuild;
         }
 
-        AudioObjectPropertyAddress runProp = {
-            kAudioDevicePropertyDeviceIsRunning,
-            kAudioObjectPropertyScopeGlobal,
-            kAudioObjectPropertyElementMain
-        };
-        UInt32 isRunning = 0;
-        UInt32 runSize = sizeof (isRunning);
-        OSStatus runErr = AudioObjectGetPropertyData (aggregateDeviceID, &runProp, 0, NULL, &runSize, &isRunning);
-        if (runErr != noErr)
-        {
-            CURVE_AUDIO_LOG ("[TapHealth FAIL] Aggregate device query error: err=%d", (int)runErr);
-            return false;
-        }
+        const bool isRunning = ring.deviceRunning.load (std::memory_order_acquire);
 
         auto checkNow = juce::Time::getMillisecondCounter();
         auto started = sessionStartTimeMs.load (std::memory_order_relaxed);
 
-        if (isRunning != 0)
+        if (isRunning)
         {
             // Transition from not running (paused) to running: mark resume timestamp
             if (! wasRunningAtLastCheck)
@@ -657,10 +551,10 @@ struct SharedTapSession {
         {
             wasRunningAtLastCheck = false;
 
-            // isRunning == 0: device is either spinning up after initialization, or temporarily
+            // Not running: device is either spinning up after initialization, or temporarily
             // paused by CoreAudio HAL (e.g. another client paused/resumed IO on the shared hardware interface).
             auto lastRunning = lastRunningTimeMs.load (std::memory_order_relaxed);
-            auto lastIo = lastIoBlockCallbackTimeMs.load (std::memory_order_relaxed);
+            auto lastIo = ring.lastCallbackMs.load (std::memory_order_relaxed);
             auto mostRecentActive = std::max (lastRunning, lastIo);
             if (mostRecentActive == 0)
                 mostRecentActive = started;
@@ -668,34 +562,23 @@ struct SharedTapSession {
             auto elapsedNotRunning = (mostRecentActive > 0 && checkNow >= mostRecentActive) ? (checkNow - mostRecentActive) : 0;
             if (elapsedNotRunning > 3000)
             {
-                CURVE_AUDIO_LOG ("[TapHealth FAIL] Aggregate device not running: err=%d, isRunning=%u (not running for %u ms > 3000 ms)",
-                                 (int)runErr, isRunning, elapsedNotRunning);
+                CURVE_AUDIO_LOG ("[TapHealth FAIL] Aggregate device not running for %u ms > 3000 ms", elapsedNotRunning);
                 return false;
             }
             // Still within pause/startup grace period: aggregate device is spinning up or paused by HAL, do not fail.
         }
 
         // Verify tap object is still valid in coreaudiod
-        AudioObjectPropertyAddress descProp = {
-            kAudioTapPropertyDescription,
-            kAudioObjectPropertyScopeGlobal,
-            kAudioObjectPropertyElementMain
-        };
-        CFTypeRef curDescRef = NULL;
-        UInt32 descSize = sizeof (curDescRef);
-        OSStatus descErr = AudioObjectGetPropertyData (tapID, &descProp, 0, NULL, &descSize, &curDescRef);
-        if (descErr != noErr || curDescRef == NULL)
+        if (! ring.tapValid.load (std::memory_order_acquire))
         {
-            CURVE_AUDIO_LOG ("[TapHealth FAIL] Tap description query failed: err=%d, curDescRef=%p",
-                             (int)descErr, curDescRef);
+            CURVE_AUDIO_LOG ("[TapHealth FAIL] macOS no longer has the tap, or its device");
             return false;
         }
-        CFRelease (curDescRef);
 
         // Frame delivery watchdog: sample "now" right at evaluation to ensure accurate elapsed time.
         // Only evaluate watchdog when the device is actively running and has had time to start/resume.
         // Guards against integer underflow if an audio callback delivered a buffer during the IPC calls above.
-        if (isRunning != 0)
+        if (isRunning)
         {
             auto watchdogNow = juce::Time::getMillisecondCounter();
             auto resumeTime = lastResumeTimeMs.load (std::memory_order_relaxed);
@@ -706,8 +589,8 @@ struct SharedTapSession {
 
             if (elapsedSinceResume > 2500)
             {
-                auto lastBuffer = lastBufferDeliveredTimeMs.load (std::memory_order_acquire);
-                auto lastIo = lastIoBlockCallbackTimeMs.load (std::memory_order_acquire);
+                auto lastBuffer = ring.lastDeliveryMs.load (std::memory_order_acquire);
+                auto lastIo = ring.lastCallbackMs.load (std::memory_order_acquire);
 
                 // If lastBuffer is in the future relative to watchdogNow (e.g. delivered on audio thread
                 // right while checking), elapsed is 0 ms.
@@ -838,22 +721,16 @@ private:
 
         @autoreleasepool 
         {
-            pid_t myPid = getpid();
-            AudioObjectID myProcessObjectID = 0;
-            UInt32 size = sizeof(myProcessObjectID);
-            AudioObjectPropertyAddress prop = { kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-            if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &prop, sizeof(myPid), &myPid, &size, &myProcessObjectID) != noErr) {
-                return false;
-            }
-
             AudioObjectID outputDevID = findDeviceID (resolvedName);
             CFStringRef outputUID = getDeviceUID (outputDevID);
-            if (outputUID == NULL) {
+            if (outputUID == NULL)
                 return false;
-            }
+
+            const auto uid = juce::String::fromCFString (outputUID);
+            CFRelease (outputUID);
 
             CURVE_AUDIO_LOG ("[SharedTapSession] Resolved output device: target='%s' -> id=%u, uid='%s'",
-                             resolvedName.toRawUTF8(), (unsigned) outputDevID, [(__bridge NSString*)outputUID UTF8String]);
+                             resolvedName.toRawUTF8(), (unsigned) outputDevID, uid.toRawUTF8());
 
             // Wait for the physical device to finish switching its hardware PLL sample rate
             AudioObjectPropertyAddress srProp = { kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
@@ -872,226 +749,22 @@ private:
                 }
             }
 
-            CATapMuteBehavior targetMute = CATapMutedWhenTapped;
+            requestedTapBufferSize = tapBufferSizeFor (samplesPerBlock);
 
-                if (tapID == 0)
-                {
-                    // Prefer a device-scoped tap tied directly to outputUID stream 0.
-                    // This ensures the tap only captures audio destined for the configured interface,
-                    // shares that physical device's clock domain (allowing kAudioSubTapDriftCompensationKey: @NO),
-                    // preserves the native channel format, and restricts CATapMutedWhenTapped to outputUID.
-                    CATapDescription *tapDesc = [[[CATapDescription alloc] initExcludingProcesses:@[ @(myProcessObjectID) ]
-                                                                                     andDeviceUID:(__bridge NSString*)outputUID
-                                                                                       withStream:0] autorelease];
-                    if (!tapDesc) {
-                        // Fallback: If device-scoped tap creation fails (e.g. virtual interfaces or drivers
-                        // that do not expose an explicit hardware stream 0), fall back to a stereo global tap.
-                        // Note: Global taps capture system-wide audio across all devices and force a stereo mixdown;
-                        // in this fallback scenario, Curve relies on syncSystemOutputDevice to align system audio.
-                        tapDesc = [[[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[ @(myProcessObjectID) ]] autorelease];
-                        tapCapturesAllOutputs.store (tapDesc != nil);
-                    }
-                    else
-                    {
-                        tapCapturesAllOutputs.store (false);
-                    }
+            if (! capture.start (uid, requestedTapBufferSize))
+                return false;
 
-                    if (!tapDesc) {
-                        CFRelease(outputUID);
-                        return false;
-                    }
-
-                    tapDesc.UUID = [NSUUID UUID];
-                    tapDesc.muteBehavior = targetMute;
-
-                    OSStatus tapErr = AudioHardwareCreateProcessTap(tapDesc, &tapID);
-                    if (tapErr != noErr || tapID == 0) {
-                        CFRelease(outputUID);
-                        return false;
-                    }
-
-                    if (activeTapUUIDString != nil)
-                        [activeTapUUIDString release];
-                    activeTapUUIDString = [tapDesc.UUID.UUIDString copy];
-                }
-
-                NSMutableDictionary *aggDict = [NSMutableDictionary dictionaryWithDictionary:@{
-                    @(kAudioAggregateDeviceNameKey): @"Curve Loopback Tap",
-                    @(kAudioAggregateDeviceUIDKey): [[NSUUID UUID] UUIDString],
-                    @(kAudioAggregateDeviceTapListKey): @[ @{ 
-                        @(kAudioSubTapUIDKey): activeTapUUIDString,
-                        @(kAudioSubTapDriftCompensationKey): @NO
-                    } ],
-                    @(kAudioAggregateDeviceIsPrivateKey): @YES,
-                    @(kAudioAggregateDeviceSubDeviceListKey): @[ @{
-                        @(kAudioSubDeviceUIDKey): (__bridge NSString*)outputUID
-                    } ],
-                    @(kAudioAggregateDeviceMasterSubDeviceKey): (__bridge NSString*)outputUID,
-                    @"main": (__bridge NSString*)outputUID
-                }];
-                OSStatus aggErr = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)aggDict, &aggregateDeviceID);
-
-                if (aggErr != noErr) {
-                    CFRelease(outputUID);
-                    if (tapID != 0) { AudioHardwareDestroyProcessTap (tapID); tapID = 0; }
-                    return false;
-                }
-
-                // Explicitly lock the aggregate clock to the physical hardware device
-                AudioObjectPropertyAddress mainProp = { kAudioAggregateDevicePropertyMainSubDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-                AudioObjectSetPropertyData (aggregateDeviceID, &mainProp, 0, NULL, sizeof(CFStringRef), &outputUID);
-
-                CFRelease(outputUID);
-
-                // Note: Do NOT set sample rate on the aggregate device.
-                // It automatically and perfectly inherits the hardware rate of its MainSubDevice!
-                // Calling setPropertyData for sample rate on the aggregate device disconnects the tap stream.
-
-                UInt32 targetBufferSize = (UInt32) tapBufferSizeFor (samplesPerBlock);
-                AudioObjectPropertyAddress bsProp = { kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-                OSStatus bsErr = AudioObjectSetPropertyData(aggregateDeviceID, &bsProp, 0, NULL, sizeof(UInt32), &targetBufferSize);
-                requestedTapBufferSize = (int) targetBufferSize;
-
-                // The nodes' FIFOs cope with other chunk sizes (LoopbackFifo), but log it
-                const int appliedBufferSize = getBufferFrameSize (aggregateDeviceID);
-                if (bsErr != noErr || appliedBufferSize != (int) targetBufferSize)
-                    CURVE_AUDIO_LOG ("[SharedTapSession] Tap buffer size: requested %u, applied %d (err=%d)",
-                                     (unsigned) targetBufferSize, appliedBufferSize, (int) bsErr);
-
-                const int interfaceInputStreams = getNumInputStreams (outputDevID);
-                const int tapChannels = getTapChannelCount (tapID);
-                CURVE_AUDIO_LOG ("[TapGuard] Expecting %d input streams of the interface's, then the tap's %d channels",
-                                 interfaceInputStreams, tapChannels);
-
-                SharedTapSession* selfSession = this;
-                AudioDeviceIOBlock ioBlock = ^(const AudioTimeStamp *inNow, const AudioBufferList *inInputData, const AudioTimeStamp *inInputTime, AudioBufferList *outOutputData, const AudioTimeStamp *inOutputTime) {
-                    juce::ignoreUnused(inNow, inInputTime, outOutputData, inOutputTime);
-
-                    selfSession->lastIoBlockCallbackTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_release);
-
-                    if (inInputData == nullptr || inInputData->mNumberBuffers == 0)
-                    {
-                        AudioDiagnostics::recordTapEmpty();
-                        return;
-                    }
-
-                    UInt32 numBuffers = inInputData->mNumberBuffers;
-
-                    // Only the tap's own buffers, never the interface's inputs (see TapGuard)
-                    const int firstTapBuffer = TapGuard::firstTapBuffer ((int) numBuffers, interfaceInputStreams, tapChannels,
-                                                                         [inInputData] (int i) { return (int) inInputData->mBuffers[i].mNumberChannels; });
-                    if (firstTapBuffer < 0)
-                    {
-                        selfSession->unknownLayouts.fetch_add (1, std::memory_order_relaxed);
-                        AudioDiagnostics::recordTapEmpty();
-                        return;
-                    }
-
-                    const bool allowed = selfSession->restartGuard.allows (juce::Time::getMillisecondCounter());
-
-                    if (! allowed || AudioDiagnostics::isRecording())
-                    {
-                        float peak = 0.0f;
-                        for (UInt32 b = (UInt32) firstTapBuffer; b < numBuffers; ++b)
-                            if (const auto* samples = static_cast<const float*> (inInputData->mBuffers[b].mData))
-                            {
-                                const auto range = juce::FloatVectorOperations::findMinAndMax (samples, (int) (inInputData->mBuffers[b].mDataByteSize / sizeof (float)));
-                                peak = juce::jmax (peak, -range.getStart(), range.getEnd());
-                            }
-
-                        if (allowed)
-                            AudioDiagnostics::recordTapLevel (peak);
-                        else
-                            selfSession->blockedPeak.store (juce::jmax (peak, selfSession->blockedPeak.load (std::memory_order_relaxed)), std::memory_order_relaxed);
-                    }
-
-                    // Silent until the health check has made the tap again
-                    if (! allowed)
-                        return;
-
-                    const ::AudioBuffer& tapBuffer = inInputData->mBuffers[numBuffers - 1];
-
-                    int tapChannelCount = 0;
-                    for (int b = (int)numBuffers - 1; b >= firstTapBuffer; --b)
-                    {
-                        if (inInputData->mBuffers[b].mNumberChannels == 1 && inInputData->mBuffers[b].mData != nullptr)
-                            ++tapChannelCount;
-                        else
-                            break;
-                    }
-
-                    if (tapChannelCount > 1 && tapBuffer.mNumberChannels == 1) {
-                        constexpr int maxTapChannels = 32;
-                        int clampedChannels = std::min (tapChannelCount, maxTapChannels);
-                        const float* channelPointers[maxTapChannels];
-                        UInt32 minBytes = UINT32_MAX;
-                        for (int ch = 0; ch < clampedChannels; ++ch) {
-                            int bufIdx = (int)numBuffers - tapChannelCount + ch;
-                            channelPointers[ch] = static_cast<const float*>(inInputData->mBuffers[bufIdx].mData);
-                            minBytes = std::min (minBytes, inInputData->mBuffers[bufIdx].mDataByteSize);
-                        }
-                        int numSamples = static_cast<int> (minBytes / sizeof(float));
-                        if (numSamples > 0)
-                        {
-                            selfSession->lastBufferDeliveredTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_release);
-                            AudioDiagnostics::recordTapDelivery (numSamples);
-                            selfSession->broadcastAudio (channelPointers, clampedChannels, numSamples);
-                        }
-                        else
-                        {
-                            AudioDiagnostics::recordTapEmpty();
-                        }
-                    } else if (tapBuffer.mNumberChannels >= 1 && tapBuffer.mData != nullptr && tapBuffer.mDataByteSize > 0) {
-                        int inChannels = static_cast<int> (tapBuffer.mNumberChannels);
-                        const float* interleavedData = static_cast<const float*>(tapBuffer.mData);
-                        int numSamples = static_cast<int> (tapBuffer.mDataByteSize / (tapBuffer.mNumberChannels * sizeof(float)));
-                        if (numSamples > 0)
-                        {
-                            selfSession->lastBufferDeliveredTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_release);
-                            AudioDiagnostics::recordTapDelivery (numSamples);
-                            selfSession->broadcastAudioInterleaved (interleavedData, inChannels, numSamples);
-                        }
-                        else
-                        {
-                            AudioDiagnostics::recordTapEmpty();
-                        }
-                    } else {
-                        AudioDiagnostics::recordTapEmpty();
-                    }
-                };
-
-                OSStatus ioProcErr = AudioDeviceCreateIOProcIDWithBlock(&ioProcID, aggregateDeviceID, NULL, ioBlock);
-                if (ioProcErr == noErr) {
-                    OSStatus startErr = noErr;
-                    for (int startRetry = 0; startRetry < 5; ++startRetry)
-                    {
-                        startErr = AudioDeviceStart(aggregateDeviceID, ioProcID);
-                        if (startErr == noErr)
-                            break;
-                        [NSThread sleepForTimeInterval:0.040];
-                    }
-
-                    if (startErr == noErr) {
-                        auto startNow = juce::Time::getMillisecondCounter();
-                        sessionStartTimeMs.store (startNow, std::memory_order_release);
-                        lastRunningTimeMs.store (startNow, std::memory_order_release);
-                        lastResumeTimeMs.store (startNow, std::memory_order_release);
-                        lastBufferDeliveredTimeMs.store (startNow, std::memory_order_release);
-                        lastIoBlockCallbackTimeMs.store (startNow, std::memory_order_release);
-                        wasRunningAtLastCheck = true;
-                        currentDeviceName = resolvedName;
-                        currentSampleRate = sampleRate;
-                        currentMuteBehavior = targetMute;
-                        return true;
-                    } else {
-                        // The tap too, which mutes the output while it's there
-                        stopAndDestroy();
-                    }
-                } else {
-                    stopAndDestroy();
-                }
-            }
-        return false;
+            const auto startNow = juce::Time::getMillisecondCounter();
+            sessionStartTimeMs.store (startNow, std::memory_order_release);
+            lastRunningTimeMs.store (startNow, std::memory_order_release);
+            lastResumeTimeMs.store (startNow, std::memory_order_release);
+            wasRunningAtLastCheck = true;
+            currentDeviceName = resolvedName;
+            currentSampleRate = sampleRate;
+            hasTap = true;
+            tapCapturesAllOutputs.store (ring.capturesAllOutputs.load());
+            return true;
+        }
     }
 };
 
@@ -1144,7 +817,7 @@ void OutputInterfaceLoopbackNode::setTargetOutputDeviceName (const juce::String&
 
         {
             const juce::ScopedLock sl (session.lock);
-            tappingAnother = session.currentDeviceName.isNotEmpty() && session.currentDeviceName != name && session.tapID != 0;
+            tappingAnother = session.currentDeviceName.isNotEmpty() && session.currentDeviceName != name && session.hasTap;
         }
 
         if (tappingAnother)
@@ -1256,8 +929,7 @@ bool OutputInterfaceLoopbackNode::ensureTapHealthy (const juce::String& targetDe
         {
             session.updateMuteBehavior (true);
 
-            // Each node's audio thread discards what it had from the old tap, as the FIFO's reader:
-            // the tap's thread takes this lock for every chunk, so nothing that blocks is done here
+            // Each node's audio thread discards what it had from the old tap, as the FIFO's reader
             const juce::SpinLock::ScopedLockType sl (session.listenerLock);
             for (size_t i = 0; i < session.numListeners; ++i)
             {
@@ -1279,6 +951,19 @@ bool OutputInterfaceLoopbackNode::isTapHealthy (const juce::String& targetDevice
     return getSharedTapSession().isTapHealthy (targetDevice, sampleRate, bufferSize);
 }
 
+bool OutputInterfaceLoopbackNode::isCapturingFrom (const juce::String& deviceName)
+{
+    auto& session = getSharedTapSession();
+    const juce::ScopedLock sl (session.lock);
+
+    if (! session.hasTap || session.currentDeviceName != deviceName || ! session.capture.isActive())
+        return false;
+
+    // Its device can take a moment to start, longer with Bluetooth
+    const auto now = juce::Time::getMillisecondCounter();
+    return now - session.sessionStartTimeMs.load() > 100 && now - session.ring.lastCallbackMs.load() < 60;
+}
+
 void OutputInterfaceLoopbackNode::teardownTap()
 {
     getSharedTapSession().stopAndDestroy();
@@ -1289,6 +974,7 @@ void OutputInterfaceLoopbackNode::resetBuffers()
 {
     juce::ScopedLock lock (getCallbackLock());
     fifo.reset();
+    ringReader.reset();
     discardRequested.store (false, std::memory_order_relaxed);
     dropCrossfade.stop();
     isPrimed.store (false, std::memory_order_release);
@@ -1356,7 +1042,7 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
     if (! isActiveInGraph.load (std::memory_order_acquire))
         return;
 
-    // The tap made for this rate and device first, so one left from before can't push its audio
+    // The tap made for this rate and device first, so none is taken from one left from before
     auto& session = getSharedTapSession();
     session.ensureInitialized (targetOutputDeviceName, sampleRate, samplesPerBlock);
     session.addListener (this);
@@ -1372,11 +1058,9 @@ void OutputInterfaceLoopbackNode::releaseResources()
     resetBuffers();
 }
 
-void OutputInterfaceLoopbackNode::pushAudio (const float* const* channelData, int numChannels, int numSamples)
+void OutputInterfaceLoopbackNode::pushCaptured (const float* const* channelData, int numChannels, int numSamples)
 {
     if (numChannels <= 0 || numSamples <= 0 || channelData == nullptr) return;
-
-    lastTapChunk.store (numSamples, std::memory_order_relaxed);
 
     int start1, size1, start2, size2;
     fifo.prepareToWrite (numSamples, start1, size1, start2, size2);
@@ -1421,116 +1105,30 @@ void OutputInterfaceLoopbackNode::pushAudio (const float* const* channelData, in
     fifo.finishedWrite (size1 + size2);
 }
 
-void OutputInterfaceLoopbackNode::pushAudioInterleaved (const float* interleavedData, int numChannels, int numSamples)
+void OutputInterfaceLoopbackNode::takeCapturedAudio (LoopbackRing& ring)
 {
-    if (numChannels <= 0 || numSamples <= 0 || interleavedData == nullptr) return;
-
-    lastTapChunk.store (numSamples, std::memory_order_relaxed);
-
-    int start1, size1, start2, size2;
-    fifo.prepareToWrite (numSamples, start1, size1, start2, size2);
-
-    int totalSpace = size1 + size2;
-    if (totalSpace < numSamples)
+    const bool unbroken = ringReader.pull (ring, [this] (const float* const* channels, int numChannels, int numFrames)
     {
-        // FIFO full, drop audio
-        return;
+        pushCaptured (channels, numChannels, numFrames);
+    });
+
+    lastTapChunk.store (ring.chunk.load (std::memory_order_relaxed), std::memory_order_relaxed);
+
+    // What's in the FIFO is from before a gap: primes afresh
+    if (! unbroken)
+    {
+        fifo.finishedRead (fifo.getNumReady());
+        dropCrossfade.stop();
+        isPrimed.store (false, std::memory_order_release);
     }
 
-    int destChannels = ringBuffer.getNumChannels();
-    if (numChannels == 2 && destChannels >= 2)
-    {
-        if (size1 > 0)
-        {
-            float* dest0 = ringBuffer.getWritePointer (0, start1);
-            float* dest1 = ringBuffer.getWritePointer (1, start1);
-            for (int s = 0; s < size1; ++s)
-            {
-                dest0[s] = interleavedData[s * 2];
-                dest1[s] = interleavedData[s * 2 + 1];
-            }
-            for (int ch = 2; ch < destChannels; ++ch)
-                ringBuffer.clear (ch, start1, size1);
-        }
-
-        if (size2 > 0)
-        {
-            float* dest0 = ringBuffer.getWritePointer (0, start2);
-            float* dest1 = ringBuffer.getWritePointer (1, start2);
-            const float* src2 = interleavedData + (size1 * 2);
-            for (int s = 0; s < size2; ++s)
-            {
-                dest0[s] = src2[s * 2];
-                dest1[s] = src2[s * 2 + 1];
-            }
-            for (int ch = 2; ch < destChannels; ++ch)
-                ringBuffer.clear (ch, start2, size2);
-        }
-    }
-    else
-    {
-        int copyChans = juce::jmin (destChannels, numChannels);
-        if (copyChans == 2)
-        {
-            if (size1 > 0)
-            {
-                float* dest0 = ringBuffer.getWritePointer (0, start1);
-                float* dest1 = ringBuffer.getWritePointer (1, start1);
-                for (int s = 0; s < size1; ++s)
-                {
-                    const float* frame = interleavedData + (s * numChannels);
-                    dest0[s] = frame[0];
-                    dest1[s] = frame[1];
-                }
-                for (int ch = 2; ch < destChannels; ++ch)
-                    ringBuffer.clear (ch, start1, size1);
-            }
-
-            if (size2 > 0)
-            {
-                float* dest0 = ringBuffer.getWritePointer (0, start2);
-                float* dest1 = ringBuffer.getWritePointer (1, start2);
-                const float* src2 = interleavedData + (size1 * numChannels);
-                for (int s = 0; s < size2; ++s)
-                {
-                    const float* frame = src2 + (s * numChannels);
-                    dest0[s] = frame[0];
-                    dest1[s] = frame[1];
-                }
-                for (int ch = 2; ch < destChannels; ++ch)
-                    ringBuffer.clear (ch, start2, size2);
-            }
-        }
-        else
-        {
-            if (size1 > 0)
-            {
-                for (int ch = 0; ch < copyChans; ++ch)
-                {
-                    float* dest = ringBuffer.getWritePointer (ch, start1);
-                    for (int s = 0; s < size1; ++s)
-                        dest[s] = interleavedData[s * numChannels + ch];
-                }
-                for (int ch = copyChans; ch < destChannels; ++ch)
-                    ringBuffer.clear (ch, start1, size1);
-            }
-
-            if (size2 > 0)
-            {
-                const float* src2 = interleavedData + (size1 * numChannels);
-                for (int ch = 0; ch < copyChans; ++ch)
-                {
-                    float* dest = ringBuffer.getWritePointer (ch, start2);
-                    for (int s = 0; s < size2; ++s)
-                        dest[s] = src2[s * numChannels + ch];
-                }
-                for (int ch = copyChans; ch < destChannels; ++ch)
-                    ringBuffer.clear (ch, start2, size2);
-            }
-        }
-    }
-            
-    fifo.finishedWrite (size1 + size2);
+    // Whichever node comes first passes on what the log wants to know
+    if (AudioDiagnostics::isRecording())
+        AudioDiagnostics::recordTap (ring.deliveries.exchange (0, std::memory_order_relaxed),
+                                     ring.chunk.load (std::memory_order_relaxed),
+                                     ring.longestGapUs.exchange (0, std::memory_order_relaxed),
+                                     ring.peak.exchange (0.0f, std::memory_order_relaxed),
+                                     ring.emptyCallbacks.exchange (0, std::memory_order_relaxed));
 }
 
 void OutputInterfaceLoopbackNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -1581,6 +1179,9 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
     double sr = getSampleRate();
     if (sr <= 0.0) sr = Curve::AudioConstants::defaultSampleRate;
 
+    auto& session = getSharedTapSession();
+    takeCapturedAudio (session.ring);
+
     // The tap was made again: what came from the old one is dropped, and it primes afresh
     if (discardRequested.exchange (false, std::memory_order_acq_rel))
     {
@@ -1606,7 +1207,6 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
     const int tapChunk = lastTapChunk.load (std::memory_order_relaxed);
     const int minCushion = (int) std::ceil (sr * 0.005); // room for a few missed callbacks at small blocks
     const auto plan = LoopbackFifo::plan (currentReady, wasPrimed, numSamplesNeeded, tapChunk, ringBufferCapacity, minCushion);
-    auto& session = getSharedTapSession();
     AudioDiagnostics::recordFifoLevel (currentReady);
 
     if (plan.drop > 0)

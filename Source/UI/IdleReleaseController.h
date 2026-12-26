@@ -91,6 +91,7 @@ namespace IdleReleaseCoreAudio
     using those devices, and the host isn't busy (e.g. recording). See docs/airpods-idle-release.md.
 */
 class AudioResilienceManager;
+struct MacOSDefaultOutputChangeNotifierBase;
 
 class IdleReleaseController : private juce::Timer
 {
@@ -138,6 +139,10 @@ private:
     void resume (const char* reason);
     void armWakeListeners();
 
+    /** While released and following macOS's output: watches the device macOS now outputs to, in
+        place of the one Curve released, and resumes if another app is already using it. */
+    void watchFollowedOutput();
+
     juce::AudioDeviceManager& deviceManager;
     BusyPredicate isHostBusy;
     BusyPredicate isAudioInputConnected;
@@ -153,6 +158,7 @@ private:
     juce::StringArray wakeDeviceNames;
     std::vector<juce::uint32> armedDeviceIDs;
     std::vector<std::shared_ptr<void>> wakeListeners;
+    std::unique_ptr<MacOSDefaultOutputChangeNotifierBase> defaultOutputNotifier;
     std::shared_ptr<std::atomic<bool>> isAlive = std::make_shared<std::atomic<bool>> (true);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IdleReleaseController)

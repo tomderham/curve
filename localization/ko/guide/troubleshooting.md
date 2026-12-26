@@ -66,7 +66,7 @@ Bypass Effects는 이펙트만 바이패스합니다. 악기, Player, Looper 같
 
 ## AirPods가 자동으로 전환되지 않음
 
-Settings > Preferences...를 선택하고 Release audio interface when idle을 켜십시오. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오.
+프리셋에서 Audio Input 노드에 연결된 것이 있는지 확인하십시오. Curve가 오디오 입력을 열어 두고 있는 동안에는 macOS가 AirPods를 전환하지 않으므로, 필요하지 않다면 연결을 해제하십시오. Mac에서 재생하는 소리를 들으려면 대신 Interface Loopback (In) 노드를 사용하십시오. BlackHole 같은 가상 기기와 함께 Audio Input이 필요하다면 Settings > Preferences...를 선택하고 Release audio interface when idle을 켜십시오. [오디오 설정 및 기기](audio-settings.md)를 참조하십시오.
 
 ## 음량 키로 Curve의 음량이 바뀌지 않음
 

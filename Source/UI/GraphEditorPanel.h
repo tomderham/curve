@@ -55,6 +55,8 @@
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 #include "../AudioConstants.h"
 #include "IdleReleaseController.h"
+#include "AudioInputNeed.h"
+#include "AudioInputChannels.h"
 #include "AudioProblems.h"
 #include "OutputVolume.h"
 #include "../Plugins/MasterChain.h"
@@ -317,6 +319,7 @@ public:
     void audioDeviceAboutToStart (AudioIODevice* device) override
     {
         player.audioDeviceAboutToStart (device);
+        keepInputChannels (device);
         masterPlayer.audioDeviceAboutToStart (device);
 
         double sr = (device != nullptr) ? device->getCurrentSampleRate() : Curve::AudioConstants::defaultSampleRate;
@@ -336,7 +339,10 @@ public:
         volumeGain.setCurrentAndTargetValue (volume.outputGain());
         isFadedOut.store (false, std::memory_order_release);
         monitor.prepare (sr);
-        guard.prepare (sr);
+
+        // Curve opens its input only while it's used, which restarts the interface (see AudioInputNeed)
+        const bool hasInput = device != nullptr && ! device->getActiveInputChannels().isZero();
+        guard.prepare (sr, hasInput != std::exchange (hadInput, hasInput));
 
         // Room for the largest block the device may give, and the master's output for it
         const int numOuts = device != nullptr ? device->getActiveOutputChannels().countNumberOfSetBits() : 0;
@@ -540,6 +546,16 @@ public:
     }
 
 private:
+    // The input's closed as nothing's connected to it (see AudioInputNeed)
+    void keepInputChannels (AudioIODevice* device)
+    {
+        auto* graph = presetGraph.load (std::memory_order_acquire);
+        const auto channels = AudioInputNeed::channelsWhileClosed.load();
+
+        if (graph != nullptr && device != nullptr && channels > 0 && device->getActiveInputChannels().isZero())
+            keepAudioInputChannels (*graph, channels);
+    }
+
     // The master graph's latency changes on the message thread, as it's rebuilt
     void audioProcessorChanged (AudioProcessor* proc, const ChangeDetails& details) override
     {
@@ -558,6 +574,7 @@ private:
     juce::LinearSmoothedValue<float> volumeGain { 1.0f };
     OutputMonitor::Processor monitor; // audio thread only
     OutputGuard::Processor guard; // audio thread only, and as the device starts
+    bool hadInput = false; // as the device last started
     int64 lastGuardTicks = 0; // audio thread only: kept as the device restarts, unlike lastStartTicks
     int64 lastStartTicks = 0; // audio thread only, and as the device starts
     std::uint32_t volumeTarget = OutputVolume::none; // audio thread only
@@ -667,6 +684,17 @@ public:
     void startPresetTransition() { isInPresetTransition = true; graphPlayer.startFadeOut(); }
     void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted (true); graphPlayer.startFadeIn(); }
     void holdOutputUntilFadeIn() { graphPlayer.holdSilentUntilFadeIn(); }
+    /** Fades the output out, waiting for it, and holds it silent when the interface next starts. */
+    void fadeOutForRestart()
+    {
+        graphPlayer.startFadeOut();
+
+        for (int i = 0; i < 6 && ! graphPlayer.isFullyFadedOut(); ++i)
+            juce::Thread::sleep (5);
+
+        graphPlayer.holdSilentUntilFadeIn();
+    }
+
     void fadeInOutput()          { graphPlayer.startFadeIn(); }
     bool isTransitionFadedOut() const { return graphPlayer.isFullyFadedOut(); }
     void showUpdateBanner (const String& version, const String& downloadUrl);

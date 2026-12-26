@@ -66,7 +66,7 @@ Bypass Effects umgeht nur Effekte. Audioquellen wie Instrumente, der Player und 
 
 ## AirPods schalten nicht automatisch um
 
-Wähle Settings > Preferences... und aktiviere Release audio interface when idle. Siehe [Audioeinstellungen und Geräte](audio-settings.md).
+Prüfe, ob in deinem Preset etwas mit einem Node Audio Input verbunden ist. macOS schaltet AirPods nicht um, solange Curve einen Audioeingang geöffnet hat. Trenne die Verbindung also, wenn du sie nicht brauchst. Um zu hören, was dein Mac abspielt, verwende stattdessen den Node Interface Loopback (In). Wenn du Audio Input mit einem virtuellen Gerät wie BlackHole brauchst, wähle Settings > Preferences... und aktiviere Release audio interface when idle. Siehe [Audioeinstellungen und Geräte](audio-settings.md).
 
 ## Die Lautstärketasten ändern Curves Lautstärke nicht
 

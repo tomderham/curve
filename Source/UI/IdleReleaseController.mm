@@ -21,6 +21,7 @@
 #include "IdleReleaseController.h"
 #include "AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
+#include "../Plugins/LoopbackCapture.h"
 
 juce::PropertiesFile* getUserSettings();
 
@@ -138,10 +139,13 @@ namespace IdleReleaseCoreAudio
     bool isAnotherProcessUsingDevice (juce::uint32 deviceID)
     {
         const auto ownPid = getpid();
+        const auto helperPid = LoopbackCaptureHost::getHelperPid(); // captures for Curve, if it's there
 
         for (auto process : getObjectList (kAudioObjectSystemObject, kAudioHardwarePropertyProcessObjectList))
         {
-            if (getValue<pid_t> (process, kAudioProcessPropertyPID, 0) == ownPid)
+            const auto pid = getValue<pid_t> (process, kAudioProcessPropertyPID, 0);
+
+            if (pid == ownPid || (helperPid != 0 && pid == helperPid))
                 continue;
 
             const bool runningOutput = getValue<UInt32> (process, kAudioProcessPropertyIsRunningOutput, 0) != 0;
@@ -186,6 +190,9 @@ IdleReleaseController::IdleReleaseController (juce::AudioDeviceManager& dm, Busy
 {
     IdleAudioActivity::markActiveNow();
     settingsChanged();
+
+    // The notifier calls back on the message thread, and not once it's destroyed
+    defaultOutputNotifier = createMacOSDefaultOutputChangeNotifier ([this] { watchFollowedOutput(); });
     startTimer (1000);
 }
 
@@ -193,6 +200,7 @@ IdleReleaseController::~IdleReleaseController()
 {
     isAlive->store (false, std::memory_order_release);
     stopTimer();
+    defaultOutputNotifier.reset();
     wakeListeners.clear();
 }
 
@@ -411,6 +419,31 @@ void IdleReleaseController::release (const juce::StringArray& devicesToWatch)
 
     CURVE_AUDIO_LOG ("[IdleRelease] Released after %d s of silence; waking on: %s",
                      idleSeconds, wakeDeviceNames.joinIntoString (", ").toRawUTF8());
+
+    // macOS may have changed output just before, with the switch to it still pending
+    watchFollowedOutput();
+}
+
+void IdleReleaseController::watchFollowedOutput()
+{
+    if (! released || wakeDeviceNames.isEmpty() || ! AudioResilienceManager::isFollowingSystemOutput())
+        return;
+
+    const auto name = AudioResilienceManager::getFollowedOutputDeviceName();
+
+    if (name.isEmpty() || name == wakeDeviceNames[0])
+        return;
+
+    CURVE_AUDIO_LOG ("[IdleRelease] macOS's output changed while released: now waking on '%s'", name.toRawUTF8());
+
+    wakeDeviceNames.set (0, name);
+    armWakeListeners();
+
+    // Resuming opens macOS's current output (see AudioResilienceManager::exitIdleRelease())
+    if (armedDeviceIDs[0] == 0)
+        resume ("macOS's new output can't be watched");
+    else if (IdleReleaseCoreAudio::isAnotherProcessUsingDevice (armedDeviceIDs[0]))
+        resume ("another app is using macOS's new output");
 }
 
 void IdleReleaseController::resume (const char* reason)

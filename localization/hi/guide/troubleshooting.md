@@ -66,7 +66,7 @@ Bypass Effects सिर्फ़ इफ़ेक्ट बायपास क�
 
 ## AirPods अपने आप स्विच नहीं होते
 
-Settings > Preferences... चुनें और Release audio interface when idle चालू करें। [ऑडियो सेटिंग्स और डिवाइस](audio-settings.md) देखें।
+देखें कि आपके प्रीसेट में किसी Audio Input नोड से कुछ कनेक्ट तो नहीं है। जब तक Curve ने कोई ऑडियो इनपुट खोल रखा हो, macOS AirPods को स्विच नहीं करता, इसलिए ज़रूरत न हो तो उसे डिस्कनेक्ट करें। आपका Mac जो चलाता है उसे सुनने के लिए, इसके बजाय Interface Loopback (In) नोड का उपयोग करें। यदि आपको BlackHole जैसे वर्चुअल डिवाइस के साथ Audio Input चाहिए, तो Settings > Preferences... चुनें और Release audio interface when idle चालू करें। [ऑडियो सेटिंग्स और डिवाइस](audio-settings.md) देखें।
 
 ## वॉल्यूम कीज़ Curve का वॉल्यूम नहीं बदलतीं
 
