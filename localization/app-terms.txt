@@ -208,6 +208,7 @@ Tuned down 1
 Tuned down 3
 American 85
 British 100
+American 100
 Preset Keys
 Loop Player
 Temperament

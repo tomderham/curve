@@ -3,7 +3,10 @@
     bypass passes the sound through as late as the latency reported; and a change of jacks, oversampling
     or preset while it plays doesn't click.
 
-    Its circuit is tested in tests/amp-dsp.
+    Run with a part's name (presets, with a share of them such as 2/6; sound; heads; combos; highgain), or
+    with none for all of it. With a share, run.sh compares the presets' levels.
+
+    Its circuits are tested in tests/amp-dsp, tests/combo-dsp and tests/high-gain-dsp.
 */
 
 #include "../../Source/Plugins/GuitarAmpNode.h"
@@ -68,14 +71,18 @@ static float sharpestBend (const juce::AudioBuffer<float>& b, int from, int to)
     return most;
 }
 
-int main()
+int main (int argc, char** argv)
 {
+    const juce::String part (argc > 1 ? argv[1] : "");
+    const auto wanted = [&part] (const char* name) { return part.isEmpty() || part == name; };
+    const juce::String share (argc > 2 ? argv[2] : "1/1");
+    const int shares = juce::jmax (1, share.fromFirstOccurrenceOf ("/", false, false).getIntValue()), mine = share.getIntValue() - 1;
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     double quietest = 100.0, loudest = -100.0;
     GuitarAmpNode node;
     node.setRateAndBufferSizeDetails (rate, blockSize);
-    for (int i = 0; i < node.getNumPrograms(); ++i)
+    for (int i = wanted ("presets") ? mine : node.getNumPrograms(); i < node.getNumPrograms(); i += shares)
     {
         node.setCurrentProgram (i);
         node.prepareToPlay (rate, blockSize);
@@ -95,9 +102,11 @@ int main()
             same = std::abs (node.getParameters()[p]->getValue() - restored.getParameters()[p]->getValue()) < 1.0e-4f;
         check (node.getProgramName (i) + ": saved and loaded, every control the same", same);
     }
-    check ("The presets are within 7 dB of each other: " + juce::String (loudest - quietest, 1), loudest - quietest < 7.0);
+    if (wanted ("presets") && shares == 1)
+        check ("The presets are within 7 dB of each other: " + juce::String (loudest - quietest, 1), loudest - quietest < 7.0);
     node.setCurrentProgram (0);
 
+    if (wanted ("sound"))
     {
         node.prepareToPlay (rate, blockSize);
         const auto both = play (node, 0.3, 0.1f, 0.5f, 0.5f);
@@ -111,6 +120,7 @@ int main()
         }
         check ("A stereo input is averaged, and the sides are the same", apart < 1.0e-5f && sides <= 0.0f);
     }
+    if (wanted ("sound"))
     {
         node.getBypassParam().setValueNotifyingHost (1.0f);
         node.prepareToPlay (rate, blockSize);
@@ -136,17 +146,20 @@ int main()
         check (juce::String (what) + " while playing: sharpest bend " + juce::String (during, 5) + ", before " + juce::String (before, 5), during < limit);
     };
     const auto choose = [&] (const char* id, float index) { node.getParameterFor (id).set (index); };
-    quietly ("Nothing changed", {}, 0.002f);
-    quietly ("To the normal channel", [&] { choose ("jacks", 1.0f); }, 0.004f);
-    quietly ("To both channels, from the bright one", [&] { choose ("jacks", 2.0f); }, 0.004f);
-    quietly ("To both channels, from the normal one", [&] { choose ("jacks", 2.0f); choose ("plugInto", 1.0f); }, 0.004f);
-    quietly ("The attenuator down a notch", [&] { choose ("attenuator", 1.0f); }, 0.004f);
-    quietly ("The attenuator all the way down", [&] { choose ("attenuator", 10.0f); }, 0.004f);
-    quietly ("To the Low jack", [&] { choose ("sensitivity", 1.0f); }, 0.004f);
-    quietly ("To the other oversampling", [&] { choose ("oversampling", 0.0f); }, 0.004f);
-    quietly ("Bypassed", [&] { node.getBypassParam().setValueNotifyingHost (1.0f); }, 0.004f);
-    node.getBypassParam().setValueNotifyingHost (0.0f);
-    quietly ("To another preset", [&] { node.setCurrentProgram (1); }, 0.01f);
+    if (wanted ("heads"))
+    {
+        quietly ("Nothing changed", {}, 0.002f);
+        quietly ("To the normal channel", [&] { choose ("jacks", 1.0f); }, 0.004f);
+        quietly ("To both channels, from the bright one", [&] { choose ("jacks", 2.0f); }, 0.004f);
+        quietly ("To both channels, from the normal one", [&] { choose ("jacks", 2.0f); choose ("plugInto", 1.0f); }, 0.004f);
+        quietly ("The attenuator down a notch", [&] { choose ("attenuator", 1.0f); }, 0.004f);
+        quietly ("The attenuator all the way down", [&] { choose ("attenuator", 10.0f); }, 0.004f);
+        quietly ("To the Low jack", [&] { choose ("sensitivity", 1.0f); }, 0.004f);
+        quietly ("To the other oversampling", [&] { choose ("oversampling", 0.0f); }, 0.004f);
+        quietly ("Bypassed", [&] { node.getBypassParam().setValueNotifyingHost (1.0f); }, 0.004f);
+        node.getBypassParam().setValueNotifyingHost (0.0f);
+        quietly ("To another preset", [&] { node.setCurrentProgram (1); }, 0.01f);
+    }
 
     // The combos, and from one amp to another. The sharpest bend goes by how loud and bright each is
     const auto between = [&] (const char* what, const std::function<void()>& before, const std::function<void()>& change)
@@ -165,17 +178,29 @@ int main()
         check (juce::String (what) + " while playing: sharpest bend " + juce::String (moved, 5) + ", at either " + juce::String (steady, 5), moved < 2.0f * steady + 0.0005f);
     };
     const auto combo = [&] (float model) { return [&choose, model] { choose ("model", model); choose ("volume1", 2.0f); choose ("volume2", 3.0f); }; };
-    between ("British 100 to British 30", combo (0.0f), [&] { choose ("model", 1.0f); });
-    between ("British 30 to American 85", combo (1.0f), [&] { choose ("model", 2.0f); });
-    between ("American 85 to British 100", combo (2.0f), [&] { choose ("model", 0.0f); });
-    for (int c = 1; c < 4; ++c)
-        between (("British 30 from Bright to channel " + std::to_string (c + 1)).c_str(), combo (1.0f), [&, c] { choose ("channel30", (float) c); });
-    between ("British 30 bridged, plugged into the other", [&] { combo (1.0f)(); choose ("channel30", 2.0f); }, [&] { choose ("plugInto", 1.0f); });
-    between ("British 30's bypass cap", combo (1.0f), [&] { choose ("bypassCap", 0.0f); });
-    between ("American 85 to Normal", combo (2.0f), [&] { choose ("channel85", 1.0f); });
-    between ("American 85's Bright", combo (2.0f), [&] { choose ("bright", 1.0f); });
-    between ("American 85's Tremolo", combo (2.0f), [&] { choose ("tremolo", 1.0f); });
-    between ("British 30's oversampling", combo (1.0f), [&] { choose ("oversampling", 0.0f); });
+    if (wanted ("combos"))
+    {
+        between ("British 100 to British 30", combo (0.0f), [&] { choose ("model", 1.0f); });
+        between ("British 30 to American 85", combo (1.0f), [&] { choose ("model", 2.0f); });
+        between ("American 85 to British 100", combo (2.0f), [&] { choose ("model", 0.0f); });
+        for (int c = 1; c < 4; ++c)
+            between (("British 30 from Bright to channel " + std::to_string (c + 1)).c_str(), combo (1.0f), [&, c] { choose ("channel30", (float) c); });
+        between ("British 30 bridged, plugged into the other", [&] { combo (1.0f)(); choose ("channel30", 2.0f); }, [&] { choose ("plugInto", 1.0f); });
+        between ("British 30's bypass cap", combo (1.0f), [&] { choose ("bypassCap", 0.0f); });
+        between ("American 85 to Normal", combo (2.0f), [&] { choose ("channel85", 1.0f); });
+        between ("American 85's Bright", combo (2.0f), [&] { choose ("bright", 1.0f); });
+        between ("American 85's Tremolo", combo (2.0f), [&] { choose ("tremolo", 1.0f); });
+        between ("British 30's oversampling", combo (1.0f), [&] { choose ("oversampling", 0.0f); });
+    }
+    if (wanted ("highgain"))
+    {
+        between ("American 85 to American 100", combo (2.0f), [&] { choose ("model", 3.0f); });
+        between ("American 100 to British 30", combo (3.0f), [&] { choose ("model", 1.0f); });
+        for (int m = 1; m < 4; ++m)
+            between (("American 100 from Clean to mode " + std::to_string (m + 1)).c_str(), combo (3.0f), [&, m] { choose ("mode100", (float) m); });
+        between ("American 100's rectifier", combo (3.0f), [&] { choose ("rectifier", 1.0f); });
+        between ("American 100's tremolo", combo (3.0f), [&] { choose ("tremolo", 1.0f); });
+    }
 
     std::printf (failures == 0 ? "All Guitar Amp node tests passed\n" : "%d failed\n", failures);
     return failures == 0 ? 0 : 1;

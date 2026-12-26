@@ -195,21 +195,24 @@ namespace EffectControls
         }
         else if (effect == "Guitar Amp")
         {
-            const int model = step ("model");   // British 100, British 30, American 85
-            const int channel = step (model == 0 ? "jacks" : model == 1 ? "channel30" : "channel85");
-            const bool vibTrem = model == 1 && channel == 3, bridged = model != 2 && channel == 2, ownTone = model != 1 || channel == 0 || bridged;
-            if (is ({ "jacks", "presence", "attenuator" }))                     return model == 0;
+            const int model = step ("model");   // British 100, British 30, American 85, American 100
+            const int channel = step (model == 0 ? "jacks" : model == 1 ? "channel30" : model == 2 ? "channel85" : "mode100");
+            const bool vibTrem = model == 1 && channel == 3, british = model < 2, bridged = british && channel == 2, ownTone = model != 1 || channel == 0 || bridged;
+            if (is ({ "jacks", "attenuator" }))                                 return model == 0;
+            if (id == "presence")                                               return model == 0 || model == 3;
             if (id == "sensitivity")                                            return model == 0 && channel < 2;
             if (id == "plugInto")                                               return bridged;
             if (id == "bypassCap")                                              return model == 1 && channel != 1 && ! vibTrem;
-            if (id == "volume1")                                                return model != 2 && channel != 1 && ! vibTrem;
-            if (id == "volume2")                                                return model != 2 && channel != 0 && ! vibTrem;
+            if (id == "volume1")                                                return british && channel != 1 && ! vibTrem;
+            if (id == "volume2")                                                return british && channel != 0 && ! vibTrem;
             if (is ({ "treble", "bass" }))                                      return ownTone;
             if (id == "middle")                                                 return model != 1;
             if (is ({ "channel30", "cut" }))                                    return model == 1;
             if (is ({ "vibTremVolume", "vibTrem", "vibTremSpeed", "vibTremDepth" }))            return vibTrem;
             if (is ({ "channel85", "volume", "bright" }))                       return model == 2;
-            if (is ({ "reverb", "tremolo", "speed", "intensity" }))             return model == 2 && channel == 0;
+            if (is ({ "reverb", "tremolo" }))                                   return (model == 2 && channel == 0) || model == 3;
+            if (is ({ "speed", "intensity" }))                                  return (model == 2 && channel == 0) || (model == 3 && step ("tremolo") != 0);
+            if (is ({ "mode100", "gain", "master", "rectifier" }))              return model == 3;
         }
         else if (effect == "Graphic EQ")
         {
@@ -243,7 +246,7 @@ namespace EffectControls
             if (effect == "NAM Loader")         return { "input", "bass", "middle", "treble", "output" };
             if (effect == "IR Loader")          return { "previousIr", "nextIr", "mix", "level" };
             if (effect == "Exciter")            return { "tune", "drive", "harmonics", "mix" };
-            if (effect == "Guitar Amp")         return { "volume1", "volume2", "volume", "vibTremVolume", "vibTremDepth", "treble", "middle", "bass", "presence", "cut", "reverb", "intensity", "attenuator", "output" };
+            if (effect == "Guitar Amp")         return { "volume1", "volume2", "volume", "gain", "vibTremVolume", "vibTremDepth", "treble", "middle", "bass", "presence", "cut", "master", "reverb", "intensity", "attenuator", "output" };
             if (effect == "Clipper")            return { "ceiling" };
             if (effect == "Headphone Crossfeed") return { "amount", "angle" };
 
@@ -314,7 +317,7 @@ namespace EffectControls
         if (effect == "NAM Loader")         return 0xffc9a227;
         if (effect == "IR Loader")          return 0xffd9825b;
         if (effect == "Exciter")            return 0xff7fcfe0;
-        if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9 });
+        if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a });
         return 0;
     }
 }

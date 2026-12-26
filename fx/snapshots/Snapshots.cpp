@@ -153,8 +153,8 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                 // The Guitar Amp's channels, with controls of their own
                 if (auto* amp = dynamic_cast<GuitarAmpNode*> (&processor))
                 {
-                    const char* const channels[] = { "jacks", "channel30", "channel85" };
-                    auto& channel = amp->getParameterFor (channels[juce::jlimit (0, 2, i)]);
+                    const char* const channels[] = { "jacks", "channel30", "channel85", "mode100" };
+                    auto& channel = amp->getParameterFor (channels[juce::jlimit (0, 3, i)]);
                     const auto chosen = channel.getValue();
                     for (int c = 0; c < channel.getNumSteps(); ++c)
                     {
@@ -163,6 +163,17 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                         save ("-model" + juce::String (i + 1) + "-channel" + juce::String (c + 1));
                     }
                     channel.setValueNotifyingHost (chosen);
+
+                    // American 100 has two knobs more with its tremolo on
+                    if (i == GuitarAmpNode::american100)
+                    {
+                        auto& tremolo = amp->getParameterFor ("tremolo");
+                        const auto was = tremolo.getValue();
+                        tremolo.setValueNotifyingHost (1.0f);
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+                        save ("-model" + juce::String (i + 1) + "-tremolo");
+                        tremolo.setValueNotifyingHost (was);
+                    }
                 }
 
                 // Drive's circuits, each with knobs of its own

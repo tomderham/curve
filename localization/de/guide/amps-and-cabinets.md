@@ -4,18 +4,21 @@ Für einen Gitarrenverstärker nimm den Guitar Amp, oder lade ein Verstärkermod
 
 ## Guitar Amp
 
-Drei klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve berechnet jeweils die ganze Schaltung nach dem Schaltplan: die Röhren, die Klangregelung, den Ausgangsübertrager, die Last der Lautsprecher und das Netzteil, dessen Spannung bei härterem Spiel einbricht. Einiges geben die Schaltpläne nicht an, etwa zu Übertragern und Lautsprechern; diese Werte stammen aus Messungen ähnlicher Teile oder sind geschätzt.
+Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve berechnet jeweils die ganze Schaltung nach dem Schaltplan: die Röhren, die Klangregelung, den Ausgangsübertrager, die Last der Lautsprecher und das Netzteil, dessen Spannung bei härterem Spiel einbricht. Einiges geben die Schaltpläne nicht an, etwa zu Übertragern und Lautsprechern; diese Werte stammen aus Messungen ähnlicher Teile oder sind geschätzt.
 
 - **British 100** ist ein 100-W-Lead-Topteil, die Schaltung der späten 1960er in der Neuauflage der frühen 1990er: zwei Kanäle, vier EL34-Endröhren und kein Master-Regler.
 - **British 30** ist ein 30-W-Combo im Stil des AC30 mit Top Boost, die Schaltung der 1960er in der Neuauflage der 1990er: clean glockig, und er verzerrt früh. Er hat vier EL84-Endröhren und keine Gegenkopplung, daher prägen seine Lautsprecher den Klang stärker.
 - **American 85** ist ein 85-W-Combo im Stil des Twin Reverb aus den 1960ern mit vier 6L6GC-Endröhren: laut und clean, mit abgesenkten Mitten, Federhall und Tremolo.
+- **American 100** ist ein 100-W-High-Gain-Verstärker im Stil des Tremoverb aus den 1990ern mit Master-Lautstärke, Federhall, Tremolo und vier 6L6GC-Endröhren.
 - Er hat keine Box: Setze einen **IR Loader** mit einer Boxen-IR dahinter.
 - Die Reihe unter den Modellen legt fest, wo die Gitarre eingesteckt ist. British 100 und British 30 haben **Bright**, **Normal** oder **Bridged**: beide zugleich, mit einem kurzen Kabel dazwischen. **Plug Into** legt dann fest, in welchem Kanal die Gitarre steckt; das Kabel führt weiter zum anderen. Der Kanal am Ende des Kabels verliert etwas Höhen, daher klingt es mit der Gitarre in **Normal** etwas dunkler. Bei British 30 löschen sich die Bässe der beiden Kanäle teilweise aus, wie am Verstärker.
 - Der Kanal **Vib/Trem** von British 30 verbiegt mit **Vibrato** die Tonhöhe oder bewegt mit **Tremolo** den Pegel, in einer von drei Geschwindigkeiten. **Depth** stellt ein, wie stark beides wirkt, wie ein Trimmer im Inneren des Verstärkers.
 - Der Kanal **Vibrato** von American 85 hat den Hall, **Reverb**, und das **Tremolo**, das beim Original Vibrato heißt, mit **Speed** und **Intensity**. **Normal** hat beides nicht. **Bright** hebt die Höhen an, stärker bei niedriger **Volume**.
+- American 100 hat vier Modi. **Clean** bleibt clean, bis **Gain** weit aufgedreht ist, und **Blues** reicht von warm bis leicht verzerrt. **Vintage** hat viel Gain, von der Gegenkopplung der Endstufe gezügelt; **Modern** hat am meisten Gain und keine Gegenkopplung, ist also lauter und lockerer. Die Modi sind verschieden laut: Stelle jeden mit **Master** ein.
+- **Gain** bestimmt die Verzerrung von American 100; der größte Teil des Regelwegs liegt über 5. **Master** bestimmt, wie stark die Endstufe angesteuert wird. **Rectifier** auf **Tube** senkt die Versorgungsspannung und lässt sie bei härterem Spiel stärker einbrechen. **Speed** und **Intensity** erscheinen, wenn **Tremolo** an ist.
 - **Bright** und **Normal** sind die Lautstärken der beiden Kanäle. Ab etwa der Hälfte bringt mehr Lautstärke eher Verzerrung als Pegel.
 - **Treble**, **Middle** und **Bass** beeinflussen sich gegenseitig, wie am Verstärker. Bei starker Verzerrung hält wenig **Bass** den Klang straff. Stehen alle drei auf 0, kommt bei American 85 kaum Ton heraus, wie am Verstärker.
-- **Presence**, bei British 100, fügt Höhen in der Endstufe hinzu, nach den anderen Reglern.
+- **Presence**, bei British 100 und American 100, fügt Höhen in der Endstufe hinzu, nach den anderen Reglern. Im Modus **Modern** von American 100 geschieht das stattdessen vor der Endstufe.
 - **Cut**, bei British 30, nimmt in der Endstufe Höhen weg: höher ist dunkler.
 - **Sensitivity**, bei British 100, wählt die Buchse High oder Low des Kanals. **Low** halbiert den Pegel der Gitarre.
 - **Bypass Cap**, im Kanal Bright von British 30, ist ein Kondensator im Top Boost, der manchen späteren Verstärkern fehlte. **Off** gibt dem Kanal etwa 8 dB weniger Verstärkung, sodass er am Regler **Bright** länger sauber bleibt.

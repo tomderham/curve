@@ -4,18 +4,21 @@ Para un amplificador de guitarra, usa Guitar Amp, o carga un modelo de amplifica
 
 ## Guitar Amp
 
-Tres amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
+Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
 
 - **British 100** es un cabezal lead de 100 W, el diseño de finales de los 60 en su reedición de principios de los 90: dos canales, cuatro válvulas de salida EL34 y sin volumen master.
 - **British 30** es un combo de 30 W al estilo del AC30 con top boost, el diseño de los 60 en su reedición de los 90: brillante y campanilleante en limpio, y distorsiona pronto. Tiene cuatro válvulas de salida EL84 y no tiene realimentación, así que sus altavoces influyen más en el tono.
 - **American 85** es un combo de 85 W de los 60 al estilo del Twin Reverb, con cuatro válvulas de salida 6L6GC: potente y limpio, con los medios recortados, reverb de muelles y trémolo.
+- **American 100** es un amplificador de alta ganancia de 100 W de los 90 al estilo del Tremoverb, con volumen maestro, reverb de muelles, trémolo y cuatro válvulas de salida 6L6GC.
 - No tiene gabinete: pon después un **IR Loader** con una IR de gabinete.
 - La fila bajo los modelos define dónde se conecta la guitarra. British 100 y British 30 tienen **Bright**, **Normal** o **Bridged**: los dos a la vez, con un cable corto entre ellos. **Plug Into** define entonces a qué canal va la guitarra; el cable sigue hasta el otro. El canal al final del cable pierde algo de agudos, así que con la guitarra en **Normal** suena un poco más oscuro. En British 30, los graves de los dos canales se cancelan en parte, como en el amplificador.
 - El canal **Vib/Trem** de British 30 desvía la afinación con **Vibrato** o mueve el nivel con **Tremolo**, a una de tres velocidades. **Depth** define la intensidad de ambos, como un ajuste interno del amplificador.
 - El canal **Vibrato** de American 85 tiene la **Reverb** y el **Tremolo**, que el original llama vibrato, con **Speed** e **Intensity**. **Normal** no tiene ninguno de los dos. **Bright** realza los agudos, más con el **Volume** bajo.
+- American 100 tiene cuatro modos. **Clean** se mantiene limpio hasta que **Gain** está bastante alto, y **Blues** va de un sonido cálido a una distorsión ligera. **Vintage** es de alta ganancia, contenida por la realimentación de la etapa de potencia, y **Modern** tiene la mayor ganancia y ninguna realimentación, así que suena más fuerte y más suelto. Los modos tienen niveles distintos: ajusta cada uno con **Master**.
+- **Gain** ajusta la distorsión de American 100, y la mayor parte de su recorrido está por encima de 5. **Master** ajusta cuánto se exige a la etapa de potencia. **Rectifier** en **Tube** baja la tensión de alimentación y deja que ceda más cuando tocas más fuerte. **Speed** e **Intensity** aparecen con **Tremolo** activado.
 - **Bright** y **Normal** son los volúmenes de los dos canales. A partir de la mitad, más o menos, subir el volumen añade distorsión más que nivel.
 - **Treble**, **Middle** y **Bass** se afectan entre sí, como en el amplificador. Con mucha distorsión, poco **Bass** mantiene el sonido firme. Con los tres a 0, American 85 apenas suena, como el amplificador.
-- **Presence**, en British 100, añade agudos en la etapa de potencia, después de los demás controles.
+- **Presence**, en British 100 y American 100, añade agudos en la etapa de potencia, después de los demás controles. En el modo **Modern** de American 100 lo hace antes de la etapa de potencia.
 - **Cut**, en British 30, quita agudos en la etapa de potencia: más alto es más oscuro.
 - **Sensitivity**, en British 100, elige la entrada High o Low del canal. **Low** reduce a la mitad el nivel de la guitarra.
 - **Bypass Cap**, en el canal Bright de British 30, es un condensador del top boost que algunos amplificadores posteriores no llevaban. **Off** da al canal unos 8 dB menos de ganancia, así que se mantiene limpio hasta más arriba en el control **Bright**.

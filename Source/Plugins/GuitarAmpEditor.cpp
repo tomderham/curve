@@ -19,8 +19,8 @@
 
 namespace
 {
-    // By model: a gold panel, a copper one, and blue on black
-    const juce::Colour accentColours[] { juce::Colour (0xffd4af52), juce::Colour (0xffd08a5c), juce::Colour (0xff8fb7d9) };
+    // By model: a gold panel, a copper one, blue on black, and red
+    const juce::Colour accentColours[] { juce::Colour (0xffd4af52), juce::Colour (0xffd08a5c), juce::Colour (0xff8fb7d9), juce::Colour (0xffd0564a) };
 }
 
 //==============================================================================
@@ -41,8 +41,8 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        makeGroup (models, "model", {}, { "British 100", "British 30", "American 85" }, 4,
-                   { "A 100 W lead head, with no master volume", "A 30 W combo with a top boost, vibrato and tremolo", "A clean 85 W combo with spring reverb and tremolo" });
+        makeGroup (models, "model", {}, { "British 100", "British 30", "American 85", "American 100" }, 4,
+                   { "A 100 W lead head, with no master volume", "A 30 W combo with a top boost, vibrato and tremolo", "A clean 85 W combo with spring reverb and tremolo", "A high gain 100 W amp with a master volume, reverb and tremolo" });
         makeGroup (jacks, "jacks", {}, { "Bright", "Normal", "Bridged" }, 1,
                    { "Plug into the bright channel", "Plug into the normal channel", "Play both channels, with a cable from one to the other" });
         makeGroup (channel30, "channel30", {}, { "Bright", "Normal", "Bridged", "Vib/Trem" }, 5,
@@ -50,6 +50,9 @@ public:
                      "Plug into the vibrato and tremolo channel" });
         makeGroup (channel85, "channel85", {}, { "Vibrato", "Normal" }, 6,
                    { "The channel with the reverb and the tremolo", "The channel without reverb or tremolo" });
+        makeGroup (mode100, "mode100", {}, { "Clean", "Vintage", "Blues", "Modern" }, 13,
+                   { "Clean, until Gain is well up", "High gain, held in by the power amp's feedback", "From warm to a light distortion", "The most gain, with a looser and louder power amp" });
+        makeGroup (rectifier, "rectifier", "Rectifier", { "Silicon", "Tube" }, 14, { "The tighter, louder power supply", "A power supply that gives more as you play harder" });
         makeGroup (vibTrem, "vibTrem", "Effect", { "Vibrato", "Tremolo" }, 7, { "Bends the pitch", "Moves the level" });
         makeGroup (vibTremSpeed, "vibTremSpeed", "Speed", { "Slow", "Medium", "Fast" }, 8, { "About 6 a second", "About 7 a second", "About 8 a second" });
         makeGroup (bright, "bright", "Bright", { "Off", "On" }, 9, { "The highs as they are", "Lifts the highs, more at a low Volume" });
@@ -69,6 +72,8 @@ public:
         addKnob ("middle", "Middle", "The amp's middle");
         addKnob ("bass", "Bass", "The amp's bass");
         addKnob ("presence", "Presence", "Adds highs in the power amp, after the other knobs");
+        addKnob ("gain", "Gain", "The distortion, before the tone controls");
+        addKnob ("master", "Master", "How hard the power amp is driven, and so how loud it is");
         addKnob ("cut", "Cut", "Takes off highs in the power amp: higher is darker");
         addKnob ("vibTremVolume", "Volume", "This channel's volume: more also distorts more");
         addKnob ("vibTremDepth", "Depth", "How strong the vibrato or tremolo is");
@@ -112,11 +117,11 @@ public:
         titleLabel.setBounds (L::title (width));
         graph.setBounds (content.getLocalBounds());
         graph.setAreas (L::panel (width, panelBottom), L::well (width, wellTop, wellHeight));
-        placeGroup (models, width / 2 - 150, L::tabsTop, 300, L::tabsHeight);
-        for (auto* g : { &jacks, &channel30, &channel85 })
+        placeGroup (models, width / 2 - 200, L::tabsTop, 400, L::tabsHeight);
+        for (auto* g : { &jacks, &channel30, &channel85, &mode100 })
             placeGroup (*g, width / 2 - g->buttons.size() * 42, channelsTop, g->buttons.size() * 84, 20);
 
-        // The amp's row, in the middle: up to six knobs as wide as each other, or seven a little narrower
+        // The amp's row, in the middle: up to six knobs as wide as each other, or more a little narrower
         const auto row = getRow();
         const int slotWidth = (width - 20) / juce::jmax (6, (int) row.size()), first = (width - slotWidth * (int) row.size()) / 2;
         for (size_t i = 0; i < row.size(); ++i)
@@ -139,9 +144,10 @@ public:
         for (auto* g : { &bright, &bypassCap })
             placeGroupWithCaption (*g, 87, below + 20, 76);
         placeKnob ("output", 164, below, 78, L::ownKnobHeight);
-        placeGroupWithCaption (plugInto, 243, below + 20, 94);
-        for (auto* g : { &sensitivity, &tremolo })
-            placeGroupWithCaption (*g, 252, below + 20, 76);
+        for (auto* g : { &plugInto, &rectifier })
+            placeGroupWithCaption (*g, 243, below + 20, 94);
+        placeGroupWithCaption (sensitivity, 252, below + 20, 76);
+        placeGroupWithCaption (tremolo, shown[0] == GuitarAmpNode::american100 ? 87 : 252, below + 20, 76);   // the rectifier has its place
         placeGroupWithCaption (oversampling, 345, below + 20, 76);
     }
 
@@ -164,6 +170,9 @@ private:
         if (model == GuitarAmpNode::american85)
             return channel == 0 ? std::vector<const char*> { "volume", "treble", "middle", "bass", "reverb", "speed", "intensity" }
                                 : std::vector<const char*> { "volume", "treble", "middle", "bass" };
+        if (model == GuitarAmpNode::american100)
+            return shownTremolo ? std::vector<const char*> { "gain", "treble", "middle", "bass", "presence", "master", "reverb", "speed", "intensity" }
+                                : std::vector<const char*> { "gain", "treble", "middle", "bass", "presence", "master", "reverb" };
         if (model == GuitarAmpNode::british30)
             switch (channel)
             {
@@ -182,13 +191,14 @@ private:
     std::array<int, 2> getShown() const
     {
         const int model = node.getModel();
-        return { model, getIndex (model == GuitarAmpNode::british30 ? "channel30" : model == GuitarAmpNode::american85 ? "channel85" : "jacks") };
+        return { model, getIndex (model == GuitarAmpNode::british30 ? "channel30" : model == GuitarAmpNode::american85 ? "channel85" : model == GuitarAmpNode::american100 ? "mode100" : "jacks") };
     }
 
     /** Only the controls that the amp and its channel have. */
     void showControls()
     {
         shown = getShown();
+        shownTremolo = getIndex ("tremolo") != 0;
         const int model = shown[0], channel = shown[1];
         for (auto& [id, k] : knobs)
             if (id != "input" && id != "output")
@@ -199,27 +209,29 @@ private:
 
         showGroup (jacks, model == GuitarAmpNode::british100);
         showGroup (sensitivity, model == GuitarAmpNode::british100 && channel != GuitarAmpNode::bridged);
-        showGroup (plugInto, model != GuitarAmpNode::american85 && channel == GuitarAmpNode::bridged);
+        showGroup (plugInto, model <= GuitarAmpNode::british30 && channel == GuitarAmpNode::bridged);
         showGroup (channel30, model == GuitarAmpNode::british30);
         showGroup (bypassCap, model == GuitarAmpNode::british30 && (channel == GuitarAmpNode::bright || channel == GuitarAmpNode::bridged));
         for (auto* g : { &vibTrem, &vibTremSpeed })
             showGroup (*g, model == GuitarAmpNode::british30 && channel == GuitarAmpNode::vibTrem);
         showGroup (channel85, model == GuitarAmpNode::american85);
         showGroup (bright, model == GuitarAmpNode::american85);
-        showGroup (tremolo, model == GuitarAmpNode::american85 && channel == ComboDsp::American85Controls::vibrato);
+        showGroup (tremolo, model == GuitarAmpNode::american100 || (model == GuitarAmpNode::american85 && channel == ComboDsp::American85Controls::vibrato));
+        showGroup (mode100, model == GuitarAmpNode::american100);
+        showGroup (rectifier, model == GuitarAmpNode::american100);
 
-        const auto colour = accentColours[juce::jlimit (0, 2, model)];
+        const auto colour = accentColours[juce::jlimit (0, 3, model)];
         for (auto& [id, k] : knobs)
         {
             k->slider.setColour (juce::Slider::rotarySliderFillColourId, colour);
             k->slider.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
-        for (auto* g : { &models, &jacks, &channel30, &channel85, &vibTrem, &vibTremSpeed, &bright, &tremolo, &sensitivity, &bypassCap, &plugInto, &oversampling })
+        for (auto* g : { &models, &jacks, &channel30, &channel85, &mode100, &vibTrem, &vibTremSpeed, &bright, &rectifier, &tremolo, &sensitivity, &bypassCap, &plugInto, &oversampling })
             for (auto* b : g->buttons)
                 b->setColour (juce::TextButton::buttonOnColourId, colour);
 
         // The channels, a level under the models, as Drive's circuits: only names, the chosen one's on a tint
-        for (auto* g : { &jacks, &channel30, &channel85 })
+        for (auto* g : { &jacks, &channel30, &channel85, &mode100 })
             for (auto* b : g->buttons)
             {
                 b->setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
@@ -233,7 +245,7 @@ private:
     std::vector<float> pictureKey() const
     {
         std::vector<float> key;
-        for (const auto* id : { "model", "jacks", "channel30", "channel85", "sensitivity", "bypassCap", "plugInto", "volume1", "volume2", "volume", "vibTremVolume", "bright", "vibTrem",
+        for (const auto* id : { "model", "jacks", "channel30", "channel85", "mode100", "rectifier", "gain", "master", "sensitivity", "bypassCap", "plugInto", "volume1", "volume2", "volume", "vibTremVolume", "bright", "vibTrem",
                                 "treble", "middle", "bass", "presence", "cut", "attenuator" })
             key.push_back (node.getParameterFor (id).getValue());
         return key;
@@ -247,12 +259,16 @@ private:
         auto american = node.getAmerican85Controls();
         american.reverb = 0.0;
         american.vibratoOn = false;
+        auto highGain = node.getAmerican100Controls();
+        highGain.reverb = 0.0;
+        highGain.tremolo = false;
         const int model = node.getModel();
-        worker.request ([model, head = node.getControls(), british = node.getBritish30Controls(), american, this]
+        worker.request ([model, head = node.getControls(), british = node.getBritish30Controls(), american, highGain, this]
         {
             constexpr double low = Curve::Faceplate::GraphPanel::spectrumLowHz, high = Curve::Faceplate::GraphPanel::spectrumHighHz;
             auto response = model == GuitarAmpNode::british30  ? ComboDsp::previewResponse<ComboDsp::British30> (british, low, high, 160)
                           : model == GuitarAmpNode::american85 ? ComboDsp::previewResponse<ComboDsp::American85> (american, low, high, 160)
+                          : model == GuitarAmpNode::american100 ? ComboDsp::previewResponse<ComboDsp::American100> (highGain, low, high, 160)
                                                                : AmpDsp::previewResponse (head, low, high, 160);
             return std::function<void()> ([this, model, db = std::move (response)]
             {
@@ -263,14 +279,14 @@ private:
                 std::vector<float> line;
                 for (const double v : db)
                     line.push_back ((float) (v - middle));
-                graph.setSpectrum ({ { std::move (line), "tone, played quietly" } }, accentColours[juce::jlimit (0, 2, model)], {}, -30.0f, 24.0f);
+                graph.setSpectrum ({ { std::move (line), "tone, played quietly" } }, accentColours[juce::jlimit (0, 3, model)], {}, -30.0f, 24.0f);
             });
         });
     }
 
     void timerCallback() override
     {
-        if (getShown() != shown)
+        if (getShown() != shown || (shown[0] == GuitarAmpNode::american100 && (getIndex ("tremolo") != 0) != shownTremolo))
             showControls();
         if (pictureKey() != shownKey)
             requestPicture();
@@ -280,9 +296,10 @@ private:
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> shownKey;
     std::array<int, 2> shown {};   // the model and its channel
+    bool shownTremolo = false;     // American 100 shows Speed and Intensity only with it on
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };
     juce::Label titleLabel;
-    Group models, jacks, channel30, channel85, vibTrem, vibTremSpeed, bright, tremolo, sensitivity, bypassCap, plugInto, oversampling;
+    Group models, jacks, channel30, channel85, mode100, rectifier, vibTrem, vibTremSpeed, bright, tremolo, sensitivity, bypassCap, plugInto, oversampling;
     InternalButtonBinding bypassBinding { node.getBypassParam(), bypassSwitch };
 
     // Last, so it stops before anything its results use goes

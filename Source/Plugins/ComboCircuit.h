@@ -632,24 +632,34 @@ private:
         }
     }
 
+    /** Adds a matrix's product with x to the sums, from one row to another: sixteen rows at a time, each block's
+        sums kept in registers across the columns, rather than read and written again for each. */
+    template <int stride, int columns, int from, int to>
+    static void addProduct (double* __restrict sums, const double* __restrict matrix, const double* __restrict x) noexcept
+    {
+        constexpr int left = to - from, block = left >= 16 ? 16 : left >= 8 ? 8 : left >= 4 ? 4 : left >= 2 ? 2 : 1;
+        double part[block];
+        for (int r = 0; r < block; ++r)
+            part[r] = sums[from + r];
+        for (int c = 0; c < columns; ++c)
+        {
+            const double* const column = matrix + c * stride + from;
+            const double by = x[c];
+            for (int r = 0; r < block; ++r)
+                part[r] += column[r] * by;
+        }
+        for (int r = 0; r < block; ++r)
+            sums[from + r] = part[r];
+        if constexpr (left > block)
+            addProduct<stride, columns, from + block, to> (sums, matrix, x);
+    }
+
     void solve (const Matrices& m, const std::array<double, NS>& history, const Inputs& u,
                 std::array<double, NS>& next, Outputs& y) noexcept
     {
         std::array<double, stacked> z {};
-        for (int c = 0; c < NS; ++c)
-        {
-            const double x = history[(size_t) c];
-            const double* col = m.fromStates.data() + c * stacked;
-            for (int r = 0; r < stacked; ++r)
-                z[(size_t) r] += col[r] * x;
-        }
-        for (int c = 0; c < NU; ++c)
-        {
-            const double x = u[(size_t) c];
-            const double* col = m.fromInputs.data() + c * stacked;
-            for (int r = 0; r < stacked; ++r)
-                z[(size_t) r] += col[r] * x;
-        }
+        addProduct<stacked, NS, 0, stacked> (z.data(), m.fromStates.data(), history.data());
+        addProduct<stacked, NU, 0, stacked> (z.data(), m.fromInputs.data(), u.data());
 
         const double* K = m.fromCurrents.data();
         std::array<double, 3 * NC> slopes;
@@ -660,7 +670,7 @@ private:
         for (; iteration < mostSteps && ! solved; ++iteration)
         {
             // r = v - p - K f(v)
-            std::array<double, NC> res;
+            std::array<double, NC> res, amps;
             for (int c = 0; c < NC; ++c)
                 res[(size_t) c] = w[(size_t) c] - z[(size_t) c];
             for (const auto& d : net.devices)
@@ -669,14 +679,12 @@ private:
                 d.evaluate (w.data() + d.first, f.data() + d.first, df);
                 for (int j = 0; j < d.size; ++j)
                 {
-                    const double* k = K + (d.first + j) * stacked;
-                    const double amps = f[(size_t) (d.first + j)];
-                    for (int r = 0; r < NC; ++r)
-                        res[(size_t) r] -= k[r] * amps;
+                    amps[(size_t) (d.first + j)] = -f[(size_t) (d.first + j)];
                     for (int c = 0; c < d.size; ++c)
                         slopes[(size_t) (3 * (d.first + c) + j)] = df[j * d.size + c];
                 }
             }
+            addProduct<stacked, NC, 0, NC> (res.data(), K, amps.data());
 
             // Many steps in, it's going to and fro across a corner: from here a step is halved
             // unless the next one, by the same Jacobian, would be shorter (Deuflhard's test)
@@ -764,13 +772,7 @@ private:
         }
         mostIterations = std::max (mostIterations, iteration);
 
-        for (int c = 0; c < NC; ++c)
-        {
-            const double x = f[(size_t) c];
-            const double* col = K + c * stacked;
-            for (int r = NC; r < stacked; ++r)
-                z[(size_t) r] += col[r] * x;
-        }
+        addProduct<stacked, NC, NC, stacked> (z.data(), K, f.data());
         for (int k = 0; k < NS; ++k)
             next[(size_t) k] = z[(size_t) (NC + k)];
         for (int k = 0; k < NY; ++k)
@@ -798,17 +800,18 @@ private:
         return std::sqrt (sum);
     }
 
-    /** A matrix's LU factors, by column, with partial pivoting. Every loop down a column but the
-        last's is its full length, with zeros where there's nothing to do, so that it compiles to
-        vector instructions with no remainder worked out as it runs. */
+    /** A matrix, by column, and in its place its inverse (Gauss and Jordan's elimination, with partial pivoting).
+        That takes twice the sums of LU factors, but each solution is then a product, in which nothing waits for
+        the unknown before it. Every loop is a whole column, so that it compiles to vector instructions with no
+        remainder worked out as it runs. */
     struct Factors
     {
         std::array<double, NC * NC> m;
-        std::array<double, NC> inverses;
-        std::array<int, NC> swaps;
 
+        /** Turns m into its inverse. False if it has none. */
         bool decompose() noexcept
         {
+            std::array<int, NC> swaps;
             for (int k = 0; k < NC; ++k)
             {
                 double* const pivotColumn = m.data() + k * NC;
@@ -822,43 +825,36 @@ private:
                 if (best != k)
                     for (int c = 0; c < NC; ++c)
                         std::swap (m[(size_t) (c * NC + k)], m[(size_t) (c * NC + best)]);
-                const double inverse = inverses[(size_t) k] = 1.0 / pivotColumn[k];
-                double below[NC];
+
+                const double inverse = 1.0 / pivotColumn[k];
+                double share[NC];
                 for (int i = 0; i < NC; ++i)
-                    below[i] = i > k ? pivotColumn[i] * inverse : 0.0;
-                for (int c = k + 1; c < NC; ++c)
+                    share[i] = -pivotColumn[i] * inverse;
+                share[k] = inverse;
+                for (int i = 0; i < NC; ++i)
+                    pivotColumn[i] = 0.0;
+                pivotColumn[k] = 1.0;
+                for (int c = 0; c < NC; ++c)
                 {
                     double* const col = m.data() + c * NC;
                     const double top = col[k];
+                    col[k] = 0.0;
                     for (int i = 0; i < NC; ++i)
-                        col[i] -= below[i] * top;
+                        col[i] += share[i] * top;
                 }
-                for (int i = k + 1; i < NC; ++i)
-                    pivotColumn[i] = below[i];
             }
+            for (int k = NC - 1; k >= 0; --k)   // rows swapped before are columns swapped after
+                if (swaps[(size_t) k] != k)
+                    for (int i = 0; i < NC; ++i)
+                        std::swap (m[(size_t) (k * NC + i)], m[(size_t) (swaps[(size_t) k] * NC + i)]);
             return true;
         }
 
         void solve (std::array<double, NC>& r) const noexcept
         {
-            for (int k = 0; k < NC; ++k)
-                if (swaps[(size_t) k] != k)
-                    std::swap (r[(size_t) k], r[(size_t) swaps[(size_t) k]]);
-            for (int k = 0; k < NC; ++k)
-            {
-                const double* const col = m.data() + k * NC;
-                const double x = r[(size_t) k];
-                for (int i = k + 1; i < NC; ++i)
-                    r[(size_t) i] -= col[i] * x;
-            }
-            for (int k = NC - 1; k >= 0; --k)
-            {
-                const double* const col = m.data() + k * NC;
-                const double x = r[(size_t) k] * inverses[(size_t) k];
-                for (int i = 0; i < k; ++i)
-                    r[(size_t) i] -= col[i] * x;
-                r[(size_t) k] = x;
-            }
+            const auto right = r;
+            r.fill (0.0);
+            addProduct<NC, NC, 0, NC> (r.data(), m.data(), right.data());
         }
     };
 
