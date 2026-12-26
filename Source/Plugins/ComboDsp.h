@@ -37,6 +37,7 @@
 #include <type_traits>
 #include <vector>
 #include "ComboCircuit.h"
+#include "ReverbSpringDsp.h"
 #include "TremoloDsp.h"
 
 //==============================================================================
@@ -841,102 +842,6 @@ private:
 };
 
 //==============================================================================
-/** A reverb tank's springs: each a long line that delays the highs more than the lows, up to its
-    cutoff, and sends what arrives back again (after Valimaki, Parker and Abel, "Parametric
-    Spring Reverberation Effect", JAES 2010). The drawing has only "Reverb Unit": the lengths, decay
-    and cutoffs are those of the long-decay tank the amp came with, about. */
-class SpringTank
-{
-public:
-    void prepare (double sampleRate)
-    {
-        springs[0].prepare (sampleRate, 0.033, 4300.0, 2.6);
-        springs[1].prepare (sampleRate, 0.041, 4000.0, 2.9);
-        reset();
-    }
-    void reset() noexcept
-    {
-        for (auto& s : springs)
-            s.reset();
-    }
-    double process (double x) noexcept { return 0.5 * (springs[0].process (x) - springs[1].process (x)); }
-
-private:
-    static constexpr int sections = 80;
-    static constexpr double coefficient = 0.62;
-
-    struct Spring
-    {
-        void prepare (double sampleRate, double seconds, double cutoff, double decaySeconds)
-        {
-            // Each section an all-pass of a stretched unit delay, K samples, so that the chirp's end is at the cutoff
-            const double k = std::max (1.5, sampleRate / (2.0 * cutoff));
-            stretch = std::max (1, (int) std::floor (k - 0.5));
-            const double part = k - stretch;
-            fraction = (1.0 - part) / (1.0 + part);
-            lines.assign ((size_t) (sections * stretch), 0.0);
-            const double lowDelay = sections * k * (1.0 - coefficient) / (1.0 + coefficient);
-            const int oneWay = std::max (1, (int) std::round (seconds * sampleRate - lowDelay));
-            arrival.assign ((size_t) oneWay, 0.0);
-            loop.assign ((size_t) std::max (1, (int) std::round (2.0 * seconds * sampleRate - lowDelay)), 0.0);
-            feedback = -std::pow (10.0, -3.0 * 2.0 * seconds / decaySeconds);
-            const double q[3] { 0.5176, 0.7071, 1.9319 };
-            for (size_t n = 0; n < 3; ++n)
-                lowPass[n].setLowPass (0.95 * cutoff, q[n], sampleRate);
-            highPass.setHighPass (90.0, 0.7071, sampleRate);
-        }
-        void reset() noexcept
-        {
-            for (auto* line : { &lines, &arrival, &loop })
-                std::fill (line->begin(), line->end(), 0.0);
-            inner.fill ({});
-            for (auto& b : lowPass)
-                b.reset();
-            highPass.reset();
-            at = arriving = looping = 0;
-        }
-        double process (double x) noexcept
-        {
-            double y = highPass.process (x) + feedback * loop[(size_t) looping];
-            double* slot = lines.data() + at * sections;
-            for (int n = 0; n < sections; ++n)
-            {
-                // (a + A(z) z^-K) / (1 + a A(z) z^-K), A the fraction's all-pass
-                auto& f = inner[(size_t) n];
-                const double late = slot[n];
-                const double delayed = fraction * late + f.x - fraction * f.y;
-                f.x = late;
-                f.y = delayed;
-                const double w = y - coefficient * delayed;
-                slot[n] = w;
-                y = coefficient * w + delayed;
-            }
-            if (++at >= stretch)
-                at = 0;
-            for (auto& b : lowPass)
-                y = b.process (y);
-            loop[(size_t) looping] = y;
-            if (++looping >= (int) loop.size())
-                looping = 0;
-            const double out = arrival[(size_t) arriving];
-            arrival[(size_t) arriving] = y;
-            if (++arriving >= (int) arrival.size())
-                arriving = 0;
-            return out;
-        }
-
-        struct Inner { double x = 0.0, y = 0.0; };
-        std::vector<double> lines, arrival, loop;
-        std::array<Inner, sections> inner {};
-        std::array<SaturationDsp::Biquad, 3> lowPass;
-        SaturationDsp::Biquad highPass;
-        int stretch = 1, at = 0, arriving = 0, looping = 0;
-        double fraction = 0.0, feedback = 0.0;
-    };
-    std::array<Spring, 2> springs;
-};
-
-//==============================================================================
 /** The American combo's controls, 0 to 1. Each channel has its own on the amp; here they're the chosen one's. */
 struct American85Controls
 {
@@ -1447,7 +1352,7 @@ private:
     DriverCircuit driver;
     RecoveryCircuit recovery;
     PowerCircuit power;
-    SpringTank tank;
+    ReverbDsp::SpringTank tank;
     Oscillator oscillator;
     Supply supply { 130.0, 35e-6, 4.0, 80.0, 20e-6 };
 

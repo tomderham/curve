@@ -25,7 +25,8 @@
     An internal AudioProcessor for an everyday algorithmic reverb, tuned for synths:
     Mix, Pre-delay, Size, Decay and Modulation, then Low Cut, High Cut, Low Decay,
     High Decay and Width, with Freeze, and Character: Modern, a 1980s digital reverb
-    (Vintage, Lo-Fi), a studio plate (Plate) or an ambient wash (Cloud). Shimmer (Off, Input, Regen, Both, with Amount,
+    (Vintage, Lo-Fi), a studio plate (Plate), an ambient wash (Cloud) or a guitar amp's springs
+    (Spring, with Dwell). Shimmer (Off, Input, Regen, Both, with Amount,
     Interval and Interval 2) and Bloom (its time, and Bloom Feedback) work with every Character.
     See ReverbDsp.
 
@@ -87,9 +88,10 @@ public:
     InternalParameter& getInterval2Parameter() noexcept   { return *interval2Param; }
     InternalParameter& getBloomParameter() noexcept       { return *bloomParam; }
     InternalParameter& getBloomFeedbackParameter() noexcept { return *bloomFeedbackParam; }
+    InternalParameter& getDwellParameter() noexcept       { return *dwellParam; }
 
     /** Character's choices, as shown and saved: ReverbDsp::Character's order. */
-    static constexpr std::array<const char*, 5> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate", "Cloud" };
+    static constexpr std::array<const char*, 6> characterNames { "Modern", "Vintage", "Lo-Fi", "Plate", "Cloud", "Spring" };
 
     /** Shimmer's modes, as shown and saved: ReverbDsp::ShimmerMode's order. */
     static constexpr std::array<const char*, 4> shimmerNames { "Off", "Input", "Regen", "Both" };
@@ -137,6 +139,7 @@ private:
     InternalParameter* interval2Param = nullptr;
     InternalParameter* bloomParam = nullptr;
     InternalParameter* bloomFeedbackParam = nullptr;
+    InternalParameter* dwellParam = nullptr;
     InternalParameter* bypassParam = nullptr;
 
     // Loading one leaves Bypass and Freeze as they are

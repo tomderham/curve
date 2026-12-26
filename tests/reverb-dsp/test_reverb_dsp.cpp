@@ -2,7 +2,8 @@
 // controls at several sample rates, the low and high decay, Freeze, stability while the
 // controls move, stereo, Mix, sleeping, sound already playing at a reset, Character (Vintage
 // and Lo-Fi), the Plate (its bank against full-rate modes, decay, dispersion, stereo, level,
-// Freeze, switching), and the cost. Build and run: tests/reverb-dsp/run.sh
+// Freeze, switching), the Spring (arrivals, echoes, decay, Dwell, level, Freeze, switching), and
+// the cost. Build and run: tests/reverb-dsp/run.sh
 
 #include "../../Source/Plugins/ReverbDsp.h"
 
@@ -878,9 +879,9 @@ int main()
             double worst = -400.0;
             for (int offset : { 0, 5, 11 })
             {
-                Plate p;
+                ModalBank p;
                 p.setDecay (2.0, 0.6, 0.5, false);
-                p.prepare (rate);
+                p.prepare (rate, plateModes (rate));
                 const int d = p.delaySamples(), length = (int) (0.12 * rate);
                 std::vector<float> left ((size_t) (length + d + offset)), right (left.size());
                 for (size_t n = 0; n < left.size(); ++n)
@@ -1089,6 +1090,8 @@ int main()
             c.character = plate;
             const double plateLevel = power (run (c, in, rate).left, rate, 3.0, 6.0);
             checkRange ("Plate: wet level re Modern, defaults, mono pink noise (dB)", db (plateLevel / modern), -1.0, 1.0);
+            c.character = spring;
+            checkRange ("Spring: the same (dB)", db (power (run (c, in, rate).left, rate, 3.0, 6.0) / modern), -1.5, 1.5);
         }
 
         // As loud at every rate: a mid tone, the same at each
@@ -1152,6 +1155,104 @@ int main()
             for (size_t p = 0; p < rest.left.size(); p += 512)
                 r.process (rest.left.data() + p, rest.right.data() + p, false, 512);
             checkTrue ("Plate: asleep 12 s after a burst at Decay 2 s", r.isAsleep());
+        }
+    }
+
+    std::printf ("\nSpring\n");
+    {
+        const double rate = 48000.0;
+        const auto springPlain = [] (double decaySeconds)
+        {
+            auto c = plain (decaySeconds);
+            c.character = spring;
+            c.preDelayMs = 20.0;
+            c.dwell = 0.0;
+            return c;
+        };
+        checkRange ("Spring: modes, about one for each turn", (double) springModes (rate).modes.size(), 900.0, 1000.0);
+        checkRange ("Spring: the first coil's transition frequency (Hz)",
+                    SpringModel::waveHz (SpringModel::coils[0].radiusMetres, SpringModel::slowestWavenumber (SpringModel::coils[0].radiusMetres)), 4250.0, 4350.0);
+
+        // The highs come last: when each band's first chirp is at its peak, one way along the two
+        // springs being 33 and 41 ms at low frequencies
+        for (double r : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto ir = run (springPlain (2.0), impulse (r, 1.0), r).left;
+            const auto arrival = [&] (double hz)
+            {
+                const auto y = bandPass (bandPass (ir, hz, 4.0, r), hz, 4.0, r);
+                size_t best = 0;
+                for (size_t n = (size_t) (0.02 * r); n < (size_t) (0.085 * r); ++n)
+                    if (std::abs (y[n]) > std::abs (y[best]))
+                        best = n;
+                return 1000.0 * (double) best / r - 20.0;
+            };
+            char name[96];
+            std::snprintf (name, sizeof name, "Spring: 1 kHz arrives, at %.1f kHz (ms)", r / 1000.0);
+            checkRange (name, arrival (1000.0), 32.0, 44.0);
+            checkRange ("Spring: 3.5 kHz arrives after 1 kHz (ms)", arrival (3500.0) - arrival (1000.0), 6.0, 35.0);
+        }
+
+        const auto ir = run (springPlain (2.0), impulse (rate, 6.0), rate);
+        {
+            // A muted note bubbles: the first echoes come apart, 66 and 82 ms after the first arrivals
+            const auto y = bandPass (ir.left, 800.0, 1.4, rate);
+            const double first = power (y, rate, 0.052, 0.072), between = power (y, rate, 0.088, 0.112), again = power (y, rate, 0.118, 0.138);
+            checkRange ("Spring: between the echoes, re the first (dB)", db (between / first), -200.0, -10.0);
+            checkRange ("Spring: between the echoes, re the second (dB)", db (between / again), -200.0, -10.0);
+        }
+        const auto above = fourthOrder (fourthOrder (ir.left, 8000.0, true, rate), 8000.0, true, rate);
+        checkRange ("Spring: above 8 kHz, re the whole (dB)", db (power (above, rate, 0.02, 1.0) / power (ir.left, rate, 0.02, 1.0)), -200.0, -30.0);
+        checkRange ("Spring: correlation of left and right, impulse", correlation (ir.left, ir.right), 0.2, 0.95);
+        for (double decay : { 1.0, 3.0 })
+        {
+            const auto out = run (springPlain (decay), impulse (rate, decay * 2.0 + 1.0), rate);
+            char name[96];
+            std::snprintf (name, sizeof name, "Spring: RT60 at 1 kHz / Decay %.0f s", decay);
+            checkRange (name, rt60 (bandPass (out.left, 1000.0, 1.4, rate), rate) / decay, 0.85, 1.15);
+        }
+
+        // Dwell: clean at 0, harmonics at the top, and a middling level about as loud
+        const auto toneLevel = [&] (double dwell, double heard, float amplitude)
+        {
+            auto c = springPlain (1.0);
+            c.dwell = dwell;
+            const auto out = run (c, sine (rate, 500.0, 3.0, 3.0, amplitude), rate);
+            return db (power (bandPass (bandPass (out.left, heard, 20.0, rate), heard, 20.0, rate), rate, 2.0, 3.0));
+        };
+        checkRange ("Spring, Dwell 0: 3rd harmonic (dB)", toneLevel (0.0, 1500.0, 0.1f) - toneLevel (0.0, 500.0, 0.1f), -200.0, -45.0);
+        checkRange ("Spring, Dwell 100%: 3rd harmonic (dB)", toneLevel (1.0, 1500.0, 0.25f) - toneLevel (1.0, 500.0, 0.25f), -25.0, 3.0);
+        checkRange ("Spring, Dwell 100% re 0, a middling level (dB)", toneLevel (1.0, 500.0, 0.125f) - toneLevel (0.0, 500.0, 0.125f), -3.0, 3.0);
+
+        // Freeze, and switching to it and from it
+        {
+            auto in = noise (rate, 16.0);
+            for (size_t n = (size_t) rate; n < in.left.size(); ++n)
+                in.left[n] = in.right[n] = 0.0f;
+            const auto out = run (springPlain (2.0), in, rate, false, [] (Reverb& r, Controls& k, double t)
+            {
+                k.freeze = t >= 0.9;
+                r.setControls (k);
+            });
+            checkRange ("Spring: frozen level, 12-16 s vs 2-6 s (dB)", db (power (out.left, rate, 12.0, 16.0) / power (out.left, rate, 2.0, 6.0)), -0.3, 0.3);
+        }
+        for (int other : { (int) modern, (int) plate })
+        {
+            const auto in = sine (rate, 220.0, 4.0, 4.0);
+            const auto out = run (springPlain (2.0), in, rate, false, [other] (Reverb& r, Controls& k, double t)
+            {
+                k.character = (int) (t * 4.0) % 2 == 0 ? (int) spring : other;
+                k.dwell = 0.8;
+                r.setControls (k);
+            });
+            float jump = 0.0f, biggest = 0.0f;
+            for (size_t n = 1; n < out.left.size(); ++n)
+            {
+                jump = std::max (jump, std::abs (out.left[n] - out.left[n - 1]));
+                biggest = std::max (biggest, std::abs (out.left[n]));
+            }
+            checkRange (other == plate ? "Spring and Plate, switched: biggest step / biggest sample"
+                                       : "Spring and Modern, switched: biggest step / biggest sample", jump / biggest, 0.0, 0.25);
         }
     }
 
@@ -1236,7 +1337,7 @@ int main()
         // The loop can't run away: the longest Decay, full Amount, both intervals, full Bloom Feedback,
         // a loud low E for 10 s, at every Character. Against the same without Shimmer
         const double rate = 48000.0;
-        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud })
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud, (int) spring })
         {
             Controls c;
             c.mix = 1.0;
@@ -1260,7 +1361,7 @@ int main()
                 for (float v : *side)
                     plainPeak = std::max (plainPeak, std::abs (v));
             const char* label = character == modern ? "Modern" : character == vintage ? "Vintage" : character == loFi ? "Lo-Fi"
-                              : character == plate ? "Plate" : "Cloud";
+                              : character == plate ? "Plate" : character == cloud ? "Cloud" : "Spring";
             char name[128];
             std::snprintf (name, sizeof name, "Runaway, %s: Regen finite, and within 6 dB of the peak without Shimmer", label);
             checkTrue (name, finiteAndBelow (loop, 2.0f * plainPeak));
@@ -1326,7 +1427,7 @@ int main()
     {
         // On and off as it plays, at every Character: no jump bigger than the sound's own, and it sleeps after
         const double rate = 48000.0;
-        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud })
+        for (int character : { (int) modern, (int) vintage, (int) loFi, (int) plate, (int) cloud, (int) spring })
         {
             auto c = shimmerBase (2.0);
             c.mix = 0.5;

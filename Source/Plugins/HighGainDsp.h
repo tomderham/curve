@@ -620,7 +620,7 @@ private:
     DriverCircuit driver;
     RecoveryCircuit recovery;
     PowerCircuit power;
-    SpringTank tank;
+    ReverbDsp::SpringTank tank;
     Supply supply { 120.0, 110e-6, 4.0, 150.0, 30e-6 };
 
     typename FirstCircuit::Outputs a {};

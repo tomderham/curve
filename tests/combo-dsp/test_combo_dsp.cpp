@@ -493,6 +493,29 @@ Swing swing (Amp& amp, double seconds)
 void testEffects()
 {
     std::printf ("\nAmerican 85's reverb and tremolo\n");
+    for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+    {
+        // The springs by themselves, on a short 1 kHz tone: silent until it has come along them, then ringing
+        ReverbDsp::SpringTank tank;
+        tank.prepare (rate);
+        auto energy = [&tank, rate, at = 0] (double seconds) mutable
+        {
+            double sum = 0.0;
+            const int length = (int) (seconds * rate);
+            for (int n = 0; n < length; ++n, ++at)
+            {
+                const double t = at / rate, y = tank.process (t < 0.01 ? std::sin (2.0 * pi * 1000.0 * t) * std::sin (pi * t / 0.01) : 0.0);
+                sum += y * y;
+            }
+            return 10.0 * std::log10 (sum / rate + 1e-30);
+        };
+        const double early = energy (0.03), tail = energy (0.5);
+        energy (0.97);
+        const double late = energy (0.5);
+        checkRange ("The springs: before the first echo (dB from the tail)", early - tail, -300.0, -30.0);
+        checkRange ("The springs: level of the tail (dB)", tail, -46.0, -20.0);
+        checkRange ("The springs: decay at 1 kHz (s)", 60.0 * 1.47 / (tail - late), 2.6, 3.3);
+    }
     {
         const auto levels = [] (double reverb)
         {

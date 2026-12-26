@@ -38,6 +38,8 @@
 #include <vector>
 
 #include "ReverbPlateDsp.h"
+#include "ReverbSpringDsp.h"
+#include "SaturationDsp.h"
 
 //==============================================================================
 /**
@@ -74,6 +76,9 @@
     of the tank: one driver from the input's sum, two pickups. Switching to or from it, the
     other engine takes no more input and rings out its tail.
 
+    Spring is a guitar amp's tank of two springs, modeled the same way (ReverbSpringDsp.h), after
+    a driver that clips softly as Dwell pushes it. It switches as the Plate does.
+
     Shimmer and Bloom work with every Character. They sit between the pre-delay and the engine that's
     chosen, so the pre-delay stays outside their loops:
     - Shimmer (ShimmerShifter): a pitch shifter on the way in (Input: the input crossfaded with its
@@ -109,16 +114,17 @@ struct Controls
     double modulation = 0.3;        // 0 .. 1
     double width = 1.0;             // 0 mono .. 1 full
     bool freeze = false;
-    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate, 4 Cloud
+    int character = 0;              // 0 Modern, 1 Vintage, 2 Lo-Fi, 3 Plate, 4 Cloud, 5 Spring
     int shimmerMode = 0;            // ShimmerMode
     double shimmerAmount = 0.5;     // 0 .. 1
     int shimmerInterval = 12;       // semitones, one of shimmerIntervals
     int shimmerInterval2 = 0;       // 0: off, else one of shimmerIntervals
     double bloomSeconds = 0.0;      // 0: off, else minBloomSeconds .. maxBloomSeconds, the time to the tail's peak
     double bloomFeedback = 0.0;     // 0 .. 1
+    double dwell = 0.3;             // Spring only: 0 .. 1, how hard its driver is pushed
 };
 
-enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3, cloud = 4 };
+enum Character { modern = 0, vintage = 1, loFi = 2, plate = 3, cloud = 4, spring = 5 };
 enum ShimmerMode { shimmerOff = 0, shimmerInput = 1, shimmerRegen = 2, shimmerBoth = 3 };
 
 /** The intervals Shimmer offers, in semitones. */
@@ -170,6 +176,13 @@ namespace CloudLengths
 constexpr float cloudAllpassGain = 0.62f;
 constexpr double cloudDiffusion = 0.3;          // the tank's allpass gains' share, so the start stays sparse
 constexpr double cloudModulation = 3.0;
+
+/** Spring's driver: Dwell's range, what reaches the springs (the lows cut gently, as by an amp's 500 pF
+    into 1M), how lopsided the driver's clipping is, and the peak level at which Dwell leaves the
+    level as it was. */
+constexpr double minDwellDb = -12.0, maxDwellDb = 27.0;
+constexpr double driverLowHz = 318.0, driverHighHz = 6000.0;
+constexpr double driverBias = 0.2, dwellReferencePeak = 0.105;
 
 /** The tank's scale for a Size position: 0.15x to 1.5x of the lengths below, exponentially. */
 inline double sizeScale (double size) noexcept
@@ -656,8 +669,11 @@ public:
                 cloudLengths[s][i] = std::max (1, (int) std::lround ((s == 0 ? CloudLengths::left : CloudLengths::right)[i] * 0.001 * sampleRate));
             }
 
-        plateEngine.prepare (sampleRate);
-        plateDelay = (float) plateEngine.delaySamples();
+        plateEngine.bank.prepare (sampleRate, plateModes (sampleRate));
+        springEngine.bank.prepare (sampleRate, springModes (sampleRate));
+        modalDelay = (float) plateEngine.bank.delaySamples();     // the same for both
+        driverSplit = 1.0f - onePole (driverLowHz, sampleRate);
+        driverLowPass.setCutoff (driverHighHz, sampleRate);
 
         for (size_t s = 0; s < 2; ++s)
         {
@@ -704,8 +720,6 @@ public:
         }
 
         clearConverters();
-        plateLowCut.clear();
-        plateHighCut.clear();
 
         // Jump straight to the controls, with nothing to smooth from
         scale = scaleTarget();
@@ -717,7 +731,6 @@ public:
         injection = injectionTarget;
         modulationSamples = modulationTarget;
         tankLevel = tankLevelTarget;
-        plateLevel = plateLevelTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
@@ -730,11 +743,11 @@ public:
         if (cloudRunning)
             diffusion = (float) cloudDiffusion;
         clearCloud();
-        plateInjection = plateInjectionTarget;
-        plateEngine.reset();
-        plateRunning = plateSelected();
-        tankRunning = ! plateRunning;
-        plateQuiet = tankQuiet = 0;
+        for (auto* e : modalEngines())
+            e->reset (selected (*e));
+        settleDriver();
+        tankRunning = ! modalSelected();
+        tankQuiet = 0;
         clearStages();
         settleStages();
         inputFade = 0.0f;     // fades in, unless the next block is silent
@@ -763,27 +776,36 @@ public:
         }
 
         asleep = false;
-        float tankPeak = 0.0f, platePeak = 0.0f, inputPeak = 0.0f;
+        float tankPeak = 0.0f, inputPeak = 0.0f;
 
         // Switched to an engine that had stopped: its tail was cleared when it stopped
-        if (plateSelected() && ! plateRunning)
+        bool modalRunning = false;
+        for (auto* e : modalEngines())
+            modalRunning = modalRunning || e->running;
+        if (! modalRunning)
+            settleDriver();
+        for (auto* e : modalEngines())
         {
-            plateEngine.settle();
-            plateRunning = true;
+            e->peak = 0.0f;
+            if (selected (*e) && ! e->running)
+            {
+                e->bank.settle();
+                e->running = modalRunning = true;
+            }
+            if (e->running)
+            {
+                e->bank.updateDecay (numSamples);
+                e->bank.setHolding (frozen && same (e->injection, 0.0f));
+            }
         }
-        if (! plateSelected())
+        if (! modalSelected())
             tankRunning = true;
-        if (plateRunning)
-        {
-            plateEngine.updateDecay (numSamples);
-            plateEngine.setHolding (frozen && same (plateInjection, 0.0f));
-        }
 
         for (int n = 0; n < numSamples; ++n)
         {
             smoothControls();
 
-            // A NaN or infinity let in would stay in the tank (and the plate's modes) for good
+            // A NaN or infinity let in would stay in the tank (and the plate's and springs' modes) for good
             const float inL = std::isfinite (left[n]) ? left[n] : 0.0f;
             const float inR = monoInput ? inL : (std::isfinite (right[n]) ? right[n] : 0.0f);
             inputPeak = std::max (inputPeak, std::max (std::abs (inL), std::abs (inR)));
@@ -794,19 +816,23 @@ public:
 
             // Input: pre-delay, then Shimmer and Bloom into the chosen engine, then (the tank's) low and
             // high cut and diffusion on each side
-            float diffused[2] {}, plateIn[2] {}, delayed[2] {};
+            float diffused[2] {}, modalIn[2] {}, delayed[2] {};
             for (size_t s = 0; s < 2; ++s)
             {
                 const float x = inputFade * (s == 0 ? inL : inR);
                 delayed[s] = preDelay[s].read (preDelaySamples + 2.0f);     // 2 samples more, for the cubic
-                if (plateRunning)     // earlier by the plate's own delay, so the two start together
-                    plateIn[s] = preDelay[s].read (std::max (0.0f, preDelaySamples - plateDelay) + 2.0f);
+                if (modalRunning)     // earlier by the modes' own delay, so the engines start together
+                    modalIn[s] = preDelay[s].read (std::max (0.0f, preDelaySamples - modalDelay) + 2.0f);
                 preDelay[s].write (x);
             }
 
+            // Spring's driver comes first, so Shimmer's return doesn't go through it again
+            if (driverAmount > 0.0f || springSelected())
+                drive (modalIn);
+
             if (shimmerRunning || bloomRunning)
             {
-                float* into = plateSelected() ? plateIn : delayed;
+                float* into = modalSelected() ? modalIn : delayed;
                 for (size_t s = 0; s < 2; ++s)
                     into[s] = stages (s, into[s]);
             }
@@ -893,18 +919,20 @@ public:
 
             float heardL = tankLevel * wetL, heardR = tankLevel * wetR;
 
-            // Plate: one driver from the sum of the sides, through its own low and high cut
-            if (plateRunning)
+            // Plate and Spring: one driver from the sum of the sides, through each one's own low and high cut
+            for (auto* e : modalEngines())
             {
-                float low, high, unused, plateL, plateR;
-                plateLowCut.process (0.5f * (plateIn[0] + plateIn[1]), unused, high);
-                plateHighCut.process (high, low, unused);
-                plateEngine.process (plateInjection * low, plateL, plateR);
-                platePeak = std::max (platePeak, std::max (std::abs (plateL), std::abs (plateR)));
-                wetL += plateL;
-                wetR += plateR;
-                heardL += plateLevel * plateL;
-                heardR += plateLevel * plateR;
+                if (! e->running)
+                    continue;
+                float low, high, unused, l, r;
+                e->lowCut.process (0.5f * (modalIn[0] + modalIn[1]), unused, high);
+                e->highCut.process (high, low, unused);
+                e->bank.process (e->injection * low, l, r);
+                e->peak = std::max (e->peak, std::max (std::abs (l), std::abs (r)));
+                wetL += l;
+                wetR += r;
+                heardL += e->level * l;
+                heardR += e->level * r;
             }
 
             // Shimmer Regen: the wet output, filtered and limited, goes back in through the shifter
@@ -921,19 +949,23 @@ public:
 
         // The engine switched away from stops once its tail has died away
         const int stopAfter = (int) (0.5 * sampleRate);
-        if (plateRunning && ! plateSelected())
+        float modalPeak = 0.0f;
+        for (auto* e : modalEngines())
         {
-            plateQuiet = platePeak < silence ? plateQuiet + numSamples : 0;
-            if (plateQuiet > stopAfter)
+            modalPeak = std::max (modalPeak, e->peak);
+            if (! e->running || selected (*e))
+                continue;
+            e->quiet = e->peak < silence ? e->quiet + numSamples : 0;
+            if (e->quiet > stopAfter)
             {
-                plateEngine.reset();
-                plateLowCut.clear();
-                plateHighCut.clear();
-                plateRunning = false;
-                plateQuiet = 0;
+                e->bank.reset();
+                e->lowCut.clear();
+                e->highCut.clear();
+                e->running = false;
+                e->quiet = 0;
             }
         }
-        if (tankRunning && plateSelected())
+        if (tankRunning && modalSelected())
         {
             tankQuiet = tankPeak < silence ? tankQuiet + numSamples : 0;
             if (tankQuiet > stopAfter)
@@ -946,8 +978,8 @@ public:
 
         // Fall asleep once the tail has died away and the input has been silent for a while
         // (the engines' own levels, whatever the Mix)
-        const float wetPeak = std::max ({ tankPeak, platePeak, stagePeak });
-        tailLevel = std::max ({ tankPeak, platePeak, tailLevel * (float) std::exp (-numSamples / (0.1 * sampleRate)) });
+        const float wetPeak = std::max ({ tankPeak, modalPeak, stagePeak });
+        tailLevel = std::max ({ tankPeak, modalPeak, tailLevel * (float) std::exp (-numSamples / (0.1 * sampleRate)) });
         stagePeak = 0.0f;
         const bool quiet = wetPeak < silence && inputPeak < silence && ! frozen;
         quietSamples = quiet ? quietSamples + numSamples : 0;
@@ -1018,9 +1050,9 @@ private:
 
     void updateTargets() noexcept
     {
-        // With Plate chosen, the tank takes no input and rings out at the controls' rates (or, frozen,
+        // With Plate or Spring chosen, the tank takes no input and rings out at the controls' rates (or, frozen,
         // holds), as the Character it was
-        if (! plateSelected())
+        if (! modalSelected())
             tankCharacter = controls.character == cloud ? (int) cloud : std::clamp (controls.character, (int) modern, (int) loFi);
         tankFrozen = frozen;
 
@@ -1034,16 +1066,22 @@ private:
             gainTargets.high[i] = tankFrozen ? 1.0f : (float) decayGain (seconds, rt * std::clamp (controls.highDecay, 0.05, 2.0));
         }
 
-        injectionTarget = frozen || plateSelected() ? 0.0f : 0.6f;
-        plateInjectionTarget = plateSelected() && ! frozen ? 1.0f : 0.0f;
-        plateEngine.setDecay (rt, controls.lowDecay, controls.highDecay, frozen);
+        injectionTarget = frozen || modalSelected() ? 0.0f : 0.6f;
+        for (auto* e : modalEngines())
+        {
+            e->injectionTarget = selected (*e) && ! frozen ? 1.0f : 0.0f;
+            e->bank.setDecay (rt, controls.lowDecay, controls.highDecay, frozen);
+        }
+        driverAmountTarget = springSelected() ? 1.0f : 0.0f;
+        setDwell (controls.dwell);
         // Held, the level stays put as Size and Decay move
         if (! frozen)
         {
             const double usual = tankBuildUpDb (0.5, rt);
             tankLevelTarget = (float) std::pow (10.0, (usual - tankBuildUpDb (controls.size, rt)
                                                        - 0.5 * (usual - tankBuildUpDb (0.5, 2.0))) / 20.0);
-            plateLevelTarget = (float) std::pow (rt / 2.0, -0.25);     // a plate's power goes about with Decay
+            for (auto* e : modalEngines())
+                e->levelTarget = (float) std::pow (rt / 2.0, -0.25);     // the modes' power goes about with Decay
         }
         const double m = std::clamp (controls.mix, 0.0, 1.0);
         dryTarget = (float) std::cos (0.5 * pi * m);
@@ -1074,8 +1112,11 @@ private:
             lowCut[s].setCutoff (controls.lowCutHz, sampleRate);
             highCut[s].setCutoff (highCutHz, sampleRate);
         }
-        plateLowCut.setCutoff (controls.lowCutHz, sampleRate);
-        plateHighCut.setCutoff (highCutHz, sampleRate);
+        for (auto* e : modalEngines())
+        {
+            e->lowCut.setCutoff (controls.lowCutHz, sampleRate);
+            e->highCut.setCutoff (highCutHz, sampleRate);
+        }
 
         updateStageTargets();
 
@@ -1139,10 +1180,16 @@ private:
         }
 
         glide (injection, injectionTarget);
-        glide (plateInjection, plateInjectionTarget);
         glide (modulationSamples, modulationTarget);
         glide (tankLevel, tankLevelTarget);
-        glide (plateLevel, plateLevelTarget);
+        for (auto* e : modalEngines())
+        {
+            glide (e->injection, e->injectionTarget);
+            glide (e->level, e->levelTarget);
+        }
+        glide (driverAmount, driverAmountTarget);
+        glide (driverGain, driverGainTarget);
+        glide (driverMakeup, driverMakeupTarget);
         glide (dryGain, dryTarget);
         glide (wetGain, wetTarget);
         glide (width, widthTarget);
@@ -1218,7 +1265,84 @@ private:
         clearConverters();
     }
 
-    bool plateSelected() const noexcept    { return controls.character == plate; }
+    /** An engine made of modes: the Plate or the Spring. */
+    struct ModalEngine
+    {
+        int character;
+        ModalBank bank {};
+        Svf lowCut {}, highCut {};
+        float injection = 0.0f, injectionTarget = 0.0f, level = 1.0f, levelTarget = 1.0f, peak = 0.0f;
+        int quiet = 0;
+        bool running = false;
+
+        void settle() noexcept
+        {
+            injection = injectionTarget;
+            level = levelTarget;
+        }
+
+        void reset (bool isSelected) noexcept
+        {
+            lowCut.clear();
+            highCut.clear();
+            settle();
+            bank.reset();
+            running = isSelected;
+            quiet = 0;
+        }
+    };
+
+    std::array<ModalEngine*, 2> modalEngines() noexcept    { return { &plateEngine, &springEngine }; }
+    bool selected (const ModalEngine& e) const noexcept    { return controls.character == e.character; }
+    bool springSelected() const noexcept                   { return selected (springEngine); }
+    bool modalSelected() const noexcept                    { return selected (plateEngine) || springSelected(); }
+
+    //==============================================================================
+    // Spring's driver
+
+    /** Dwell's gain into the driver, and out of it, so a reference level comes out as it went in. */
+    void setDwell (double dwell) noexcept
+    {
+        if (dwell >= shownDwell && dwell <= shownDwell)
+            return;
+        shownDwell = dwell;
+        const double gain = std::pow (10.0, (minDwellDb + std::clamp (dwell, 0.0, 1.0) * (maxDwellDb - minDwellDb)) / 20.0);
+        driverGainTarget = (float) gain;
+        driverMakeupTarget = (float) (dwellReferencePeak / std::tanh (dwellReferencePeak * gain));
+    }
+
+    /** The driver clips softly, a little lopsided; 1 for small signals. */
+    static double clipped (double x) noexcept
+    {
+        static const double rest = std::tanh (driverBias);
+        return (std::tanh (x + driverBias) - rest) / (1.0 - rest * rest);
+    }
+
+    /** The sides' average, through the driver, into both; faded in and out as Spring is switched. */
+    void drive (float (&sides)[2]) noexcept
+    {
+        float low, unused;
+        const float in = 0.5f * (sides[0] + sides[1]);
+        driverLows += driverSplit * (in - driverLows);
+        driverLowPass.process (in - driverLows, low, unused);
+        double up[2];
+        driverSampler.up ((double) (low * driverGain), up);
+        for (auto& x : up)
+            x = clipped (x);
+        const float driven = (float) driverSampler.down (up) * driverMakeup;
+        for (auto& x : sides)
+            x += driverAmount * (driven - x);
+    }
+
+    void settleDriver() noexcept
+    {
+        driverLows = 0.0f;
+        driverLowPass.clear();
+        driverSampler.reset();
+        driverAmount = driverAmountTarget;
+        driverGain = driverGainTarget;
+        driverMakeup = driverMakeupTarget;
+    }
 
     /** The input's converter: the anti-aliasing filter, then Lo-Fi's sampling, crossfaded in. */
     float inputConverter (size_t side, float x) noexcept
@@ -1256,16 +1380,20 @@ private:
     /** While asleep nothing glides: the next sound starts at the controls as they are. */
     void settleSmoothing() noexcept
     {
-        plateEngine.settle();     // at the Decay set while asleep, rather than gliding to it
+        for (auto* e : modalEngines())
+        {
+            e->bank.settle();     // at the Decay set while asleep, rather than gliding to it
+            e->settle();
+            e->running = selected (*e);
+        }
+        settleDriver();
         scale = scaleTarget();
         preDelaySamples = preDelayTarget();
         stretchLengths();
         gains = gainTargets;
         injection = injectionTarget;
-        plateInjection = plateInjectionTarget;
         modulationSamples = modulationTarget;
         tankLevel = tankLevelTarget;
-        plateLevel = plateLevelTarget;
         dryGain = dryTarget;
         wetGain = wetTarget;
         width = widthTarget;
@@ -1277,9 +1405,8 @@ private:
         cloudRunning = cloudAmount > 0.0f;
         if (cloudRunning)
             diffusion = (float) cloudDiffusion;
-        // Asleep, both engines are clear: only the chosen one starts again
-        plateRunning = plateSelected();
-        tankRunning = ! plateRunning;
+        // Asleep, every engine is clear: only the chosen one starts again (the modes' above)
+        tankRunning = ! modalSelected();
         settleStages();
         inputFade = 1.0f;     // silence in: nothing to fade in
         asleep = true;
@@ -1510,14 +1637,18 @@ private:
     int quietSamples = 0;
     bool asleep = true;
 
-    Plate plateEngine;
-    Svf plateLowCut, plateHighCut;
-    float plateDelay = 0.0f, plateInjection = 0.0f, plateInjectionTarget = 0.0f;
-    int tankCharacter = modern, plateQuiet = 0, tankQuiet = 0;
-    float tankLevel = 1.0f, tankLevelTarget = 1.0f, plateLevel = 1.0f, plateLevelTarget = 1.0f, tailLevel = 0.0f;
+    ModalEngine plateEngine { plate }, springEngine { spring };
+    float modalDelay = 0.0f;
+    Svf driverLowPass;
+    float driverSplit = 0.0f, driverLows = 0.0f;
+    SaturationDsp::Oversampler<2> driverSampler;
+    double shownDwell = -1.0;
+    float driverAmount = 0.0f, driverAmountTarget = 0.0f, driverGain = 1.0f, driverGainTarget = 1.0f, driverMakeup = 1.0f, driverMakeupTarget = 1.0f;
+    int tankCharacter = modern, tankQuiet = 0;
+    float tankLevel = 1.0f, tankLevelTarget = 1.0f, tailLevel = 0.0f;
     bool frozen = false, waitingToFreeze = false;     // Freeze in effect, or waiting for a tail
     int freezeCountdown = 0;
-    bool tankFrozen = false, plateRunning = false, tankRunning = true;
+    bool tankFrozen = false, tankRunning = true;
 
     std::array<ShimmerShifter, 2> shifters;
     std::array<Svf, 2> returnLowPass;

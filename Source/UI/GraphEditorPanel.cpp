@@ -263,7 +263,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Phaser: JFET, optical and OTA phasers";
 
     if (name == "Reverb")
-        return "Reverb: Rooms, halls, plate and ambient, with shimmer and Freeze";
+        return "Reverb: Rooms, halls, plate, spring and ambient, with shimmer and Freeze";
 
     if (name == "Digital Delay")
         return "Digital Delay: Vintage or clean delay, with ping-pong, multi-tap and Hold";

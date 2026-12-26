@@ -175,7 +175,8 @@ namespace EffectControls
         }
         else if (effect == "Reverb")
         {
-            if (is ({ "size", "modulation" }))                                      return step ("character") != 3;
+            if (is ({ "size", "modulation" }))                                      return step ("character") != 3 && step ("character") != 5;
+            if (id == "dwell")                                                      return step ("character") == 5;
             if (is ({ "shimmerAmount", "shimmerInterval", "shimmerInterval2" }))    return step ("shimmer") != 0;
             if (id == "bloomFeedback")                                              return step ("bloom") != 0;
         }

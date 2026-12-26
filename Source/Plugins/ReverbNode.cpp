@@ -34,6 +34,7 @@ public:
         setUpKnob (mixSlider, mixLabel, "Mix", 30.0, "Balance of dry sound and reverb. Use 100% on a parallel branch");
         setUpKnob (preDelaySlider, preDelayLabel, "Pre-delay", 10.0, "Gap before the reverb starts, to keep attacks clear");
         setUpKnob (sizeSlider, sizeLabel, "Size", 50.0, "Size of the space");
+        setUpKnob (dwellSlider, dwellLabel, "Dwell", 30.0, "How hard the springs are driven: higher is thicker, with more drip");
         setUpKnob (decaySlider, decayLabel, "Decay", 2.0, "How long the reverb lasts");
         setUpKnob (modulationSlider, modulationLabel, "Modulation", 30.0, "Movement in the tail. Lower it if held notes waver");
         setUpKnob (lowCutSlider, lowCutLabel, "Low Cut", 100.0, "Cuts lows going into the reverb, to avoid muddiness");
@@ -43,20 +44,21 @@ public:
         setUpKnob (widthSlider, widthLabel, "Width", 100.0, "Stereo width of the reverb");
 
 
-        const std::array<const char*, 5> characterTips {
+        const std::array<const char*, 6> characterTips {
             "Smooth and full-range",
             "Sparser, grainier tail",
             "Dark and gritty, with some noise",
             "Dense and bright, darkening as it fades",
-            "Slow-building ambient wash; suits long Decay times"
+            "Slow-building ambient wash; suits long Decay times",
+            "A guitar amp's springs, with their drip"
         };
         for (size_t i = 0; i < characterButtons.size(); ++i)
         {
             auto& b = characterButtons[i];
             b.setButtonText (ReverbNode::characterNames[i]);
             int edges = 0;
-            if (i > 0)                           edges |= juce::Button::ConnectedOnLeft;
-            if (i + 1 < characterButtons.size()) edges |= juce::Button::ConnectedOnRight;
+            if (i != characterOrder.front()) edges |= juce::Button::ConnectedOnLeft;
+            if (i != characterOrder.back())  edges |= juce::Button::ConnectedOnRight;
             b.setConnectedEdges (edges);
             b.setColour (juce::TextButton::buttonOnColourId, colour);
             b.setTooltip (characterTips[i]);
@@ -132,6 +134,8 @@ public:
     }
 
 private:
+    /** The buttons' order, left to right: Spring beside Plate, though it was added last. */
+    static constexpr std::array<size_t, 6> characterOrder { 0, 1, 2, 3, 5, 4 };
     static constexpr int slotWidth = 84, baseWidth = 10 + 6 * slotWidth + 96 + 10;
 
     void layoutContent() override
@@ -152,10 +156,10 @@ private:
         };
 
         // The top two rows spread five knobs across the six slots' width
-        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int y)
+        const auto spread = [&] (juce::Slider& slider, juce::Label& label, int column, int y, bool halfAlong = false)
         {
             const int pitch = (content.getWidth() - 20) / 5;
-            const int x = 10 + column * pitch + (pitch - slotWidth) / 2;
+            const int x = 10 + column * pitch + (pitch - slotWidth) / 2 + (halfAlong ? pitch / 2 : 0);
             Curve::Faceplate::Layout::placeKnob (slider, label, x, y, slotWidth);
         };
 
@@ -165,17 +169,19 @@ private:
         graph.setAreas (Curve::Faceplate::Layout::panel (width, panelBottom), Curve::Faceplate::Layout::well (width, Curve::Faceplate::Layout::wellTop, 94));
 
         const int segment = 96;
-        const int characterLeft = width / 2 - 5 * segment / 2;
+        const int characterLeft = width / 2 - (int) characterOrder.size() * segment / 2;
         for (size_t i = 0; i < characterButtons.size(); ++i)
-            characterButtons[i].setBounds (characterLeft + (int) i * segment, 46, segment, 22);
+            characterButtons[characterOrder[i]].setBounds (characterLeft + (int) i * segment, 46, segment, 22);
 
-        // The space, its movement, and Mix; a plate's three are centred, without Size and Modulation
-        const bool hasSize = sizeSlider.isVisible();
-        spread (preDelaySlider, preDelayLabel, hasSize ? 0 : 1, knobsTop);
+        // The space, its movement, and Mix; a plate's three are centred, without Size and Modulation;
+        // the springs have Dwell in Size's place, and Mix is centred right of the divider
+        const bool hasSize = sizeSlider.isVisible(), hasDwell = dwellSlider.isVisible();
+        spread (preDelaySlider, preDelayLabel, hasSize || hasDwell ? 0 : 1, knobsTop);
+        spread (dwellSlider, dwellLabel, 1, knobsTop);
         spread (sizeSlider, sizeLabel, 1, knobsTop);
         spread (decaySlider, decayLabel, 2, knobsTop);
         spread (modulationSlider, modulationLabel, 3, knobsTop);
-        spread (mixSlider, mixLabel, hasSize ? 4 : 3, knobsTop);
+        spread (mixSlider, mixLabel, hasSize ? 4 : 3, knobsTop, hasDwell);
 
         // Shimmer over the first three columns: its mode and intervals, then Amount; Bloom over the last two
         const int pitch = (width - 20) / 5;
@@ -256,14 +262,18 @@ private:
             layoutContent();
     }
 
-    /** A plate is one size and doesn't move: Size and Modulation do nothing with it. */
+    /** A plate or a tank of springs is one size and doesn't move: Size and Modulation do nothing with
+        them. Dwell is the springs'. */
     void showCharacter()
     {
-        const bool plate = node.getCharacterParameter().getIndex() == ReverbDsp::plate;
-        sizeSlider.setVisible (! plate);
-        modulationSlider.setVisible (! plate);
-        sizeLabel.setVisible (! plate);
-        modulationLabel.setVisible (! plate);
+        const int character = node.getCharacterParameter().getIndex();
+        const bool spring = character == ReverbDsp::spring, hasSize = character != ReverbDsp::plate && ! spring;
+        sizeSlider.setVisible (hasSize);
+        modulationSlider.setVisible (hasSize);
+        sizeLabel.setVisible (hasSize);
+        modulationLabel.setVisible (hasSize);
+        dwellSlider.setVisible (spring);
+        dwellLabel.setVisible (spring);
         if (! isReduced())
             layoutContent();
     }
@@ -273,9 +283,9 @@ private:
         return Curve::Faceplate::Layout::footswitch (content.getWidth(), panelBottom);
     }
 
-    std::array<juce::Slider*, 8> panelKnobs()
+    std::array<juce::Slider*, 9> panelKnobs()
     {
-        return { &mixSlider, &preDelaySlider, &sizeSlider, &decaySlider, &modulationSlider,
+        return { &dwellSlider, &mixSlider, &preDelaySlider, &sizeSlider, &decaySlider, &modulationSlider,
                  &shimmerAmountSlider, &bloomSlider, &bloomFeedbackSlider };
     }
 
@@ -312,14 +322,14 @@ private:
     juce::Label titleLabel;
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };    // before the knobs that use it
     Curve::BypassSwitch freezeSwitch;
-    std::array<juce::TextButton, 5> characterButtons;
+    std::array<juce::TextButton, 6> characterButtons;
     juce::Label shimmerLabel, bloomHeading, shimmerModeLabel, intervalLabel, interval2Label;
     juce::ComboBox shimmerBox, intervalBox, interval2Box;
     juce::Slider shimmerAmountSlider, bloomSlider, bloomFeedbackSlider;
     juce::Label shimmerAmountLabel, bloomLabel, bloomFeedbackLabel;
-    juce::Slider mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
+    juce::Slider dwellSlider, mixSlider, preDelaySlider, sizeSlider, decaySlider, modulationSlider,
                  lowCutSlider, highCutSlider, lowDecaySlider, highDecaySlider, widthSlider;
-    juce::Label mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
+    juce::Label dwellLabel, mixLabel, preDelayLabel, sizeLabel, decayLabel, modulationLabel,
                 lowCutLabel, highCutLabel, lowDecayLabel, highDecayLabel, widthLabel;
 
     InternalSliderBinding mixBinding        { node.getMixParameter(), mixSlider };
@@ -335,11 +345,12 @@ private:
     InternalButtonBinding freezeBinding     { node.getFreezeParameter(), freezeSwitch };
     InternalChoiceButtonsBinding characterBinding { node.getCharacterParameter(),
                                                     { &characterButtons[0], &characterButtons[1], &characterButtons[2], &characterButtons[3],
-                                                      &characterButtons[4] }, 1 };
+                                                      &characterButtons[4], &characterButtons[5] }, 1 };
     InternalButtonBinding bypassBinding     { node.getBypassParam(), bypassSwitch };
     InternalSliderBinding shimmerAmountBinding { node.getShimmerAmountParameter(), shimmerAmountSlider };
     InternalSliderBinding bloomBinding         { node.getBloomParameter(), bloomSlider };
     InternalSliderBinding bloomFeedbackBinding { node.getBloomFeedbackParameter(), bloomFeedbackSlider };
+    InternalSliderBinding dwellBinding         { node.getDwellParameter(), dwellSlider };
     std::unique_ptr<InternalComboBoxBinding> shimmerBinding, intervalBinding, interval2Binding;
 
     // Last, so it stops before anything its results use goes
@@ -398,6 +409,12 @@ static std::vector<Curve::EffectPresets::Preset> makeReverbPresets()
                              { "lowCut", 150.0 }, { "highCut", 9000.0 }, { "bloom", 0.6 }, { "bloomFeedback", 30.0 } } },
         { "Dark Ambience", { { "mix", 35.0 }, { "preDelay", 20.0 }, { "size", 95.0 }, { "decay", 12.0 }, { "modulation", 50.0 },
                              { "lowCut", 60.0 }, { "highCut", 3000.0 }, { "lowDecay", 120.0 }, { "highDecay", 20.0 } } },
+        { "Amp Spring",    { { "character", "Spring" }, { "mix", 25.0 }, { "preDelay", 0.0 }, { "decay", 2.0 }, { "lowCut", 100.0 },
+                             { "highDecay", 80.0 }, { "dwell", 30.0 } } },
+        { "Surf Drip",     { { "character", "Spring" }, { "mix", 42.0 }, { "preDelay", 0.0 }, { "decay", 3.0 }, { "lowCut", 150.0 },
+                             { "highDecay", 90.0 }, { "dwell", 75.0 } } },
+        { "Dub Spring",    { { "character", "Spring" }, { "mix", 45.0 }, { "preDelay", 0.0 }, { "decay", 4.5 }, { "lowCut", 250.0 },
+                             { "highDecay", 40.0 }, { "dwell", 60.0 } } },
     };
 }
 
@@ -460,6 +477,7 @@ ReverbNode::ReverbNode()
         bloomParam = add (std::make_unique<InternalParameter> ("bloom", "Bloom", juce::NormalisableRange<float> (bloomOff, (float) ReverbDsp::maxBloomSeconds, 0.01f), bloomOff, options));
     }
     bloomFeedbackParam = addPercent ("bloomFeedback", "Bloom Feedback", 0.0f, 100.0f, 0.0f);
+    dwellParam = addPercent ("dwell", "Dwell", 0.0f, 100.0f, 30.0f);
 
     presets.attach (*this);
 }
@@ -535,6 +553,7 @@ ReverbDsp::Controls ReverbNode::makeControls() const
     c.shimmerInterval2 = interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1);
     c.bloomSeconds = bloomSeconds();
     c.bloomFeedback = bloomFeedbackParam->get() / 100.0;
+    c.dwell = dwellParam->get() / 100.0;
     return c;
 }
 
@@ -696,6 +715,7 @@ void ReverbNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("shimmerInterval2", interval2Param->getIndex() <= 0 ? 0 : intervalSemitones (interval2Param->getIndex() - 1));
     xml.setAttribute ("bloom", bloomSeconds());
     xml.setAttribute ("bloomFeedback", (double) bloomFeedbackParam->get());
+    xml.setAttribute ("dwell", (double) dwellParam->get());
     xml.setAttribute ("bypass", bypassParam->isOn());
     if (const auto preset = presets.getStateName(); preset.isNotEmpty())
     {
@@ -739,6 +759,7 @@ void ReverbNode::setStateInformation (const void* data, int sizeInBytes)
             const double bloom = xml->getDoubleAttribute ("bloom", 0.0);
             bloomParam->set (bloom <= 0.0 ? bloomOff : (float) juce::jlimit (ReverbDsp::minBloomSeconds, ReverbDsp::maxBloomSeconds, bloom));
             bloomFeedbackParam->set ((float) xml->getDoubleAttribute ("bloomFeedback", 0.0));
+            dwellParam->set ((float) xml->getDoubleAttribute ("dwell", 30.0));
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
             presets.restoreFromState (xml->getStringAttribute ("preset"), xml->getBoolAttribute ("presetModified", false));
         }
