@@ -256,6 +256,7 @@ VCA Default
 After Pause
 Reflections
 Horn & Drum
+FET Default
 Bypass Cap
 Guitar Amp
 Attenuator
@@ -552,6 +553,7 @@ Guv
 Mid
 Mix
 Raw
+FET
 TS
 SD
 OD

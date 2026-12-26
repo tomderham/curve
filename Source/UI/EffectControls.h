@@ -96,6 +96,7 @@ namespace EffectControls
             if (id == "drive")                                  return model <= 1;
             if (is ({ "peakReduction", "gain", "limit" }))      return model == 2;
             if (is ({ "input", "ceiling", "release" }))         return model == 3;
+            if (is ({ "fetInput", "fetOutput", "fetAttack", "fetRelease", "ratio" })) return model == 4;
         }
         else if (effect == "Phaser")
         {
@@ -240,7 +241,8 @@ namespace EffectControls
             if (effect == "Saturation")         return { "bias", "coreSize", "character", "drive", "blend" };
             if (effect == "BBD Modulation")     return { "manual", "depth", "rate", "resonance", "chorusRate", "chorusDepth", "repeatRate", "echo", "intensity",
                                                          "vibratoRate", "vibratoDepth", "riseTime", "bassRate", "bassDepth", "bassLevel", "lowFilter" };
-            if (effect == "Compressor")         return { "sensitivity", "output", "sustain", "attack", "tone", "level", "peakReduction", "gain", "input", "ceiling" };
+            if (effect == "Compressor")         return { "sensitivity", "output", "sustain", "attack", "tone", "level", "peakReduction", "gain", "input", "ceiling",
+                                                         "fetInput", "fetAttack", "fetRelease", "fetOutput" };
             if (effect == "Phaser")             return { "jfetSpeed", "opticalSpeed", "intensity", "otaRate", "color" };
             if (effect == "Tremolo")            return { "division", "vcaRate", "vcaWave", "vcaDepth", "opticalSpeed", "opticalIntensity", "harmonicSpeed", "harmonicIntensity" };
             if (effect == "Rotary")             return { "speed", "brake", "drive" };
@@ -310,7 +312,7 @@ namespace EffectControls
 
         if (effect == "Saturation")         return pick (step ("model"), { 0xffb07a4a, 0xff8a9aac, 0xffe39b2d });
         if (effect == "BBD Modulation")     return pick (step ("model"), { 0xffa24fc4, 0xff3fa3a8, 0xffc4516f, 0xff3d6fd6, 0xff285f98 });
-        if (effect == "Compressor")         return pick (step ("model"), { 0xffd8c25a, 0xff4f8fd8, 0xff9ccf8c, 0xffd86a5a });
+        if (effect == "Compressor")         return pick (step ("model"), { 0xffd8c25a, 0xff4f8fd8, 0xff9ccf8c, 0xffd86a5a, 0xffb59ad6 });
         if (effect == "Phaser")             return pick (step ("model"), { 0xffe8772e, 0xff6f8fa8, 0xffb84a4a });
         if (effect == "Tremolo")            return pick (step ("model"), { 0xff3aa58a, 0xff8fb8c9, 0xffc08a55 });
         if (effect == "Envelope Filter")    return pick (step ("model"), { 0xff5cc35a, 0xff7d9cc4, 0xffc8693e, 0xffd24a4a });

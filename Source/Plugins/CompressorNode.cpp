@@ -216,9 +216,10 @@ public:
         titleLabel.setJustificationType (juce::Justification::centred);
         content.addAndMakeVisible (titleLabel);
 
-        setUpSegments ({ &otaButton, &vcaButton, &opticalButton, &limiterButton });
+        setUpSegments ({ &otaButton, &vcaButton, &fetButton, &opticalButton, &limiterButton });
         otaButton.setTooltip ("Squashed, with a click on the attack");
         vcaButton.setTooltip ("Smooth, with lots of sustain");
+        fetButton.setTooltip ("Very fast and forward, with some bite");
         opticalButton.setTooltip ("Gentle, with a slow, smooth release");
         limiterButton.setTooltip ("Peaks never pass the ceiling");
 
@@ -234,6 +235,21 @@ public:
         setUpKnob (ceilingSlider, ceilingLabel, "Ceiling", node.getCeilingParameter(), "Highest output level, in true-peak dB");
         setUpKnob (releaseSlider, releaseLabel, "Release", node.getReleaseParameter(), "How fast the gain recovers after peaks");
         setUpKnob (driveSlider, driveLabel, "Drive", node.getDriveParameter(), "Higher compresses sooner and adds grit");
+
+        setUpKnob (fetInputSlider, fetInputLabel, "Input", node.getFetInputParameter(), "Higher compresses more and sounds louder");
+        setUpKnob (fetAttackSlider, fetAttackLabel, "Attack", node.getFetAttackParameter(), "How fast it clamps down; longer lets more of each hit through");
+        setUpKnob (fetReleaseSlider, fetReleaseLabel, "Release", node.getFetReleaseParameter(), "How fast the gain recovers");
+        setUpKnob (fetOutputSlider, fetOutputLabel, "Output", node.getFetOutputParameter(), "The output level");
+        for (size_t i = 0; i < CompressorNode::ratioNames.size(); ++i)
+            ratioBox.addItem (CompressorNode::ratioNames[i], (int) i + 1);
+        ratioBox.setTooltip ("Higher is firmer; All is the most aggressive");
+        content.addChildComponent (ratioBox);
+        ratioLabel.setText ("Ratio", juce::dontSendNotification);
+        ratioLabel.setFont (juce::FontOptions (11.0f));
+        ratioLabel.setJustificationType (juce::Justification::centred);
+        ratioLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addChildComponent (ratioLabel);
+        ratioBinding = std::make_unique<InternalComboBoxBinding> (node.getRatioParameter(), ratioBox);
 
         limitButton.setTooltip ("Use a higher ratio, for firmer compression");
         content.addChildComponent (limitButton);
@@ -268,7 +284,7 @@ public:
         // limiter's and Curve's own (Drive) keep Curve's
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider })
             slider->setLookAndFeel (&pedalLook);
-        for (auto* slider : { &peakReductionSlider, &gainSlider })
+        for (auto* slider : { &peakReductionSlider, &gainSlider, &fetInputSlider, &fetAttackSlider, &fetReleaseSlider, &fetOutputSlider })
             slider->setLookAndFeel (&studioLook);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
@@ -282,7 +298,7 @@ public:
     {
         stopTimer();
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
-                              &peakReductionSlider, &gainSlider })
+                              &peakReductionSlider, &gainSlider, &fetInputSlider, &fetAttackSlider, &fetReleaseSlider, &fetOutputSlider })
             slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
@@ -301,7 +317,7 @@ private:
         namespace L = Curve::Faceplate::Layout;
         const int width = content.getWidth();
         titleLabel.setBounds (L::title (width));
-        L::placeTabs ({ &otaButton, &vcaButton, &opticalButton, &limiterButton }, width, 96);
+        L::placeTabs ({ &otaButton, &vcaButton, &fetButton, &opticalButton, &limiterButton }, width, 84);
 
         // The hardware's panel: the model, its playing in and out, and its controls
         graph.setBounds (content.getLocalBounds());
@@ -323,6 +339,12 @@ private:
         place (ceilingSlider, ceilingLabel, 2.0f);
         place (releaseSlider, releaseLabel, 3.0f);
         limitButton.setBounds (10 + 2 * slotWidth + 14, 180, slotWidth - 10, 24);
+        place (fetInputSlider, fetInputLabel, 0.0f);
+        place (fetAttackSlider, fetAttackLabel, 1.0f);
+        place (fetReleaseSlider, fetReleaseLabel, 3.0f);
+        place (fetOutputSlider, fetOutputLabel, 4.0f);
+        ratioLabel.setBounds (10 + 2 * slotWidth, L::knobsTop, slotWidth, L::labelHeight);
+        ratioBox.setBounds (10 + 2 * slotWidth + 6, 180, slotWidth - 12, 24);
 
         // Curve's own below the panel: Link and what the meter shows, over the meter; then Drive,
         // beside the footswitch, so the meter stays put for the models without it
@@ -378,6 +400,7 @@ private:
             case CompressorNode::Model::vca:     return "VCA";
             case CompressorNode::Model::optical: return "Optical";
             case CompressorNode::Model::limiter: return "Limiter";
+            case CompressorNode::Model::fet:     return "FET";
         }
         return {};
     }
@@ -390,6 +413,7 @@ private:
             case CompressorNode::Model::vca:     return juce::Colour (0xff4f8fd8);   // blue
             case CompressorNode::Model::optical: return juce::Colour (0xff9ccf8c);   // panel green
             case CompressorNode::Model::limiter: return juce::Colour (0xffd86a5a);   // red
+            case CompressorNode::Model::fet:     return juce::Colour (0xffb59ad6);   // lilac
         }
         return Curve::Colours::accent;
     }
@@ -407,6 +431,9 @@ private:
                 return { { { peakReductionSlider, peakReductionLabel } }, { { gainSlider, gainLabel } } };
             case CompressorNode::Model::limiter:
                 return { { { inputSlider, inputLabel } }, { { ceilingSlider, ceilingLabel } } };
+            case CompressorNode::Model::fet:
+                return { { { fetInputSlider, fetInputLabel } }, { { fetAttackSlider, fetAttackLabel } },
+                         { { fetReleaseSlider, fetReleaseLabel } }, { { fetOutputSlider, fetOutputLabel } } };
         }
         return {};
     }
@@ -419,13 +446,15 @@ private:
         setCompactName (model == CompressorNode::Model::limiter ? modelName (model) : modelName (model) + " Compressor");
 
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
-                              &peakReductionSlider, &gainSlider, &inputSlider, &ceilingSlider, &releaseSlider, &driveSlider })
+                              &peakReductionSlider, &gainSlider, &inputSlider, &ceilingSlider, &releaseSlider, &driveSlider,
+                              &fetInputSlider, &fetAttackSlider, &fetReleaseSlider, &fetOutputSlider })
         {
             slider->setColour (juce::Slider::rotarySliderFillColourId, colour);
             slider->setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
 
-        for (auto* b : { &otaButton, &vcaButton, &opticalButton, &limiterButton, &reductionButton, &outputButton })
+        for (auto* b : { &otaButton, &vcaButton, &fetButton, &opticalButton, &limiterButton,
+                        &reductionButton, &outputButton })
             b->setColour (juce::TextButton::buttonOnColourId, colour);
         for (auto* b : { &limitButton, &linkButton })
             b->setColour (juce::ToggleButton::tickColourId, colour);
@@ -442,6 +471,8 @@ private:
         show ({ &sustainSlider, &sustainLabel, &attackSlider, &attackLabel, &toneSlider, &toneLabel, &levelSlider, &levelLabel }, model == M::vca);
         show ({ &peakReductionSlider, &peakReductionLabel, &gainSlider, &gainLabel, &limitButton }, model == M::optical);
         show ({ &inputSlider, &inputLabel, &ceilingSlider, &ceilingLabel, &releaseSlider, &releaseLabel }, model == M::limiter);
+        show ({ &fetInputSlider, &fetInputLabel, &fetAttackSlider, &fetAttackLabel, &fetReleaseSlider, &fetReleaseLabel,
+                &fetOutputSlider, &fetOutputLabel, &ratioBox, &ratioLabel }, model == M::fet);
         show ({ &driveSlider, &driveLabel }, model == M::ota || model == M::vca);
 
         const int numLive = (int) liveColumns().size();
@@ -489,16 +520,20 @@ private:
     Curve::Faceplate::GraphPanel graph;
     std::vector<float> shownKey;
     juce::Label titleLabel;
-    juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, opticalButton { "Optical" }, limiterButton { "Limiter" };
+    juce::TextButton otaButton { "OTA" }, vcaButton { "VCA" }, fetButton { "FET" }, opticalButton { "Optical" },
+                     limiterButton { "Limiter" };
     juce::TextButton reductionButton { "Reduction" }, outputButton { "Output" };
     juce::ToggleButton limitButton { "Limit" }, linkButton { "Link" };
     juce::Slider sensitivitySlider, outputSlider, sustainSlider, attackSlider, toneSlider, levelSlider,
                  peakReductionSlider, gainSlider, inputSlider, ceilingSlider, releaseSlider, driveSlider;
     juce::Label sensitivityLabel, outputLabel, sustainLabel, attackLabel, toneLabel, levelLabel,
                 peakReductionLabel, gainLabel, inputLabel, ceilingLabel, releaseLabel, driveLabel;
+    juce::Slider fetInputSlider, fetAttackSlider, fetReleaseSlider, fetOutputSlider;
+    juce::Label fetInputLabel, fetAttackLabel, fetReleaseLabel, fetOutputLabel, ratioLabel;
+    juce::ComboBox ratioBox;
     CompressorMeter meter;
 
-    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &otaButton, &vcaButton, &opticalButton, &limiterButton }, 1 };
+    InternalChoiceButtonsBinding modelBinding { node.getModelParameter(), { &otaButton, &vcaButton, &opticalButton, &limiterButton, &fetButton }, 1 };
     InternalSliderBinding sensitivityBinding   { node.getSensitivityParameter(), sensitivitySlider };
     InternalSliderBinding outputBinding        { node.getOutputParameter(), outputSlider };
     InternalSliderBinding sustainBinding       { node.getSustainParameter(), sustainSlider };
@@ -512,6 +547,11 @@ private:
     InternalSliderBinding ceilingBinding       { node.getCeilingParameter(), ceilingSlider };
     InternalSliderBinding releaseBinding       { node.getReleaseParameter(), releaseSlider };
     InternalSliderBinding driveBinding         { node.getDriveParameter(), driveSlider };
+    InternalSliderBinding fetInputBinding      { node.getFetInputParameter(), fetInputSlider };
+    InternalSliderBinding fetAttackBinding     { node.getFetAttackParameter(), fetAttackSlider };
+    InternalSliderBinding fetReleaseBinding    { node.getFetReleaseParameter(), fetReleaseSlider };
+    InternalSliderBinding fetOutputBinding     { node.getFetOutputParameter(), fetOutputSlider };
+    std::unique_ptr<InternalComboBoxBinding> ratioBinding;
     InternalButtonBinding linkBinding          { node.getLinkParameter(), linkButton };
     InternalButtonBinding bypassBinding        { node.getBypassParam(), bypassSwitch };
 
@@ -538,6 +578,11 @@ std::vector<Curve::EffectPresets::Preset> CompressorNode::makeFactoryPresets()
         { "Lead Sustain",    { { "model", "VCA" }, { "sustain", 85.0 }, { "attack", 20.0 }, { "tone", 60.0 }, { "drive", 3.0 } } },
         { "Safety Limiter",  { { "model", "Limiter" }, { "input", 0.0 }, { "ceiling", -1.0 }, { "release", 100.0 } } },
         { "Loud Limiter",    { { "model", "Limiter" }, { "input", 8.0 }, { "ceiling", -1.0 }, { "release", 60.0 } } },
+        { "FET Default",     { { "model", "FET" } } },
+        { "Vocal Up Front",  { { "model", "FET" }, { "ratio", "4:1" }, { "fetInput", 4.0 }, { "fetAttack", 400.0 }, { "fetRelease", 100.0 } } },
+        { "Bass Grip",       { { "model", "FET" }, { "ratio", "8:1" }, { "fetInput", 2.0 }, { "fetAttack", 600.0 }, { "fetRelease", 250.0 } } },
+        { "Drum Snap",       { { "model", "FET" }, { "ratio", "4:1" }, { "fetInput", 2.0 }, { "fetAttack", 800.0 }, { "fetRelease", 60.0 } } },
+        { "Room Smash",      { { "model", "FET" }, { "ratio", "All" }, { "fetInput", 12.0 }, { "fetAttack", 300.0 }, { "fetRelease", 50.0 } } },
     };
 }
 
@@ -545,7 +590,7 @@ CompressorNode::CompressorNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    auto model = InternalParameter::makeChoice ("model", "Model", { "OTA", "VCA", "Optical", "Limiter" }, 0);
+    auto model = InternalParameter::makeChoice ("model", "Model", { "OTA", "VCA", "Optical", "Limiter", "FET" }, 0);
     modelParam = model.get();
     addHostedParameter (std::move (model));
 
@@ -589,6 +634,30 @@ CompressorNode::CompressorNode()
     bypassParam = bypass.get();
     addHostedParameter (std::move (bypass));
 
+    // Added with the FET model, after the others so that they keep their places
+    fetInputParam = addDecibels ("fetInput", "FET Input", -24.0f, 30.0f, 0.0f, "dB");
+    fetOutputParam = addDecibels ("fetOutput", "FET Output", -24.0f, 24.0f, 0.0f, "dB");
+    const auto addTime = [this] (const char* id, const char* name, const juce::String& unit, float low, float high, float centre, float defaultTime)
+    {
+        InternalParameter::Options options;
+        options.label = unit;
+        options.valueToText = [unit] (float v) { return juce::String (juce::roundToInt (v)) + " " + unit; };
+        juce::NormalisableRange<float> range (low, high, 1.0f);
+        range.setSkewForCentre (centre);
+        auto parameter = std::make_unique<InternalParameter> (id, name, range, defaultTime, options);
+        auto* raw = parameter.get();
+        addHostedParameter (std::move (parameter));
+        return raw;
+    };
+    fetAttackParam = addTime ("fetAttack", "FET Attack", juce::String::fromUTF8 ("\xc2\xb5s"), 20.0f, 800.0f, 200.0f, 200.0f);
+    fetReleaseParam = addTime ("fetRelease", "FET Release", "ms", 50.0f, 1100.0f, 250.0f, 250.0f);
+    juce::StringArray ratios;
+    for (const auto* name : ratioNames)
+        ratios.add (name);
+    auto ratio = InternalParameter::makeChoice ("ratio", "Ratio", ratios, 0);
+    ratioParam = ratio.get();
+    addHostedParameter (std::move (ratio));
+
     setLatencySamples (CompressorDsp::latencySamples (currentSampleRate));
 
     presets.attach (*this);
@@ -613,7 +682,7 @@ InternalParameter* CompressorNode::addDecibels (const juce::String& id, const ju
 {
     InternalParameter::Options options;
     options.label = unit;
-    options.valueToText = [unit] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " " + unit; };
+    options.valueToText = [unit] (float v) { return (v >= 0.05f ? "+" : "") + juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1) + " " + unit; };
 
     auto parameter = std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (low, high, 0.1f), defaultDb, options);
     auto* raw = parameter.get();
@@ -663,12 +732,25 @@ CompressorDsp::LimiterControls CompressorNode::limiterControls() const
     return l;
 }
 
+CompressorDsp::FetControls CompressorNode::fetControls() const
+{
+    CompressorDsp::FetControls f;
+    f.inputDb = fetInputParam->get();
+    f.outputDb = fetOutputParam->get();
+    f.attackUs = fetAttackParam->get();
+    f.releaseMs = fetReleaseParam->get();
+    f.ratio = ratioParam->getIndex();
+    f.link = linkParam->isOn();
+    return f;
+}
+
 void CompressorNode::updateControls()
 {
     ota.setControls (otaControls());
     vca.setControls (vcaControls());
     optical.setControls (opticalControls());
     limiter.setControls (limiterControls());
+    fet.setControls (fetControls());
 }
 
 std::array<std::vector<float>, 2> CompressorNode::previewLevels (double seconds, int points) const
@@ -679,6 +761,7 @@ std::array<std::vector<float>, 2> CompressorNode::previewLevels (double seconds,
         case Model::vca:     return CompressorDsp::previewLevels<Vca> (vcaControls(), seconds, points);
         case Model::optical: return CompressorDsp::previewLevels<Optical> (opticalControls(), seconds, points);
         case Model::limiter: return CompressorDsp::previewLevels<Limiter> (limiterControls(), seconds, points);
+        case Model::fet:     return CompressorDsp::previewLevels<Fet> (fetControls(), seconds, points);
         case Model::ota:     break;
     }
     return CompressorDsp::previewLevels<Ota> (otaControls(), seconds, points);
@@ -707,6 +790,7 @@ void CompressorNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     vca.prepare (currentSampleRate, channels);
     optical.prepare (currentSampleRate, channels);
     limiter.prepare (currentSampleRate, channels);
+    fet.prepare (currentSampleRate, channels);
     outputMeter.prepare (currentSampleRate);
     piecePointers.assign ((size_t) channels, nullptr);
     gainReduction.store (noReduction, std::memory_order_relaxed);
@@ -723,6 +807,7 @@ void CompressorNode::reset()
     vca.reset();
     optical.reset();
     limiter.reset();
+    fet.reset();
     for (auto& r : dryRings)
         std::fill (r.begin(), r.end(), 0.0f);
     for (auto& rings : padRings)
@@ -739,6 +824,7 @@ int CompressorNode::modelLatency (Model model) const noexcept
     {
         case Model::ota:     return CompressorDsp::Ota::latency;
         case Model::limiter: return latency;
+        case Model::fet:     return CompressorDsp::Fet::latency;
         case Model::vca:
         case Model::optical: break;
     }
@@ -918,6 +1004,7 @@ void CompressorNode::startModel (Model model)
         case Model::vca:     vca.reset(); break;
         case Model::optical: optical.reset(); break;
         case Model::limiter: limiter.reset(); break;
+        case Model::fet:     fet.reset(); break;
     }
 
     auto& rings = padRings[(size_t) model];
@@ -950,6 +1037,7 @@ float CompressorNode::processModel (Model model, float* const* data, int numChan
         case Model::vca:     vca.process (p, numChannels, numSamples);      reduction = vca.gainReductionDb(); break;
         case Model::optical: optical.process (p, numChannels, numSamples);  reduction = optical.gainReductionDb(); break;
         case Model::limiter: limiter.process (p, numChannels, numSamples);  reduction = limiter.gainReductionDb(); break;
+        case Model::fet:     fet.process (p, numChannels, numSamples);      reduction = fet.gainReductionDb(); break;
     }
 
     const auto index = (size_t) model;
@@ -988,7 +1076,7 @@ void CompressorNode::fillInPluginDescription (juce::PluginDescription& descripti
 
 void CompressorNode::getStateInformation (juce::MemoryBlock& destData)
 {
-    static const char* modelNames[] = { "ota", "vca", "optical", "limiter" };
+    static const char* modelNames[] = { "ota", "vca", "optical", "limiter", "fet" };
     juce::XmlElement xml ("COMPRESSOR_SETTINGS");
     xml.setAttribute ("model", modelNames[(int) getModel()]);
     xml.setAttribute ("sensitivity", (double) sensitivityParam->get());
@@ -1004,6 +1092,11 @@ void CompressorNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("input", (double) inputParam->get());
     xml.setAttribute ("ceiling", (double) ceilingParam->get());
     xml.setAttribute ("release", (double) releaseParam->get());
+    xml.setAttribute ("fetInput", (double) fetInputParam->get());
+    xml.setAttribute ("fetOutput", (double) fetOutputParam->get());
+    xml.setAttribute ("fetAttack", (double) fetAttackParam->get());
+    xml.setAttribute ("fetRelease", (double) fetReleaseParam->get());
+    xml.setAttribute ("ratio", ratioNames[(size_t) juce::jlimit (0, (int) ratioNames.size() - 1, ratioParam->getIndex())]);
     xml.setAttribute ("link", linkParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     xml.setAttribute ("meterView", getMeterShowsOutput() ? "output" : "reduction");
@@ -1036,7 +1129,7 @@ void CompressorNode::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName ("COMPRESSOR_SETTINGS"))
         {
             const auto model = xml->getStringAttribute ("model", "ota");
-            modelParam->set (model == "limiter" ? 3.0f : model == "optical" ? 2.0f : model == "vca" ? 1.0f : 0.0f);
+            modelParam->set (model == "fet" ? 4.0f : model == "limiter" ? 3.0f : model == "optical" ? 2.0f : model == "vca" ? 1.0f : 0.0f);
             sensitivityParam->set ((float) xml->getDoubleAttribute ("sensitivity", (double) defaultOf (*sensitivityParam)));
             outputParam->set ((float) xml->getDoubleAttribute ("output", (double) defaultOf (*outputParam)));
             sustainParam->set ((float) xml->getDoubleAttribute ("sustain", (double) defaultOf (*sustainParam)));
@@ -1050,6 +1143,12 @@ void CompressorNode::setStateInformation (const void* data, int sizeInBytes)
             inputParam->set ((float) xml->getDoubleAttribute ("input", (double) defaultOf (*inputParam)));
             ceilingParam->set ((float) xml->getDoubleAttribute ("ceiling", (double) defaultOf (*ceilingParam)));
             releaseParam->set ((float) xml->getDoubleAttribute ("release", (double) defaultOf (*releaseParam)));
+            for (auto* p : { fetInputParam, fetOutputParam, fetAttackParam, fetReleaseParam })
+                p->set ((float) xml->getDoubleAttribute (p->getParameterID(), (double) defaultOf (*p)));
+            const auto ratio = xml->getStringAttribute ("ratio", ratioNames[0]);
+            for (size_t i = 0; i < ratioNames.size(); ++i)
+                if (ratio == ratioNames[i])
+                    ratioParam->set ((float) i);
             linkParam->set (xml->getBoolAttribute ("link", defaultOf (*linkParam) > 0.5f) ? 1.0f : 0.0f);
             bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
             setMeterShowsOutput (xml->getStringAttribute ("meterView") == "output");

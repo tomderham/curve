@@ -41,7 +41,7 @@
 
 //==============================================================================
 /**
-    The Compressor node's processing: four models.
+    The Compressor node's processing: five models.
 
     - Ota: a 1970s feedback compressor pedal built around a CA3080 OTA. The input network boosts
       treble into the OTA's tanh and the load cuts it after; a phase splitter drives two transistors
@@ -51,6 +51,10 @@
       Sustain caps the capacitor, which sets the most gain the pedal has.
     - Optical: a solid-state levelling amplifier built around an optical cell: an electroluminescent
       panel, lit by the amplified sidechain, facing a photoresistor that shunts the signal.
+    - Fet: a studio peak limiter with a field-effect transistor as the lower half of a divider, its
+      gate driven by a rectifier that listens after it. The Ratio buttons set both how much of the
+      signal the rectifier gets and how far its diodes are held off, so all of them pressed at once
+      is a setting of its own.
     - Limiter: a lookahead limiter whose ceiling holds on true peaks.
 
     Component designators follow each circuit's documentation. Each model keeps one timing state
@@ -707,6 +711,289 @@ private:
 };
 
 //==============================================================================
+// FET model
+//==============================================================================
+namespace FetCircuit
+{
+    // The attenuator: R6 27k, then Q1's drain, its source at signal ground through C2
+    constexpr double R6 = 27e3;
+
+    // Q1 is selected, and its figures aren't in the documents: pinch-off is set by where the bias
+    // supply can put its gate (up to -2.87 V), and the conductance by the manual's curves (Figure 3-1),
+    // which it follows within about 1 dB on average. How soft its corner is comes from recordings
+    // of such limiters
+    constexpr double pinchOff = -2.65, siemensPerVolt = 0.8e-3, pinchWidth = 0.06;
+
+    // Half the drain's signal is fed to the gate, which cancels Q1's curvature; the trimmer R16 sets it
+    constexpr double gateShare = 0.5;
+
+    // The preamplifier: its gain puts 4:1's threshold at the manual's -30 dB; Q4 swings about 10 V
+    constexpr double preampGain = 13.0, preampSwing = 10.0;
+
+    // The sidechain amplifier, R68 47k over R63 4.7k and R65; its two outputs are opposite in phase
+    constexpr double sidechainGain = 10.5, sidechainSwing = 11.0;
+
+    // Its input, from the preamplifier's output: R26 56k, R25 68k, R24 56k, R2 56k, R23 47k; the
+    // buttons pick a tap. All pressed, they join the taps, shorting R25, R24 and R2
+    constexpr double R26 = 56e3, R25 = 68e3, R24 = 56e3, R2 = 56e3, R23 = 47e3;
+
+    // What holds the diodes off, from the -10 V supply: R45 2.2k, R44 1.5k, R43 560, R42 470, R87 150
+    // to the bias trimmer, which has R82 10k to the supply, and itself (R81 2k) and R83 3.9k to ground
+    constexpr double supply = -10.0, R45 = 2.2e3, R44 = 1.5e3, R43 = 560.0, R42 = 470.0, R87 = 150.0;
+    constexpr double R82 = 10e3, biasToGround = 2e3 * 3.9e3 / 5.9e3;
+    constexpr double diodeDrop = 0.5, diodeWidth = 0.06;
+
+    // Timing: C27 0.22u on the gate, charged through R76 470 and R77 25k (Attack), discharged through
+    // R79 270k and R78 5M (Release)
+    constexpr double C27 = 0.22e-6, R76 = 470.0, attackPot = 25e3, R79 = 270e3, releasePot = 5e6;
+
+    // Q1's gate is midway between C27 and C5 0.22u, which brings that signal: R7 and R9, 2.2M each.
+    // C5 takes about a second to follow C27, so the reduction left by a long loud passage lets go
+    // slowly, and a short peak's quickly
+    constexpr double C5 = 0.22e-6, R7 = 2.2e6, R9 = 2.2e6;
+
+    constexpr double fastestAttackUs = 20.0, slowestAttackUs = 800.0, fastestReleaseMs = 50.0, slowestReleaseMs = 1100.0;
+
+    constexpr double inputHighPassHz = 5.0;
+
+    // 0 dBFS = 0.35 V peak at the attenuator with Input at 0 dB, so playing at about -12 dBFS is
+    // 8 dB over the 4:1 threshold
+    constexpr double volts = 0.35;
+
+    // The line amplifier could go about 28 dB over a compressed signal; here it stops at -1 dBFS
+    // with Output at 0 dB, so an attack let through can't be louder than that
+    constexpr double outputScale = 0.62, outputCeiling = 0.891;
+}
+
+struct FetControls
+{
+    static constexpr int allButtons = 4;
+
+    double inputDb = 0.0;
+    double outputDb = 0.0;
+    double attackUs = 200.0;     // the circuit's own scale, 20 to 800
+    double releaseMs = 300.0;    // 50 to 1100
+    int ratio = 0;               // 4:1, 8:1, 12:1, 20:1, all buttons
+    bool link = true;
+};
+
+class Fet
+{
+public:
+    static constexpr int factor = 4;
+
+    /** The oversampler's round trip, in host samples. */
+    static constexpr int latency = 4;
+
+    /** What a Ratio button sets: the sidechain's share of the signal, the voltage the diodes are
+        held at, and the gate's at rest. */
+    struct Setting { double share, diodeVolts, restVolts; };
+
+    static Setting settingFor (int ratio) noexcept
+    {
+        using namespace FetCircuit;
+        const bool all = ratio >= FetControls::allButtons;
+        constexpr double total = R26 + R25 + R24 + R2 + R23;
+        const double shares[] = { R23 / total, (R23 + R2) / total, (R23 + R2 + R24) / total, (R23 + R2 + R24 + R25) / total };
+        const double belowTap[] = { R87, R87 + R42, R87 + R42 + R43, R87 + R42 + R43 + R44 };
+        const double chain = all ? R45 + R87 : R45 + belowTap[3];
+
+        const double toSupply = chain * R82 / (chain + R82);
+        const double bias = supply * biasToGround / (biasToGround + toSupply);
+        const int index = std::clamp (ratio, 0, 3);
+        // The trimmer, set as the manual has it (1 dB of loss at rest), with a single button pressed
+        const double trimmed = restForOneDecibel() / biasWithOneButton();
+        return { all ? R23 / (R23 + R26) : shares[index],
+                 bias + (supply - bias) * (all ? R87 : belowTap[index]) / chain,
+                 bias * trimmed };
+    }
+
+    void prepare (double newSampleRate, int numChannels)
+    {
+        using namespace FetCircuit;
+        sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+        dt = 1.0 / (sampleRate * factor);
+        smoothing = smoothingFor (0.02, sampleRate);
+        channels.assign ((size_t) std::max (1, numChannels), Channel {});
+        cells.assign (channels.size(), Cell {});
+        for (auto& ch : channels)
+            ch.input.setHighPass (inputHighPassHz, sampleRate);
+        reset();
+    }
+
+    void reset()
+    {
+        applyTargets();
+        for (auto* s : { &inputGain, &outputGain, &share, &diodeVolts, &restVolts })
+            s->snap();
+        for (auto& ch : channels)
+        {
+            ch.os.reset();
+            ch.input.reset();
+            ch.drain = 0.0;
+        }
+        for (auto& c : cells)
+            c.v = c.stored = restVolts.current;
+        wasLinked = target.link;
+    }
+
+    void setControls (const FetControls& c) noexcept { target = c; }
+
+    /** How far Q1's gate is past pinch-off: 0 well below it, with a soft corner. */
+    static double overdrive (double gateVolts) noexcept
+    {
+        using namespace FetCircuit;
+        return softPlus (gateVolts - pinchOff, pinchWidth);
+    }
+
+    /** The attenuator's loss in dB (positive), for a gate voltage. */
+    static double lossDb (double gateVolts) noexcept
+    {
+        using namespace FetCircuit;
+        return dbOf (1.0 + R6 * siemensPerVolt * overdrive (gateVolts));
+    }
+
+    void process (float* const* data, int numChannels, int numSamples) noexcept
+    {
+        using namespace FetCircuit;
+        applyTargets();
+        const int count = std::min (numChannels, (int) channels.size());
+        if (count <= 0)
+            return;
+
+        const bool linked = target.link;
+        relinkCells (cells, wasLinked, linked, count, [] (const Cell& a, const Cell& b) { return a.gate() > b.gate(); });
+        double highest = -100.0;
+        constexpr double curvature = 0.5 * siemensPerVolt * (1.0 - 2.0 * gateShare);
+
+        for (int n = 0; n < numSamples; ++n)
+        {
+            for (auto* s : { &inputGain, &outputGain, &share, &diodeVolts, &restVolts })
+                s->step (smoothing);
+
+            for (int c = 0; c < count; ++c)
+            {
+                auto& ch = channels[(size_t) c];
+                ch.os.up (ch.input.process (inputGain.current * finiteOrZero (data[c][n])), ch.fast);
+            }
+
+            for (int j = 0; j < factor; ++j)
+            {
+                for (auto& cell : cells)
+                    cell.push = 0.0;
+
+                for (int c = 0; c < count; ++c)
+                {
+                    auto& ch = channels[(size_t) c];
+                    auto& cell = cells[linked ? 0 : (size_t) c];
+                    const double conductance = siemensPerVolt * overdrive (cell.gate());
+                    ch.drain = ch.fast[j] / (1.0 + R6 * std::max (0.0, conductance - curvature * ch.drain));
+                    const double out = softLimit (preampGain * ch.drain, preampSwing, 0.8);
+                    ch.fast[j] = out;
+
+                    // Full-wave: one or the other of the diodes, whichever half it is
+                    const double rectified = softLimit (std::abs (out) * share.current * sidechainGain, sidechainSwing, 0.8);
+                    cell.push = std::max (cell.push, softPlus (rectified + diodeVolts.current - diodeDrop - cell.v, diodeWidth));
+                }
+
+                for (int c = 0; c < (linked ? 1 : count); ++c)
+                {
+                    auto& cell = cells[(size_t) c];
+                    const double across = cell.stored - cell.v;
+                    cell.v += attackK * cell.push + releaseK * (restVolts.current - cell.v) + shareK * across;
+                    cell.stored -= storeK * across;
+                }
+            }
+
+            for (int c = 0; c < count; ++c)
+            {
+                auto& ch = channels[(size_t) c];
+                const double out = ch.os.down (ch.fast) * outputScale;
+                data[c][n] = (float) (softLimit (out, outputCeiling, 0.75) * outputGain.current);
+            }
+
+            for (int c = 0; c < (linked ? 1 : count); ++c)
+                highest = std::max (highest, cells[(size_t) c].gate());
+        }
+
+        reduction = std::max (0.0, lossDb (highest) - restLoss);
+    }
+
+    /** The gain reduction over the last block, in dB (positive). */
+    double gainReductionDb() const noexcept { return reduction; }
+
+    /** For the tests: the first cell's gate voltage. */
+    double timingVolts() const noexcept { return cells.empty() ? 0.0 : cells[0].gate(); }
+
+private:
+    struct Channel
+    {
+        SaturationDsp::Oversampler<factor> os;
+        FirstOrder input;
+        double fast[factor] {};
+        double drain = 0.0;
+    };
+
+    /** C27's voltage, C5's, and what the diodes put into C27. */
+    struct Cell
+    {
+        double v = 0.0, stored = 0.0, push = 0.0;
+        double gate() const noexcept { return v + (stored - v) * FetCircuit::R7 / (FetCircuit::R7 + FetCircuit::R9); }
+    };
+
+    static double softPlus (double x, double width) noexcept
+    {
+        const double u = x / width;
+        return u > 30.0 ? x : u < -30.0 ? 0.0 : width * std::log1p (std::exp (u));
+    }
+
+    static constexpr double restLoss = 1.0;
+
+    /** The gate voltage at which the attenuator loses restLoss. */
+    static double restForOneDecibel() noexcept
+    {
+        using namespace FetCircuit;
+        const double wanted = (std::pow (10.0, restLoss / 20.0) - 1.0) / (R6 * siemensPerVolt);
+        return pinchOff + pinchWidth * std::log (std::expm1 (wanted / pinchWidth));
+    }
+
+    /** The bias trimmer's supply end, with one Ratio button pressed. */
+    static double biasWithOneButton() noexcept
+    {
+        using namespace FetCircuit;
+        constexpr double chain = R45 + R44 + R43 + R42 + R87, toSupply = chain * R82 / (chain + R82);
+        return supply * biasToGround / (biasToGround + toSupply);
+    }
+
+    void applyTargets() noexcept
+    {
+        using namespace FetCircuit;
+        inputGain.target = volts * gainFor (target.inputDb);
+        outputGain.target = gainFor (target.outputDb);
+        const auto setting = settingFor (target.ratio);
+        share.target = setting.share;
+        diodeVolts.target = setting.diodeVolts;
+        restVolts.target = setting.restVolts;
+
+        // The times are the circuit's nameplate ones; across each knob the resistance runs evenly
+        const double slow = std::clamp ((target.attackUs - fastestAttackUs) / (slowestAttackUs - fastestAttackUs), 0.0, 1.0);
+        const double slower = std::clamp ((target.releaseMs - fastestReleaseMs) / (slowestReleaseMs - fastestReleaseMs), 0.0, 1.0);
+        attackK = 1.0 - std::exp (-dt / ((R76 + attackPot * slow) * C27));
+        releaseK = 1.0 - std::exp (-dt / ((R79 + releasePot * slower) * C27));
+        shareK = 1.0 - std::exp (-dt / ((R7 + R9) * C27));
+        storeK = 1.0 - std::exp (-dt / ((R7 + R9) * C5));
+    }
+
+    FetControls target;
+    Smoothed inputGain, outputGain, share, diodeVolts, restVolts;
+    std::vector<Channel> channels;
+    std::vector<Cell> cells;
+    bool wasLinked = true;
+    double sampleRate = 48000.0, dt = 1.0 / 192000.0, smoothing = 0.0, reduction = 0.0;
+    double attackK = 0.0, releaseK = 0.0, shareK = 0.0, storeK = 0.0;
+};
+
+//==============================================================================
 // Optical model
 //==============================================================================
 namespace OpticalCircuit
@@ -727,25 +1014,28 @@ namespace OpticalCircuit
     constexpr double outputTrim = 0.891 * volts / amplifierSwing;
 
     // Sidechain: C6 4n7 into R25 4M7 || R26 1M; Q7 with R27 33k (|| Q8's input) and R28 10k in
-    // its emitter (wiper at mid), R29 1k5 + C7 4n7 from the wiper to ground; Q7 runs at 0.41 mA
+    // its emitter (the rear trim, near its flat end: turned up, it brings the level down on sibilants),
+    // R29 1k5 + C7 4n7 from the wiper to ground; Q7 runs at 0.41 mA
     constexpr double sidechainHighPassHz = 1.0 / (2.0 * pi * (4.7e6 * 1e6 / 5.7e6) * 4.7e-9);
-    constexpr double R27 = 33e3 * 660e3 / 693e3, R28 = 10e3, R29 = 1.5e3, C7 = 4.7e-9, emphasisPosition = 0.5;
+    constexpr double R27 = 33e3 * 660e3 / 693e3, R28 = 10e3, R29 = 1.5e3, C7 = 4.7e-9, emphasisPosition = 0.08;
     constexpr double q7re = 0.02585 / 0.41e-3;
 
     // Driver: R35 68k against R32 1k8 + half of R31 10k (Stereo Adj at mid); about 12 V of swing
     constexpr double driverGain = 68e3 / (1.8e3 + 5e3), driverSwing = 12.0;
 
-    // The cell. The step-up's ratio and the panel's constants
-    // aren't documented: panelScale and elB are calibrated to the targets there.
-    constexpr double panelScale = 80.0;              // the cell's autotransformer step-up, and the rest
+    // The cell. Its timing, and the panel's rise with frequency, are fitted to recordings of such
+    // amplifiers, with the attack kept to the documented 1.5 ms or less. The step-up's ratio and the
+    // panel's constants aren't documented: panelScale and elB put 17 to 23 dB of reduction at +4 dBu
+    // with Peak Reduction full
+    constexpr double panelScale = 56.0;              // the cell's autotransformer step-up, and the rest
     constexpr double elB = 40.0;                    // Alfrey-Taylor: L = exp(-b / sqrt(V))
-    constexpr double weightingLowHz = 300.0, weightingHighHz = 1200.0;   // the panel's rise with frequency (12 dB)
-    constexpr double panelSeconds = 0.001;          // the panel's mean-square averaging
-    constexpr double onOhms = 100.0, darkOhms = 5e6, gamma = 0.8;
-    constexpr double attackSeconds = 0.008;
-    constexpr double fastReleaseSeconds = 0.05;
-    constexpr double slowShareBase = 0.1, slowShareHistory = 0.1;
-    constexpr double slowReleaseMin = 0.5, slowReleaseMax = 15.0;
+    constexpr double weightingLowHz = 310.0, weightingHighHz = 700.0;   // the panel's rise with frequency (7 dB)
+    constexpr double panelSeconds = 0.0007;         // the panel's mean-square averaging
+    constexpr double onOhms = 100.0, darkOhms = 5e6, gamma = 0.92;
+    constexpr double attackSeconds = 0.0085;
+    constexpr double fastReleaseSeconds = 0.18;
+    constexpr double slowShareBase = 0.25, slowShareHistory = 0.09;
+    constexpr double slowReleaseMin = 1.0, slowReleaseMax = 8.0;
     constexpr double historyRiseSeconds = 4.0, historyFallSeconds = 30.0;
     constexpr double historyReferenceOhms = 10e3;  // history counts conductance against this (about 17 dB of reduction)
 }

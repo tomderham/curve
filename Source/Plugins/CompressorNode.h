@@ -23,13 +23,15 @@
 
 //==============================================================================
 /**
-    An internal AudioProcessor with four compressor models:
+    An internal AudioProcessor with five compressor models:
 
     - OTA: a 1970s feedback compressor pedal built around a CA3080. Sensitivity, Output, Drive.
     - VCA: a 1980s feedback compressor pedal built around a VCA chip. Sustain, Attack, Tone,
       Level, Drive.
     - Optical: a solid-state levelling amplifier built around an optical cell. Peak
       Reduction, Gain, Compress/Limit.
+    - FET: a studio peak limiter with a field-effect transistor. Input, Output, Attack, Release and
+      Ratio, with all its buttons pressed as the fifth.
     - Limiter: a lookahead limiter whose ceiling holds on true peaks. Input, Ceiling, Release.
 
     Link (on by default) gives all channels one detector, so the stereo image holds. The Limiter
@@ -48,7 +50,11 @@ class CompressorNode : public juce::AudioPluginInstance,
                        public Curve::HasEffectPresets
 {
 public:
-    enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3 };
+    enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3, fet = 4 };
+    static constexpr int numModels = 5;
+
+    /** The FET model's ratios, by the parameter's index. */
+    static constexpr std::array<const char*, 5> ratioNames { "4:1", "8:1", "12:1", "20:1", "All" };
 
     CompressorNode();
     ~CompressorNode() override;
@@ -95,10 +101,15 @@ public:
     InternalParameter& getInputParameter() noexcept         { return *inputParam; }
     InternalParameter& getCeilingParameter() noexcept       { return *ceilingParam; }
     InternalParameter& getReleaseParameter() noexcept       { return *releaseParam; }
+    InternalParameter& getFetInputParameter() noexcept      { return *fetInputParam; }
+    InternalParameter& getFetOutputParameter() noexcept     { return *fetOutputParam; }
+    InternalParameter& getFetAttackParameter() noexcept     { return *fetAttackParam; }
+    InternalParameter& getFetReleaseParameter() noexcept    { return *fetReleaseParam; }
+    InternalParameter& getRatioParameter() noexcept         { return *ratioParam; }
     InternalParameter& getLinkParameter() noexcept          { return *linkParam; }
     InternalParameter& getBypassParam() noexcept            { return *bypassParam; }
 
-    Model getModel() const noexcept { return (Model) juce::jlimit (0, 3, modelParam->getIndex()); }
+    Model getModel() const noexcept { return (Model) juce::jlimit (0, numModels - 1, modelParam->getIndex()); }
 
     /** For the editor's meter: the most gain reduction since the last call, in dB (positive),
         so brief peaks between calls aren't missed; or noReduction if no audio has been processed
@@ -127,6 +138,7 @@ private:
     CompressorDsp::VcaControls vcaControls() const;
     CompressorDsp::OpticalControls opticalControls() const;
     CompressorDsp::LimiterControls limiterControls() const;
+    CompressorDsp::FetControls fetControls() const;
     void startModel (Model);
     float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
     void noteGainReduction (float db) noexcept;
@@ -150,11 +162,17 @@ private:
     InternalParameter* releaseParam = nullptr;
     InternalParameter* linkParam = nullptr;
     InternalParameter* bypassParam = nullptr;
+    InternalParameter* fetInputParam = nullptr;
+    InternalParameter* fetOutputParam = nullptr;
+    InternalParameter* fetAttackParam = nullptr;
+    InternalParameter* fetReleaseParam = nullptr;
+    InternalParameter* ratioParam = nullptr;
 
     CompressorDsp::Ota ota;
     CompressorDsp::Vca vca;
     CompressorDsp::Optical optical;
     CompressorDsp::Limiter limiter;
+    CompressorDsp::Fet fet;
     // Switching models: the incoming model runs silently beside the running one until it has
     // settled on the signal (warmupLeft samples), then the two crossfade (switchMix 0 to 1)
     Model runningModel = Model::ota, incomingModel = Model::ota;
@@ -167,8 +185,8 @@ private:
     float bypassMix = 0.0f;                    // 0 processing, 1 passing the (delayed) input through
     juce::AudioBuffer<float> dryBuffer, incomingBuffer;
     std::vector<std::vector<float>> dryRings;  // per channel: the dry delay
-    std::array<std::vector<std::vector<float>>, 4> padRings;   // per model, per channel: its padding to the latency
-    std::array<int, 4> padPositions {};
+    std::array<std::vector<std::vector<float>>, numModels> padRings;   // per model, per channel: its padding to the latency
+    std::array<int, numModels> padPositions {};
     int dryPosition = 0;
     std::vector<float*> piecePointers;         // processModel's channel pointers, sized in prepareToPlay
     std::atomic<float> gainReduction { noReduction };

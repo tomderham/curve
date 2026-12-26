@@ -434,7 +434,7 @@ int main()
             while (one < gr.size() && gr[one] > 1.0) ++one;
             char name[96];
             std::snprintf (name, sizeof name, "Release after %g s at -6 dBu (%.1f dB): ms to half", seconds, g0);
-            checkRange (name, (double) (half - stop) * 24.0 / rate * 1000.0, 40.0, 90.0);
+            checkRange (name, (double) (half - stop) * 24.0 / rate * 1000.0, 120.0, 280.0);   // as in recordings
             std::snprintf (name, sizeof name, "Release after %g s at -6 dBu: seconds to 1 dB", seconds);
             checkRange (name, (double) (one - stop) * 24.0 / rate, seconds > 10.0 ? 8.0 : 0.5, seconds > 10.0 ? 20.0 : 5.0);
         }
@@ -688,8 +688,83 @@ int main()
     }
 
     //==========================================================================
+    std::printf ("\nFET\n");
+    {
+        Fet fet;
+        fet.prepare (rate, 1);
+        const auto steady = [&] (FetControls c, double inDb)
+        {
+            fet.setControls (c); fet.reset();
+            const double a = std::pow (10.0, inDb / 20.0);
+            return inDb + gainDbAt (run (fet, sine (1000.0, a, (size_t) (3 * rate))), 1000.0, a);
+        };
+
+        // The ratios, from about 2 to 6 dB past the threshold, as the manual's curves show them. Deeper
+        // in they soften, as Q1's loss grows more slowly the more it conducts
+        const char* names[5] = { "4:1", "8:1", "12:1", "20:1", "All" };
+        double ratios[5];
+        char text[128];
+        const double lowest[5] = { 3.5, 6.5, 9.5, 15.0, 10.0 }, highest[5] = { 5.5, 10.0, 15.0, 25.0, 25.0 };
+        for (int i = 0; i < 5; ++i)
+        {
+            FetControls c; c.ratio = i; c.inputDb = 12.0; c.outputDb = -12.0;
+            ratios[i] = 4.0 / (steady (c, -21.0) - steady (c, -25.0));
+            std::snprintf (text, sizeof text, "FET %s: ratio, -25 to -21 dBFS at Input 12 dB", names[i]);
+            checkRange (text, ratios[i], lowest[i], highest[i]);
+        }
+        checkRange ("FET: the four ratios in order (1 = yes)", ratios[0] < ratios[1] && ratios[1] < ratios[2] && ratios[2] < ratios[3] ? 1.0 : 0.0, 1.0, 1.0);
+
+        // Below the threshold it leaves the level to Input and Output
+        {
+            FetControls c; c.inputDb = 0.0; c.outputDb = 0.0;
+            const double quiet = steady (c, -50.0) + 50.0;
+            c.outputDb = 6.0;
+            checkRange ("FET: Output 6 dB up, change at -50 dBFS (dB)", steady (c, -50.0) + 50.0 - quiet, 5.9, 6.1);
+            c.outputDb = 0.0; c.inputDb = 6.0;
+            checkRange ("FET: Input 6 dB up, change at -50 dBFS (dB)", steady (c, -50.0) + 50.0 - quiet, 5.8, 6.2);
+        }
+
+        // At the defaults, playing at -12 dBFS comes out about as loud as it went in
+        checkRange ("FET defaults: -12 dBFS in, change of level (dB)", steady (FetControls {}, -12.0) + 12.0, -3.0, 3.0);
+
+        // The time the gain takes, from a step of 20 dB: 63% of the way, down and back up
+        const auto times = [&] (FetControls c, double loudSeconds, double& attackMs, double& releaseMs)
+        {
+            c.inputDb = 12.0;
+            fet.setControls (c); fet.reset();
+            const double tone = 6000.0;
+            const size_t lead = (size_t) (0.5 * rate), loud = (size_t) (loudSeconds * rate), tail = (size_t) (5 * rate);
+            std::vector<float> x (lead + loud + tail);
+            for (size_t n = 0; n < x.size(); ++n)
+                x[n] = (float) ((n >= lead && n < lead + loud ? 0.3 : 0.003) * std::sin (2.0 * pi * tone * (double) n / rate));
+            const auto in = x;
+            const auto out = run (fet, x);
+            // The gain over each cycle of 8 samples
+            const auto gain = [&] (size_t n) { return peakDbOver (out, n, n + 8) - peakDbOver (in, n, n + 8); };
+            const double before = gain (lead - 400), held = gain (lead + loud - 400);
+            size_t n = lead + 8;
+            while (n < lead + loud && gain (n) > before + 0.63 * (held - before)) ++n;
+            attackMs = 1000.0 * (double) (n - lead) / rate;
+            n = lead + loud + 16;
+            while (n + 8 < x.size() && gain (n) < held + 0.63 * (before - held)) n += 8;
+            releaseMs = 1000.0 * (double) (n - lead - loud) / rate;
+        };
+        double fastAttack = 0, slowAttack = 0, fastRelease = 0, slowRelease = 0, unused = 0, held = 0;
+        { FetControls c; c.attackUs = 20.0; c.releaseMs = 50.0; times (c, 0.05, fastAttack, fastRelease); }
+        { FetControls c; c.attackUs = 800.0; c.releaseMs = 1100.0; times (c, 0.05, slowAttack, slowRelease); }
+        { FetControls c; c.attackUs = 20.0; c.releaseMs = 50.0; times (c, 4.0, unused, held); }
+        checkRange ("FET: Attack 20 us, 63% of a 40 dB step (ms)", fastAttack, 0.0, 0.5);
+        checkRange ("FET: Attack 800 us, 63% (ms)", slowAttack, 0.5, 3.0);
+        checkRange ("FET: Release 50 ms, 63% after a 50 ms burst (ms)", fastRelease, 25.0, 110.0);
+        checkRange ("FET: Release 1100 ms, 63% after a 50 ms burst (ms)", slowRelease, 400.0, 2000.0);
+        checkRange ("FET: Release 50 ms, 63% after 4 s, over that after a burst", held / fastRelease, 3.0, 30.0);
+    }
+
+    //==========================================================================
     std::printf ("\nAll models\n");
     {
+        Fet fet;
+        fet.prepare (rate, 2);
         Ota ota; Vca vca; Optical optical; Limiter limiter;
         ota.prepare (rate, 2); vca.prepare (rate, 2); optical.prepare (rate, 2); limiter.prepare (rate, 2);
 
@@ -718,6 +793,7 @@ int main()
         { VcaControls c; c.driveDb = 12.0; c.sustain = 1.0; vca.setControls (c); vca.reset(); stable (vca, "VCA", 8.0); }
         { OpticalControls c; c.gain = 1.0; optical.setControls (c); optical.reset(); stable (optical, "Optical", 2.0); }
         { LimiterControls c; c.inputDb = 24.0; limiter.setControls (c); limiter.reset(); stable (limiter, "Limiter", 1.0); }
+        { FetControls c; c.inputDb = 30.0; c.outputDb = 12.0; c.ratio = 4; fet.setControls (c); fet.reset(); stable (fet, "FET", 8.0); }
 
         // Link: a tone in the left channel only reduces both channels alike
         const auto linkedBalance = [&] (auto& model, auto controls, const char* name)
@@ -741,6 +817,7 @@ int main()
         linkedBalance (vca, VcaControls {}, "VCA");
         { OpticalControls c; c.peakReduction = 1.0; linkedBalance (optical, c, "Optical"); }
         { LimiterControls c; c.inputDb = 12.0; linkedBalance (limiter, c, "Limiter"); }
+        { FetControls c; c.inputDb = 12.0; linkedBalance (fet, c, "FET"); }
 
         // OTA: its stage saturates, so a loud and a quiet channel don't come out alike even at the
         // same bias; instead, linked, the loud left turns the quiet right down
@@ -781,6 +858,7 @@ int main()
         unlinkSmoothly (vca, VcaControls {}, "VCA");
         { OpticalControls c; c.peakReduction = 1.0; unlinkSmoothly (optical, c, "Optical"); }
         { LimiterControls c; c.inputDb = 12.0; unlinkSmoothly (limiter, c, "Limiter"); }
+        { FetControls c; c.inputDb = 12.0; unlinkSmoothly (fet, c, "FET"); }
 
         // Optical: switching Limit under heavy reduction moves the ratio smoothly, not in a step
         {
@@ -832,12 +910,13 @@ int main()
 
         std::printf ("\nCost, stereo at 48 kHz\n");
         { OtaControls c; ota.setControls (c); }
-        const double otaNs = nsPerSample (ota, 2), vcaNs = nsPerSample (vca, 2), opticalNs = nsPerSample (optical, 2), limiterNs = nsPerSample (limiter, 2);
+        const double otaNs = nsPerSample (ota, 2), vcaNs = nsPerSample (vca, 2), opticalNs = nsPerSample (optical, 2), limiterNs = nsPerSample (limiter, 2), fetNs = nsPerSample (fet, 2);
         report ("OTA, ns per sample per channel", otaNs);
         report ("VCA, ns per sample per channel", vcaNs);
         report ("Optical, ns per sample per channel", opticalNs);
         report ("Limiter, ns per sample per channel", limiterNs);
-        checkCost ("Costliest model: share of one core per channel at 48 kHz, %", 100.0 * std::max ({ otaNs, vcaNs, opticalNs, limiterNs }) * rate * 1e-9, 0.0, 5.0);
+        report ("FET, ns per sample per channel", fetNs);
+        checkCost ("Costliest model: share of one core per channel at 48 kHz, %", 100.0 * std::max ({ otaNs, vcaNs, opticalNs, limiterNs, fetNs }) * rate * 1e-9, 0.0, 5.0);
     }
 
     //==========================================================================
