@@ -280,6 +280,41 @@ int main (int argc, char** argv)
         check ("plays on after a NaN and an infinity", std::isfinite (level) && level > 1.0e-3);
     }
 
+    std::printf ("One wire to a stereo input, and a mono output\n");
+    {
+        const auto expected = reference (wavenet, input, 1.0, 1.0);
+        NamLoaderNode node;
+        raw (node);
+        node.prepareToPlay (48000.0, 64);
+        node.setFile (wavenet);
+        node.waitUntilLoaded (10000);
+        node.setSingleInput (0);
+        const auto one = run (node, input, 64, 48000.0, 0.5, false);
+        check ("one wire reaches the model at full level", peak (expected) > 1.0e-3f && maxDifference (one, 0, expected) < 1.0e-5f && maxDifference (one, 1, expected) < 1.0e-5f);
+
+        NamLoaderNode mono;
+        raw (mono);
+        check ("takes a mono output", mono.setBusesLayout ({ { juce::AudioChannelSet::mono() }, { juce::AudioChannelSet::mono() } }));
+        mono.prepareToPlay (48000.0, 64);
+        mono.setFile (wavenet);
+        mono.waitUntilLoaded (10000);
+        const auto out = run (mono, input, 64, 48000.0, 0.5, false);
+        check ("at the same level", maxDifference (out, 0, expected) < 1.0e-5f);
+
+        // A buffer with only the one channel
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> buffer (1, 64);
+        float worst = 0.0f;
+        for (int b = 0; b < 100; ++b)
+        {
+            for (int n = 0; n < 64; ++n)
+                buffer.setSample (0, n, 0.2f * std::sin ((float) (b * 64 + n) * 0.05f));
+            mono.processBlock (buffer, midi);
+            worst = juce::jmax (worst, buffer.getMagnitude (0, 64));
+        }
+        check ("plays with one channel", worst > 1.0e-3f && std::isfinite (worst));
+    }
+
     std::printf ("A stereo input\n");
     {
         NamLoaderNode node;

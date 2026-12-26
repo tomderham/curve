@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "InternalParameter.h"
 #include "ConvolutionDsp.h"
+#include "SingleInput.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -33,13 +34,14 @@
     Level (matches each IR's level), and Mix. ◀ ▶ step through the IRs in the file's folder, as
     parameters, so MIDI can do it too.
 
-    Stereo out, from a mono or stereo input. With no IR, or one that can't be read, the input
+    Stereo or mono out, from a mono or stereo input. With no IR, or one that can't be read, the input
     passes through. It has its own bypass, so its window can have a Bypass button; Curve's bypass
     drives the same parameter. Switching it fades over 15 ms, and switching back on starts with
     nothing of what was playing before.
 */
 class IRLoaderNode final : public juce::AudioPluginInstance,
                            public Curve::HasWindowViews,
+                           public Curve::HasSingleInput,
                            public juce::ChangeBroadcaster,
                            private juce::AudioProcessorParameter::Listener,
                            private juce::AsyncUpdater
@@ -134,6 +136,8 @@ public:
 private:
     class Loader;
 
+    void processStereo (juce::AudioBuffer<float>&);
+
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
@@ -161,6 +165,7 @@ private:
     int preparedInputs = 2;
     float bypassMix = 0.0f;                  // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
+    juce::AudioBuffer<float> monoBuffer;                 // both sides, for a mono output
     std::atomic<int> pendingSteps { 0 };
     std::atomic<bool> lengthChanged { false };
 

@@ -32,7 +32,7 @@ Quatro amplificadores valvulados clássicos. Escolha um com os botões no topo. 
 
 ## NAM Loader
 
-Toca um modelo do Neural Amp Modeler (um arquivo .nam): um amplificador, um pedal ou um amplificador com seu gabinete, capturado do equipamento real por uma rede neural. Milhares são compartilhados de graça na internet, por exemplo no TONE3000. Ele os toca como o plug-in oficial do Neural Amp Modeler, então um modelo soa igual no Curve. A saída é estéreo, com entrada mono ou estéreo; uma entrada estéreo é primeiro mixada em mono, como faz o plug-in oficial.
+Toca um modelo do Neural Amp Modeler (um arquivo .nam): um amplificador, um pedal ou um amplificador com seu gabinete, capturado do equipamento real por uma rede neural. Milhares são compartilhados de graça na internet, por exemplo no TONE3000. Ele os toca como o plug-in oficial do Neural Amp Modeler, então um modelo soa igual no Curve. A entrada é mono e a saída, estéreo, e Configure Audio I/O pode mudar as duas; uma entrada estéreo é primeiro mixada em mono, como faz o plug-in oficial.
 
 - **Open...** abre um modelo, ou solte um na janela. ◀ e ▶ passam para o modelo anterior e o próximo na mesma pasta, voltando ao início, e clicar no nome lista os modelos da pasta, uma pasta por vez, com uma busca em todas elas. Enquanto nenhuma estiver aberta, eles procuram na sua pasta Documentos, ou na pasta escolhida nas Preferences, na aba Files.
 - A janela mostra que tipo de modelo é, sua taxa de amostragem e se ele informa sua loudness e os níveis em que foi capturado.
@@ -55,7 +55,7 @@ Toca um modelo do Neural Amp Modeler (um arquivo .nam): um amplificador, um peda
 
 ## IR Loader
 
-Toca uma resposta ao impulso (IR) a partir de um arquivo. A saída é estéreo, com entrada mono ou estéreo.
+Toca uma resposta ao impulso (IR) a partir de um arquivo. A saída é estéreo, com entrada mono ou estéreo. Configure Audio I/O pode torná-la mono.
 
 Uma IR registra como um espaço ou um equipamento responde a um único clique, então tudo o que você toca através dela soa como se fosse tocado lá: um gabinete de guitarra e seu microfone, uma sala, um salão, uma mola ou uma placa, ou qualquer outra IR, inclusive as que você mesmo fizer.
 

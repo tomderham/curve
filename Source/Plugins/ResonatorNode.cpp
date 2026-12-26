@@ -203,6 +203,9 @@ void ResonatorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // One wire to a stereo input: both sides get it
+    fillFromSingleInput (buffer, getTotalNumInputChannels());
+
     // Not yet prepared: the input passes through, before anything reads the DSP's empty buffers
     if (dryBuffer.getNumSamples() <= 0)
         return;

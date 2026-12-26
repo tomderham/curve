@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "NamModel.h"
 #include "NamToneStack.h"
+#include "SingleInput.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -62,7 +63,8 @@ namespace NamCalibration
     Models are made at one sample rate, nearly always 48 kHz: at another, the model runs at its own
     rate between two resamplers, which adds a little latency (27 samples at 44.1 kHz), reported to
     the graph. A stereo input is averaged, as Gateway does; the output is stereo, a mono model's on
-    both sides.
+    both sides, or mono. In Curve's graph it starts with a mono input, and a single wire to a stereo
+    one isn't averaged with the silent side.
 
     Models load on a thread of their own. Changing model dips the sound: 10 ms out, then 10 ms in.
     With no model, or one that can't be read, the input passes through, as the IR Loader's does;
@@ -71,6 +73,7 @@ namespace NamCalibration
 */
 class NamLoaderNode final : public juce::AudioPluginInstance,
                             public Curve::HasLiveView,
+                            public Curve::HasSingleInput,
                             public juce::ChangeBroadcaster,
                             private juce::AudioProcessorParameter::Listener,
                             private juce::AsyncUpdater
@@ -152,6 +155,8 @@ public:
 private:
     class Loader;
 
+    void processStereo (juce::AudioBuffer<float>&);
+
     InternalParameter* add (std::unique_ptr<InternalParameter>);
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
@@ -204,6 +209,7 @@ private:
     std::vector<double> modelInput;
     std::array<std::vector<double>, 2> modelOutput;
     juce::AudioBuffer<float> dryBuffer;
+    juce::AudioBuffer<float> monoBuffer;             // both sides, for a mono output
 
     // The input, for the bypass, which is delayed as the model's resampling is, so it stays lined up
     // with parallel paths. The longest delay is far more than any rates give

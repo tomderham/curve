@@ -39,6 +39,8 @@
 #include "OutputSwitch.h"
 #include "InternalPlugins.h"
 #include "MeterNode.h"
+#include "GuitarAmpNode.h"
+#include "NamLoaderNode.h"
 #include "SingleInput.h"
 #include "TunerNode.h"
 #include "ChordsNode.h"
@@ -339,6 +341,18 @@ bool PluginGraph::prepareNewInstance (std::unique_ptr<AudioPluginInstance>& inst
     return false;
 }
 
+// The NAM Loader and Guitar Amp mix a stereo input to mono, so they start with one input: a guitar
+// connected to only one of two would reach the amp at half its level
+static void startWithMonoInput (AudioPluginInstance& instance)
+{
+    if (dynamic_cast<NamLoaderNode*> (&instance) == nullptr && dynamic_cast<GuitarAmpNode*> (&instance) == nullptr)
+        return;
+
+    auto layout = instance.getBusesLayout();
+    layout.inputBuses.getReference (0) = AudioChannelSet::mono();
+    instance.setBusesLayout (layout);
+}
+
 void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instance,
                                      const String& error,
                                      Point<double> pos,
@@ -351,6 +365,7 @@ void PluginGraph::addPluginCallback (std::unique_ptr<AudioPluginInstance> instan
     else
     {
         const bool hideExtraOutputs = prepareNewInstance (instance, useARA);
+        startWithMonoInput (*instance);
         const auto numOutputBuses = instance->getBusCount (false);
 
         if (auto node = addPinnedNode (std::move (instance)))
@@ -452,6 +467,16 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
 
     const bool hideExtraOutputs = prepareNewInstance (instance, useARA);
     const auto oldPins = getPins (*old->getProcessor());
+
+    // As a new plug-in does, unless the old one's right input is connected, which would be left out
+    const auto currentConnections = graph.getConnections();
+    const bool usesRightInput = ! oldPins.inputBuses.empty() && oldPins.inputBuses.front() > 1
+                             && std::any_of (currentConnections.begin(), currentConnections.end(), [oldID] (const auto& c)
+                                             { return c.destination.nodeID == oldID && c.destination.channelIndex == 1; });
+
+    if (! usesRightInput)
+        startWithMonoInput (*instance);
+
     const auto newPins = getPins (*instance);
     auto& newProcessor = *instance;
 

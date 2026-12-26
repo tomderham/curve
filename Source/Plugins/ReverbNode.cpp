@@ -631,6 +631,9 @@ void ReverbNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
 
+    // One wire to a stereo input: both sides get it
+    fillFromSingleInput (buffer, getTotalNumInputChannels());
+
     // Not yet prepared: the input passes through
     const int chunk = dryBuffer.getNumSamples();
     if (chunk <= 0)

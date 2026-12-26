@@ -287,6 +287,55 @@ int main()
         check ("both sides from it", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-4f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-4f);
     }
 
+    std::printf ("One wire to a stereo input, and a mono output\n");
+    {
+        IRLoaderNode node;
+        node.getAutoLevelParameter().set (0.0f);
+        node.prepareToPlay (48000.0, 64);
+        node.setFile (folder.getChildFile ("b.wav"));
+        node.waitUntilLoaded (5000);
+        node.setSingleInput (0);
+        const auto out = impulseResponse (node, 256, false);
+        check ("one wire is heard on both sides", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-4f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-4f);
+        node.setSingleInput (-1);
+        const auto apart = impulseResponse (node, 256, false);
+        check ("both connected: each side its own", std::abs (apart.getSample (0, 10) - 0.5f) < 1.0e-4f && std::abs (apart.getSample (1, 10)) < 1.0e-6f);
+
+        for (const auto& in : { juce::AudioChannelSet::mono(), juce::AudioChannelSet::stereo() })
+        {
+            IRLoaderNode mono;
+            check ("takes a mono output", mono.setBusesLayout ({ { in }, { juce::AudioChannelSet::mono() } }));
+            mono.getAutoLevelParameter().set (0.0f);
+            mono.prepareToPlay (48000.0, 64);
+            mono.setFile (folder.getChildFile ("b.wav"));
+            mono.waitUntilLoaded (5000);
+
+            // One channel in the buffer from a mono input, and blocks longer than prepared for
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> buffer (in.size(), 256);
+            for (int b = 0; b < 40; ++b)
+            {
+                buffer.clear();
+                mono.processBlock (buffer, midi);
+            }
+            for (int ch = 0; ch < in.size(); ++ch)
+                buffer.setSample (ch, 100, 1.0f);
+            mono.processBlock (buffer, midi);
+            check ("at the same level", std::abs (buffer.getSample (0, 110) - 0.5f) < 1.0e-4f);
+
+            mono.getBypassParam().set (1.0f);
+            for (int b = 0; b < 40; ++b)
+            {
+                buffer.clear();
+                mono.processBlock (buffer, midi);
+            }
+            for (int ch = 0; ch < in.size(); ++ch)
+                buffer.setSample (ch, 100, 1.0f);
+            mono.processBlock (buffer, midi);
+            check ("bypassed: the input passes through", buffer.getSample (0, 100) == 1.0f && buffer.getSample (0, 110) == 0.0f);
+        }
+    }
+
     std::printf ("Files asked for in quick succession, and samples that aren't numbers\n");
     {
         IRLoaderNode node;

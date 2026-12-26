@@ -514,6 +514,7 @@ void NamLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto& o : modelOutput)
         o.assign ((size_t) preparedBlock, 0.0);
     dryBuffer.setSize (2, preparedBlock);
+    monoBuffer.setSize (2, preparedBlock);
     dryRing.setSize (2, juce::nextPowerOfTwo (preparedBlock + maxDryDelay));
     dryRing.clear();
     dryWritten = 0;
@@ -712,6 +713,18 @@ void NamLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (isSuspended())
         return;
 
+    // One wire to a stereo input: both sides get it
+    const int numInputs = getTotalNumInputChannels();
+    fillFromSingleInput (buffer, numInputs);
+
+    if (getTotalNumOutputChannels() == 1)
+        Curve::processToMono (buffer, monoBuffer, numInputs, [this] (auto& stereo) { processStereo (stereo); });
+    else
+        processStereo (buffer);
+}
+
+void NamLoaderNode::processStereo (juce::AudioBuffer<float>& buffer)
+{
     const int numSamples = buffer.getNumSamples();
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
@@ -810,7 +823,7 @@ bool NamLoaderNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     const auto inSet  = layouts.getMainInputChannelSet();
     const auto outSet = layouts.getMainOutputChannelSet();
 
-    if (outSet != juce::AudioChannelSet::stereo())
+    if (outSet != juce::AudioChannelSet::mono() && outSet != juce::AudioChannelSet::stereo())
         return false;
 
     return inSet == juce::AudioChannelSet::mono() || inSet == juce::AudioChannelSet::stereo();

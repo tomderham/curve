@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "DigitalDelayDsp.h"
+#include "SingleInput.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -37,7 +38,8 @@
 */
 class DigitalDelayNode : public juce::AudioPluginInstance,
                          public Curve::HasLiveView,
-                         public Curve::HasEffectPresets
+                         public Curve::HasEffectPresets,
+                         public Curve::HasSingleInput
 {
 public:
     DigitalDelayNode();

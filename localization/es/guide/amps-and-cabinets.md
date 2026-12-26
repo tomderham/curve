@@ -32,7 +32,7 @@ Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arrib
 
 ## NAM Loader
 
-Reproduce un modelo de Neural Amp Modeler (un archivo .nam): un amplificador, un pedal o un amplificador con su gabinete, capturado del equipo real por una red neuronal. Se comparten miles gratis en internet, por ejemplo en TONE3000. Los reproduce como lo hace el plug-in oficial de Neural Amp Modeler, así que un modelo suena igual en Curve. Su salida es estéreo, con entrada mono o estéreo; una entrada estéreo se mezcla primero a mono, como hace el plug-in oficial.
+Reproduce un modelo de Neural Amp Modeler (un archivo .nam): un amplificador, un pedal o un amplificador con su gabinete, capturado del equipo real por una red neuronal. Se comparten miles gratis en internet, por ejemplo en TONE3000. Los reproduce como lo hace el plug-in oficial de Neural Amp Modeler, así que un modelo suena igual en Curve. Su entrada es mono y su salida estéreo, y Configure Audio I/O puede cambiar ambas; una entrada estéreo se mezcla primero a mono, como hace el plug-in oficial.
 
 - **Open...** abre un modelo, o suelta uno en la ventana. ◀ y ▶ pasan al modelo anterior y al siguiente de la misma carpeta, volviendo al principio, y al hacer clic en el nombre se listan los modelos de la carpeta, carpeta a carpeta, con una búsqueda en todas ellas. Mientras no haya ninguna abierta, buscan en tu carpeta Documentos, o en la carpeta elegida en la pestaña Files de Preferences.
 - La ventana muestra qué tipo de modelo es, su frecuencia de muestreo y si indica su sonoridad y los niveles con los que se capturó.
@@ -55,7 +55,7 @@ Reproduce un modelo de Neural Amp Modeler (un archivo .nam): un amplificador, un
 
 ## IR Loader
 
-Reproduce una respuesta al impulso (IR) desde un archivo. Su salida es estéreo, con entrada mono o estéreo.
+Reproduce una respuesta al impulso (IR) desde un archivo. Su salida es estéreo, con entrada mono o estéreo. Configure Audio I/O puede hacerla mono.
 
 Una IR registra cómo responde un espacio o un equipo a un solo clic, así que todo lo que tocas a través de ella suena como si se tocara allí: un gabinete de guitarra con su micrófono, una habitación, un auditorio, un muelle o una placa, o cualquier otra IR, incluidas las que hagas tú.
 

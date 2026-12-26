@@ -32,7 +32,7 @@ Four classic tube amps. Choose one with the buttons at the top. Curve solves eac
 
 ## NAM Loader
 
-Plays a Neural Amp Modeler model (a .nam file): an amp, a pedal, or an amp with its cabinet, captured from the real thing by a neural network. Thousands are shared for free online, for example on TONE3000. It plays them as the official Neural Amp Modeler plug-in does, so a model sounds the same in Curve. Its output is stereo, from a mono or stereo input; a stereo input is mixed to mono first, as the official plug-in does.
+Plays a Neural Amp Modeler model (a .nam file): an amp, a pedal, or an amp with its cabinet, captured from the real thing by a neural network. Thousands are shared for free online, for example on TONE3000. It plays them as the official Neural Amp Modeler plug-in does, so a model sounds the same in Curve. Its input is mono and its output stereo, and Configure Audio I/O can change either; a stereo input is mixed to mono first, as the official plug-in does.
 
 - **Open...** opens a model, or drop one on the window. ◀ and ▶ step to the previous and next model in the same folder, round to the start, and clicking the name lists the folder's models, a folder at a time, with a search of all of them. Before one is open, they look in your Documents folder, or the folder chosen in Preferences, in the Files tab.
 - The window shows what kind of model it is, its sample rate, and whether it gives its loudness and the levels it was captured at.
@@ -55,7 +55,7 @@ Plays a Neural Amp Modeler model (a .nam file): an amp, a pedal, or an amp with 
 
 ## IR Loader
 
-Plays an impulse response (IR) from a file. Its output is stereo, from a mono or stereo input.
+Plays an impulse response (IR) from a file. Its output is stereo, from a mono or stereo input. Configure Audio I/O can make it mono.
 
 An IR records how a space or a piece of gear answers a single click, so whatever you play through it sounds as if it were played there: a guitar cabinet and its microphone, a room, a hall, a spring or a plate, or any other IR, including ones you make yourself.
 

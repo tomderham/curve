@@ -32,7 +32,7 @@ Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve bere
 
 ## NAM Loader
 
-Spielt ein Neural-Amp-Modeler-Modell (eine .nam-Datei): einen Verstärker, ein Pedal oder einen Verstärker mit seiner Box, von einem neuronalen Netz dem echten Gerät abgenommen. Tausende werden kostenlos online geteilt, zum Beispiel auf TONE3000. Er spielt sie so wie das offizielle Neural-Amp-Modeler-Plug-in, sodass ein Modell in Curve gleich klingt. Der Ausgang ist stereo, bei Mono- oder Stereo-Eingang; ein Stereo-Eingang wird zuerst zu mono gemischt, wie es das offizielle Plug-in tut.
+Spielt ein Neural-Amp-Modeler-Modell (eine .nam-Datei): einen Verstärker, ein Pedal oder einen Verstärker mit seiner Box, von einem neuronalen Netz dem echten Gerät abgenommen. Tausende werden kostenlos online geteilt, zum Beispiel auf TONE3000. Er spielt sie so wie das offizielle Neural-Amp-Modeler-Plug-in, sodass ein Modell in Curve gleich klingt. Der Eingang ist mono und der Ausgang stereo, und mit Configure Audio I/O lässt sich beides ändern; ein Stereo-Eingang wird zuerst zu mono gemischt, wie es das offizielle Plug-in tut.
 
 - **Open...** öffnet ein Modell, oder du ziehst eines auf das Fenster. ◀ und ▶ springen zum vorigen und nächsten Modell im selben Ordner, nach dem letzten wieder zum ersten, und ein Klick auf den Namen listet die Modelle des Ordners auf, Ordner für Ordner, mit einer Suche in allen. Solange keine geöffnet ist, suchen sie in deinem Ordner „Dokumente“ oder in dem Ordner, der in den Preferences im Tab Files gewählt ist.
 - Das Fenster zeigt, welche Art Modell es ist, seine Samplerate und ob es seine Lautheit und die Pegel angibt, bei denen es aufgenommen wurde.
@@ -55,7 +55,7 @@ Spielt ein Neural-Amp-Modeler-Modell (eine .nam-Datei): einen Verstärker, ein P
 
 ## IR Loader
 
-Spielt eine Impulsantwort (IR) aus einer Datei. Der Ausgang ist stereo, bei Mono- oder Stereo-Eingang.
+Spielt eine Impulsantwort (IR) aus einer Datei. Der Ausgang ist stereo, bei Mono- oder Stereo-Eingang. Mit Configure Audio I/O kann er mono werden.
 
 Eine IR hält fest, wie ein Raum oder ein Gerät auf einen einzelnen Klick antwortet, sodass alles, was du hindurchspielst, klingt, als würde es dort gespielt: eine Gitarrenbox mit ihrem Mikrofon, ein Zimmer, ein Saal, ein Feder- oder Plattenhall oder jede andere IR, auch selbst gemachte.
 

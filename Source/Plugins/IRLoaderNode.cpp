@@ -560,6 +560,7 @@ void IRLoaderNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     player.setSettings (currentSettings());
     player.prepare (preparedRate, preparedInputs, juce::jmax (1, samplesPerBlock));
     dryBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
+    monoBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
     requestLoad();   // for this rate, unless it's what's playing
 }
@@ -581,6 +582,18 @@ void IRLoaderNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     if (isSuspended())
         return;
 
+    // One wire to a stereo input: both sides get it
+    const int numInputs = getTotalNumInputChannels();
+    fillFromSingleInput (buffer, numInputs);
+
+    if (getTotalNumOutputChannels() == 1)
+        Curve::processToMono (buffer, monoBuffer, numInputs, [this] (auto& stereo) { processStereo (stereo); });
+    else
+        processStereo (buffer);
+}
+
+void IRLoaderNode::processStereo (juce::AudioBuffer<float>& buffer)
+{
     const int numSamples = buffer.getNumSamples();
     if (numSamples == 0 || buffer.getNumChannels() < 2)
         return;
@@ -644,7 +657,7 @@ bool IRLoaderNode::isBusesLayoutSupported (const BusesLayout& layouts) const
     const auto inSet  = layouts.getMainInputChannelSet();
     const auto outSet = layouts.getMainOutputChannelSet();
 
-    if (outSet != juce::AudioChannelSet::stereo())
+    if (outSet != juce::AudioChannelSet::mono() && outSet != juce::AudioChannelSet::stereo())
         return false;
 
     return inSet == juce::AudioChannelSet::mono() || inSet == juce::AudioChannelSet::stereo();

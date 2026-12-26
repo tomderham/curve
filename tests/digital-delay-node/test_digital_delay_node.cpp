@@ -189,6 +189,38 @@ int main()
         check ("the tail covers the repeats at Feedback 50% (17 x 50 ms)", std::abs (node.getTailLengthSeconds() - 0.05 * 18.0) < 0.01);
     }
 
+    std::printf ("One wire to a stereo input\n");
+    {
+        // The right side alone, as the graph would have it, against the same on both
+        DigitalDelayNode one, both;
+        one.setSingleInput (1);
+        double different = 0.0, left = 0.0;
+        juce::MidiBuffer midi;
+        for (auto* node : { &one, &both })
+            node->prepareToPlay (48000.0, 256);
+        for (int b = 0; b < 100; ++b)
+        {
+            juce::AudioBuffer<float> x (2, 256), y (2, 256);
+            for (int n = 0; n < 256; ++n)
+            {
+                const float v = 0.3f * std::sin ((float) (b * 256 + n) * 0.05f);
+                x.setSample (0, n, 0.0f);
+                x.setSample (1, n, v);
+                y.setSample (0, n, v);
+                y.setSample (1, n, v);
+            }
+            one.processBlock (x, midi);
+            both.processBlock (y, midi);
+            for (int n = 0; n < 256; ++n)
+            {
+                left = juce::jmax (left, (double) std::abs (x.getSample (0, n)));
+                for (int ch = 0; ch < 2; ++ch)
+                    different = juce::jmax (different, (double) std::abs (x.getSample (ch, n) - y.getSample (ch, n)));
+            }
+        }
+        check ("sounds as it would on both sides", left > 1e-3 && different == 0.0);
+    }
+
     std::printf (failures == 0 ? "\nAll Digital Delay node tests passed.\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

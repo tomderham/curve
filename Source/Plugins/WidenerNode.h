@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "WidenerDsp.h"
+#include "SingleInput.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -42,6 +43,7 @@
 class WidenerNode : public juce::AudioPluginInstance,
                     public Curve::HasWindowViews,
                     public Curve::HasEffectPresets,
+                    public Curve::HasSingleInput,
                     private juce::AsyncUpdater
 {
 public:

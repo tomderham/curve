@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "ResonatorDsp.h"
+#include "SingleInput.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -34,7 +35,8 @@
 */
 class ResonatorNode : public juce::AudioPluginInstance,
                       public Curve::HasLiveView,
-                      public Curve::HasEffectPresets
+                      public Curve::HasEffectPresets,
+                      public Curve::HasSingleInput
 {
 public:
     ResonatorNode();

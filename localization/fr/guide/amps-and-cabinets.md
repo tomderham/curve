@@ -32,7 +32,7 @@ Quatre amplis à lampes classiques. Choisissez-en un avec les boutons du haut. C
 
 ## NAM Loader
 
-Lit un modèle Neural Amp Modeler (un fichier .nam) : un ampli, une pédale, ou un ampli avec son baffle, capturé sur le vrai matériel par un réseau de neurones. Des milliers sont partagés gratuitement en ligne, par exemple sur TONE3000. Il les lit comme le plug-in officiel Neural Amp Modeler, si bien qu’un modèle sonne pareil dans Curve. Sa sortie est stéréo, avec une entrée mono ou stéréo ; une entrée stéréo est d’abord mixée en mono, comme le fait le plug-in officiel.
+Lit un modèle Neural Amp Modeler (un fichier .nam) : un ampli, une pédale, ou un ampli avec son baffle, capturé sur le vrai matériel par un réseau de neurones. Des milliers sont partagés gratuitement en ligne, par exemple sur TONE3000. Il les lit comme le plug-in officiel Neural Amp Modeler, si bien qu’un modèle sonne pareil dans Curve. Son entrée est mono et sa sortie stéréo, et Configure Audio I/O permet de changer l’une et l’autre ; une entrée stéréo est d’abord mixée en mono, comme le fait le plug-in officiel.
 
 - **Open...** ouvre un modèle, ou déposez-en un sur la fenêtre. ◀ et ▶ passent au modèle précédent et suivant du même dossier, en revenant au début, et un clic sur le nom liste les modèles du dossier, un dossier à la fois, avec une recherche dans tous. Tant qu’aucune n’est ouverte, ils cherchent dans votre dossier Documents, ou dans le dossier choisi dans l’onglet Files des Preferences.
 - La fenêtre indique le type de modèle, sa fréquence d’échantillonnage, et s’il donne sa sonie et les niveaux auxquels il a été capturé.
@@ -55,7 +55,7 @@ Lit un modèle Neural Amp Modeler (un fichier .nam) : un ampli, une pédale, ou 
 
 ## IR Loader
 
-Lit une réponse impulsionnelle (IR) depuis un fichier. Sa sortie est stéréo, avec une entrée mono ou stéréo.
+Lit une réponse impulsionnelle (IR) depuis un fichier. Sa sortie est stéréo, avec une entrée mono ou stéréo. Configure Audio I/O permet de la rendre mono.
 
 Une IR enregistre la façon dont un lieu ou un appareil répond à un simple clic, si bien que tout ce que vous jouez à travers elle sonne comme joué là-bas : un baffle de guitare et son micro, une pièce, une salle, un ressort ou une plaque, ou toute autre IR, y compris celles que vous faites vous-même.
 
