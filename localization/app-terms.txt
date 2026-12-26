@@ -113,6 +113,7 @@ Count-in complete
 New Master Preset
 Impulse Responses
 Power Button Only
+Matrix Convolver
 Check Intonation
 Werckmeister III
 Delete This Node
@@ -188,6 +189,7 @@ Live Controls
 Only the Name
 Previous Slot
 Previous Page
+Add Channels
 Load File...
 Sample Delay
 Audio Output

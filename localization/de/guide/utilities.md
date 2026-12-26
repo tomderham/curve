@@ -42,6 +42,32 @@ Für beide:
 - Verkleinert ist sein Fenster eine einzige Taste, die die aktuelle Auswahl zeigt. Klicke darauf, um zum nächsten zu wechseln.
 - Um einen später umzudrehen, klicke mit der rechten Maustaste auf seinen Node und wähle Configure Audio I/O. Entferne Busse mit **-**, bis die umschaltende Seite nur noch einen hat, und füge sie dann auf der anderen Seite mit **+** hinzu. Das trennt alle seine Pins, verbinde sie also neu.
 
+## Matrix Convolver
+
+Spielt einen Satz von Impulsantworten (IRs), jede von einem Eingang zu einem Ausgang, zum Beispiel um einen Raum mit mehreren Lautsprechern und Subwoofern zu korrigieren. 1 bis 16 Ein- und Ausgänge, getrennt einstellbar, ohne Latenz. Für eine Box oder einen Hall nimm den [IR Loader](amps-and-cabinets.md).
+
+Eine Textdatei führt die IRs auf, im `.conf`-Format von jconvolver, das andere Software schreiben kann. Klicke auf **Open...** oder ziehe die Datei auf das Fenster. Auf den Editor gezogen, erstellt sie einen neuen Matrix Convolver. Diese hier schickt zwei Lautsprecher auch an einen gemeinsamen Subwoofer:
+
+```
+/convolver/new 2 3 256 65536
+/impulse/read 1 1 1 0 0 0 1 left.wav
+/impulse/read 1 3 0.5 0 0 0 1 left-to-sub.wav
+/impulse/read 2 2 1 0 0 0 1 right.wav
+/impulse/read 2 3 0.5 0 0 0 1 right-to-sub.wav
+```
+
+- **/convolver/new** nennt die Anzahl der Ein- und Ausgänge. Die zwei Zahlen danach ignoriert Curve.
+- **/impulse/read** fügt eine IR hinzu: Eingang, Ausgang, Verstärkung, Verzögerung, Versatz, Länge, Kanal in der Datei und Datei. Gezählt wird ab 1. Die Verstärkung ist ein Faktor, nicht in dB. Verzögerung, Versatz (wie viel vom Anfang der Datei übersprungen wird) und Länge sind in Samples der Datei, und eine Länge von 0 heißt die ganze Datei. IRs zum selben Ausgang werden addiert.
+- **/impulse/dirac** leitet einen Eingang ohne IR an einen Ausgang: Eingang, Ausgang, Verstärkung und Verzögerung. **/impulse/copy** verwendet eine IR noch einmal: Eingang, Ausgang sowie Eingang und Ausgang der Vorlage.
+- **/cd** nennt den Ordner mit den IRs, ausgehend vom Ordner der `.conf`-Datei, in dem sie sonst gesucht werden. Zeilen, die mit # beginnen, sind Kommentare.
+
+Jede IR spielt mit dem Pegel in ihrer Datei, und nichts wird weggelassen. Eine mit anderer Abtastrate wird umgerechnet, und das Fenster sagt es.
+
+- Die erste Datei, die du öffnest, gibt dem Node die nötigen Kanäle. Braucht eine spätere mehr, hat das Fenster eine Taste **Add Channels**. Du kannst sie auch mit Configure Audio I/O einstellen.
+- Ist keine Datei geöffnet, hat die Datei einen Fehler, fehlt eine IR oder gibt es zu wenige Kanäle, bleibt er stumm, statt unkorrigierten Klang an deine Lautsprecher zu leiten. Das Fenster sagt, was nicht stimmt und in welcher Zeile.
+- Die Ein-/Aus-Taste schaltet die Korrektur ab: Jeder Eingang geht dann unverändert an den Ausgang mit derselben Nummer. Sei vorsichtig, wenn ein Lautsprecher oder Subwoofer die IRs als Frequenzweiche braucht.
+- Das Preset speichert, wo die Datei liegt, nicht die IRs. Klicke auf **Reload**, nachdem du sie geändert hast. Stelle ihn auf Vary by Scene, um jeder [Szene](presets.md) ihre eigene Datei zu geben; beim Szenenwechsel wird von einem ganzen Satz zum anderen übergeblendet.
+
 ## Sample Delay
 
 Samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.

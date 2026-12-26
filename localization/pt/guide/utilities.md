@@ -42,6 +42,32 @@ Para os dois:
 - Reduzida, a janela vira um único botão que mostra a escolha atual. Clique nele para ir para a próxima.
 - Para inverter um deles depois, clique com o botão direito no nó e selecione Configure Audio I/O. Remova barramentos com **-** até que o lado que alterna tenha um, e depois adicione-os do outro lado com **+**. Isso desconecta todos os pinos dele, então conecte-os de novo.
 
+## Matrix Convolver
+
+Toca um conjunto de respostas ao impulso (IRs), cada uma de uma entrada para uma saída, por exemplo para corrigir uma sala com vários alto-falantes e subwoofers. De 1 a 16 entradas e saídas, definidas separadamente, sem latência. Para uma caixa ou um reverb, use o [IR Loader](amps-and-cabinets.md).
+
+Um arquivo de texto lista as IRs, no formato `.conf` do jconvolver, que outros programas podem escrever. Clique em **Open...** ou solte o arquivo na janela. Solto no editor, ele cria um novo Matrix Convolver. Este envia dois alto-falantes também para um subwoofer compartilhado:
+
+```
+/convolver/new 2 3 256 65536
+/impulse/read 1 1 1 0 0 0 1 left.wav
+/impulse/read 1 3 0.5 0 0 0 1 left-to-sub.wav
+/impulse/read 2 2 1 0 0 0 1 right.wav
+/impulse/read 2 3 0.5 0 0 0 1 right-to-sub.wav
+```
+
+- **/convolver/new** dá o número de entradas e de saídas. O Curve ignora os dois números seguintes.
+- **/impulse/read** adiciona uma IR: sua entrada, saída, ganho, atraso, deslocamento, comprimento, canal no arquivo e arquivo. Tudo é contado a partir de 1. O ganho é um multiplicador, não em dB. O atraso, o deslocamento (quanto pular do início do arquivo) e o comprimento são em amostras do arquivo, e um comprimento de 0 é o arquivo inteiro. IRs para a mesma saída são somadas.
+- **/impulse/dirac** passa uma entrada para uma saída sem IR: entrada, saída, ganho e atraso. **/impulse/copy** usa uma IR de novo: entrada, saída, e a entrada e a saída a copiar.
+- **/cd** dá a pasta das IRs, a partir da pasta do próprio arquivo `.conf`, onde elas são procuradas caso contrário. Linhas que começam com # são comentários.
+
+Cada IR toca no nível do seu arquivo, sem nada cortado. Uma com outra taxa de amostragem é convertida, e a janela avisa.
+
+- O primeiro arquivo que você abre dá ao nó os canais necessários. Se outro depois precisar de mais, a janela tem um botão **Add Channels**. Você também pode defini-los com Configure Audio I/O.
+- Sem arquivo aberto, ou com um erro no arquivo, uma IR faltando ou canais de menos, ele fica em silêncio em vez de passar som sem correção aos seus alto-falantes. A janela diz o que está errado, e em qual linha.
+- O botão de energia desliga a correção: cada entrada passa então sem alteração para a saída de mesmo número. Tenha cuidado se um alto-falante ou subwoofer depende das IRs como crossover.
+- O preset salva onde o arquivo está, não as IRs. Clique em **Reload** depois de alterá-las. Defina-o como Vary by Scene para dar a cada [cena](presets.md) seu próprio arquivo; mudar de cena faz um crossfade de um conjunto inteiro para o outro.
+
 ## Sample Delay
 
 Atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegundos ou centímetros, para alinhar alto-falantes ou sincronizar áudio com vídeo. Alterá-lo durante a reprodução pode causar um clique breve. Multicanal.

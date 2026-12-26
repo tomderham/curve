@@ -62,6 +62,7 @@
 #include "WindowArrangement.h"
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/InternalPlugins.h"
+#include "../Plugins/MatrixConvolverNode.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 
 constexpr const char* scanModeKey = "pluginScanMode";
@@ -1559,7 +1560,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
             { "Loops",              { "Looper", "Loop Player" } },
             { "Record and Play",    { "Audio Recorder", "Player", "Metronome" } },
-            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
+            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Matrix Convolver", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
         };
 
         // Each heading starts its group, so no line between them
@@ -1933,6 +1934,26 @@ void MainHostWindow::filesDropped (const StringArray& files, int x, int y)
                 applyCalibrationProfileAtLocation (*profile, pos);
                 return;
             }
+        }
+
+        // A Matrix Convolver's list of IRs: a new one, with it open
+        if (files.size() == 1 && MatrixConvolverNode::canOpen (firstFile) && graphHolder->getEditedGraph() != nullptr
+            && graphHolder->getEditedPanel() != nullptr)
+        {
+            auto& graph = *graphHolder->getEditedGraph();
+            auto& panel = *graphHolder->getEditedPanel();
+            const auto pos = panel.getLocalPoint (this, Point<int> (x, y));
+            auto convolver = std::make_unique<MatrixConvolverNode>();
+            convolver->setFile (firstFile);
+
+            if (auto node = graph.addPinnedNode (std::move (convolver)))
+            {
+                node->properties.set ("x", jlimit (0.05, 0.95, (double) pos.x / jmax (1, panel.getWidth())));
+                node->properties.set ("y", jlimit (0.05, 0.95, (double) pos.y / jmax (1, panel.getHeight())));
+                node->properties.set ("useARA", false);
+                graph.changed();
+            }
+            return;
         }
 
         {

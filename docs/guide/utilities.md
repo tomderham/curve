@@ -42,6 +42,32 @@ For both:
 - Made small, its window is a single button that shows the current choice. Click it to go on to the next.
 - To turn one round later, right-click its node and select Configure Audio I/O. Remove buses with **-** until its switching side has one, then add them to the other side with **+**. This disconnects all its pins, so connect them again.
 
+## Matrix Convolver
+
+Plays a set of impulse responses (IRs), each from one input to one output, for example to correct a room with several speakers and subwoofers. 1 to 16 inputs and outputs, set separately, with no latency. For a cabinet or a reverb, use the [IR Loader](amps-and-cabinets.md).
+
+A text file lists the IRs, in the `.conf` format of jconvolver, which other software can write. Click **Open...**, or drop the file on the window. Dropped on the editor, it makes a new Matrix Convolver. This one sends two speakers to a shared subwoofer too:
+
+```
+/convolver/new 2 3 256 65536
+/impulse/read 1 1 1 0 0 0 1 left.wav
+/impulse/read 1 3 0.5 0 0 0 1 left-to-sub.wav
+/impulse/read 2 2 1 0 0 0 1 right.wav
+/impulse/read 2 3 0.5 0 0 0 1 right-to-sub.wav
+```
+
+- **/convolver/new** gives the numbers of inputs and outputs. Curve ignores the two numbers after them.
+- **/impulse/read** adds an IR: its input, output, gain, delay, offset, length, channel in the file, and file. Everything counts from 1. The gain is a multiplier, not in dB. The delay, offset (how much of the file's start to skip) and length are in samples of the file, and a length of 0 is all of it. IRs to the same output add up.
+- **/impulse/dirac** passes an input to an output without an IR: input, output, gain and delay. **/impulse/copy** uses an IR again: input, output, and the input and output to copy.
+- **/cd** gives the folder the IRs are in, from the `.conf` file's own folder, which is where they're looked for otherwise. Lines that start with # are comments.
+
+Each IR plays at the level in its file, with nothing left off. One at another sample rate is converted, and the window says so.
+
+- The first file you open gives the node the channels it needs. If a later one needs more, the window has an **Add Channels** button. You can also set them with Configure Audio I/O.
+- With no file open, or with a mistake in the file, an IR missing or too few channels, it's silent rather than passing uncorrected sound to your speakers. The window says what's wrong, and on which line.
+- The power button turns correction off: each input then goes unchanged to the output with the same number. Take care if a speaker or subwoofer relies on the IRs as its crossover.
+- The preset saves where the file is, not the IRs. Click **Reload** after changing them. Set it to Vary by Scene to give each [scene](presets.md) its own file; changing scene crossfades from one whole set to the other.
+
 ## Sample Delay
 
 Whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.

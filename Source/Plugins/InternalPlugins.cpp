@@ -78,6 +78,7 @@
 #include "LoopPlayerNode.h"
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
+#include "MatrixConvolverNode.h"
 #include "NamLoaderNode.h"
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
@@ -305,6 +306,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         IRLoaderNode().fillInPluginDescription (irld);
         result.push_back (irld);
 
+        PluginDescription mxcv;
+        MatrixConvolverNode().fillInPluginDescription (mxcv);
+        result.push_back (mxcv);
+
         PluginDescription naml;
         NamLoaderNode().fillInPluginDescription (naml);
         result.push_back (naml);
@@ -493,6 +498,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<WidenerNode>(); },
         [] { return std::make_unique<DigitalDelayNode>(); },
         [] { return std::make_unique<IRLoaderNode>(); },
+        [] { return std::make_unique<MatrixConvolverNode>(); },
         [] { return std::make_unique<NamLoaderNode>(); },
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },

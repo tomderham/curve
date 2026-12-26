@@ -332,11 +332,15 @@ private:
                 for (auto i = 1; i <= AudioChannelSet::maxChannelsOfNamedLayout; ++i)
                 {
                     PopupMenu countMenu;
-                    auto* target = i <= 2 ? menu : &countMenu;
+                    const auto sets = getSupportedLayouts (*bus, i);
 
-                    for (const auto& set : getSupportedLayouts (*bus, i))
+                    // One that only counts channels, such as the Matrix Convolver, has just the numbers
+                    const bool isJustCount = i > 2 && sets.size() == 1 && sets.getFirst().isDiscreteLayout();
+                    auto* target = i <= 2 || isJustCount ? menu : &countMenu;
+
+                    for (const auto& set : sets)
                     {
-                        target->addItem (PopupMenu::Item { set.getDescription() }
+                        target->addItem (PopupMenu::Item { isJustCount ? String (i) + " channels" : set.getDescription() }
                                              .setAction ([this, set] { applyBusLayout (set); })
                                              .setID (itemId));
 

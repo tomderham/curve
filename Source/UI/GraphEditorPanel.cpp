@@ -277,6 +277,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
 
     if (name == "IR Loader")
         return "IR Loader: Plays impulse responses, such as cabinets and rooms";
+    if (name == "Matrix Convolver")
+        return "Matrix Convolver: Plays a set of impulse responses, to correct several speakers";
     if (name == "NAM Loader")
         return "NAM Loader: Plays Neural Amp Modeler captures of amps and pedals";
 

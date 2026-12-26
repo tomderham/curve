@@ -16,7 +16,7 @@ Curve에는 자체 플러그인이 들어 있습니다. 프리셋에 추가하�
 - [스테레오](stereo.md): Widener, Stereo Utility, Pan
 - [루프](loops.md): Looper, Loop Player
 - [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [유틸리티](utilities.md): Gain, Meter, A/B Switch, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [유틸리티](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## 창
 

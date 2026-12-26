@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "guide"
 LOCALIZATION = ROOT / "localization"
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-CODE = re.compile(r"`([^`]+)`")
+# A block of code whole, or code in a line
+CODE = re.compile(r"```\n(.*?)\n```|`([^`\n]+)`", re.S)
 # Only on each language's home page, in the note that the translation is machine made
 CORRECTIONS_LINK = "https://github.com/tomderham/curve/issues"
 # Where the English guide starts a sentence with an ordinary word that's also a label

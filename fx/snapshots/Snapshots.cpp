@@ -29,7 +29,7 @@
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
-    X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
+    X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
     X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
@@ -48,6 +48,7 @@
 #include "GraphicEqNode.h"
 #include "GuitarAmpNode.h"
 #include "IRLoaderNode.h"
+#include "MatrixConvolverNode.h"
 #include "ModulationNode.h"
 #include "NoiseGateNode.h"
 #include "PanNode.h"

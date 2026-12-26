@@ -30,7 +30,7 @@
 
 #pragma once
 
-// The IR Loader's processing, with no JUCE, so the tests build it on its own.
+// The IR Loader's processing, and the Matrix Convolver's engine, with no JUCE, so the tests build it on its own.
 //
 // Engine: convolution with no latency, at a cost that grows with the IR's length but not with how
 // small the host's blocks are, and without the audio thread ever doing a long IR's work at once:
@@ -63,6 +63,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -122,7 +123,15 @@ inline void multiplyAdd (const float* xr, const float* xi, const float* hr, cons
 /** The IRs from each input to each output: ir[input][output], empty where there's none. */
 using Matrix = std::array<std::array<std::vector<float>, 2>, 2>;
 
-/** Convolves one or two inputs into two outputs, with no latency (see the top of this file).
+/** One IR of a larger matrix: from an input to an output, both from 0. */
+struct Path
+{
+    int in = 0, out = 0;
+    std::vector<float> ir;
+};
+
+/** Convolves inputs into outputs, with no latency (see the top of this file): one or two into
+    two, or any number of each with a list of paths, those to the same output added together.
     Built off the audio thread; process() and reset() don't allocate. */
 class Engine
 {
@@ -135,46 +144,56 @@ public:
         copy of it. autoGain is the IR's level match, for the Player to use if asked. An engine
         with no IRs at all is "empty": it means no IR, and the Player passes the input through. */
     Engine (const Matrix& ir, int numInputs, bool duplicateOutput, double sampleRateIn, double autoGainIn)
-        : numIn (std::clamp (numInputs, 1, 2)), numOut (duplicateOutput ? 1 : 2), duplicate (duplicateOutput),
-          rate (sampleRateIn), autoGainValue (autoGainIn)
-    {
-        size_t length = 0;
-        for (int i = 0; i < numIn; ++i)
-            for (int o = 0; o < numOut; ++o)
-                if (! ir[(size_t) i][(size_t) o].empty())
-                {
-                    pairs.push_back ({ i, o, {} });
-                    length = std::max (length, ir[(size_t) i][(size_t) o].size());
-                }
-        irLength = length;
+        : Engine (pathsOf (ir, std::clamp (numInputs, 1, 2), duplicateOutput ? 1 : 2),
+                  std::clamp (numInputs, 1, 2), duplicateOutput ? 1 : 2, sampleRateIn, duplicateOutput, autoGainIn) {}
 
-        for (int i = 0; i < numIn; ++i)
-            history[(size_t) i].assign ((size_t) (2 * firSize - 1), 0.0f);
+    /** Any number of inputs and outputs. One path for each input and output: IRs to be added are
+        added first. */
+    Engine (const std::vector<Path>& paths, int numInputs, int numOutputs, double sampleRateIn,
+            bool duplicateOutput = false, double autoGainIn = 1.0)
+        : numIn (std::max (1, numInputs)), numOut (std::max (1, numOutputs)), duplicate (duplicateOutput),
+          rate (sampleRateIn), autoGainValue (autoGainIn), history ((size_t) numIn),
+          ins ((size_t) numIn), outs ((size_t) (duplicateOutput ? 2 : numOut))
+    {
+        std::vector<const Path*> used;
+        for (const auto& p : paths)
+            if (! p.ir.empty() && p.in >= 0 && p.in < numIn && p.out >= 0 && p.out < numOut)
+            {
+                used.push_back (&p);
+                irLength = std::max (irLength, p.ir.size());
+            }
+
+        for (auto& h : history)
+            h.assign ((size_t) (2 * firSize - 1), 0.0f);
         firScratch.assign ((size_t) firSize, 0.0f);
 
-        for (auto& p : pairs)
+        for (const auto* p : used)
         {
-            const auto& h = ir[(size_t) p.in][(size_t) p.out];
             // Reversed, for vDSP_conv's correlation
-            p.fir.assign ((size_t) firSize, 0.0f);
-            for (size_t m = 0; m < std::min (h.size(), (size_t) firSize); ++m)
-                p.fir[(size_t) firSize - 1 - m] = h[m];
+            pairs.push_back ({ p->in, p->out, std::vector<float> ((size_t) firSize, 0.0f) });
+            for (size_t m = 0; m < std::min (p->ir.size(), (size_t) firSize); ++m)
+                pairs.back().fir[(size_t) firSize - 1 - m] = p->ir[m];
         }
 
         for (int s = 0; s < 3; ++s)
         {
             const size_t start = (size_t) stageSizes[s];
-            if (length <= start)
+            if (irLength <= start)
                 break;
 
-            const size_t end = stageParts[s] > 0 ? std::min (length, start + (size_t) stageParts[s] * (size_t) stageSizes[s]) : length;
+            // Only the IRs that reach this far
+            std::vector<const Path*> longer;
+            std::copy_if (used.begin(), used.end(), std::back_inserter (longer), [start] (const Path* p) { return p->ir.size() > start; });
+
+            const size_t end = stageParts[s] > 0 ? std::min (irLength, start + (size_t) stageParts[s] * (size_t) stageSizes[s]) : irLength;
             const int parts = (int) ((end - start + (size_t) stageSizes[s] - 1) / (size_t) stageSizes[s]);
-            stages.push_back (std::make_unique<Stage> (stageSizes[s], parts, start, ir, pairs, numIn, numOut));
+            stages.push_back (std::make_unique<Stage> (stageSizes[s], parts, start, longer, numIn, numOut));
         }
     }
 
     bool isEmpty() const noexcept         { return pairs.empty(); }
     int numInputs() const noexcept        { return numIn; }
+    int numOutputs() const noexcept       { return duplicate ? 2 : numOut; }
     double sampleRate() const noexcept    { return rate; }
     double autoGain() const noexcept      { return autoGainValue; }
     size_t length() const noexcept        { return irLength; }
@@ -188,13 +207,13 @@ public:
         phase = 0;
     }
 
-    /** Writes both outputs, n samples, from numInputs() inputs. Outputs may not be inputs. */
+    /** Writes numOutputs() outputs, n samples, from numInputs() inputs. Outputs may not be inputs. */
     void process (const float* const* in, float* const* out, int n) noexcept
     {
         if (pairs.empty())
         {
-            std::fill (out[0], out[0] + n, 0.0f);
-            std::fill (out[1], out[1] + n, 0.0f);
+            for (int o = 0; o < numOutputs(); ++o)
+                std::fill (out[o], out[o] + n, 0.0f);
             return;
         }
 
@@ -202,21 +221,21 @@ public:
         {
             // Never across a block boundary: every stage's boundaries fall on the FIR's
             const int chunk = std::min (n - done, firSize - phase);
-            const float* ins[2] = { in[0] + done, numIn > 1 ? in[1] + done : nullptr };
-            float* outs[2] = { out[0] + done, out[1] + done };
+            for (int i = 0; i < numIn; ++i)         ins[(size_t) i] = in[i] + done;
+            for (int o = 0; o < numOutputs(); ++o)  outs[(size_t) o] = out[o] + done;
 
             for (int o = 0; o < numOut; ++o)
-                std::fill (outs[o], outs[o] + chunk, 0.0f);
+                std::fill (outs[(size_t) o], outs[(size_t) o] + chunk, 0.0f);
 
             // The direct FIR: each input's last 63 samples, then this chunk
             for (int i = 0; i < numIn; ++i)
-                std::copy (ins[i], ins[i] + chunk, history[(size_t) i].data() + firSize - 1);
+                std::copy (ins[(size_t) i], ins[(size_t) i] + chunk, history[(size_t) i].data() + firSize - 1);
 
             for (const auto& p : pairs)
             {
                 vDSP_conv (history[(size_t) p.in].data(), 1, p.fir.data(), 1, firScratch.data(), 1,
                            (vDSP_Length) chunk, (vDSP_Length) firSize);
-                vDSP_vadd (outs[p.out], 1, firScratch.data(), 1, outs[p.out], 1, (vDSP_Length) chunk);
+                vDSP_vadd (outs[(size_t) p.out], 1, firScratch.data(), 1, outs[(size_t) p.out], 1, (vDSP_Length) chunk);
             }
 
             for (int i = 0; i < numIn; ++i)
@@ -226,7 +245,7 @@ public:
             }
 
             for (auto& s : stages)
-                s->process (ins, outs, chunk);
+                s->process (ins.data(), outs.data(), chunk);
 
             if (duplicate)
                 std::copy (outs[0], outs[0] + chunk, outs[1]);
@@ -237,6 +256,15 @@ public:
     }
 
 private:
+    static std::vector<Path> pathsOf (const Matrix& ir, int inputs, int outputs)
+    {
+        std::vector<Path> paths;
+        for (int i = 0; i < inputs; ++i)
+            for (int o = 0; o < outputs; ++o)
+                paths.push_back ({ i, o, ir[(size_t) i][(size_t) o] });
+        return paths;
+    }
+
     struct Pair
     {
         int in, out;
@@ -246,11 +274,13 @@ private:
     /** One uniformly partitioned stage: block size S, the IR from `offset` (= S) on. */
     struct Stage
     {
-        Stage (int blockSize, int numParts, size_t offset, const Matrix& ir, const std::vector<Pair>& pairList, int inputs, int outputs)
-            : S (blockSize), P (numParts), numIn (inputs), numOut (outputs), fft (log2 (2 * blockSize))
+        Stage (int blockSize, int numParts, size_t offset, const std::vector<const Path*>& paths, int inputs, int outputs)
+            : S (blockSize), P (numParts), numIn (inputs), numOut (outputs), fft (log2 (2 * blockSize)),
+              input ((size_t) inputs), fdlRe ((size_t) inputs), fdlIm ((size_t) inputs),
+              accRe ((size_t) outputs), accIm ((size_t) outputs), output ((size_t) outputs)
         {
-            for (const auto& p : pairList)
-                pairs.push_back ({ p.in, p.out });
+            for (const auto* p : paths)
+                pairs.push_back ({ p->in, p->out });
 
             const size_t bins = (size_t) S;
             hRe.assign (pairs.size() * (size_t) P * bins, 0.0f);
@@ -261,7 +291,7 @@ private:
             const float scale = 1.0f / (4.0f * (float) (2 * S));
             for (size_t k = 0; k < pairs.size(); ++k)
             {
-                const auto& h = ir[(size_t) pairs[k].in][(size_t) pairs[k].out];
+                const auto& h = paths[k]->ir;
                 for (int part = 0; part < P; ++part)
                 {
                     std::fill (time.begin(), time.end(), 0.0f);
@@ -391,9 +421,9 @@ private:
         Fft fft;
         std::vector<Route> pairs;
         std::vector<float> hRe, hIm;                       // [pair][partition][bin]
-        std::array<std::vector<float>, 2> input;           // the last two blocks, per input
-        std::array<std::vector<float>, 2> fdlRe, fdlIm;    // [partition][bin], per input
-        std::array<std::vector<float>, 2> accRe, accIm, output;
+        std::vector<std::vector<float>> input;             // the last two blocks, per input
+        std::vector<std::vector<float>> fdlRe, fdlIm;      // [partition][bin], per input
+        std::vector<std::vector<float>> accRe, accIm, output;   // per output
         std::vector<float> scratch;
         int pos = 0, head = 0, done = 0, units = 0;
         int filled = 0;   // how many of the delay line's blocks are real, since the last reset
@@ -404,7 +434,9 @@ private:
     const double rate, autoGainValue;
     size_t irLength = 0;
     std::vector<Pair> pairs;
-    std::array<std::vector<float>, 2> history;
+    std::vector<std::vector<float>> history;
+    std::vector<const float*> ins;   // process()'s, moved along its blocks
+    std::vector<float*> outs;
     std::vector<float> firScratch;
     std::vector<std::unique_ptr<Stage>> stages;
     int phase = 0;

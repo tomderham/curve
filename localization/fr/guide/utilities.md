@@ -42,6 +42,32 @@ Pour les deux :
 - Réduite, sa fenêtre est un seul bouton qui montre le choix actuel. Cliquez dessus pour passer au suivant.
 - Pour l’inverser plus tard, cliquez avec le bouton droit sur son nœud et sélectionnez Configure Audio I/O. Retirez des bus avec **-** jusqu’à ce que le côté qui bascule n’en ait plus qu’un, puis ajoutez-les de l’autre côté avec **+**. Cela déconnecte toutes ses broches : reconnectez-les ensuite.
 
+## Matrix Convolver
+
+Joue un ensemble de réponses impulsionnelles (IR), chacune d’une entrée vers une sortie, par exemple pour corriger une pièce avec plusieurs enceintes et caissons de basses. De 1 à 16 entrées et sorties, réglées séparément, sans latence. Pour un baffle ou une réverbération, utilisez l’[IR Loader](amps-and-cabinets.md).
+
+Un fichier texte énumère les IR, au format `.conf` de jconvolver, que d’autres logiciels peuvent écrire. Cliquez sur **Open...** ou déposez le fichier sur la fenêtre. Déposé sur l’éditeur, il crée un nouveau Matrix Convolver. Celui-ci envoie aussi deux enceintes vers un caisson de basses commun :
+
+```
+/convolver/new 2 3 256 65536
+/impulse/read 1 1 1 0 0 0 1 left.wav
+/impulse/read 1 3 0.5 0 0 0 1 left-to-sub.wav
+/impulse/read 2 2 1 0 0 0 1 right.wav
+/impulse/read 2 3 0.5 0 0 0 1 right-to-sub.wav
+```
+
+- **/convolver/new** donne le nombre d’entrées et de sorties. Curve ignore les deux nombres qui suivent.
+- **/impulse/read** ajoute une IR : son entrée, sa sortie, son gain, son retard, son décalage, sa longueur, son canal dans le fichier et le fichier. Tout se compte à partir de 1. Le gain est un multiplicateur, pas en dB. Le retard, le décalage (ce qui est sauté au début du fichier) et la longueur sont en échantillons du fichier, et une longueur de 0 signifie tout le fichier. Les IR vers une même sortie s’additionnent.
+- **/impulse/dirac** fait passer une entrée vers une sortie sans IR : entrée, sortie, gain et retard. **/impulse/copy** réutilise une IR : entrée, sortie, puis l’entrée et la sortie à copier.
+- **/cd** donne le dossier des IR, à partir du dossier du fichier `.conf`, où elles sont cherchées sinon. Les lignes qui commencent par # sont des commentaires.
+
+Chaque IR est jouée au niveau de son fichier, sans rien en retirer. Une IR à une autre fréquence d’échantillonnage est convertie, et la fenêtre l’indique.
+
+- Le premier fichier ouvert donne au nœud les canaux nécessaires. Si un autre en demande davantage ensuite, la fenêtre a un bouton **Add Channels**. Vous pouvez aussi les régler avec Configure Audio I/O.
+- Sans fichier ouvert, ou si le fichier contient une erreur, s’il manque une IR ou des canaux, il reste muet plutôt que d’envoyer un son non corrigé à vos enceintes. La fenêtre indique ce qui ne va pas, et à quelle ligne.
+- Le bouton marche/arrêt coupe la correction : chaque entrée passe alors telle quelle vers la sortie du même numéro. Faites attention si une enceinte ou un caisson compte sur les IR comme filtre de séparation.
+- Le préréglage enregistre l’emplacement du fichier, pas les IR. Cliquez sur **Reload** après les avoir modifiées. Réglez-le sur Vary by Scene pour donner à chaque [scène](presets.md) son propre fichier ; changer de scène fait un fondu d’un ensemble complet à l’autre.
+
 ## Sample Delay
 
 Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en échantillons, millisecondes ou centimètres, pour aligner des enceintes ou synchroniser l’audio avec la vidéo. Le modifier pendant la lecture peut provoquer un bref clic. Multicanal.

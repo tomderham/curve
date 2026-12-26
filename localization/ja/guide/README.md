@@ -39,7 +39,7 @@ Curveには約40種類の[独自のプラグイン](curve-plugins.md)も付属�
 - [ステレオ](stereo.md): Widener、Stereo Utility、Pan
 - [ループ](loops.md): Looper、Loop Player
 - [ツールと再生](tools-and-playback.md): Transport、Score Viewer、Music Remote、Audio Recorder、Player、Metronome
-- [ユーティリティ](utilities.md): Gain、Meter、A/B Switch、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
+- [ユーティリティ](utilities.md): Gain、Meter、A/B Switch、Matrix Convolver、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
 
 ## コントロール
 
