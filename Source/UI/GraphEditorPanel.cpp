@@ -289,7 +289,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Noise Gate: Cuts the noise between notes";
 
     if (name == "Compressor")
-        return "Compressor: OTA, VCA, FET and optical compressors, and a limiter";
+        return "Compressor: OTA, VCA, FET, optical and tube compressors, and a limiter";
 
     if (name == "Tuner")
         return "Tuner: Needle and strobe tuner, with an intonation check";

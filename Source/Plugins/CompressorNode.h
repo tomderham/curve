@@ -18,12 +18,13 @@
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "CompressorDsp.h"
+#include "TubeCompressors.h"
 #include "MeterDsp.h"
 #include "WindowViews.h"
 
 //==============================================================================
 /**
-    An internal AudioProcessor with five compressor models:
+    An internal AudioProcessor with seven compressor models:
 
     - OTA: a 1970s feedback compressor pedal built around a CA3080. Sensitivity, Output, Drive.
     - VCA: a 1980s feedback compressor pedal built around a VCA chip. Sustain, Attack, Tone,
@@ -32,6 +33,10 @@
       Reduction, Gain, Compress/Limit.
     - FET: a studio peak limiter with a field-effect transistor. Input, Output, Attack, Release and
       Ratio, with all its buttons pressed as the fifth.
+    - Variable-Mu: a 1950s push-pull tube leveling amplifier, its whole circuit solved. Input,
+      Recovery, Double, Balance and Output.
+    - Tube Opto: a tube compressor with an optical cell, likewise. Threshold, Ratio, Timing, Attack,
+      Release and Gain.
     - Limiter: a lookahead limiter whose ceiling holds on true peaks. Input, Ceiling, Release.
 
     Link (on by default) gives all channels one detector, so the stereo image holds. The Limiter
@@ -42,19 +47,22 @@
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms, and the dry signal is delayed by the latency.
     Switching back on starts the model afresh. Switching to another model starts it beside the
-    running one, unheard for 40 ms while its detector settles on the signal, then crossfades over
-    30 ms.
+    running one, unheard for 40 ms (Variable-Mu: 150) while its detector settles on the signal, then
+    crossfades over 30 ms.
 */
 class CompressorNode : public juce::AudioPluginInstance,
                        public Curve::HasLiveView,
                        public Curve::HasEffectPresets
 {
 public:
-    enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3, fet = 4 };
-    static constexpr int numModels = 5;
+    enum class Model { ota = 0, vca = 1, optical = 2, limiter = 3, fet = 4, variableMu = 5, tubeOpto = 6 };
+    static constexpr int numModels = 7;
 
     /** The FET model's ratios, by the parameter's index. */
     static constexpr std::array<const char*, 5> ratioNames { "4:1", "8:1", "12:1", "20:1", "All" };
+
+    /** Variable-Mu's recovery and Tube Opto's timing, likewise. */
+    static constexpr std::array<const char*, 3> recoveryNames { "Fast", "Medium", "Slow" }, timingNames { "Fixed", "Manual", "Both" };
 
     CompressorNode();
     ~CompressorNode() override;
@@ -106,6 +114,17 @@ public:
     InternalParameter& getFetAttackParameter() noexcept     { return *fetAttackParam; }
     InternalParameter& getFetReleaseParameter() noexcept    { return *fetReleaseParam; }
     InternalParameter& getRatioParameter() noexcept         { return *ratioParam; }
+    InternalParameter& getMuInputParameter() noexcept       { return *muInputParam; }
+    InternalParameter& getMuRecoveryParameter() noexcept    { return *muRecoveryParam; }
+    InternalParameter& getMuDoubleParameter() noexcept      { return *muDoubleParam; }
+    InternalParameter& getMuBalanceParameter() noexcept     { return *muBalanceParam; }
+    InternalParameter& getMuOutputParameter() noexcept      { return *muOutputParam; }
+    InternalParameter& getOptoThresholdParameter() noexcept { return *optoThresholdParam; }
+    InternalParameter& getOptoRatioParameter() noexcept     { return *optoRatioParam; }
+    InternalParameter& getOptoTimingParameter() noexcept    { return *optoTimingParam; }
+    InternalParameter& getOptoAttackParameter() noexcept    { return *optoAttackParam; }
+    InternalParameter& getOptoReleaseParameter() noexcept   { return *optoReleaseParam; }
+    InternalParameter& getOptoGainParameter() noexcept      { return *optoGainParam; }
     InternalParameter& getLinkParameter() noexcept          { return *linkParam; }
     InternalParameter& getBypassParam() noexcept            { return *bypassParam; }
 
@@ -139,6 +158,9 @@ private:
     CompressorDsp::OpticalControls opticalControls() const;
     CompressorDsp::LimiterControls limiterControls() const;
     CompressorDsp::FetControls fetControls() const;
+    CompressorDsp::VariableMuControls variableMuControls() const;
+    CompressorDsp::TubeOptoControls tubeOptoControls() const;
+    int warmupSamples (Model) const noexcept;
     void startModel (Model);
     float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
     void noteGainReduction (float db) noexcept;
@@ -167,12 +189,25 @@ private:
     InternalParameter* fetAttackParam = nullptr;
     InternalParameter* fetReleaseParam = nullptr;
     InternalParameter* ratioParam = nullptr;
+    InternalParameter* muInputParam = nullptr;
+    InternalParameter* muRecoveryParam = nullptr;
+    InternalParameter* muDoubleParam = nullptr;
+    InternalParameter* muBalanceParam = nullptr;
+    InternalParameter* muOutputParam = nullptr;
+    InternalParameter* optoThresholdParam = nullptr;
+    InternalParameter* optoRatioParam = nullptr;
+    InternalParameter* optoTimingParam = nullptr;
+    InternalParameter* optoAttackParam = nullptr;
+    InternalParameter* optoReleaseParam = nullptr;
+    InternalParameter* optoGainParam = nullptr;
 
     CompressorDsp::Ota ota;
     CompressorDsp::Vca vca;
     CompressorDsp::Optical optical;
     CompressorDsp::Limiter limiter;
     CompressorDsp::Fet fet;
+    CompressorDsp::VariableMuModel variableMu;
+    CompressorDsp::TubeOptoModel tubeOpto;
     // Switching models: the incoming model runs silently beside the running one until it has
     // settled on the signal (warmupLeft samples), then the two crossfade (switchMix 0 to 1)
     Model runningModel = Model::ota, incomingModel = Model::ota;

@@ -257,6 +257,8 @@ After Pause
 Reflections
 Horn & Drum
 FET Default
+Variable-Mu Default
+Tube Opto Default
 Bypass Cap
 Guitar Amp
 Attenuator
@@ -466,6 +468,10 @@ Invert
 Capo 1
 Capo 9
 Rotary
+Recovery
+Timing
+Manual
+Fixed
 Color
 Tuner
 Depth
@@ -554,6 +560,8 @@ Mid
 Mix
 Raw
 FET
+Variable-Mu
+Tube Opto
 TS
 SD
 OD
