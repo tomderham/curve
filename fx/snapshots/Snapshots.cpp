@@ -29,7 +29,7 @@
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
-    X (Exciter) X (Gain) X (GraphicEq) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
+    X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
     X (Pitch) X (Resonator) X (Reverb) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
@@ -46,6 +46,7 @@
 #include "ExciterNode.h"
 #include "GainNode.h"
 #include "GraphicEqNode.h"
+#include "GuitarAmpNode.h"
 #include "IRLoaderNode.h"
 #include "ModulationNode.h"
 #include "NoiseGateNode.h"
@@ -148,6 +149,21 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                 p->setValueNotifyingHost ((float) i / (float) juce::jmax (1, count - 1));
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
                 save ("-model" + juce::String (i + 1));
+
+                // The Guitar Amp's channels, with controls of their own
+                if (auto* amp = dynamic_cast<GuitarAmpNode*> (&processor))
+                {
+                    const char* const channels[] = { "jacks", "channel30", "channel85" };
+                    auto& channel = amp->getParameterFor (channels[juce::jlimit (0, 2, i)]);
+                    const auto chosen = channel.getValue();
+                    for (int c = 0; c < channel.getNumSteps(); ++c)
+                    {
+                        channel.setValueNotifyingHost ((float) c / (float) juce::jmax (1, channel.getNumSteps() - 1));
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+                        save ("-model" + juce::String (i + 1) + "-channel" + juce::String (c + 1));
+                    }
+                    channel.setValueNotifyingHost (chosen);
+                }
 
                 // Drive's circuits, each with knobs of its own
                 if (auto* drive = dynamic_cast<DriveNode*> (&processor))

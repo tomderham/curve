@@ -31,7 +31,7 @@ Curve에는 약 40개의 [자체 플러그인](curve-plugins.md)도 들어 있�
 - [Curve Plug-ins](curve-plugins.md): 내장 플러그인의 창과 프리셋이 작동하는 방식, 그리고 각 플러그인의 설명이 있는 곳.
 - [EQ 및 다이내믹스](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
 - [헤드폰 EQ 및 보정](eq-and-autoeq.md): AutoEQ 헤드폰 프로파일, EQ 파일, Headphone Crossfeed, Headphone Speaker Emulation
-- [앰프 및 캐비닛](amps-and-cabinets.md): NAM Loader, IR Loader
+- [앰프 및 캐비닛](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay 및 Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

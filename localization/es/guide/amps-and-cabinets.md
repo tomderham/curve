@@ -1,6 +1,31 @@
 # Amplificadores y gabinetes
 
-Para montar un amplificador a partir de archivos, carga un modelo de amplificador en NAM Loader y, después, un gabinete en un IR Loader. Pon los pedales, como [Drive](drive-and-saturation.md), antes, y el delay y la reverb después.
+Para un amplificador de guitarra, usa Guitar Amp, o carga un modelo de amplificador en NAM Loader, y después un gabinete en un IR Loader. Pon los pedales, como [Drive](drive-and-saturation.md), antes, y el delay y la reverb después.
+
+## Guitar Amp
+
+Tres amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
+
+- **British 100** es un cabezal lead de 100 W, el diseño de finales de los 60 en su reedición de principios de los 90: dos canales, cuatro válvulas de salida EL34 y sin volumen master.
+- **British 30** es un combo de 30 W al estilo del AC30 con top boost, el diseño de los 60 en su reedición de los 90: brillante y campanilleante en limpio, y distorsiona pronto. Tiene cuatro válvulas de salida EL84 y no tiene realimentación, así que sus altavoces influyen más en el tono.
+- **American 85** es un combo de 85 W de los 60 al estilo del Twin Reverb, con cuatro válvulas de salida 6L6GC: potente y limpio, con los medios recortados, reverb de muelles y trémolo.
+- No tiene gabinete: pon después un **IR Loader** con una IR de gabinete.
+- La fila bajo los modelos define dónde se conecta la guitarra. British 100 y British 30 tienen **Bright**, **Normal** o **Bridged**: los dos a la vez, con un cable corto entre ellos. **Plug Into** define entonces a qué canal va la guitarra; el cable sigue hasta el otro. El canal al final del cable pierde algo de agudos, así que con la guitarra en **Normal** suena un poco más oscuro. En British 30, los graves de los dos canales se cancelan en parte, como en el amplificador.
+- El canal **Vib/Trem** de British 30 desvía la afinación con **Vibrato** o mueve el nivel con **Tremolo**, a una de tres velocidades. **Depth** define la intensidad de ambos, como un ajuste interno del amplificador.
+- El canal **Vibrato** de American 85 tiene la **Reverb** y el **Tremolo**, que el original llama vibrato, con **Speed** e **Intensity**. **Normal** no tiene ninguno de los dos. **Bright** realza los agudos, más con el **Volume** bajo.
+- **Bright** y **Normal** son los volúmenes de los dos canales. A partir de la mitad, más o menos, subir el volumen añade distorsión más que nivel.
+- **Treble**, **Middle** y **Bass** se afectan entre sí, como en el amplificador. Con mucha distorsión, poco **Bass** mantiene el sonido firme. Con los tres a 0, American 85 apenas suena, como el amplificador.
+- **Presence**, en British 100, añade agudos en la etapa de potencia, después de los demás controles.
+- **Cut**, en British 30, quita agudos en la etapa de potencia: más alto es más oscuro.
+- **Sensitivity**, en British 100, elige la entrada High o Low del canal. **Low** reduce a la mitad el nivel de la guitarra.
+- **Bypass Cap**, en el canal Bright de British 30, es un condensador del top boost que algunos amplificadores posteriores no llevaban. **Off** da al canal unos 8 dB menos de ganancia, así que se mantiene limpio hasta más arriba en el control **Bright**.
+- **Input Level** ajusta con qué nivel llega la guitarra al amplificador. Para que coincida con una guitarra conectada al amplificador real, ponlo en el nivel de entrada de tu interfaz a 0 dBFS, en dBu, menos 9: +3 dB para 12 dBu.
+- **Attenuator**, en British 100, va entre el amplificador y el altavoz, así que puedes subir el amplificador para que distorsione y aun así tocar a bajo volumen: **Off**, o hasta 30 dB menos en pasos de 3 dB. Sustituye en gran parte al altavoz como carga del amplificador, por lo que el tono también cambia un poco. **Output** compensa el nivel.
+- **Output** ajusta el nivel de salida sin cambiar el sonido.
+- La imagen muestra el tono de un sonido suave, antes de cualquier distorsión.
+- **Oversampling** en **Low**, el valor predeterminado, usa alrededor de un cuarto de un núcleo, mucho más que la mayoría de los plug-ins. **High** es más limpio, con menos aliasing en las notas agudas tocadas fuerte, pero usa hasta la mitad de un núcleo.
+- Es mono: una entrada estéreo se mezcla antes a mono.
+- Los modelos comparten los controles del mismo nombre, así que al cambiar de modelo se conservan sus ajustes.
 
 ## NAM Loader
 

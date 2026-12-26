@@ -206,6 +206,8 @@ Replace With
 Filter Sweep
 Tuned down 1
 Tuned down 3
+American 85
+British 100
 Preset Keys
 Loop Player
 Temperament
@@ -244,6 +246,10 @@ OTA Default
 VCA Default
 After Pause
 Reflections
+Bypass Cap
+Guitar Amp
+Attenuator
+British 30
 Name Shown
 Rescan All
 Play/Pause
@@ -283,6 +289,7 @@ Every Note
 Min Volume
 Half Speed
 Next Track
+Plug Into
 Play Tone
 Native UI
 Listen To
@@ -336,6 +343,7 @@ Nearfield
 Treatment
 Next Slot
 Next Page
+Vib/Trem
 EQ Graph
 Loudness
 MIDI I/O
@@ -359,6 +367,7 @@ Midfield
 Distance
 Ambience
 Advanced
+Bridged
 Ceiling
 Sustain
 Limiter
@@ -512,6 +521,7 @@ Both
 Slim
 Best
 Snap
+Cut
 VCA
 OTA
 Pan

@@ -1,6 +1,31 @@
 # Amps and Cabinets
 
-To build an amp from files, load an amp model in the NAM Loader, then a cabinet in an IR Loader after it. Put pedals, such as [Drive](drive-and-saturation.md), before them, and delay and reverb after.
+For a guitar amp, use the Guitar Amp, or load an amp model in the NAM Loader, then a cabinet in an IR Loader after it. Put pedals, such as [Drive](drive-and-saturation.md), before them, and delay and reverb after.
+
+## Guitar Amp
+
+Three classic tube amps. Choose one with the buttons at the top. Curve solves each one's whole circuit from its schematic: the tubes, the tone controls, the output transformer, the load of its speakers, and the power supply, which sags as you play harder. The schematics leave some parts out, such as the transformers and speakers, so those follow measurements of similar parts, or are estimates.
+
+- **British 100** is a 100 W lead head, the late-1960s design as reissued in the early 1990s: two channels, four EL34 output tubes and no master volume.
+- **British 30** is an AC30-style 30 W combo with the top boost, the 1960s design as reissued in the 1990s: chiming when clean, and early to break up. It has four EL84 output tubes and no feedback, so its speakers shape its tone more.
+- **American 85** is a Twin Reverb-style 85 W combo from the 1960s, with four 6L6GC output tubes: loud and clean, with scooped mids, a spring reverb and a tremolo.
+- It has no cabinet: put an **IR Loader** after it, with a cabinet IR.
+- The row under the models sets where the guitar is plugged in. British 100 and British 30 have **Bright**, **Normal**, or **Bridged**: both at once, with a short cable between them. **Plug Into** then sets which channel the guitar is in; the cable goes on to the other. The channel at the end of the cable loses some highs, so plugging into **Normal** is a little darker. On British 30, the two channels partly cancel each other's lows, as on the amp.
+- British 30's **Vib/Trem** channel bends the pitch with **Vibrato**, or moves the level with **Tremolo**, at one of three speeds. **Depth** sets how strong either is, as a preset inside the amp does.
+- American 85's **Vibrato** channel has the **Reverb**, and the **Tremolo**, which the original calls vibrato, with its **Speed** and **Intensity**. **Normal** has neither. **Bright** lifts the highs, more at a low **Volume**.
+- **Bright** and **Normal** are the two channels' volumes. Past about halfway, more volume adds distortion rather than loudness.
+- **Treble**, **Middle** and **Bass** affect each other, as on the amp. With a lot of distortion, low **Bass** keeps the sound tight. With all three at 0, American 85 makes hardly any sound, as on the amp.
+- **Presence**, on British 100, adds highs in the power amp, after the other controls.
+- **Cut**, on British 30, takes off highs in the power amp: higher is darker.
+- **Sensitivity**, on British 100, chooses the channel's High or Low jack. **Low** halves the guitar's level.
+- **Bypass Cap**, on British 30's bright channel, is a capacitor in the top boost that some later amps were without. **Off** gives the channel about 8 dB less gain, so it stays clean further up the **Bright** knob.
+- **Input Level** sets how loud the guitar reaches the amp. To match a guitar plugged into the real amp, set it to your interface's input level at 0 dBFS, in dBu, less 9: +3 dB for 12 dBu.
+- **Attenuator**, on British 100, goes between the amp and the speaker, so you can turn the amp up for its distortion and still play quietly: **Off**, or down by up to 30 dB in 3 dB steps. It takes the place of most of the speaker as the amp's load, so the tone changes slightly too. **Output** makes up the level.
+- **Output** sets the level out without changing the sound.
+- The picture shows the tone of a quiet sound, before any distortion.
+- **Oversampling** at **Low**, the default, uses about a quarter of one core, far more than most plug-ins. **High** is cleaner, with less aliasing on high notes played hard, but uses up to half of one.
+- It's mono: a stereo input is mixed to mono first.
+- The models share the knobs with the same names, so switching models keeps their settings.
 
 ## NAM Loader
 

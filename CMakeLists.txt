@@ -87,6 +87,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/GraphicEqNode.cpp
     Source/Plugins/GraphicEqEditor.cpp
     Source/Plugins/ExciterNode.cpp
+    Source/Plugins/GuitarAmpNode.cpp
+    Source/Plugins/GuitarAmpEditor.cpp
     Source/Plugins/ChordsNode.cpp
     Source/Plugins/ChordsEditor.cpp
     Source/Plugins/ChordModel.mm

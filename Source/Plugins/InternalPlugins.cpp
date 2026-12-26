@@ -81,6 +81,7 @@
 #include "NamLoaderNode.h"
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
+#include "GuitarAmpNode.h"
 #include "SaturationNode.h"
 #include "TapeEchoNode.h"
 #include "TremoloNode.h"
@@ -316,6 +317,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         ExciterNode().fillInPluginDescription (exct);
         result.push_back (exct);
 
+        PluginDescription gtap;
+        GuitarAmpNode().fillInPluginDescription (gtap);
+        result.push_back (gtap);
+
         PluginDescription satr;
         SaturationNode::describe (SaturationNode::Kind::saturation, satr);
         result.push_back (satr);
@@ -491,6 +496,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<NamLoaderNode>(); },
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },
+        [] { return std::make_unique<GuitarAmpNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<DriveNode>(); },
         [] { return std::make_unique<TremoloNode>(); },

@@ -109,7 +109,8 @@ components = [
 
 acknowledgements = [
     "Fast Pitch (alvin-wrn, MIT): the method of the Pitch plug-in's low-delay shifter.",
-    'Dempwolf, Holters and Zoelzer, "A physically-motivated triode model for circuit simulations" (DAFx 2011): the triodes of the Saturation plug-in\'s Tube model.',
+    'Dempwolf, Holters and Zoelzer, "A physically-motivated triode model for circuit simulations" (DAFx 2011): the triodes of the Saturation plug-in\'s Tube model, and of the Guitar Amp.',
+    'Valimaki, Parker and Abel, "Parametric Spring Reverberation Effect" (Journal of the Audio Engineering Society, 2010): the springs of the Guitar Amp\'s reverb.',
     "Jatin Chowdhury, \"Real-time Physical Modelling for Analog Tape Machines\" (DAFx 2019): the "
     "hysteresis of the Saturation plug-in's Transformer model and of Tape Echo's tape, and the starting point of Saturation's Tape model.",
 ]

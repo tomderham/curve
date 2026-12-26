@@ -8,7 +8,7 @@ Placez le pointeur sur une commande pour voir ce qu’elle fait et, dans la plup
 
 - [EQ et dynamique](eq-and-dynamics.md) : Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, Clipper, Volume
 - [EQ et correction pour casque](eq-and-autoeq.md) : profils de casque AutoEQ, fichiers d’EQ, Headphone Crossfeed, Headphone Speaker Emulation
-- [Amplis et baffles](amps-and-cabinets.md) : NAM Loader, IR Loader
+- [Amplis et baffles](amps-and-cabinets.md) : Guitar Amp, NAM Loader, IR Loader
 - [Drive et Saturation](drive-and-saturation.md) : Drive, Saturation
 - [Modulation et filtres](modulation-and-filters.md) : BBD Modulation, Phaser, Tremolo, Envelope Filter
 - [Delay et Reverb](delay-and-reverb.md) : Digital Delay, Tape Echo, Reverb

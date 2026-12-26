@@ -1,6 +1,31 @@
 # Verstärker und Boxen
 
-Um einen Verstärker aus Dateien aufzubauen, lade ein Verstärkermodell in den NAM Loader und dahinter eine Box in einen IR Loader. Setze Pedale, etwa [Drive](drive-and-saturation.md), davor und Delay und Reverb dahinter.
+Für einen Gitarrenverstärker nimm den Guitar Amp, oder lade ein Verstärkermodell in den NAM Loader, und dahinter eine Box in einen IR Loader. Setze Pedale, etwa [Drive](drive-and-saturation.md), davor und Delay und Reverb dahinter.
+
+## Guitar Amp
+
+Drei klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve berechnet jeweils die ganze Schaltung nach dem Schaltplan: die Röhren, die Klangregelung, den Ausgangsübertrager, die Last der Lautsprecher und das Netzteil, dessen Spannung bei härterem Spiel einbricht. Einiges geben die Schaltpläne nicht an, etwa zu Übertragern und Lautsprechern; diese Werte stammen aus Messungen ähnlicher Teile oder sind geschätzt.
+
+- **British 100** ist ein 100-W-Lead-Topteil, die Schaltung der späten 1960er in der Neuauflage der frühen 1990er: zwei Kanäle, vier EL34-Endröhren und kein Master-Regler.
+- **British 30** ist ein 30-W-Combo im Stil des AC30 mit Top Boost, die Schaltung der 1960er in der Neuauflage der 1990er: clean glockig, und er verzerrt früh. Er hat vier EL84-Endröhren und keine Gegenkopplung, daher prägen seine Lautsprecher den Klang stärker.
+- **American 85** ist ein 85-W-Combo im Stil des Twin Reverb aus den 1960ern mit vier 6L6GC-Endröhren: laut und clean, mit abgesenkten Mitten, Federhall und Tremolo.
+- Er hat keine Box: Setze einen **IR Loader** mit einer Boxen-IR dahinter.
+- Die Reihe unter den Modellen legt fest, wo die Gitarre eingesteckt ist. British 100 und British 30 haben **Bright**, **Normal** oder **Bridged**: beide zugleich, mit einem kurzen Kabel dazwischen. **Plug Into** legt dann fest, in welchem Kanal die Gitarre steckt; das Kabel führt weiter zum anderen. Der Kanal am Ende des Kabels verliert etwas Höhen, daher klingt es mit der Gitarre in **Normal** etwas dunkler. Bei British 30 löschen sich die Bässe der beiden Kanäle teilweise aus, wie am Verstärker.
+- Der Kanal **Vib/Trem** von British 30 verbiegt mit **Vibrato** die Tonhöhe oder bewegt mit **Tremolo** den Pegel, in einer von drei Geschwindigkeiten. **Depth** stellt ein, wie stark beides wirkt, wie ein Trimmer im Inneren des Verstärkers.
+- Der Kanal **Vibrato** von American 85 hat den Hall, **Reverb**, und das **Tremolo**, das beim Original Vibrato heißt, mit **Speed** und **Intensity**. **Normal** hat beides nicht. **Bright** hebt die Höhen an, stärker bei niedriger **Volume**.
+- **Bright** und **Normal** sind die Lautstärken der beiden Kanäle. Ab etwa der Hälfte bringt mehr Lautstärke eher Verzerrung als Pegel.
+- **Treble**, **Middle** und **Bass** beeinflussen sich gegenseitig, wie am Verstärker. Bei starker Verzerrung hält wenig **Bass** den Klang straff. Stehen alle drei auf 0, kommt bei American 85 kaum Ton heraus, wie am Verstärker.
+- **Presence**, bei British 100, fügt Höhen in der Endstufe hinzu, nach den anderen Reglern.
+- **Cut**, bei British 30, nimmt in der Endstufe Höhen weg: höher ist dunkler.
+- **Sensitivity**, bei British 100, wählt die Buchse High oder Low des Kanals. **Low** halbiert den Pegel der Gitarre.
+- **Bypass Cap**, im Kanal Bright von British 30, ist ein Kondensator im Top Boost, der manchen späteren Verstärkern fehlte. **Off** gibt dem Kanal etwa 8 dB weniger Verstärkung, sodass er am Regler **Bright** länger sauber bleibt.
+- **Input Level** bestimmt, wie laut die Gitarre den Verstärker erreicht. Damit es einer Gitarre am echten Verstärker entspricht, stelle den Eingangspegel deines Interfaces bei 0 dBFS in dBu minus 9 ein: +3 dB bei 12 dBu.
+- **Attenuator**, bei British 100, sitzt zwischen Verstärker und Lautsprecher, sodass du den Verstärker für seine Verzerrung aufdrehen und trotzdem leise spielen kannst: **Off** oder bis zu 30 dB leiser in Schritten von 3 dB. Er ersetzt den Lautsprecher weitgehend als Last des Verstärkers, daher ändert sich auch der Klang leicht. **Output** gleicht den Pegel aus.
+- **Output** stellt den Ausgangspegel ein, ohne den Klang zu ändern.
+- Das Bild zeigt den Klang eines leisen Signals, vor jeder Verzerrung.
+- **Oversampling** auf **Low**, der Voreinstellung, braucht etwa ein Viertel eines Kerns, weit mehr als die meisten Plug-ins. **High** ist sauberer, mit weniger Aliasing bei hart gespielten hohen Noten, braucht aber bis zur Hälfte eines Kerns.
+- Er ist mono: Ein Stereoeingang wird zuerst zu Mono gemischt.
+- Gleichnamige Regler gelten für alle Modelle gemeinsam, daher bleiben ihre Einstellungen beim Wechsel erhalten.
 
 ## NAM Loader
 

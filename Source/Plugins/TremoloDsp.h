@@ -1299,14 +1299,17 @@ private:
     - The CdS cell's conductance: dark 1.5M; lit, a power law of the lamp's current (R ~ I^-0.8,
       5k at 1 mA, the lamp's peak current near the middle of Speed's range); rising with 10 ms,
       falling in two parts, 60% with 35 ms and 40% with 140 ms. Assumed: no data on the cell.
+
+    supplyVolts is B+: the American combo amp's (ComboDsp.h) is higher.
 */
-struct OpticalDesign
+template <int supplyVolts>
+struct OpticalDesignAt
 {
     static constexpr int nodes = 7;
     enum Node { plate1, ladderP, ladderQ, grid1, cathode1, cathode2, plate2 };
     static constexpr int kickNode = grid1;
 
-    static constexpr double bPlus = 410.0;
+    static constexpr double bPlus = supplyVolts;
     static constexpr double plateLoad1 = 220e3, cathodeR1 = 2.7e3, cathodeC1 = 25e-6;
     static constexpr double C1 = 0.02e-6, C2 = 0.01e-6, C3 = 0.01e-6, ladderR = 1e6;
     static constexpr double speedPot = 3e6, speedStop = 100e3;
@@ -1371,6 +1374,8 @@ struct OpticalDesign
         return { 1.0 / cellDark + e.fast + e.slow };
     }
 };
+
+using OpticalDesign = OpticalDesignAt<410>;
 
 /**
     The optical model's signal path: the mixer triode's plate (about 38k) drives node M through
