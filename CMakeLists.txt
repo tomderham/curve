@@ -85,6 +85,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/MatrixConvolverNode.cpp
     Source/Plugins/MatrixConvolverEditor.cpp
     Source/Plugins/NamLoaderNode.cpp
+    Source/Plugins/IRCaptureNode.cpp
+    Source/Plugins/IRCaptureEditor.cpp
     Source/Plugins/NamLoaderEditor.cpp
     Source/Plugins/GraphicEqNode.cpp
     Source/Plugins/GraphicEqEditor.cpp

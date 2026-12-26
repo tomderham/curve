@@ -192,6 +192,90 @@ struct OnlyListens final : public juce::AudioProcessor
     void setStateInformation (const void*, int) override {}
 };
 
+// A node connected in a loop around part of a chain that's playing, as the IR Capture is: with its
+// inputs left out, the chain plays on as if it weren't there
+static void testLoopAroundChain()
+{
+    using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
+    using Update = juce::AudioProcessorGraph::UpdateKind;
+    constexpr double rate = 48000.0;
+    constexpr int blockSize = 256;
+
+    struct Silent final : public juce::AudioProcessor
+    {
+        Silent() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
+                                                    .withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+        void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { loudest = std::max (loudest, b.getMagnitude (0, b.getNumSamples())); b.clear(); }
+        float loudest = 0.0f;
+        void prepareToPlay (double, int) override {}
+        void releaseResources() override {}
+        juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+        bool hasEditor() const override { return false; }
+        const juce::String getName() const override { return "Silent"; }
+        bool acceptsMidi() const override { return false; }
+        bool producesMidi() const override { return false; }
+        double getTailLengthSeconds() const override { return 0.0; }
+        int getNumPrograms() override { return 1; }
+        int getCurrentProgram() override { return 0; }
+        void setCurrentProgram (int) override {}
+        const juce::String getProgramName (int) override { return {}; }
+        void changeProgramName (int, const juce::String&) override {}
+        void getStateInformation (juce::MemoryBlock&) override {}
+        void setStateInformation (const void*, int) override {}
+    };
+
+    juce::AudioProcessorGraph graph;
+    graph.setPlayConfigDetails (2, 2, rate, blockSize);
+    auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, Update::none);
+    auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
+    auto a = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+    auto b = graph.addNode (std::make_unique<AddsToInput>(), {}, Update::none);
+    auto loop = graph.addNode (std::make_unique<Silent>(), {}, Update::none);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        graph.addConnection ({ { input->nodeID, ch }, { a->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { a->nodeID, ch }, { b->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { b->nodeID, ch }, { output->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { loop->nodeID, ch }, { a->nodeID, ch } }, Update::none);
+        graph.addConnection ({ { b->nodeID, ch }, { loop->nodeID, ch } }, Update::none);
+    }
+
+    const auto play = [&]
+    {
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        juce::MidiBuffer midi;
+        for (int i = 0; i < 4; ++i)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 0.1f, blockSize);
+            graph.processBlock (buffer, midi);
+        }
+        return buffer.getSample (1, blockSize - 1);
+    };
+
+    graph.prepareToPlay (rate, blockSize);
+    graph.rebuild();
+    check ("a loop around a chain breaks it somewhere, by itself", std::abs (play() - 0.6f) > 0.01f);
+
+    loop->setInputsLeftOut (true);
+    graph.rebuild();
+    check ("with the looping node's inputs left out, the chain plays as without it", std::abs (play() - 0.6f) < 1.0e-6f);
+    check ("and its inputs stay connected", graph.isConnected ({ { b->nodeID, 0 }, { loop->nodeID, 0 } }));
+
+    auto* silent = dynamic_cast<Silent*> (loop->getProcessor());
+    silent->loudest = 0.0f;
+    play();
+    check ("and hear silence", juce::exactlyEqual (silent->loudest, 0.0f));
+
+    loop->setInputsLeftOut (false);
+    graph.rebuild();
+    check ("changing it back takes effect too", std::abs (play() - 0.6f) > 0.01f);
+
+    graph.releaseResources();
+    graph.clear();
+}
+
 // A node with no outputs, connected from one that's also going to the output, hears what it puts out
 static void testListenerHearsItsSource()
 {
@@ -559,6 +643,7 @@ int main()
     graph.clear();
 
     testHostBypass();
+    testLoopAroundChain();
     testListenerHearsItsSource();
     testTurnedOffListenerLeavesOthersAlone();
     testNodeTap<float>();

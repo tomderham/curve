@@ -38,6 +38,11 @@
 #include "NodeReplacement.h"
 #include "OutputSwitch.h"
 #include "InternalPlugins.h"
+#include "IRCaptureNode.h"
+#include "IRCapturePath.h"
+#include "IRLoaderNode.h"
+#include "MatrixConvolverNode.h"
+#include "SpeakerEmulationNode.h"
 #include "MeterNode.h"
 #include "GuitarAmpNode.h"
 #include "NamLoaderNode.h"
@@ -188,8 +193,15 @@ void PluginGraph::updateSingleInputs()
 {
     std::map<NodeID, int> wired;   // which of a node's first two inputs have wires, as bits
 
+    // An IR Capture's don't count: they're silent, and only say what it measures
+    const auto isFromCapture = [this] (const AudioProcessorGraph::Connection& c)
+    {
+        auto* source = graph.getNodeForId (c.source.nodeID);
+        return source != nullptr && dynamic_cast<IRCaptureNode*> (source->getProcessor()) != nullptr;
+    };
+
     for (const auto& c : graph.getConnections())
-        if (c.destination.channelIndex == 0 || c.destination.channelIndex == 1)
+        if ((c.destination.channelIndex == 0 || c.destination.channelIndex == 1) && ! isFromCapture (c))
             wired[c.destination.nodeID] |= 1 << c.destination.channelIndex;
 
     for (auto* node : graph.getNodes())
@@ -261,10 +273,120 @@ AudioProcessorGraph::Node::Ptr PluginGraph::addPinnedNode (std::unique_ptr<Audio
     if (node != nullptr)
         Curve::MultiCore::applyToNode (*node);
 
+    if (auto* capture = node != nullptr ? dynamic_cast<IRCaptureNode*> (node->getProcessor()) : nullptr)
+    {
+        // Connected in a loop, which the graph would otherwise break somewhere in what's playing
+        node->setInputsLeftOut (true);
+        capture->getSource = [weakSelf = WeakReference<PluginGraph> (this), id = node->nodeID]
+        {
+            auto* self = weakSelf.get();
+            return self != nullptr ? self->getCaptureSource (id) : IRCaptureSource();
+        };
+        capture->openInLoader = [weakSelf = WeakReference<PluginGraph> (this), id = node->nodeID] (const File& file)
+        {
+            if (auto* self = weakSelf.get())
+                self->openInIRLoader (file, id);
+        };
+    }
+
     if (updateKind != AudioProcessorGraph::UpdateKind::none)
         graph.rebuild();
 
     return node;
+}
+
+IRCaptureSource PluginGraph::getCaptureSource (NodeID tool)
+{
+    IRCaptureSource source;
+    source.tool = tool;
+
+    auto found = IRCapturePath::find (graph.getConnections(), tool, [this] (NodeID id) { return isNodeMuted (id); });
+    source.connections = std::move (found.connections);
+
+    if (found.nodes.empty())
+        source.error = found.blockedByMute ? "A plug-in in the loop is muted"
+                                           : "Connect IR Capture's outputs to the first plug-in, and the last plug-in's outputs back to it";
+
+    // These play or record sound of their own, or would write files
+    static const StringArray leftOut { "Looper", "Loop Player", "Player", "Metronome", "Audio Recorder", "IR Capture" };
+
+    for (auto id : found.nodes)
+    {
+        auto* node = graph.getNodeForId (id);
+        auto* instance = node != nullptr ? dynamic_cast<AudioPluginInstance*> (node->getProcessor()) : nullptr;
+
+        if (instance == nullptr)
+            continue;
+
+        IRCaptureSource::Item item;
+        item.id = id;
+        item.description = instance->getPluginDescription();
+        item.name = getNodeDisplayName (id);
+
+        if (item.description.pluginFormatName == Curve::AudioConstants::internalPluginFormat && leftOut.contains (instance->getName()))
+        {
+            source.error = item.name + " can't be captured. Connect IR Capture around it";
+            return source;
+        }
+
+        instance->getStateInformation (item.state);
+        item.layout = instance->getBusesLayout();
+        item.latency = instance->getLatencySamples();
+        item.usesHostBypass = node->usesHostBypass();
+        // One bypassed only to compare, with every other effect, is captured as it is otherwise
+        item.bypassed = node->isBypassed() && bypassedForComparison.count (id.uid) == 0;
+        source.items.push_back (std::move (item));
+    }
+
+    source.create = [&formats = formatManager] (const PluginDescription& description, double rate, int blockSize, IRCaptureSource::Created created)
+    {
+        formats.createPluginInstanceAsync (description, rate, blockSize,
+                                           callOnMessageThread ([created] (std::unique_ptr<AudioPluginInstance> instance, const String& error)
+                                           {
+                                               if (instance != nullptr)
+                                                   PluginChangeWatcher::noteCreated (instance->getPluginDescription());
+
+                                               created (std::move (instance), error);
+                                           }));
+    };
+
+    source.makeGraph = [tempo = getTransport().getTempo(), signature = getTransport().getTimeSignature()]() -> std::unique_ptr<AudioProcessorGraph>
+    {
+        auto copy = std::make_unique<TransportGraph>();
+        copy->transport.setTempo (tempo);
+        copy->transport.setTimeSignature (signature);
+        return copy;
+    };
+
+    source.waitUntilReady = [] (AudioProcessor& processor, int milliseconds)
+    {
+        if (auto* ir = dynamic_cast<IRLoaderNode*> (&processor))                return ir->waitUntilLoaded (milliseconds);
+        if (auto* matrix = dynamic_cast<MatrixConvolverNode*> (&processor))     return matrix->waitUntilLoaded (milliseconds);
+        if (auto* nam = dynamic_cast<NamLoaderNode*> (&processor))              return nam->waitUntilLoaded (milliseconds);
+        if (auto* room = dynamic_cast<SpeakerEmulationNode*> (&processor))      return room->waitUntilBuilt (milliseconds);
+        return true;
+    };
+
+    return source;
+}
+
+void PluginGraph::openInIRLoader (const File& file, NodeID beside)
+{
+    auto loader = std::make_unique<IRLoaderNode>();
+    loader->getAutoLevelParameter().set (0.0f);     // as loud as what was captured
+    loader->setFile (file);
+    const auto position = getNodePosition (beside);
+
+    if (auto node = addPinnedNode (std::move (loader)))
+    {
+        node->properties.set ("x", jlimit (0.05, 0.95, position.x));
+        node->properties.set ("y", jlimit (0.05, 0.95, position.y + 0.12));
+        node->properties.set ("useARA", false);
+        changed();
+
+        if (auto* w = getOrCreateWindowFor (node, PluginWindow::Type::normal))
+            w->toFront (true);
+    }
 }
 
 AudioProcessorGraph::Node::Ptr PluginGraph::getNodeForName (const String& name) const
@@ -877,6 +999,7 @@ bool PluginGraph::canBeBypassed (AudioProcessor& processor)
     // Nor a node with no audio or MIDI, e.g. the Score Viewer, which has nothing to pass through,
     // nor the ends of the master's bus, which are its I/O
     return dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
+        && dynamic_cast<IRCaptureNode*> (&processor) == nullptr
         && ! isMasterBusNode (processor)
         && dynamic_cast<MeterNode*> (&processor) == nullptr
         && dynamic_cast<TunerNode*> (&processor) == nullptr

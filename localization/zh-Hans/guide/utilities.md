@@ -77,6 +77,20 @@ IR 列在一个文本文件里，采用 jconvolver 的 `.conf` 格式，其他�
 反转每个通道的极性。多通道。
 
 ## Mid/Side Encoder
+## IR Capture
+
+把其他插件做成脉冲响应（IR），由 [IR Loader](amps-and-cabinets.md) 代替它们播放，例如用更少的 CPU 得到某个箱体插件的声音，或者不再需要那个插件。
+
+1. 把 IR Capture 的输出连接到第一个插件，再把最后一个插件的输出连回 IR Capture 的输入。这些插件可以保持原有的连接，并继续播放。
+2. 选择声道，点按 **Capture**。测试声音通过的是插件的副本，设置与当前相同，所以你不会听到。
+3. 点按 **Save...**，再点按 **Open in IR Loader**，就会添加一个已打开该 IR 的 IR Loader。
+
+- **Mono** 采集左输出。**Mono to Stereo** 在两个输入送入相同的声音，采集两个输出，例如吉他进入立体声混响。**Stereo** 还会采集从一侧传到另一侧的声音，例如混响或交叉馈送。
+- IR 只包含在任何电平、任何时刻都不变的部分：EQ、箱体、混响和回声。它无法包含失真、压缩，或合唱之类的变化。IR Capture 会在插件失真最小的电平下测量；如果 IR 无法准确还原，窗口会说明。
+- 插件报告的延迟会被去掉。线性相位 EQ 在峰值之前也有声音，这部分会保留，窗口会显示它增加了多少延迟。
+- 文件是 32 位浮点 WAV，采样率与会话相同，最长 30 秒，响度与插件一致。Open in IR Loader 会关闭 [Auto Level](amps-and-cabinets.md)，以保持响度不变。
+- 静音的插件会被排除，从回路外连接进来的声音也不会录入。它不能采集 Looper、Loop Player、Player、Metronome 或 Audio Recorder，也不能采集硬件。
+
 
 将左右声道转换为第一个引脚上的 Mid 和第二个引脚上的 Side。立体声。
 

@@ -118,7 +118,7 @@ add_custom_target(CurveFX_All DEPENDS ${all_formats})
 # layouts, or with --text-fit checks that their text fits (see tests/editor-text-fit).
 # cmake --build build-fx --target CurveFX_Snapshots
 set(snapshot_effects ABSwitch Clipper Compressor Crossfeed Delay DigitalDelay EnvelopeFilter Exciter Gain
-    GraphicEq GuitarAmp IRLoader MatrixConvolver Modulation NoiseGate Pan Phaser Pitch Resonator Reverb Rotary DeEsser Saturation SpeakerEmulation
+    GraphicEq GuitarAmp IRLoader IRCapture MatrixConvolver Modulation NoiseGate Pan Phaser Pitch Resonator Reverb Rotary DeEsser Saturation SpeakerEmulation
     StereoUtility TapeEcho Tremolo Volume Widener Looper NamLoader Tuner)
 set(snapshot_sources "")
 foreach(effect IN LISTS snapshot_effects)

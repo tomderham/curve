@@ -79,6 +79,7 @@
 #include "DigitalDelayNode.h"
 #include "IRLoaderNode.h"
 #include "MatrixConvolverNode.h"
+#include "IRCaptureNode.h"
 #include "NamLoaderNode.h"
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
@@ -313,6 +314,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         result.push_back (mxcv);
 
         PluginDescription naml;
+        PluginDescription ircp;
+        IRCaptureNode().fillInPluginDescription (ircp);
+        result.push_back (ircp);
+
         NamLoaderNode().fillInPluginDescription (naml);
         result.push_back (naml);
 
@@ -513,6 +518,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },
         [] { return std::make_unique<GuitarAmpNode>(); },
+        [] { return std::make_unique<IRCaptureNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<DriveNode>(); },
         [] { return std::make_unique<TremoloNode>(); },

@@ -39,7 +39,7 @@ Curve bringt au√üerdem rund 40 [eigene Plug-ins](curve-plugins.md) mit, genug f√
 - [Stereo](stereo.md): Widener, Stereo Utility, Pan
 - [Loops](loops.md): Looper, Loop Player
 - [Werkzeuge und Wiedergabe](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [Hilfsmittel](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Hilfsmittel](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Steuerung
 

@@ -77,6 +77,20 @@ Retardo en muestras enteras de hasta 2 segundos, mostrado en muestras, milisegun
 Invierte la polaridad de cada canal. Multicanal.
 
 ## Mid/Side Encoder
+## IR Capture
+
+Crea una respuesta al impulso (IR) de otros plug-ins para que el [IR Loader](amps-and-cabinets.md) la reproduzca en su lugar, por ejemplo para usar el sonido de un plug-in de pantalla con menos CPU, o sin el plug-in.
+
+1. Conecta las salidas de IR Capture al primer plug-in, y las salidas del último plug-in de vuelta a las entradas de IR Capture. Los plug-ins pueden seguir conectados como están, y siguen sonando.
+2. Elige los canales y haz clic en **Capture**. Hace pasar un sonido de prueba por copias de los plug-ins, con sus ajustes actuales, así que no lo oyes.
+3. Haz clic en **Save...** y luego en **Open in IR Loader** para añadir un IR Loader con la IR.
+
+- **Mono** captura la salida izquierda. **Mono to Stereo** captura las dos salidas, con el mismo sonido en ambas entradas, por ejemplo para una guitarra en una reverb estéreo. **Stereo** captura también lo que pasa de un lado al otro, como en una reverb o un crossfeed.
+- Una IR solo contiene lo que es igual a cualquier nivel y en cualquier momento: EQ, pantallas, reverb y ecos. No puede contener distorsión, compresión ni movimiento, como el de un chorus. IR Capture mide al nivel en que los plug-ins distorsionan menos, y la ventana avisa si una IR no puede reproducirlos con precisión.
+- La latencia que indican los plug-ins se deja fuera. Un EQ de fase lineal tiene sonido antes de su pico, que se conserva, y la ventana dice cuánta latencia añade eso.
+- El archivo es un WAV de 32 bits en coma flotante a la frecuencia de muestreo de la sesión, de hasta 30 segundos, tan fuerte como los plug-ins. Open in IR Loader desactiva [Auto Level](amps-and-cabinets.md) para que siga así.
+- Los plug-ins silenciados se dejan fuera, y no se oye nada conectado desde fuera del bucle. No puede capturar un Looper, Loop Player, Player, Metronome o Audio Recorder, ni hardware.
+
 
 Convierte izquierda y derecha en Mid en el primer pin y Side en el segundo. Estéreo.
 

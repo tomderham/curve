@@ -16,7 +16,7 @@ Point at any control to see what it does, and, in most windows, click ? at the t
 - [Stereo](stereo.md): Widener, Stereo Utility, Pan
 - [Loops](loops.md): Looper, Loop Player
 - [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [Utilities](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Utilities](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Windows
 

@@ -77,6 +77,20 @@ Samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Milliseku
 Kehrt die Polarität jedes Kanals um. Mehrkanalig.
 
 ## Mid/Side Encoder
+## IR Capture
+
+Erstellt eine Impulsantwort (IR) anderer Plug-ins, die der [IR Loader](amps-and-cabinets.md) an ihrer Stelle spielt, zum Beispiel um den Klang eines Boxen-Plug-ins mit weniger CPU oder ohne das Plug-in zu nutzen.
+
+1. Verbinde die Ausgänge von IR Capture mit dem ersten Plug-in und die Ausgänge des letzten Plug-ins zurück mit den Eingängen von IR Capture. Die Plug-ins können verbunden bleiben, wie sie sind, und spielen weiter.
+2. Wähle die Kanäle und klicke auf **Capture**. Ein Testsignal läuft durch Kopien der Plug-ins mit ihren aktuellen Einstellungen, du hörst es also nicht.
+3. Klicke auf **Save...** und dann auf **Open in IR Loader**, um einen IR Loader mit der IR hinzuzufügen.
+
+- **Mono** erfasst den linken Ausgang. **Mono to Stereo** erfasst beide Ausgänge, mit demselben Klang an beiden Eingängen, zum Beispiel für eine Gitarre in einen Stereo-Hall. **Stereo** erfasst auch, was von einer Seite auf die andere übergeht, wie bei einem Hall oder Crossfeed.
+- Eine IR enthält nur, was bei jedem Pegel und zu jeder Zeit gleich bleibt: EQ, Boxen, Hall und Echos. Verzerrung, Kompression oder Bewegung wie bei einem Chorus kann sie nicht enthalten. IR Capture misst bei dem Pegel, bei dem die Plug-ins am wenigsten verzerren, und das Fenster sagt es, wenn eine IR sie nicht genau wiedergeben kann.
+- Die Latenz, die die Plug-ins melden, wird weggelassen. Ein linearphasiger EQ hat Klang vor seiner Spitze; der bleibt erhalten, und das Fenster sagt, wie viel Latenz das hinzufügt.
+- Die Datei ist eine WAV mit 32 Bit Gleitkomma in der Abtastrate der Sitzung, bis zu 30 Sekunden lang und so laut wie die Plug-ins. Open in IR Loader schaltet [Auto Level](amps-and-cabinets.md) aus, damit es so bleibt.
+- Stummgeschaltete Plug-ins werden weggelassen, und nichts, was von außerhalb der Schleife verbunden ist, ist zu hören. Looper, Loop Player, Player, Metronome und Audio Recorder sowie Hardware lassen sich nicht erfassen.
+
 
 Wandelt Links und Rechts in Mid auf dem ersten Pin und Side auf dem zweiten um. Stereo.
 

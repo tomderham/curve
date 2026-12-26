@@ -41,6 +41,8 @@
 #include "SceneSync.h"
 #include "HostTransport.h"
 
+struct IRCaptureSource;
+
 //==============================================================================
 /** A type that encapsulates a PluginDescription and some preferences regarding
     how plugins of that description should be instantiated.
@@ -610,6 +612,10 @@ private:
     bool skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode);
 
     //==============================================================================
+    // What an IR Capture in it measures, and an IR Loader for what it's saved, beside it
+    IRCaptureSource getCaptureSource (NodeID tool);
+    void openInIRLoader (const File&, NodeID beside);
+
     const Role role;
     AudioPluginFormatManager& formatManager;
     KnownPluginList& knownPlugins;

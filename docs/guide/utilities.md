@@ -77,6 +77,20 @@ Whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centime
 Inverts the polarity of each channel. Multi-channel.
 
 ## Mid/Side Encoder
+## IR Capture
+
+Makes an impulse response (IR) of other plug-ins, for the [IR Loader](amps-and-cabinets.md) to play in their place, for example to use a cabinet plug-in's sound with less CPU, or without the plug-in.
+
+1. Connect IR Capture's outputs to the first plug-in, and the last plug-in's outputs back to IR Capture's inputs. The plug-ins can stay connected as they are, and go on playing.
+2. Choose the channels, and click **Capture**. It plays a test sound through copies of the plug-ins, with their current settings, so you don't hear it.
+3. Click **Save...**, then **Open in IR Loader** to add an IR Loader with the IR in it.
+
+- **Mono** captures the left output. **Mono to Stereo** captures both outputs, with the same sound at both inputs, for example for a guitar into a stereo reverb. **Stereo** also captures what crosses from one side to the other, as in a reverb or crossfeed.
+- An IR holds only what stays the same at any level and any moment: EQ, cabinets, reverb and echoes. It can't hold distortion, compression, or movement such as a chorus. IR Capture measures at the level where the plug-ins distort least, and the window says so if an IR can't reproduce them accurately.
+- The latency that the plug-ins report is left out. A linear-phase EQ has sound ahead of its peak, which is kept, and the window says how much latency that adds.
+- The file is a 32-bit float WAV at the session's sample rate, up to 30 seconds long, as loud as the plug-ins are. Open in IR Loader turns [Auto Level](amps-and-cabinets.md) off to keep it that way.
+- Muted plug-ins are left out, and nothing connected from outside the loop is heard. It can't capture a Looper, Loop Player, Player, Metronome or Audio Recorder, or hardware.
+
 
 Converts left and right to Mid on the first pin and Side on the second. Stereo.
 

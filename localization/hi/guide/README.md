@@ -39,7 +39,7 @@ Curve के साथ लगभग 40 [अपने प्लग-इन](curve-
 - [स्टीरियो](stereo.md): Widener, Stereo Utility, Pan
 - [लूप](loops.md): Looper, Loop Player
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [यूटिलिटी](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [यूटिलिटी](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## कंट्रोल
 

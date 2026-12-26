@@ -39,7 +39,7 @@ Curve comprend aussi une quarantaine de [plug-ins maison](curve-plugins.md), de 
 - [Stéréo](stereo.md) : Widener, Stereo Utility, Pan
 - [Boucles](loops.md) : Looper, Loop Player
 - [Outils et lecture](tools-and-playback.md) : Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [Utilitaires](utilities.md) : Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Utilitaires](utilities.md) : Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Contrôle
 

@@ -77,6 +77,20 @@ Atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegun
 Inverte a polaridade de cada canal. Multicanal.
 
 ## Mid/Side Encoder
+## IR Capture
+
+Cria uma resposta ao impulso (IR) de outros plug-ins, para o [IR Loader](amps-and-cabinets.md) tocar no lugar deles, por exemplo para usar o som de um plug-in de caixa com menos CPU, ou sem o plug-in.
+
+1. Conecte as saídas do IR Capture ao primeiro plug-in, e as saídas do último plug-in de volta às entradas do IR Capture. Os plug-ins podem continuar conectados como estão, e seguem tocando.
+2. Escolha os canais e clique em **Capture**. Um som de teste passa por cópias dos plug-ins, com os ajustes atuais, então você não o ouve.
+3. Clique em **Save...** e depois em **Open in IR Loader** para adicionar um IR Loader com a IR.
+
+- **Mono** captura a saída esquerda. **Mono to Stereo** captura as duas saídas, com o mesmo som nas duas entradas, por exemplo para uma guitarra em um reverb estéreo. **Stereo** captura também o que passa de um lado para o outro, como em um reverb ou crossfeed.
+- Uma IR contém só o que é igual em qualquer nível e a qualquer momento: EQ, caixas, reverb e ecos. Ela não pode conter distorção, compressão nem movimento, como o de um chorus. O IR Capture mede no nível em que os plug-ins menos distorcem, e a janela avisa se uma IR não consegue reproduzi-los com precisão.
+- A latência que os plug-ins informam é deixada de fora. Um EQ de fase linear tem som antes do seu pico, que é mantido, e a janela diz quanta latência isso acrescenta.
+- O arquivo é um WAV de 32 bits em ponto flutuante na taxa de amostragem da sessão, de até 30 segundos, tão alto quanto os plug-ins. Open in IR Loader desliga o [Auto Level](amps-and-cabinets.md) para que continue assim.
+- Plug-ins silenciados são deixados de fora, e nada conectado de fora do loop é ouvido. Ele não captura Looper, Loop Player, Player, Metronome ou Audio Recorder, nem hardware.
+
 
 Converte esquerda e direita em Mid no primeiro pino e Side no segundo. Estéreo.
 

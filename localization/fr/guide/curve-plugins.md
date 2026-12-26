@@ -16,7 +16,7 @@ Placez le pointeur sur une commande pour voir ce qu’elle fait et, dans la plup
 - [Stéréo](stereo.md) : Widener, Stereo Utility, Pan
 - [Boucles](loops.md) : Looper, Loop Player
 - [Outils et lecture](tools-and-playback.md) : Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [Utilitaires](utilities.md) : Gain, Meter, A/B Switch, Matrix Convolver, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Utilitaires](utilities.md) : Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Fenêtres
 

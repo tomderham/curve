@@ -1561,7 +1561,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
             { "Loops",              { "Looper", "Loop Player" } },
             { "Record and Play",    { "Audio Recorder", "Player", "Metronome" } },
-            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Matrix Convolver", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
+            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Matrix Convolver", "IR Capture", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
         };
 
         // Each heading starts its group, so no line between them

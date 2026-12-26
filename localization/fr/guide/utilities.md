@@ -77,6 +77,20 @@ Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en écha
 Inverse la polarité de chaque canal. Multicanal.
 
 ## Mid/Side Encoder
+## IR Capture
+
+Crée une réponse impulsionnelle (IR) d’autres plug-ins, que l’[IR Loader](amps-and-cabinets.md) joue à leur place, par exemple pour utiliser le son d’un plug-in de baffle avec moins de CPU, ou sans le plug-in.
+
+1. Connectez les sorties d’IR Capture au premier plug-in, et les sorties du dernier plug-in aux entrées d’IR Capture. Les plug-ins peuvent rester connectés comme ils le sont, et continuent de jouer.
+2. Choisissez les canaux, puis cliquez sur **Capture**. Un son de test passe par des copies des plug-ins, avec leurs réglages actuels : vous ne l’entendez donc pas.
+3. Cliquez sur **Save...**, puis sur **Open in IR Loader** pour ajouter un IR Loader avec l’IR.
+
+- **Mono** capture la sortie gauche. **Mono to Stereo** capture les deux sorties, avec le même son aux deux entrées, par exemple pour une guitare dans une réverbération stéréo. **Stereo** capture aussi ce qui passe d’un côté à l’autre, comme dans une réverbération ou un crossfeed.
+- Une IR ne contient que ce qui reste identique à tout niveau et à tout moment : EQ, baffles, réverbération et échos. Elle ne peut pas contenir de distorsion, de compression, ni de mouvement comme celui d’un chorus. IR Capture mesure au niveau où les plug-ins distordent le moins, et la fenêtre le signale si une IR ne peut pas les reproduire fidèlement.
+- La latence déclarée par les plug-ins est retirée. Un EQ à phase linéaire a du son avant son pic, qui est conservé, et la fenêtre indique la latence que cela ajoute.
+- Le fichier est un WAV 32 bits à virgule flottante à la fréquence d’échantillonnage de la session, de 30 secondes au plus, aussi fort que les plug-ins. Open in IR Loader désactive [Auto Level](amps-and-cabinets.md) pour que cela reste ainsi.
+- Les plug-ins muets sont laissés de côté, et rien de ce qui est connecté depuis l’extérieur de la boucle n’est entendu. Il ne peut capturer ni Looper, Loop Player, Player, Metronome ou Audio Recorder, ni du matériel.
+
 
 Convertit la gauche et la droite en Mid sur la première broche et en Side sur la seconde. Stéréo.
 

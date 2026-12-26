@@ -272,6 +272,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Exciter: Adds harmonics, for brightness and presence";
     if (name == "Graphic EQ")
         return "Graphic EQ: Seven-band EQ for guitar or bass";
+    if (name == "IR Capture")
+        return "IR Capture: Makes an impulse response of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
         return "Guitar Amp: Three tube amps, two British and one American; put a cabinet after it";
 

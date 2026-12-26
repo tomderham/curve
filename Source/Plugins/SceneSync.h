@@ -156,7 +156,7 @@ inline bool isNeverBypassed (const juce::XmlElement& node)
         return false;
 
     // And those with no audio or MIDI to bypass (see PluginGraph::canBeBypassed())
-    for (const auto* name : { "Audio Input", "Audio Output", "MIDI Input", "MIDI Output", "Meter", "Score Viewer", "Music Remote", "Transport", "Tuner",
+    for (const auto* name : { "Audio Input", "Audio Output", "MIDI Input", "MIDI Output", "Meter", "Score Viewer", "Music Remote", "Transport", "Tuner", "IR Capture",
                               "Master", "From Preset" })
         if (plugin->getStringAttribute ("name").equalsIgnoreCase (name)
             || plugin->getStringAttribute ("file").equalsIgnoreCase (name))

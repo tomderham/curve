@@ -39,7 +39,7 @@ Curve 还自带约 40 个[插件](curve-plugins.md)，无需另外购买，就�
 - [立体声](stereo.md)：Widener、Stereo Utility、Pan
 - [循环](loops.md)：Looper、Loop Player
 - [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Player、Metronome
-- [实用插件](utilities.md)：Gain、Meter、A/B Switch、Matrix Convolver、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
+- [实用插件](utilities.md)：Gain、Meter、A/B Switch、Matrix Convolver、IR Capture、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
 
 ## 控制
 

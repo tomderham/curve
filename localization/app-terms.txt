@@ -119,6 +119,9 @@ New Master Preset
 Impulse Responses
 Power Button Only
 Matrix Convolver
+IR Capture
+Mono to Stereo
+Open in IR Loader
 Check Intonation
 Werckmeister III
 Delete This Node
