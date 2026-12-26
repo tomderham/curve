@@ -24,6 +24,7 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Open at Login | ログイン時にCurveを起動します。 | |
 | Prevent macOS from automatically sleeping | Curveのオーディオが動作している間、Macがアイドル状態でスリープしないようにします。 | オフ |
 | Release audio interface when idle | 5秒間無音が続くとインターフェイスを解放し、AirPodsの自動切り替えを可能にします。[オーディオ設定](audio-settings.md)を参照してください。 | オフ |
+| Protect against sudden loud output | 音声が途切れた直後に、Curveの出力を途切れる前と同じくらいの音量に抑え、ハウリングのようにずっと大きいままの場合は一時的にミュートします。すべてを瞬時に止められるわけではないため、特にヘッドフォンでは適切な音量にしてください。 | オン |
 | Show plug-in windows on all Spaces | プラグインウインドウを、それがある操作スペースだけでなく、すべての操作スペースに表示します。 | オフ |
 | Show Dock Icon | Never、While a Window Is Open、またはAlways。While a Window Is Openは、非表示のものを含め、エディタとプラグインウインドウが対象です。Dockアイコンがあると、CurveはCommand-Tabの切り替えにも表示されます。アイコンをクリックするとプラグインウインドウが最前面に移動し(非表示の場合は表示され)、エディタが開いていればエディタも最前面に移動します。ウインドウが1つも開いていない場合は、エディタが開きます。アイコンを右クリックすると、メニューバーパネル下部にあるエディタとプラグインウインドウのボタンが使えます。 | While a Window Is Open |
 | Multi-Core Processing | AutomaticまたはOff。プリセットが重いとき、Automaticは別々のブランチにあるプラグイン（独自のエフェクトを持つインストゥルメントなど）を他のコアで同時に処理します。チェーン内で前後に並ぶプラグインは、引き続き1つのコアで順番に処理されます。Offではすべてを1つのコアで処理します。[各ノードの処理負荷を確認する](editor.md)を参照してください。 | Automatic |

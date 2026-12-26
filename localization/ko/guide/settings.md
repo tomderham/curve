@@ -24,6 +24,7 @@ Preferences 창에는 다섯 개의 탭이 있습니다. Curve를 사용하는 �
 | Open at Login | 로그인할 때 Curve를 시작합니다. | |
 | Prevent macOS from automatically sleeping | Curve의 오디오가 작동하는 동안 Mac이 유휴 상태로 잠자기에 들어가지 않게 합니다. | 끔 |
 | Release audio interface when idle | 5초 동안 소리가 없으면 인터페이스를 놓아 주어 AirPods 자동 전환을 허용합니다. [오디오 설정](audio-settings.md)을 참조하십시오. | 끔 |
+| Protect against sudden loud output | 오디오가 끊긴 직후 Curve의 출력을 끊기기 전과 비슷한 음량으로 유지하고, 하울링처럼 훨씬 큰 소리가 계속되면 잠시 음소거합니다. 모든 소리를 즉시 막을 수는 없으므로, 특히 헤드폰을 쓸 때는 적절한 음량을 유지하세요. | 켬 |
 | Show plug-in windows on all Spaces | 플러그인 창을 해당 Space뿐 아니라 모든 Space에 표시합니다. | 끔 |
 | Show Dock Icon | Never, While a Window Is Open 또는 Always. While a Window Is Open은 숨겨진 창을 포함하여 편집기와 플러그인 창에 적용됩니다. Dock 아이콘이 있으면 Curve가 Command-Tab 전환기에도 나타나며, 아이콘을 클릭하면 플러그인 창이 앞으로 나오고(숨겨져 있으면 표시됨) 편집기가 열려 있으면 편집기도 앞으로 나옵니다. 열린 창이 없으면 편집기를 엽니다. 아이콘을 오른쪽 클릭하면 메뉴 막대 패널 하단에 있는 편집기 및 플러그인 창 버튼을 사용할 수 있습니다. | While a Window Is Open |
 | Multi-Core Processing | Automatic 또는 Off. 프리셋이 무거우면 Automatic은 서로 다른 분기에 있는 플러그인(예: 자체 이펙트가 있는 악기)을 다른 코어에서 동시에 처리합니다. 체인에서 차례로 이어진 플러그인은 계속 한 코어에서 번갈아 처리됩니다. Off는 모든 것을 한 코어에서 처리합니다. [각 노드가 차지하는 부하 확인](editor.md)을 참조하십시오. | Automatic |

@@ -14,7 +14,9 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 
 //==============================================================================
 /**
@@ -24,9 +26,8 @@
 
     That's only after an interruption while Curve was playing, not as it opens. It can't tell a howl
     from music, only that it's much louder than what came before, so it's kept to that short time.
-    At any time, it holds down what's louder than a full-scale sine wave over 100 ms, which music
-    isn't, and mutes it if it stays: a loop that slipped through, or began otherwise. The audio's untouched but for these, so it stays
-    bit-perfect.
+    At any other time the audio's untouched, however loud, so it stays bit-perfect: a distorted guitar
+    over music can stay louder than a full-scale sine wave, so no level is a howl's alone.
 
     Levels are of the loudest output, as mean square over a block, falling back over 100 ms.
 
@@ -41,10 +42,15 @@ namespace OutputGuard
     inline constexpr double loudSeconds = 0.3, muteSeconds = 2.0, longestMute = 8.0, fadeSeconds = 0.5;
 
     // How loud it was before is taken as no less and no more than these, in dBFS
-    inline constexpr double lowestReference = -24.0, highestReference = -12.0;
+    inline constexpr double lowestReference = -24.0, highestReference = -3.0;
     inline constexpr double holdAbove = 3.0, muteAbove = 8.0;     // dB over it
 
-    inline constexpr double extremeLevel = -2.5, extremeSeconds = 0.3;    // at any time, in dBFS
+    // The setting, on unless it's turned off in Preferences
+    inline constexpr const char* settingKey = "outputGuard";
+    inline std::atomic<bool> enabled { true };
+
+    // When it last muted, in juce::Time::getMillisecondCounter()'s, or 0: said in the status bar for a while
+    inline std::atomic<std::uint32_t> lastMutedMs { 0 };
 
     enum class Event { none, watching, muted, finished };
 
@@ -64,12 +70,21 @@ namespace OutputGuard
             if (numSamples <= 0)
                 return Event::none;
 
+            const bool on = enabled.load (std::memory_order_relaxed);
             auto event = Event::none;
             const auto seconds = numSamples / sampleRate;
             const auto power = measure (channels, numChannels, numSamples);
             const bool valid = std::isfinite (power);
 
-            if (secondsSinceLast >= shortestGap && secondsSinceLast <= longestGap)
+            // Turned off, it lets go of what it was holding, and only keeps up with the level
+            if (! on)
+            {
+                watching = false;
+                muteLeft = 0.0;
+                nextMute = muteSeconds;
+            }
+
+            if (on && secondsSinceLast >= shortestGap && secondsSinceLast <= longestGap)
             {
                 if (! watching)
                     reference = std::clamp (loudest, toPower (lowestReference), toPower (highestReference));
@@ -82,29 +97,14 @@ namespace OutputGuard
 
             level = valid ? std::max (power, level * std::exp (-seconds / 0.1)) : level;
 
-            average += valid ? (power - average) * (1.0 - std::exp (-seconds / 0.1)) : 0.0;
-            const auto highest = toPower (extremeLevel);
-
-            // Held at the limit, a loop hovers around it, so it's over once it's well below
-            extreme = ! valid || average > (extreme > 0.0 ? 0.5 * highest : highest) ? extreme + seconds : 0.0;
-            const bool isExtreme = extreme >= extremeSeconds;
-
-            // From here on it's as after an interruption
-            if (isExtreme && ! watching)
-            {
-                reference = std::clamp (loudest, toPower (lowestReference), toPower (highestReference));
-                watching = true;
-                elapsed = calm = loud = 0.0;
-            }
-
-            if (! watching && gain == 1.0f && valid && average <= highest)
+            if (! watching && gain == 1.0f && (valid || ! on))
             {
                 // Remembered for minutes: 6 dB down after each
                 loudest = std::max (std::min (level, toPower (highestReference)), loudest * std::pow (10.0, -0.01 * seconds));
                 return event;
             }
 
-            auto target = average > highest ? (float) std::sqrt (highest / average) : 1.0f;
+            auto target = 1.0f;
 
             if (watching)
             {
@@ -127,10 +127,9 @@ namespace OutputGuard
                     // Still held down after all this time, so it isn't let go of without a break
                     const bool stillHeld = elapsed >= longestWatch && calm == 0.0;
 
-                    if (isExtreme || stillHeld || loud >= loudSeconds)
+                    if (stillHeld || loud >= loudSeconds)
                     {
                         muteLeft = nextMute;
-                        extreme = 0.0;
                         nextMute = std::min (longestMute, nextMute * 2.0);
                         target = 0.0f;
                         event = Event::muted;
@@ -138,7 +137,7 @@ namespace OutputGuard
                     else
                     {
                         if (level > limit)
-                            target = std::min (target, (float) std::sqrt (limit / level));
+                            target = (float) std::sqrt (limit / level);
 
                         if ((elapsed >= watchSeconds && calm >= calmSeconds) || elapsed >= longestWatch)
                         {
@@ -150,7 +149,7 @@ namespace OutputGuard
                 }
             }
 
-            apply (channels, numChannels, numSamples, target, valid, (float) (seconds / fadeSeconds));
+            apply (channels, numChannels, numSamples, target, valid || ! on, (float) (seconds / fadeSeconds));
             return event;
         }
 
@@ -202,8 +201,8 @@ namespace OutputGuard
         }
 
         double sampleRate = 48000.0;
-        double level = 0.0, average = 0.0, loudest = 0.0, reference = 0.0;
-        double elapsed = 0.0, calm = 0.0, loud = 0.0, extreme = 0.0, muteLeft = 0.0, nextMute = muteSeconds;
+        double level = 0.0, loudest = 0.0, reference = 0.0;
+        double elapsed = 0.0, calm = 0.0, loud = 0.0, muteLeft = 0.0, nextMute = muteSeconds;
         float gain = 1.0f;
         bool watching = false;
     };

@@ -16,6 +16,7 @@
 #include <JuceHeader.h>
 #include "IdleReleaseController.h"
 #include "MicrophonePermission.h"
+#include "OutputGuard.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 
 //==============================================================================
@@ -96,6 +97,14 @@ namespace AudioProblems
                 p.text = "No audio interface: click to choose one in Audio Settings";
                 p.detail = "Curve has no audio interface open, so it plays nothing. Choose one in Audio Settings";
                 p.fix = Fix::audioSettings;
+                return p;
+            }
+
+            // Otherwise a moment's silence would be a mystery
+            if (const auto mutedMs = OutputGuard::lastMutedMs.load (std::memory_order_relaxed); mutedMs != 0 && now - mutedMs < 10000)
+            {
+                p.text = "Output muted for a moment: it was suddenly very loud";
+                p.detail = "Curve does this to protect your ears from feedback. It can be turned off in Preferences > General";
                 return p;
             }
 

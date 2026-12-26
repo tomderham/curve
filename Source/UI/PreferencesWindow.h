@@ -28,6 +28,7 @@
 #include "ProgramNumbersComponent.h"
 #include "SessionRecovery.h"
 #include "MultiCoreProcessing.h"
+#include "OutputGuard.h"
 #include "../AudioDiagnostics.h"
 
 inline bool attemptToEnableLoginItem()
@@ -95,7 +96,7 @@ public:
         for (auto* page : std::initializer_list<juce::Component*> { &general, &menuBar, &files, &keyboard, &midi })
             matchLabelSizes (*page);
 
-        setSize (560, 636);
+        setSize (560, 666);
     }
 
     void resized() override { tabs.setBounds (getLocalBounds().reduced (8)); }
@@ -197,6 +198,19 @@ private:
                     if (window.graphHolder != nullptr)
                         window.graphHolder->applyMultiCoreProcessing();
                 }
+            };
+
+            guardOutput.setButtonText ("Protect against sudden loud output");
+            guardOutput.setTooltip ("Briefly mutes howls and feedback");
+            guardOutput.onClick = [this]
+            {
+                const bool newState = guardOutput.getToggleState();
+                if (auto* settings = getAppProperties().getUserSettings())
+                {
+                    settings->setValue (OutputGuard::settingKey, newState);
+                    settings->saveIfNeeded();
+                }
+                OutputGuard::enabled.store (newState);
             };
 
             releaseWhenIdle.setButtonText ("Release audio interface when idle");
@@ -306,7 +320,7 @@ private:
                                      juce::dontSendNotification);
             styleNote (diagnosticsNote);
 
-            for (auto* c : std::initializer_list<juce::Component*> { &recordDiagnostics, &showDiagnostics, &diagnosticsNote, &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle,
+            for (auto* c : std::initializer_list<juce::Component*> { &recordDiagnostics, &showDiagnostics, &diagnosticsNote, &openAtLogin, &dockLabel, &dockMode, &multiCoreLabel, &multiCore, &preventSleep, &releaseWhenIdle, &guardOutput,
                                                                     &pluginWindowsOnAllSpaces, &lockedLabel, &lockedTitleLabel, &lockedTitle, &showBackdrop,
                                                                     &unsavedLabel, &keepOnQuit, &saveForCrashes, &updatesLabel, &autoCheck, &checkNow })
                 addAndMakeVisible (c);
@@ -317,6 +331,7 @@ private:
             openAtLogin.setToggleState (LoginItemManager::getStatus() == LoginItemManager::Status::enabled, juce::dontSendNotification);
             dockMode.setSelectedId ((int) DockIconManager::getMode() + 1, juce::dontSendNotification);
             multiCore.setSelectedId (Curve::MultiCore::getMode() == Curve::MultiCore::Mode::off ? 2 : 1, juce::dontSendNotification);
+            guardOutput.setToggleState (OutputGuard::enabled.load(), juce::dontSendNotification);
             releaseWhenIdle.setToggleState (IdleReleaseController::isEnabledInSettings(), juce::dontSendNotification);
             pluginWindowsOnAllSpaces.setToggleState (PluginWindow::isShownOnAllSpaces(), juce::dontSendNotification);
             lockedTitle.setSelectedId (1 + (int) PluginWindow::getLockedTitle(), juce::dontSendNotification);
@@ -337,7 +352,7 @@ private:
         {
             auto r = getLocalBounds().reduced (margin, 12);
 
-            for (auto* t : { &openAtLogin, &preventSleep, &releaseWhenIdle, &pluginWindowsOnAllSpaces })
+            for (auto* t : { &openAtLogin, &preventSleep, &releaseWhenIdle, &guardOutput, &pluginWindowsOnAllSpaces })
                 t->setBounds (r.removeFromTop (rowHeight));
 
             {
@@ -386,7 +401,7 @@ private:
         std::shared_ptr<std::atomic<GitHubUpdater*>> updaterToken;
         juce::Label dockLabel, multiCoreLabel, lockedTitleLabel;
         juce::ComboBox dockMode, multiCore, lockedTitle;
-        juce::ToggleButton openAtLogin, preventSleep, releaseWhenIdle, pluginWindowsOnAllSpaces, showBackdrop, autoCheck;
+        juce::ToggleButton openAtLogin, preventSleep, releaseWhenIdle, guardOutput, pluginWindowsOnAllSpaces, showBackdrop, autoCheck;
         juce::ToggleButton keepOnQuit, saveForCrashes;
         juce::Label lockedLabel, unsavedLabel;
         juce::Label updatesLabel;

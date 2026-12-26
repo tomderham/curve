@@ -499,6 +499,9 @@ public:
         if (guardEvent != OutputGuard::Event::none)
             AudioDiagnostics::recordOutputGuard ((int) guardEvent, guard.getLevelDb(), guard.getReferenceDb());
 
+        if (guardEvent == OutputGuard::Event::muted)
+            OutputGuard::lastMutedMs.store (jmax ((uint32) 1, Time::getMillisecondCounter()), std::memory_order_relaxed);
+
         IdleAudioActivity::noteBlock (outputChannelData, numOutputChannels, numSamples);
 
         // Curve's output volume, on everything

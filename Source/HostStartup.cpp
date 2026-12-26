@@ -73,6 +73,7 @@
 #include "UI/DefaultPresets.h"
 #include "UI/SessionRecovery.h"
 #include "AudioDiagnostics.h"
+#include "UI/OutputGuard.h"
 #include <unistd.h>
 
 
@@ -360,6 +361,7 @@ public:
     AudioDiagnostics::getInstance().startFromSettings();
 
     SystemSleepManager::applyCurrentSetting();
+    OutputGuard::enabled.store (appProperties->getUserSettings()->getBoolValue (OutputGuard::settingKey, true));
     VolumeKeyManager::start();
 
     // create presets folder if it doesn't exist

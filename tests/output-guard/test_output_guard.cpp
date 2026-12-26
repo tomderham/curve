@@ -85,6 +85,8 @@ int main()
         check ("uninterrupted, playing isn't touched, however suddenly it's louder", ! quiet && ! r.changed && ! r.watched);
         r.run (5.0, -3.02);
         check ("nor a full-scale sine wave", ! r.changed);
+        r.run (20.0, 5.0);
+        check ("nor what stays far over full scale, as a distorted guitar over music can", ! r.changed && ! r.watched && ! r.muted);
         r.run (1.0, -6.0, 0.05);
         check ("nor after a short dropout", ! r.watched && ! r.changed);
         r.run (1.0, -6.0, 120.0);
@@ -125,11 +127,9 @@ int main()
     }
     {
         Rig r;
-        r.run (5.0, -20.0);
-        r.loopGain = 1.2f;
-        r.run (10.0, -20.0);
-        std::printf ("     loop with no interruption: muted after %.2f s, highest peak %.2f\n", r.mutedAt, r.peak);
-        check ("one that starts at any other time is muted once it's extreme", r.muted && r.mutedAt < 1.0);
+        r.run (5.0, -4.0);
+        r.run (12.0, -2.0, 0.9);
+        check ("playing near full scale before and after an interruption isn't touched", r.watched && ! r.changed && r.finished);
     }
     {
         OutputGuard::Processor guard;
@@ -149,6 +149,22 @@ int main()
         }
         check ("a block that isn't numbers is silenced, and what follows plays", clear && data[255] == 0.1f);
         check ("no channels, or no samples", guard.process (nullptr, 0, 256, 0.0) == Event::none && guard.process (channels, 1, 0, 0.0) == Event::none);
+    }
+
+    {
+        Rig r;
+        r.run (5.0, -20.0);
+        r.run (1.0, 0.0, 0.9);
+        const bool wasMuted = r.muted && r.endPeak == 0.0;
+        OutputGuard::enabled.store (false);
+        r.run (1.0, 0.0);
+        check ("turned off while it's muted, the sound comes back", wasMuted && r.endPeak > 1.3);
+        r.run (3.0, 6.0, 0.9);
+        check ("and nothing's touched, however loud, after an interruption or not", ! r.changed && ! r.watched && ! r.muted);
+        r.run (20.0, -20.0);
+        OutputGuard::enabled.store (true);
+        r.run (1.0, 8.0, 0.9);
+        check ("turned on again, it mutes", r.muted);
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");

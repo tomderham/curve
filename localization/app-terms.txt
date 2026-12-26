@@ -17,6 +17,7 @@ Record audio diagnostics for 24 hours
 Lock Plug-in Windows for This Preset
 MIDI Mappings for Current Preset...
 Parametric EQ (import from file...)
+Protect against sudden loud output
 Show plug-in windows on all Spaces
 Exclude from Multi-Core Processing
 Control Interface Loopback Volume

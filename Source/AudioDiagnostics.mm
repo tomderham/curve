@@ -44,7 +44,7 @@ namespace
         "  LOOPBACK       Audio from other apps arrived too late (ran dry) or too fast (dropped). While Curve overruns it\n"
         "                 drops too, as Curve isn't there to take it: look at the overruns first.\n"
         "  OUTPUT GUARD   After an interruption Curve's output is held to about as loud as before for some seconds, and\n"
-        "                 muted for a moment if it stays much louder, as feedback would. Also muted if it's extremely loud.\n"
+        "                 muted for a moment if it stays much louder, as feedback would.\n"
         "  SETUP          The device, latency and preset, whenever they change.\n"
         "  10 s / 1 s     Figures for that time. Loads are fractions of a block: a chain at 100% has no time left.\n"
         "  If there's a click and none of these at that time, Curve kept up: look at the plug-ins' own output, the device,\n"
