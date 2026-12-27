@@ -316,6 +316,87 @@ static void testOneChord()
     check ("and can be followed by another", rig.node.isPlaying());
 }
 
+static void testMidi()
+{
+    std::printf ("Chords by MIDI\n");
+    Rig rig;
+    const std::vector<std::vector<int>> chords { { 45, 60, 64, 69 }, { 41, 60, 65, 69 }, { 48, 60, 64, 67 }, { 43, 59, 62, 67 } };
+    const auto send = [&rig] (const std::vector<int>& notes, bool on, int channel = 1)
+    {
+        rig.midi.clear();
+        for (int n : notes) rig.midi.addEvent (on ? juce::MidiMessage::noteOn (channel, n, 0.8f) : juce::MidiMessage::noteOff (channel, n), 100);
+        rig.play ((double) blockSize / rate, tone);
+        rig.midi.clear();
+    };
+    const auto follow = [&rig] (double seconds)
+    {
+        for (double t = 0.0; t < seconds; t += 0.05) { rig.play (0.05, tone); rig.node.update(); }
+    };
+    const auto putIn = [&rig]
+    {
+        juce::String names;
+        while (const auto c = rig.node.takePlayedChord()) names << Harmony::nameOf (c->chord, {}) << " ";
+        return names.trim();
+    };
+
+    check ("takes MIDI, and sends none on", rig.node.acceptsMidi() && ! rig.node.producesMidi());
+
+    // With its window closed, more than there's room for, and one left held
+    for (int i = 0; i < 700; ++i) send (chords[(size_t) i % 4], i % 2 == 0);
+    send ({ 45, 60, 64, 69, 41, 65, 43, 59, 62, 67, 48 }, false);
+    rig.node.setWindowVisible (true);
+    follow (0.5);
+    check ("what's played with its window closed doesn't count", putIn().isEmpty() && ! rig.node.hasLoop());
+
+    send (chords[0], true);
+    follow (0.4);
+    send (chords[0], false);
+    follow (0.3);
+    send (chords[1], true, 10);
+    follow (0.4);
+    send (chords[1], false, 10);
+    check ("a chord's put in, but not from drums", putIn() == "Am" && ! rig.node.hasLoop());
+
+    rig.node.listen();
+    const auto from = rig.position;
+    for (int i = 0; i < 8; ++i)
+    {
+        send (chords[(size_t) i % 4], true);
+        follow (1.9);
+        send (chords[(size_t) i % 4], false);
+        follow (0.1 - blockSize * 2 / rate);
+    }
+    const double bpm = 32.0 * 60.0 * rate / (double) (rig.position - from);
+    check ("listening, it goes by those", rig.node.getHearing().isMidi && rig.node.getHearing().soFar.chords.size() >= 3);
+    for (int i = 0; i < 100 && ! rig.node.hasLoop(); ++i) follow (0.1);
+    const auto& loop = rig.node.getLoop();
+    juce::String found;
+    for (const auto& c : loop.chords) found << Harmony::nameOf (c, loop.home) << "(" << c.beats << ") ";
+    check ("and finds the loop once it's stopped: " + found + juce::String (loop.bpm, 1) + " BPM", found == "Am(4) F(4) C(4) G(4) " && std::abs (loop.bpm - bpm) < 3.0);
+    check ("the audio's untouched", rig.in == rig.out);
+    rig.node.listen();
+    follow (0.5);
+    check ("listens to either again", ! rig.node.getHearing().isMidi);
+
+    // Everything at once, for the sanitizer
+    juce::Random random (2);
+    for (int i = 0; i < 3000; ++i)
+    {
+        rig.midi.clear();
+        for (int e = random.nextInt (6); --e >= 0;)
+        {
+            const int channel = 1 + random.nextInt (16);
+            const juce::MidiMessage any[] { juce::MidiMessage::noteOn (channel, random.nextInt (128), 1.0f), juce::MidiMessage::noteOff (channel, random.nextInt (128)), juce::MidiMessage::controllerEvent (channel, 64, random.nextInt (128)),
+                                            juce::MidiMessage::allNotesOff (channel), juce::MidiMessage::pitchWheel (channel, 0), juce::MidiMessage::midiClock() };
+            rig.midi.addEvent (any[random.nextInt (6)], random.nextInt (blockSize * 2));
+        }
+        rig.play ((double) blockSize / rate, nothing);
+        if (random.nextInt (4) == 0) rig.node.update();
+        if (random.nextInt (300) == 0) rig.node.listen();
+    }
+    check ("survives any MIDI", true);
+}
+
 static void testState()
 {
     std::printf ("State\n");
@@ -381,7 +462,7 @@ int main (int, char** argv)
 {
     HarmonyIdeasNode::dataFileForTests = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
     const auto start = juce::Time::getMillisecondCounter();
-    for (auto* test : { testListening, testPlaying, testOneChord, testState })
+    for (auto* test : { testListening, testPlaying, testOneChord, testMidi, testState })
     {
         test();
         std::printf ("       %.1f s\n", (juce::Time::getMillisecondCounter() - start) * 0.001);

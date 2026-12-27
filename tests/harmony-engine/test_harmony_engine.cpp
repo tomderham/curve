@@ -6,6 +6,8 @@
 #include "../../Source/Plugins/HarmonyEngine.h"
 #include "../../Source/Plugins/HarmonyLoop.h"
 #include "../../Source/Plugins/HarmonyExplain.h"
+#include "../../Source/Plugins/HarmonyFingering.h"
+#include "../../Source/Plugins/HarmonyMidi.h"
 #include "../../Source/Plugins/HarmonyPlayer.h"
 #include "../../Source/Plugins/HarmonyText.h"
 
@@ -445,6 +447,152 @@ static void testTheory (const Data& data)
     check ("what's said to be in the key is", isTrue);
 }
 
+static std::string written (const GuitarShape& s)
+{
+    std::string text;
+    for (int f : s.frets) text += f < 0 ? "x" : f < 10 ? std::to_string (f) : "(" + std::to_string (f) + ")";
+    return text;
+}
+
+static void testGuitar()
+{
+    std::printf ("Guitar\n");
+    GuitarShapes shapes;
+    for (const auto& [name, expected] : { std::pair ("C", "x32010"), { "Am", "x02210" }, { "F", "133211" }, { "G7", "320001" }, { "Bm", "x24432" }, { "E5", "022xxx" } })
+        checkIs (name, written (shapes.shapesFor (typed (name))[0]), expected);
+
+    int wrong = 0;
+    for (int q = 0; q < numQualities; ++q) for (int root = 0; root < 12; ++root) for (int bass = 0; bass < 12; ++bass)
+    {
+        const Chord c { root, q, 4.0, bass == root ? -1 : bass };
+        const auto s = shapes.shapesFor ({ c })[0];
+        int note = 0, highest = 0, lowest = 0, fingers = 0;
+        bool good = s.isValid();
+        for (size_t i = 0; i < 6; ++i)
+        {
+            const int f = s.frets[i];
+            good = good && (f > 0) == (s.fingers[i] > 0) && s.fingers[i] < 5;
+            if (f < 0) continue;
+            const int n = GuitarShape::open[i] + f;
+            good = good && n > note && (bit (n) & c.notes()) != 0;
+            note = n;
+            highest = std::max (highest, f);
+            if (f > 0) lowest = lowest == 0 ? f : std::min (lowest, f);
+            // A finger's on one string, but for a barre
+            if (f > 0 && ! (s.barreFrom >= 0 && s.fingers[i] == 1)) { good = good && (fingers >> s.fingers[i] & 1) == 0; fingers |= 1 << s.fingers[i]; }
+        }
+        wrong += ! good || highest - lowest > 3;
+    }
+    check ("every chord over every bass can be held, and is made of its notes", wrong == 0);
+
+    // The same chord further up the neck, if that's where the hand is
+    const auto line = shapes.shapesFor (typed ("Am F C G Dm7 G7 Cmaj9 F#m7b5"));
+    int moved = 0;
+    for (size_t i = 1; i < line.size(); ++i) moved += std::abs (line[i].position() - line[i - 1].position());
+    check ("the hand moves little: " + std::to_string (moved) + " frets over eight chords", line.size() == 8 && moved <= 10);
+    check ("nothing for no chords", shapes.shapesFor ({}).empty());
+}
+
+static Keys keysOf (std::initializer_list<int> notes)      { Keys k; for (int n : notes) k.set ((size_t) n); return k; }
+
+static void testMidi()
+{
+    std::printf ("Chords by MIDI\n");
+    const auto name = [] (const Keys& k) { const auto c = chordFrom (k); return c.has_value() ? nameOf (*c, homeAt (0)) : std::string ("none"); };
+    for (const auto& [keys, expected] : { std::pair (keysOf ({ 60, 64, 67 }), "C"), { keysOf ({ 64, 67, 72 }), "C/E" }, { keysOf ({ 57, 60, 64, 67 }), "Am7" }, { keysOf ({ 60, 64, 67, 69 }), "C6" },
+                                         { keysOf ({ 43, 59, 62, 65 }), "G7" }, { keysOf ({ 48, 58, 62, 64, 69 }), "C13" }, { keysOf ({ 50, 60, 64, 65 }), "Dm9" }, { keysOf ({ 40, 47 }), "E5" }, { keysOf ({ 40, 47, 52 }), "E5" },
+                                         { keysOf ({ 60, 65, 67 }), "Csus4" }, { keysOf ({ 59, 62, 65 }), "Bdim7" }, { keysOf ({ 50, 59, 65 }), "Bdim7/D" }, { keysOf ({ 60, 64, 71 }), "Cmaj7" }, { keysOf ({ 45, 60, 64, 67, 71 }), "Am9" },
+                                         { keysOf ({ 60 }), "none" }, { keysOf ({ 60, 72 }), "none" }, { keysOf ({ 60, 61, 62, 63 }), "none" }, { Keys(), "none" } })
+        checkIs ("named", name (keys), expected);
+
+    // The usual ones turned round
+    int turned = 0;
+    for (int q : { (int) triad, (int) minorTriad, (int) major7, (int) seven }) for (int root = 0; root < 12; ++root) for (size_t up = 0; up < infoFor (q).tones.size(); ++up)
+    {
+        Keys k;
+        for (size_t i = 0; i < infoFor (q).tones.size(); ++i) k.set ((size_t) (48 + root + infoFor (q).tones[i] + (i < up ? 12 : 0)));
+        const auto c = chordFrom (k);
+        turned += ! (c.has_value() && c->root == root && c->quality == q && c->low() == wrap (root + infoFor (q).tones[up]));
+    }
+    check ("triads and sevenths the other way up: " + std::to_string (turned) + " wrong", turned == 0);
+
+    // Every chord it knows, all its notes from the root up, is itself
+    int wrong = 0;
+    for (int q = 0; q < numQualities; ++q) for (int root = 0; root < 12; ++root)
+    {
+        Keys k;
+        k.set ((size_t) (48 + root));
+        for (int i : infoFor (q).tones) k.set ((size_t) (60 + root + i));
+        const auto c = chordFrom (k);
+        wrong += ! (c.has_value() && c->root == root && c->bass < 0 && nameOf (*c, homeAt (0)) == nameOf (Chord { root, q }, homeAt (0)));
+    }
+    check ("every kind of chord by its notes: " + std::to_string (wrong) + " wrong", wrong == 0);
+
+    // Played by hand: rolled, let go unevenly, one chord held into the next, and stopped after twice round
+    const auto playInto = [] (PlayedChords& p, const std::vector<std::vector<int>>& chords, int times, double seconds, double heldFor, double from)
+    {
+        struct Event { double time; int note; bool isDown; };
+        std::vector<Event> events;
+        std::mt19937 random (3);
+        std::uniform_real_distribution<double> late (0.0, 0.04);
+        double t = from;
+        for (int r = 0; r < times; ++r) for (const auto& c : chords)
+        {
+            for (int n : c) { events.push_back ({ t + late (random), n, true }); events.push_back ({ t + heldFor + late (random), n, false }); }
+            t += seconds;
+        }
+        std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.time < b.time; });
+        std::array<int, 128> held {};
+        for (const auto& e : events)
+        {
+            held[(size_t) e.note] += e.isDown ? 1 : -1;
+            KeysHeld k;
+            k.time = e.time;
+            for (size_t n = 0; n < 128; ++n) k.down[n] = held[n] > 0;
+            k.ringing = k.down;
+            p.add (k);
+        }
+        return t;
+    };
+    const std::vector<std::vector<int>> loop { { 45, 60, 64, 69 }, { 41, 60, 65, 69 }, { 40, 60, 64, 67 }, { 43, 59, 62, 67 } };
+    for (const auto& [what, heldFor] : { std::pair ("held to the next", 1.98), { "held into the next", 2.1 }, { "short", 0.4 } })
+    {
+        PlayedChords p;
+        LoopSettler settler;
+        const double end = playInto (p, loop, 2, 2.0, heldFor, 1.0);
+        double settledAt = 0.0;
+        for (double now = end + 0.2; now < end + 20.0 && settledAt <= 0.0; now += 0.25)
+        {
+            p.advanceTo (now);
+            if (settler.update (p.getHeard(), now, 4.0)) settledAt = now - end;
+        }
+        checkIs (std::string ("twice round, then stopped, ") + what, writeChords (settler.loop.chords, settler.loop.home, 4.0), "Am F C/E G");
+        check ("    " + std::to_string (settledAt) + " s after", settledAt > 0.0 && settledAt < 5.0);
+
+        std::string putIn;
+        while (const auto c = p.take()) putIn += (c->correctsLast ? "=" : "") + nameOf (c->chord, homeAt (0)) + " ";
+        checkIs ("    each put in once", putIn, "Am F C/E G Am F C/E G ");
+    }
+
+    PlayedChords p;
+    const auto at = [&p] (double time, const Keys& k, const Keys& pedal = {}) { p.add ({ time, k, k | pedal }); };
+    at (1.0, keysOf ({ 60, 64, 67 }));
+    at (2.0, keysOf ({ 60, 64, 67, 70 }));
+    at (3.0, keysOf ({}));
+    at (4.0, keysOf ({ 60 }));
+    at (4.3, keysOf ({}), keysOf ({ 60 }));
+    at (4.6, keysOf ({ 63 }), keysOf ({ 60 }));
+    at (4.9, keysOf ({ 67 }), keysOf ({ 60, 63 }));
+    at (6.0, keysOf ({}));
+    p.advanceTo (7.0);
+    std::string putIn;
+    while (const auto c = p.take()) putIn += (c->correctsLast ? "=" : "") + nameOf (c->chord, homeAt (0)) + " ";
+    checkIs ("a note added corrects it, and one note at a time adds up with the pedal", putIn, "C =C7 Cm ");
+    check ("up to where it's let go", p.hasChords() && std::abs (p.getHeard().back().end - 6.0) < 0.001);
+    p.forget();
+    check ("forgotten", ! p.hasChords() && p.getHeard().empty());
+}
+
 int main (int argc, char** argv)
 {
     std::ifstream in (argc > 1 ? argv[1] : "");
@@ -464,6 +612,8 @@ int main (int argc, char** argv)
     testGrooves (data);
     testUnfinished (data);
     testTheory (data);
+    testGuitar();
+    testMidi();
     std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -27,6 +27,21 @@ Names the chords in a song as it plays, so you can play along. Put it on the son
 - Only what goes through it is held back, so connect your instrument to the output by another path to hear it without the delay. A video's sound comes later than its picture. Bypassed, it passes the sound straight through with no delay, and shows no chords. If the song and your instrument both come in through Audio Input, as with an interface's own loopback, Curve can't tell them apart and holds back both: use the Interface Loopback (In) node for the song instead.
 - It works out chords only while its window can be seen, and all on your Mac. The first time you open it, it may take several seconds to load.
 
+## Harmony Ideas
+
+Listens to a loop, finds its chords, and suggests where to take them. It plays its ideas too, with bass and drums in the genre you pick, and shows how to play them on keys and guitar. Put it after whatever plays the loop, for example an instrument, a Looper or a Player, or play it the chords from a MIDI keyboard.
+
+- Click **Listen** and let the loop go round about twice. It finds the chords, the key, the tempo and the number of bars, then stops listening and shows its ideas. For something that doesn't go round, click **Stop** to go by the last few chords. **Listen Again** forgets the loop and listens for another.
+- To use a MIDI keyboard, connect a MIDI Input node to its amber pin. From the first chord you play while it listens, it goes by those chords instead of the sound. Play the loop twice and stop, and its ideas follow a few seconds later. Hold each chord's notes together, or with the sustain pedal. It doesn't sound the keys you play, so connect the node to an instrument too to hear them.
+- **Enter Chords**, or **Edit Chords** once there are some, puts them in by hand. Click them, play them on a MIDI keyboard, or type them, for example `Am F C G` for a bar each, or `Am F | C G/B` with bar lines. Click a chord in the loop to change its type, length, bass or place. Chords heard in sound can be wrong, as in Chords, and this is where to put them right.
+- Click the key, the number of bars or the tempo to change it if it's wrong. Bars are counted in the preset's [time signature](editor.md).
+- There are three kinds of idea. **Color** dresses the same chords, **Swap** changes one or two of them, and **Go** leads to a new section, for example a chorus. The arrows show more of each. Chords in blue weren't in your loop. If a Go idea is in another key, the outlined chords are the end of your loop on the way there, played once.
+- **Genre** sets the style of the ideas and how they're played, from Pop, Jazz and Bossa Nova to Trap, Metal and Film Score. **Ideas** sets how far they go from what's usual in it: **Familiar**, **Mixed** or **Surprising**.
+- Click a play button to hear your loop or an idea, round and round. **After My Loop** plays your loop before each idea. **Mute Input** silences what comes in meanwhile. **Bass** and **Drums** turn those on and off, and **Level** sets how loud it plays. Classical has no drums.
+- The keyboard and the guitar chart at the bottom show the chord that's sounding, or the one you point at. On the guitar chart, the numbers are your fingers, from 1 for the index finger to 4 for the little finger, and a bar across the strings is a barre. A number at the side is the fret it starts at, a circle is an open string and a cross is one you don't play. The shapes are for standard tuning, and stay close to each other on the neck.
+- **Theory** shows why an idea works, and what each chord does in it. **Circle of Fifths** shows how far the chords move, **Each Note** how each note moves to the next chord, and **Shared Notes** which notes the chords have in common.
+- It listens only while its window can be seen, and all on your Mac. No latency: when it isn't playing, the sound passes through unchanged.
+
 ## Pitch
 
 Shifts the pitch, to transpose or to tune to a backing track, bends it with an expression pedal, in the style of the classic pitch-bending pedals, or adds the octaves below a note, as the classic analog octave pedals do. Choose one with the buttons at the top.

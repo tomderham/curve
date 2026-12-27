@@ -101,6 +101,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Clipper | Ceiling |
 | Tuner | Mute, Reference, Tone |
 | Chords | Delay, Capo, Spelling |
+| Harmony Ideas | Genre, Ideas, Level, After My Loop, Mute Input, Bass, Drums |
 | Stereo Utility | 모드 및 폭 |
 | Widener | Model, 버튼, 노브 |
 | Headphone Crossfeed | Model, Amount, Angle |

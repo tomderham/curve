@@ -101,6 +101,7 @@ Settings > Preferences... चुनें, फिर MIDI टैब। ये �
 | Clipper | Ceiling |
 | Tuner | Mute, Reference और Tone |
 | Chords | Delay, Capo और Spelling |
+| Harmony Ideas | Genre, Ideas, Level, After My Loop, Mute Input, Bass और Drums |
 | Stereo Utility | Mode और width |
 | Widener | Model, इसके बटन और इसके नॉब |
 | Headphone Crossfeed | Model, Amount और Angle |

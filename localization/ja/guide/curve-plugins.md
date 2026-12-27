@@ -12,7 +12,7 @@ Curveには独自のプラグインが付属しています。プリセットに
 - [DriveとSaturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulationとフィルター](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Rotary、Envelope Filter
 - [DelayとReverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Reverb
-- [チューニングとPitch](tuning-and-pitch.md)：Tuner、Chords、Pitch、Resonator
+- [チューニングとPitch](tuning-and-pitch.md)：Tuner、Chords、Harmony Ideas、Pitch、Resonator
 - [ステレオ](stereo.md)：Widener、Stereo Utility、Pan
 - [ループ](loops.md)：Looper、Loop Player
 - [ツールと再生](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Player、Metronome

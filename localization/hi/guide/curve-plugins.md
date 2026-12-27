@@ -12,7 +12,7 @@ Curve अपने खुद के प्लग-इन के साथ आत�
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
-- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Pitch, Resonator
+- [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [स्टीरियो](stereo.md): Widener, Stereo Utility, Pan
 - [लूप](loops.md): Looper, Loop Player
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome

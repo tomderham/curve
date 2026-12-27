@@ -196,10 +196,63 @@ void HarmonyIdeasNode::reset()
     listener.forget();
 }
 
-void HarmonyIdeasNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)            { process (buffer, false); }
-void HarmonyIdeasNode::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)    { process (buffer, true); }
+void HarmonyIdeasNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)            { process (buffer, midi, false); }
+void HarmonyIdeasNode::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)    { process (buffer, midi, true); }
 
-void HarmonyIdeasNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexcept
+void HarmonyIdeasNode::followKeys (const juce::MidiBuffer& midi, int numSamples) noexcept
+{
+    const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const auto leave = [this] (double time)
+    {
+        const auto write = keyChangesFifo.write (1);
+        if (write.blockSize1 + write.blockSize2 == 0)
+            return;
+        Harmony::KeysHeld held;
+        held.time = time;
+        for (size_t i = 0; i < keysDown.size(); ++i) { held.down |= keysDown[i]; held.ringing |= keysRinging[i]; }
+        keyChanges[(size_t) (write.blockSize1 > 0 ? write.startIndex1 : write.startIndex2)] = held;
+        keysChanged = false;
+    };
+
+    for (const auto metadata : midi)
+    {
+        const auto m = metadata.getMessage();
+        const int channel = m.getChannel() - 1;
+        if (channel < 0 || channel == 9)        // drums
+            continue;
+
+        auto& down = keysDown[(size_t) channel];
+        auto& ringing = keysRinging[(size_t) channel];
+        const auto pedal = (juce::uint32) 1 << channel;
+        if (m.isNoteOn())
+        {
+            down.set ((size_t) m.getNoteNumber());
+            ringing.set ((size_t) m.getNoteNumber());
+        }
+        else if (m.isNoteOff())
+        {
+            down.reset ((size_t) m.getNoteNumber());
+            if ((pedalsDown & pedal) == 0) ringing.reset ((size_t) m.getNoteNumber());
+        }
+        else if (m.isSustainPedalOn())          pedalsDown |= pedal;
+        else if (m.isSustainPedalOff())         { pedalsDown &= ~pedal; ringing = down; }
+        else if (m.isAllNotesOff() || m.isAllSoundOff())
+        {
+            down.reset();
+            ringing.reset();
+        }
+        else continue;
+
+        keysChanged = true;
+        leave (keysClock + juce::jlimit (0, juce::jmax (0, numSamples - 1), metadata.samplePosition) / rate);
+    }
+    keysClock += numSamples / rate;
+    if (keysChanged)
+        leave (keysClock);
+    keysTime.store (keysClock, std::memory_order_release);
+}
+
+void HarmonyIdeasNode::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi, bool bypassed) noexcept
 {
     juce::ScopedNoDenormals noDenormals;
     if (isSuspended())
@@ -213,6 +266,7 @@ void HarmonyIdeasNode::process (juce::AudioBuffer<float>& buffer, bool bypassed)
                 meterBottom.store (t->denominator, std::memory_order_relaxed);
             }
 
+    followKeys (midi, buffer.getNumSamples());
     const int numSamples = buffer.getNumSamples(), numChannels = juce::jmin (getTotalNumInputChannels(), buffer.getNumChannels(), 2);
     if (numSamples == 0 || numChannels == 0 || played.getNumSamples() == 0)
         return;
@@ -342,6 +396,8 @@ void HarmonyIdeasNode::listen()
     stopListening();
     loop = {};
     hearing = {};
+    settler.reset();
+    playedChords.forget();
     listener.forget();
     listenWanted = true;
     loopChanged (false);
@@ -368,6 +424,12 @@ void HarmonyIdeasNode::useWhatsHeard()
 
 void HarmonyIdeasNode::setWindowVisible (bool isVisible)
 {
+    if (isVisible && ! windowVisible)
+    {
+        // What was played before it could be seen doesn't count
+        followMidi();
+        playedChords.reset();
+    }
     windowVisible = isVisible;
     if (const bool shouldListen = isVisible && listenWanted; shouldListen != listening)
     {
@@ -410,8 +472,20 @@ std::vector<Heard> HarmonyIdeasNode::heardChords (const ChordListener::Snapshot&
     return heard;
 }
 
+void HarmonyIdeasNode::followMidi()
+{
+    const double time = keysTime.load (std::memory_order_acquire);
+    {
+        const auto read = keyChangesFifo.read (keyChangesFifo.getNumReady());
+        read.forEach ([this] (int i) { playedChords.add (keyChanges[(size_t) i]); });
+    }
+    playedChords.advanceTo (time);
+}
+
 void HarmonyIdeasNode::update()
 {
+    followMidi();
+
     if (const int genre = genreParam->getIndex(), near = nearParam->getIndex(); hasLoop() && (genre != shownGenre || near != shownNear))
     {
         stopPlaying();
@@ -448,16 +522,27 @@ void HarmonyIdeasNode::update()
         ++revision;
     }
 
-    // A few times a second is plenty. Once its clock's started again, what's settled goes back
-    if (s.state != ChordListener::State::listening || (s.settled >= lastSettled && s.settled < lastSettled + 0.25))
-        return;
-    if (s.settled < lastSettled)
+    // Chords played by MIDI are sure, so once there are any it goes by those
+    const bool isMidi = playedChords.hasChords();
+    if (isMidi && ! hearing.isMidi)
+    {
+        hearing.isMidi = true;
         settler.reset();
-    lastSettled = s.settled;
+        lastSettled = 0.0;
+        ++revision;
+    }
+    const double settled = isMidi ? playedChords.getTime() : s.settled;
 
-    const auto heard = heardChords (s);
+    // A few times a second is plenty. Once its clock's started again, what's settled goes back
+    if ((! isMidi && s.state != ChordListener::State::listening) || (settled >= lastSettled && settled < lastSettled + 0.25))
+        return;
+    if (settled < lastSettled)
+        settler.reset();
+    lastSettled = settled;
+
+    const auto heard = isMidi ? playedChords.getHeard() : heardChords (s);
     const double beatsPerBar = beatsPerBarNow();
-    const bool isSettled = settler.update (heard, s.settled, beatsPerBar);
+    const bool isSettled = settler.update (heard, settled, beatsPerBar);
     auto soFar = settler.loop.isValid() && settler.isSteady ? settler.loop : lastOf (heard, 4, beatsPerBar);
     if (soFar.chords != hearing.soFar.chords || soFar.home != hearing.soFar.home)
         ++revision;

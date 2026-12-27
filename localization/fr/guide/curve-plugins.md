@@ -12,7 +12,7 @@ Placez le pointeur sur une commande pour voir ce qu’elle fait et, dans la plup
 - [Drive et Saturation](drive-and-saturation.md) : Drive, Saturation
 - [Modulation et filtres](modulation-and-filters.md) : BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay et Reverb](delay-and-reverb.md) : Digital Delay, Tape Echo, Reverb
-- [Accordage et Pitch](tuning-and-pitch.md) : Tuner, Chords, Pitch, Resonator
+- [Accordage et Pitch](tuning-and-pitch.md) : Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [Stéréo](stereo.md) : Widener, Stereo Utility, Pan
 - [Boucles](loops.md) : Looper, Loop Player
 - [Outils et lecture](tools-and-playback.md) : Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome

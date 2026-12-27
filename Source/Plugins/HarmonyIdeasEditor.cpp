@@ -38,6 +38,10 @@ public:
     void setChords (std::vector<ShownChord> newChords, double newBeatsPerBar, bool shouldBeDim)
     {
         chords = std::move (newChords);
+        Progression line;
+        for (const auto& c : chords) line.push_back (c.chord);
+        const auto onGuitar = guitarShapes->shapesFor (line);
+        for (size_t i = 0; i < chords.size(); ++i) chords[i].guitar = onGuitar[i];
         beatsPerBar = newBeatsPerBar;
         dim = shouldBeDim;
         hovered = -1;
@@ -176,6 +180,7 @@ private:
         place (split, chords.size(), area);
     }
 
+    juce::SharedResourcePointer<GuitarShapes> guitarShapes;
     std::vector<ShownChord> chords;
     std::vector<juce::Rectangle<float>> cells;
     juce::Rectangle<float> more;
@@ -241,6 +246,89 @@ public:
                                        : juce::Rectangle<float> (area.getX() + (float) (white - 1) * width, area.getY(), width, area.getHeight()).reduced (0.5f, 0.0f);
                 g.setColour (isHeld (n) ? (n == bass ? Curve::Colours::accent.darker (0.3f) : Curve::Colours::link) : black ? Curve::Colours::canvas : juce::Colour (0xffc9cad1));
                 g.fillRoundedRectangle (key, 1.5f);
+            }
+        }
+    }
+
+private:
+    ShownChord shown;
+    bool hasChord = false;
+};
+
+//==============================================================================
+/** How a chord's played on a guitar: the strings from the low E, which finger goes where, and the notes. */
+class GuitarView final : public juce::Component
+{
+public:
+    void show (const ShownChord* c)
+    {
+        const bool has = c != nullptr && c->guitar.isValid();
+        if (has == hasChord && (! has || (shown.chord == c->chord && shown.guitar == c->guitar && shown.home == c->home)))
+            return;
+        hasChord = has;
+        if (has) shown = *c;
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        constexpr int rows = 4;
+        const auto& shape = shown.guitar;
+        const int highest = hasChord ? *std::max_element (shape.frets.begin(), shape.frets.end()) : 0;
+        const int first = highest <= rows ? 1 : shape.position();
+        const auto neck = getLocalBounds().toFloat().withTrimmedTop (11.0f).withTrimmedBottom (12.0f).withTrimmedLeft (22.0f).withTrimmedRight (8.0f);
+        const float across = neck.getWidth() / 5.0f, down = neck.getHeight() / (float) rows;
+        const auto stringAt = [&] (int s) { return neck.getX() + (float) s * across; };
+        const auto fretAt = [&] (int fret) { return neck.getY() + ((float) (fret - first) + 0.5f) * down; };
+
+        g.setColour (Curve::Colours::edge.brighter (0.25f));
+        for (int s = 0; s < GuitarShape::numStrings; ++s) g.fillRect (stringAt (s) - 0.5f, neck.getY(), 1.0f, neck.getHeight());
+        for (int f = 0; f <= rows; ++f) g.fillRect (neck.getX() - 0.5f, neck.getY() + (float) f * down - 0.5f, neck.getWidth() + 1.0f, 1.0f);
+        if (first == 1)
+        {
+            g.setColour (Curve::Colours::dimText);      // the nut
+            g.fillRect (neck.getX() - 0.5f, neck.getY() - 2.0f, neck.getWidth() + 1.0f, 3.0f);
+        }
+        if (! hasChord) return;
+
+        const auto write = [&g] (const juce::String& text, float x, float y, float height, bool isBold)
+        {
+            g.setFont (juce::FontOptions (height).withStyle (isBold ? "Bold" : "Regular"));
+            g.drawText (text, juce::Rectangle<float> (24.0f, 12.0f).withCentre ({ x, y }), juce::Justification::centred, false);
+        };
+        g.setColour (Curve::Colours::text);
+        if (first > 1) write (juce::String (first), neck.getX() - 14.0f, fretAt (first), 11.0f, true);
+        if (shape.barreFrom >= 0)
+        {
+            g.setColour (Curve::Colours::accent);
+            g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (stringAt (shape.barreFrom) - 5.0f, fretAt (shape.position()) - 5.0f, stringAt (shape.barreTo) + 5.0f, fretAt (shape.position()) + 5.0f), 5.0f);
+        }
+        for (int s = 0; s < GuitarShape::numStrings; ++s)
+        {
+            const int fret = shape.frets[(size_t) s];
+            const float x = stringAt (s);
+            if (fret <= 0)
+            {
+                g.setColour (Curve::Colours::dimText);
+                const auto mark = juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ x, 4.5f });
+                if (fret == 0) g.drawEllipse (mark, 1.0f);
+                else
+                {
+                    g.drawLine ({ mark.getTopLeft(), mark.getBottomRight() }, 1.0f);
+                    g.drawLine ({ mark.getTopRight(), mark.getBottomLeft() }, 1.0f);
+                }
+            }
+            else
+            {
+                g.setColour (Curve::Colours::accent);
+                g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ x, fretAt (fret) }));
+                g.setColour (juce::Colours::white);
+                write (juce::String (shape.fingers[(size_t) s]), x, fretAt (fret), 10.0f, true);
+            }
+            if (fret >= 0)
+            {
+                g.setColour (Curve::Colours::dimText);
+                write (juce::String (noteName (shown.chord, GuitarShape::open[(size_t) s] + fret - shown.chord.root, shown.home)), x, neck.getBottom() + 7.0f, 9.5f, false);
             }
         }
     }
@@ -396,7 +484,7 @@ class HarmonyIdeasEditor final : public Curve::ScalingEditor,
                                  private juce::Timer
 {
 public:
-    explicit HarmonyIdeasEditor (HarmonyIdeasNode& owner) : ScalingEditor (owner, 760, 630, Bypass::none), node (owner)
+    explicit HarmonyIdeasEditor (HarmonyIdeasNode& owner) : ScalingEditor (owner, 760, 672, Bypass::none), node (owner)
     {
         titleLabel.setText ("Harmony Ideas", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
@@ -489,6 +577,7 @@ public:
         }
         content.addChildComponent (theory);
         content.addAndMakeVisible (piano);
+        content.addAndMakeVisible (guitar);
 
         loopFirst.setButtonText ("After My Loop");
         loopFirst.setTooltip ("Plays your loop before each idea");
@@ -568,7 +657,10 @@ public:
         level.setBounds (row.removeFromRight (210));
         levelLabel.setBounds (row.removeFromRight (44));
         area.removeFromBottom (8);
-        piano.setBounds (area.removeFromBottom (54));
+        row = area.removeFromBottom (96);
+        guitar.setBounds (row.removeFromRight (112));
+        row.removeFromRight (10);
+        piano.setBounds (row.withTrimmedTop (11).withTrimmedBottom (12));
         area.removeFromBottom (8);
 
         hint.setBounds (area);
@@ -597,6 +689,8 @@ private:
             return;
 
         node.update();
+        while (const auto played = node.takePlayedChord())
+            if (isEditing) pad.put (played->chord, played->correctsLast);
         if (node.getRevision() != shownRevision)
             refresh();
         showPlaying();
@@ -616,7 +710,9 @@ private:
             if (! has && node.wantsToListen())
             {
                 using State = ChordListener::State;
-                if (hearing.state == State::failed)         text = "The chord model isn't working: " + hearing.error;
+                if (hearing.bypassed && hearing.isMidi)     text = "Bypassed";
+                else if (hearing.isMidi)                    text = "Listening to MIDI...";
+                else if (hearing.state == State::failed)         text = "The chord model isn't working: " + hearing.error;
                 else if (hearing.state != State::listening) text = "Loading...";
                 else if (hearing.bypassed)                  text = "Bypassed";
                 else if (! hearing.hasAudio)                text = "Waiting for audio";
@@ -652,8 +748,8 @@ private:
         if (isEditing) pad.show (loop.chords, chosenChord, loop.home, has ? loop.beatsPerBar : node.beatsPerBarNow());
         pad.setVisible (isEditing);
         hint.setVisible (! has && ! isEditing);
-        hint.setText ("Play something that goes round, click Listen, and let it go round about twice.\n"
-                      "Or click Enter Chords and put them in yourself.\n\n"
+        hint.setText ("Click Listen and play something that goes round, as audio or MIDI chords, about twice.\n"
+                      "Or click Enter Chords and click, play or type them.\n\n"
                       "Once it has the loop, it suggests three ways on:\n"
                       "Color dresses the same chords, Swap changes one or two, and Go leads to a new section.", juce::dontSendNotification);
 
@@ -757,7 +853,13 @@ private:
             }
         }
         if (sounding.has_value() && playingCard >= 0 && inCards[(size_t) playingCard] >= 0)
-            sounding->home = cards[(size_t) playingCard].strip.getChords()[(size_t) inCards[(size_t) playingCard]].home;
+        {
+            const auto& c = cards[(size_t) playingCard].strip.getChords()[(size_t) inCards[(size_t) playingCard]];
+            sounding->home = c.home;
+            sounding->guitar = c.guitar;
+        }
+        else if (sounding.has_value() && inLoop >= 0)
+            sounding->guitar = strip.getChords()[(size_t) inLoop].guitar;
         strip.setPlaying (inLoop);
         for (size_t k = 0; k < 3; ++k) cards[k].strip.setPlaying (inCards[k]);
         if (openTheory >= 0)
@@ -769,7 +871,9 @@ private:
         // While they're put in, the one that's chosen
         if (isEditing && ! sounding.has_value() && ! hoveredChord.has_value() && ! strip.getChords().empty())
             sounding = strip.getChords()[(size_t) juce::jlimit (0, (int) strip.getChords().size() - 1, chosenChord)];
-        piano.show (sounding.has_value() ? &*sounding : hoveredChord.has_value() ? &*hoveredChord : nullptr);
+        const auto* const now = sounding.has_value() ? &*sounding : hoveredChord.has_value() ? &*hoveredChord : nullptr;
+        piano.show (now);
+        guitar.show (now);
     }
 
     void hover (const ChordStrip& from, int i)
@@ -900,6 +1004,7 @@ private:
     std::array<IdeaCard, 3> cards;
     TheoryPanel theory;
     PianoView piano;
+    GuitarView guitar;
     juce::ToggleButton loopFirst, muteInput, drums, bass;
     std::unique_ptr<InternalComboBoxBinding> genreBinding, nearBinding;
     std::unique_ptr<InternalButtonBinding> loopFirstBinding, muteInputBinding, drumsBinding, bassBinding;

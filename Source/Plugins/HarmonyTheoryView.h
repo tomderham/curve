@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "HarmonyExplain.h"
+#include "HarmonyFingering.h"
 #include "HarmonyPlayer.h"
 #include "ScalingEditor.h"
 
@@ -28,6 +29,7 @@ struct ShownChord
     Shape shape {};
     Home home;
     bool leadsThere = false;        // how the loop ends on the way to the idea, rather than in it
+    GuitarShape guitar {};
 };
 
 //==============================================================================

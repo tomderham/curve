@@ -101,6 +101,7 @@ Cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouto
 | Clipper | Plafond (Ceiling) |
 | Tuner | Mute, Reference et Tone |
 | Chords | Delay, Capo et Spelling |
+| Harmony Ideas | Genre, Ideas, Level, After My Loop, Mute Input, Bass et Drums |
 | Stereo Utility | Mode et largeur |
 | Widener | Modèle, ses boutons et ses potentiomètres |
 | Headphone Crossfeed | Modèle, Amount et Angle |

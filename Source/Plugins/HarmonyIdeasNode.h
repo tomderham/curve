@@ -18,12 +18,13 @@
 #include "ChordListener.h"
 #include "HarmonyEngine.h"
 #include "HarmonyLoop.h"
+#include "HarmonyMidi.h"
 #include "HarmonyPlayer.h"
 #include "InternalParameter.h"
 
 //==============================================================================
 /**
-    An internal AudioProcessor that listens to a loop played through it, finds its chords, and suggests
+    An internal AudioProcessor that listens to a loop played through it, or to chords played by MIDI, and suggests
     where to take them: a richer color, a chord or two swapped, or a new section. It plays the ideas too,
     in place of what comes through; otherwise its audio passes straight through.
 
@@ -47,7 +48,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "Harmony Ideas"; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
     int getNumPrograms() override { return 1; }
@@ -113,6 +114,9 @@ public:
     /** Goes by the chords heard so far, without waiting to be sure of them. */
     void useWhatsHeard();
 
+    /** The next chord that's been played by MIDI, for putting it in. */
+    std::optional<Harmony::PlayedChords::Played> takePlayedChord()    { return playedChords.take(); }
+
     /** It listens only while its window can be seen. */
     void setWindowVisible (bool);
 
@@ -124,6 +128,7 @@ public:
         ChordListener::State state = ChordListener::State::idle;
         juce::String error;
         bool bypassed = false, hasAudio = false;
+        bool isMidi = false;            // chords have come by MIDI, so it goes by those instead
         Harmony::FoundLoop soFar;       // the loop if it's heard one, else the last few chords
     };
     const Hearing& getHearing() const noexcept  { return hearing; }
@@ -176,7 +181,9 @@ private:
     void startPlaying (std::vector<Harmony::Score::Part>, bool isIdea, double repeatsFrom = 0.0);
     void sendScore (double fromBeat);
     std::vector<Harmony::Heard> heardChords (const ChordListener::Snapshot&) const;
-    void process (juce::AudioBuffer<float>&, bool bypassed) noexcept;
+    void followMidi();
+    void process (juce::AudioBuffer<float>&, const juce::MidiBuffer&, bool bypassed) noexcept;
+    void followKeys (const juce::MidiBuffer&, int numSamples) noexcept;
 
     InternalParameter* genreParam = nullptr;
     InternalParameter* nearParam = nullptr;
@@ -190,6 +197,7 @@ private:
     Loop loop;
     Hearing hearing;
     Harmony::LoopSettler settler;
+    Harmony::PlayedChords playedChords;
     Ideas ideas;
     juce::String ideasError;
     Harmony::Voicer voicer;
@@ -215,7 +223,17 @@ private:
     std::atomic<int> meterTop { 4 }, meterBottom { 4 };
     std::atomic<bool> isBypassed { false };
 
+    // From the audio thread: the keys each time they change. If there's no room, the next that fits says how they are
+    static constexpr int mostKeyChanges = 512;
+    std::array<Harmony::KeysHeld, mostKeyChanges> keyChanges;
+    juce::AbstractFifo keyChangesFifo { mostKeyChanges };
+    std::atomic<double> keysTime { 0.0 };               // the clock they're told by, in seconds
+
     // The audio thread's
+    std::array<Harmony::Keys, 16> keysDown, keysRinging;        // for each MIDI channel
+    juce::uint32 pedalsDown = 0;
+    bool keysChanged = false;
+    double keysClock = 0.0;
     std::unique_ptr<Harmony::Score> current;
     Harmony::Player player;
     juce::AudioBuffer<float> played;

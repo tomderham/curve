@@ -101,6 +101,7 @@ Haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador. Cada 
 | Clipper | Ceiling |
 | Tuner | Mute, Reference y Tone |
 | Chords | Delay, Capo y Spelling |
+| Harmony Ideas | Genre, Ideas, Level, After My Loop, Mute Input, Bass y Drums |
 | Stereo Utility | Mode y anchura |
 | Widener | Modelo, sus botones y sus controles |
 | Headphone Crossfeed | Modelo, Amount y Angle |

@@ -171,6 +171,15 @@ public:
         repaint();
     }
 
+    /** Puts in a chord that's been played, as one that's clicked, but it isn't heard again. */
+    void put (const Chord& played, bool correctsLast)
+    {
+        if (isAdding() && (chords.empty() || ! correctsLast))
+            pick (played.root, played.quality, played.bass, false);
+        else
+            change ([&played] (Chord& c) { c.root = played.root; c.quality = played.quality; c.bass = played.bass; }, false);
+    }
+
     /** If something's been typed but not used yet, uses it. False if it isn't chords. */
     bool finish()       { return useTyped(); }
 
@@ -230,8 +239,8 @@ public:
         g.setFont (juce::FontOptions (13.0f));
         g.setColour (Curve::Colours::text);
         const auto name = chords.empty() ? juce::String() : juce::String (nameOf (current(), home));
-        const auto help = chords.empty() ? juce::String ("Click the first chord, then the next, and so on")
-                          : isAdding()   ? "Click the next chord. The rest changes " + name + ", the last one"
+        const auto help = chords.empty() ? juce::String ("Click the first chord, or play it by MIDI, then the next, and so on")
+                          : isAdding()   ? "Click or play the next chord. The rest changes " + name + ", the last one"
                                          : "Changing " + name + ". Click + at the end of your loop to add more";
         g.drawText (help, getLocalBounds().reduced (left, 10).removeFromTop (18), juce::Justification::centredLeft);
 
@@ -298,17 +307,19 @@ private:
         if (onChange != nullptr) onChange (std::move (next), newChosen, hear);
     }
 
-    void pick (int root, int quality)
+    void pick (int root, int quality, int lowest = -1, bool hear = true)
     {
         auto next = chords;
         if (isAdding())
         {
             // As long as the last one, so a loop of half bars takes one click for each, but no longer than a bar
             const double beats = chords.empty() ? beatsPerBar : juce::jmin (beatsPerBar, chords.back().beats);
-            next.push_back ({ root, quality, beats });
-            tell (next, (int) next.size(), (int) next.size() - 1);
+            if (chords.size() >= mostChords || beatsIn (chords) + beats > mostBeats) return;
+            next.push_back ({ root, quality, beats, lowest });
+            const int size = (int) next.size();
+            tell (std::move (next), size, hear ? size - 1 : -1);
         }
-        else change ([=] (Chord& c) { c.root = root; c.quality = quality; c.bass = -1; }, true);
+        else change ([=] (Chord& c) { c.root = root; c.quality = quality; c.bass = lowest; }, hear);
     }
 
     void change (const std::function<void (Chord&)>& how, bool hear)

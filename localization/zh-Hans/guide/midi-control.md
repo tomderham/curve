@@ -101,6 +101,7 @@ MIDI Learn 只能控制插件向宿主开放的参数。有些插件（尤其是
 | Clipper | Ceiling |
 | Tuner | Mute、Reference 和 Tone |
 | Chords | Delay、Capo 和 Spelling |
+| Harmony Ideas | Genre、Ideas、Level、After My Loop、Mute Input、Bass 和 Drums |
 | Stereo Utility | 模式和宽度 |
 | Widener | Model、它的按钮和它的旋钮 |
 | Headphone Crossfeed | Model、Amount 和 Angle |
