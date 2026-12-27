@@ -15,10 +15,8 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "ChordDsp.h"
+#include "ChordListener.h"
 #include "InternalParameter.h"
-
-#include <mutex>
 
 //==============================================================================
 /**
@@ -32,12 +30,11 @@
     has none.
 
     It works out chords only while its window's open: the audio thread keeps the last few seconds of the
-    input either way, and a thread of its own runs the detection on them (ChordDsp, ChordModel). When the
-    window's opened it starts from a little before what's heard then, so the chords are there at once.
+    input either way (see ChordListener). When the window's opened it starts from a little before what's
+    heard then, so the chords are there at once.
     The audio is delayed either way.
 */
 class ChordsNode : public juce::AudioPluginInstance,
-                   private juce::Thread,
                    private juce::AsyncUpdater,
                    private juce::Timer
 {
@@ -87,22 +84,11 @@ public:
     int getSemitonesDown() const noexcept;
 
     /** Listens while anything shows it. Message thread. */
-    void addViewer();
-    void removeViewer();
+    void addViewer()                    { listener.addViewer(); }
+    void removeViewer()                 { listener.removeViewer(); }
 
-    enum class State { idle, loading, listening, failed };
-
-    struct Snapshot
-    {
-        State state = State::idle;
-        std::vector<ChordDsp::Detector::Change> changes;    // those since a little before what's heard now
-        double heard = 0.0;                                 // where what's heard now is, on the changes' clock
-        double settled = 0.0;                               // the chords are known up to here
-        double tuning = 0.0;                                // cents from A4 = 440 Hz
-        bool neuralEngine = false;
-        bool bypassed = false;                              // so what's heard is ahead of the chords
-        juce::String error;
-    };
+    using State = ChordListener::State;
+    using Snapshot = ChordListener::Snapshot;
 
     /** What it's found, for its window. Message thread. */
     Snapshot getSnapshot() const;
@@ -110,14 +96,12 @@ public:
     static constexpr double historySeconds = 40.0;          // how far back the snapshot's changes go
 
 private:
-    struct Loader;
-    void run() override;
     void process (juce::AudioBuffer<float>&, bool bypassed) noexcept;
     double lookaheadFor (double delay) const noexcept;
 
     // The latency follows the delay and bypass, once they've settled: each change rebuilds the graph,
     // so not at every step as the delay's dragged
-    int delaySamples (double sampleRate) const noexcept;
+    int delaySamples() const noexcept;
     void handleAsyncUpdate() override   { startTimer (250); }
     void timerCallback() override;
     std::atomic<int> wantedLatency { 0 };
@@ -132,23 +116,8 @@ private:
     int writePosition = 0, currentDelay = 0, nextDelay = 0, fadeLength = 1, fadeLeft = 0, kept = 0;
     std::atomic<bool> emptyLine { false }, isBypassed { false };
 
-    // The last of the input, summed to mono: a ring the audio thread always writes to, and the thread
-    // reads from while it's listening, at a place of its own. Samples are counted as they're written, so
-    // the detector's clock can be told from what's heard. The ring's replaced only in prepareToPlay(),
-    // under its lock, which the audio thread never takes
-    static constexpr double ringSeconds = 12.0, catchUpSeconds = 4.0;    // it starts that long before what's heard
-    std::mutex ringLock;
-    std::vector<std::atomic<float>> ring;
-    std::atomic<int64_t> written { 0 }, validFrom { 0 };
-    std::atomic<bool> listening { false }, restart { true };
-    std::atomic<double> preparedRate { 0.0 };
-    int viewers = 0;
-    juce::WaitableEvent wake;
-
-    mutable std::mutex lock;
-    Snapshot published;
-    int64_t publishedOrigin = 0;            // the sample the detector's clock starts at
-    double publishedRate = 0.0;
+    double preparedRate = 48000.0;
+    ChordListener listener;             // after what its timing uses
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordsNode)
 };

@@ -105,6 +105,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/RotaryEditor.cpp
     Source/Plugins/ChordsNode.cpp
     Source/Plugins/ChordsEditor.cpp
+    Source/Plugins/ChordListener.cpp
+    Source/Plugins/HarmonyIdeasNode.cpp
+    Source/Plugins/HarmonyIdeasEditor.cpp
     Source/Plugins/ChordModel.mm
     Source/Plugins/VolumeNode.cpp
     Source/Plugins/SaturationNode.cpp

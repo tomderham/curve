@@ -1907,3 +1907,4 @@ but they deserve the credit:
   - Dempwolf, Holters and Zoelzer, "A physically-motivated triode model for circuit simulations" (DAFx 2011): the triodes of the Saturation plug-in's Tube model, and of the Guitar Amp and Bass Amp.
   - Julian Parker and Stefan Bilbao, "Spring Reverberation: A Physical Perspective" (DAFx 2009): the springs of the Reverb's Spring and of the Guitar Amp.
   - Jatin Chowdhury, "Real-time Physical Modelling for Analog Tape Machines" (DAFx 2019): the hysteresis of the Saturation plug-in's Transformer model and of Tape Echo's tape, and the starting point of Saturation's Tape model.
+  - ChoCo, the Chord Corpus (de Berardinis, Merono-Penuela, Poltronieri and Presutti, CC BY 4.0): the chord habits of the genres in the Harmony Ideas plug-in, counted from its charts.

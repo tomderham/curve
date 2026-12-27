@@ -304,6 +304,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Chords")
         return "Chords: Names the chords in what's playing, a little ahead, to play along to";
 
+    if (name == "Harmony Ideas")
+        return "Harmony Ideas: Finds the chords of a loop and suggests where to take them";
+
     if (name == "Saturation")
         return "Saturation: Tape, transformer and tube";
 

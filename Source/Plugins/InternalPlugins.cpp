@@ -96,6 +96,7 @@
 #include "MasterNodes.h"
 #include "TunerNode.h"
 #include "ChordsNode.h"
+#include "HarmonyIdeasNode.h"
 #include "SpeakerEmulationNode.h"
 #include "StereoUtilityNode.h"
 #include "../AudioConstants.h"
@@ -429,6 +430,9 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         PluginDescription chrd;
         ChordsNode().fillInPluginDescription (chrd);
         result.push_back (chrd);
+        PluginDescription hrmi;
+        HarmonyIdeasNode().fillInPluginDescription (hrmi);
+        result.push_back (hrmi);
 
         // The same node, added with outputs to switch between rather than inputs. A preset has it as
         // an "A/B Switch" whichever it is, and its buses say which
@@ -552,6 +556,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<VolumeNode>(); },
         [] { return std::make_unique<LoopPlayerNode>(); },
         [] { return std::make_unique<ChordsNode>(); },
+        [] { return std::make_unique<HarmonyIdeasNode>(); },
         [] { return std::make_unique<ABSwitchNode> (ABSwitchNode::Mode::outputs); }
     }
 {

@@ -12,18 +12,15 @@
 ==============================================================================
 */
 
-// The node's processing, its thread and its state. Its window is in ChordsEditor.cpp.
+// The node's processing and its state. Its window is in ChordsEditor.cpp.
 
 #include "ChordsNode.h"
-#include "ChordModel.h"
 #include "FiniteInput.h"
-
-#include <thread>
 
 ChordsNode::ChordsNode()
     : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      juce::Thread ("Chords")
+      listener ("Chords", 4.0, maxDelay + historySeconds, [this] { return ChordListener::Timing { delayParam->get(), lookaheadFor (delayParam->get()) }; })
 {
     InternalParameter::Options options;
     options.label = "s";
@@ -42,6 +39,12 @@ ChordsNode::ChordsNode()
     addHostedParameter (std::move (spelling));
 }
 
+ChordsNode::~ChordsNode()
+{
+    cancelPendingUpdate();
+    stopTimer();
+}
+
 const juce::StringArray& ChordsNode::getCapoNames()
 {
     static const juce::StringArray names { "No capo", "Capo 1", "Capo 2", "Capo 3", "Capo 4", "Capo 5", "Capo 6", "Capo 7", "Capo 8", "Capo 9",
@@ -55,15 +58,6 @@ int ChordsNode::getSemitonesDown() const noexcept
     return index <= 9 ? index : 9 - index;
 }
 
-ChordsNode::~ChordsNode()
-{
-    cancelPendingUpdate();
-    stopTimer();
-    signalThreadShouldExit();
-    wake.signal();
-    stopThread (-1);
-}
-
 //==============================================================================
 void ChordsNode::prepareToPlay (double sampleRate, int)
 {
@@ -73,24 +67,18 @@ void ChordsNode::prepareToPlay (double sampleRate, int)
     line.clear();
     writePosition = kept = 0;
     fadeLeft = 0;
-    currentDelay = nextDelay = delaySamples (rate);
+    preparedRate = rate;
+    currentDelay = nextDelay = delaySamples();
 
     wantedLatency.store (isBypassed.load() ? 0 : currentDelay);
     setLatencySamples (wantedLatency.load());
 
-    {
-        const std::lock_guard<std::mutex> held (ringLock);
-        if (const auto size = (size_t) std::ceil (ringSeconds * rate); ring.size() != size)
-            ring = std::vector<std::atomic<float>> (size);
-        validFrom.store (written.load());
-        preparedRate.store (rate);
-        restart.store (true);
-    }
+    listener.prepare (rate);
 }
 
-int ChordsNode::delaySamples (double sampleRate) const noexcept
+int ChordsNode::delaySamples() const noexcept
 {
-    return juce::jlimit (0, juce::jmax (0, line.getNumSamples() - 1), juce::roundToInt (delayParam->get() * sampleRate));
+    return juce::jlimit (0, juce::jmax (0, line.getNumSamples() - 1), juce::roundToInt (delayParam->get() * preparedRate));
 }
 
 void ChordsNode::timerCallback()
@@ -130,31 +118,15 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
     if (emptyLine.exchange (false))
     {
         kept = 0;
-        validFrom.store (written.load (std::memory_order_relaxed));
-        restart.store (true);
+        listener.forget();
     }
 
     // One that isn't a number would be heard again after the delay, and spoil the detection for seconds
     replaceNonFiniteSamples (buffer, numChannels);
 
-    if (const auto size = (int64_t) ring.size(); size > 0)
-    {
-        const int64_t start = written.load (std::memory_order_relaxed);
-        size_t place = (size_t) (start % size);
-        const float gain = 1.0f / (float) numChannels;
-        for (int n = 0; n < numSamples; ++n)
-        {
-            float sum = 0.0f;
-            for (int ch = 0; ch < numChannels; ++ch)
-                sum += buffer.getSample (ch, n);
-            ring[place].store (sum * gain, std::memory_order_relaxed);
-            if (++place == (size_t) size)
-                place = 0;
-        }
-        written.store (start + numSamples);
-    }
+    listener.push (buffer, numChannels);
 
-    const int wanted = delaySamples (preparedRate.load (std::memory_order_relaxed));
+    const int wanted = delaySamples();
 
     if (const int latency = bypassed ? 0 : wanted; wantedLatency.exchange (latency) != latency)
         triggerAsyncUpdate();
@@ -195,198 +167,16 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
 }
 
 //==============================================================================
-void ChordsNode::addViewer()
-{
-    if (viewers++ > 0)
-        return;
-
-    restart.store (true);
-    listening.store (true);
-    wake.signal();
-    if (! isThreadRunning())
-        startThread (juce::Thread::Priority::normal);     // not low: on a busy Mac the chords would come too late
-}
-
-void ChordsNode::removeViewer()
-{
-    if (viewers > 0 && --viewers == 0)
-        listening.store (false);
-}
-
 double ChordsNode::lookaheadFor (double delay) const noexcept
 {
     // The rest of the delay is notice of the chord before it's heard
     return juce::jlimit (0.5, 2.0, delay - 1.5);
 }
 
-// Loads the model on a thread that isn't waited for: the first time on a Mac it takes several seconds and
-// can't be cut short, and the node may be removed meanwhile. Whichever's done with it last deletes it
-struct ChordsNode::Loader
-{
-    ChordModel model;
-    bool loaded = false;            // once it's done
-    juce::WaitableEvent done { true };
-
-    static std::shared_ptr<Loader> start()
-    {
-        auto loader = std::make_shared<Loader>();
-        const auto folder = juce::File::getSpecialLocation (juce::File::currentApplicationFile)
-                                .getChildFile ("Contents/Resources/ChordModel").getFullPathName().toStdString();
-        std::thread ([loader, folder]
-        {
-            loader->loaded = loader->model.load (folder);
-            loader->done.signal();
-        }).detach();
-        return loader;
-    }
-};
-
-void ChordsNode::run()
-{
-    std::shared_ptr<Loader> loader;
-    ChordDsp::Detector detector;
-    double rate = 0.0;              // the detector's
-    int64_t consumed = 0, origin = 0;
-    int failedRuns = 0;             // in a row
-
-    const auto fail = [this] (const std::string& error)
-    {
-        const std::lock_guard<std::mutex> held (lock);
-        published.state = State::failed;
-        published.error = juce::String (error);
-    };
-    std::vector<float> chunk (4096);
-
-    while (! threadShouldExit())
-    {
-        if (! listening.load())
-        {
-            {
-                const std::lock_guard<std::mutex> held (lock);
-                if (published.state != State::failed)
-                    published.state = State::idle;
-            }
-            wake.wait (-1);
-            continue;
-        }
-
-        if (loader == nullptr)
-        {
-            {
-                const std::lock_guard<std::mutex> held (lock);
-                published.state = State::loading;
-            }
-
-            loader = Loader::start();
-            while (! loader->done.wait (20))
-                if (threadShouldExit())
-                    return;
-
-            if (! loader->loaded)
-                return fail (loader->model.getError());
-
-            restart.store (true);
-        }
-
-        if (preparedRate.load() <= 0.0)
-        {
-            // Loaded, but there's no audio yet
-            {
-                const std::lock_guard<std::mutex> held (lock);
-                published.state = State::listening;
-            }
-            wake.wait (20);
-            continue;
-        }
-
-        const double lookahead = lookaheadFor (delayParam->get());
-
-        if (restart.exchange (false))
-        {
-            // Read after the flag's taken: if it changes from here on, the flag is set again
-            rate = preparedRate.load();
-            failedRuns = 0;
-
-            // From a little before what's heard now, as far as there's anything from then
-            const auto back = (int64_t) ((delayParam->get() + catchUpSeconds) * rate);
-            origin = consumed = std::max (validFrom.load(), written.load() - back);
-
-            ChordDsp::Detector::Settings settings;
-            settings.lookahead = lookahead;
-            detector.prepare (rate, [&model = loader->model, &failedRuns] (const float* in, float* out)
-            {
-                const bool ran = model.run (in, out);
-                failedRuns = ran ? 0 : failedRuns + 1;
-                return ran;
-            }, settings);
-        }
-
-        detector.setLookahead (lookahead);
-
-        while (! threadShouldExit() && ! restart.load() && listening.load())
-        {
-            int count = 0;
-            {
-                const std::lock_guard<std::mutex> held (ringLock);
-                const auto size = (int64_t) ring.size();
-                const int64_t ready = written.load() - consumed;
-
-                // Too far behind, so what's next is about to be written over: it starts afresh
-                if (ready > size - (int64_t) (0.5 * rate))
-                {
-                    restart.store (true);
-                    break;
-                }
-
-                count = (int) std::min<int64_t> (ready, (int64_t) chunk.size());
-                for (int i = 0; i < count; ++i)
-                    chunk[(size_t) i] = ring[(size_t) ((consumed + i) % size)].load (std::memory_order_relaxed);
-            }
-
-            if (count <= 0)
-                break;
-
-            detector.push (chunk.data(), count);
-            consumed += count;
-        }
-
-        // Once may be chance, but not a second or so of it
-        if (failedRuns >= 5)
-            return fail (loader->model.getError());
-
-        // Its chords would be on the old clock
-        if (restart.load() || ! listening.load())
-            continue;
-
-        {
-            const std::lock_guard<std::mutex> held (lock);
-            published.state = State::listening;
-            published.settled = detector.getSettledSeconds();
-            published.tuning = detector.getTuning();
-            published.neuralEngine = loader->model.isOnNeuralEngine();
-            publishedOrigin = origin;
-            publishedRate = rate;
-
-            // From the last one that began before the window's history
-            const auto& all = detector.getChanges();
-            const double oldest = published.settled - maxDelay - historySeconds;
-            auto first = all.end() - 1;
-            while (first != all.begin() && first->start > oldest)
-                --first;
-            published.changes.assign (first, all.end());
-        }
-
-        wake.wait (10);
-    }
-}
-
 ChordsNode::Snapshot ChordsNode::getSnapshot() const
 {
-    const std::lock_guard<std::mutex> held (lock);
-    auto s = published;
+    auto s = listener.getSnapshot();
     s.bypassed = isBypassed.load (std::memory_order_relaxed);
-    if (publishedRate > 0.0)
-        s.heard = (double) (written.load() - publishedOrigin) / publishedRate - (double) delayParam->get();
     return s;
 }
 
@@ -431,8 +221,8 @@ void ChordsNode::setStateInformation (const void* data, int sizeInBytes)
         // At once as a preset loads, rather than rebuilding the graph again just after
         if (line.getNumSamples() > 0 && ! isBypassed.load() && juce::MessageManager::existsAndIsCurrentThread())
         {
-            wantedLatency.store (delaySamples (preparedRate.load()));
-            setLatencySamples (wantedLatency.load());
+            wantedLatency.store (delaySamples());
+            setLatencySamples (delaySamples());
         }
     }
 }

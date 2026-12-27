@@ -1,0 +1,469 @@
+/*  Harmony Ideas without its window: its data reads, its ideas are sound for any loop, genre and setting,
+    loops are found in chords as they'd be heard, chords are read as they're typed, and its player keeps
+    time, stays within bounds and makes no clicks.
+*/
+
+#include "../../Source/Plugins/HarmonyEngine.h"
+#include "../../Source/Plugins/HarmonyLoop.h"
+#include "../../Source/Plugins/HarmonyExplain.h"
+#include "../../Source/Plugins/HarmonyPlayer.h"
+#include "../../Source/Plugins/HarmonyText.h"
+
+#include <cstdio>
+#include <fstream>
+#include <random>
+#include <sstream>
+
+using namespace Harmony;
+
+static int failures = 0;
+
+static void check (const std::string& what, bool ok)
+{
+    std::printf ("%s %s\n", ok ? "  ok  " : "FAILED", what.c_str());
+    failures += ok ? 0 : 1;
+}
+
+static void checkIs (const std::string& what, const std::string& actual, const std::string& expected)
+{
+    check (what + ": " + actual + (actual == expected ? "" : ", expected " + expected), actual == expected);
+}
+
+static Progression typed (const std::string& text, double bar = 4.0)
+{
+    std::string error;
+    return readChords (text, bar, error);
+}
+
+static std::string keyName (const Home& h)    { return spell (h.tonic, h) + " " + nameOf (h.mode); }
+
+//==============================================================================
+static void testIdeas (const Data& data)
+{
+    std::printf ("Ideas\n");
+    check ("28 genres and their moves", data.genres.size() == 28 && data.moves.size() > 40);
+
+    Engine engine (data);
+    std::mt19937 random (1);
+    const auto pick = [&random] (int n) { return (int) (random() % (unsigned) n); };
+
+    // Loops people play, and ones nobody would
+    const std::vector<std::string> usual { "Am F C G", "C G Am F", "Dm7 G7 Cmaj7 A7", "A7 D7 A7 E7", "Em", "Em D", "C C7 F Fm", "Bbm Gb Db Ab", "Cm7 F7 | Bbmaj7 Ebmaj7", "Am Am/G F E7" };
+    int requests = 0, none = 0, wrong = 0, few = 0, oneSided = 0, changedEarly = 0;
+    for (int i = 0; i < 280; ++i)
+    {
+        Request r;
+        r.beatsPerBar = i % 5 == 0 ? 3 : i % 11 == 0 ? 7 : i % 13 == 0 ? 5 : 4;
+        Progression loop;
+        const bool isUsual = i % 2 == 0;
+        if (isUsual) loop = typed (usual[(size_t) (i / 2) % usual.size()], r.beatsPerBar);
+        else for (int n = 1 + pick (12); n > 0; --n) loop.push_back ({ pick (12), pick (numQualities), (double) (1 + pick (8)), pick (4) == 0 ? pick (12) : -1 });
+        r.loop = Engine::normal (loop, r.beatsPerBar);
+        r.home = isUsual ? LoopFinding::keyOf (loop, true) : Home { pick (12), (Mode) pick (8) };
+        const auto& genre = data.genres[(size_t) i % data.genres.size()];
+        r.genre = genre.name;
+        r.richness = genre.richness;
+        r.near = (Near) (i % 3);
+        r.wanted = { 6, 10, 18 };
+        const auto ideas = engine.ideas (r);
+        ++requests;
+        const auto turning = std::count_if (ideas.begin(), ideas.end(), [] (const Idea& x) { return x.from == Idea::From::middle; }), going = std::count_if (ideas.begin(), ideas.end(), [] (const Idea& x) { return x.kind == Kind::go; });
+        if (isUsual) { few += going < 10; oneSided += turning < 3 || going - turning < 6; }
+        for (const auto& x : ideas)
+            if (x.from == Idea::From::middle && x.lead.empty()) for (size_t c = 0; c < x.prog.size() && beatsIn ({ x.prog.begin(), x.prog.begin() + (int) c }) < 0.5 * beatsIn (r.loop) - 0.01 && std::abs (beatsIn (r.loop) - 4 * r.beatsPerBar) < 0.01; ++c) changedEarly += c >= r.loop.size() || x.prog[c].root != r.loop[c].root;
+        for (auto kind : { Kind::color, Kind::swap, Kind::go })
+            if (isUsual && std::none_of (ideas.begin(), ideas.end(), [kind] (const Idea& x) { return x.kind == kind; })) ++none;
+        for (const auto& x : ideas)
+        {
+            bool ok = ! x.title.empty() && ! x.why.empty() && ! x.prog.empty() && x.shapes.size() == x.prog.size() && std::isfinite (x.score);
+            for (const auto& c : x.prog) ok = ok && c.beats >= 0.5 && ! (std::fmod (c.beats, 0.5) > 0.0) && ! nameOf (c, x.home).empty();
+            for (const auto& s : x.shapes) ok = ok && s[0] > 40 && s[0] < s[1] && s[1] < s[2] && s[2] < s[3] && s[3] < 90;
+            wrong += ok ? 0 : 1;
+            if (! ok) { std::printf ("       %s, %s %s: %s, %s | %s |", genre.name.c_str(), isUsual ? "usual" : "odd", keyName (r.home).c_str(), writeChords (r.loop, r.home, r.beatsPerBar).c_str(), x.title.c_str(), x.why.c_str()); for (size_t k = 0; k < x.prog.size(); ++k) std::printf (" %s(%g) %d %d %d %d", nameOf (x.prog[k], x.home).c_str(), x.prog[k].beats, x.shapes[k][0], x.shapes[k][1], x.shapes[k][2], x.shapes[k][3]); std::puts (""); }
+        }
+    }
+    check (std::to_string (requests) + " loops: every idea complete and playable", wrong == 0);
+    check ("something of each kind for every usual loop", none == 0);
+    check ("ten new sections or more for each: " + std::to_string (few) + " have fewer", few == 0);
+    check ("both from the middle and from the end: " + std::to_string (oneSided) + " don't", oneSided == 0);
+    check ("those from the middle keep the first half", changedEarly == 0);
+
+    // Songs that go on with their own chords, from another start, or late
+    for (const auto& c : { std::array<const char*, 3> { "G | D | Am7 | C D", "Em | D | Am7 | C D", "any" }, { "G | D | Am7 | C D", "Em | D | Am7 | C D", "rock" }, { "Em % % % | % % % % | C | %", "Em | % | A | C | Bm | %", "any" }, { "A | A/G# | Bm | Esus4 E", "F#m | C#m | D | E", "any" }, { "A | A/G# | Bm | Esus4 E", "F#m | C#m | D | E", "pop" }, { "A | A/G# | Bm | Esus4 E", "F#m | C#m | D | E", "rock" }, { "C G Am F", "F C G Am", "pop" }, { "C G Am F", "F G Am C", "pop" } })
+    {
+        Request q;
+        const auto loop = typed (c[0]), next = typed (c[1]);
+        q.loop = loop;
+        q.home = LoopFinding::keyOf (loop, true);
+        q.genre = c[2];
+        q.richness = q.genre == "any" ? Engine::richnessOf (loop) : 0.0;
+        q.wanted = { 6, 10, 18 };
+        int place = 0;
+        for (const auto& x : engine.ideas (q))
+            if (x.kind == Kind::go && x.lead.empty() && x.prog.size() == next.size() && std::equal (next.begin(), next.end(), x.prog.begin(), [] (const Chord& a, const Chord& b) { return a.root == b.root && a.family() == b.family() && std::abs (a.beats - b.beats) < 0.01; })) place = x.order;
+        std::printf ("       %s, %s: %s is number %d\n", c[0], c[2], c[1], place);
+        if (loop[0].root == 7) check ("the same way round from the relative minor, among the first few", place > 0 && place <= 6);
+        if (loop[0].root == 9) check ("the plainest pre-chorus, in the first half of the list", place > 0 && place <= 8);
+        if (loop[0].root == 4) check ("one from outside, and the next a bar late", place > 0);
+    }
+
+    // Always the same answer
+    Request r;
+    r.loop = typed ("Am F C G");
+    r.home = homeAt (9, true);
+    const auto once = engine.ideas (r), again = Engine (data).ideas (r);
+    bool same = once.size() == again.size() && ! once.empty();
+    for (size_t i = 0; same && i < once.size(); ++i) same = once[i].title == again[i].title && once[i].prog == again[i].prog && once[i].shapes == again[i].shapes;
+    check ("the same ideas each time", same);
+
+    engine.shouldStop = [] { return true; };
+    check ("gives up when it's told to", engine.ideas (r).empty());
+    r.loop.clear();
+    engine.shouldStop = nullptr;
+    check ("none for no loop", engine.ideas (r).empty());
+
+    Data bad;
+    check ("data that isn't its own is refused", ! bad.read ("") && ! bad.read ("move\tx\ty\tGo\t\t\t0,nonsense,4\twhy\ngenre\tany\t\t1\t0\n"));
+}
+
+//==============================================================================
+/** A loop as the detector would hear it: chords a little early or late, now and then a wrong one. */
+static std::vector<Heard> play (const Progression& loop, double bpm, double seconds, double wrongShare, unsigned seed, double from = 0.0)
+{
+    std::mt19937 random (seed);
+    std::uniform_real_distribution<double> chance (0.0, 1.0);
+    std::vector<Heard> heard;
+    double t = from;
+    for (size_t i = 0; t < from + seconds; ++i)
+    {
+        const auto& c = loop[i % loop.size()];
+        const double end = t + c.beats * 60.0 / bpm, late = heard.empty() ? 0.0 : (chance (random) - .5) * .12;
+        Heard h { t + late, end, c.root, c.quality };
+        if (chance (random) < wrongShare) h.root = wrap (h.root + 3 + (int) (random() % 6));
+        if (! heard.empty()) heard.back().end = h.start;
+        heard.push_back (h);
+        t = end;
+    }
+    return heard;
+}
+
+static void testLoops()
+{
+    std::printf ("Loops\n");
+    struct Case { const char* chords; double bpm; const char* key; };
+    for (const auto& c : { Case { "Am F C G", 97, "A minor" }, { "Dm7 G7 C A7", 120, "C major" }, { "C A7 D7 G7", 132, "C major" }, { "D % C G", 110, "D Mixolydian" }, { "A7 D7 A7 E7", 100, "A blues" },
+                           { "Em F", 90, "E Phrygian" }, { "Dm7 G7", 104, "D Dorian" }, { "Dm | G C |", 88, "C major" }, { "Bbm Gb Db Ab", 124, "Bb minor" }, { "G | D | Am7 | C D", 90, "G major" }, { "Em % | C % |", 100, "E minor" } })
+    {
+        const auto loop = typed (c.chords);
+        const auto heard = play (loop, c.bpm, 60.0, 0.0, 1);
+        const auto found = findLoop (heard, 4.0);
+        bool same = found.chords.size() == loop.size();
+        if (same)
+        {
+            same = false;
+            for (size_t turn = 0; turn < loop.size(); ++turn)
+            {
+                bool all = true;
+                for (size_t i = 0; i < loop.size(); ++i) all = all && found.chords[(i + turn) % loop.size()] == loop[i];
+                same = same || all;
+            }
+        }
+        check (std::string (c.chords) + ": its chords and their lengths", same);
+        checkIs ("    its key", keyName (found.home), c.key);
+        check ("    its tempo", std::abs (found.bpm - c.bpm) < 1.0);
+    }
+
+    // As it goes along
+    const auto loop = typed ("Am F C G");
+    const auto settledAt = [&] (double wrongShare)
+    {
+        LoopSettler settler;
+        const auto all = play (loop, 100.0, 90.0, wrongShare, 5);
+        for (double now = 0.25; now < 90.0; now += .25)
+        {
+            std::vector<Heard> soFar;
+            for (auto h : all) if (h.start < now) { h.end = std::min (h.end, now); soFar.push_back (h); }
+            if (settler.update (soFar, now, 4.0) && settler.loop.chords.size() == 4) return now;
+        }
+        return 999.0;
+    };
+    const double clean = settledAt (0.0), messy = settledAt (.1);
+    check ("settles within two and a half times round: " + std::to_string (clean) + " s", clean > 9.6 && clean < 24.0);
+    check ("and with one chord in ten wrong, within 60 s: " + std::to_string (messy) + " s", messy < 60.0);
+
+    // The verse, then a chorus it should move on to
+    auto song = play (loop, 100.0, 38.0, 0.0, 1);
+    const auto chorus = play (typed ("F G Em Am"), 100.0, 60.0, 0.0, 2, song.back().end);
+    song.insert (song.end(), chorus.begin(), chorus.end());
+    LoopSettler settler;
+    settler.update (song, song.back().end, 4.0);
+    std::printf ("       %s, match %.2f\n", writeChords (settler.loop.chords, settler.loop.home, 4.0).c_str(), settler.loop.match);
+    check ("goes by the section that's playing now", settler.loop.chords.size() == 4 && std::any_of (settler.loop.chords.begin(), settler.loop.chords.end(), [] (const Chord& c) { return c.root == 4; }));
+
+    check ("nothing from nothing", ! findLoop ({}, 4.0).isValid() && ! lastOf ({}, 4, 4.0).isValid());
+    check ("nothing from silence", ! findLoop ({ { 0, 60, -1, triad } }, 4.0).isValid());
+    const auto last = lastOf (play (typed ("Am F C G Dm E"), 100.0, 14.0, 0.0, 1), 4, 4.0);
+    checkIs ("the last few chords", writeChords (last.chords, last.home, 4.0), "C G Dm E");
+    check ("one chord held", lastOf ({ { 0, 200, 9, minorTriad } }, 4, 4.0).chords.size() == 1);
+}
+
+//==============================================================================
+/** The last few chords, when it's stopped before there's a loop. */
+static void testLast()
+{
+    std::printf ("The last few chords\n");
+    const auto cut = lastOf ({ { 0.0, 2.4, 0, triad }, { 2.4, 4.0, 5, major7 } }, 4, 4.0);
+    check ("one that's cut off is as long as the other", cut.chords.size() == 2 && ! (cut.chords[0].beats < 4.0) && ! (cut.chords[1].beats < 4.0) && std::abs (cut.bpm - 100.0) < .1);
+    const auto fast = lastOf ({ { 0.0, 1.0, 9, minorTriad }, { 1.0, 2.0, 5, triad }, { 2.0, 2.6, 0, triad } }, 4, 4.0);
+    check ("two to a bar if they're quick", fast.chords.size() == 3 && std::abs (fast.chords[2].beats - 2.0) < .01 && std::abs (fast.bpm - 120.0) < .1);
+    const auto slow = lastOf ({ { 0.0, 30.0, 9, minorTriad }, { 30.0, 33.0, 5, triad } }, 4, 4.0);
+    check ("within a tempo people play, however long", slow.bpm >= 40.0 && slow.bpm <= 240.0);
+}
+
+static void testText()
+{
+    std::printf ("Typed chords\n");
+    const Home a = homeAt (9, true);
+    const auto roundTrip = [&] (const char* text, const char* expected, const Home& home = homeAt (0), double bar = 4.0) { checkIs (text, writeChords (typed (text, bar), home, bar), expected); };
+    roundTrip ("Am F C G", "Am F C G", a);
+    roundTrip ("am, f, c, g", "Am F C G", a);
+    roundTrip ("| Am F | C G/B |", "Am F | C G/B", a);
+    roundTrip ("Am % F", "Am % F", a);
+    roundTrip ("Am % F G | C", "Am F G | C", a);
+    roundTrip ("Am % % F | C", "Am % % F | C", a);
+    roundTrip ("Am | F C G", "Am | F C G", a);
+    roundTrip ("Am F |", "Am F |", a);
+    roundTrip ("Am F G | C", "Am F G | C", a, 3.0);
+    roundTrip ("Cmaj7 Dmin7 G13 C6/9", "Cmaj7 Dm7 G13 C6/9");
+    roundTrip ("Bm7b5 E7#5#9 Am9 D/F#", "Bm7b5 E7#5#9 Am9 D/F#");
+    roundTrip ("Csus C2 Faug Gdim", "Csus4 Csus2 Faug Gdim7");
+
+    // Every chord it can name, it can read back
+    bool all = true;
+    for (int root = 0; root < 12; ++root) for (int q = 0; q < numQualities; ++q) for (int tonic = 0; tonic < 12; ++tonic)
+    {
+        Chord read, chord { root, q };
+        const bool ok = readChord (nameOf (chord, homeAt (tonic)), read);
+        all = all && ok && read.root == root && infoFor (read.quality).suffix == std::string (infoFor (q).suffix);
+    }
+    check ("reads every name it writes", all);
+
+    for (const char* bad : { "", "   ", "H", "Am Fzz", "C/H", "C D E F G |", "|||" })
+    {
+        std::string error;
+        check (std::string ("refuses \"") + bad + "\"", readChords (bad, 4.0, error).empty() && ! error.empty());
+    }
+    std::string tooLong, error;
+    for (int i = 0; i < 100; ++i) tooLong += "C G ";
+    check ("refuses a hundred bars", readChords (tooLong, 4.0, error).empty() && ! error.empty());
+}
+
+//==============================================================================
+static void testPlayer()
+{
+    std::printf ("Player\n");
+    const double rate = 48000.0;
+    Voicer voicer;
+    const auto part = [&voicer] (const Progression& p) { Score::Part out { p, {} }; double cost = 0.0; voicer.voice (p, 0, out.shapes, cost); return out; };
+    const auto score = Score::make ({ part (typed ("Am F C G")), part (typed ("Am9 Fmaj9 C6/9 G13")) }, { 0, 1.5, 2.5 }, Groove::forGenre ("pop"), 4.0, 120.0);
+    check ("eight bars, eight chords", score.beats > 31.9 && score.beats < 32.1 && score.spans.size() == 8);
+    check ("in order", std::is_sorted (score.notes.begin(), score.notes.end(), [] (const auto& x, const auto& y) { return x.at < y.at; }));
+    check ("bass low, chords above it", std::all_of (score.spans.begin(), score.spans.end(), [] (const auto& s) { return s.bass >= 33 && s.bass < 50 && s.bass < s.shape[0] && wrap (s.bass - s.chord.low()) == 0; }));
+
+    Player player;
+    player.setHeard (false, true);        // drums are all clicks, so they're tried on their own below
+    player.prepare (rate);
+    const int block = 512;
+    std::vector<float> left, right;
+    const auto run = [&] (double seconds)
+    {
+        const auto blocks = (int) (seconds * rate / block);
+        for (int b = 0; b < blocks; ++b)
+        {
+            left.resize (left.size() + block);
+            right.resize (right.size() + block);
+            player.add (left.data() + left.size() - block, right.data() + right.size() - block, block, 1.0f, 1.0f);
+        }
+    };
+    const auto peakOf = [] (const std::vector<float>& x, size_t from = 0) { float p = 0; for (size_t i = from; i < x.size(); ++i) p = std::max (p, std::abs (x[i])); return p; };
+    // The largest change in slope: a click stands far above what notes do
+    const auto roughest = [] (const std::vector<float>& x) { float p = 0; for (size_t i = 2; i < x.size(); ++i) p = std::max (p, std::abs (x[i] - 2 * x[i - 1] + x[i - 2])); return p; };
+
+    run (1.0);
+    check ("silent until it's given something", ! (peakOf (left) > 0.0f));
+    left.clear(); right.clear();
+    player.play (&score);
+    run (20.0);         // round once, and on
+    const double beat = player.getBeat(), expected = std::fmod ((double) left.size() / rate * 2.0, 32.0);
+    check ("keeps time as it comes round", std::abs (beat - expected) < .001);
+    const float peak = std::max (peakOf (left), peakOf (right)), usual = roughest (left);
+    std::printf ("       peak %.3f, roughest %.4f\n", (double) peak, (double) usual);
+    check ("loud enough, and well within full scale", peak > .2f && peak < .85f);
+    check ("every sample a number", std::all_of (left.begin(), left.end(), [] (float x) { return std::isfinite (x); }));
+
+    const auto before = left.size();
+    const auto other = Score::make ({ part (typed ("F G Em Am")) }, { 0, 1, 2, 3 }, Groove::forGenre ("pop"), 4.0, 90.0);
+    player.play (&other);
+    run (2.0);
+    player.play (nullptr);
+    run (4.0);
+    check ("no click as it's changed or stopped", roughest (left) < 1.4f * usual);
+    check ("silent soon after it's stopped", peakOf (left, before + (size_t) (4.0 * rate)) < .0005f && ! player.isSounding());
+
+    // Any tempo and rate, the fullest rhythm
+    bool finite = true;
+    float loudest = 0.0f;
+    for (double r : { 8000.0, 44100.0, 192000.0 }) for (double bpm : { 40.0, 240.0 })
+    {
+        const auto fast = Score::make ({ part (typed ("Bm11 Bb13 Am9 Ab9#11")) }, { 0, 0.75, 1.5, 2.25, 3, 3.5 }, Groove::forGenre ("pop"), 4.0, bpm);
+        Player p;
+        p.prepare (r);
+        p.play (&fast);
+        std::vector<float> l (r > 1.0e5 ? 400000 : 200000), rr (l.size());
+        p.add (l.data(), rr.data(), (int) l.size(), 1.0f, 1.0f);
+        for (float x : l) finite = finite && std::isfinite (x);
+        loudest = std::max (loudest, peakOf (l));
+    }
+    std::printf ("       loudest %.3f\n", (double) loudest);
+    check ("at any rate and tempo", finite && loudest < 1.0f);
+}
+
+/** Every genre's drums and bass, in every meter. */
+static void testGrooves (const Data& data)
+{
+    std::printf ("Grooves\n");
+    Voicer voicer;
+    const auto part = [&voicer] (Progression p) { Score::Part out { p, {} }; double cost = 0.0; voicer.voice (p, 0, out.shapes, cost); return out; };
+    bool known = true, whole = true, ordered = true, inside = true, inRange = true, everyChord = true, sounds = true;
+    float loudest = 0.0f;
+    for (const auto& genre : data.genres)
+    {
+        const auto& groove = Groove::forGenre (genre.name);
+        known = known && (genre.name == "any" || &groove != &Groove::forGenre ("any"));
+        for (const auto& l : groove.drums) if (const auto n = std::string (l.hits).size(); n != 12 && n != 16 && n != 24 && n != 32) whole = false;
+        if (const auto n = std::string (groove.bass).size(); n != 12 && n != 16 && n != 32) whole = false;
+
+        for (double bar : { 3.0, 4.0, 5.0, 7.0 })
+        {
+            Progression p;
+            for (int root : { 9, 5, 0, 7, 11 }) p.push_back ({ root, root == 11 ? (int) halfDiminished7 : root == 9 ? (int) minorTriad : (int) triad, root == 0 ? 1.0 : root == 7 ? bar - 1.0 : bar });
+            p.push_back (Chord { 2, minorTriad, bar }.over (5));
+            const auto score = Score::make ({ part (p) }, genre.rhythm, groove, bar, 120.0);
+            ordered = ordered && std::is_sorted (score.notes.begin(), score.notes.end(), [] (const auto& x, const auto& y) { return x.at < y.at; })
+                              && std::is_sorted (score.hits.begin(), score.hits.end(), [] (const auto& x, const auto& y) { return x.at < y.at; });
+            for (const auto& h : score.hits) inside = inside && h.at >= 0.0 && h.at < score.beats;
+            for (const auto& n : score.notes) { inside = inside && n.at >= 0.0 && n.at < score.beats && n.beats > 0.0; if (n.isBass) inRange = inRange && n.note >= 28 && n.note <= 54; }
+            for (const auto& s : score.spans)
+                everyChord = everyChord && std::any_of (score.notes.begin(), score.notes.end(), [&s] (const auto& n) { return n.isBass && n.at >= s.from && n.at < s.to; });
+
+            Player player;
+            player.prepare (44100.0);
+            const auto energyWith = [&] (bool drums, bool bass)
+            {
+                player.setHeard (drums, bass);
+                player.reset();
+                player.play (&score);
+                std::vector<float> l (44100 * 4), rr (l.size());
+                player.add (l.data(), rr.data(), (int) l.size(), 1.0f, 1.0f);
+                double sum = 0.0;
+                for (float x : l) { loudest = std::max (loudest, std::abs (x)); sum += (double) x * x; sounds = sounds && std::isfinite (x); }
+                return sum;
+            };
+            const double keys = energyWith (false, false), withBass = energyWith (false, true), all = energyWith (true, true);
+            sounds = sounds && withBass > 1.02 * keys && (groove.drums.empty() ? all >= withBass * .999 : all > 1.02 * withBass);
+        }
+    }
+    std::printf ("       loudest %.3f\n", (double) loudest);
+    check ("every genre has its own", known);
+    check ("patterns are whole bars", whole);
+    check ("in order, and within the score", ordered && inside);
+    check ("the bass stays low, and every chord has it", inRange && everyChord);
+    check ("drums and bass can each be heard, and switched off", sounds && loudest < 1.0f);
+}
+
+/** Loops as they are on the way to being put in by hand: any length, whole bars or not. */
+static void testUnfinished (const Data& data)
+{
+    std::printf ("Unfinished loops\n");
+    Engine engine (data);
+    bool whole = true;
+    for (const auto& beats : std::vector<std::vector<double>> { { 1 }, { 4 }, { 4, 3 }, { 5 }, { 2, 2, 1 }, { 4, 4, 4, 1 }, { 8, 7 }, { 4, 4, 4, 4, 4 } })
+        for (double bar : { 3.0, 4.0, 7.0 })
+        {
+            Request r;
+            for (size_t i = 0; i < beats.size(); ++i) r.loop.push_back ({ (int) (i * 5 + 9) % 12, i % 2 == 0 ? (int) minorTriad : (int) triad, beats[i] });
+            r.home = LoopFinding::keyOf (r.loop, true);
+            r.loop = Engine::normal (r.loop, bar);
+            r.beatsPerBar = bar;
+            r.wanted = { 6, 10, 18 };
+            for (const auto& idea : engine.ideas (r))
+                whole = whole && ! idea.prog.empty() && idea.shapes.size() == idea.prog.size() && std::all_of (idea.prog.begin(), idea.prog.end(), [] (const Chord& c) { return c.beats > 0.0; });
+        }
+    check ("their ideas are all there", whole);
+}
+
+/** What's said about ideas is true of their chords. */
+static void testTheory (const Data& data)
+{
+    std::printf ("Theory\n");
+    const auto g = homeAt (7);
+    const auto numerals = [] (const char* chords, const Home& home) { std::string out; for (const auto& e : Explainer::explain (typed (chords), home)) out += (out.empty() ? "" : " ") + e.numeral; return out; };
+    check ("numerals", numerals ("G D Am7 C", g) == "I V ii7 IV" && numerals ("Am F C G", homeAt (9, true)) == "i ♭VI ♭III ♭VII");
+    check ("a five of something else", numerals ("G E7 Am D", g) == "I V7/ii ii V");
+    check ("a tritone substitute", numerals ("G Eb7 D7 G", g).find ("sub V7/V") != std::string::npos);
+    check ("a minor four", Explainer::explain (typed ("G Cm G D"), g)[1].device == Explained::Device::minorFour);
+    check ("in minor, a seventh on the four that falls a fifth is a five", Explainer::explain (typed ("Am D7 G E7"), homeAt (9, true))[1].numeral == "V7/♭VII");
+
+    Engine engine (data);
+    int ideas = 0, without = 0;
+    bool filled = true, isTrue = true;
+    for (const char* loop : { "G D | Am7 | C D | G", "Am F C G", "Em % C %", "Cmaj7 Am7 Dm7 G7", "E7 A7 E7 B7", "A | A/G# | Bm | Esus4 E", "C D C D" })
+        for (const char* genre : { "any", "jazz", "film score" })
+        {
+            Request r;
+            r.loop = Engine::normal (typed (loop), 4.0);
+            r.home = LoopFinding::keyOf (r.loop, true);
+            r.genre = genre;
+            r.wanted = { 6, 10, 18 };
+            for (const auto& idea : engine.ideas (r))
+            {
+                ++ideas;
+                const auto each = Explainer::explain (idea.prog, idea.home);
+                filled = filled && each.size() == idea.prog.size() && std::all_of (each.begin(), each.end(), [] (const auto& e) { return ! e.numeral.empty() && e.role.size() > 5 && e.role.back() == '.'; });
+                const auto lessons = Explainer::lessons (idea, r.home);
+                without += lessons.empty();
+                for (const auto& l : lessons)
+                {
+                    filled = filled && ! l.text.empty() && ! l.deeper.empty() && l.text.back() == '.' && l.deeper.back() == '.' && l.text.find ("  ") == std::string::npos;
+                    if (l.heading == "Other chords of the key" || l.heading == "Staying in the key")
+                        for (const auto& c : idea.prog) isTrue = isTrue && within (c.over (-1).notes(), idea.home.scale());
+                }
+            }
+        }
+    std::printf ("       %d ideas, %d with nothing to say\n", ideas, without);
+    check ("every chord and idea has its explanation", filled && ideas > 200 && without * 20 < ideas);
+    check ("what's said to be in the key is", isTrue);
+}
+
+int main (int argc, char** argv)
+{
+    std::ifstream in (argc > 1 ? argv[1] : "");
+    std::stringstream text;
+    text << in.rdbuf();
+    Data data;
+    if (! data.read (text.str()))
+    {
+        std::printf ("FAILED can't read the data\n");
+        return 1;
+    }
+    testIdeas (data);
+    testLoops();
+    testLast();
+    testText();
+    testPlayer();
+    testGrooves (data);
+    testUnfinished (data);
+    testTheory (data);
+    std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
+    return failures == 0 ? 0 : 1;
+}

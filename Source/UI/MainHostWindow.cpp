@@ -1597,7 +1597,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             { "Headphones",         { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
             { "Amps and Cabinets",  { "Guitar Amp", "Bass Amp", "NAM Loader", "IR Loader" } },
             { "Effects",            { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Rotary", "Saturation", "Tape Echo", "Tremolo" } },
-            { "Tuning",             { "Tuner", "Chords" } },
+            { "Tuning",             { "Tuner", "Chords", "Harmony Ideas" } },
             { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
             { "Loops",              { "Looper", "Loop Player" } },
             { "Record and Play",    { "Audio Recorder", "Player", "Metronome" } },

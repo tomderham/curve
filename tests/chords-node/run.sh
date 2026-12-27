@@ -16,5 +16,7 @@ clang++ $flags -Wall -Wextra -c "$here/test_chords_node.cpp" -o "$out/test.o"
 # shellcheck disable=SC2086
 clang++ $flags -Wall -Wextra -c "$src/Plugins/ChordsNode.cpp" -o "$out/node.o"
 # shellcheck disable=SC2086
-clang++ -fsanitize=address,undefined "$out/test.o" "$out/node.o" $objects $frameworks -o "$out/test_chords_node"
+clang++ $flags -Wall -Wextra -c "$src/Plugins/ChordListener.cpp" -o "$out/listener.o"
+# shellcheck disable=SC2086
+clang++ -fsanitize=address,undefined "$out/test.o" "$out/node.o" "$out/listener.o" $objects $frameworks -o "$out/test_chords_node"
 "$out/test_chords_node"
