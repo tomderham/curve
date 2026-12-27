@@ -155,7 +155,6 @@ PitchNode::PitchNode()
 
 PitchNode::~PitchNode()
 {
-    cancelPendingUpdate();
 }
 
 InternalParameter* PitchNode::add (std::unique_ptr<InternalParameter> p)
@@ -459,7 +458,7 @@ void PitchNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
             if (newLatency != wantedLatency.load())
             {
                 wantedLatency.store (newLatency);
-                triggerAsyncUpdate();
+                news.notify();
             }
         }
     }
@@ -546,7 +545,7 @@ void PitchNode::finishMatch()
     matchRunning = false;
     matchStopRequested = false;
     matchFinished = true;
-    triggerAsyncUpdate();
+    news.notify();
 }
 
 PitchNode::MatchStatus PitchNode::getMatchStatus() const
@@ -560,7 +559,7 @@ PitchNode::MatchStatus PitchNode::getMatchStatus() const
     return status;
 }
 
-void PitchNode::handleAsyncUpdate()
+void PitchNode::takeNews()
 {
     if (const int latency = wantedLatency.load(); latency != getLatencySamples())
         setLatencySamples (latency);

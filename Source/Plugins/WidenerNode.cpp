@@ -91,7 +91,6 @@ WidenerNode::WidenerNode()
 
 WidenerNode::~WidenerNode()
 {
-    cancelPendingUpdate();
 }
 
 InternalParameter* WidenerNode::add (std::unique_ptr<InternalParameter> parameter)
@@ -314,7 +313,7 @@ void WidenerNode::resetModel (int model) noexcept
     }
 }
 
-void WidenerNode::handleAsyncUpdate()
+void WidenerNode::reportLatency()
 {
     if (const int latency = wantedLatency.load(); latency != getLatencySamples())
         setLatencySamples (latency);
@@ -529,7 +528,7 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
                 resetModel (activeModel);
                 dipping = false;
                 wantedLatency.store (runningLatency);
-                triggerAsyncUpdate();
+                latencyChanged.notify();
             }
         }
     }

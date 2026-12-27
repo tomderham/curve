@@ -41,7 +41,6 @@ ChordsNode::ChordsNode()
 
 ChordsNode::~ChordsNode()
 {
-    cancelPendingUpdate();
     stopTimer();
 }
 
@@ -129,7 +128,7 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
     const int wanted = delaySamples();
 
     if (const int latency = bypassed ? 0 : wanted; wantedLatency.exchange (latency) != latency)
-        triggerAsyncUpdate();
+        latencyChanged.notify();
 
     for (int n = 0; n < numSamples; ++n)
     {

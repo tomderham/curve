@@ -584,18 +584,11 @@ PlayerNode::PlayerNode()
     auto levelP = std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (0.0f, 1.0f), 1.0f, levelOptions);
     levelParam = levelP.get();
     addHostedParameter (std::move (levelP));
-
-    readAhead.startThread (juce::Thread::Priority::normal);
-    transport.addChangeListener (this);
 }
 
 PlayerNode::~PlayerNode()
 {
     cancelPendingUpdate();
-    transport.removeChangeListener (this);
-    transport.setSource (nullptr);
-    readerSource = nullptr;
-    readAhead.stopThread (1000);
 
     for (auto* p : { playParam, stopParam, nextParam, previousParam })
         p->removeListener (this);
@@ -660,32 +653,28 @@ void PlayerNode::moveFile (int index, int newIndex)
 // Opens the track, ready to play from its start
 void PlayerNode::load (int index)
 {
-    playingToEnd = false;
-    transport.stop();
-    transport.setSource (nullptr);
-    readerSource = nullptr;
+    track.stop();
     currentIndex = juce::jlimit (0, juce::jmax (0, playlist.size() - 1), index);
 
-    // Not an empty file, which, repeated, would divide by its length. setSource() prepares it, if
-    // the transport has been
+    // Not an empty file, which, repeated, would divide by its length
     if (std::unique_ptr<juce::AudioFormatReader> reader { formatManager.createReaderFor (playlist[currentIndex]) };
         reader != nullptr && reader->lengthInSamples > 0 && reader->sampleRate > 0.0)
     {
         const auto rate = reader->sampleRate;
-        readerSource = std::make_unique<juce::AudioFormatReaderSource> (reader.release(), true);
-        readerSource->setLooping (atEnd == AtEnd::repeat);
-        transport.setSource (readerSource.get(), 32768, &readAhead, rate, 2);
+        track.setLooping (atEnd == AtEnd::repeat);
+        track.setSource (std::make_unique<juce::AudioFormatReaderSource> (reader.release(), true), rate);
+    }
+    else
+    {
+        track.setSource (nullptr, 0.0);
     }
 
-    shownLength.store (transport.getLengthInSeconds());
-    shownPosition.store (0.0);
     sendChangeMessage();
 }
 
 void PlayerNode::setPosition (double seconds)
 {
-    transport.setPosition (seconds);
-    shownPosition.store (transport.getCurrentPosition());
+    track.setPosition (seconds);
 }
 
 void PlayerNode::selectTrack (int index, bool andPlay)
@@ -700,24 +689,22 @@ void PlayerNode::play()
 {
     Curve::AudioWake::request();
 
-    if (readerSource == nullptr && ! playlist.isEmpty())
+    if (! track.hasSource() && ! playlist.isEmpty())
         load (currentIndex);
 
-    if (readerSource == nullptr)
+    if (! track.hasSource())
         return;
 
-    if (transport.hasStreamFinished())
+    if (track.isAtEnd())
         setPosition (0.0);
 
-    playingToEnd = true;
-    transport.start();
+    track.start();
     sendChangeMessage();
 }
 
 void PlayerNode::pause()
 {
-    playingToEnd = false;
-    transport.stop();
+    track.stop();
     sendChangeMessage();
 }
 
@@ -753,23 +740,18 @@ void PlayerNode::previous()
 void PlayerNode::setAtEnd (AtEnd newAtEnd)
 {
     atEnd = newAtEnd;
-
-    if (readerSource != nullptr)
-        readerSource->setLooping (atEnd == AtEnd::repeat);
+    track.setLooping (atEnd == AtEnd::repeat);
 }
 
-// A track that was playing ended by itself: what's next. The transport says it's stopped after
-// the stop, so whether it was stopped on purpose is kept until then, rather than only during it
-void PlayerNode::changeListenerCallback (juce::ChangeBroadcaster*)
+// A track that was playing ended by itself: what's next. It may have been moved or paused since
+void PlayerNode::trackEnded()
 {
-    if (playingToEnd && readerSource != nullptr && ! transport.isPlaying() && transport.hasStreamFinished())
+    if (track.hasPlayedToEnd())
     {
-        playingToEnd = false;
-
         if (atEnd == AtEnd::next && currentIndex + 1 < playlist.size())
             selectTrack (currentIndex + 1, true);
         else
-            setPosition (0.0);
+            stop();
     }
 
     sendChangeMessage();
@@ -813,18 +795,13 @@ void PlayerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     currentBlockSize = juce::jmax (1, samplesPerBlock);
     playBuffer.setSize (2, currentBlockSize);
-
-    // Twice: the transport prepares its resampler before setting the ratio for the new rate, so a
-    // track at a higher rate than the interface's would otherwise resize it on the audio thread
-    transport.prepareToPlay (currentBlockSize, currentSampleRate);
-    transport.prepareToPlay (currentBlockSize, currentSampleRate);
+    track.prepare (currentSampleRate);
     level.reset (currentSampleRate, 0.05);
     level.setCurrentAndTargetValue (levelParam->get());
 }
 
 void PlayerNode::releaseResources()
 {
-    transport.releaseResources();
 }
 
 void PlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -843,8 +820,7 @@ void PlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
     for (int done = 0; done < numSamples;)
     {
         const auto chunk = juce::jmin (numSamples - done, playBuffer.getNumSamples());
-        juce::AudioSourceChannelInfo info (&playBuffer, 0, chunk);
-        transport.getNextAudioBlock (info);
+        track.read (playBuffer.getWritePointer (0), playBuffer.getWritePointer (1), chunk);
 
         level.setTargetValue (levelParam->get());
 
@@ -867,9 +843,6 @@ void PlayerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
 
         done += chunk;
     }
-
-    // For the editor, which reads it rather than the transport (see getPosition())
-    shownPosition.store (transport.getCurrentPosition(), std::memory_order_relaxed);
 }
 
 void PlayerNode::getStateInformation (juce::MemoryBlock& destData)
@@ -898,10 +871,10 @@ void PlayerNode::setStateInformation (const void* data, int sizeInBytes)
         atEnd = (AtEnd) juce::jlimit (0, 2, xml->getIntAttribute ("atEnd"));
         levelParam->setValueNotifyingHost ((float) xml->getDoubleAttribute ("level", 1.0));
 
-        const auto track = xml->getIntAttribute ("track");
+        const auto index = xml->getIntAttribute ("track");
 
         // The same playlist and track, e.g. a scene switch that only changes the level: left playing
-        if (files == playlist && track == currentIndex && readerSource != nullptr)
+        if (files == playlist && index == currentIndex && track.hasSource())
         {
             setAtEnd (atEnd);
             sendChangeMessage();
@@ -909,7 +882,7 @@ void PlayerNode::setStateInformation (const void* data, int sizeInBytes)
         }
 
         playlist = files;
-        load (track);
+        load (index);
     }
 }
 

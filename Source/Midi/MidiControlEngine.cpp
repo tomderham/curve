@@ -182,8 +182,10 @@ void MidiControlEngine::rebuildTable()
 
     newTable->programChangeSelectsPreset = isProgramChangePresetSelectEnabled();
 
+    // Swapped, so the old one is freed after the lock, which the MIDI threads spin on
+    std::shared_ptr<const Table> replaced = std::move (newTable);
     const SpinLock::ScopedLockType sl (tableLock);
-    table = std::move (newTable);
+    std::swap (table, replaced);
 }
 
 void MidiControlEngine::updateCapturing()

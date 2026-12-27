@@ -34,6 +34,7 @@
 
 #pragma once
 
+#include "AudioThreadNotifier.h"
 #include "PresetTemplate.h"
 #include "../UI/PluginWindow.h"
 #include "../UI/LoginItemManager.h"
@@ -541,49 +542,67 @@ public:
     // or engine changes), so the delays that line up parallel paths follow it: JUCE's graph reads
     // latencies only when it rebuilds. Declared before the graph, so it outlives the plug-ins it
     // listens to
+    // Plug-ins report on whichever thread they like, the audio thread included, so there it's only
+    // passed on, and what changed is found on the message thread
     struct LatencyWatcher final : public AudioProcessorListener
     {
         std::function<void()> onLatencyChanged;
 
-        /** The plug-ins' latencies as they are now, which later reports are compared with. */
+        /** The plug-ins there are now. One that's known keeps the latency it was last seen with, so a
+            change that's still to be looked at isn't missed. */
         void remember (const Array<AudioProcessor*>& processors)
         {
-            const std::lock_guard<std::mutex> lockHeld (mutex);
-            latencies.clear();
+            std::map<AudioProcessor*, int> now;
 
             for (auto* processor : processors)
-                latencies[processor] = processor->getLatencySamples();
+            {
+                const auto known = latencies.find (processor);
+                now[processor] = known != latencies.end() ? known->second : processor->getLatencySamples();
+            }
+
+            latencies = std::move (now);
         }
+
+        void forget (AudioProcessor& processor)   { latencies.erase (&processor); }
 
         void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
 
-        // JUCE's default change details say the latency changed whenever anything did, and the
-        // graph reports a change to every node it rebuilds with, so only a latency that really is
-        // different counts: else each rebuild set off another, until the stack ran out
-        void audioProcessorChanged (AudioProcessor* processor, const ChangeDetails& details) override
+        void audioProcessorChanged (AudioProcessor*, const ChangeDetails& details) override
         {
-            if (! details.latencyChanged || processor == nullptr || onLatencyChanged == nullptr)
-                return;
-
-            {
-                const std::lock_guard<std::mutex> lockHeld (mutex);
-                const auto latency = processor->getLatencySamples();
-                const auto known = latencies.find (processor);
-
-                if (known == latencies.end() || known->second == latency)
-                    return;
-
-                known->second = latency;
-            }
-
-            onLatencyChanged();
+            if (details.latencyChanged)
+                changed.notify();
         }
 
+        /** The processors in the graph, to look at. */
+        std::function<Array<AudioProcessor*>()> getProcessors;
+
     private:
-        std::mutex mutex;   // reports come from whichever thread the plug-in makes them on
-        std::map<AudioProcessor*, int> latencies;
+        // JUCE's default change details say the latency changed whenever anything did, and the
+        // graph reports a change to every node it rebuilds with, so only a latency that really is
+        // different counts: else each rebuild set off another
+        void look()
+        {
+            bool isDifferent = false;
+
+            for (auto* processor : getProcessors())
+            {
+                if (const auto known = latencies.find (processor); known != latencies.end())
+                {
+                    const auto latency = processor->getLatencySamples();
+                    isDifferent = isDifferent || known->second != latency;
+                    known->second = latency;
+                }
+            }
+
+            if (isDifferent)
+                onLatencyChanged();
+        }
+
+        std::map<AudioProcessor*, int> latencies;   // message thread only
+        Curve::AudioThreadNotifier changed { [this] { look(); } };
     };
     LatencyWatcher latencyWatcher;
+    Array<AudioProcessor*> getPluginProcessors() const;
     void watchLatencies();   // the plug-ins in the graph now; again after adding some
     void stopWatchingLatencies();
 

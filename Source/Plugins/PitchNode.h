@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "AudioThreadNotifier.h"
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "PitchHighEngine.h"
@@ -44,8 +45,7 @@
 */
 class PitchNode : public juce::AudioPluginInstance,
                   public Curve::HasLiveView,
-                  public Curve::HasEffectPresets,
-                  private juce::AsyncUpdater
+                  public Curve::HasEffectPresets
 {
 public:
     PitchNode();
@@ -116,7 +116,7 @@ public:
     static constexpr double matchSeconds = 20.0, minimumMatchSeconds = 5.0, minimumConfidence = 0.4;
 
 private:
-    void handleAsyncUpdate() override;
+    void takeNews();   // from the audio thread: a new latency, or a match finished
     void updateControls();
     InternalParameter* add (std::unique_ptr<InternalParameter> p);
 
@@ -179,6 +179,9 @@ private:
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, engage, treadle, quality, delay as they are
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
     Curve::EffectPresets presets { "Pitch", makeFactoryPresets(), { "bypass", "engage", "treadle", "quality", "delay" } };
+
+    // Last, so it goes first. Told from the audio thread
+    Curve::AudioThreadNotifier news { [this] { takeNews(); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PitchNode)
 };

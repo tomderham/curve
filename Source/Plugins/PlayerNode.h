@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "TrackPlayer.h"
 
 //==============================================================================
 /**
@@ -30,8 +31,7 @@
 class PlayerNode final : public juce::AudioPluginInstance,
                          public juce::ChangeBroadcaster,
                          private juce::AudioProcessorParameter::Listener,
-                         private juce::AsyncUpdater,
-                         private juce::ChangeListener
+                         private juce::AsyncUpdater
 {
 public:
     PlayerNode();
@@ -51,17 +51,15 @@ public:
     void moveFile (int index, int newIndex);
     void selectTrack (int index, bool andPlay);
 
-    bool isPlaying() const                                          { return transport.isPlaying(); }
+    bool isPlaying() const                                          { return track.isPlaying(); }
     void play();
     void pause();
     void stop();
     void next();
     void previous();
 
-    // As last played, and as loaded: asking the transport takes its lock, which the audio thread
-    // would then wait for, many times a second as the editor's drawn
-    double getPosition() const                                      { return shownPosition.load(); }
-    double getLength() const                                        { return shownLength.load(); }
+    double getPosition() const                                      { return track.getPosition(); }
+    double getLength() const                                        { return track.getLength(); }
     void setPosition (double seconds);
 
     AtEnd getAtEnd() const noexcept                                 { return atEnd; }
@@ -105,21 +103,16 @@ private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
     void handleAsyncUpdate() override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void trackEnded();
 
     void load (int index);
 
     juce::AudioFormatManager formatManager;
-    juce::TimeSliceThread readAhead { "Curve Player" };
-    juce::AudioTransportSource transport;
-    std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
     juce::AudioBuffer<float> playBuffer;
 
     juce::Array<juce::File> playlist;
     int currentIndex = 0;
     AtEnd atEnd = AtEnd::stop;
-    bool playingToEnd = false; // Playing, rather than stopped, paused or newly loaded: it goes on when the track ends
-    std::atomic<double> shownPosition { 0.0 }, shownLength { 0.0 };
 
     InternalParameter* playParam = nullptr;
     InternalParameter* stopParam = nullptr;
@@ -131,6 +124,9 @@ private:
     juce::LinearSmoothedValue<float> level { 1.0f };
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
+
+    // Last, so it goes first
+    Curve::TrackPlayer track { [this] { trackEnded(); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PlayerNode)
 };

@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "AudioThreadNotifier.h"
 #include "ChordListener.h"
 #include "InternalParameter.h"
 
@@ -35,7 +36,6 @@
     The audio is delayed either way.
 */
 class ChordsNode : public juce::AudioPluginInstance,
-                   private juce::AsyncUpdater,
                    private juce::Timer
 {
 public:
@@ -102,7 +102,6 @@ private:
     // The latency follows the delay and bypass, once they've settled: each change rebuilds the graph,
     // so not at every step as the delay's dragged
     int delaySamples() const noexcept;
-    void handleAsyncUpdate() override   { startTimer (250); }
     void timerCallback() override;
     std::atomic<int> wantedLatency { 0 };
 
@@ -118,6 +117,9 @@ private:
 
     double preparedRate = 48000.0;
     ChordListener listener;             // after what its timing uses
+
+    // Last, so it goes first. Told from the audio thread
+    Curve::AudioThreadNotifier latencyChanged { [this] { startTimer (250); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordsNode)
 };

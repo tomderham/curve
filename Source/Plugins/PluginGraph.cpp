@@ -105,16 +105,9 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl, Ro
     newDocument();
     graph.addListener (this);
 
-    // From whichever thread the plug-in reports it on, and maybe from inside a rebuild: a rebuild
-    // of its own, on the message thread, once that's done
-    latencyWatcher.onLatencyChanged = [weakSelf = WeakReference<PluginGraph> (this)]
-    {
-        MessageManager::callAsync ([weakSelf]
-        {
-            if (auto* self = weakSelf.get())
-                self->graph.rebuild();
-        });
-    };
+    // On the message thread, and not from inside a rebuild, however a plug-in reports it
+    latencyWatcher.getProcessors = [this] { return getPluginProcessors(); };
+    latencyWatcher.onLatencyChanged = [this] { graph.rebuild(); };
 
     // A Tuner set to show its window when muted, e.g. from a footswitch: brought forward, and put
     // away again after if it wasn't open before
@@ -235,9 +228,9 @@ void PluginGraph::stopWatchingLatencies()
         node->getProcessor()->removeListener (&latencyWatcher);
 }
 
-void PluginGraph::watchLatencies()
+// Not the graph's own input and output nodes, whose latency is always none
+Array<AudioProcessor*> PluginGraph::getPluginProcessors() const
 {
-    // Not the graph's own input and output nodes, whose latency is always none
     Array<AudioProcessor*> processors;
 
     for (auto* node : graph.getNodes())
@@ -245,6 +238,12 @@ void PluginGraph::watchLatencies()
             if (dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (processor) == nullptr)
                 processors.add (processor);
 
+    return processors;
+}
+
+void PluginGraph::watchLatencies()
+{
+    const auto processors = getPluginProcessors();
     latencyWatcher.remember (processors);
 
     for (auto* processor : processors)
@@ -987,6 +986,7 @@ void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind upd
     {
         node->getProcessor()->removeListener (this);
         node->getProcessor()->removeListener (&latencyWatcher);
+        latencyWatcher.forget (*node->getProcessor());
     }
 
     midiMappings.removeForNode (nodeID);
@@ -3707,6 +3707,7 @@ std::vector<AudioProcessorGraph::Node::Ptr> PluginGraph::findPluginsTheLoadAlsoU
             {
                 wanted.removeString (keyOf (d));
                 instance->removeListener (&latencyWatcher);
+                latencyWatcher.forget (*instance);
                 kept.push_back (node);
             }
         }

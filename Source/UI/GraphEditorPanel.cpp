@@ -4918,14 +4918,16 @@ void GraphDocumentComponent::updateMidiOutput()
 
     if (midiOutput != defaultMidiOutput)
     {
-        if (midiOutput != nullptr)
-            midiOutput->stopBackgroundThread();
-
-        midiOutput = defaultMidiOutput;
+        // The old one's thread is stopped once the player has let go of it: without it, the player
+        // would send straight from the audio thread
+        auto* previous = std::exchange (midiOutput, defaultMidiOutput);
 
         if (midiOutput != nullptr)
             midiOutput->startBackgroundThread();
 
         graphPlayer.setMidiOutput (midiOutput);
+
+        if (previous != nullptr)
+            previous->stopBackgroundThread();
     }
 }

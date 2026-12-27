@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "AudioThreadNotifier.h"
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "WidenerDsp.h"
@@ -43,8 +44,7 @@
 class WidenerNode : public juce::AudioPluginInstance,
                     public Curve::HasWindowViews,
                     public Curve::HasEffectPresets,
-                    public Curve::HasSingleInput,
-                    private juce::AsyncUpdater
+                    public Curve::HasSingleInput
 {
 public:
     WidenerNode();
@@ -141,7 +141,7 @@ private:
     WidenerDsp::WidthControls widthControls() const;
     void resetModel (int model) noexcept;
     int latencyFor (int model, bool bypassed) const noexcept;
-    void handleAsyncUpdate() override;
+    void reportLatency();
     std::vector<InternalParameter*> continuousParameters() const;
     void processModel (int model, float* left, float* right, bool monoInput, int length) noexcept;
     void processEffect (juce::AudioBuffer<float>& buffer, int start, int length, bool monoInput);
@@ -189,6 +189,9 @@ private:
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, quality as they are
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
     Curve::EffectPresets presets { "Widener", makeFactoryPresets(), { "bypass", "quality" } };
+
+    // Last, so it goes first. Told from the audio thread
+    Curve::AudioThreadNotifier latencyChanged { [this] { reportLatency(); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WidenerNode)
 };

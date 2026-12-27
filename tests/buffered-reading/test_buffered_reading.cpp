@@ -1,4 +1,4 @@
-/*  JUCE's BufferingAudioSource, as the Player reads backing tracks through it (with Curve's fork):
+/*  JUCE's BufferingAudioSource, with Curve's fork (the Player has its own now, see track-player):
     what it plays is what the source has, sample for sample, and the audio thread doesn't wait for
     the source, which may be reading from disk and decoding, slowly.
 */
