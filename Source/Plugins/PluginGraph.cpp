@@ -1007,10 +1007,10 @@ bool PluginGraph::canBeBypassed (AudioProcessor& processor)
     // Nor a node with no audio or MIDI, e.g. the Score Viewer, which has nothing to pass through,
     // nor the ends of the master's bus, which are its I/O
     return dynamic_cast<AudioProcessorGraph::AudioGraphIOProcessor*> (&processor) == nullptr
-        && dynamic_cast<IRCaptureNode*> (&processor) == nullptr
         && ! isMasterBusNode (processor)
         && dynamic_cast<MeterNode*> (&processor) == nullptr
         && dynamic_cast<TunerNode*> (&processor) == nullptr
+        && dynamic_cast<IRCaptureNode*> (&processor) == nullptr
         && (processor.getTotalNumInputChannels() > 0 || processor.getTotalNumOutputChannels() > 0
             || processor.acceptsMidi() || processor.producesMidi());
 }

@@ -622,6 +622,10 @@ private:
 
     AudioProcessorGraph::Node* findAudioOutput() const;
     AudioProcessorGraph::Node::Ptr addMasterNode (Point<double> pos);
+    // What an IR Capture in it measures, and an IR Loader for what it's saved, beside it
+    IRCaptureSource getCaptureSource (NodeID tool);
+    void openInIRLoader (const File&, NodeID beside);
+
     void addSystemSoundEQ();   // the EQ of a new preset for the Mac's own sound, connected
 
     // Whether a node from a preset file is left out as it loads: a Master node in a master preset,
@@ -629,10 +633,6 @@ private:
     bool skipsNodeOnLoad (const XmlElement& nodeXml, bool& hasBusNode);
 
     //==============================================================================
-    // What an IR Capture in it measures, and an IR Loader for what it's saved, beside it
-    IRCaptureSource getCaptureSource (NodeID tool);
-    void openInIRLoader (const File&, NodeID beside);
-
     const Role role;
     AudioPluginFormatManager& formatManager;
     KnownPluginList& knownPlugins;

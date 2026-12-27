@@ -77,15 +77,6 @@ Each IR plays at the level in its file, with nothing left off. One at another sa
 - The power button turns correction off: each input then goes unchanged to the output with the same number. Take care if a speaker or subwoofer relies on the IRs as its crossover.
 - The preset saves where the file is, not the IRs. Click **Reload** after changing them. Set it to Vary by Scene to give each [scene](presets.md) its own file; changing scene crossfades from one whole set to the other.
 
-## Sample Delay
-
-Whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.
-
-## Invert Phase
-
-Inverts the polarity of each channel. Multi-channel.
-
-## Mid/Side Encoder
 ## IR Capture
 
 Makes an impulse response (IR) of other plug-ins, for the [IR Loader](amps-and-cabinets.md) to play in their place, for example to use a cabinet plug-in's sound with less CPU, or without the plug-in.
@@ -100,6 +91,15 @@ Makes an impulse response (IR) of other plug-ins, for the [IR Loader](amps-and-c
 - The file is a 32-bit float WAV at the session's sample rate, up to 30 seconds long, as loud as the plug-ins are. Open in IR Loader turns [Auto Level](amps-and-cabinets.md) off to keep it that way.
 - Muted plug-ins are left out, and nothing connected from outside the loop is heard. It can't capture a Looper, Loop Player, Player, Metronome or Audio Recorder, or hardware.
 
+## Sample Delay
+
+Whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.
+
+## Invert Phase
+
+Inverts the polarity of each channel. Multi-channel.
+
+## Mid/Side Encoder
 
 Converts left and right to Mid on the first pin and Side on the second. Stereo.
 

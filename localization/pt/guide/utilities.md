@@ -77,15 +77,6 @@ Cada IR toca no nível do seu arquivo, sem nada cortado. Uma com outra taxa de a
 - O botão de energia desliga a correção: cada entrada passa então sem alteração para a saída de mesmo número. Tenha cuidado se um alto-falante ou subwoofer depende das IRs como crossover.
 - O preset salva onde o arquivo está, não as IRs. Clique em **Reload** depois de alterá-las. Defina-o como Vary by Scene para dar a cada [cena](presets.md) seu próprio arquivo; mudar de cena faz um crossfade de um conjunto inteiro para o outro.
 
-## Sample Delay
-
-Atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegundos ou centímetros, para alinhar alto-falantes ou sincronizar áudio com vídeo. Alterá-lo durante a reprodução pode causar um clique breve. Multicanal.
-
-## Invert Phase
-
-Inverte a polaridade de cada canal. Multicanal.
-
-## Mid/Side Encoder
 ## IR Capture
 
 Cria uma resposta ao impulso (IR) de outros plug-ins, para o [IR Loader](amps-and-cabinets.md) tocar no lugar deles, por exemplo para usar o som de um plug-in de caixa com menos CPU, ou sem o plug-in.
@@ -100,6 +91,15 @@ Cria uma resposta ao impulso (IR) de outros plug-ins, para o [IR Loader](amps-an
 - O arquivo é um WAV de 32 bits em ponto flutuante na taxa de amostragem da sessão, de até 30 segundos, tão alto quanto os plug-ins. Open in IR Loader desliga o [Auto Level](amps-and-cabinets.md) para que continue assim.
 - Plug-ins silenciados são deixados de fora, e nada conectado de fora do loop é ouvido. Ele não captura Looper, Loop Player, Player, Metronome ou Audio Recorder, nem hardware.
 
+## Sample Delay
+
+Atraso em amostras inteiras de até 2 segundos, mostrado em amostras, milissegundos ou centímetros, para alinhar alto-falantes ou sincronizar áudio com vídeo. Alterá-lo durante a reprodução pode causar um clique breve. Multicanal.
+
+## Invert Phase
+
+Inverte a polaridade de cada canal. Multicanal.
+
+## Mid/Side Encoder
 
 Converte esquerda e direita em Mid no primeiro pino e Side no segundo. Estéreo.
 

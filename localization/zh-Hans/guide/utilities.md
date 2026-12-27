@@ -77,15 +77,6 @@ IR 列在一个文本文件里，采用 jconvolver 的 `.conf` 格式，其他�
 - 电源按钮会关闭校正：每个输入会原样送到编号相同的输出。如果某只音箱或低音炮靠 IR 来分频，请小心。
 - 预设保存的是文件的位置，不是 IR。更改 IR 后请点按 **Reload**。设为 Vary by Scene 可以让每个[场景](presets.md)使用自己的文件；切换场景时，会从一整套交叉淡化到另一整套。
 
-## Sample Delay
-
-最长 2 秒的整采样延迟，可用采样数、毫秒或厘米显示，用于音箱对齐或音视频同步。在播放时更改可能会产生短暂的咔嗒声。多通道。
-
-## Invert Phase
-
-反转每个通道的极性。多通道。
-
-## Mid/Side Encoder
 ## IR Capture
 
 把其他插件做成脉冲响应（IR），由 [IR Loader](amps-and-cabinets.md) 代替它们播放，例如用更少的 CPU 得到某个箱体插件的声音，或者不再需要那个插件。
@@ -100,6 +91,15 @@ IR 列在一个文本文件里，采用 jconvolver 的 `.conf` 格式，其他�
 - 文件是 32 位浮点 WAV，采样率与会话相同，最长 30 秒，响度与插件一致。Open in IR Loader 会关闭 [Auto Level](amps-and-cabinets.md)，以保持响度不变。
 - 静音的插件会被排除，从回路外连接进来的声音也不会录入。它不能采集 Looper、Loop Player、Player、Metronome 或 Audio Recorder，也不能采集硬件。
 
+## Sample Delay
+
+最长 2 秒的整采样延迟，可用采样数、毫秒或厘米显示，用于音箱对齐或音视频同步。在播放时更改可能会产生短暂的咔嗒声。多通道。
+
+## Invert Phase
+
+反转每个通道的极性。多通道。
+
+## Mid/Side Encoder
 
 将左右声道转换为第一个引脚上的 Mid 和第二个引脚上的 Side。立体声。
 

@@ -77,15 +77,6 @@ Jede IR spielt mit dem Pegel in ihrer Datei, und nichts wird weggelassen. Eine m
 - Die Ein-/Aus-Taste schaltet die Korrektur ab: Jeder Eingang geht dann unverändert an den Ausgang mit derselben Nummer. Sei vorsichtig, wenn ein Lautsprecher oder Subwoofer die IRs als Frequenzweiche braucht.
 - Das Preset speichert, wo die Datei liegt, nicht die IRs. Klicke auf **Reload**, nachdem du sie geändert hast. Stelle ihn auf Vary by Scene, um jeder [Szene](presets.md) ihre eigene Datei zu geben; beim Szenenwechsel wird von einem ganzen Satz zum anderen übergeblendet.
 
-## Sample Delay
-
-Samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.
-
-## Invert Phase
-
-Kehrt die Polarität jedes Kanals um. Mehrkanalig.
-
-## Mid/Side Encoder
 ## IR Capture
 
 Erstellt eine Impulsantwort (IR) anderer Plug-ins, die der [IR Loader](amps-and-cabinets.md) an ihrer Stelle spielt, zum Beispiel um den Klang eines Boxen-Plug-ins mit weniger CPU oder ohne das Plug-in zu nutzen.
@@ -100,6 +91,15 @@ Erstellt eine Impulsantwort (IR) anderer Plug-ins, die der [IR Loader](amps-and-
 - Die Datei ist eine WAV mit 32 Bit Gleitkomma in der Abtastrate der Sitzung, bis zu 30 Sekunden lang und so laut wie die Plug-ins. Open in IR Loader schaltet [Auto Level](amps-and-cabinets.md) aus, damit es so bleibt.
 - Stummgeschaltete Plug-ins werden weggelassen, und nichts, was von außerhalb der Schleife verbunden ist, ist zu hören. Looper, Loop Player, Player, Metronome und Audio Recorder sowie Hardware lassen sich nicht erfassen.
 
+## Sample Delay
+
+Samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.
+
+## Invert Phase
+
+Kehrt die Polarität jedes Kanals um. Mehrkanalig.
+
+## Mid/Side Encoder
 
 Wandelt Links und Rechts in Mid auf dem ersten Pin und Side auf dem zweiten um. Stereo.
 

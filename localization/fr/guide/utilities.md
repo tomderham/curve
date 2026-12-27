@@ -77,15 +77,6 @@ Chaque IR est jouée au niveau de son fichier, sans rien en retirer. Une IR à u
 - Le bouton marche/arrêt coupe la correction : chaque entrée passe alors telle quelle vers la sortie du même numéro. Faites attention si une enceinte ou un caisson compte sur les IR comme filtre de séparation.
 - Le préréglage enregistre l’emplacement du fichier, pas les IR. Cliquez sur **Reload** après les avoir modifiées. Réglez-le sur Vary by Scene pour donner à chaque [scène](presets.md) son propre fichier ; changer de scène fait un fondu d’un ensemble complet à l’autre.
 
-## Sample Delay
-
-Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en échantillons, millisecondes ou centimètres, pour aligner des enceintes ou synchroniser l’audio avec la vidéo. Le modifier pendant la lecture peut provoquer un bref clic. Multicanal.
-
-## Invert Phase
-
-Inverse la polarité de chaque canal. Multicanal.
-
-## Mid/Side Encoder
 ## IR Capture
 
 Crée une réponse impulsionnelle (IR) d’autres plug-ins, que l’[IR Loader](amps-and-cabinets.md) joue à leur place, par exemple pour utiliser le son d’un plug-in de baffle avec moins de CPU, ou sans le plug-in.
@@ -100,6 +91,15 @@ Crée une réponse impulsionnelle (IR) d’autres plug-ins, que l’[IR Loader](
 - Le fichier est un WAV 32 bits à virgule flottante à la fréquence d’échantillonnage de la session, de 30 secondes au plus, aussi fort que les plug-ins. Open in IR Loader désactive [Auto Level](amps-and-cabinets.md) pour que cela reste ainsi.
 - Les plug-ins muets sont laissés de côté, et rien de ce qui est connecté depuis l’extérieur de la boucle n’est entendu. Il ne peut capturer ni Looper, Loop Player, Player, Metronome ou Audio Recorder, ni du matériel.
 
+## Sample Delay
+
+Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en échantillons, millisecondes ou centimètres, pour aligner des enceintes ou synchroniser l’audio avec la vidéo. Le modifier pendant la lecture peut provoquer un bref clic. Multicanal.
+
+## Invert Phase
+
+Inverse la polarité de chaque canal. Multicanal.
+
+## Mid/Side Encoder
 
 Convertit la gauche et la droite en Mid sur la première broche et en Side sur la seconde. Stéréo.
 

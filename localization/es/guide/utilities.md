@@ -77,15 +77,6 @@ Cada IR suena al nivel que tiene en su archivo, sin recortar nada. Si tiene otra
 - El botón de encendido desactiva la corrección: cada entrada pasa entonces sin cambios a la salida del mismo número. Ten cuidado si un altavoz o un subwoofer depende de las IR como filtro de cruce.
 - El preset guarda dónde está el archivo, no las IR. Haz clic en **Reload** después de cambiarlas. Ponlo en Vary by Scene para dar a cada [escena](presets.md) su propio archivo; al cambiar de escena hay un fundido de un conjunto completo al otro.
 
-## Sample Delay
-
-Retardo en muestras enteras de hasta 2 segundos, mostrado en muestras, milisegundos o centímetros, para alinear altavoces o sincronizar audio con vídeo. Cambiarlo durante la reproducción puede provocar un breve clic. Multicanal.
-
-## Invert Phase
-
-Invierte la polaridad de cada canal. Multicanal.
-
-## Mid/Side Encoder
 ## IR Capture
 
 Crea una respuesta al impulso (IR) de otros plug-ins para que el [IR Loader](amps-and-cabinets.md) la reproduzca en su lugar, por ejemplo para usar el sonido de un plug-in de pantalla con menos CPU, o sin el plug-in.
@@ -100,6 +91,15 @@ Crea una respuesta al impulso (IR) de otros plug-ins para que el [IR Loader](amp
 - El archivo es un WAV de 32 bits en coma flotante a la frecuencia de muestreo de la sesión, de hasta 30 segundos, tan fuerte como los plug-ins. Open in IR Loader desactiva [Auto Level](amps-and-cabinets.md) para que siga así.
 - Los plug-ins silenciados se dejan fuera, y no se oye nada conectado desde fuera del bucle. No puede capturar un Looper, Loop Player, Player, Metronome o Audio Recorder, ni hardware.
 
+## Sample Delay
+
+Retardo en muestras enteras de hasta 2 segundos, mostrado en muestras, milisegundos o centímetros, para alinear altavoces o sincronizar audio con vídeo. Cambiarlo durante la reproducción puede provocar un breve clic. Multicanal.
+
+## Invert Phase
+
+Invierte la polaridad de cada canal. Multicanal.
+
+## Mid/Side Encoder
 
 Convierte izquierda y derecha en Mid en el primer pin y Side en el segundo. Estéreo.
 
