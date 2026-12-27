@@ -585,20 +585,10 @@ IOConfigurationWindow::IOConfigurationWindow (AudioProcessor& p)
     // released while open: JUCE's VST3 host only asks the plugin which layouts it
     // supports when inactive, otherwise it reports unsupported layouts as valid.
     // Don't defer this to the first layout change.
-    if (auto* graph = getGraph())
-    {
-        ScopedLock graphLock (graph->getCallbackLock());
-        ScopedLock renderLock (p.getCallbackLock());
-
-        p.suspendProcessing (true);
-        p.releaseResources();
-    }
-    else
-    {
-        ScopedLock renderLock (p.getCallbackLock());
-        p.suspendProcessing (true);
-        p.releaseResources();
-    }
+    // Released without a lock, as releasing can take long, and the audio thread would wait for it:
+    // suspendProcessing() waits for a block that's using the plugin, and the graph starts no other.
+    p.suspendProcessing (true);
+    p.releaseResources();
 
     if (p.getBusCount (true)  > 0 || p.canAddBus (true) || p.acceptsMidi())
     {

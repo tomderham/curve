@@ -13,7 +13,7 @@ tests/pitch-dsp/run.sh.
 
 ## Changes for Curve
 
-`signalsmith-stretch.h` has three changes, each marked "Curve change", that make a steady partial come out at
+`signalsmith-stretch.h` has four changes, each marked "Curve change". The first three make a steady partial come out at
 exactly the shifted frequency. As published, a pure tone shifted by +1 semitone came out 10 cents sharp, and by
 an octave down 8 cents sharp (up to 30 cents with other block sizes), which matters for small tuning shifts.
 After them it's within 0.05 cents at every shift and block size tried.
@@ -26,3 +26,5 @@ After them it's within 0.05 cents at every shift and block size tried.
    advances and gave an amplitude-weighted mixture of them.
 3. `updateOutputMap()`: the map between peaks holds a pure shift for `peakHoldBins` (3) bins on each side of a
    peak and makes the smooth step only in between, so all the bins of a partial's main lobe move together.
+4. `configure()`: room for as many peaks as there can be with an odd number of bands, one more than was reserved,
+   so none is ever allocated while processing.

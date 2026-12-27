@@ -4032,7 +4032,8 @@ void PluginGraph::applyBypass (AudioProcessorGraph::Node& node, bool shouldBeByp
     // Bypassed by the graph, rather than by the plug-in, it wasn't processed meanwhile
     const bool resetsWhenUnbypassed = node.isBypassedByGraph() && ! shouldBeBypassed;
 
-    // Reset first, as it's not yet being processed again
+    // Reset first, as it's not yet being processed again. That can take long, and holds the
+    // processor's lock, which the graph doesn't wait for while it's bypassed
     if (resetsWhenUnbypassed)
         resetProcessor (processor);
 

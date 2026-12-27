@@ -81,7 +81,7 @@ struct SignalsmithStretch {
 		bands = int(stft.bands());
 		_channelBands.assign(bands*channels, Band());
 		
-		peaks.reserve(bands/2);
+		peaks.reserve((bands + 1)/2); // Curve change: room for the most there can be, with an odd number of bands
 		energy.resize(bands);
 		smoothedEnergy.resize(bands);
 		outputMap.resize(bands);

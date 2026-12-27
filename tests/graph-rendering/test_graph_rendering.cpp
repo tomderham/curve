@@ -6,6 +6,10 @@
 #include <JuceHeader.h>
 #include <atomic>
 #include <cstdio>
+#include <functional>
+#include <chrono>
+#include <pthread.h>
+#include <sanitizer/allocator_interface.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -868,8 +872,210 @@ static void testLivePathsFirst()
     }
 }
 
+// Allocations and frees on one thread while it's watched, as told by the sanitizer
+static pthread_t watchedThread;
+static std::atomic<bool> watching { false };
+static std::atomic<int> memoryCalls { 0 };
+
+static void noteMemoryCall()
+{
+    if (watching.load() && pthread_equal (pthread_self(), watchedThread))
+        ++memoryCalls;
+}
+
+static int memoryCallsDuring (const std::function<void()>& run)
+{
+    watchedThread = pthread_self();
+    memoryCalls = 0;
+    watching = true;
+    run();
+    watching = false;
+    return memoryCalls;
+}
+
+// Doubles what it's given, and says how often it was asked to
+struct Doubles final : public juce::AudioProcessor
+{
+    std::atomic<int> blocks { 0 };
+
+    Doubles() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
+                                                 .withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override  { ++blocks; buffer.applyGain (2.0f); }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    const juce::String getName() const override { return "Doubles"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+struct DoublingGraph
+{
+    using Graph = juce::AudioProcessorGraph;
+    using IO = Graph::AudioGraphIOProcessor;
+
+    Graph graph;
+    Graph::Node::Ptr node;
+    Doubles* doubles = nullptr;
+
+    DoublingGraph (int numChannels, int blockSize, bool inDoublePrecision)
+    {
+        graph.setPlayConfigDetails (numChannels, numChannels, 48000.0, blockSize);
+        graph.setProcessingPrecision (inDoublePrecision ? Graph::doublePrecision : Graph::singlePrecision);
+        graph.prepareToPlay (48000.0, blockSize);
+
+        const auto none = Graph::UpdateKind::none;
+        auto in = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, none);
+        auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, none);
+        auto midiIn = graph.addNode (std::make_unique<IO> (IO::midiInputNode), {}, none);
+        auto midiOut = graph.addNode (std::make_unique<IO> (IO::midiOutputNode), {}, none);
+        auto processor = std::make_unique<Doubles>();
+        doubles = processor.get();
+        node = graph.addNode (std::move (processor), {}, none);
+
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            graph.addConnection ({ { in->nodeID, ch }, { node->nodeID, ch } }, none);
+            graph.addConnection ({ { node->nodeID, ch }, { out->nodeID, ch } }, none);
+        }
+
+        graph.addConnection ({ { midiIn->nodeID, Graph::midiChannelIndex }, { node->nodeID, Graph::midiChannelIndex } }, none);
+        graph.addConnection ({ { node->nodeID, Graph::midiChannelIndex }, { midiOut->nodeID, Graph::midiChannelIndex } }, none);
+        graph.rebuild();
+    }
+};
+
+// Nothing's allocated or freed as the graph plays: not on the first block after it's rebuilt, nor
+// as the block's length changes, nor by the first MIDI
+template <typename Value>
+static void testNoAllocations (int numChannels)
+{
+    constexpr int blockSize = 256;
+    DoublingGraph g (numChannels, blockSize, std::is_same_v<Value, double>);
+
+    juce::AudioBuffer<Value> whole (numChannels, blockSize * 3);
+    whole.clear();
+    juce::MidiBuffer midi;
+    midi.ensureSize (4096);
+
+    const auto play = [&] (int numSamples, bool withMidi)
+    {
+        juce::AudioBuffer<Value> block (whole.getArrayOfWritePointers(), numChannels, numSamples);
+        midi.clear();
+
+        if (withMidi)
+            midi.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+
+        return memoryCallsDuring ([&] { g.graph.processBlock (block, midi); });
+    };
+
+    const auto kind = juce::String (numChannels) + (std::is_same_v<Value, double> ? " channels, double" : " channels, single");
+    const auto checkNone = [&] (const char* what, int calls)
+    {
+        check ((juce::String (what) + " (" + kind + "): " + juce::String (calls)).toRawUTF8(), calls == 0);
+    };
+
+    checkNone ("no memory calls in the first block", play (blockSize, false));
+    checkNone ("no memory calls with the first MIDI", play (blockSize, true));
+    checkNone ("no memory calls in a shorter block", play (100, false));
+    checkNone ("no memory calls in a longer one again", play (blockSize, false));
+    checkNone ("no memory calls in a block longer than prepared for", play (blockSize * 2 + 70, true));
+
+    g.graph.addNode (std::make_unique<Doubles>());
+    checkNone ("no memory calls in the first block after a rebuild", play (blockSize, true));
+}
+
+// While the message thread holds a bypassed node's lock, e.g. to reset it before it's switched back
+// on, the graph plays on, with the input passed through
+static void testBypassedNodeIsNotWaitedFor()
+{
+    DoublingGraph g (2, 128, false);
+    g.node->setBypassed (true);
+
+    juce::AudioBuffer<float> block (2, 128);
+    juce::MidiBuffer midi;
+    const auto play = [&]
+    {
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (block.getWritePointer (ch), 0.5f, 128);
+        g.graph.processBlock (block, midi);
+    };
+
+    for (int i = 0; i < 20; ++i)    // past its fade
+        play();
+
+    std::atomic<bool> held { false }, done { false };
+    std::thread message ([&]
+    {
+        const juce::ScopedLock lock (g.doubles->getCallbackLock());
+        held = true;
+
+        for (int i = 0; i < 2000 && ! done; ++i)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    });
+
+    while (! held)
+        std::this_thread::yield();
+
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    play();
+    const auto took = juce::Time::getMillisecondCounterHiRes() - start;
+    done = true;
+    message.join();
+
+    check ("a bypassed node whose lock is held isn't waited for", took < 1000.0);
+    check ("and its input passes through", block.getSample (0, 0) == 0.5f && block.getSample (1, 127) == 0.5f);
+
+    g.node->setBypassed (false);
+
+    for (int i = 0; i < 20; ++i)
+        play();
+
+    check ("switched back on, it plays", block.getSample (0, 0) == 1.0f);
+}
+
+// Suspended as the graph was already on its way to it: it isn't processed, as whoever suspended it
+// may have released it
+static void testSuspendedWhileWaitedFor()
+{
+    DoublingGraph g (2, 128, false);
+    juce::AudioBuffer<float> block (2, 128);
+    juce::MidiBuffer midi;
+    g.graph.processBlock (block, midi);
+
+    for (int ch = 0; ch < 2; ++ch)
+        juce::FloatVectorOperations::fill (block.getWritePointer (ch), 0.5f, 128);
+
+    const auto before = g.doubles->blocks.load();
+    std::thread audio;
+
+    {
+        const juce::ScopedLock lock (g.doubles->getCallbackLock());
+        audio = std::thread ([&] { g.graph.processBlock (block, midi); });
+        std::this_thread::sleep_for (std::chrono::milliseconds (100));   // it waits for the lock by now
+        g.doubles->suspendProcessing (true);
+    }
+
+    audio.join();
+    check ("a node suspended while it's waited for isn't processed", g.doubles->blocks.load() == before);
+    check ("and is silent", block.getMagnitude (0, 128) == 0.0f);
+}
+
 int main()
 {
+    __sanitizer_install_malloc_and_free_hooks ([] (const volatile void*, size_t) { noteMemoryCall(); },
+                                               [] (const volatile void*) { noteMemoryCall(); });
+
     juce::MessageManager::getInstance();
 
     using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
@@ -929,6 +1135,11 @@ int main()
     testNodeTap<double>();
     testNodeTapWhileRendering();
     testLivePathsFirst();
+    testNoAllocations<float> (2);
+    testNoAllocations<double> (2);
+    testNoAllocations<double> (24);   // from 32, JUCE's AudioBuffer allocates its list of channels
+    testBypassedNodeIsNotWaitedFor();
+    testSuspendedWhileWaitedFor();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

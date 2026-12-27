@@ -396,6 +396,10 @@ public:
                                            int numSamples,
                                            const AudioIODeviceCallbackContext& context) override
     {
+        // For everything played on this thread: plug-ins that don't see to it themselves, and the
+        // graphs' own delays and fades, as on the threads that help it (see AudioGraphWorkers)
+        const ScopedNoDenormals noDenormals;
+
         AudioStallWatch::begun.fetch_add (1, std::memory_order_relaxed);
         const auto diagnostics = AudioDiagnostics::beginCallback (numSamples, currentSampleRate.load (std::memory_order_relaxed));
 

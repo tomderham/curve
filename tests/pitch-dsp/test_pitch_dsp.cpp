@@ -480,6 +480,34 @@ void testPeriodTracker()
     check ("Noise has no period", t.getPeriod() == 0.0);
 }
 
+/** Noise has a dip in the bass tracker's difference function at nearly every third lag, hundreds of
+    them: there's room for all, so the audio thread never allocates for more. */
+void testPeriodTrackerRoom()
+{
+    std::mt19937 random (1);
+    std::normal_distribution<double> noise (0.0, 0.3);
+
+    for (const double rate : { 22050.0, 24000.0 })   // the rates it runs at
+    {
+        const int maxLag = (int) std::ceil (rate / PitchDsp::PeriodTracker::bassHz);
+        TunerDsp::Yin yin;
+        yin.prepare (maxLag, (int) (rate / PitchDsp::PeriodTracker::maxHz), maxLag);
+        const auto room = yin.dips.capacity();
+        std::vector<double> frame ((size_t) yin.span());
+        size_t most = 0;
+
+        for (int i = 0; i < 100; ++i)
+        {
+            for (auto& x : frame)
+                x = noise (random);
+            yin.analyse (frame.data());
+            most = std::max (most, yin.dips.size());
+        }
+
+        check ("the bass tracker has room for all of noise's dips", most > 256 && yin.dips.capacity() == room);
+    }
+}
+
 void testClassicPitch()
 {
     std::printf ("\nClassic: single notes\n");
@@ -1047,6 +1075,7 @@ int main()
     testLatency();
     testMicroTransparency();
     testPeriodTracker();
+    testPeriodTrackerRoom();
     testClassicPitch();
     testBass();
     testBlend();

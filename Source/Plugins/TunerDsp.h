@@ -377,7 +377,7 @@ public:
         energy.assign ((size_t) (window + maxLag + 1), 0.0);
         difference.assign ((size_t) maxLag + 1, 0.0);
         cmndf.assign ((size_t) maxLag + 1, 1.0);
-        dips.reserve (256);
+        dips.reserve ((size_t) std::max (0, maxLag - minLag) / 2 + 2);   // every other lag, at most: noise has hundreds
     }
 
     int span() const noexcept { return window + maxLag; }
