@@ -300,9 +300,9 @@ struct AudioDiagnostics::Impl final
         queue.push (r);
     }
 
-    void tap (juce::uint32 numDeliveries, int samplesEach, juce::uint32 longestGapUs, float peak, juce::uint32 empty) noexcept
+    void tap (juce::uint32 numDeliveries, int samplesEach, juce::uint32 gapUs, float peak, juce::uint32 empty) noexcept
     {
-        keepHighest (longestDeliveryGapUs, longestGapUs);
+        keepHighest (longestDeliveryGapUs, gapUs);
         keepHighest (tapPeak, toUint (juce::jlimit (0.0, 1000.0, (double) peak) * 1.0e6));
         deliveries.fetch_add (numDeliveries, std::memory_order_relaxed);
         emptyDeliveries.fetch_add (empty, std::memory_order_relaxed);

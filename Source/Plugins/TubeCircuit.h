@@ -228,7 +228,7 @@ public:
     void resistor (int a, int b, double ohms)      { resistors.push_back ({ a, b, ohms }); }
     void capacitor (int a, int b, double farads)   { elements.push_back ({ a, b, farads, false }); }
     void inductor (int a, int b, double henries)   { elements.push_back ({ a, b, henries, true }); }
-    void supply (int n, double volts)              { supplies.push_back ({ n, volts }); }
+    void supply (int n, double held)               { supplies.push_back ({ n, held }); }
     void transformer (int a, int b, int c, int d, double ratio) { transformers.push_back ({ a, b, c, d, ratio }); }
 
     /** A resistor that a control moves: at ohms now, and changed in the System. */

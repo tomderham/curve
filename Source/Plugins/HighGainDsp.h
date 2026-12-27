@@ -100,8 +100,8 @@ public:
         power.prepare (buildPower(), fast);
         tank.prepare (sampleRate);
         power.setConductance (dark);
-        for (int r = 0; r < 2; ++r)
-            findRest (r);
+        for (int k = 0; k < 2; ++k)
+            findRest (k);
         reset();
     }
 
