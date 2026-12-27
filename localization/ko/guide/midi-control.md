@@ -100,7 +100,7 @@ Settings > Preferences...를 선택한 다음 MIDI 탭을 엽니다. 다음 설�
 | Pan | 팬 |
 | Clipper | Ceiling |
 | Tuner | Mute, Reference, Tone |
-| Chords | Delay, Capo |
+| Chords | Delay, Capo, Spelling |
 | Stereo Utility | 모드 및 폭 |
 | Widener | Model, 버튼, 노브 |
 | Headphone Crossfeed | Model, Amount, Angle |

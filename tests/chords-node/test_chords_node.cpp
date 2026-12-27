@@ -420,10 +420,12 @@ static void testState()
     ChordsNode a, b;
     a.getDelayParameter().set (4.2f);
     a.getCapoParameter().set (11.0f);
+    a.getSpellingParameter().set (2.0f);
     juce::MemoryBlock state;
     a.getStateInformation (state);
     b.setStateInformation (state.getData(), (int) state.getSize());
     check ("saves its delay and capo", std::abs (b.getDelayParameter().get() - 4.2f) < 0.01f && b.getSemitonesDown() == -2);
+    check ("and its spelling", b.getSpellingParameter().getCurrentValueAsText() == "Flats");
     a.getCapoParameter().set (3.0f);
     const auto restore = [&b] (const juce::String& text)
     {
@@ -431,10 +433,10 @@ static void testState()
         if (const auto xml = juce::parseXML (text)) juce::AudioProcessor::copyXmlToBinary (*xml, block);
         b.setStateInformation (block.getData(), (int) block.getSize());
     };
-    restore ("<CHORDS_SETTINGS delay=\"nan\" capo=\"99\"/>");
+    restore ("<CHORDS_SETTINGS delay=\"nan\" capo=\"99\" spelling=\"7\"/>");
     check ("a state that's wrong is put right", std::abs (b.getDelayParameter().get() - ChordsNode::defaultDelay) < 0.01f && b.getSemitonesDown() == -3);
     restore ("<CHORDS_SETTINGS/>");
-    check ("and one that's empty is the defaults", b.getSemitonesDown() == 0);
+    check ("and one that's empty is the defaults", b.getSemitonesDown() == 0 && b.getSpellingParameter().getIndex() == 0);
     check ("a capo at the third fret", a.getSemitonesDown() == 3 && a.getCapoParameter().getCurrentValueAsText() == "Capo 3");
 }
 

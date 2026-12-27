@@ -10,6 +10,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <random>
+#include <string>
 #include <vector>
 
 using namespace ChordDsp;
@@ -89,14 +91,17 @@ void testNames()
                               && chordLabel (4 * 14 + major7, 3) == "E:maj7/7" && chordLabel (9 * 14 + minorTriad, 7) == "A:min/b7");
     check ("none and unknown", chordName (noChord).empty() && chordName (unknownChord) == "?" && chordLabel (noChord) == "N" && chordLabel (unknownChord) == "X");
 
-    const auto inKey = [] (int key) { std::string s; for (int r = 0; r < 12; ++r) s += chordName (r * 14 + majorTriad, -1, key) + " "; return s; };
+    const auto inKey = [] (int key) { std::string s; for (int r = 0; r < 12; ++r) s += chordName (r * 14 + majorTriad, -1, fifthsOf (key)) + " "; return s; };
     check ("roots in C",  inKey (0) == "C Db D Eb E F F# G Ab A Bb B ");
     check ("roots in E",  inKey (4) == "C C# D D# E F F# G G# A A# B ");
     check ("roots in Eb", inKey (3) == "C Db D Eb E F Gb G Ab A Bb B ");
     check ("roots in Db", inKey (1) == "C Db D Eb E F Gb G Ab A Bb B ");
-    check ("the bass goes with its chord", chordName (4 * 14 + majorTriad, 8, 0) == "E/G#" && chordName (0 * 14 + minorTriad, 3, 3) == "Cm/Eb"
-                                               && chordName (8 * 14 + majorTriad, 0, 3) == "Ab/C" && chordName (6 * 14 + majorTriad, 10, 11) == "F#/A#");
+    check ("the bass goes with its chord", chordName (4 * 14 + majorTriad, 8, 0) == "E/G#" && chordName (0 * 14 + minorTriad, 3, -3) == "Cm/Eb"
+                                               && chordName (8 * 14 + majorTriad, 0, -3) == "Ab/C" && chordName (6 * 14 + majorTriad, 10, 5) == "F#/A#");
     check ("a leading diminished", chordName (8 * 14 + diminished7, -1, 0) == "G#dim7" && chordName (11 * 14 + halfDiminished7, -1, 0) == "Bm7b5");
+    check ("always in sharps", chordName (10 * 14 + minor7, 3, -5, Accidentals::sharps) == "A#m7/D#" && chordName (5 * 14, 0, -5, Accidentals::sharps) == "Fm/C");
+    check ("always in flats", chordName (4 * 14 + majorTriad, 8, 4, Accidentals::flats) == "E/Ab" && chordName (6 * 14 + diminished, -1, 4, Accidentals::flats) == "Gbdim"
+                                  && chordName (11 * 14 + majorTriad, -1, 4, Accidentals::flats) == "B");
     check ("down two", chordDown (0 * 14 + major7, 2) == 10 * 14 + major7 && chordDown (4 * 14, -1) == 5 * 14 && noteDown (1, 2) == 11
                            && noteDown (-1, 2) == -1 && chordDown (noChord, 2) == noChord);
 }
@@ -126,6 +131,71 @@ void testKey()
     std::vector<int> modulated (30, maj (0));
     for (int i = 0; i < 20; ++i) { modulated.push_back (maj (4)); modulated.push_back (maj (11)); }
     check ("a new key is followed", fifthsOf (key (modulated, 0)) >= 3);
+}
+
+// The names a song's roots are given, in the order they come, each once
+std::string rootsNamed (const std::vector<int>& chords, int down = 0)
+{
+    Speller speller;
+    std::vector<Change> changes;
+    std::string names = " ";
+    int key = -1;
+    for (const int chord : chords)
+    {
+        changes.push_back ({ 2.0 * (double) changes.size(), chord, -1 });
+        key = findKey (changes, changes.back().start + 0.5, key, down);
+        const int tonic = speller.next (chordDown (chord, down), key, changes.back().start);
+        const auto name = chordName (rootOf (chordDown (chord, down)) * 14 + majorTriad, -1, tonic) + " ";
+        if (names.find (" " + name) == std::string::npos) names += name;
+    }
+    return names;
+}
+
+void testSpelling()
+{
+    using Chords = std::vector<int>;
+    const auto maj = [] (int root) { return root * 14 + majorTriad; };
+    const auto min = [] (int root) { return root * 14 + minorTriad; };
+    const auto song = [] (const Chords& verse, const Chords& chorus)
+    {
+        Chords all;
+        for (const int part : { 0, 0, 1, 1, 0, 0, 1, 1, 1, 0 })
+            for (int i = 0; i < 2; ++i) all.insert (all.end(), (part == 0 ? verse : chorus).begin(), (part == 0 ? verse : chorus).end());
+        return all;
+    };
+
+    const auto ebMinor = song ({ min (3), maj (11), maj (6), maj (1) }, { min (8), maj (1), min (3), maj (10) });
+    check ("Eb minor stays in flats", rootsNamed (ebMinor) == " Eb B Gb Db Ab Bb ");
+    check ("F# stays in sharps", rootsNamed (song ({ maj (6), maj (1), min (3), maj (11) }, { min (8), maj (11), maj (6), maj (1) })) == " F# C# D# B G# ");
+    check ("B from its fifth is in sharps", rootsNamed (song ({ maj (6), maj (11), maj (4) }, { min (1), min (8), maj (6) })) == " F# B E C# G# ");
+    check ("Db is in flats", rootsNamed (song ({ maj (1), maj (11), maj (6) }, { maj (1), maj (8), maj (6) })) == " Db B Gb Ab ");
+
+    // Every progression of four chords of a key, and another for the chorus, at every fret of a capo
+    const Chords scale { maj (0), min (2), min (4), maj (5), maj (7), min (9), maj (10), maj (3), maj (8) };
+    std::mt19937 random (5);
+    int twice = 0;
+    for (int i = 0; i < 3000; ++i)
+    {
+        Chords verse, chorus;
+        const int up = (int) (random() % 12);
+        for (int c = 0; c < 4; ++c)
+        {
+            verse.push_back (chordDown (scale[random() % 6], -up));
+            chorus.push_back (chordDown (scale[random() % scale.size()], -up));
+        }
+        const auto all = song (verse, chorus);
+        std::array<bool, 12> used {};
+        for (const int c : all) used[(size_t) rootOf (c)] = true;
+        const auto names = rootsNamed (all, i % 12);
+        twice += std::count (names.begin(), names.end(), ' ') - 1 != std::count (used.begin(), used.end(), true);
+    }
+    checkRange ("songs of 3000 with a chord named both ways", twice, 0.0, 60.0);
+
+    Chords changed;
+    for (int i = 0; i < 12; ++i) changed.insert (changed.end(), { maj (8), maj (1), maj (3) });
+    for (int i = 0; i < 30; ++i) changed.insert (changed.end(), { maj (4), maj (9), maj (11), min (1), min (8) });
+    const auto after = rootsNamed (changed);
+    check ("a new key far off is named its own way", after.find (" C# ") != std::string::npos && after.find (" G# ") != std::string::npos);
 }
 
 void testRow()
@@ -298,10 +368,11 @@ std::vector<Detector::Change> playBass (const std::vector<double>& line, double 
     return changes;
 }
 
+// As the network has them: bare tones have no thirds
 std::string written (const std::vector<Detector::Change>& changes)
 {
     std::string text;
-    for (const auto& c : changes) text += (text.empty() ? "" : " ") + chordName (c.chord, c.bass);
+    for (const auto& c : changes) text += (text.empty() ? "" : " ") + chordName (c.found, c.bass);
     return text;
 }
 
@@ -323,6 +394,96 @@ void testBass()
     const auto falls = playBass ({ e, dSharp }, 4.0, 8.0f, eMajor);
     is ("a bass that moves under a held chord is", falls, "E E/D#");
     checkRange ("when it's shown to move, s", falls.back().start, 3.7, 4.3);
+}
+
+// Four seconds each of E with no third, a B minor and an A minor, then E, B minor and E again. The network has E down as
+// major each time, but for a moment as the riff ends, if it's in doubt; the first time, from 2 s, the notes
+// given sound over it a second or so
+std::string playRiff (const std::vector<double>& over, int second = 11 * 14 + minorTriad, int third = 9 * 14 + minorTriad, bool doubt = true)
+{
+    constexpr double rate = 48000.0;
+    const std::array<int, 6> chords { 4 * 14 + majorTriad, second, third, 4 * 14 + majorTriad, second, 4 * 14 + majorTriad };
+    std::vector<float> x ((size_t) (24.0 * rate));
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const double s = (double) i / rate;
+        const int root = rootOf (chords[(size_t) (s / 4.0)]);
+        double v = std::sin (2.0 * pi * 65.4064 * std::exp2 (root / 12.0) * s);
+        if (root != 4)
+            for (const int up : { qualityOf (chords[(size_t) (s / 4.0)]) == minorTriad ? 15 : 16, 19 })
+                v += 0.4 * std::sin (2.0 * pi * 65.4064 * std::exp2 ((root + up) / 12.0) * s);
+        if (s > 1.8 && s < 3.0)
+            for (const double hz : over) v += 0.8 * std::sin (2.0 * pi * hz * s);
+        x[i] = (float) (0.2 * v);
+    }
+
+    // It's told which chord it is by the root, the loudest low note
+    Detector d;
+    int pass = 0;
+    d.prepare (rate, [&] (const float* in, float* out)
+    {
+        for (int f = 0; f < numFrames; ++f)
+        {
+            const float* const row = in + f * numBins;
+            const auto top = std::max_element (row + 23, row + 47);
+            const int root = *top < -7.0f ? -1 : (int) (top - row + 1) / 2 % 12;
+            int chord = noChord;
+            for (const int c : chords) if (rootOf (c) == root) chord = c;
+            for (int c = 0; c < numChords; ++c) out[f * numChords + c] = c == chord ? -0.05f : -6.0f;
+
+            // From 2.6 to 3.4 s: too little for a change of chord. It's first run at frame 24, past the lookahead
+            if (const double at = (24 + pass * 3 - numFrames + 1 + f) * frameSeconds; doubt && at > 2.6 && at < 3.4)
+                out[f * numChords + 4 * 14 + minorTriad] = 0.05f;
+        }
+        ++pass;
+        return true;
+    }, {});
+    d.push (x.data(), (int) x.size());
+
+    // Without what's settled of the first chord, before the riff's been heard
+    std::string names;
+    for (const auto& c : d.getChanges()) if (c.start > 2.0 && isChord (c.chord)) names += (names.empty() ? "" : " ") + chordName (c.chord, -1, keyOfSharps, Accidentals::fromKey, c.noThird);
+    return names;
+}
+
+void testThirds()
+{
+    const auto is = [] (const std::string& name, const std::string& got, const std::string& right) { check (name + ": " + got, got == right); };
+    constexpr double g = 97.9989, gSharp = 103.8262;
+
+    is ("no third heard", playRiff ({}), "Bm Am E5 Bm E5");
+    is ("a G heard over E, so it's minor, and stays so", playRiff ({ g }), "Bm Am Em Bm Em");
+    is ("but not if the network never takes it for minor", playRiff ({ g }, 11 * 14 + minorTriad, 9 * 14 + minorTriad, false), "Bm Am E5 Bm E5");
+    is ("a G# too, so it isn't minor", playRiff ({ g, gSharp }), "Bm Am E5 Bm E5");
+    is ("a G higher up is a riff", playRiff ({ 4.0 * g }), "Bm Am E5 Bm E5");
+    is ("a G that doesn't fit the other chords", playRiff ({ g }, 11 * 14 + majorTriad, 1 * 14 + minorTriad), "B C#m E5 B E5");
+    check ("a fifth's name", chordName (10 * 14 + majorTriad, -1, -3, Accidentals::fromKey, true) == "Bb5" && chordLabel (4 * 14 + majorTriad, -1, true) == "E:5");
+
+    // A low E, its overtones fading as a string's do, alone, then with each third
+    ConstantQ q;
+    q.prepare (48000.0);
+    const auto thirds = [&q] (double also)
+    {
+        std::array<float, numBins> row;
+        q.analyse ([also] (int i)
+        {
+            double v = 0.0;
+            for (int h = 1; h <= 12; ++h)
+                v += std::pow (0.7, h) * (std::sin (2.0 * pi * 82.4069 * h * i / 48000.0) + (also > 0.0 ? 0.6 * std::sin (2.0 * pi * also * h * i / 48000.0) : 0.0));
+            return (float) (0.1 * v);
+        }, row.data());
+        Played played;
+        played.clear();
+        played.add (row.data());
+        return played.thirdsOf (4);
+    };
+    const auto none = thirds (0.0), minor = thirds (2.0 * g), major = thirds (2.0 * gSharp);
+    checkRange ("a low note's overtones aren't a major third", none.major, 0.0, 0.02);
+    checkRange ("nor a minor one", none.minor, 0.0, 0.02);
+    checkRange ("a major third played is", major.major, 0.2, 1.0);
+    checkRange ("and a minor one", minor.minor, 0.2, 1.0);
+
+    check ("the minor of each", minorOf (4 * 14 + dominant7) == 4 * 14 + minor7 && minorOf (4 * 14 + major7) == 4 * 14 + major7 && minorOf (noChord) == noChord);
 }
 
 void testCost()
@@ -355,8 +516,10 @@ int main (int argc, char**)
     testConstantQ();
     testNames();
     testKey();
+    testSpelling();
     testRow();
     testDetector();
+    testThirds();
     testBass();
     std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;

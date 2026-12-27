@@ -36,6 +36,10 @@ ChordsNode::ChordsNode()
     auto capo = InternalParameter::makeChoice ("capo", "Capo", getCapoNames(), 0);
     capoParam = capo.get();
     addHostedParameter (std::move (capo));
+
+    auto spelling = InternalParameter::makeChoice ("spelling", "Spelling", { "Auto", "Sharps", "Flats" }, 0);
+    spellingParam = spelling.get();
+    addHostedParameter (std::move (spelling));
 }
 
 const juce::StringArray& ChordsNode::getCapoNames()
@@ -411,6 +415,7 @@ void ChordsNode::getStateInformation (juce::MemoryBlock& destData)
     juce::XmlElement xml ("CHORDS_SETTINGS");
     xml.setAttribute ("delay", delayParam->get());
     xml.setAttribute ("capo", capoParam->getIndex());
+    xml.setAttribute ("spelling", spellingParam->getIndex());
     copyXmlToBinary (xml, destData);
 }
 
@@ -421,6 +426,7 @@ void ChordsNode::setStateInformation (const void* data, int sizeInBytes)
         const auto delay = (float) xml->getDoubleAttribute ("delay", defaultDelay);
         delayParam->set (std::isfinite (delay) ? juce::jlimit (minDelay, maxDelay, delay) : defaultDelay);
         capoParam->set ((float) juce::jlimit (0, getCapoNames().size() - 1, xml->getIntAttribute ("capo", 0)));
+        spellingParam->set ((float) juce::jlimit (0, 2, xml->getIntAttribute ("spelling", 0)));
 
         // At once as a preset loads, rather than rebuilding the graph again just after
         if (line.getNumSamples() > 0 && ! isBypassed.load() && juce::MessageManager::existsAndIsCurrentThread())

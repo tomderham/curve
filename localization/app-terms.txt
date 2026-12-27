@@ -481,6 +481,8 @@ Amount
 Accent
 Clicks
 Invert
+Spelling
+Sharps
 Capo 1
 Capo 9
 Rotary

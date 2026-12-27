@@ -25,7 +25,7 @@ namespace
 class ChordsView final : public juce::Component
 {
 public:
-    void show (ChordsNode::Snapshot newSnapshot, int newSemitonesDown)
+    void show (ChordsNode::Snapshot newSnapshot, int newSemitonesDown, ChordDsp::Accidentals newAccidentals)
     {
         // Nothing's reaching it, e.g. it's muted, or the interface has stopped
         const auto time = juce::Time::getMillisecondCounter();
@@ -34,9 +34,10 @@ public:
         const bool wasStalled = std::exchange (stalled, time - lastMoved > 500);
 
         const bool same = wasStalled == stalled && juce::exactlyEqual (newSnapshot.heard, snapshot.heard) && newSnapshot.state == snapshot.state
-                          && newSnapshot.bypassed == snapshot.bypassed && newSemitonesDown == semitonesDown;
+                          && newSnapshot.bypassed == snapshot.bypassed && newSemitonesDown == semitonesDown && newAccidentals == accidentals;
         snapshot = std::move (newSnapshot);
         semitonesDown = newSemitonesDown;
+        accidentals = newAccidentals;
         if (! same)
             repaint();
     }
@@ -92,8 +93,8 @@ private:
     {
         const auto look = lookAt (place);
         const float x = area.getX() + look.x * area.getWidth(), y = area.getCentreY();
-        const int key = ChordDsp::noteDown (juce::jmax (0, item.key), semitonesDown);
-        const juce::String name (ChordDsp::chordName (ChordDsp::chordDown (item.chord, semitonesDown), ChordDsp::noteDown (item.bass, semitonesDown), key));
+        const int tonic = item.tonics[(size_t) ChordDsp::noteDown (0, -semitonesDown)];
+        const juce::String name (ChordDsp::chordName (ChordDsp::chordDown (item.chord, semitonesDown), ChordDsp::noteDown (item.bass, semitonesDown), tonic, accidentals, item.noThird));
 
         // Blue until it starts, bright while it's heard, then dim
         const float started = (float) juce::jlimit (0.0, 1.0, (now - item.start) / 0.08), ended = (float) juce::jlimit (0.0, 1.0, (now - item.end) / 0.25);
@@ -125,6 +126,7 @@ private:
     ChordsNode::Snapshot snapshot;
     juce::uint32 lastMoved = juce::Time::getMillisecondCounter();
     int semitonesDown = 0;
+    ChordDsp::Accidentals accidentals = ChordDsp::Accidentals::fromKey;
     bool stalled = false;
 };
 
@@ -159,6 +161,16 @@ public:
         capoBinding = std::make_unique<InternalComboBoxBinding> (node.getCapoParameter(), capo);
         content.addAndMakeVisible (capo);
 
+        spellingLabel.setText ("Spelling", juce::dontSendNotification);
+        spellingLabel.setFont (juce::FontOptions (13.0f));
+        spellingLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
+        content.addAndMakeVisible (spellingLabel);
+
+        spelling.addItemList ({ "Auto", "Sharps", "Flats" }, 1);
+        spelling.setTooltip ("Names the black notes as the song's key has them, or always as sharps or flats");
+        spellingBinding = std::make_unique<InternalComboBoxBinding> (node.getSpellingParameter(), spelling);
+        content.addAndMakeVisible (spelling);
+
         status.setFont (juce::FontOptions (12.0f));
         status.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         status.setJustificationType (juce::Justification::centredRight);
@@ -187,9 +199,12 @@ public:
         area.removeFromBottom (8);
         view.setBounds (area);
         delayLabel.setBounds (row.removeFromLeft (44));
-        delay.setBounds (row.removeFromLeft (200));
-        row.removeFromLeft (10);
+        delay.setBounds (row.removeFromLeft (150));
+        row.removeFromLeft (8);
         capo.setBounds (row.removeFromLeft (130));
+        row.removeFromLeft (8);
+        spellingLabel.setBounds (row.removeFromLeft (60));
+        spelling.setBounds (row.removeFromLeft (84));
         status.setBounds (row);
     }
 
@@ -216,17 +231,19 @@ private:
         status.setText (s.state != ChordsNode::State::listening ? juce::String()
                             : "Tuning " + juce::String (cents > 0 ? "+" : "") + juce::String (cents) + " cents",
                         juce::dontSendNotification);
-        view.show (std::move (s), node.getSemitonesDown());
+        view.show (std::move (s), node.getSemitonesDown(), (ChordDsp::Accidentals) node.getSpellingParameter().getIndex());
     }
 
     ChordsNode& node;
     ChordsView view;
     bool viewing = false;
-    juce::Label titleLabel, delayLabel, status;
+    juce::Label titleLabel, delayLabel, spellingLabel, status;
     juce::Slider delay;
     std::unique_ptr<InternalSliderBinding> delayBinding;
     juce::ComboBox capo;
     std::unique_ptr<InternalComboBoxBinding> capoBinding;
+    juce::ComboBox spelling;
+    std::unique_ptr<InternalComboBoxBinding> spellingBinding;
 };
 } // namespace
 

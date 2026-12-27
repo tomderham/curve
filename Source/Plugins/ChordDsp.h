@@ -80,18 +80,25 @@ inline int fifthsOf (int pitchClass) noexcept
     return p > 6 ? p - 12 : p;
 }
 
-/** A major key whose chords, those borrowed from its minor too, are all named in sharps. */
+/** A major key, by its tonic's place on the line of fifths, whose chords, those borrowed from its minor
+    too, are all named in sharps: E. */
 constexpr int keyOfSharps = 4;
 
+/** What a black note is called: as its key has it, or always one way. */
+enum class Accidentals { fromKey, sharps, flats };
+
 /** As it's written on a chart, e.g. "F#m7", or "E/D#" given a bass, a pitch class from C; empty for none,
-    "?" for one outside the vocabulary. The key, a major one's tonic (its relative minor's the same),
-    chooses between sharps and flats. */
-inline std::string chordName (int chord, int bass = -1, int key = keyOfSharps)
+    "?" for one outside the vocabulary. The key, a major one's tonic (its relative minor's the same) by
+    its place on the line of fifths, from -7 to 7, chooses between sharps and flats, unless it's to be
+    one or the other. With no third it's a fifth, e.g. "E5". */
+inline std::string chordName (int chord, int bass = -1, int tonic = keyOfSharps, Accidentals accidentals = Accidentals::fromKey, bool noThird = false)
 {
     if (chord == unknownChord) return "?";
     if (! isChord (chord)) return {};
 
-    static const char* const suffixes[] { "m", "", "dim", "aug", "m6", "6", "m7", "m(maj7)", "maj7", "7", "dim7", "m7b5", "sus2", "sus4" };
+    static const char* const all[] { "m", "", "dim", "aug", "m6", "6", "m7", "m(maj7)", "maj7", "7", "dim7", "m7b5", "sus2", "sus4" };
+
+    const std::string suffix = noThird ? "5" : all[qualityOf (chord)];
 
     // By place on the line of fifths; those past A# or Gb, e.g. E#, as the white note they are
     const auto nameOf = [] (int place)
@@ -100,13 +107,21 @@ inline std::string chordName (int chord, int bass = -1, int key = keyOfSharps)
         return names[(place > 10 ? place - 12 : place < -6 ? place + 12 : place) + 6];
     };
 
+    if (accidentals != Accidentals::fromKey)
+    {
+        // All twelve from F to A#, or from Gb to B
+        const int first = accidentals == Accidentals::sharps ? -1 : -6;
+        const auto plain = [&] (int pitchClass) { return std::string (nameOf (first + ((pitchClass * 7 - first) % 12 + 12) % 12)); };
+        return plain (rootOf (chord)) + suffix + (bass >= 0 ? "/" + plain (bass) : std::string());
+    }
+
     // A key's notes and its usual borrowed ones run from its flat second to its sharp fourth; but a
     // diminished chord most often leads up to the next, so its root is a sharp
     const int root = rootOf (chord), quality = qualityOf (chord);
     const bool leads = quality == diminished || quality == diminished7 || quality == halfDiminished7;
-    const int lowest = fifthsOf (key) - (leads ? 1 : 5);
+    const int lowest = tonic - (leads ? 1 : 5);
     const int place = lowest + ((root * 7 - lowest) % 12 + 12) % 12;
-    const std::string name = std::string (nameOf (place)) + suffixes[quality];
+    const std::string name = std::string (nameOf (place)) + suffix;
 
     if (bass < 0)
         return name;
@@ -129,14 +144,14 @@ inline int noteDown (int pitchClass, int semitones) noexcept
 }
 
 /** As research datasets label it, e.g. "F#:min7", or "E:maj/7" given a bass, a pitch class from C. */
-inline std::string chordLabel (int chord, int bass = -1)
+inline std::string chordLabel (int chord, int bass = -1, bool noThird = false)
 {
     if (chord == unknownChord) return "X";
     if (! isChord (chord)) return "N";
 
     static const char* const qualities[] { "min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4" };
     static const char* const degrees[] { "1", "b2", "2", "b3", "3", "4", "b5", "5", "#5", "6", "b7", "7" };
-    return chordName (rootOf (chord) * numQualities + majorTriad) + ":" + qualities[qualityOf (chord)]
+    return chordName (rootOf (chord) * numQualities + majorTriad) + ":" + (noThird ? "5" : qualities[qualityOf (chord)])
            + (bass >= 0 ? std::string ("/") + degrees[(bass - rootOf (chord) + 12) % 12] : std::string());
 }
 
@@ -290,18 +305,28 @@ struct Change
     double start = 0.0;             // seconds
     int chord = noChord;
     int bass = -1;                  // a pitch class from C, if it isn't the chord's root
-    int key = -1;                   // to name it in, as findKey() has it when the chord's found
+    std::array<int8_t, 12> tonics {};    // to name it in, as Speller has it, by how many semitones down it's shown
+    int found = noChord;            // the chord as the network has it, before Thirds
+    bool noThird = false;           // only a root and fifth; the chord's then major
 };
 
 //==============================================================================
-/** The major key, by its tonic, that the last minute or two's chords fit best, its relative minor being
-    taken as the same; for naming them. The current one's kept unless another's clearly better; -1 if
-    there isn't one yet, as is returned if there are no chords. */
-inline int findKey (const std::vector<Change>& changes, double settled, int current)
+/** A chord's notes, in semitones from its root; a triad's fifth twice. */
+inline const std::array<int, 4>& tonesOf (int chord) noexcept
 {
     static const std::array<int, 4> tones[] { { 0, 3, 7, 7 }, { 0, 4, 7, 7 }, { 0, 3, 6, 6 }, { 0, 4, 8, 8 }, { 0, 3, 7, 9 }, { 0, 4, 7, 9 }, { 0, 3, 7, 10 },
                                               { 0, 3, 7, 11 }, { 0, 4, 7, 11 }, { 0, 4, 7, 10 }, { 0, 3, 6, 9 }, { 0, 3, 6, 10 }, { 0, 2, 7, 7 }, { 0, 5, 7, 7 } };
-    constexpr int majorScale = 0b101010110101;
+    return tones[qualityOf (chord)];
+}
+
+inline bool isInKey (int note, int majorKey) noexcept    { return (0b101010110101 >> ((note - majorKey + 12) % 12) & 1) != 0; }
+
+/** The major key, by its tonic, that the last minute or two's chords fit best, its relative minor being
+    taken as the same; for naming them. The current one's kept unless another's clearly better; -1 if
+    there isn't one yet, as is returned if there are no chords. Both are as shown some semitones down, as
+    which key has the fewest sharps or flats depends on that. */
+inline int findKey (const std::vector<Change>& changes, double settled, int current, int down = 0)
+{
     std::array<double, 12> fit {};
     double end = settled;
 
@@ -310,8 +335,8 @@ inline int findKey (const std::vector<Change>& changes, double settled, int curr
         {
             const double weight = (end - c->start) * std::exp ((end - settled) / 45.0);
             for (int key = 0; key < 12; ++key)
-                for (const int tone : tones[qualityOf (c->chord)])
-                    if ((majorScale >> ((rootOf (c->chord) + tone - key + 12) % 12) & 1) != 0)
+                for (const int tone : tonesOf (c->chord))
+                    if (isInKey (rootOf (c->chord) + tone - down + 12, key))
                         fit[(size_t) key] += weight;
         }
 
@@ -327,6 +352,260 @@ inline int findKey (const std::vector<Change>& changes, double settled, int curr
 
     return best;
 }
+
+//==============================================================================
+/** The minor chord on the same root, or the chord itself if it isn't a major one, or has a major seventh. */
+inline int minorOf (int chord) noexcept
+{
+    switch (qualityOf (chord))
+    {
+        case majorTriad:    return chord - majorTriad + minorTriad;
+        case major6:        return chord - major6 + minor6;
+        case dominant7:     return chord - dominant7 + minor7;
+        default:            return chord;
+    }
+}
+
+/** Whether a root's minor third fits the last minute or two's other chords better than its major one does,
+    going by the major keys that have each. By the chords as the network has them, so that one put right
+    isn't a reason to change the next. */
+inline bool minorFits (const std::vector<Change>& changes, double settled, int root)
+{
+    std::array<double, 2> best {};
+    for (int key = 0; key < 12; ++key)
+    {
+        double fit = 0.0, end = settled;
+        for (auto c = changes.rbegin(); c != changes.rend() && settled - end < 120.0; end = c->start, ++c)
+            if (isChord (c->found) && rootOf (c->found) != root && end > c->start)
+                for (const int tone : tonesOf (c->found))
+                    if (isInKey (rootOf (c->found) + tone, key))
+                        fit += end - c->start;
+
+        if (isInKey (root, key))
+            for (const int third : { 3, 4 })
+                if (isInKey (root + third, key))
+                    best[(size_t) (third - 3)] = std::max (best[(size_t) (third - 3)], fit);
+    }
+    return best[0] > 1.02 * best[1];
+}
+
+/** Tells a minor chord whose third is seldom played, as where a riff or bare fifths stand for it, from the
+    major one the network takes it for: a low note's own overtones have a faint major third in them. So a
+    minor third that's clearly played in the bass, now and then, is remembered for its root as the song
+    goes on, and counts once the network has taken the chord for the minor one somewhere in it too. Not one
+    played higher up, nor against the network throughout: in a blues, that's a riff over a chord that
+    really is major. */
+class Thirds
+{
+public:
+    /** How far each frame's low notes stand out, by pitch class, against its strongest. */
+    using Notes = std::array<std::array<float, 12>, numFrames>;
+
+    static void find (const float* features, Notes& out)
+    {
+        for (int f = 0; f < numFrames; ++f)
+        {
+            const float* const row = features + f * numBins;
+            auto& notes = out[(size_t) f];
+            notes.fill (0.0f);
+            for (int n = lowest; n <= highest; ++n)
+                notes[(size_t) (n % 12)] += std::max (0.0f, std::exp (row[2 * n]) - 0.5f * (std::exp (row[2 * n - 1]) + std::exp (row[2 * n + 1])));
+
+            // None, if there's no bass to speak of
+            const float strongest = *std::max_element (notes.begin(), notes.end());
+            const bool isThere = strongest > 0.1f * std::exp (*std::max_element (row, row + numBins));
+            for (auto& n : notes) n = isThere ? n / strongest : 0.0f;
+        }
+    }
+
+    struct Heard
+    {
+        double minor = 0.0, major = 0.0, taken = 0.0;
+
+        /** With the network's log probabilities for the frame. */
+        void add (const std::array<float, 12>& notes, const float* chances, int root) noexcept
+        {
+            const auto chance = [&] (int quality) { return std::exp (chances[root * numQualities + quality]); };
+            if (chance (minorTriad) + chance (minor6) + chance (minor7) > chance (majorTriad) + chance (major6) + chance (dominant7))
+                taken += 1.0;
+
+            minor += std::max (0.0f, notes[(size_t) ((root + 3) % 12)] - clear);
+            major += std::max (0.0f, notes[(size_t) ((root + 4) % 12)] - clear);
+        }
+
+        bool wasTaken() const noexcept   { return taken > takenEnough; }
+        bool isMinor() const noexcept    { return minor > enough && minor > 2.5 * major && wasTaken(); }
+    };
+
+    /** One more frame has passed. */
+    void fade() noexcept
+    {
+        for (auto& h : heard) { h.minor *= fading; h.major *= fading; h.taken *= fading; }
+    }
+
+    Heard& operator[] (int root) noexcept    { return heard[(size_t) root]; }
+
+private:
+    static constexpr int lowest = 3, highest = 27;  // semitones from C1: D#1 to D#3, as findBass() has
+    static constexpr float clear = 0.4f;            // well above any overtone
+    static constexpr double enough = 1.5;           // about a quarter of a second of one as strong as the root
+    static constexpr double takenEnough = 4.0;      // frames, about 0.4 s
+    static constexpr double fading = 0.9985;        // to a third in a minute
+
+    std::array<Heard, 12> heard {};
+};
+
+//==============================================================================
+/** Works out which notes are played from a few frames of the constant-Q's features: the ones whose
+    overtones, each note's fading away at the same rate, add up closest to what's there. So a low note's
+    fifth harmonic, or a distorted fifth's, isn't taken for a major third. */
+class Played
+{
+public:
+    Played()
+    {
+        std::array<std::array<double, numBins>, numNotes> sounds {};
+        for (int n = 0; n < numNotes; ++n)
+            for (int h = 1; h <= 20; ++h)
+            {
+                const double at = 2 * n + 24.0 * std::log2 (h);
+                for (int bin = std::max (0, (int) at - 1); bin < std::min (numBins, (int) at + 4); ++bin)
+                    if (const double off = std::abs (bin - at) / 1.03; off < 2.0)      // as a Hann window has it
+                        sounds[(size_t) n][(size_t) bin] += std::pow (0.8, h - 1) * std::pow (0.5 + 0.5 * std::cos (0.5 * pi * off), 2.0);
+            }
+
+        spread = sounds;
+        for (size_t i = 0; i < numNotes; ++i)
+            for (size_t j = 0; j < numNotes; ++j)
+                for (size_t bin = 0; bin < numBins; ++bin)
+                    shared[i][j] += sounds[i][bin] * sounds[j][bin];
+    }
+
+    void clear() noexcept    { sum.fill (0.0); }
+
+    void add (const float* features) noexcept
+    {
+        // The constant-Q's lower for higher notes, whose windows are shorter
+        for (int bin = 0; bin < numBins; ++bin)
+            sum[(size_t) bin] += std::exp (features[bin]) * std::exp2 (bin / 48.0);
+    }
+
+    struct ThirdsPlayed { double minor = 0.0, major = 0.0; };
+
+    /** How strong a root's thirds are, against the root and its fifth. */
+    ThirdsPlayed thirdsOf (int root) const
+    {
+        std::array<double, numNotes> level {}, wanted {};
+        for (size_t n = 0; n < numNotes; ++n)
+            for (size_t bin = 0; bin < numBins; ++bin)
+                wanted[n] += spread[n][bin] * sum[bin];
+
+        // Least squares with no note below nothing, a note at a time
+        for (int round = 0; round < 60; ++round)
+            for (size_t i = 0; i < numNotes; ++i)
+            {
+                double left = wanted[i];
+                for (size_t j = 0; j < numNotes; ++j)
+                    if (j != i) left -= shared[i][j] * level[j];
+                level[i] = std::max (0.0, left / shared[i][i]);
+            }
+
+        // From D#1, up to B4 for a major one, as what's left of the overtones is above it, and B5 for a minor one
+        const auto played = [&] (int semitones, size_t end)
+        {
+            double total = 0.0;
+            for (size_t n = 3; n < end; ++n)
+                if ((int) (n % 12) == (root + semitones) % 12) total += level[n];
+            return total;
+        };
+        const auto third = [&] (int semitones, size_t end) { return played (semitones, end) / (played (0, end) + played (7, end) + 1.0e-9); };
+        return { third (3, 60), third (4, 48) };
+    }
+
+private:
+    static constexpr int numNotes = numBins / 2;
+    std::array<std::array<double, numBins>, numNotes> spread {};
+    std::array<std::array<double, numNotes>, numNotes> shared {};
+    std::array<double, numBins> sum {};
+};
+
+//==============================================================================
+/** Chooses the key a song's chords are named in, so that each keeps its name. The key as it's found
+    wanders to its neighbors and back, and in some songs between one of five flats and one of six sharps,
+    which would name the same chord both ways. So it's followed at once only if that renames none of the
+    chords named so far, and otherwise once it has been far from the one in use for a while. */
+class Speller
+{
+public:
+    /** The key to name a chord in, for chordName(). `key` is as findKey() has it, -1 for none yet. */
+    int next (int chord, int key, double time)
+    {
+        if (! isChord (chord))
+            return tonic;
+
+        if (key >= 0)
+        {
+            // Six sharps or six flats, or one more of either than usual, if that's what it has been
+            int usual = fifthsOf (key);
+            if (usual == 6 && tonic < 0)
+                usual = -6;
+
+            // F# alone could as well be Gb, but is likelier not
+            if (! anyNamed && usual == -5 && rootOf (chord) == 6)
+                usual = 5;
+
+            const int other = usual > 0 ? usual - 12 : usual + 12;
+
+            if (! renames (usual))                                    follow (usual);
+            else if (isNear (other) && ! renames (other))              follow (other);
+            else if (isNear (usual) || isNear (other))                 farSince = never;
+            else if (farSince < 0.0)                                  farSince = time;
+            else if (time - farSince >= farSeconds)
+            {
+                follow (usual);
+                named.fill (false);
+            }
+        }
+
+        named[kindOf (chord)] = true;
+        anyNamed = true;
+        return tonic;
+    }
+
+private:
+    static constexpr double farSeconds = 30.0, never = -1.0;
+
+    int tonic = 0;
+    bool anyNamed = false;
+    std::array<bool, 24> named {};              // by root, those that lead up to the next apart
+    double farSince = never;
+
+    static bool leads (int chord) noexcept
+    {
+        const int q = qualityOf (chord);
+        return q == diminished || q == diminished7 || q == halfDiminished7;
+    }
+
+    static size_t kindOf (int chord) noexcept    { return (size_t) (rootOf (chord) + (leads (chord) ? 12 : 0)); }
+
+    void follow (int newTonic) noexcept
+    {
+        tonic = newTonic;
+        farSince = never;
+    }
+
+    bool renames (int newTonic) const
+    {
+        for (int kind = 0; newTonic != tonic && kind < 24; ++kind)
+            if (const int chord = kind % 12 * numQualities + (kind < 12 ? majorTriad : diminished);
+                named[(size_t) kind] && chordName (chord, -1, newTonic) != chordName (chord, -1, tonic))
+                return true;
+        return false;
+    }
+
+    // Two fifths or less apart, where one's own chords have the same names in the other
+    bool isNear (int newTonic) const noexcept    { return std::abs (newTonic) <= 7 && std::abs (newTonic - tonic) <= 2; }
+};
 
 //==============================================================================
 class Detector
@@ -380,9 +659,14 @@ public:
         summed = 0;
         nextPassFrame = settings.framesPerPass;
         settledFrames = 0;
-        settledChord = noChord;
+        settledChord = foundChord = noChord;
         settledBass = -1;
-        key = -1;
+        thirds = {};
+        lastRoot = -1;
+        settledNoThird = false;
+        thirdsBefore = {};
+        keys.fill (-1);
+        spellers.fill ({});
         settledChordFrame = 0;
         changes.clear();
         changes.push_back ({});
@@ -433,6 +717,7 @@ private:
     static constexpr int64_t none = std::numeric_limits<int64_t>::min();
     static constexpr double tuningSpan = 20.0;          // seconds an estimator hears before it starts afresh
     static constexpr double minimumTuningSpan = 2.0, minimumConfidence = 0.4, tuningStep = 3.0;
+    static constexpr double absent = 0.02;              // a third weaker than this isn't there
     static constexpr double silenceSeconds = 1.5;       // a gap between recordings, which may be tuned differently
 
     double rate = 48000.0;                              // after averaging
@@ -452,8 +737,18 @@ private:
 
     int64_t settledFrames = 0;
     int settledChord = noChord, settledBass = -1;
+    int foundChord = noChord;                           // the settled chord as the network has it
+    Thirds thirds;
+    Thirds::Notes notes {};
+    int lastRoot = -1, rootFrames = 0;                  // the settled chord's, and how long it's been that
+    Played played;
+    enum class Third { asFound, minor, none } third = Third::asFound;     // while it's that root
+    bool settledNoThird = false;
+    struct ThirdBefore { double total = 0.0, frames = 0.0; };
+    std::array<ThirdBefore, 24> thirdsBefore {};         // by root, for those the network has as major, then minor
     int64_t settledChordFrame = 0;                      // where the settled chord began
-    int key = -1;
+    std::array<int, 12> keys {};                        // as shown each number of semitones down
+    std::array<Speller, 12> spellers;
     std::array<int, numFrames> bass {};
     std::vector<Change> changes;
 
@@ -623,7 +918,7 @@ private:
             std::array<float, numChords> score, next;
             const float cost = (float) settings.changeCost;
             for (int c = 0; c < numChords; ++c)
-                score[(size_t) c] = c == settledChord ? 0.0f : -cost;
+                score[(size_t) c] = c == foundChord ? 0.0f : -cost;
 
             for (int i = from; i < numFrames; ++i)
             {
@@ -646,23 +941,44 @@ private:
             }
         }
 
+        if (ran)
+            Thirds::find (ordered.data(), notes);
+
         for (int i = from; i < to; ++i)
         {
-            const bool chordChanged = path[(size_t) i] != settledChord;
+            foundChord = path[(size_t) i];
+            bool noThird = false;
+            const int chord = ran ? withItsThird (path, i, firstFrame, noThird) : foundChord;
+            const bool chordChanged = chord != settledChord || noThird != settledNoThird;
             if (chordChanged)
             {
-                settledChord = path[(size_t) i];
+                settledChord = chord;
+                settledNoThird = noThird;
                 settledChordFrame = firstFrame + i;
             }
 
             const int under = ran && isChord (settledChord) ? bassUnder (path, i, chordChanged ? -1 : settledBass, firstFrame + i - settledChordFrame) : -1;
+
+            // A bass that's the third is one
+            if (settledNoThird && under >= 0)
+                if (const int above = (under - rootOf (settledChord) + 12) % 12; above == 3 || above == 4)
+                {
+                    settledNoThird = false;
+                    third = above == 3 ? Third::minor : Third::asFound;
+                    settledChord = rootOf (settledChord) * numQualities + (above == 3 ? minorTriad : majorTriad);
+                }
+
             if (chordChanged || under != settledBass)
             {
                 settledBass = under;
-                changes.push_back ({ std::max (0.0, ((double) (firstFrame + i) - 0.5) * frameSeconds), settledChord, settledBass });
-                if (isChord (settledChord))
-                    key = findKey (changes, changes.back().start + 0.5, key);     // as if it's lasted a moment, so it counts
-                changes.back().key = key;
+                changes.push_back ({ std::max (0.0, ((double) (firstFrame + i) - 0.5) * frameSeconds), settledChord, settledBass, {}, foundChord, settledNoThird });
+                for (int down = 0; down < 12; ++down)
+                {
+                    auto& key = keys[(size_t) down];
+                    if (isChord (settledChord))
+                        key = findKey (changes, changes.back().start + 0.5, key, down);     // as if it's lasted a moment, so it counts
+                    changes.back().tonics[(size_t) down] = (int8_t) spellers[(size_t) down].next (chordDown (settledChord, down), key, changes.back().start);
+                }
             }
         }
 
@@ -670,6 +986,77 @@ private:
 
         if (changes.size() > 8192)
             changes.erase (changes.begin(), changes.begin() + 4096);
+    }
+
+    // The chord at a frame, put right if its root's third is clearly minor in this song: from what's been
+    // heard so far, and what's heard of this chord up to the newest frame. Near a change, the third may be
+    // a note of the chord beside it
+    int withItsThird (const std::array<int, numFrames>& path, int frame, int64_t firstFrame, bool& noThird)
+    {
+        thirds.fade();
+
+        const int root = rootOf (path[(size_t) frame]);
+        if (root < 0)
+        {
+            lastRoot = -1;
+            return path[(size_t) frame];
+        }
+
+        constexpr int beside = 2;
+        const auto isRoot = [&] (int i) { return i >= 0 && i < numFrames && rootOf (path[(size_t) i]) == root; };
+        rootFrames = root == lastRoot ? rootFrames + 1 : 0;
+        lastRoot = root;
+        const auto isClear = [&] (int i) { return rootFrames + i - frame >= beside && isRoot (i + beside); };
+
+        auto& song = thirds[root];
+        if (isClear (frame))
+            song.add (notes[(size_t) frame], output.data() + frame * numChords, root);
+
+        auto all = song;
+        for (int i = frame + 1; i < numFrames - 2 && isRoot (i); ++i)
+            if (isClear (i))
+                all.add (notes[(size_t) i], output.data() + i * numChords, root);
+
+        const int chord = path[(size_t) frame];
+        const bool isMajor = minorOf (chord) != chord, isMinor = qualityOf (chord) == minorTriad || qualityOf (chord) == minor7;
+        if (isMajor && all.isMinor() && minorFits (changes, (double) (firstFrame + frame) * frameSeconds, root))
+            return minorOf (chord);
+
+        if (rootFrames == 0)
+            third = thirdFrom (path, frame, root, all.wasTaken());
+
+        if (isMajor && third == Third::minor)
+            return minorOf (chord);
+
+        noThird = third == Third::none && (isMajor || isMinor) && qualityOf (chord) != major6;
+        return noThird ? root * numQualities + majorTriad : chord;
+    }
+
+    // Which third is played while a chord's root lasts, as far as it's been heard. Once for each, so its
+    // name doesn't change as it's held
+    Third thirdFrom (const std::array<int, numFrames>& path, int frame, int root, bool wasTakenForMinor)
+    {
+        const auto isRoot = [&] (int i) { return i < numFrames && rootOf (path[(size_t) i]) == root; };
+        int count = 0;
+        played.clear();
+        for (int i = frame + 1; i < numFrames - 2 && count < 32 && isRoot (i + 1); ++i, ++count)
+            played.add (ordered.data() + i * numBins);
+
+        if (count < 3)
+            return Third::asFound;
+
+        const auto [minor, major] = played.thirdsOf (root);
+        const bool isMajor = minorOf (path[(size_t) frame]) != path[(size_t) frame];
+
+        // One that has had its third in this song most likely still does, if it can't be made out this time
+        auto& before = thirdsBefore[(size_t) (isMajor ? root : root + 12)];
+        const double now = isMajor ? major : minor;
+        before.total = 0.8 * before.total + now * count;
+        before.frames = 0.8 * before.frames + count;
+        if (now > absent || before.total > absent * before.frames)
+            return Third::asFound;
+
+        return isMajor && minor > 0.1 && wasTakenForMinor ? Third::minor : Third::none;
     }
 
     // The bass to name with the chord at a frame, if it isn't the root: one that's held for the next
@@ -713,9 +1100,11 @@ struct Row
 {
     struct Item
     {
-        int chord = noChord, bass = -1, key = -1;
+        int chord = noChord, bass = -1;
+        std::array<int8_t, 12> tonics {};
         double start = 0.0, end = 0.0;          // seconds; the end's infinite if it isn't known yet
         double leaves = 0.0, arrives = 0.0;     // when it sets off for the front, and gets there
+        bool noThird = false;
     };
 
     static constexpr double early = 0.3, travel = 0.25, shortest = 0.2;
@@ -743,7 +1132,7 @@ struct Row
             }
 
             // The same again after a moment's nothing is the same one
-            if (! items.empty() && items.back().chord == c.chord && items.back().bass == c.bass && c.start - items.back().end < 0.5)
+            if (! items.empty() && items.back().chord == c.chord && items.back().bass == c.bass && items.back().noThird == c.noThird && c.start - items.back().end < 0.5)
             {
                 items.back().end = end;
                 continue;
@@ -751,7 +1140,8 @@ struct Row
 
             // Sooner after a short one, so that has its time in front too
             const double since = items.empty() ? forever : c.start - items.back().start;
-            Item item { c.chord, c.bass, c.key, c.start, end, 0.0, c.start - std::min (early, 0.35 * since) };
+            Item item { c.chord, c.bass, c.tonics, c.start, end, 0.0, c.start - std::min (early, 0.35 * since) };
+            item.noThird = c.noThird;
             item.leaves = item.arrives - std::min (travel, 0.25 * since);
             items.push_back (item);
         }

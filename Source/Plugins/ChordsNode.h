@@ -78,6 +78,7 @@ public:
     static constexpr float minDelay = 1.5f, maxDelay = 6.0f, defaultDelay = 3.0f;
     InternalParameter& getDelayParameter() noexcept    { return *delayParam; }    // seconds
     InternalParameter& getCapoParameter() noexcept     { return *capoParam; }     // an index into getCapoNames()
+    InternalParameter& getSpellingParameter() noexcept { return *spellingParam; } // a ChordDsp::Accidentals
 
     /** No capo, one at each fret to 9, then a guitar tuned down 1 to 3 semitones. */
     static const juce::StringArray& getCapoNames();
@@ -123,6 +124,7 @@ private:
 
     InternalParameter* delayParam = nullptr;
     InternalParameter* capoParam = nullptr;
+    InternalParameter* spellingParam = nullptr;
 
     // The delay, on the audio thread. A new time is faded to, not jumped to. Only the newest `kept`
     // samples in the line count, so it's emptied without clearing it, which takes too long there

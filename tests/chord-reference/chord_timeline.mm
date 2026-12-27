@@ -92,7 +92,8 @@ int main (int argc, char** argv)
             const double end = std::min (seconds, i + 1 < changes.size() ? changes[i + 1].start : detector.getSettledSeconds());
             if (end > changes[i].start)
                 std::printf ("%.3f %.3f %s\n", changes[i].start, end,
-                             (names ? ChordDsp::chordName (changes[i].chord, changes[i].bass) : ChordDsp::chordLabel (changes[i].chord, changes[i].bass)).c_str());
+                             (names ? ChordDsp::chordName (changes[i].chord, changes[i].bass, ChordDsp::keyOfSharps, ChordDsp::Accidentals::fromKey, changes[i].noThird)
+                                    : ChordDsp::chordLabel (changes[i].chord, changes[i].bass, changes[i].noThird)).c_str());
         }
 
         std::fprintf (stderr, "%s, %.0f s at %.0f Hz: tuning %+.0f cents, network %.2f ms a pass, %.1f%% of real time in all\n",

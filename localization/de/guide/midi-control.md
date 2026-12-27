@@ -100,7 +100,7 @@ Klicke neben einem davon auf MIDI Learn... und drücke dann die Taste an deinem 
 | Pan | Pan |
 | Clipper | Ceiling |
 | Tuner | Mute, Reference und Tone |
-| Chords | Delay und Capo |
+| Chords | Delay, Capo und Spelling |
 | Stereo Utility | Modus und Breite |
 | Widener | Modell, seine Tasten und seine Regler |
 | Headphone Crossfeed | Modell, Amount und Angle |
