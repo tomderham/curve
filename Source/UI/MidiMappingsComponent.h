@@ -446,8 +446,11 @@ private:
         };
 
         r->remove.setTooltip ("Remove this mapping");
-        r->remove.onClick = [r]
+        r->remove.onClick = [this, r]
         {
+            // Another row's learning ends as with Done, as the list isn't rebuilt during it
+            stopLearningInput (learning != r);
+
             // Rebuilds from the timer, which deletes this row
             r->graph.removeMidiMappingFor (r->mapping.target);
         };
@@ -568,6 +571,10 @@ private:
         // Another preset was loaded meanwhile: this row's mapping isn't one of its, and the timer
         // shows the ones it has
         if (getGenerations() != shownGenerations)
+            return;
+
+        // Removed meanwhile, here or with its plug-in: not made again
+        if (r.graph.getMidiMappings().findFor (r.mapping.target) == nullptr)
             return;
 
         // Only absorb this change if nothing else changed since the last rebuild, such as a

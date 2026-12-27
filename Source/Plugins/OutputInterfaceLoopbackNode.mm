@@ -961,7 +961,8 @@ bool OutputInterfaceLoopbackNode::isCapturingFrom (const juce::String& deviceNam
 
     // Its device can take a moment to start, longer with Bluetooth
     const auto now = juce::Time::getMillisecondCounter();
-    return now - session.sessionStartTimeMs.load() > 100 && now - session.ring.lastCallbackMs.load() < 60;
+    const auto last = session.ring.lastCallbackMs.load();   // can be just after now
+    return now - session.sessionStartTimeMs.load() > 100 && (last >= now || now - last < 60);
 }
 
 void OutputInterfaceLoopbackNode::teardownTap()
@@ -1052,7 +1053,9 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
 
 void OutputInterfaceLoopbackNode::releaseResources()
 {
+    // Off the list first, as ensureTapHealthy() sets it for each node on it
     getSharedTapSession().removeListener (this);
+    isCapturing.store (false, std::memory_order_release);
 
     // Reset buffer tracking without destroying the underlying OS CoreAudio tap stream.
     resetBuffers();

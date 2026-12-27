@@ -150,6 +150,7 @@ public:
             state.audioProblem = problem.text;
             state.audioProblemDetail = problem.detail;
             state.audioProblemFix = AudioProblems::describeFix (problem.fix);
+            state.audioProblemFixID = (int) problem.fix;
         }
 
         addLive (state, graph);

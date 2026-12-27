@@ -155,6 +155,7 @@ int main()
         check ("numbers from 0", errorOf ("/impulse/dirac 0 1 1 0").contains ("count from 1"));
         check ("17 channels", errorOf ("/convolver/new 17 2 64 64").isNotEmpty() && errorOf ("/impulse/dirac 17 1 1 0").isNotEmpty());
         check ("a gain that isn't a number", errorOf ("/impulse/dirac 1 1 loud 0").contains ("gain") && errorOf ("/impulse/dirac 1 1 0.5x 0").contains ("gain"));
+        check ("a gain far too high", errorOf ("/impulse/dirac 1 1 1e40 0") == "Line 1: the gain is too high" && errorOf ("/impulse/dirac 1 1 -1e7 0").isNotEmpty());
         check ("missing fields", errorOf ("/impulse/read 1 1 1 0 0 0 a.wav").isNotEmpty() && errorOf ("/impulse/read 1 1 1 0 0 0 1").contains ("file name"));
         check ("a negative delay", errorOf ("/impulse/dirac 1 1 1 -5").contains ("delay"));
         check ("a copy of nothing", errorOf ("/impulse/dirac 1 1 1 0\n/impulse/copy 1 2 2 2").startsWith ("Line 2"));
@@ -243,6 +244,7 @@ int main()
                  { "a missing IR", "/impulse/dirac 1 1 1 0\n/impulse/read 1 2 1 0 0 0 1 gone.wav", "Line 2: file not found" },
                  { "an IR that isn't audio", "/impulse/read 1 2 1 0 0 0 1 set.conf", "Line 1: can't read" },
                  { "a channel it doesn't have", "/impulse/read 1 2 1 0 0 0 2 a.wav", "Line 1: a.wav has no channel 2" },
+                 { "IRs that add up to far too much", "/impulse/dirac 1 2 900000 0\n/impulse/dirac 1 2 900000 0", "Line 2: the IR is far too loud" },
                  { "an offset past its end", "/impulse/read 1 2 1 0 6000 0 1 a.wav", "Line 1: the offset" } })
         {
             node.setFile (write ("bad.conf", text));

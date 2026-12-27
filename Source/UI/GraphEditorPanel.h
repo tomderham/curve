@@ -703,7 +703,7 @@ public:
     void endPresetTransition()
     {
         isInPresetTransition = false;
-        overloadWatch.reset();   // another preset's nodes can have the same IDs
+        forgetOverload();   // another preset's nodes can have the same IDs
         updateMasterWanted (true);
         graphPlayer.startFadeIn();
     }
@@ -719,6 +719,10 @@ public:
 
         graphPlayer.holdSilentUntilFadeIn();
     }
+
+    /** Call about once a second, also with the editor closed, as the menu bar panel shows the
+        warning too when plug-ins make the audio drop out. */
+    void updateOverloadWatch();
 
     void fadeInOutput()          { graphPlayer.startFadeIn(); }
     bool isTransitionFadedOut() const { return graphPlayer.isFullyFadedOut(); }
@@ -771,11 +775,13 @@ private:
     String describeLoadForDiagnostics() const;
     void saveMultiCoreLoads();
 
-    // For the status bar's warning when plug-ins make the audio drop out
+    // For the warning when plug-ins make the audio drop out
     OverloadWatch overloadWatch;
+    uint64 offeredToLower = 0;   // the node whose Oversampling the last warning offered to lower
+    void forgetOverload()        { overloadWatch.reset(); offeredToLower = 0; }
     AudioProblems::Problem findOverload();
     void lowerHeaviestOversampling();
-    AudioProcessorGraph::Node* getHeaviestNode() const;
+    AudioProcessorGraph::Node* getHeaviestNode (uint64 heaviest) const;
 
     juce::String lastDeviceName;
     double lastSampleRate = 0.0;

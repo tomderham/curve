@@ -597,6 +597,13 @@ public:
       }
     }, std::move(inputUse)));
 
+    resilienceManager->onEverySecond = [] {
+      if (auto *app = dynamic_cast<PluginHostApp *>(
+              juce::JUCEApplication::getInstance()))
+        if (app->mainWindow != nullptr && app->mainWindow->graphHolder != nullptr)
+          app->mainWindow->graphHolder->updateOverloadWatch();
+    };
+
     idleReleaseController.reset(new IdleReleaseController(deviceManager, [] {
       // Never release the interface mid-recording, or while the transport plays, which may be
       // driving a host-synced plug-in through a quiet passage

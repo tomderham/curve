@@ -525,7 +525,7 @@ public:
         {
             // Digital silence for a while, and the amp has settled: nothing to work out until a sound
             // comes. It then goes on from where it was.
-            silent = data[n] == 0.0f ? silent + 1 : 0;
+            silent = data[n] == 0.0f ? std::min (silent + 1, quietFor + 1) : 0;
             if (silent > quietFor && ! moving)
             {
                 data[n] = 0.0f;

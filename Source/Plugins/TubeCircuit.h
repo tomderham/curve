@@ -899,10 +899,13 @@ private:
             }
             correction (s, f, d);
 
-            double big = 0.0;
+            double big = 0.0, sum = 0.0;
             for (int r = 0; r < numPorts; ++r)
+            {
                 big = std::max (big, std::abs (d[r]));
-            if (! (big < 1e9) || ! std::isfinite (d[0] + d[numPorts - 1]))
+                sum += d[r];    // std::max passes over a NaN, as from a pivot of 0
+            }
+            if (! (big < 1e9) || ! std::isfinite (sum))
             {
                 s.refresh = true;
                 return false;

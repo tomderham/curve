@@ -111,8 +111,9 @@ public:
     /** Re-opens the interface immediately if it is currently released. */
     void resumeIfReleased();
 
-    /** True while the interface is closed because Curve was idle. */
-    bool isReleased() const { return released.load (std::memory_order_acquire); }
+    /** True while the interface is closed because Curve was idle, also once it's wanted back, until
+        it's open: macOS may have to be asked about the microphone first. */
+    bool isReleased() const { return released.load (std::memory_order_acquire) || isReopening; }
 
     /** Call on the message thread when the graph's connections change. Re-opens the interface if
         it is released and the preset now uses a physical input. */
@@ -152,6 +153,7 @@ private:
 
     bool enabled = false;
     std::atomic<bool> released { false };
+    bool isReopening = false;   // resumed, but the interface isn't open yet. Message thread
     bool physicalInputWasActive = false;
     const char* lastBlockingReason = nullptr;
 

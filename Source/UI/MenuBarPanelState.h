@@ -69,6 +69,7 @@ namespace MenuBarPanelState
         // What keeps Curve from hearing what it should, e.g. macOS not allowing it the microphone,
         // with a button that fixes it (see AudioProblems). Empty if there's nothing
         juce::String audioProblem, audioProblemDetail, audioProblemFix;
+        int audioProblemFixID = 0; // which fix that is, for fixAudioProblem
         double sampleRate = 0.0;
         int bufferSize = 0, latencySamples = 0;
 

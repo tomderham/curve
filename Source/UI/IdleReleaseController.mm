@@ -414,6 +414,7 @@ void IdleReleaseController::release (const juce::StringArray& devicesToWatch)
     wakeDeviceNames = devicesToWatch;
     physicalInputWasActive = isPhysicalInputActive();
     rm->enterIdleRelease();
+    isReopening = false;
     released = true;
     armWakeListeners();
 
@@ -462,13 +463,25 @@ void IdleReleaseController::resume (const char* reason)
     if (holdOutput != nullptr)
         holdOutput (true);
 
-    if (auto* rm = getResilienceManager())
-        rm->exitIdleRelease();
-
-    // The device and tap are running again (or recovery has taken over): fade in. Always called,
+    // Once the device and tap are running again (or recovery has taken over): fade in. Always called,
     // so a device opened later by recovery doesn't stay silent.
-    if (holdOutput != nullptr)
-        holdOutput (false);
+    isReopening = true;
+    auto finish = [this, aliveToken = isAlive]
+    {
+        if (! aliveToken->load (std::memory_order_acquire))
+            return;
+
+        isReopening = false;
+        IdleAudioActivity::markActiveNow();
+
+        if (holdOutput != nullptr)
+            holdOutput (false);
+    };
+
+    if (auto* rm = getResilienceManager())
+        rm->exitIdleRelease (std::move (finish));
+    else
+        finish();
 }
 
 void IdleReleaseController::armWakeListeners()

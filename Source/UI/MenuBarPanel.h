@@ -33,8 +33,8 @@ public:
         std::function<void()> showAudioSettings, showPluginManager, showPreferences,
                               showHelp, showAbout, quit;
 
-        // Does what fixes the audio problem shown (see AudioProblems)
-        std::function<void()> fixAudioProblem;
+        // Does what fixes the audio problem shown, given its audioProblemFixID (see AudioProblems)
+        std::function<void (int)> fixAudioProblem;
     };
 
     MenuBarPanel (MenuBarPanelState::Source&, Callbacks);

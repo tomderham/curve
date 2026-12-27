@@ -33,6 +33,8 @@
 #include "TubeCircuit.h"
 #include "SaturationDsp.h"
 
+#include <utility>
+
 /**
     The Compressor node's two tube models, each a whole circuit solved by TubeCircuit.
 
@@ -59,7 +61,7 @@ protected:
         SaturationDsp::Oversampler<4> four;
         SaturationDsp::Oversampler<2> two;
         Voice voice;
-        double fresh[4] {};
+        double fresh[4] {}, late = 0.0;
     };
 
     /** The circuits run at 4x, or 2x from 88.2 kHz up: about 200 kHz either way, where what they
@@ -77,13 +79,16 @@ protected:
 
     double down (Channel& ch) const noexcept
     {
-        return factor == 4 ? ch.four.down (ch.fresh) : ch.two.down (ch.fresh);
+        if (factor == 4)
+            return ch.four.down (ch.fresh);
+        return std::exchange (ch.late, ch.two.down (ch.fresh));     // 2x's round trip is a sample shorter
     }
 
     static void resetFilters (Channel& ch) noexcept
     {
         ch.four.reset();
         ch.two.reset();
+        ch.late = 0.0;
     }
 
     /** Whether every channel has had the same input since they were last alike, so that the first can

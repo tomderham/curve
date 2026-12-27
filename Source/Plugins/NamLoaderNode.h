@@ -230,6 +230,7 @@ private:
     double preparedRate = 0.0;
     int preparedBlock = 0;
     std::atomic<int> playingLatency { 0 };
+    std::atomic<bool> latencyToReport { false };   // the loader's thread passes it on, as posting a message takes a lock
     std::atomic<int> pendingSteps { 0 };
     double postedSlim = 0.0;                    // what the last load was asked for with
     std::atomic<bool> slimChanged { false };

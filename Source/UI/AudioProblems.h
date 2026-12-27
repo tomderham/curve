@@ -78,6 +78,8 @@ namespace AudioProblems
 
     namespace Detail
     {
+        inline juce::uint32 readAtMs = 0;   // when find() last looked, or 0 to look again
+
         inline Problem find (juce::AudioDeviceManager& deviceManager)
         {
             Problem p;
@@ -178,9 +180,9 @@ namespace AudioProblems
     {
         JUCE_ASSERT_MESSAGE_THREAD
         static Problem last;
-        static juce::uint32 readAtMs = 0;
         static juce::AudioDeviceManager* readFor = nullptr;
 
+        auto& readAtMs = Detail::readAtMs;
         const auto now = juce::Time::getMillisecondCounter();
 
         if (readFor != &deviceManager || readAtMs == 0 || now - readAtMs >= 500)
@@ -196,6 +198,8 @@ namespace AudioProblems
     /** Does what the problem's fix says: showAudioSettings for Audio Settings, else System Settings. */
     inline void applyFix (Fix fix, const std::function<void()>& showAudioSettings)
     {
+        Detail::readAtMs = 0;   // so that what's fixed isn't shown any longer
+
         switch (fix)
         {
             case Fix::audioSettings:

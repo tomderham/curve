@@ -154,12 +154,13 @@ public:
             if (! aliveToken->load (std::memory_order_acquire))
                 return;
 
-            if (! isIdleReleased)
-                muteAppsWhileFollowing();
-
-            // Follow mode: switch soon after macOS does, rather than at the next health check
+            // Follow mode: switch soon after macOS does, rather than at the next health check. While
+            // it isn't switching yet, other apps aren't muted either: it could be seconds, or minutes
             if (isFollowingSystemOutput() && isWarmedUp && ! isSuspended && ! isIdleReleased)
+            {
+                muteAppsWhileFollowing();
                 startTimer (timerDebouncedResilience, 200);
+            }
         });
 
         startTimer (timerPeriodicHealthCheck, 5000);
@@ -392,6 +393,7 @@ public:
     void enterIdleRelease()
     {
         idleExitHeld = false; // released again before the microphone question was answered
+        onIdleExitDone = nullptr;
 
         if (isIdleReleased || isRestarting)
             return;
@@ -408,10 +410,18 @@ public:
         isRestarting = false;
     }
 
-    void exitIdleRelease()
+    /** onDone is called once the interface is open again, or couldn't be opened: at once, or after
+        macOS's answer about the microphone, or the Mac's waking, if it has to wait for one. */
+    void exitIdleRelease (std::function<void()> onDone = {})
     {
+        if (onDone != nullptr)
+            onIdleExitDone = std::move (onDone);
+
         if (! isIdleReleased)
+        {
+            finishIdleExit();
             return;
+        }
 
         // Before the microphone check below, which takes a moment, with an app playing already
         muteAppsWhileFollowing();
@@ -431,6 +441,19 @@ public:
             return;
         }
 
+        reopenAfterIdleRelease();
+        finishIdleExit();
+    }
+
+private:
+    void finishIdleExit()
+    {
+        if (auto done = std::exchange (onIdleExitDone, nullptr))
+            done();
+    }
+
+    void reopenAfterIdleRelease()
+    {
         isIdleReleased = false;
         consecutiveEnforceFailures = 0;
         updateInputNeedOnly (true);
@@ -490,6 +513,11 @@ public:
         else
             doResilience();
     }
+
+public:
+    /** Called as the stall watch looks, about once a second whatever's open, for what else watches the
+        audio: a timer of its own would wake the Mac more often. */
+    std::function<void()> onEverySecond;
 
     void setAlwaysEnforceSampleRate (bool enforce)
     {
@@ -710,6 +738,10 @@ public:
             rememberInputChannels();
         }
 
+        // Opened in Audio Settings before macOS's answer about the microphone: it isn't to stay silent
+        if (auto* device = deviceManager.getCurrentAudioDevice(); idleExitHeld && ! isRestarting && device != nullptr && device->isPlaying())
+            finishIdleExit();
+
         if (isRestarting || isSuspended || isIdleReleased) return;
 
         // Update baseline device properties immediately
@@ -775,6 +807,9 @@ public:
     {
         if (timerId == timerStallWatch)
         {
+            if (onEverySecond != nullptr)
+                onEverySecond();
+
             restartIfStalled();
             return;
         }
@@ -1164,6 +1199,7 @@ private:
     bool isWaitingForMicrophone = false; // see holdForMicrophonePermission()
     bool isAsleep = false;               // from just before the Mac sleeps until it wakes
     bool idleExitHeld = false;           // exitIdleRelease() waits for the answer, or for the Mac to wake
+    std::function<void()> onIdleExitDone; // see exitIdleRelease()
     bool microphoneConfirmed = true;     // false after wake or an idle release, until checked
     bool microphoneStatusRead = false;   // see holdForMicrophonePermission()
     bool wokeFromSleepFlag = false;

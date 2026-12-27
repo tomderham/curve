@@ -266,12 +266,16 @@ private:
             if (ir.size() > sum.size())
             {
                 total += (juce::int64) (ir.size() - sum.size());
+                if (total > MatrixConfig::maxSamples)
+                    return "The IRs are too long together";
                 sum.resize (ir.size(), 0.0f);
             }
-            if (total > MatrixConfig::maxSamples)
-                return "The IRs are too long together";
             for (size_t k = 0; k < ir.size(); ++k)
+            {
                 sum[k] += ir[k];
+                if (! (std::abs (sum[k]) <= (float) MatrixConfig::maxGain))     // or not a number
+                    return at + "the IR is far too loud";
+            }
 
             auto text = impulse.file == juce::File() ? juce::String ("Direct") : name;
             if (impulse.channel > 0)

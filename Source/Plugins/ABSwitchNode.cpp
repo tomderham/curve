@@ -74,8 +74,11 @@ void ABSwitchNode::setMode (Mode mode)
     if (mode == getMode())
         return;
 
-    // Through one input and one output: the side that switches gives up its extra buses first
     const bool toOutputs = mode == Mode::outputs;
+    if (toOutputs && getMatch() != Match::off)
+        stopMatching();     // only inputs are matched
+
+    // Through one input and one output: the side that switches gives up its extra buses first
     const int count = getNumChoices();
     Curve::NodeBuses::change (*this, [this, toOutputs, count]
     {

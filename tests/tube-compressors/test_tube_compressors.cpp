@@ -375,6 +375,30 @@ int main()
             std::snprintf (text, sizeof text, "%.1f kHz: Tube Opto's (dB)", r / 1000.0);
             checkRange (text, steady (opto, OptoC {}, -12.0, 0.6) - optoHere, -0.05, 0.05);
         }
+
+        // The circuits run at 192 kHz for both rates, so all that differs is the oversampling's delay
+        const auto secondsLate = [&] (auto& model, auto c, double r)
+        {
+            rate = r;
+            model.prepare (rate, 1);
+            const auto x = sine (1000.0, 0.01, 1.0);
+            const auto y = runOne (model, x, c);
+            double re = 0.0, im = 0.0;
+            for (size_t n = x.size() / 2; n < x.size(); ++n)
+            {
+                const double w = 2.0 * 3.14159265358979 * 1000.0 * (double) n / rate;
+                re += y[n] * std::sin (w);
+                im += y[n] * std::cos (w);
+            }
+            return -std::atan2 (im, re) / (2.0 * 3.14159265358979 * 1000.0);
+        };
+        const auto samplesLate = [&] (auto& model, auto c)
+        {
+            const double here = secondsLate (model, c, 48000.0), there = secondsLate (model, c, 96000.0);
+            return 96000.0 * (there - here) + 2.0 * 4.12;
+        };
+        checkRange ("Variable-Mu's latency at 96 kHz (samples)", samplesLate (mu, MuC {}), 3.7, 4.4);
+        checkRange ("Tube Opto's", samplesLate (opto, OptoC {}), 3.7, 4.4);
         rate = 48000.0;
     }
 

@@ -98,9 +98,9 @@ public:
     callbacks.showHelp = [] { HelpBookManager::showHelp(); };
     callbacks.showAbout = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showAboutBox(); };
     callbacks.quit = [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); };
-    callbacks.fixAudioProblem = [safeWindow] {
-      if (auto *w = safeWindow.getComponent())
-        AudioProblems::applyFix(AudioProblems::find(w->getDeviceManager()).fix, [safeWindow] {
+    callbacks.fixAudioProblem = [safeWindow](int fixID) {
+      if (safeWindow != nullptr)
+        AudioProblems::applyFix((AudioProblems::Fix) fixID, [safeWindow] {
           if (auto *window = safeWindow.getComponent(); window != nullptr && !MenuBarPanelModel::isBusy())
             window->showAudioSettings();
         });

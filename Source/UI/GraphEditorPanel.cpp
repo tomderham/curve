@@ -272,17 +272,17 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Exciter: Adds harmonics, for brightness and presence";
     if (name == "Graphic EQ")
         return "Graphic EQ: Seven-band EQ for guitar or bass";
+
+    if (name == "IR Loader")
+        return "IR Loader: Plays impulse responses, such as cabinets and rooms";
+    if (name == "Matrix Convolver")
+        return "Matrix Convolver: Plays a set of impulse responses, to correct several speakers";
     if (name == "IR Capture")
         return "IR Capture: Makes an impulse response of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
         return "Guitar Amp: Three tube amps, two British and one American; put a cabinet after it";
     if (name == "Bass Amp")
         return "Bass Amp: A tube and a solid-state bass amp; put a cabinet after it";
-
-    if (name == "IR Loader")
-        return "IR Loader: Plays impulse responses, such as cabinets and rooms";
-    if (name == "Matrix Convolver")
-        return "Matrix Convolver: Plays a set of impulse responses, to correct several speakers";
     if (name == "NAM Loader")
         return "NAM Loader: Plays Neural Amp Modeler captures of amps and pedals";
 
@@ -4411,7 +4411,7 @@ void GraphDocumentComponent::startMasterTransition()
 
 void GraphDocumentComponent::endMasterTransition()
 {
-    overloadWatch.reset();   // another master preset's nodes can have the same IDs
+    forgetOverload();   // another master preset's nodes can have the same IDs
     graphPlayer.getMasterChain().endSwitch();
     graphPlayer.startFadeIn();
 }
@@ -4650,14 +4650,13 @@ namespace
 }
 
 // Which graph's in the top half, the node's ID in the bottom one
-AudioProcessorGraph::Node* GraphDocumentComponent::getHeaviestNode() const
+AudioProcessorGraph::Node* GraphDocumentComponent::getHeaviestNode (uint64 heaviest) const
 {
-    const auto heaviest = overloadWatch.getHeaviest();
     const auto* g = (heaviest >> 32) == 0 ? graph.get() : masterGraph.get();
     return g != nullptr ? g->graph.getNodeForId (AudioProcessorGraph::NodeID ((uint32) heaviest)) : nullptr;
 }
 
-AudioProblems::Problem GraphDocumentComponent::findOverload()
+void GraphDocumentComponent::updateOverloadWatch()
 {
     auto* device = deviceManager.getCurrentAudioDevice();
     OverloadWatch::Reading reading;
@@ -4689,13 +4688,16 @@ AudioProblems::Problem GraphDocumentComponent::findOverload()
     }
 
     overloadWatch.update (Time::getMillisecondCounter(), reading);
+}
 
+AudioProblems::Problem GraphDocumentComponent::findOverload()
+{
     AudioProblems::Problem p;
 
     if (! overloadWatch.isWarning())
         return p;
 
-    auto* node = getHeaviestNode();
+    auto* node = getHeaviestNode (overloadWatch.getHeaviest());
 
     if (node == nullptr)
     {
@@ -4715,6 +4717,7 @@ AudioProblems::Problem GraphDocumentComponent::findOverload()
     {
         p.detail = "The plug-ins together can't keep up. Set " + name + "'s Oversampling to Low, or choose a larger buffer in Audio Settings";
         p.fix = AudioProblems::Fix::lowerOversampling;
+        offeredToLower = overloadWatch.getHeaviest();
     }
     else
     {
@@ -4727,7 +4730,8 @@ AudioProblems::Problem GraphDocumentComponent::findOverload()
 
 void GraphDocumentComponent::lowerHeaviestOversampling()
 {
-    if (auto* node = getHeaviestNode())
+    // The one named, even if the warning's gone since: the panel still shows it
+    if (auto* node = offeredToLower != 0 ? getHeaviestNode (std::exchange (offeredToLower, 0)) : nullptr)
     {
         if (auto* oversampling = getOversamplingToLower (*node))
         {

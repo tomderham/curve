@@ -437,6 +437,24 @@ private:
         }
     }
 
+    /** The horn joins the drum: with nothing of what it last played, and its paths where it is now. */
+    void startHorn() noexcept
+    {
+        hornLine.clear();
+        for (auto* f : { &crossLow[0], &crossLow[1], &crossHigh[0], &crossHigh[1], &hornDriver })
+            f->reset();
+        for (auto& mic : microphones)
+            for (auto& p : mic.horn)
+                p = {};
+        aim();
+        for (auto& mic : microphones)
+        {
+            for (auto& p : mic.horn)
+                land (p);
+            mic.hornLevel.set (mic.hornLevel.value + interval * mic.hornLevel.slope);
+        }
+    }
+
     static void land (Path& p) noexcept
     {
         for (auto* r : { &p.delay, &p.gain, &p.brightness })
@@ -529,9 +547,12 @@ private:
                     soloSpeaker.reset();
                     soloLows.reset();
                 }
+                const bool hornStarts = model == drumOnly && target.model != drumOnly;
                 model = target.model;
                 speaker = target.speaker;
                 modelMix = 0.0;
+                if (hornStarts)
+                    startHorn();
             }
         }
         else if (modelMix < 1.0)

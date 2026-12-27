@@ -45,6 +45,7 @@ struct MatrixConfig
     static constexpr int maxChannels = 16;
     static constexpr int maxImpulses = 4096;
     static constexpr juce::int64 maxSamples = 1 << 26;
+    static constexpr double maxGain = 1.0e6;         // 120 dB: no set means it, and far more would overflow
 
     struct Impulse
     {
@@ -164,6 +165,8 @@ private:
                 const auto delay = integer (next (rest));
                 if (! gain)
                     return at + "the gain isn't a number";
+                if (std::abs (*gain) > maxGain)
+                    return at + "the gain is too high";
                 if (! delay || *delay > maxSamples)
                     return at + "the delay isn't a number of samples";
                 impulse.gain = *gain;

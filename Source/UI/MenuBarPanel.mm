@@ -2281,10 +2281,10 @@ private:
         if (state.audioProblemFix.isEmpty())
             return line;
 
-        auto* fix = makeButton (toNS (state.audioProblemFix), nil, toNS (state.audioProblemDetail), [this]
+        auto* fix = makeButton (toNS (state.audioProblemFix), nil, toNS (state.audioProblemDetail), [this, fixID = state.audioProblemFixID]
         {
             close();
-            juce::MessageManager::callAsync (callbacks.fixAudioProblem); // after the panel has closed
+            juce::MessageManager::callAsync ([fixProblem = callbacks.fixAudioProblem, fixID] { fixProblem (fixID); }); // after the panel has closed
         });
 
         NSStackView* column = [NSStackView stackViewWithViews: @[ line, makeRow (@[ makeSpacer(), fix ]) ]];

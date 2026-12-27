@@ -183,6 +183,7 @@ static void testMatch()
 
     juce::MemoryBlock state;
     node.getStateInformation (state);
+    const auto matched = state;
     ABSwitchNode restored;
     restored.setStateInformation (state.getData(), (int) state.getSize());
     check ("Match: saved", restored.getMatch() == Match::matched && std::abs (restored.getTrimDb (0) - node.getTrimDb (0)) < 0.01f);
@@ -200,6 +201,14 @@ static void testMatch()
     node.startMatching();
     play (7.0, false);
     check ("Match: with only one heard, goes on listening", node.getMatch() == Match::listening);
+
+    node.setMode (ABSwitchNode::Mode::outputs);
+    check ("Match: over once it switches outputs", node.getMatch() == Match::off);
+    node.setMode (ABSwitchNode::Mode::inputs);
+    restored.setStateInformation (matched.getData(), (int) matched.getSize());
+    restored.setMode (ABSwitchNode::Mode::outputs);
+    restored.setMode (ABSwitchNode::Mode::inputs);
+    check ("Match: and its trims gone, back to inputs", restored.getMatch() == Match::off && restored.getTrimDb (0) == 0.0f);
 
     ABSwitchNode outputs (ABSwitchNode::Mode::outputs);
     outputs.startMatching();

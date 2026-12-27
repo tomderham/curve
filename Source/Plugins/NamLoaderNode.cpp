@@ -152,6 +152,8 @@ public:
         while (! threadShouldExit())
         {
             owner.deleteRetired();
+            if (owner.latencyToReport.exchange (false))
+                owner.triggerAsyncUpdate();
 
             Job job;
             bool have = false;
@@ -493,7 +495,7 @@ bool NamLoaderNode::takeOffer (bool onlyIfNone)
         d.reset();
 
     playingLatency.store (current != nullptr ? current->latency() : 0);
-    triggerAsyncUpdate();
+    latencyToReport.store (true);
     return true;
 }
 

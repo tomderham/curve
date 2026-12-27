@@ -325,6 +325,16 @@ int main()
         // A 220 Hz tone moves by up to 0.029 of its peak a sample
         checkRange ("Steady: biggest step / biggest sample", biggestStep ({}), 0.0, 0.05);
         const auto odd = [] (double t) { return (int) (t * 10.0) % 2 != 0; };
+
+        // Loud into the horn, then all but silent with the drum alone, long enough for that to die away
+        auto loudThenQuiet = sine (3000.0, 0.5, 1.0);
+        for (size_t i = 24000; i < loudThenQuiet.size(); ++i)
+            loudThenQuiet[i] = 1.0e-5f;
+        const auto back = run ({}, loudThenQuiet, 48, [] (Controls& c, double t) { c.model = t >= 0.47 && t < 0.8 ? drumOnly : hornAndDrum; });
+        double old = 0.0;
+        for (size_t i = (size_t) (0.79 * rate); i < back.left.size(); ++i)
+            old = std::max (old, (double) std::abs (back.left[i]));
+        checkRange ("Back to the horn: nothing of what it last played (peak)", old, 0.0, 1.0e-3);
         checkRange ("Speed every 100 ms", biggestStep ([&] (Controls& c, double t) { c.fast = odd (t); }), 0.0, 0.05);
         checkRange ("Models every 100 ms", biggestStep ([&] (Controls& c, double t) { c.model = odd (t) ? 1 : 0; }), 0.0, 0.06);
         checkRange ("Drum's speaker every 100 ms", biggestStep ([&] (Controls& c, double t) { c.model = drumOnly; c.speaker = odd (t); }), 0.0, 0.06);
