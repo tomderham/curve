@@ -3898,6 +3898,9 @@ void GraphDocumentComponent::init()
             return device != nullptr ? device->getXRunCount() : -1;
         } });
 
+    AudioProblems::findOverload = [this] { return findOverload(); };
+    AudioProblems::lowerOversampling = [this] { lowerHeaviestOversampling(); };
+
     // For the Master node's label
     PluginGraph::describeMaster = [this]
     {
@@ -4171,6 +4174,8 @@ void GraphDocumentComponent::releaseGraph()
     deviceManager.removeAudioCallback (&graphPlayer);
 
     AudioDiagnostics::getInstance().setSources ({});
+    AudioProblems::findOverload = nullptr;
+    AudioProblems::lowerOversampling = nullptr;
 
     // Nothing renders now, so the graphs can let go of the workers
     saveBusyLoads.stopTimer();
@@ -4406,6 +4411,7 @@ void GraphDocumentComponent::startMasterTransition()
 
 void GraphDocumentComponent::endMasterTransition()
 {
+    overloadWatch.reset();   // another master preset's nodes can have the same IDs
     graphPlayer.getMasterChain().endSwitch();
     graphPlayer.startFadeIn();
 }
@@ -4628,6 +4634,110 @@ String GraphDocumentComponent::describeLoadForDiagnostics() const
                  << graphWorkers->getNumWorkers() << " in the device's workgroup";
 
     return text;
+}
+
+namespace
+{
+    /** The Oversampling of one of Curve's own plug-ins, or nullptr if it has none or it's at Low. */
+    InternalParameter* getOversamplingToLower (AudioProcessorGraph::Node& node)
+    {
+        for (auto* p : node.getProcessor()->getParameters())
+            if (auto* own = dynamic_cast<InternalParameter*> (p); own != nullptr && own->getParameterID() == "oversampling")
+                return own->getIndex() == 0 ? own : nullptr;
+
+        return nullptr;
+    }
+}
+
+// Which graph's in the top half, the node's ID in the bottom one
+AudioProcessorGraph::Node* GraphDocumentComponent::getHeaviestNode() const
+{
+    const auto heaviest = overloadWatch.getHeaviest();
+    const auto* g = (heaviest >> 32) == 0 ? graph.get() : masterGraph.get();
+    return g != nullptr ? g->graph.getNodeForId (AudioProcessorGraph::NodeID ((uint32) heaviest)) : nullptr;
+}
+
+AudioProblems::Problem GraphDocumentComponent::findOverload()
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    OverloadWatch::Reading reading;
+    reading.dropouts = device != nullptr ? device->getXRunCount() : -1;
+
+    for (auto* g : { graph.get(), masterGraph.get() })
+    {
+        if (g == nullptr || (g == masterGraph.get() && ! graphPlayer.getMasterChain().isWanted()))
+            continue;
+
+        float peaks = 0.0f, averages = 0.0f;
+
+        for (auto* node : g->graph.getNodes())
+        {
+            const auto load = node->getProcessingLoad();
+            peaks += load.peak;
+            averages += load.average;
+
+            if (load.peak > reading.heaviestLoad)
+            {
+                reading.heaviestLoad = load.peak;
+                reading.heaviest = ((uint64) (g == masterGraph.get() ? 1 : 0) << 32) | node->nodeID.uid;
+            }
+        }
+
+        // On several cores, only the longest chain has to be done in time
+        const auto info = g->graph.getParallelInfo();
+        reading.load += info.renderingInParallel && averages > 0.0f ? peaks * jlimit (0.0f, 1.0f, info.measuredCriticalPath / averages) : peaks;
+    }
+
+    overloadWatch.update (Time::getMillisecondCounter(), reading);
+
+    AudioProblems::Problem p;
+
+    if (! overloadWatch.isWarning())
+        return p;
+
+    auto* node = getHeaviestNode();
+
+    if (node == nullptr)
+    {
+        // Deleted, or another preset's been loaded
+        overloadWatch.reset();
+        return p;
+    }
+
+    auto name = node->properties.getWithDefault ("customNodeName", String()).toString();
+
+    if (name.isEmpty())
+        name = node->getProcessor()->getName();
+
+    p.text = "Audio is dropping out: " + name + " takes up to " + String (roundToInt (100.0f * overloadWatch.getHeaviestLoad())) + "% of the time there is";
+
+    if (getOversamplingToLower (*node) != nullptr)
+    {
+        p.detail = "The plug-ins together can't keep up. Set " + name + "'s Oversampling to Low, or choose a larger buffer in Audio Settings";
+        p.fix = AudioProblems::Fix::lowerOversampling;
+    }
+    else
+    {
+        p.detail = "The plug-ins together can't keep up. Choose a larger buffer in Audio Settings, or bypass or replace " + name;
+        p.fix = AudioProblems::Fix::largerBuffer;
+    }
+
+    return p;
+}
+
+void GraphDocumentComponent::lowerHeaviestOversampling()
+{
+    if (auto* node = getHeaviestNode())
+    {
+        if (auto* oversampling = getOversamplingToLower (*node))
+        {
+            oversampling->beginChangeGesture();
+            oversampling->set (1.0f);
+            oversampling->endChangeGesture();
+        }
+    }
+
+    overloadWatch.reset();
 }
 
 void GraphDocumentComponent::saveMultiCoreLoads()

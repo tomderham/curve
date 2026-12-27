@@ -45,6 +45,8 @@ Clique com o botão direito no fundo e selecione Show Processing Load. Cada nó 
 
 Se o áudio estala com um preset pesado, isso mostra quais plug-ins examinar. Com o Multi-Core Processing ativado, plug-ins em ramos separados dividem o trabalho entre núcleos, então um preset pode consumir mais de um núcleo, desde que nenhuma cadeia sozinha consuma mais de um. Consulte [Referência de ajustes](settings.md).
 
+Se os plug-ins causarem várias falhas no áudio em poucos segundos, a barra de status mostra qual deles consome mais tempo. No caso de Guitar Amp, Bass Amp, Drive e Saturation, você pode clicar ali em **Set Oversampling to Low**. Nos demais, escolha um buffer maior em Audio Settings ou coloque o plug-in em bypass.
+
 ## Bypass de um nó
 
 Clique no botão liga/desliga do nó. Clique de novo para reativar o nó. Você também pode clicar com o botão direito no nó e selecionar Bypass.

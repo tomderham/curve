@@ -45,6 +45,8 @@ Right-click the background and select Show Processing Load. Each node then shows
 
 If the audio crackles with a heavy preset, this shows which plug-ins to look at. With Multi-Core Processing on, plug-ins on separate branches share the work across cores, so a preset can take more than one core's worth, as long as no single chain takes more than one. See [Settings](settings.md).
 
+If plug-ins make the audio drop out several times within a few seconds, the status bar says which one takes the most time. For the Guitar Amp, Bass Amp, Drive and Saturation, you can click **Set Oversampling to Low** there. For others, choose a larger buffer in Audio Settings, or bypass the plug-in.
+
 ## Bypass a node
 
 Click the power button on the node. Click it again to re-enable the node. You can also right-click the node and select Bypass.

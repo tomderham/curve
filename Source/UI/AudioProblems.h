@@ -29,7 +29,7 @@
 */
 namespace AudioProblems
 {
-    enum class Fix { none, audioSettings, microphoneSettings, systemAudioSettings };
+    enum class Fix { none, audioSettings, microphoneSettings, systemAudioSettings, lowerOversampling, largerBuffer };
 
     struct Problem
     {
@@ -55,6 +55,11 @@ namespace AudioProblems
         bool operator!= (const Problem& other) const { return ! operator== (other); }
     };
 
+    /** Whether plug-ins that take too long make the audio drop out, and turning the one that takes the
+        most down: set by whoever has the graphs. Message thread. */
+    inline std::function<Problem()> findOverload;
+    inline std::function<void()> lowerOversampling;
+
     /** The button or link text for a fix. */
     inline juce::String describeFix (Fix fix)
     {
@@ -63,6 +68,8 @@ namespace AudioProblems
             case Fix::audioSettings:       return "Audio Settings...";
             case Fix::microphoneSettings:
             case Fix::systemAudioSettings: return "Open System Settings...";
+            case Fix::lowerOversampling:   return "Set Oversampling to Low";
+            case Fix::largerBuffer:        return "Try a larger buffer in Audio Settings...";
             case Fix::none:                break;
         }
 
@@ -109,13 +116,6 @@ namespace AudioProblems
                 return p;
             }
 
-            const bool inputInUse = device->getActiveInputChannels().countNumberOfSetBits() > 0;
-            const auto tap = OutputInterfaceLoopbackNode::getTapStatus();
-            p.loopbackCapturesAllOutputs = tap.capturesAllOutputs;
-
-            if ((inputInUse || tap.wanted) && MicrophonePermission::isDenied())
-            {
-                p.affectsInput = inputInUse;
             if (const auto restartedMs = AudioStallWatch::lastRestartedMs.load (std::memory_order_relaxed); restartedMs != 0 && now - restartedMs < 10000)
             {
                 p.text = "The audio stopped, so Curve restarted the interface";
@@ -124,6 +124,13 @@ namespace AudioProblems
                 return p;
             }
 
+            const bool inputInUse = device->getActiveInputChannels().countNumberOfSetBits() > 0;
+            const auto tap = OutputInterfaceLoopbackNode::getTapStatus();
+            p.loopbackCapturesAllOutputs = tap.capturesAllOutputs;
+
+            if ((inputInUse || tap.wanted) && MicrophonePermission::isDenied())
+            {
+                p.affectsInput = inputInUse;
                 p.affectsLoopback = tap.wanted;
                 p.fix = Fix::microphoneSettings;
                 p.text = inputInUse ? "Microphone access is off for Curve, so its input is silent"
@@ -153,6 +160,13 @@ namespace AudioProblems
                 p.fix = Fix::audioSettings;
                 return p;
             }
+
+            if (findOverload != nullptr)
+                if (auto overload = findOverload(); ! overload.isEmpty())
+                {
+                    overload.loopbackCapturesAllOutputs = p.loopbackCapturesAllOutputs;
+                    return overload;
+                }
 
             return p;
         }
@@ -184,9 +198,11 @@ namespace AudioProblems
     {
         switch (fix)
         {
-            case Fix::audioSettings:       if (showAudioSettings != nullptr) showAudioSettings(); break;
+            case Fix::audioSettings:
+            case Fix::largerBuffer:        if (showAudioSettings != nullptr) showAudioSettings(); break;
             case Fix::microphoneSettings:  MicrophonePermission::openSettings(); break;
             case Fix::systemAudioSettings: SystemAudioPermission::openSettings(); break;
+            case Fix::lowerOversampling:   if (lowerOversampling != nullptr) lowerOversampling(); break;
             case Fix::none:                break;
         }
     }

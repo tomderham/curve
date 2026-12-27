@@ -45,6 +45,8 @@ Klicke mit der rechten Maustaste auf den Hintergrund und wähle Show Processing 
 
 Wenn der Ton bei einem aufwendigen Preset knackt, siehst du so, welche Plug-ins du dir ansehen solltest. Mit eingeschaltetem Multi-Core Processing teilen sich Plug-ins auf getrennten Zweigen die Arbeit auf mehreren Kernen. Ein Preset kann so mehr als einen Kern auslasten, solange keine einzelne Kette mehr als einen beansprucht. Siehe [Einstellungen im Überblick](settings.md).
 
+Wenn Plug-ins innerhalb weniger Sekunden mehrere Aussetzer verursachen, nennt die Statusleiste das Plug-in, das die meiste Zeit braucht. Bei Guitar Amp, Bass Amp, Drive und Saturation kannst du dort auf **Set Oversampling to Low** klicken. Wähle bei anderen einen größeren Puffer in Audio Settings oder umgehe das Plug-in.
+
 ## Einen Node umgehen
 
 Klicke auf die Ein/Aus-Taste am Node. Klicke erneut darauf, um den Node wieder zu aktivieren. Du kannst auch mit der rechten Maustaste auf den Node klicken und Bypass wählen.

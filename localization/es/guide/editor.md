@@ -45,6 +45,8 @@ Haz clic derecho en el fondo y selecciona Show Processing Load. Cada nodo muestr
 
 Si el audio cruje con un preset pesado, así ves qué plug-ins revisar. Con Multi-Core Processing activado, los plug-ins de ramas separadas reparten el trabajo entre núcleos, de modo que un preset puede consumir más de un núcleo, siempre que ninguna cadena por sí sola consuma más de uno. Consulta [Referencia de ajustes](settings.md).
 
+Si los plug-ins provocan varios cortes de audio en pocos segundos, la barra de estado indica cuál consume más tiempo. Con Guitar Amp, Bass Amp, Drive y Saturation, puedes hacer clic ahí en **Set Oversampling to Low**. Con otros, elige un búfer mayor en Audio Settings o desactiva el plug-in con bypass.
+
 ## Omitir un nodo
 
 Haz clic en el botón de encendido del nodo. Vuelve a hacer clic para reactivarlo. También puedes hacer clic con el botón derecho en el nodo y seleccionar Bypass.

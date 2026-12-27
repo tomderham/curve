@@ -45,6 +45,8 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 
 如果重型预设导致音频出现爆音，这可以告诉你该检查哪些插件。开启 Multi-Core Processing 后，位于不同分支上的插件会在多个核心之间分担工作，因此只要没有任何一条链单独占用超过一个核心，预设的总负载就可以超过一个核心。请参阅[设置参考](settings.md)。
 
+如果插件在几秒内多次造成音频中断，状态栏会指出占用时间最多的插件。对于 Guitar Amp、Bass Amp、Drive 和 Saturation，可以在那里点按 **Set Oversampling to Low**。对于其他插件，请在 Audio Settings 中选择更大的缓冲区，或旁通该插件。
+
 ## 旁通节点
 
 点按节点上的电源按钮。再次点按可重新启用节点。你也可以右键点按节点并选择 Bypass。

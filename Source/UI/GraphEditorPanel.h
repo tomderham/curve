@@ -59,6 +59,7 @@
 #include "AudioInputChannels.h"
 #include "AudioProblems.h"
 #include "AudioStallWatch.h"
+#include "OverloadWatch.h"
 #include "OutputVolume.h"
 #include "../Plugins/MasterChain.h"
 
@@ -699,7 +700,14 @@ public:
     const AudioGraphWorkers* getGraphWorkers() const  { return graphWorkers.get(); }
 
     void startPresetTransition() { isInPresetTransition = true; graphPlayer.startFadeOut(); }
-    void endPresetTransition()   { isInPresetTransition = false; updateMasterWanted (true); graphPlayer.startFadeIn(); }
+    void endPresetTransition()
+    {
+        isInPresetTransition = false;
+        overloadWatch.reset();   // another preset's nodes can have the same IDs
+        updateMasterWanted (true);
+        graphPlayer.startFadeIn();
+    }
+
     void holdOutputUntilFadeIn() { graphPlayer.holdSilentUntilFadeIn(); }
     /** Fades the output out, waiting for it, and holds it silent when the interface next starts. */
     void fadeOutForRestart()
@@ -762,6 +770,12 @@ private:
     String describeSetupForDiagnostics() const;
     String describeLoadForDiagnostics() const;
     void saveMultiCoreLoads();
+
+    // For the status bar's warning when plug-ins make the audio drop out
+    OverloadWatch overloadWatch;
+    AudioProblems::Problem findOverload();
+    void lowerHeaviestOversampling();
+    AudioProcessorGraph::Node* getHeaviestNode() const;
 
     juce::String lastDeviceName;
     double lastSampleRate = 0.0;

@@ -45,6 +45,8 @@ Cliquez avec le bouton droit sur l’arrière-plan et sélectionnez Show Process
 
 Si le son craque avec un preset lourd, vous voyez ainsi quels plug-ins examiner. Avec Multi-Core Processing activé, les plug-ins de branches séparées se partagent le travail entre plusieurs cœurs : un preset peut donc prendre plus d’un cœur, tant qu’aucune chaîne à elle seule n’en prend plus d’un. Voir [Référence des réglages](settings.md).
 
+Si des plug-ins provoquent plusieurs coupures du son en quelques secondes, la barre d’état indique celui qui prend le plus de temps. Pour Guitar Amp, Bass Amp, Drive et Saturation, vous pouvez y cliquer sur **Set Oversampling to Low**. Pour les autres, choisissez un tampon plus grand dans Audio Settings, ou mettez le plug-in en bypass.
+
 ## Contourner un nœud
 
 Cliquez sur le bouton d’alimentation du nœud. Cliquez de nouveau pour le réactiver. Vous pouvez aussi cliquer avec le bouton droit sur le nœud et sélectionner Bypass.

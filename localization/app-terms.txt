@@ -40,6 +40,7 @@ Auto-Check for App Updates
 Keep Plug-in Window on Top
 Start on sound, stop after
 Remove Plug-in Window Crop
+Set Oversampling to Low
 Change Plug-in Window Crop
 Count-in (First Bar Only)
 Very High (20 ms latency)
