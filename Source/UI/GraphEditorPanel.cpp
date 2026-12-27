@@ -4274,8 +4274,9 @@ bool GraphDocumentComponent::ensureMasterLoaded (const File& chosen)
     hasLoadedMaster = true;
 
     // Not running yet, so nothing to fade. A preset that loads becomes the one chosen last. Its windows
-    // stay closed, those of plug-ins that finish loading later too, unless it was chosen (see
-    // MainHostWindow::loadMasterPreset())
+    // stay closed, those of plug-ins that finish loading later too, until a preset sends to it, unless
+    // it was chosen (see MainHostWindow::loadMasterPreset())
+    masterWindowsDue = true;
     masterGraph->setRestorePluginWindowsOnLoad (false);
     masterGraph->setPresetWindowsDeferred (true);
 
@@ -4299,6 +4300,7 @@ bool GraphDocumentComponent::restoreMasterUnsavedChanges (const XmlElement& kept
     hasLoadedMaster = true;
 
     // Not running yet, so nothing to fade, as in ensureMasterLoaded()
+    masterWindowsDue = true;
     masterGraph->setRestorePluginWindowsOnLoad (false);
     masterGraph->setPresetWindowsDeferred (true);
     masterGraph->restoreUnsavedChanges (kept, preset);
@@ -4327,15 +4329,8 @@ void GraphDocumentComponent::updateMasterWanted (bool atPresetSwitch)
 
     if (wanted)
     {
-        // Loaded now, its windows open as its layout has them: with the preset's after a switch,
-        // at once for a Master node added by hand. One that ran already keeps its windows as they are
-        if (ensureMasterLoaded())
-        {
-            masterWindowsDue = true;
-
-            if (! atPresetSwitch)
-                openMasterWindowsIfDue();
-        }
+        // Loaded now, unless it was already, to be edited or with unsaved changes kept from last time
+        ensureMasterLoaded();
 
         // Stopped, its graph was left as it was, mid-sound: a reverb's tail would carry on from
         // there as it starts again, perhaps loud and from another preset. Cleared first, while
@@ -4347,6 +4342,11 @@ void GraphDocumentComponent::updateMasterWanted (bool atPresetSwitch)
     graphPlayer.getMasterChain().setWanted (wanted);
     midiEngine->setMasterPassThrough (wanted ? &graphPlayer.getMasterMidiMessageCollector() : nullptr);
     updateMasterMappings();
+
+    // The first time it runs since it was loaded, its windows open as its layout has them: with the
+    // preset's after a switch, at once for a Master node added by hand. After that they stay as they are
+    if (wanted && ! atPresetSwitch)
+        openMasterWindowsIfDue();
 
     // A preset with no Master node: unloaded. A Master node turned off or removed by hand only
     // stops it, so turning it on again or undoing is instant
@@ -4384,9 +4384,16 @@ void GraphDocumentComponent::unloadMasterIfUnused()
 
 void GraphDocumentComponent::openMasterWindowsIfDue()
 {
-    if (! std::exchange (masterWindowsDue, false) || masterGraph == nullptr || ! hasLoadedMaster)
+    // Still due if nothing sends to it yet
+    if (! masterWindowsDue || masterGraph == nullptr || ! hasLoadedMaster || ! isMasterWanted())
         return;
 
+    openMasterWindows();
+}
+
+void GraphDocumentComponent::openMasterWindows()
+{
+    masterWindowsDue = false;
     masterGraph->setPresetWindowsDeferred (false);
     masterGraph->openPresetPluginWindows();
 }

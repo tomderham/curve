@@ -2192,6 +2192,8 @@ void MainHostWindow::restoreUnsavedMasterChanges (const juce::XmlElement& kept, 
             master.restoreUnsavedChanges (kept, masterPreset);
             graphHolder->propagateDeviceSettingsToNodes();
         });
+
+        graphHolder->setMasterWindowsDue();
     }
 
     restoredMasterChanges = true;
@@ -2418,8 +2420,7 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
     {
         if (master.getFile() == file)
         {
-            master.setPresetWindowsDeferred (false);
-            master.openPresetPluginWindows();
+            graphHolder->openMasterWindows();
 
             // The Master node's label, and the menu bar panel
             if (graphHolder->graph != nullptr)
@@ -2440,7 +2441,7 @@ void MainHostWindow::loadMasterPreset (const juce::File& file)
             graphHolder->propagateDeviceSettingsToNodes();
     });
 
-    master.openPresetPluginWindows();
+    graphHolder->openMasterWindows();
 }
 
 String MainHostWindow::withMasterPresetName (const String& presetName) const

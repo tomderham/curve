@@ -654,9 +654,15 @@ public:
         node is switched to, so a heavy master doesn't hold memory while nothing uses it. */
     bool isMasterLoaded() const  { return hasLoadedMaster; }
 
-    /** The master's saved window layout, if it was loaded by the last preset switch: opened with
-        the preset's windows (see MainHostWindow::openPresetPluginWindows()). */
+    /** The master's saved window layout, if it hasn't been opened since the master was loaded, and the
+        master runs: opened with the preset's windows (see MainHostWindow::openPresetPluginWindows()). */
     void openMasterWindowsIfDue();
+
+    /** The same whether or not it's due or the master runs, for a master preset that's chosen. */
+    void openMasterWindows();
+
+    /** After the master's replaced with its windows closed: they open once it runs, or now if it does. */
+    void setMasterWindowsDue()  { masterWindowsDue = true; openMasterWindowsIfDue(); }
 
     /** The first time it's called: loads 'chosen', or if that can't be, the master preset chosen last.
         True if it did so now. */
