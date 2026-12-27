@@ -219,12 +219,18 @@ private:
             text = r.changesOverTime()  ? juce::String ("This chain changes over time, as a chorus does. The IR holds only one moment of it.")
                  : r.distorts()         ? juce::String ("This chain distorts. The IR has only its tone, not its distortion.")
                  : r.changesWithLevel() ? "This chain changes with level, as a compressor does. The IR is how it sounds at " + level + "."
-                 : r.isQuieterOnly()    ? juce::String ("Louder sound distorts or is compressed in this chain. The IR has only its tone when quiet.")
+                 : r.isQuieterOnly()    ? juce::String ("The IR is accurate for quieter sound. This chain limits, compresses or distorts louder sound, which an IR can't do.")
                  : r.cut                ? juce::String ("Still ringing after 30 s. The IR ends there.")
                                         : juce::String ("An IR can reproduce this chain accurately.");
 
             const auto dot = juce::String::fromUTF8 ("  \xc2\xb7  ");
-            more << "Measured at " << level << dot << "Distortion " << juce::roundToInt (juce::jmax (-99.0, r.distortionDb)) << " dB";
+            more << "Measured at " << level << dot;
+            // The distortion at that level would seem to say the opposite of a warning about louder sound
+            if (r.isQuieterOnly() && ! r.changesOverTime() && ! r.distorts() && ! r.changesWithLevel())
+                more << "Differs by " << juce::String (100.0 * IRCaptureDsp::toGain (juce::jmax (r.loudDistortionDb, r.loudLevelChangeDb)), 1)
+                     << "% at " << juce::roundToInt (IRCaptureDsp::loudestDb) << " dBFS";
+            else
+                more << "Distortion " << juce::roundToInt (juce::jmax (-99.0, r.distortionDb)) << " dB";
             if (r.earlySeconds >= 0.001)
                 more << dot << "Adds " << juce::String (r.earlySeconds * 1000.0, 1) << " ms of latency";
             if (saveError.isNotEmpty())
