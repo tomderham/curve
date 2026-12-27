@@ -84,6 +84,7 @@
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
 #include "GuitarAmpNode.h"
+#include "BassAmpNode.h"
 #include "DeEsserNode.h"
 #include "RotaryNode.h"
 #include "SaturationNode.h"
@@ -333,6 +334,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         GuitarAmpNode().fillInPluginDescription (gtap);
         result.push_back (gtap);
 
+        PluginDescription bsap;
+        BassAmpNode().fillInPluginDescription (bsap);
+        result.push_back (bsap);
+
         PluginDescription satr;
         SaturationNode::describe (SaturationNode::Kind::saturation, satr);
         result.push_back (satr);
@@ -518,6 +523,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },
         [] { return std::make_unique<GuitarAmpNode>(); },
+        [] { return std::make_unique<BassAmpNode>(); },
         [] { return std::make_unique<IRCaptureNode>(); },
         [] { return std::make_unique<SaturationNode>(); },
         [] { return std::make_unique<DriveNode>(); },

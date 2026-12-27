@@ -45,6 +45,7 @@
 #include "SpeakerEmulationNode.h"
 #include "MeterNode.h"
 #include "GuitarAmpNode.h"
+#include "BassAmpNode.h"
 #include "NamLoaderNode.h"
 #include "SingleInput.h"
 #include "TunerNode.h"
@@ -470,11 +471,12 @@ bool PluginGraph::prepareNewInstance (std::unique_ptr<AudioPluginInstance>& inst
     return false;
 }
 
-// The NAM Loader and Guitar Amp mix a stereo input to mono, so they start with one input: a guitar
+// The NAM Loader, Guitar Amp and Bass Amp mix a stereo input to mono, so they start with one input: a guitar
 // connected to only one of two would reach the amp at half its level
 static void startWithMonoInput (AudioPluginInstance& instance)
 {
-    if (dynamic_cast<NamLoaderNode*> (&instance) == nullptr && dynamic_cast<GuitarAmpNode*> (&instance) == nullptr)
+    if (dynamic_cast<NamLoaderNode*> (&instance) == nullptr && dynamic_cast<GuitarAmpNode*> (&instance) == nullptr
+        && dynamic_cast<BassAmpNode*> (&instance) == nullptr)
         return;
 
     auto layout = instance.getBusesLayout();

@@ -1,6 +1,6 @@
 # Verstärker und Boxen
 
-Für einen Gitarrenverstärker nimm den Guitar Amp, oder lade ein Verstärkermodell in den NAM Loader, und dahinter eine Box in einen IR Loader. Setze Pedale, etwa [Drive](drive-and-saturation.md), davor und Delay und Reverb dahinter.
+Für einen Gitarren- oder Bassverstärker nimm den Guitar Amp oder den Bass Amp, oder lade ein Verstärkermodell in den NAM Loader, und dahinter eine Box in einen IR Loader. Setze Pedale, etwa [Drive](drive-and-saturation.md), davor und Delay und Reverb dahinter.
 
 ## Guitar Amp
 
@@ -29,6 +29,29 @@ Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve bere
 - **Oversampling** auf **Low**, der Voreinstellung, braucht etwa ein Viertel eines Kerns, weit mehr als die meisten Plug-ins. **High** ist sauberer, mit weniger Aliasing bei hart gespielten hohen Noten, braucht aber bis zur Hälfte eines Kerns.
 - Er ist mono: Ein Stereoeingang wird zuerst zu Mono gemischt.
 - Gleichnamige Regler gelten für alle Modelle gemeinsam, daher bleiben ihre Einstellungen beim Wechsel erhalten.
+
+## Bass Amp
+
+Zwei klassische Bassverstärker, einer mit Röhren und einer mit Transistoren. Wähle einen mit den Tasten oben. Wie beim Guitar Amp berechnet Curve jeweils die ganze Schaltung nach dem Schaltplan, mit Endstufe und Netzteil. Einiges geben die Schaltpläne nicht an, etwa zu Ausgangsübertrager und Lautsprechern von Tube 300; diese Werte stammen aus Datenblättern ähnlicher Teile oder sind geschätzt.
+
+- **Tube 300** ist ein 300-W-Topteil im SVT-Stil in der Ausführung der 1990er, mit sechs 6550-Endröhren: voll und warm, und knurrend, wenn du es forderst.
+- **Solid-State 400** ist ein Topteil im 800RB-Stil aus den frühen 1990ern mit zwei Endstufen, 300 W und 100 W: sauber, straff und druckvoll.
+- Er hat keine Box: Setze einen **IR Loader** dahinter, mit der IR einer Bassbox, etwa einer 8x10.
+- **Gain**, bei Tube 300, stellt den Pegel der Vorstufe ein und verzerrt beim Aufdrehen. **Master** bestimmt, wie stark die Endstufe angesteuert wird; hoch aufgedreht verzerrt auch sie.
+- **Middle** hebt die Mitten an oder senkt sie ab, bei der Frequenz, die du mit den Tasten von **Mid 220** bis **Mid 3k** wählst.
+- **Ultra Low** nimmt die Mitten um 500 Hz heraus, wodurch die Bässe tiefer wirken. **Ultra High** hebt die Höhen an.
+- **Clamp** begrenzt, was die Endstufe erreicht, wie beim Original seit 1995. Bei **Off** lässt sich die Endstufe viel stärker ansteuern.
+- **Volume**, bei Solid-State 400, stellt den Pegel der Vorstufe ein. **Boost** treibt die letzte Stufe der Vorstufe: Ab etwa der Hälfte knurrt sie. Steht der Schalter auf **Off**, ist es, als stünde der Regler auf 0.
+- **Low Cut** entfernt Rumpeln, **Contour** nimmt die Mitten um 500 Hz heraus, und **High Boost** gibt mehr Biss, stärker bei niedriger **Volume**.
+- **Full Range** spielt alles über die 300-W-Endstufe, mit **Master** als Pegel. **Bi-Amp** teilt den Klang bei **X-over**: Die Bässe gehen an die 300-W-Endstufe, die Höhen an die 100-W-Endstufe, mit **Lows** und **Highs** als Pegel. Beide werden auf einen Ausgang gemischt, daher genügt eine Boxen-IR für beide.
+- **Pad**, bei Solid-State 400, ist für einen lauten Bass, etwa einen aktiven: Der Verstärker bekommt etwa 15 dB weniger. Bei Tube 300 macht **-15 dB** dasselbe.
+- **Bright**, neben **Normal** bei Tube 300, ist ein Eingang, den nur die älteren Verstärker mit zwei Kanälen hatten. Er lässt weniger Bässe durch, unter 200 Hz etwa 10 dB weniger, ist daher leiser, und die Bässe verzerren weniger.
+- **Input Level** bestimmt, wie laut der Bass den Verstärker erreicht. Damit es einem Bass am echten Verstärker entspricht, stelle den Eingangspegel deines Interfaces bei 0 dBFS in dBu minus 9 ein: +3 dB bei 12 dBu.
+- **Output** stellt den Ausgangspegel ein, ohne den Klang zu ändern.
+- Das Bild zeigt den Klang eines leisen Signals, vor jeder Verzerrung.
+- **Oversampling** auf **Low**, der Voreinstellung, braucht für Tube 300 bis zu etwa einem Fünftel eines Kerns und für Solid-State 400 viel weniger. **High** ist sauberer, mit weniger Aliasing bei hart gespielten hohen Noten, braucht aber etwa doppelt so viel.
+- Er ist mono: Ein Stereoeingang wird zuerst zu Mono gemischt.
+- **Bass** und **Treble** gelten für beide Modelle gemeinsam, daher bleiben ihre Einstellungen beim Wechsel erhalten.
 
 ## NAM Loader
 

@@ -29,7 +29,7 @@
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
-    X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (IRLoader) X (IRCapture) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
+    X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (BassAmp) X (IRLoader) X (IRCapture) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
     X (Pitch) X (Resonator) X (Reverb) X (Rotary) X (DeEsser) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
 
@@ -47,6 +47,7 @@
 #include "GainNode.h"
 #include "GraphicEqNode.h"
 #include "GuitarAmpNode.h"
+#include "BassAmpNode.h"
 #include "IRLoaderNode.h"
 #include "MatrixConvolverNode.h"
 #include "IRCaptureNode.h"
@@ -178,6 +179,17 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                         save ("-model" + juce::String (i + 1) + "-tremolo");
                         tremolo.setValueNotifyingHost (was);
                     }
+                }
+
+                // The Bass Amp's Bi-Amp has two knobs more
+                if (auto* amp = dynamic_cast<BassAmpNode*> (&processor); amp != nullptr && i == BassAmpNode::solidState400)
+                {
+                    auto& biAmp = amp->getParameterFor ("biAmp");
+                    const auto was = biAmp.getValue();
+                    biAmp.setValueNotifyingHost (1.0f);
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+                    save ("-model" + juce::String (i + 1) + "-biamp");
+                    biAmp.setValueNotifyingHost (was);
                 }
 
                 // Drive's circuits, each with knobs of its own

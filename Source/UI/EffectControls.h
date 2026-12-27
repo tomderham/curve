@@ -225,6 +225,13 @@ namespace EffectControls
             if (is ({ "speed", "intensity" }))                                  return (model == 2 && channel == 0) || (model == 3 && step ("tremolo") != 0);
             if (is ({ "mode100", "gain", "master", "rectifier" }))              return model == 3;
         }
+        else if (effect == "Bass Amp")
+        {
+            const int model = step ("model");   // Tube 300, Solid-State 400
+            if (is ({ "jack", "gain", "middle", "frequency", "master", "ultraLow", "ultraHigh", "clamp" }))                                          return model == 0;
+            if (is ({ "pad", "volume", "highMid", "lowMid", "boost", "boostOn", "lowCut", "contour", "highBoost", "biAmp", "lowMaster" }))          return model == 1;
+            if (is ({ "crossover", "highMaster" }))                                                                                          return model == 1 && step ("biAmp") == 1;
+        }
         else if (effect == "Graphic EQ")
         {
             if (startsWith (id, "guitar"))  return step ("model") == 0;
@@ -262,6 +269,7 @@ namespace EffectControls
             if (effect == "IR Loader")          return { "previousIr", "nextIr", "mix", "level" };
             if (effect == "Exciter")            return { "tune", "drive", "harmonics", "mix" };
             if (effect == "Guitar Amp")         return { "volume1", "volume2", "volume", "gain", "vibTremVolume", "vibTremDepth", "treble", "middle", "bass", "presence", "cut", "master", "reverb", "intensity", "attenuator", "output" };
+            if (effect == "Bass Amp")           return { "gain", "volume", "bass", "lowMid", "highMid", "middle", "treble", "boost", "boostOn", "master", "lowMaster", "highMaster", "output" };
             if (effect == "Clipper")            return { "ceiling" };
             if (effect == "Headphone Crossfeed") return { "amount", "angle" };
 
@@ -333,6 +341,7 @@ namespace EffectControls
         if (effect == "IR Loader")          return 0xffd9825b;
         if (effect == "Exciter")            return 0xff7fcfe0;
         if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a });
+        if (effect == "Bass Amp")           return pick (step ("model"), { 0xff6fa3cf, 0xff7fbf6a });
         if (effect == "Rotary")             return 0xffc98f6a;
         if (effect == "De-Esser")           return 0xffe08fa8;
         return 0;

@@ -1,6 +1,6 @@
 # Amps and Cabinets
 
-For a guitar amp, use the Guitar Amp, or load an amp model in the NAM Loader, then a cabinet in an IR Loader after it. Put pedals, such as [Drive](drive-and-saturation.md), before them, and delay and reverb after.
+For a guitar or bass amp, use the Guitar Amp or the Bass Amp, or load an amp model in the NAM Loader, then a cabinet in an IR Loader after it. Put pedals, such as [Drive](drive-and-saturation.md), before them, and delay and reverb after.
 
 ## Guitar Amp
 
@@ -29,6 +29,29 @@ Four classic tube amps. Choose one with the buttons at the top. Curve solves eac
 - **Oversampling** at **Low**, the default, uses about a quarter of one core, far more than most plug-ins. **High** is cleaner, with less aliasing on high notes played hard, but uses up to half of one.
 - It's mono: a stereo input is mixed to mono first.
 - The models share the knobs with the same names, so switching models keeps their settings.
+
+## Bass Amp
+
+Two classic bass amps, one with tubes and one solid-state. Choose one with the buttons at the top. As with the Guitar Amp, Curve solves each one's whole circuit from its schematic, with its power amp and supply. The schematics leave some parts out, such as Tube 300's output transformer and speakers, so those follow the data sheets of similar parts, or are estimates.
+
+- **Tube 300** is an SVT-style 300 W head in its 1990s form, with six 6550 output tubes: full and warm, with a growl as you push it.
+- **Solid-State 400** is an 800RB-style head from the early 1990s, with two power amps, 300 W and 100 W: clean, tight and punchy.
+- It has no cabinet: put an **IR Loader** after it, with a bass cabinet's IR, such as an 8x10.
+- **Gain**, on Tube 300, sets the preamp's level, and distorts as you turn it up. **Master** sets how hard the power amp is driven, which distorts too when it's high.
+- **Middle** lifts or cuts the middle, at the frequency you choose with the buttons from **Mid 220** to **Mid 3k**.
+- **Ultra Low** takes out the middle, around 500 Hz, which leaves the lows deeper. **Ultra High** lifts the highs.
+- **Clamp** limits what reaches the power amp, as on the amp since 1995. With it **Off**, the power amp can be driven much harder.
+- **Volume**, on Solid-State 400, sets the preamp's level. **Boost** drives the preamp's last stage: past about halfway, it growls. With its switch **Off**, it's as if the knob were at 0.
+- **Low Cut** takes out rumble, **Contour** takes out the middle, around 500 Hz, and **High Boost** adds edge, more at a low **Volume**.
+- **Full Range** plays everything through the 300 W power amp, with **Master** as its level. **Bi-Amp** splits the sound at **X-over**: the lows go to the 300 W power amp and the highs to the 100 W one, with **Lows** and **Highs** as their levels. The two are mixed to one output, so one cabinet IR does for both.
+- **Pad**, on Solid-State 400, is for a loud bass, such as an active one: the amp gets about 15 dB less. On Tube 300, **-15 dB** does the same.
+- **Bright**, beside **Normal** on Tube 300, is an input that only the older amps with two channels had. It lets fewer lows in, about 10 dB less below 200 Hz, so it's quieter, and the lows distort less.
+- **Input Level** sets how loud the bass reaches the amp. To match a bass plugged into the real amp, set it to your interface's input level at 0 dBFS, in dBu, less 9: +3 dB for 12 dBu.
+- **Output** sets the level out without changing the sound.
+- The picture shows the tone of a quiet sound, before any distortion.
+- **Oversampling** at **Low**, the default, uses up to about a fifth of one core for Tube 300, and much less for Solid-State 400. **High** is cleaner, with less aliasing on high notes played hard, but uses about twice as much.
+- It's mono: a stereo input is mixed to mono first.
+- The models share **Bass** and **Treble**, so switching models keeps their settings.
 
 ## NAM Loader
 

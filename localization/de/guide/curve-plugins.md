@@ -8,7 +8,7 @@ Zeige auf ein Bedienelement, um zu sehen, was es tut, und klicke in den meisten 
 
 - [EQ und Dynamik](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [Kopfhörer-EQ und Korrektur](eq-and-autoeq.md): Kopfhörerprofile von AutoEQ, EQ-Dateien, Headphone Crossfeed, Headphone Speaker Emulation
-- [Verstärker und Boxen](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
+- [Verstärker und Boxen](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive und Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation und Filter](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay und Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

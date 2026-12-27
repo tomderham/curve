@@ -1,6 +1,6 @@
 # Amplis et baffles
 
-Pour un ampli de guitare, utilisez le Guitar Amp, ou chargez un modèle d’ampli dans le NAM Loader, puis un baffle dans un IR Loader placé après. Placez les pédales, comme [Drive](drive-and-saturation.md), avant, et le delay et la réverb après.
+Pour un ampli de guitare ou de basse, utilisez le Guitar Amp ou le Bass Amp, ou chargez un modèle d’ampli dans le NAM Loader, puis un baffle dans un IR Loader placé après. Placez les pédales, comme [Drive](drive-and-saturation.md), avant, et le delay et la réverb après.
 
 ## Guitar Amp
 
@@ -29,6 +29,29 @@ Quatre amplis à lampes classiques. Choisissez-en un avec les boutons du haut. C
 - **Oversampling** sur **Low**, par défaut, utilise environ un quart d’un cœur, bien plus que la plupart des plug-ins. **High** est plus propre, avec moins de repliement sur les notes aiguës jouées fort, mais utilise jusqu’à la moitié d’un cœur.
 - Il est mono : une entrée stéréo est d’abord mixée en mono.
 - Les modèles partagent les réglages de même nom : ils gardent leurs valeurs quand vous changez de modèle.
+
+## Bass Amp
+
+Deux amplis de basse classiques, l’un à lampes et l’autre à transistors. Choisissez-en un avec les boutons du haut. Comme pour le Guitar Amp, Curve résout tout le circuit de chacun d’après son schéma, avec son ampli de puissance et son alimentation. Les schémas ne donnent pas tout, comme le transformateur de sortie et les haut-parleurs de Tube 300 : ces valeurs viennent donc des fiches techniques de pièces semblables, ou sont estimées.
+
+- **Tube 300** est une tête de 300 W de style SVT dans sa version des années 1990, avec six lampes de sortie 6550 : pleine et chaude, elle grogne quand vous la poussez.
+- **Solid-State 400** est une tête de style 800RB du début des années 1990, avec deux amplis de puissance, de 300 W et 100 W : claire, ferme et percutante.
+- Il n’a pas de baffle : placez un **IR Loader** après lui, avec l’IR d’un baffle de basse, comme un 8x10.
+- **Gain**, sur Tube 300, règle le niveau du préampli, et ajoute de la distorsion quand vous le montez. **Master** règle la force avec laquelle l’ampli de puissance est attaqué ; à un réglage élevé, il distord aussi.
+- **Middle** relève ou creuse les médiums, à la fréquence choisie avec les boutons de **Mid 220** à **Mid 3k**.
+- **Ultra Low** retire les médiums, autour de 500 Hz, ce qui rend les graves plus profonds. **Ultra High** relève les aigus.
+- **Clamp** limite ce qui arrive à l’ampli de puissance, comme sur l’ampli depuis 1995. Sur **Off**, l’ampli de puissance peut être poussé beaucoup plus fort.
+- **Volume**, sur Solid-State 400, règle le niveau du préampli. **Boost** pousse le dernier étage du préampli : passé la moitié environ, il grogne. Avec son interrupteur sur **Off**, c’est comme si le bouton était à 0.
+- **Low Cut** retire les grondements, **Contour** retire les médiums, autour de 500 Hz, et **High Boost** ajoute du mordant, davantage quand **Volume** est bas.
+- **Full Range** joue tout par l’ampli de puissance de 300 W, avec **Master** comme niveau. **Bi-Amp** partage le son à **X-over** : les graves vont à l’ampli de 300 W et les aigus à celui de 100 W, avec **Lows** et **Highs** comme niveaux. Les deux sont mixés vers une seule sortie : une seule IR de baffle suffit donc.
+- **Pad**, sur Solid-State 400, est destiné à une basse au niveau élevé, comme une basse active : l’ampli reçoit environ 15 dB de moins. Sur Tube 300, **-15 dB** fait de même.
+- **Bright**, à côté de **Normal** sur Tube 300, est une entrée que seuls les amplis plus anciens, à deux canaux, avaient. Elle laisse passer moins de graves, environ 10 dB de moins sous 200 Hz : le son est donc moins fort, et les graves distordent moins.
+- **Input Level** règle le niveau auquel la basse arrive à l’ampli. Pour qu’il corresponde à une basse branchée dans le vrai ampli, réglez-le sur le niveau d’entrée de votre interface à 0 dBFS, en dBu, moins 9 : +3 dB pour 12 dBu.
+- **Output** règle le niveau de sortie sans changer le son.
+- L’image montre la tonalité d’un son faible, avant toute distorsion.
+- **Oversampling** sur **Low**, par défaut, utilise jusqu’à environ un cinquième d’un cœur pour Tube 300, et bien moins pour Solid-State 400. **High** est plus propre, avec moins de repliement sur les notes aiguës jouées fort, mais utilise environ deux fois plus.
+- Il est mono : une entrée stéréo est d’abord mixée en mono.
+- Les modèles partagent **Bass** et **Treble** : ils gardent leurs valeurs quand vous changez de modèle.
 
 ## NAM Loader
 

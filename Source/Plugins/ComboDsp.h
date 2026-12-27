@@ -95,6 +95,7 @@ namespace Tubes
 struct Speakers
 {
     double coilOhms, coilHenries, eddyOhms, eddyHenries, resonanceHz, resonanceQ, resonanceOhms;
+    double highOhms = 0.0;      // beside coilHenries, as a coil is as much a resistance as an inductance far up. 0 is none
 
     /** A test load: as good as only its resistance. */
     static constexpr Speakers resistor (double ohms) { return { ohms, 1e-9, 1e-3, 1e-9, 100.0, 1.0, 1e-3 }; }
@@ -105,6 +106,8 @@ struct Speakers
         const int a = c.node(), b = c.node(), m = c.node();
         c.resistor (from, a, coilOhms);
         c.inductor (a, b, coilHenries);
+        if (highOhms > 0.0)
+            c.resistor (a, b, highOhms);
         c.resistor (b, m, eddyOhms);
         c.inductor (b, m, eddyHenries);
         const double w = 2.0 * TremoloDsp::pi * resonanceHz;

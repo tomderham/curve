@@ -276,6 +276,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "IR Capture: Makes an impulse response of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
         return "Guitar Amp: Three tube amps, two British and one American; put a cabinet after it";
+    if (name == "Bass Amp")
+        return "Bass Amp: A tube and a solid-state bass amp; put a cabinet after it";
 
     if (name == "IR Loader")
         return "IR Loader: Plays impulse responses, such as cabinets and rooms";

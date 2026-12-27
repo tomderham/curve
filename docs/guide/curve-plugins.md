@@ -8,7 +8,7 @@ Point at any control to see what it does, and, in most windows, click ? at the t
 
 - [EQ and Dynamics](eq-and-dynamics.md): Parametric EQ, Graphic EQ, Exciter, Noise Gate, Compressor, De-Esser, Clipper, Volume
 - [Headphone EQ and Correction](eq-and-autoeq.md): headphone profiles from AutoEQ, EQ files, Headphone Crossfeed, Headphone Speaker Emulation
-- [Amps and Cabinets](amps-and-cabinets.md): Guitar Amp, NAM Loader, IR Loader
+- [Amps and Cabinets](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive and Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation and Filters](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
 - [Delay and Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb

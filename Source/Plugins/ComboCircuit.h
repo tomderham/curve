@@ -225,8 +225,10 @@ public:
     }
     void setResistance (int index, double ohms) noexcept { resistors[(size_t) index].ohms = std::max (ohms, 0.1); }
 
-    void capacitor (int a, int b, double farads) { reactances.push_back ({ a, b, farads, false }); }
-    void inductor (int a, int b, double henries) { reactances.push_back ({ a, b, henries, true }); }
+    int capacitor (int a, int b, double farads) { return reactance ({ a, b, farads, false }); }
+    int inductor (int a, int b, double henries) { return reactance ({ a, b, henries, true }); }
+    /** A capacitor's farads or an inductor's henries, by the index it was added with. */
+    void setReactance (int index, double value) noexcept { reactances[(size_t) index].value = value; }
 
     /** A voltage from ground to a new node, set every sample. Returns the node; the inputs are in the order added. */
     int input()
@@ -247,6 +249,19 @@ public:
         add (d, { { grid, cathode }, { plate, cathode } }, { { grid, cathode }, { plate, cathode } });
     }
 
+    /** A triode whose grid is never driven positive, and so takes no current: one control rather than two, the
+        voltage that its cathode's current goes by. */
+    void triodeWithoutGridCurrent (int plate, int grid, int cathode, const Triode& t, double tubes = 1.0)
+    {
+        Device d;
+        d.kind = Device::cathodeOnly;
+        d.tubes = tubes;
+        d.gridLaw = &t.cathode;
+        const int control = (int) controls.size();
+        add (d, { { grid, cathode } }, { { plate, cathode } });
+        alsoControls.push_back ({ control, plate, cathode, 1.0 / t.mu });
+    }
+
     /** A grid alone, its tube in another circuit: only its current. */
     void grid (int grid, int cathode, const PowerLaw& law, double tubes = 1.0)
     {
@@ -264,6 +279,14 @@ public:
         d.tubes = tubes;
         d.pentodeLaw = &p;
         add (d, { { grid, cathode }, { screen, cathode }, { plate, cathode } }, { { grid, cathode }, { screen, cathode }, { plate, cathode } });
+    }
+
+    /** Two silicon diodes side by side, one each way round, of the small signal kind (1N914). */
+    void diodePair (int a, int b)
+    {
+        Device d;
+        d.kind = Device::diodes;
+        add (d, { { a, b } }, { { a, b } });
     }
 
     /** A conductance set while running (Solver::setConductance()): a photocell. */
@@ -308,17 +331,23 @@ private:
 
     struct Resistor { int a, b; double ohms; };
     struct Reactance { int a, b; double value; bool inductor; };
+    int reactance (const Reactance& x)
+    {
+        reactances.push_back (x);
+        return (int) reactances.size() - 1;
+    }
     struct Winding { int a, b, s; double turns; };
     struct Transconductance { int from, to; double siemens; };   // volts at from, amps into to
+    struct AlsoControl { int control, a, b; double share; };     // of this voltage too, in a control
     struct Output { int a, b, inputIndex; };
     using Pair = std::pair<int, int>;
 
     struct Device
     {
-        enum Kind { triode, grid, pentode, conductance, core } kind = triode;
+        enum Kind { triode, grid, pentode, conductance, core, diodes, cathodeOnly } kind = triode;
         double tubes = 1.0;
         const Triode* triodeLaw = nullptr;
-        const PowerLaw* gridLaw = nullptr;
+        const PowerLaw* gridLaw = nullptr;     // or cathodeOnly's cathode's
         const Pentode* pentodeLaw = nullptr;
         int first = 0, size = 0;   // as many currents as controls
 
@@ -340,6 +369,7 @@ private:
                     break;
                 }
                 case grid:
+                case cathodeOnly:
                     f[0] = tubes * (*gridLaw) (v[0], df[0]);
                     df[0] = tubes * df[0] + 1e-12;
                     break;
@@ -357,17 +387,27 @@ private:
                     df[0] = 9.0 * tubes * x8;
                     break;
                 }
+                case diodes:
+                {
+                    // Straight on past a volt, amps up the curve
+                    constexpr double leak = 2.5e-9, slopeVolts = 0.0453, most = 1.0;
+                    const double x = std::clamp (v[0], -most, most);
+                    const double up = std::exp (x / slopeVolts), down = 1.0 / up;
+                    df[0] = leak / slopeVolts * (up + down);
+                    f[0] = leak * (up - down) + df[0] * (v[0] - x);
+                    break;
+                }
             }
         }
 
         /** The most a control moves in one Newton step. */
         double largestStep (int control) const noexcept
         {
-            return kind == core ? 0.25 : control > 0 || kind == conductance ? 400.0 : kind == pentode ? 30.0 : 15.0;
+            return kind == core ? 0.25 : kind == diodes ? 0.2 : control > 0 || kind == conductance ? 400.0 : kind == pentode ? 30.0 : 15.0;
         }
 
         /** A step this small leaves an error of about its square, microvolts at a grid: Newton stops. */
-        double smallStep (int control) const noexcept { return kind == core ? 1e-4 : control == 0 ? 1e-3 : 2e-2; }
+        double smallStep (int control) const noexcept { return kind == core || kind == diodes ? 1e-4 : control == 0 ? 1e-3 : 2e-2; }
     };
 
     void add (Device d, std::initializer_list<Pair> controlPairs, std::initializer_list<Pair> currentPairs)
@@ -387,6 +427,7 @@ private:
     std::vector<int> inputs;
     std::vector<Device> devices;
     std::vector<Pair> controls, currents;
+    std::vector<AlsoControl> alsoControls;
     std::vector<Output> outputs;
 };
 
@@ -428,6 +469,8 @@ public:
 
     Netlist& netlist() noexcept { return net; }
     void setResistance (int index, double ohms) noexcept { net.setResistance (index, ohms); }
+    /** Another capacitor or inductor in the place of one with nothing on it at rest. Call build() after. */
+    void setReactance (int index, double value) noexcept { net.setReactance (index, value); }
     /** Of the only conductance in the circuit. */
     void setConductance (double siemens) noexcept
     {
@@ -593,6 +636,8 @@ private:
             const auto v = [&] (int node) { return node > 0 ? column[(size_t) (node - 1)] : 0.0; };
             for (int c = 0; c < NC; ++c)
                 dest[c] = v (net.controls[(size_t) c].first) - v (net.controls[(size_t) c].second);
+            for (const auto& also : net.alsoControls)
+                dest[also.control] += also.share * (v (also.a) - v (also.b));
             for (int k = 0; k < NS; ++k)
             {
                 const auto& x = net.reactances[(size_t) k];

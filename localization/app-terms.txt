@@ -121,6 +121,7 @@ New Master Preset
 Impulse Responses
 Power Button Only
 Matrix Convolver
+Solid-State 400
 IR Capture
 Mono to Stereo
 Open in IR Loader
@@ -308,6 +309,9 @@ Every Note
 Min Volume
 Half Speed
 Next Track
+Full Range
+Ultra High
+High Boost
 Plug Into
 Play Tone
 Native UI
@@ -321,6 +325,7 @@ Two Pages
 Metronome
 Low Decay
 Pre-delay
+Ultra Low
 Overload
 Core Size
 Character
@@ -388,6 +393,8 @@ Distance
 Ambience
 Advanced
 De-Esser
+Tube 300
+Bass Amp
 Bridged
 Ceiling
 Sustain
@@ -427,6 +434,7 @@ Damping
 Restart
 Balance
 Speaker
+Mid 220
 SC HPF
 SC LPF
 Volume
@@ -478,6 +486,9 @@ Rotary
 Recovery
 Timing
 Manual
+Bi-Amp
+X-over
+Mid 3k
 Fixed
 Color
 Tuner
@@ -519,6 +530,7 @@ Pinna
 Angle
 Empty
 Brake
+Clamp
 Done
 Rate
 Sync

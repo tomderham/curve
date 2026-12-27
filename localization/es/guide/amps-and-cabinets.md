@@ -1,6 +1,6 @@
 # Amplificadores y gabinetes
 
-Para un amplificador de guitarra, usa Guitar Amp, o carga un modelo de amplificador en NAM Loader, y después un gabinete en un IR Loader. Pon los pedales, como [Drive](drive-and-saturation.md), antes, y el delay y la reverb después.
+Para un amplificador de guitarra o de bajo, usa Guitar Amp o Bass Amp, o carga un modelo de amplificador en NAM Loader, y después un gabinete en un IR Loader. Pon los pedales, como [Drive](drive-and-saturation.md), antes, y el delay y la reverb después.
 
 ## Guitar Amp
 
@@ -29,6 +29,29 @@ Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arrib
 - **Oversampling** en **Low**, el valor predeterminado, usa alrededor de un cuarto de un núcleo, mucho más que la mayoría de los plug-ins. **High** es más limpio, con menos aliasing en las notas agudas tocadas fuerte, pero usa hasta la mitad de un núcleo.
 - Es mono: una entrada estéreo se mezcla antes a mono.
 - Los modelos comparten los controles del mismo nombre, así que al cambiar de modelo se conservan sus ajustes.
+
+## Bass Amp
+
+Dos amplificadores de bajo clásicos, uno de válvulas y otro de transistores. Elige uno con los botones de arriba. Como con Guitar Amp, Curve resuelve todo el circuito de cada uno a partir de su esquema, con su etapa de potencia y su fuente de alimentación. Los esquemas no lo dan todo, como el transformador de salida y los altavoces de Tube 300, así que esos valores proceden de las hojas de datos de piezas similares o son estimaciones.
+
+- **Tube 300** es un cabezal de 300 W de estilo SVT en su versión de los 90, con seis válvulas de salida 6550: lleno y cálido, y gruñe cuando lo fuerzas.
+- **Solid-State 400** es un cabezal de estilo 800RB de principios de los 90, con dos etapas de potencia, de 300 W y 100 W: limpio, firme y con pegada.
+- No tiene gabinete: pon un **IR Loader** después, con la IR de un gabinete de bajo, como un 8x10.
+- **Gain**, en Tube 300, ajusta el nivel del previo, y distorsiona al subirlo. **Master** define con qué fuerza se excita la etapa de potencia, que también distorsiona cuando está alto.
+- **Middle** realza o recorta los medios, en la frecuencia que elijas con los botones de **Mid 220** a **Mid 3k**.
+- **Ultra Low** quita los medios, alrededor de 500 Hz, lo que deja los graves más profundos. **Ultra High** realza los agudos.
+- **Clamp** limita lo que llega a la etapa de potencia, como en el amplificador desde 1995. En **Off**, la etapa de potencia se puede forzar mucho más.
+- **Volume**, en Solid-State 400, ajusta el nivel del previo. **Boost** excita la última etapa del previo: pasada más o menos la mitad, gruñe. Con su interruptor en **Off**, es como si el control estuviera en 0.
+- **Low Cut** quita el retumbe, **Contour** quita los medios, alrededor de 500 Hz, y **High Boost** añade filo, más con el **Volume** bajo.
+- **Full Range** lo toca todo por la etapa de potencia de 300 W, con **Master** como nivel. **Bi-Amp** divide el sonido en **X-over**: los graves van a la etapa de 300 W y los agudos a la de 100 W, con **Lows** y **Highs** como niveles. Ambas se mezclan en una sola salida, así que basta una IR de gabinete para las dos.
+- **Pad**, en Solid-State 400, es para un bajo con mucha salida, como uno activo: el amplificador recibe unos 15 dB menos. En Tube 300, **-15 dB** hace lo mismo.
+- **Bright**, junto a **Normal** en Tube 300, es una entrada que solo tenían los amplificadores más antiguos, de dos canales. Deja pasar menos graves, unos 10 dB menos por debajo de 200 Hz, así que suena más bajo y los graves distorsionan menos.
+- **Input Level** ajusta con qué nivel llega el bajo al amplificador. Para que coincida con un bajo conectado al amplificador real, ponlo en el nivel de entrada de tu interfaz a 0 dBFS, en dBu, menos 9: +3 dB para 12 dBu.
+- **Output** ajusta el nivel de salida sin cambiar el sonido.
+- La imagen muestra el tono de un sonido suave, antes de cualquier distorsión.
+- **Oversampling** en **Low**, el valor predeterminado, usa hasta alrededor de una quinta parte de un núcleo con Tube 300, y mucho menos con Solid-State 400. **High** es más limpio, con menos aliasing en las notas agudas tocadas fuerte, pero usa más o menos el doble.
+- Es mono: una entrada estéreo se mezcla antes a mono.
+- Los modelos comparten **Bass** y **Treble**, así que al cambiar de modelo se conservan sus ajustes.
 
 ## NAM Loader
 

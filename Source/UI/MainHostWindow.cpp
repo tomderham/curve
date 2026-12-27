@@ -1564,7 +1564,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
         const std::vector<std::pair<juce::String, juce::StringArray>> groups {
             { "Dynamics",           { "Noise Gate", "Compressor", "De-Esser", "Clipper", "Volume" } },
             { "Headphones",         { "Headphone Crossfeed", "Headphone Speaker Emulation" } },
-            { "Amps and Cabinets",  { "Guitar Amp", "NAM Loader", "IR Loader" } },
+            { "Amps and Cabinets",  { "Guitar Amp", "Bass Amp", "NAM Loader", "IR Loader" } },
             { "Effects",            { "BBD Modulation", "Digital Delay", "Drive", "Envelope Filter", "Phaser", "Pitch", "Resonator", "Reverb", "Rotary", "Saturation", "Tape Echo", "Tremolo" } },
             { "Tuning",             { "Tuner", "Chords" } },
             { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
