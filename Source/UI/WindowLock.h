@@ -13,12 +13,11 @@
 
 #pragma once
 
-#include <atomic>
-
-/** Whether the loaded scene's plug-in windows are locked in place. Each scene has its own, saved
-    with it as its window layout is (see PluginGraph::setPluginWindowPositionsLocked()), so this is
-    the one loaded, for whatever needs to know, e.g. the Score Viewer hiding its toolbar. */
-namespace WindowLock
+/** A window that can be locked in place, for what's in it to ask, e.g. the Score Viewer, which hides
+    its toolbar while it is. The preset's windows and the master's each have a lock of their own (see
+    PluginGraph::setPluginWindowPositionsLocked()). */
+struct LockableWindow
 {
-    inline std::atomic<bool> locked { false };
-}
+    virtual ~LockableWindow() = default;
+    virtual bool isLocked() const = 0;
+};

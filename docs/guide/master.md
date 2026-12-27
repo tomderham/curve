@@ -58,9 +58,11 @@ You can also step through master presets from a MIDI controller. See [MIDI contr
 ## Things to know
 
 - The master follows the preset's tempo and transport. It doesn't have its own.
-- MIDI from your controllers reaches the master's MIDI input as well as the preset's. MIDI mappings and MIDI Learn are for the preset's nodes only.
-- Show/Hide Plug-in Windows, Restore Window Layout and locking plug-in windows act on the preset's windows, not the master's.
+- MIDI from your controllers reaches the master's MIDI input as well as the preset's.
+- MIDI Learn works on the master's nodes too, for example to put a knob on the gain of your speaker correction. Those mappings are saved with the master preset, so they work with every preset that sends to it, and MIDI Mappings... lists them under a Master heading. A control mapped in both the preset and the master changes both. The tempo, Tap and Start/Stop belong to the preset, even when you click them in a Transport window in the master.
+- Show/Hide Plug-in Windows and Restore Window Layout in the menu bar act on the preset's windows, not the master's.
 - The master has a window layout of its own: open its plug-in windows, then choose Save Window Layout in the master's editor. Its windows open when you choose the master preset, and when you switch to a preset with a Master node from one without. They close when you switch to a preset without a Master node.
+- The master's plug-in windows have a lock of their own, saved with the master preset: click the lock in the master's editor. Locked, they have a backdrop of their own, and the part of the display they take up is kept for them: the preset's windows line up with its edge, and new ones and Arrange Plug-in Windows use the space beside it, if there's room. Window layouts you've already saved stay where they are.
 - A master preset has no Audio Input node: bring that sound in through the preset.
 - A master preset can have an [Interface Loopback (In)](loopback.md) node, from Audio I/O in the right-click menu. For example, it can send what your Mac plays straight to your speaker correction, and you can use presets for instruments. It works only if the preset has a Master node: with other presets, your Mac's audio goes straight to the interface, without the correction, unless the preset has a connected Interface Loopback (In) node of its own. If the preset has a connected Interface Loopback (In) node too, both are heard, so the sound is doubled if both reach the same outputs.
 - Master presets have no scenes.

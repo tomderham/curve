@@ -226,7 +226,6 @@ private:
                 else
                     PluginWindow::setShownOnAllSpaces (newState);
 
-                // The master's windows aren't locked, so the two below are only the preset's
                 if (window.graphHolder != nullptr && window.graphHolder->masterGraph != nullptr)
                     window.graphHolder->masterGraph->setPluginWindowsOnAllSpaces (newState);
             };
@@ -243,6 +242,9 @@ private:
                     window.graphHolder->graph->setPluginWindowLockedTitle (title);
                 else
                     PluginWindow::setLockedTitle (title);
+
+                if (window.graphHolder != nullptr && window.graphHolder->masterGraph != nullptr)
+                    window.graphHolder->masterGraph->setPluginWindowLockedTitle (title);
             };
 
             showBackdrop.setButtonText ("Show a backdrop behind them");
@@ -254,6 +256,9 @@ private:
                     window.graphHolder->graph->setPluginWindowBackdropShownWhenLocked (newState);
                 else
                     PluginWindow::setBackdropShownWhenLocked (newState);
+
+                if (window.graphHolder != nullptr && window.graphHolder->masterGraph != nullptr)
+                    window.graphHolder->masterGraph->setPluginWindowBackdropShownWhenLocked (newState);
             };
 
             // Locking is per preset, from the editor and the menus; this is how it looks

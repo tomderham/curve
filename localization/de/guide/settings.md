@@ -81,4 +81,4 @@ Klicke auf Choose..., um einen Ordner auszuwählen. Gibt es einen gewählten Ord
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Tasten an einem Controller, die die Plug-in-Fenster ein- oder ausblenden, sie wieder so setzen, wie das Fensterlayout sie hat, oder Curves Ausgabeschalter umschalten. Siehe [App-weite Bedienelemente](midi-control.md). | |
 | Next Master, Previous Master | Tasten an einem Controller, die zum nächsten oder vorherigen [Master-Preset](master.md) wechseln. | |
 
-Die MIDI-Zuweisungen des geladenen Presets findest du unter MIDI Mappings for Current Preset... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).
+Die MIDI-Zuweisungen des geladenen Presets findest du unter MIDI Mappings... im Menü des Editors. Siehe [MIDI-Steuerung](midi-control.md).

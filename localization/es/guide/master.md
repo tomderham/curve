@@ -58,9 +58,11 @@ También puedes recorrer los presets de máster desde un controlador MIDI. Consu
 ## Conviene saber
 
 - El máster sigue el tempo y el transporte del preset. No tiene los suyos propios.
-- El MIDI de tus controladores llega a la entrada MIDI del máster además de a la del preset. Las asignaciones MIDI y MIDI Learn son solo para los nodos del preset.
-- Show/Hide Plug-in Windows, Restore Window Layout y el bloqueo de las ventanas de plug-ins actúan sobre las ventanas del preset, no sobre las del máster.
+- El MIDI de tus controladores llega a la entrada MIDI del máster además de a la del preset.
+- MIDI Learn también funciona con los nodos del máster, por ejemplo para asignar una perilla a la ganancia de la corrección de tus altavoces. Esas asignaciones se guardan con el preset de máster, así que funcionan con todos los presets que envían al máster, y MIDI Mappings... las muestra bajo el encabezado Master. Un control asignado tanto en el preset como en el máster cambia ambos. El tempo, Tap y Start/Stop pertenecen al preset, aunque hagas clic en ellos en una ventana Transport del máster.
+- Show/Hide Plug-in Windows y Restore Window Layout, en la barra de menús, actúan sobre las ventanas del preset, no sobre las del máster.
 - El máster tiene su propio diseño de ventanas: abre las ventanas de sus plug-ins y elige Save Window Layout en el editor del máster. Sus ventanas se abren cuando eliges el preset de máster y cuando cambias de un preset sin nodo Master a uno con él. Se cierran cuando cambias a un preset sin nodo Master.
+- Las ventanas de plug-ins del máster tienen su propio bloqueo, que se guarda con el preset de máster: haz clic en el candado del editor del máster. Bloqueadas, tienen su propio fondo, y la parte de la pantalla que ocupan queda reservada para ellas: las ventanas del preset se alinean con su borde, y las nuevas y Arrange Plug-in Windows usan el espacio de al lado, si cabe. Los diseños de ventanas que ya has guardado se quedan donde están.
 - Un preset de máster no tiene nodo Audio Input: haz entrar ese sonido a través del preset.
 - Un preset de máster puede tener un nodo [Interface Loopback (In)](loopback.md), desde Audio I/O en el menú contextual. Por ejemplo, puede enviar lo que reproduce tu Mac directamente a la corrección de altavoces, y puedes usar presets para instrumentos. Solo funciona mientras el preset tiene un nodo Master: con otros presets, el audio de tu Mac va directamente a la interfaz, sin la corrección, a menos que el preset tenga su propio nodo Interface Loopback (In) conectado. Si el preset también tiene un nodo Interface Loopback (In) conectado, se oyen los dos, así que el sonido se duplica si ambos llegan a las mismas salidas.
 - Los presets de máster no tienen escenas.

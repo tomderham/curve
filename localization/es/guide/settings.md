@@ -81,4 +81,4 @@ Haz clic en Choose... para elegir una carpeta. Si una carpeta elegida ya no exis
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Botones de un controlador que muestran u ocultan las ventanas de plug-ins, las vuelven a dejar como las tiene el diseño de ventanas o accionan los interruptores de salida de Curve. Consulta [Controles para toda la app](midi-control.md). | |
 | Next Master, Previous Master | Botones de un controlador que cambian al [preset de máster](master.md) siguiente o anterior. | |
 
-Las asignaciones MIDI propias del preset cargado están en MIDI Mappings for Current Preset..., en el menú del editor. Consulta [Control MIDI](midi-control.md).
+Las asignaciones MIDI propias del preset cargado están en MIDI Mappings..., en el menú del editor. Consulta [Control MIDI](midi-control.md).

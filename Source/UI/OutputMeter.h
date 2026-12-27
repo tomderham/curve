@@ -26,14 +26,15 @@
     the even outputs (1, 3, ...) and right of the odd ones, so a preset playing to speakers on
     1-2 and headphones on 3-4 shows on one stereo meter.
 
-    Each reader has peaks of its own, as reading starts them again from silence: the panel and a
-    Transport window open together would otherwise each see only some of the peaks.
+    Each reader has peaks of its own, as reading starts them again from silence: the panel and
+    Transport windows open together, e.g. the preset's and the master's, would otherwise each see
+    only some of the peaks.
 
     Plain C++ so it can be tested without JUCE.
 */
 namespace OutputMeter
 {
-    enum Reader { panel = 0, transportTool = 1, numReaders = 2 };
+    enum Reader { panel = 0, transportTool = 1, secondTransportTool = 2, numReaders = 3 };
 
     inline std::atomic<bool> enabled[numReaders] {};
     inline std::atomic<float> peaks[numReaders][2] {};

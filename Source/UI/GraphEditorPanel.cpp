@@ -1284,7 +1284,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         menu->addItem (passesNothingOn ? "Turn Off" : "Mute", true, graph.isNodeMuted (pluginID), [this]
         {
             if (isMidiLearning())
-                panel.midiEngine->selectLearnTarget (MidiMappingTarget::forMute (pluginID));
+                panel.midiEngine->selectLearnTarget (MidiMappingTarget::forMute (pluginID), &graph);
             else
                 toggleMute();
         });
@@ -1536,7 +1536,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
     {
         // In MIDI learn, the button picks bypass as the target instead of toggling it
         if (isMidiLearning())
-            panel.midiEngine->selectLearnTarget (MidiMappingTarget::forBypass (pluginID));
+            panel.midiEngine->selectLearnTarget (MidiMappingTarget::forBypass (pluginID), &graph);
         else if (graph.isNodeMuted (pluginID))
             toggleMute();
         else
@@ -1556,11 +1556,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
 
     bool isMidiLearnTarget() const
     {
-        if (! isMidiLearning())
-            return false;
-
-        const auto& target = panel.midiEngine->getLearnTarget();
-        return target.has_value() && target->isNodeTarget() && target->nodeID == pluginID;
+        return panel.midiEngine != nullptr && panel.midiEngine->isLearnTarget (graph, pluginID);
     }
 
     static Colour getKindColour (AudioProcessor& processor)
@@ -2413,19 +2409,18 @@ public:
         addAndMakeVisible (layoutButton);
         startTimer (500);
 
-        lockButton.isOn = [] { return PluginWindow::arePositionsLocked(); };
-        lockButton.drawGlyph = [] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, PluginWindow::arePositionsLocked()); };
+        lockButton.isOn = [this] { return graph.arePluginWindowsLocked(); };
+        lockButton.drawGlyph = [this] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, graph.arePluginWindowsLocked()); };
 
-        lockButton.setTooltip ("Lock this preset's plug-in windows in place");
+        lockButton.setTooltip (graph.isMaster() ? "Lock the master's plug-in windows in place"
+                                                : "Lock this preset's plug-in windows in place");
         lockButton.onClick = [this]
         {
-            graph.setPluginWindowPositionsLocked (! PluginWindow::arePositionsLocked());
+            graph.setPluginWindowPositionsLocked (! graph.arePluginWindowsLocked());
             repaint();
         };
 
-        // The lock is the preset's, saved with it: not the master's to set
-        if (! graph.isMaster())
-            addAndMakeVisible (lockButton);
+        addAndMakeVisible (lockButton);
     }
 
     static constexpr int preferredWidth = 24 + 4 + 24;
@@ -3749,6 +3744,7 @@ GraphDocumentComponent::GraphDocumentComponent (AudioPluginFormatManager& fm,
         Curve::Master::Bus::setNumChannels (settings->getIntValue (masterBusChannelsSetting, Curve::Master::defaultBusChannels));
 
     masterGraph = std::make_unique<PluginGraph> (fm, kpl, PluginGraph::Role::master);
+    graph->setMasterGraph (*masterGraph);
 
     midiEngine = std::make_unique<MidiControlEngine> (graphPlayer.getMidiMessageCollector());
 
@@ -3920,27 +3916,34 @@ void GraphDocumentComponent::init()
     keyState.addListener (&graphPlayer.getMidiMessageCollector());
 
     graphPanel->midiEngine = midiEngine.get();
+    masterPanel->midiEngine = midiEngine.get();
     midiEngine->setGraph (graph.get());
+    midiEngine->setMasterGraph (masterGraph.get());
     midiEngine->onStatusMessage = [this] (const String& message) { showStatusMessage (message); };
     midiEngine->onTogglePluginWindows = [this] { if (graph != nullptr) graph->togglePluginWindows(); };
     midiEngine->onRestoreWindowLayout = [this] { if (graph != nullptr && graph->getFile().existsAsFile()) graph->restoreWindowLayout(); };
     // A compact view's footswitch, in MIDI Learn, picks its node's bypass to learn
-    graph->learnBypassTarget = [this] (AudioProcessorGraph::NodeID nodeID)
+    for (auto* g : { graph.get(), masterGraph.get() })
     {
-        if (midiEngine == nullptr || ! midiEngine->isLearning())
-            return false;
+        g->learnBypassTarget = [this, g] (AudioProcessorGraph::NodeID nodeID)
+        {
+            if (midiEngine == nullptr || ! midiEngine->isLearning())
+                return false;
 
-        midiEngine->selectLearnTarget (MidiMappingTarget::forBypass (nodeID));
-        return true;
-    };
+            midiEngine->selectLearnTarget (MidiMappingTarget::forBypass (nodeID), g);
+            return true;
+        };
+    }
 
     midiEngine->onLearnStateChanged = [this]
     {
-        if (graph != nullptr)
-            graph->setPluginWindowsFloating (midiEngine->isLearning());
+        for (auto* g : { graph.get(), masterGraph.get() })
+            if (g != nullptr)
+                g->setPluginWindowsFloating (midiEngine->isLearning());
 
-        if (graphPanel != nullptr)
-            graphPanel->midiLearnStateChanged();
+        for (auto* panel : { graphPanel.get(), masterPanel.get() })
+            if (panel != nullptr)
+                panel->midiLearnStateChanged();
 
         // MIDI Learn's prompt had the status bar meanwhile, and clears it as it finishes: a crop
         // still being edited says so again
@@ -4173,14 +4176,16 @@ void GraphDocumentComponent::releaseGraph()
 
     midiEngine->setLearning (false);
     midiEngine->setGraph (nullptr);
+    midiEngine->setMasterGraph (nullptr);
     midiEngine->onStatusMessage = nullptr;
     midiEngine->onTogglePluginWindows = nullptr;
     midiEngine->onRestoreWindowLayout = nullptr;
     midiEngine->onLearnStateChanged = nullptr;
     Curve::NodeBuses::handler() = nullptr;
 
-    if (graph != nullptr)
-        graph->learnBypassTarget = nullptr;
+    for (auto* g : { graph.get(), masterGraph.get() })
+        if (g != nullptr)
+            g->learnBypassTarget = nullptr;
 
     if (graphPanel != nullptr)
     {
@@ -4235,6 +4240,7 @@ void GraphDocumentComponent::showMaster (bool shouldShow)
 
     graphPanel->setVisible (! shouldShow);
     masterPanel->setVisible (shouldShow);
+    updateMasterMappings();
     resized();
 
     // Back to a preset with no Master node: nothing uses it now. Kept while it has unsaved changes,
@@ -4332,6 +4338,7 @@ void GraphDocumentComponent::updateMasterWanted (bool atPresetSwitch)
 
     graphPlayer.getMasterChain().setWanted (wanted);
     midiEngine->setMasterPassThrough (wanted ? &graphPlayer.getMasterMidiMessageCollector() : nullptr);
+    updateMasterMappings();
 
     // A preset with no Master node: unloaded. A Master node turned off or removed by hand only
     // stops it, so turning it on again or undoing is instant
@@ -4340,6 +4347,12 @@ void GraphDocumentComponent::updateMasterWanted (bool atPresetSwitch)
 
     // The Master node's label, and the menu bar panel's Master column
     graph->sendChangeMessage();
+}
+
+// While it's edited too, so a mapping just made can be tried with a preset that doesn't use it
+void GraphDocumentComponent::updateMasterMappings()
+{
+    midiEngine->setMasterMappingsActive (isMasterWanted() || isShowingMaster());
 }
 
 void GraphDocumentComponent::unloadMasterIfUnused()

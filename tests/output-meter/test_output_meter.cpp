@@ -85,6 +85,13 @@ int main()
     OutputMeter::read (otherLeft, otherRight, OutputMeter::transportTool);
     check ("a reader turned off doesn't stop the other", left == 0.0f && right == 0.0f && otherLeft == 0.8f && otherRight == 0.5f);
 
+    // The preset's Transport and the master's
+    OutputMeter::setEnabled (true, OutputMeter::secondTransportTool);
+    OutputMeter::measure (stereo, 2, 64);
+    OutputMeter::read (left, right, OutputMeter::transportTool);
+    OutputMeter::read (otherLeft, otherRight, OutputMeter::secondTransportTool);
+    check ("two Transport windows each have the peaks", left == 0.3f && right == 0.5f && otherLeft == 0.3f && otherRight == 0.5f);
+
     std::printf ("\n%s\n", failures == 0 ? "All passed" : "Some output meter tests FAILED");
     return failures == 0 ? 0 : 1;
 }

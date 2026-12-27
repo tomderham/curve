@@ -291,17 +291,21 @@ public:
     void setWindowView (NodeID, Curve::WindowView);
 
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
-    // its own, saved with it as its window layout is, so changing it is a change to the preset
+    // its own, saved with it as its window layout is, so changing it is a change to the preset. A master
+    // preset has its own too, as its windows stay as presets are switched
     void setPluginWindowPositionsLocked (bool shouldLock);
 
-    // Whether this graph's windows are locked: the lock is the preset's, so a master's never are
-    bool arePluginWindowsLocked() const;
+    bool arePluginWindowsLocked() const     { return windowsLocked; }
     void setPluginWindowLockedTitle (PluginWindow::LockedTitle);
     void setPluginWindowBackdropShownWhenLocked (bool shouldShow);
 
     // Puts the backdrop behind the plug-in windows while they're locked, if that's set, covering them
     // with a margin, or takes it away. Soon, once for any number of changes
     void updateBackdropSoon();
+
+    // The master's graph, for the preset's, whose windows keep out of the way of the master's: while
+    // those are locked, the part of the display they take up is reserved for them
+    void setMasterGraph (PluginGraph&);
 
     bool hasWindowFor (const AudioProcessorGraph::Node&, PluginWindow::Type) const;
     bool isWindowShowing (const AudioProcessorGraph::Node&, PluginWindow::Type) const; // open, and not hidden or minimised
@@ -622,6 +626,7 @@ private:
     const Role role;
     AudioPluginFormatManager& formatManager;
     KnownPluginList& knownPlugins;
+    bool windowsLocked = false;     // before the windows, which look at it
     OwnedArray<PluginWindow> activePluginWindows;
     ScopedMessageBox messageBox;
     bool restorePluginWindowsOnLoad = false;
@@ -637,6 +642,24 @@ private:
     void applyWindowLock (bool shouldLock); // As a scene has it, without changing the preset
     bool backdropUpdatePending = false;
     void updateBackdrop();
+    Curve::WindowPlacement::Rect backdropShownOver;     // empty while it isn't
+
+    WeakReference<PluginGraph> masterGraph;     // the preset's graph's
+    WeakReference<PluginGraph> presetGraph;     // the master's graph's
+
+    // The frames of the plug-in windows showing, with their title bars
+    std::vector<Curve::WindowPlacement::Rect> getWindowFrames() const;
+
+    // The part of the display with this usable area that the windows take up while they're locked, with
+    // their backdrop if they have one. Empty if there are none there, or they aren't locked
+    Curve::WindowPlacement::Rect getLockedArea (const Curve::WindowPlacement::Rect& usable) const;
+    Curve::WindowPlacement::Rect getAreaReservedForMaster (const Curve::WindowPlacement::Rect& usable) const;
+
+    // Brings the master's windows in front of the preset's, once those are as they'll be: as a preset's
+    // opened, or only if the preset's backdrop covers them and none of its windows would be covered
+    enum class RaiseMaster { always, ifOnlyBackdropCovers };
+    void raiseMasterWindowsSoon (RaiseMaster);
+    void raiseMasterWindows (RaiseMaster);
 
     // The display most of these windows are on, or the main one
     static const Curve::WindowPlacement::Display* findLayoutDisplay (const std::vector<Curve::WindowPlacement::Display>&,

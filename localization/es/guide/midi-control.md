@@ -38,6 +38,8 @@ Los plug-ins de efecto que responden a MIDI se conectan de la misma forma. Para 
 
 Las asignaciones se guardan con el preset, así que usa Save As Preset... para conservarlas.
 
+Los nodos del máster se asignan de la misma forma, y esas asignaciones se guardan con el preset de máster. Consulta [El máster](master.md).
+
 ## Eliminar una asignación
 
 - Para eliminar la asignación del parámetro, la omisión o el silencio seleccionados, pulsa Suprimir durante MIDI Learn.
@@ -46,11 +48,11 @@ Las asignaciones se guardan con el preset, así que usa Save As Preset... para c
 
 ## Cómo se comportan los controles asignados
 
-- Las perillas y los faders (CC) cubren todo el rango de un parámetro. Puedes reducirlo en MIDI Mappings for Current Preset..., más abajo.
+- Las perillas y los faders (CC) cubren todo el rango de un parámetro. Puedes reducirlo en MIDI Mappings..., más abajo.
 - Las notas y los cambios de programa alternan el destino.
 - Para la omisión y el silencio, y para parámetros de activado/desactivado como Record, Curve detecta si un botón CC es momentáneo, en el que cada pulsación lo alterna, o enclavado, en el que sigue el estado del botón.
 - Un control puede manejar varios destinos: vuelve a asignarlo con MIDI Learn para añadir otro. Un control con varios destinos no toca los parámetros de los nodos silenciados, así que en las [escenas](presets.md) una misma perilla puede controlar el instrumento que use cada escena.
-- Una perilla o un fader asignado al tempo recorre de 40 a 240 BPM, un rango que puedes reducir en MIDI Mappings for Current Preset.... Un botón en Tap marca el tempo, y uno en Start/Stop inicia y detiene el transporte.
+- Una perilla o un fader asignado al tempo recorre de 40 a 240 BPM, un rango que puedes reducir en MIDI Mappings.... Un botón en Tap marca el tempo, y uno en Start/Stop inicia y detiene el transporte.
 
 Los nodos con asignaciones muestran un pequeño icono de conector MIDI. Sitúa el puntero sobre el nodo para ver sus asignaciones en la barra de estado.
 
@@ -58,7 +60,7 @@ Los mensajes MIDI asignados no se pasan a los plug-ins a través del nodo MIDI I
 
 ## Ajustar una asignación
 
-Haz clic en el icono de menú de la parte superior izquierda de la ventana del editor y selecciona MIDI Mappings for Current Preset... para ver las asignaciones del preset cargado. La ventana puede quedarse abierta mientras usas MIDI Learn o cambias de preset. Para cada asignación puedes ajustar:
+Haz clic en el icono de menú de la parte superior izquierda de la ventana del editor y selecciona MIDI Mappings... para ver las asignaciones del preset cargado y las del máster. La ventana puede quedarse abierta mientras usas MIDI Learn o cambias de preset. Para cada asignación puedes ajustar:
 
 - **Mode:** Range, en el que una perilla o fader fija el valor; Toggle, en el que cada pulsación cambia entre dos valores; o Follow, en el que el destino sigue a un botón y está activado mientras se mantiene pulsado o enclavado.
 - **Input:** los valores que envía una perilla, fader o pedal de un extremo a otro de su recorrido, 0–127 si no lo cambias. Si un pedal de expresión no llega a 0 o 127, de modo que el parámetro nunca alcanza del todo From o To, haz clic en Learn, mueve el pedal de un extremo al otro y haz clic en Done. O escribe los dos valores, por ejemplo 5–120. Input solo se aplica al modo Range.
@@ -76,7 +78,7 @@ Selecciona Settings > Preferences... y luego la pestaña MIDI. Estos ajustes se 
 - **Next Preset Control** y **Previous Preset Control:** haz clic en MIDI Learn... junto a uno y pulsa el botón de tu controlador que quieras usar. Recorren los presets en el orden en que aparecen en el [panel de la barra de menús](menu-bar-panel.md), con cada grupo de escenas junto.
 - **Clear Preset Controls:** elimina ambas asignaciones de botones.
 
-Si el preset cargado asigna ese mismo control, se usa la asignación del preset. Los presets no cambian por MIDI mientras está abierta una ventana como Save As Preset... o Audio Settings.
+Si el preset cargado o el máster asigna ese mismo control, se usa esa asignación. Los presets no cambian por MIDI mientras está abierta una ventana como Save As Preset... o Audio Settings.
 
 ## Controles para toda la app
 

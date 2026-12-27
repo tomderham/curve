@@ -717,6 +717,7 @@ private:
     // Unloads the master if nothing uses it: the preset has no Master node and it isn't shown.
     // Unsaved changes to it are lost, as a preset's are when another is loaded
     void unloadMasterIfUnused();
+    void updateMasterMappings();
 
     class UpdateBannerComponent;
     std::unique_ptr<UpdateBannerComponent> updateBanner;

@@ -116,6 +116,52 @@ void bringToFront (const juce::Array<juce::Component*>& backToFront)
         [frontmost makeKeyWindow];
 }
 
+void bringInFrontOf (const juce::Array<juce::Component*>& backToFront, const juce::Array<juce::Component*>& others)
+{
+    // Those kept on top, at a level of their own, are in front already
+    NSMutableArray<NSWindow*>* ordered = [NSMutableArray array];
+
+    for (auto* component : backToFront)
+        if (component != nullptr && component->isVisible())
+            if (NSWindow* w = getWindow (*component))
+                if ([w isVisible] && ! [w isMiniaturized] && [w isOnActiveSpace] && [w level] == NSNormalWindowLevel)
+                    [ordered addObject: w];
+
+    NSMutableSet* plugInWindows = [NSMutableSet setWithArray: ordered];
+
+    for (auto* component : others)
+        if (component != nullptr)
+            if (NSWindow* w = getWindow (*component))
+                [plugInWindows addObject: w];
+
+    // Another of Curve's windows in front here, as in Backdrop::show()
+    NSWindow* front = [NSApp keyWindow] != nil ? [NSApp keyWindow] : [NSApp mainWindow];
+
+    if ([plugInWindows containsObject: front] || ! [front isVisible] || ! [front isOnActiveSpace] || [front level] != NSNormalWindowLevel)
+        front = nil;
+
+    const auto orderIn = [front] (NSWindow* w)
+    {
+        if (front != nil)
+            [w orderWindow: NSWindowBelow relativeTo: [front windowNumber]];
+        else
+            [w orderFrontRegardless];
+    };
+
+    // The backdrop first, which brings its windows with it
+    NSWindow* backdrop = nil;
+
+    for (NSWindow* w in ordered)
+        if (NSWindow* parent = [w parentWindow]; parent != nil && parent != backdrop)
+        {
+            backdrop = parent;
+            orderIn (backdrop);
+        }
+
+    for (NSWindow* w in ordered)
+        orderIn (w);
+}
+
 bool isOnActiveSpace (juce::Component& component)
 {
     NSWindow* window = getWindow (component);
@@ -555,7 +601,22 @@ void Backdrop::show (const Curve::WindowPlacement::Rect& area, const juce::Array
                                                                               blue: colour.getFloatBlue()
                                                                              alpha: 1.0] CGColor]];
     [backdrop setCollectionBehavior: onAllSpaces ? NSWindowCollectionBehaviorCanJoinAllSpaces : NSWindowCollectionBehaviorDefault];
-    [backdrop setFrame: frame display: YES];
+
+    // Its windows are where they should be already, and move along with it: put back
+    if (! NSEqualRects ([backdrop frame], frame))
+    {
+        NSArray<NSWindow*>* children = [[[backdrop childWindows] copy] autorelease];
+        std::vector<NSPoint> origins;
+
+        for (NSWindow* child in children)
+            origins.push_back ([child frame].origin);
+
+        [backdrop setFrame: frame display: YES];
+
+        for (NSUInteger i = 0; i < [children count]; ++i)
+            if (NSWindow* child = [children objectAtIndex: i]; ! NSEqualPoints ([child frame].origin, origins[i]))
+                [child setFrameOrigin: origins[i]];
+    }
 
     // Its windows now, back to front, and no longer any that aren't
     NSMutableArray<NSWindow*>* ordered = [NSMutableArray array];

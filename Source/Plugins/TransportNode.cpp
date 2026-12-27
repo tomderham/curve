@@ -33,12 +33,14 @@ class OutputLevel final : public MeterDisplay,
 public:
     OutputLevel()
     {
+        numOpen[reader == OutputMeter::transportTool ? 0 : 1]++;
         setTooltip ("Output level");
     }
 
     ~OutputLevel() override
     {
-        OutputMeter::setEnabled (false, OutputMeter::transportTool);
+        OutputMeter::setEnabled (false, reader);
+        numOpen[reader == OutputMeter::transportTool ? 0 : 1]--;
     }
 
     void paint (juce::Graphics& g) override
@@ -77,7 +79,7 @@ private:
     void readMeter() override
     {
         float peaks[2];
-        OutputMeter::read (peaks[0], peaks[1], OutputMeter::transportTool);
+        OutputMeter::read (peaks[0], peaks[1], reader);
 
         // No higher than the top, from which it falls, so a loud peak doesn't hold it there
         for (int side = 0; side < 2; ++side)
@@ -96,11 +98,15 @@ private:
     // Nothing's measured for it while it can't be seen
     void seenChanged (bool canNowBeSeen) override
     {
-        OutputMeter::setEnabled (canNowBeSeen, OutputMeter::transportTool);
+        OutputMeter::setEnabled (canNowBeSeen, reader);
 
         for (auto& level : levels)
             level.reset();
     }
+
+    // One each for the preset's Transport and the master's, whichever opened first
+    static inline int numOpen[2] {};
+    const OutputMeter::Reader reader = numOpen[0] == 0 ? OutputMeter::transportTool : OutputMeter::secondTransportTool;
 
     MeterBallistics::FallingLevel levels[2] { { floorDb, fallPerSecond }, { floorDb, fallPerSecond } };
 };

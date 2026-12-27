@@ -28,6 +28,11 @@ namespace WindowArrangement
         other windows has keyboard focus, the frontmost takes it. */
     void bringToFront (const juce::Array<juce::Component*>& backToFront);
 
+    /** Brings those that are shown on this Space in front of the others given, in this order, with
+        any backdrop they're in front of, without giving them the keys. Not over any other window of
+        Curve's that's in front, e.g. the editor. */
+    void bringInFrontOf (const juce::Array<juce::Component*>& backToFront, const juce::Array<juce::Component*>& others);
+
     /** Whether the window is on the Space being shown, or on every Space. */
     bool isOnActiveSpace (juce::Component&);
 

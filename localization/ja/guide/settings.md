@@ -81,4 +81,4 @@ Preferencesウインドウには5つのタブがあります。Curveを使って
 | Show/Hide Windows、Restore Layout、Mono、Dim、Mute Output | プラグインウインドウを表示/非表示にしたり、ウインドウレイアウトのとおりに戻したり、Curveの出力スイッチを切り替えたりするコントローラのボタン。[アプリ全体のコントロール](midi-control.md)を参照してください。 | |
 | Next Master、Previous Master | 次または前の[マスタープリセット](master.md)に切り替えるコントローラのボタン。 | |
 
-読み込まれているプリセット自体のMIDIマッピングは、エディタのメニューのMIDI Mappings for Current Preset...にあります。[MIDIコントロール](midi-control.md)を参照してください。
+読み込まれているプリセット自体のMIDIマッピングは、エディタのメニューのMIDI Mappings...にあります。[MIDIコントロール](midi-control.md)を参照してください。

@@ -3120,11 +3120,11 @@ void MainHostWindow::importCalibrationFile (PluginGraph& targetGraph, juce::Audi
 
 void MainHostWindow::showMidiMappingsWindow()
 {
-    if (graphHolder == nullptr || graphHolder->graph == nullptr)
+    if (graphHolder == nullptr || graphHolder->graph == nullptr || graphHolder->masterGraph == nullptr)
         return;
 
     if (midiMappingsWindow == nullptr)
-        midiMappingsWindow = std::make_unique<MidiMappingsWindow> (*graphHolder->graph, graphHolder->midiEngine.get());
+        midiMappingsWindow = std::make_unique<MidiMappingsWindow> (*graphHolder->graph, *graphHolder->masterGraph, graphHolder->midiEngine.get());
 
     juce::Process::makeForegroundProcess();
     midiMappingsWindow->setVisible (true);

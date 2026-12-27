@@ -38,6 +38,8 @@ Effekt-Plug-ins, die auf MIDI reagieren, werden genauso verbunden. Um MIDI von e
 
 Zuweisungen werden mit dem Preset gespeichert. Verwende also Save As Preset..., um sie zu behalten.
 
+Die Nodes des Masters kannst du genauso zuweisen. Diese Zuweisungen werden mit dem Master-Preset gespeichert. Siehe [Der Master](master.md).
+
 ## Eine Zuweisung entfernen
 
 - Um die Zuweisung für den ausgewählten Parameter, Bypass oder die Stummschaltung zu entfernen, drücke während MIDI Learn die Taste Delete.
@@ -46,11 +48,11 @@ Zuweisungen werden mit dem Preset gespeichert. Verwende also Save As Preset..., 
 
 ## So verhalten sich zugewiesene Bedienelemente
 
-- Regler und Fader (CC) decken den gesamten Bereich eines Parameters ab. In MIDI Mappings for Current Preset... kannst du ihn eingrenzen (siehe unten).
+- Regler und Fader (CC) decken den gesamten Bereich eines Parameters ab. In MIDI Mappings... kannst du ihn eingrenzen (siehe unten).
 - Noten und Program Changes schalten das Ziel um.
 - Bei Bypass und Stummschaltung und bei Ein/Aus-Parametern wie Record erkennt Curve, ob ein CC-Taster als Taster arbeitet, bei dem jeder Druck umschaltet, oder als Schalter, bei dem der Zustand des Tasters übernommen wird.
 - Ein Bedienelement kann mehrere Ziele steuern: Weise es mit MIDI Learn erneut zu, um ein weiteres hinzuzufügen. Ein Bedienelement mit mehreren Zielen lässt die Parameter stummgeschalteter Nodes unverändert, sodass in [Szenen](presets.md) ein Regler das Instrument steuern kann, das die jeweilige Szene verwendet.
-- Ein Regler oder Fader für das Tempo deckt 40 bis 240 BPM ab. Du kannst den Bereich in MIDI Mappings for Current Preset... eingrenzen. Eine Taste für Tap tippt das Tempo, eine für Start/Stop startet und stoppt den Transport.
+- Ein Regler oder Fader für das Tempo deckt 40 bis 240 BPM ab. Du kannst den Bereich in MIDI Mappings... eingrenzen. Eine Taste für Tap tippt das Tempo, eine für Start/Stop startet und stoppt den Transport.
 
 Nodes mit Zuweisungen zeigen ein kleines MIDI-Buchsensymbol. Bewege den Mauszeiger über den Node, um seine Zuweisungen in der Statusleiste zu sehen.
 
@@ -58,7 +60,7 @@ Zugewiesene MIDI-Nachrichten werden nicht über den Node MIDI Input an Plug-ins 
 
 ## Eine Zuweisung anpassen
 
-Klicke auf das Menüsymbol oben links im Editorfenster und wähle MIDI Mappings for Current Preset..., um die Zuweisungen des geladenen Presets zu sehen. Das Fenster kann geöffnet bleiben, während du MIDI Learn verwendest oder Presets wechselst. Für jede Zuweisung kannst du Folgendes einstellen:
+Klicke auf das Menüsymbol oben links im Editorfenster und wähle MIDI Mappings..., um die Zuweisungen des geladenen Presets und des Masters zu sehen. Das Fenster kann geöffnet bleiben, während du MIDI Learn verwendest oder Presets wechselst. Für jede Zuweisung kannst du Folgendes einstellen:
 
 - **Mode:** Range, bei dem ein Regler oder Fader den Wert setzt; Toggle, bei dem jeder Druck zwischen zwei Werten wechselt; oder Follow, bei dem das Ziel einer Taste folgt und eingeschaltet ist, solange sie gedrückt oder eingerastet ist.
 - **Input:** die Werte, die ein Regler, Fader oder Pedal von einem Ende seines Wegs bis zum anderen sendet, 0–127, wenn du nichts änderst. Erreicht ein Expression-Pedal 0 oder 127 nicht, sodass der Parameter From oder To nie ganz erreicht, klicke auf Learn, bewege das Pedal ganz von einem Ende zum anderen und klicke auf Done. Oder gib die beiden Werte ein, zum Beispiel 5–120. Input gibt es nur im Modus Range.
@@ -76,7 +78,7 @@ Wähle Settings > Preferences... und öffne den Tab MIDI. Diese Einstellungen ge
 - **Next Preset Control** und **Previous Preset Control:** Klicke neben einer der beiden auf MIDI Learn... und drücke dann die gewünschte Taste an deinem Controller. Sie schalten die Presets in der Reihenfolge durch, in der das [Menüleisten-Panel](menu-bar-panel.md) sie aufführt, jede Gruppe von Szenen beisammen.
 - **Clear Preset Controls:** entfernt diese beiden Tastenzuweisungen.
 
-Wenn das geladene Preset dasselbe Bedienelement selbst zuweist, wird stattdessen die Zuweisung des Presets verwendet. Solange ein Fenster wie Save As Preset... oder Audio Settings geöffnet ist, wechselt MIDI keine Presets.
+Wenn das geladene Preset oder der Master dasselbe Bedienelement selbst zuweist, wird stattdessen diese Zuweisung verwendet. Solange ein Fenster wie Save As Preset... oder Audio Settings geöffnet ist, wechselt MIDI keine Presets.
 
 ## App-weite Bedienelemente
 

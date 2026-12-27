@@ -28,12 +28,6 @@ namespace
         static juce::Array<juce::Component::SafePointer<juce::Component>> viewers;
         return viewers;
     }
-
-    // While the plug-in windows are locked, the viewer shows only the score
-    bool isStageLayout()
-    {
-        return WindowLock::locked.load();
-    }
 }
 
 //==============================================================================
@@ -89,7 +83,6 @@ public:
 
         node.addChangeListener (this);
         loadFile();
-        timerCallback(); // In the stage layout from the start, if the windows are locked
 
         getOpenViewers().add (this);
 
@@ -262,7 +255,21 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override  { update(); }
 
-    // The toolbar hides while the windows are locked for the stage
+    // In the stage layout from the start, if its window is locked
+    void parentHierarchyChanged() override
+    {
+        AudioProcessorEditor::parentHierarchyChanged();
+        timerCallback();
+    }
+
+    // While its window is locked, for the stage, it shows only the score
+    bool isStageLayout() const
+    {
+        auto* window = findParentComponentOfClass<LockableWindow>();
+        return window != nullptr && window->isLocked();
+    }
+
+    // The toolbar hides while the window's locked
     void timerCallback() override
     {
         if (const auto stage = isStageLayout(); stage != stageLayout)

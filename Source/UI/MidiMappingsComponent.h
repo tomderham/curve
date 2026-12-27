@@ -18,9 +18,10 @@
 #include "../Midi/MidiControlEngine.h"
 
 //==============================================================================
-/** The MIDI Mappings window, from the editor menu's MIDI Mappings for Current Preset...: the loaded preset's mappings, with each
-    one's mode, the values a knob or pedal sends from the bottom of its travel to the top (typed,
-    or learned by moving it), the range it covers (in the parameter's own units, e.g. dB), and invert.
+/** The MIDI Mappings window, from the editor menu's MIDI Mappings...: the loaded preset's mappings,
+    then the master's under a heading of their own, if it has any, with each one's mode, the values
+    a knob or pedal sends from the bottom of its travel to the top (typed, or learned by moving it),
+    the range it covers (in the parameter's own units, e.g. dB), and invert.
 
     Editing a mapping assigns it again, which marks the preset changed and updates the MIDI engine,
     as MIDI Learn does. It follows the loaded preset, and mappings made with MIDI Learn while it's
@@ -31,7 +32,7 @@ class MidiMappingsComponent final : public juce::Component,
                                     private MidiControlEngine::Listener
 {
 public:
-    MidiMappingsComponent (PluginGraph& g, MidiControlEngine* e) : graph (g), engine (e)
+    MidiMappingsComponent (PluginGraph& g, PluginGraph& master, MidiControlEngine* e) : graph (g), masterGraph (master), engine (e)
     {
         if (engine != nullptr)
             engine->addListener (this);
@@ -51,7 +52,7 @@ public:
         maxHeader.setText ("To", juce::dontSendNotification);
         invertHeader.setText ("Invert", juce::dontSendNotification);
 
-        emptyLabel.setText ("This preset has no MIDI mappings. To make one, click the menu icon at the top left of the editor and select MIDI Learn.",
+        emptyLabel.setText ("There are no MIDI mappings. To make one, click the menu icon at the top left of the editor and select MIDI Learn.",
                             juce::dontSendNotification);
         emptyLabel.setJustificationType (juce::Justification::centred);
         emptyLabel.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.6f));
@@ -60,7 +61,7 @@ public:
         footer.setText ("A knob or fader moves its parameter between From and To. For toggles and buttons, they're "
                         "the off and on values. Type a value in the parameter's units, or a percentage such as 25%. "
                         "Input is the values the control sends from the bottom of its travel to the top: for a pedal "
-                        "that can't reach 0 or 127, click Learn and move it all the way. Mappings are saved with the preset.",
+                        "that can't reach 0 or 127, click Learn and move it all the way. Mappings are saved with the preset, or for the master's plug-ins with the master preset.",
                         juce::dontSendNotification);
         footer.setFont (juce::FontOptions (12.0f));
         footer.setJustificationType (juce::Justification::topLeft);
@@ -85,7 +86,7 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (16, 12);
-        footer.setBounds (r.removeFromBottom (52));
+        footer.setBounds (r.removeFromBottom (66));
         r.removeFromBottom (8);
 
         layOutColumns (r.removeFromTop (20), controlHeader, targetHeader, modeHeader, inputHeader, nullptr,
@@ -96,14 +97,24 @@ public:
         emptyLabel.setBounds (r);
 
         const int width = viewport.getMaximumVisibleWidth();
-        rowsHolder.setSize (width, (int) rows.size() * rowHeight);
+        int y = 0;
 
-        for (size_t i = 0; i < rows.size(); ++i)
+        for (auto& rowToLayOut : rows)
         {
-            auto& row = *rows[i];
-            layOutColumns ({ 0, (int) i * rowHeight, width, rowHeight }, row.control, row.target, row.mode,
+            auto& row = *rowToLayOut;
+
+            if (row.heading != nullptr)
+            {
+                row.heading->setBounds (0, y, width, rowHeight);
+                y += rowHeight;
+            }
+
+            layOutColumns ({ 0, y, width, rowHeight }, row.control, row.target, row.mode,
                            row.inputRange, &row.learnInput, row.minValue, row.maxValue, row.invert, &row.remove);
+            y += rowHeight;
         }
+
+        rowsHolder.setSize (width, y);
     }
 
 private:
@@ -112,7 +123,11 @@ private:
 
     struct Row
     {
+        explicit Row (PluginGraph& g) : graph (g) {}
+
+        PluginGraph& graph;     // the preset's, or the master's
         MidiMapping mapping;
+        std::unique_ptr<juce::Label> heading;   // above the first of the preset's and of the master's
         juce::Label control, target, inputRange, minValue, maxValue;
         juce::ComboBox mode;
         juce::TextButton learnInput { "Learn" };
@@ -121,13 +136,14 @@ private:
     };
 
     PluginGraph& graph;
+    PluginGraph& masterGraph;
     MidiControlEngine* engine;
     juce::Label controlHeader, targetHeader, modeHeader, inputHeader, minHeader, maxHeader, invertHeader, emptyLabel, footer;
     juce::Viewport viewport;
     juce::Component rowsHolder;
     std::vector<std::unique_ptr<Row>> rows;
     juce::String shownMappings;
-    juce::uint32 shownGeneration = 0;   // the loaded preset the rows are for
+    std::pair<juce::uint32, juce::uint32> shownGenerations;     // the loaded preset and master preset the rows are for
 
     // The row whose control's input range is being learned, and the lowest and highest values it
     // has sent since Learn was clicked (-1 before any)
@@ -162,14 +178,50 @@ private:
     // it isn't until a plug-in that loads asynchronously (AUv3) has loaded
     juce::String describeMappings() const
     {
-        auto text = graph.getMidiMappings().toXml()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader())
-                  + graph.getFile().getFullPathName();
+        juce::String text;
 
-        for (const auto& m : graph.getMidiMappings().getMappings())
-            if (m.target.isNodeTarget())
-                text << "\n" << graph.getNodeDisplayName (m.target.nodeID) << (findParameter (m) != nullptr ? "+" : "-");
+        for (const auto* g : { &graph, &masterGraph })
+        {
+            text << g->getMidiMappings().toXml()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader())
+                 << g->getFile().getFullPathName();
+
+            for (const auto& m : g->getMidiMappings().getMappings())
+                if (m.target.isNodeTarget())
+                    text << "\n" << g->getNodeDisplayName (m.target.nodeID) << (findParameter (*g, m) != nullptr ? "+" : "-");
+
+            text << "\n";
+        }
 
         return text;
+    }
+
+    std::pair<juce::uint32, juce::uint32> getGenerations() const
+    {
+        return { graph.getGraphGeneration(), masterGraph.getGraphGeneration() };
+    }
+
+    static juce::String getPresetName (const PluginGraph& g)
+    {
+        return g.getFile() == juce::File() ? juce::String ("Untitled") : g.getFile().getFileNameWithoutExtension();
+    }
+
+    static juce::String describeTarget (const PluginGraph& g, const MidiMappingTarget& target)
+    {
+        return target.isNodeTarget() ? g.getNodeDisplayName (target.nodeID) + juce::String::fromUTF8 (" \xe2\x80\xba ") + g.describeMidiMappingTarget (target)
+                                     : g.describeMidiMappingTarget (target);
+    }
+
+    // What else the same control does, in the preset and the master
+    juce::StringArray describeOthers (const PluginGraph& own, const MidiMapping& mapping) const
+    {
+        juce::StringArray others;
+
+        for (const auto* g : { &graph, &masterGraph })
+            for (const auto& m : g->getMidiMappings().getMappings())
+                if (m.trigger == mapping.trigger && (g != &own || m.target != mapping.target))
+                    others.add (describeTarget (*g, m.target) + (g->isMaster() ? " (master)" : ""));
+
+        return others;
     }
 
     // Follows the loaded preset, and mappings made or removed elsewhere, but never rebuilds under
@@ -184,11 +236,11 @@ private:
         }
 
         // Another preset's now: what was being learned was for the last one's
-        if (graph.getGraphGeneration() != shownGeneration)
+        if (getGenerations() != shownGenerations)
             stopLearningInput (false);
 
         const auto current = describeMappings();
-        if (current == shownMappings && graph.getGraphGeneration() == shownGeneration)
+        if (current == shownMappings && getGenerations() == shownGenerations)
             return;
 
         if (learning != nullptr)
@@ -207,16 +259,15 @@ private:
     void updateWindowTitle()
     {
         if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
-            window->setName ("MIDI Mappings: " + (graph.getFile() == juce::File() ? juce::String ("Untitled")
-                                                                                 : graph.getFile().getFileNameWithoutExtension()));
+            window->setName ("MIDI Mappings: " + getPresetName (graph));
     }
 
-    juce::AudioProcessorParameter* findParameter (const MidiMapping& m) const
+    static juce::AudioProcessorParameter* findParameter (const PluginGraph& g, const MidiMapping& m)
     {
         if (m.target.kind != MidiMappingTarget::Kind::parameter)
             return nullptr;
 
-        auto* node = graph.graph.getNodeForId (m.target.nodeID);
+        auto* node = g.graph.getNodeForId (m.target.nodeID);
         auto* processor = node != nullptr ? node->getProcessor() : nullptr;
         return processor != nullptr ? m.target.findParameter (*processor) : nullptr;
     }
@@ -250,33 +301,62 @@ private:
     void rebuild()
     {
         shownMappings = describeMappings();
-        shownGeneration = graph.getGraphGeneration();
+        shownGenerations = getGenerations();
         learning = nullptr;
         rows.clear();
 
-        for (const auto& m : graph.getMidiMappings().getMappings())
-            if (m.target.isNodeTarget() || m.target.isHostTarget())
-                addRow (m);
+        const bool hasHeadings = ! masterGraph.getMidiMappings().isEmpty();
+
+        for (auto* g : { &graph, &masterGraph })
+        {
+            bool isFirst = true;
+
+            for (const auto& m : g->getMidiMappings().getMappings())
+            {
+                if (! m.target.isNodeTarget() && ! m.target.isHostTarget())
+                    continue;
+
+                addRow (*g, m);
+
+                if (std::exchange (isFirst, false) && hasHeadings)
+                    addHeading (*rows.back());
+            }
+        }
 
         updateWindowTitle();
         emptyLabel.setVisible (rows.empty());
         resized();
     }
 
-    void addRow (const MidiMapping& m)
+    void addHeading (Row& r)
     {
-        auto row = std::make_unique<Row>();
+        r.heading = std::make_unique<juce::Label>();
+        r.heading->setText ((r.graph.isMaster() ? "Master: " : "Preset: ") + getPresetName (r.graph), juce::dontSendNotification);
+        r.heading->setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+        r.heading->setColour (juce::Label::textColourId, Curve::Colours::accent);
+        rowsHolder.addAndMakeVisible (*r.heading);
+    }
+
+    void addRow (PluginGraph& g, const MidiMapping& m)
+    {
+        auto row = std::make_unique<Row> (g);
         auto* r = row.get();
         r->mapping = m;
 
         r->control.setText (m.trigger.describe(), juce::dontSendNotification);
-        const auto target = m.target.isNodeTarget() ? graph.getNodeDisplayName (m.target.nodeID) + juce::String::fromUTF8 (" \xe2\x80\xba ")
-                                                          + graph.describeMidiMappingTarget (m.target)
-                                                    : graph.describeMidiMappingTarget (m.target);
+
+        // Marked, as moving it changes something else too, perhaps in the master
+        if (const auto others = describeOthers (g, m); ! others.isEmpty())
+        {
+            r->control.setText (m.trigger.describe() + " *", juce::dontSendNotification);
+            r->control.setTooltip ("* Also controls " + others.joinIntoString (", "));
+        }
+
+        const auto target = describeTarget (g, m.target);
         r->target.setText (target, juce::dontSendNotification);
         r->target.setTooltip (target);
 
-        const bool isParameter = hasRange (m);
+        const bool isParameter = hasRange (g, m);
 
         // Bypass has no range: a press toggles it, or it follows the button
         if (isParameter)
@@ -304,22 +384,22 @@ private:
             const bool isMin = valueLabel == &r->minValue;
             valueLabel->setEditable (isParameter);
             valueLabel->setColour (juce::Label::outlineColourId, juce::Colours::white.withAlpha (isParameter ? 0.2f : 0.0f));
-            valueLabel->setText (isParameter ? describeRangeValue (m, isMin ? m.minValue : m.maxValue)
+            valueLabel->setText (isParameter ? describeRangeValue (g, m, isMin ? m.minValue : m.maxValue)
                                              : juce::String::fromUTF8 ("\xe2\x80\x94"),
                                  juce::dontSendNotification);
 
             valueLabel->onTextChange = [this, r, isMin]
             {
-                if (! hasRange (r->mapping))
+                if (! hasRange (r->graph, r->mapping))
                     return;
 
                 auto updated = r->mapping;
-                const auto value = parseRangeValue (r->mapping, (isMin ? r->minValue : r->maxValue).getText());
+                const auto value = parseRangeValue (r->graph, r->mapping, (isMin ? r->minValue : r->maxValue).getText());
                 (isMin ? updated.minValue : updated.maxValue) = value;
                 assign (*r, updated);
 
                 // As the parameter shows it, e.g. snapped to its steps
-                (isMin ? r->minValue : r->maxValue).setText (describeRangeValue (r->mapping, value), juce::dontSendNotification);
+                (isMin ? r->minValue : r->maxValue).setText (describeRangeValue (r->graph, r->mapping, value), juce::dontSendNotification);
             };
         }
 
@@ -329,7 +409,7 @@ private:
         showInputRange (*r);
         r->inputRange.onTextChange = [this, r]
         {
-            if (const auto range = parseInputRange (r->inputRange.getText()); range.has_value() && hasInputRange (r->mapping))
+            if (const auto range = parseInputRange (r->inputRange.getText()); range.has_value() && hasInputRange (*r))
             {
                 auto updated = r->mapping;
                 updated.inputLow = range->first;
@@ -366,10 +446,10 @@ private:
         };
 
         r->remove.setTooltip ("Remove this mapping");
-        r->remove.onClick = [this, r]
+        r->remove.onClick = [r]
         {
             // Rebuilds from the timer, which deletes this row
-            graph.removeMidiMappingFor (r->mapping.target);
+            r->graph.removeMidiMappingFor (r->mapping.target);
         };
 
         updateEnablement (*r, isParameter);
@@ -389,7 +469,7 @@ private:
         r.minValue.setEnabled (isParameter);
         r.maxValue.setEnabled (isParameter);
 
-        const bool hasInput = hasInputRange (r.mapping);
+        const bool hasInput = hasInputRange (r);
 
         if (! hasInput && learning == &r)
             stopLearningInput (false);
@@ -404,14 +484,15 @@ private:
     }
 
     // Only a CC sweeping a range has values in between; a note or program change is on or off
-    bool hasInputRange (const MidiMapping& m) const
+    bool hasInputRange (const Row& r) const
     {
-        return m.trigger.type == MidiTrigger::Type::controller && m.mode == MidiMapping::Mode::absolute && hasRange (m);
+        const auto& m = r.mapping;
+        return m.trigger.type == MidiTrigger::Type::controller && m.mode == MidiMapping::Mode::absolute && hasRange (r.graph, m);
     }
 
     void showInputRange (Row& r)
     {
-        r.inputRange.setText (hasInputRange (r.mapping) ? juce::String (r.mapping.inputLow) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (r.mapping.inputHigh)
+        r.inputRange.setText (hasInputRange (r) ? juce::String (r.mapping.inputLow) + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String (r.mapping.inputHigh)
                                                         : juce::String::fromUTF8 ("\xe2\x80\x94"),
                               juce::dontSendNotification);
     }
@@ -486,7 +567,7 @@ private:
     {
         // Another preset was loaded meanwhile: this row's mapping isn't one of its, and the timer
         // shows the ones it has
-        if (graph.getGraphGeneration() != shownGeneration)
+        if (getGenerations() != shownGenerations)
             return;
 
         // Only absorb this change if nothing else changed since the last rebuild, such as a
@@ -494,17 +575,17 @@ private:
         const bool wasCurrent = describeMappings() == shownMappings;
 
         r.mapping = updated;
-        graph.assignMidiMapping (updated);
+        r.graph.assignMidiMapping (updated);
 
         if (wasCurrent)
             shownMappings = describeMappings(); // already showing it
-        updateEnablement (r, hasRange (updated));
+        updateEnablement (r, hasRange (r.graph, updated));
     }
 
     // A parameter's range, or the tempo's, which a knob sweeps between From and To
-    bool hasRange (const MidiMapping& m) const
+    static bool hasRange (const PluginGraph& g, const MidiMapping& m)
     {
-        return findParameter (m) != nullptr || m.target.kind == MidiMappingTarget::Kind::tempo;
+        return findParameter (g, m) != nullptr || m.target.kind == MidiMappingTarget::Kind::tempo;
     }
 
     static double toTempo (float normalised)
@@ -512,18 +593,18 @@ private:
         return MidiMappingTarget::minMappedTempo + (MidiMappingTarget::maxMappedTempo - MidiMappingTarget::minMappedTempo) * normalised;
     }
 
-    juce::String describeRangeValue (const MidiMapping& m, float normalised) const
+    juce::String describeRangeValue (const PluginGraph& g, const MidiMapping& m, float normalised) const
     {
         if (m.target.kind == MidiMappingTarget::Kind::tempo)
             return juce::String (toTempo (normalised), 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " BPM";
 
-        if (auto* p = findParameter (m))
+        if (auto* p = findParameter (g, m))
             return describeValue (*p, normalised);
 
         return {};
     }
 
-    float parseRangeValue (const MidiMapping& m, const juce::String& text) const
+    float parseRangeValue (const PluginGraph& g, const MidiMapping& m, const juce::String& text) const
     {
         if (m.target.kind == MidiMappingTarget::Kind::tempo)
         {
@@ -537,7 +618,7 @@ private:
                                                        / (MidiMappingTarget::maxMappedTempo - MidiMappingTarget::minMappedTempo));
         }
 
-        if (auto* p = findParameter (m))
+        if (auto* p = findParameter (g, m))
             return parseValue (*p, text);
 
         return 0.0f;
@@ -550,13 +631,13 @@ private:
 class MidiMappingsWindow final : public juce::DocumentWindow
 {
 public:
-    MidiMappingsWindow (PluginGraph& graph, MidiControlEngine* engine)
+    MidiMappingsWindow (PluginGraph& graph, PluginGraph& masterGraph, MidiControlEngine* engine)
         : DocumentWindow ("MIDI Mappings",
                           juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId),
                           DocumentWindow::closeButton)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new MidiMappingsComponent (graph, engine), true);
+        setContentOwned (new MidiMappingsComponent (graph, masterGraph, engine), true);
         setResizable (true, false);
         setResizeLimits (740, 260, 2000, 2000);
         centreWithSize (getWidth(), getHeight());

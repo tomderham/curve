@@ -38,6 +38,8 @@ Effect plug-ins that respond to MIDI connect the same way. To send MIDI from a p
 
 Mappings are saved with the preset, so use Save As Preset... to keep them.
 
+The master's nodes can be mapped in the same way, and those mappings are saved with the master preset. See [The master](master.md).
+
 ## Remove a mapping
 
 - To remove the mapping for the selected parameter, bypass or mute, press Delete during MIDI Learn.
@@ -46,11 +48,11 @@ Mappings are saved with the preset, so use Save As Preset... to keep them.
 
 ## How mapped controls behave
 
-- Knobs and faders (CC) cover a parameter's full range. You can narrow it in MIDI Mappings for Current Preset..., below.
+- Knobs and faders (CC) cover a parameter's full range. You can narrow it in MIDI Mappings..., below.
 - Notes and program changes toggle the target.
 - For bypass and mute, and for on/off parameters such as Record, Curve works out whether a CC button is momentary, where each press toggles it, or latching, where it follows the button's state.
 - One control can control several targets: map it again with MIDI Learn to add another. A control with several targets leaves the parameters of muted nodes alone, so in [scenes](presets.md) one knob can control whichever instrument the scene uses.
-- A knob or fader on the tempo sweeps 40 to 240 BPM, which you can narrow in MIDI Mappings for Current Preset.... A button on Tap taps the tempo, and one on Start/Stop starts and stops the transport.
+- A knob or fader on the tempo sweeps 40 to 240 BPM, which you can narrow in MIDI Mappings.... A button on Tap taps the tempo, and one on Start/Stop starts and stops the transport.
 
 Nodes with mappings show a small MIDI socket icon. Hover over the node to see its mappings in the status bar.
 
@@ -58,7 +60,7 @@ Mapped MIDI messages aren't passed on to plug-ins through the MIDI Input node. A
 
 ## Adjust a mapping
 
-Click the menu icon at the top left of the editor window and select MIDI Mappings for Current Preset... to see the loaded preset's mappings. The window can stay open while you use MIDI Learn or switch presets. For each mapping you can set:
+Click the menu icon at the top left of the editor window and select MIDI Mappings... to see the loaded preset's mappings, and the master's. The window can stay open while you use MIDI Learn or switch presets. For each mapping you can set:
 
 - **Mode:** Range, where a knob or fader sets the value; Toggle, where each press switches between two values; or Follow, where the target follows a button, on while it's held or latched.
 - **Input:** the values a knob, fader or pedal sends from one end of its travel to the other, 0–127 unless you change it. If an expression pedal can't reach 0 or 127, so the parameter never quite gets to From or To, click Learn, move the pedal all the way from one end to the other and click Done. Or type the two values, such as 5–120. Input is only for Range mode.
@@ -76,7 +78,7 @@ Select Settings > Preferences..., then the MIDI tab. These settings apply to all
 - **Next Preset Control** and **Previous Preset Control:** click MIDI Learn... next to one, then press the button on your controller that you want to use. They step through the presets in the order the [menu bar panel](menu-bar-panel.md) lists them, with each group of scenes together.
 - **Clear Preset Controls:** removes both of those button assignments.
 
-If the loaded preset maps the same control itself, the preset's mapping is used instead. Presets don't change from MIDI while a window such as Save As Preset... or Audio Settings is open.
+If the loaded preset or the master maps the same control itself, that mapping is used instead. Presets don't change from MIDI while a window such as Save As Preset... or Audio Settings is open.
 
 ## App-wide controls
 

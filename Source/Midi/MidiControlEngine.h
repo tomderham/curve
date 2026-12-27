@@ -30,6 +30,9 @@ class PluginGraph;
     In learn mode, moving a control in a plugin's GUI (or clicking a node's
     bypass button) selects a target, and the next CC, note or program change
     received is mapped to it.
+
+    The master's nodes can be mapped as the preset's are. Those mappings are saved with the master
+    preset, so they work with every preset that uses it, and a control mapped in both does both.
 */
 class MidiControlEngine final : public MidiInputCallback,
                                 private AsyncUpdater,
@@ -40,6 +43,11 @@ public:
     ~MidiControlEngine() override;
 
     void setGraph (PluginGraph*);
+    void setMasterGraph (PluginGraph*);
+
+    /** Whether the master's mappings do anything: while it runs, or is being edited. Otherwise
+        the controls they use reach the preset as any others do. */
+    void setMasterMappingsActive (bool shouldBeActive);
 
     /** The master's graph's MIDI input, while it runs, which gets what isn't mapped as the
         preset's does; nullptr while it doesn't. */
@@ -59,7 +67,9 @@ public:
     void setLearning (bool shouldLearn);
 
     const std::optional<MidiMappingTarget>& getLearnTarget() const { return learnTarget; }
-    void selectLearnTarget (const MidiMappingTarget&);
+    /** In the preset's graph, unless another is given. */
+    void selectLearnTarget (const MidiMappingTarget&, PluginGraph* targetGraph = nullptr);
+    bool isLearnTarget (const PluginGraph&, AudioProcessorGraph::NodeID) const;
     bool learnTargetHasMapping() const;
     void removeMappingForLearnTarget();
 
@@ -85,7 +95,7 @@ public:
     void setProgramChangePresetSelectEnabled (bool);
 
     //==============================================================================
-    /** Hears each message a mapping of the loaded preset gets, e.g. to find the range of values a
+    /** Hears each message a mapping gets, e.g. to find the range of values a
         pedal sends. Called on the message thread. */
     struct Listener
     {
@@ -100,9 +110,17 @@ public:
     void handleIncomingMidiMessage (MidiInput*, const MidiMessage&) override;
 
 private:
+    // A mapping, and the graph its target is in: the preset's, also for app-wide ones, or the master's
+    struct Entry
+    {
+        MidiMapping mapping;
+        bool inMaster = false;
+        uint32 generation = 0;  // the graph's, when the table was made
+    };
+
     struct Table
     {
-        std::vector<MidiMapping> mappings;
+        std::vector<Entry> entries;
         bool programChangeSelectsPreset = false;
     };
 
@@ -118,6 +136,10 @@ private:
     std::atomic<MidiMessageCollector*> masterPassThrough { nullptr };
     void queueForGraphs (const MidiMessage&);
     PluginGraph* graph = nullptr;
+    PluginGraph* masterGraph = nullptr;
+    bool masterMappingsActive = false;
+    void replaceGraph (PluginGraph*& current, PluginGraph* newGraph);
+    PluginGraph* getGraph (const Entry& e) const    { return e.inMaster ? masterGraph : graph; }
     MidiMappingSet globalMappings;
 
     SpinLock tableLock;
@@ -138,7 +160,8 @@ private:
     // Learn state (message thread), plus a flag the MIDI thread reads
     bool learnMode = false;
     std::optional<MidiMappingTarget> learnTarget;
-    uint32 learnTargetGeneration = 0;   // the graph's, when learnTarget was selected
+    PluginGraph* learnGraph = nullptr;  // the one learnTarget is in
+    uint32 learnTargetGeneration = 0;   // that graph's, when learnTarget was selected
     std::optional<MidiMapping> lastLearned;
     uint32 lastLearnedTime = 0;
     std::optional<MidiMappingTarget> presetStepTarget;
@@ -166,13 +189,14 @@ private:
     void changeListenerCallback (ChangeBroadcaster*) override;
 
     void handleLearnMessage (const MidiMessage&);
-    void applyMapping (const MidiMapping&, int controlValue);
-    bool isSkippedWhileMuted (const Table&, const MidiMapping&) const;
+    void applyMapping (const Entry&, int controlValue);
+    bool isCurrent (const Entry&) const;
+    bool isSkippedWhileMuted (const Table&, const Entry&) const;
     void stepPreset (int delta);
     void loadPreset (const juce::File& file);
     void loadPresetForProgram (int program);
-    void parameterTouched (AudioProcessorGraph::NodeID, int paramIndex);
-    String describeTarget (const MidiMappingTarget&) const;
+    void parameterTouched (PluginGraph&, AudioProcessorGraph::NodeID, int paramIndex);
+    String describeTarget (const PluginGraph&, const MidiMappingTarget&) const;
     void showLearnStatus (const String& detail = {});
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiControlEngine)

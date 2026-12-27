@@ -81,4 +81,4 @@ Click Choose... to pick a folder. If a chosen folder is no longer there, Curve u
 | Show/Hide Windows, Restore Layout, Mono, Dim, Mute Output | Buttons on a controller that show or hide the plug-in windows, put them back as the window layout has them, or switch Curve's output switches. See [App-wide controls](midi-control.md). | |
 | Next Master, Previous Master | Buttons on a controller that switch to the next or previous [master preset](master.md). | |
 
-The loaded preset's own MIDI mappings are in MIDI Mappings for Current Preset..., in the editor's menu. See [MIDI control](midi-control.md).
+The loaded preset's own MIDI mappings are in MIDI Mappings..., in the editor's menu. See [MIDI control](midi-control.md).

@@ -58,9 +58,11 @@ Curve 会记住你上次选择的母线预设，并在需要时载入它。切�
 ## 须知
 
 - 母线跟随预设的速度和走带控制，没有自己的速度和走带控制。
-- 来自控制器的 MIDI 会同时到达预设和母线的 MIDI 输入。MIDI 映射和 MIDI Learn 仅适用于预设的节点。
-- Show/Hide Plug-in Windows、Restore Window Layout 和锁定插件窗口作用于预设的窗口，而不是母线的窗口。
+- 来自控制器的 MIDI 会同时到达预设和母线的 MIDI 输入。
+- MIDI Learn 也适用于母线的节点，例如把一个旋钮映射到音箱校正的增益。这些映射随母线预设一起存储，因此在所有发送到母线的预设中都有效，MIDI Mappings... 会把它们列在 Master 标题下。在预设和母线中都映射的控件会同时改变两者。速度、Tap 和 Start/Stop 属于预设，即使你是在母线的 Transport 窗口中点按它们。
+- 菜单栏中的 Show/Hide Plug-in Windows 和 Restore Window Layout 作用于预设的窗口，而不是母线的窗口。
 - 母线有自己的窗口布局：打开它的插件窗口，然后在母线的编辑器中选择 Save Window Layout。选择该母线预设时，以及从没有 Master 节点的预设切换到有 Master 节点的预设时，它的窗口会打开。切换到没有 Master 节点的预设时，它们会关闭。
+- 母线的插件窗口有自己的锁定，随母线预设一起保存：点按母线编辑器中的锁。锁定后，它们有自己的背景，所占的显示器区域会为它们保留：预设的窗口会与该区域的边缘对齐；如果空间足够，新窗口和 Arrange Plug-in Windows 会使用旁边的空间。已保存的窗口布局保持原位。
 - 母线预设没有 Audio Input 节点：请通过预设引入这类声音。
 - 母线预设可以包含 [Interface Loopback (In)](loopback.md) 节点，可从右键菜单的 Audio I/O 中添加。例如，它可以将 Mac 播放的声音直接发送到扬声器校正，而你可以将预设用于乐器。只有当预设包含 Master 节点时它才起作用：使用其他预设时，Mac 的音频会直接送往音频接口，不经过校正，除非该预设自身有已连接的 Interface Loopback (In) 节点。如果预设中也有已连接的 Interface Loopback (In) 节点，两者都会被听到，因此当两者到达相同的输出时，声音会叠加。
 - 母线预设没有场景。

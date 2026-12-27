@@ -965,10 +965,7 @@ void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind upd
 void PluginGraph::clear()
 {
     bypassedForComparison.clear();
-    // A new graph's windows are free, until its scene says otherwise. The lock is the preset's:
-    // the master's graph leaves it be
-    if (! isMaster())
-        WindowLock::locked.store (false);
+    windowsLocked = false; // A new graph's windows are free, until its scene says otherwise
     ++restoreGeneration;
     pendingAsyncRestores = 0;
     pluginsFailedToRestore.clear();
@@ -1250,7 +1247,13 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                                                                       type,
                                                                       activePluginWindows,
                                                                       getCommandManager().getKeyMappings(),
-                                                                      ! isMaster()));
+                                                                      windowsLocked,
+                                                                      [weakSelf = WeakReference<PluginGraph> (this)] (const Curve::WindowPlacement::Rect& usable)
+                                                                      {
+                                                                          auto* self = weakSelf.get();
+                                                                          return self != nullptr ? self->getAreaReservedForMaster (usable)
+                                                                                                 : Curve::WindowPlacement::Rect();
+                                                                      }));
             window->setAlwaysOnTop (pluginWindowsFloating || window->isKeptOnTop());
 
             window->onClosed = [weakSelf = WeakReference<PluginGraph> (this)]
@@ -1260,6 +1263,13 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                     self->sendChangeMessage();
                     self->updateBackdropSoon();
                 }
+            };
+
+            // Its backdrop comes with it, over any of the master's windows in the layout's gaps
+            window->onBroughtToFront = [weakSelf = WeakReference<PluginGraph> (this)]
+            {
+                if (auto* self = weakSelf.get())
+                    self->raiseMasterWindowsSoon (RaiseMaster::ifOnlyBackdropCovers);
             };
 
             // Part of the window layout, which isn't a change to the preset
@@ -1331,7 +1341,12 @@ void PluginGraph::updatePluginWindowTitles()
 bool PluginGraph::closeAnyOpenPluginWindows()
 {
     backdrop.hide();
+    backdropShownOver = {};
     DockIconManager::setPluginWindowsOpen (this, false);
+
+    // The area reserved for the master's windows is free again
+    if (auto* preset = presetGraph.get())
+        preset->updateBackdropSoon();
 
     bool wasEmpty = activePluginWindows.isEmpty();
     activePluginWindows.clear();
@@ -1386,6 +1401,7 @@ void PluginGraph::openPresetPluginWindows()
     // Those already open too: a scene switch keeps them, wherever they've got to behind other apps,
     // or hidden
     showPluginWindows();
+    raiseMasterWindowsSoon (RaiseMaster::always);
 }
 
 //==============================================================================
@@ -1686,7 +1702,17 @@ void PluginGraph::arrangePluginWindows()
     for (auto* w : windows)
         sizes.push_back ({ w->getWidth(), w->getHeight() });
 
-    const auto positions = arrange (sizes, target->usable, windows.getFirst()->hasTitleBar() ? titleBarHeight : 0, 10);
+    // Beside the master's windows, if they're locked and there's room for the largest of these
+    constexpr int gap = 10;
+    const auto titleBar = windows.getFirst()->hasTitleBar() ? titleBarHeight : 0;
+    Size largest;
+
+    for (const auto& size : sizes)
+        largest = { jmax (largest.width, size.width), jmax (largest.height, size.height) };
+
+    const auto area = freeArea (target->usable, getAreaReservedForMaster (target->usable),
+                                largest.width + 2 * gap, largest.height + titleBar + 2 * gap);
+    const auto positions = arrange (sizes, area, titleBar, gap);
 
     for (int i = 0; i < windows.size(); ++i)
         windows[i]->moveContentTo (positions[(size_t) i].x, positions[(size_t) i].y);
@@ -1713,6 +1739,115 @@ const Curve::WindowPlacement::Display* PluginGraph::findLayoutDisplay (const std
     return target;
 }
 
+void PluginGraph::setMasterGraph (PluginGraph& master)
+{
+    jassert (! isMaster() && master.isMaster());
+    masterGraph = &master;
+    master.presetGraph = this;
+}
+
+// Around a locked layout's windows, to its backdrop's edge
+static constexpr int backdropMargin = 16;
+
+static Curve::WindowPlacement::Rect getFrame (const PluginWindow& w)
+{
+    const auto titleBar = w.hasTitleBar() ? Curve::WindowPlacement::titleBarHeight : 0;
+    return { w.getX(), w.getY() - titleBar, w.getWidth(), w.getHeight() + titleBar };
+}
+
+std::vector<Curve::WindowPlacement::Rect> PluginGraph::getWindowFrames() const
+{
+    std::vector<Curve::WindowPlacement::Rect> frames;
+
+    for (auto* w : activePluginWindows)
+        if (w->isVisible() && ! w->isMinimised() && w->isLockable())
+            frames.push_back (getFrame (*w));
+
+    return frames;
+}
+
+Curve::WindowPlacement::Rect PluginGraph::getLockedArea (const Curve::WindowPlacement::Rect& usable) const
+{
+    using namespace Curve::WindowPlacement;
+
+    if (! windowsLocked)
+        return {};
+
+    const auto displays = WindowArrangement::getDisplays();
+    const auto* display = findDisplayFor (displays, usable);
+    std::vector<Rect> frames;
+
+    for (const auto& frame : getWindowFrames())
+        if (findDisplayFor (displays, frame) == display)
+            frames.push_back (frame);
+
+    return backdropArea (frames, usable, PluginWindow::isBackdropShownWhenLocked() ? backdropMargin : 0);
+}
+
+Curve::WindowPlacement::Rect PluginGraph::getAreaReservedForMaster (const Curve::WindowPlacement::Rect& usable) const
+{
+    auto* master = masterGraph.get();
+    return master != nullptr ? master->getLockedArea (usable) : Curve::WindowPlacement::Rect();
+}
+
+void PluginGraph::raiseMasterWindowsSoon (RaiseMaster when)
+{
+    if (auto* master = masterGraph.get(); master == nullptr || master->activePluginWindows.isEmpty())
+        return;
+
+    // After a backdrop update that's on its way, which can bring the preset's windows forward
+    MessageManager::callAsync ([weakSelf = WeakReference<PluginGraph> (this), when]
+    {
+        if (auto* self = weakSelf.get())
+            self->raiseMasterWindows (when);
+    });
+}
+
+void PluginGraph::raiseMasterWindows (RaiseMaster when)
+{
+    auto* master = masterGraph.get();
+
+    if (master == nullptr)
+        return;
+
+    if (when == RaiseMaster::ifOnlyBackdropCovers)
+    {
+        // What the master's cover: its backdrop, if it has one, or each window
+        auto covers = master->getWindowFrames();
+
+        if (master->backdropShownOver.w > 0)
+            covers.push_back (master->backdropShownOver);
+
+        const auto frames = getWindowFrames();
+        bool isCovered = false;
+
+        for (const auto& c : covers)
+        {
+            isCovered = isCovered || c.overlapArea (backdropShownOver) > 0;
+
+            for (const auto& frame : frames)
+                if (c.overlapArea (frame) > 0)
+                    return;
+        }
+
+        if (! isCovered)
+            return;
+    }
+
+    Array<PluginWindow*> windows;
+    windows.addArray (master->activePluginWindows);
+
+    std::stable_sort (windows.begin(), windows.end(), [] (const PluginWindow* a, const PluginWindow* b)
+    {
+        return a->getStackPosition() < b->getStackPosition();
+    });
+
+    Array<Component*> backToFront, others;
+    backToFront.addArray (windows);
+    others.addArray (activePluginWindows);
+    WindowArrangement::bringInFrontOf (backToFront, others);
+}
+
 void PluginGraph::updateBackdropSoon()
 {
     if (std::exchange (backdropUpdatePending, true))
@@ -1735,6 +1870,12 @@ void PluginGraph::updateBackdrop()
     // With a Dock icon while any are open, if that's set, to bring them forward by, or show them
     // again if they're hidden
     DockIconManager::setPluginWindowsOpen (this, ! activePluginWindows.isEmpty());
+
+    // The preset's keeps out of the area the master's windows take up
+    if (auto* preset = presetGraph.get())
+        preset->updateBackdropSoon();
+
+    backdropShownOver = {};
 
     if (! arePluginWindowsLocked() || ! PluginWindow::isBackdropShownWhenLocked())
     {
@@ -1774,8 +1915,7 @@ void PluginGraph::updateBackdrop()
         if (w->isAlwaysOnTop())
             continue;
 
-        const auto titleBar = w->hasTitleBar() ? titleBarHeight : 0;
-        const Rect frame { w->getX(), w->getY() - titleBar, w->getWidth(), w->getHeight() + titleBar };
+        const auto frame = getFrame (*w);
 
         if (const auto* d = findDisplayFor (displays, frame); d != nullptr && d->id == display->id)
         {
@@ -1784,7 +1924,9 @@ void PluginGraph::updateBackdrop()
         }
     }
 
-    backdrop.show (backdropArea (frames, display->usable, 16), inFront, Curve::Colours::canvas, PluginWindow::isShownOnAllSpaces());
+    backdropShownOver = trimBackdrop (backdropArea (frames, display->usable, backdropMargin), frames,
+                                      getAreaReservedForMaster (display->usable));
+    backdrop.show (backdropShownOver, inFront, Curve::Colours::canvas, PluginWindow::isShownOnAllSpaces());
 }
 
 void PluginGraph::togglePluginWindows()
@@ -2112,7 +2254,7 @@ void PluginGraph::setWindowView (NodeID nodeID, Curve::WindowView view)
 
 void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
 {
-    if (shouldLock == PluginWindow::arePositionsLocked())
+    if (shouldLock == windowsLocked)
         return;
 
     applyWindowLock (shouldLock);
@@ -2121,18 +2263,9 @@ void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
     changed();
 }
 
-bool PluginGraph::arePluginWindowsLocked() const
-{
-    return ! isMaster() && PluginWindow::arePositionsLocked();
-}
-
 void PluginGraph::applyWindowLock (bool shouldLock)
 {
-    // The preset's, which the master's graph neither saves nor sets
-    if (isMaster())
-        return;
-
-    WindowLock::locked.store (shouldLock);
+    windowsLocked = shouldLock;
 
     for (auto* w : activePluginWindows)
         w->applyLock (shouldLock);

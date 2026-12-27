@@ -163,6 +163,7 @@ private:
     A desktop window containing a plugin's GUI.
 */
 class PluginWindow final : public DocumentWindow,
+                           public LockableWindow,
                            private Timer
 {
 public:
@@ -177,12 +178,18 @@ public:
         numTypes
     };
 
-    PluginWindow (AudioProcessorGraph::Node* n, Type t, OwnedArray<PluginWindow>& windowList, KeyListener* keyListener, bool canLock)
+    /** Of the display with this usable area, the part reserved for windows of another graph, which
+        new windows open beside and dropped ones line up with; empty if none is. */
+    using GetReservedArea = std::function<Curve::WindowPlacement::Rect (const Curve::WindowPlacement::Rect&)>;
+
+    /** The lock is its graph's (see PluginGraph::setPluginWindowPositionsLocked()). */
+    PluginWindow (AudioProcessorGraph::Node* n, Type t, OwnedArray<PluginWindow>& windowList, KeyListener* keyListener,
+                  const bool& graphsLock, GetReservedArea reservedArea)
         : DocumentWindow (n->getProcessor()->getName(),
                           LookAndFeel::getDefaultLookAndFeel().findColour (ResizableWindow::backgroundColourId),
                           DocumentWindow::minimiseButton | DocumentWindow::closeButton),
           activeWindowList (windowList),
-          node (n), type (t), followsLock (canLock)
+          node (n), type (t), windowsLocked (graphsLock), getReservedArea (std::move (reservedArea))
     {
         // As Curve's other windows. A title bar JUCE draws, over the plug-in's own view, could be
         // left partly drawn when a plug-in sized itself as its window opened
@@ -413,7 +420,13 @@ public:
     {
         if (node != nullptr && ! isPlacing)
             node->properties.set (getStackProp (type), nextStackValue());
+
+        if (onBroughtToFront != nullptr)
+            onBroughtToFront();
     }
+
+    /** Called when it's brought in front, e.g. clicked, which takes the backdrop behind it along */
+    std::function<void()> onBroughtToFront;
 
     /** Moves a window that was put on the main display because its own was away back to its own,
         if that's connected again. */
@@ -465,8 +478,8 @@ public:
         locked in place nor without a title bar. */
     bool isLockable() const     { return isLaidOut (type); }
 
-    /** Whether it's locked now. The lock is the preset's, so a master preset's windows never are. */
-    bool isLocked() const       { return followsLock && isLockable() && arePositionsLocked(); }
+    /** Whether it's locked in place, so a layout can't be knocked out of place on stage. */
+    bool isLocked() const override  { return isLockable() && windowsLocked; }
 
     /** The window types a preset's window layout has: a plug-in's own window and its generic one. */
     static bool isLaidOut (Type t)  { return t == Type::normal || t == Type::generic; }
@@ -1053,10 +1066,6 @@ public:
 
     static constexpr const char* onAllSpacesSetting = "pluginWindowsOnAllSpaces";
 
-    /** Whether the loaded scene's plug-in windows can't be dragged, so a layout can't be knocked out of
-        place on stage. Each scene has its own, saved with it (see PluginGraph::setPluginWindowPositionsLocked()) */
-    static bool arePositionsLocked()    { return WindowLock::locked.load(); }
-
     /** What a locked window's title bar shows: only the window's name, so a layout looks as it
         did while it was arranged, and each window says what it is; or nothing, only the plug-ins. */
     enum class LockedTitle { name = 0, nothing = 1 };
@@ -1256,7 +1265,8 @@ public:
     OwnedArray<PluginWindow>& activeWindowList;
     const AudioProcessorGraph::Node::Ptr node;
     const Type type;
-    const bool followsLock;     // a preset's window, which its lock locks
+    const bool& windowsLocked;  // its graph's
+    const GetReservedArea getReservedArea;
 
     BorderSize<int> getBorderThickness() const override
     {
@@ -1806,6 +1816,9 @@ private:
         if (display == nullptr)
             return;
 
+        if (const auto reserved = getReservedArea (display->usable); reserved.w > 0)
+            others.push_back (reserved);
+
         if (wasResized)
         {
             snapResizedEdges (content, others, *display, above, bar);
@@ -1920,8 +1933,12 @@ private:
         }
 
         // New windows open on the display the mouse is on, which is normally where the graph
-        // editor is: centred if an older preset's position is on no display now, else near the top left
-        const auto openingArea = getOpeningDisplayArea();
+        // editor is: centred if an older preset's position is on no display now, else near the top left.
+        // Beside an area reserved there, if there's room
+        const auto displayArea = getOpeningDisplayArea();
+        const Curve::WindowPlacement::Rect usable { displayArea.getX(), displayArea.getY(), displayArea.getWidth(), displayArea.getHeight() };
+        const auto free = freeArea (usable, getReservedArea (usable), getWidth(), getHeight() + titleBarHeight);
+        const Rectangle<int> openingArea (free.x, free.y, free.w, free.h);
 
         if (saved.hasAbsolute)
         {

@@ -715,7 +715,7 @@ public:
       menu.addSeparator();
     }
 
-    // The mappings belong to the loaded preset, so they sit with the editor's preset items. MIDI
+    // The mappings belong to the loaded preset and the master's, so they sit with the editor's preset items. MIDI
     // Learn maps any node, the tempo and the transport, so it's here rather than on a node
     if (!includeVisibilityToggle) {
       auto* engine = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->midiEngine.get() : nullptr;
@@ -724,7 +724,7 @@ public:
           if (w->graphHolder != nullptr && w->graphHolder->midiEngine != nullptr)
             w->graphHolder->midiEngine->setLearning(!w->graphHolder->midiEngine->isLearning());
       });
-      menu.addItem("MIDI Mappings for Current Preset...", [safeWindow] {
+      menu.addItem("MIDI Mappings...", [safeWindow] {
         if (auto* w = safeWindow.getComponent())
           w->showMidiMappingsWindow();
       });
@@ -743,10 +743,10 @@ public:
 
       // Saved with the scene, as its window layout is
       if (includeVisibilityToggle)
-        menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, PluginWindow::arePositionsLocked(), [safeWindow] {
+        menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, graph != nullptr && graph->arePluginWindowsLocked(), [safeWindow] {
           if (auto *w = safeWindow.getComponent())
             if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-              w->graphHolder->graph->setPluginWindowPositionsLocked(!PluginWindow::arePositionsLocked());
+              w->graphHolder->graph->setPluginWindowPositionsLocked(!w->graphHolder->graph->arePluginWindowsLocked());
         });
     }
     menu.addSubMenu("Settings", settingsmenu, true);

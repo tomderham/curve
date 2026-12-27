@@ -38,6 +38,8 @@ Plug-ins de efeito que respondem a MIDI se conectam da mesma forma. Para enviar 
 
 Os mapeamentos são salvos com o preset, então use Save As Preset... para mantê-los.
 
+Os nós do master podem ser mapeados da mesma forma, e esses mapeamentos são salvos com o preset de master. Veja [O master](master.md).
+
 ## Remover um mapeamento
 
 - Para remover o mapeamento do parâmetro, bypass ou mute selecionado, pressione Delete durante o MIDI Learn.
@@ -46,11 +48,11 @@ Os mapeamentos são salvos com o preset, então use Save As Preset... para mant�
 
 ## Como os controles mapeados se comportam
 
-- Botões giratórios e faders (CC) cobrem toda a faixa de um parâmetro. Você pode estreitá-la em MIDI Mappings for Current Preset..., abaixo.
+- Botões giratórios e faders (CC) cobrem toda a faixa de um parâmetro. Você pode estreitá-la em MIDI Mappings..., abaixo.
 - Notas e program changes alternam o destino.
 - Para bypass e mute, e para parâmetros liga/desliga como Record, o Curve identifica se um botão CC é momentâneo, em que cada toque alterna o estado, ou com trava, em que ele segue o estado do botão.
 - Um controle pode controlar vários destinos: mapeie-o de novo com o MIDI Learn para adicionar outro. Um controle com vários destinos não mexe nos parâmetros de nós silenciados, então em [cenas](presets.md) um único botão giratório pode controlar o instrumento que a cena estiver usando.
-- Um botão giratório ou fader no tempo varre de 40 a 240 BPM, faixa que você pode estreitar em MIDI Mappings for Current Preset.... Um botão em Tap marca o tempo, e um em Start/Stop inicia e para o transporte.
+- Um botão giratório ou fader no tempo varre de 40 a 240 BPM, faixa que você pode estreitar em MIDI Mappings.... Um botão em Tap marca o tempo, e um em Start/Stop inicia e para o transporte.
 
 Os nós com mapeamentos mostram um pequeno ícone de conector MIDI. Passe o ponteiro sobre o nó para ver os mapeamentos dele na barra de status.
 
@@ -58,7 +60,7 @@ As mensagens MIDI mapeadas não são repassadas aos plug-ins pelo nó MIDI Input
 
 ## Ajustar um mapeamento
 
-Clique no ícone de menu no canto superior esquerdo da janela do editor e selecione MIDI Mappings for Current Preset... para ver os mapeamentos do preset carregado. A janela pode ficar aberta enquanto você usa o MIDI Learn ou alterna presets. Para cada mapeamento, você pode definir:
+Clique no ícone de menu no canto superior esquerdo da janela do editor e selecione MIDI Mappings... para ver os mapeamentos do preset carregado e os do master. A janela pode ficar aberta enquanto você usa o MIDI Learn ou alterna presets. Para cada mapeamento, você pode definir:
 
 - **Mode:** Range, em que um botão giratório ou fader define o valor; Toggle, em que cada toque alterna entre dois valores; ou Follow, em que o destino segue um botão, ativo enquanto ele estiver pressionado ou travado.
 - **Input:** os valores que um botão giratório, fader ou pedal envia de uma ponta à outra do seu curso, 0–127 se você não mudar. Se um pedal de expressão não chega a 0 ou 127, de modo que o parâmetro nunca alcança totalmente From ou To, clique em Learn, mova o pedal de uma ponta à outra e clique em Done. Ou digite os dois valores, por exemplo 5–120. Input vale apenas para o modo Range.
@@ -76,7 +78,7 @@ Selecione Settings > Preferences..., depois a aba MIDI. Estes ajustes se aplicam
 - **Next Preset Control** e **Previous Preset Control:** clique em MIDI Learn... ao lado de um deles e pressione o botão do controlador que deseja usar. Eles percorrem os presets na ordem em que aparecem no [painel da barra de menus](menu-bar-panel.md), com cada grupo de cenas reunido.
 - **Clear Preset Controls:** remove essas duas atribuições de botão.
 
-Se o preset carregado mapear ele mesmo o mesmo controle, o mapeamento do preset é usado. Os presets não mudam por MIDI enquanto uma janela como Save As Preset... ou Audio Settings estiver aberta.
+Se o preset carregado ou o master mapear o mesmo controle, esse mapeamento é usado. Os presets não mudam por MIDI enquanto uma janela como Save As Preset... ou Audio Settings estiver aberta.
 
 ## Controles para todo o app
 

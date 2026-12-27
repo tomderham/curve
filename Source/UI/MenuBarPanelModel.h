@@ -126,7 +126,7 @@ public:
                                                                      : graph->graph.getLatencySamples();
             state.numPluginWindows = graph->getNumPluginWindows();
             state.arePluginWindowsHidden = graph->arePluginWindowsHidden();
-            state.arePluginWindowPositionsLocked = PluginWindow::arePositionsLocked();
+            state.arePluginWindowPositionsLocked = graph->arePluginWindowsLocked();
             state.hasWindowLayout = graph->getFile().existsAsFile();
             state.isBypassingAll = graph->isBypassingAll();
         }

@@ -227,6 +227,34 @@ int main()
         check ("no windows, no backdrop", backdropArea ({}, usable, 16).w == 0);
     }
 
+    // The area reserved for the master's windows, down the right
+    {
+        const Rect usable { 0, 33, 1500, 900 }, reserved { 1100, 33, 400, 900 };
+        const auto same = [] (const Rect& a, const Rect& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; };
+
+        check ("the free area is beside the reserved one", same (freeArea (usable, reserved, 600, 400), { 0, 33, 1100, 900 }));
+        check ("nothing reserved leaves the whole display", same (freeArea (usable, {}, 600, 400), usable));
+        check ("no room beside it leaves the whole display", same (freeArea (usable, reserved, 1200, 400), usable));
+
+        const Rect corner { 1100, 33, 400, 300 };
+        check ("with room only below it, that's used", same (freeArea (usable, corner, 1200, 400), { 0, 333, 1500, 600 }));
+
+        const std::vector<Rect> flush { { 600, 100, 500, 300 } };
+        const auto trimmed = trimBackdrop (backdropArea (flush, usable, 16), flush, reserved);
+        check ("a backdrop stops at the reserved area", same (trimmed, { 584, 84, 516, 332 }));
+
+        const std::vector<Rect> above { { 1150, 400, 300, 200 } };
+        const auto below = trimBackdrop (backdropArea (above, usable, 80), above, corner);
+        check ("and below it", below.y == 333 && below.bottom() == 680);
+
+        const std::vector<Rect> over { { 900, 100, 400, 300 } };
+        const auto whole = backdropArea (over, usable, 16);
+        check ("a backdrop whose windows are in the reserved area is whole", same (trimBackdrop (whole, over, reserved), whole));
+
+        const auto offset = snap ({ 595, 100, 500, 300 }, { reserved }, both.front());
+        check ("a window dropped near the reserved area goes flush with it", offset.x == 5);
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All window placement tests passed" : "Some window placement tests FAILED");
     return failures == 0 ? 0 : 1;
 }

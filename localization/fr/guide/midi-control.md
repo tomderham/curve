@@ -38,6 +38,8 @@ Les plug-ins d’effet qui réagissent au MIDI se connectent de la même manièr
 
 Les assignations sont enregistrées avec le preset : utilisez donc Save As Preset... pour les conserver.
 
+Les nœuds du master s’assignent de la même façon, et ces assignations sont enregistrées avec le preset de master. Voir [Le master](master.md).
+
 ## Supprimer une assignation
 
 - Pour supprimer l’assignation du paramètre, du contournement ou de la coupure du son sélectionné, appuyez sur Delete pendant MIDI Learn.
@@ -46,11 +48,11 @@ Les assignations sont enregistrées avec le preset : utilisez donc Save As Prese
 
 ## Comportement des commandes assignées
 
-- Les potentiomètres et les faders (CC) couvrent toute la plage d’un paramètre. Vous pouvez la restreindre dans MIDI Mappings for Current Preset... (voir ci-dessous).
+- Les potentiomètres et les faders (CC) couvrent toute la plage d’un paramètre. Vous pouvez la restreindre dans MIDI Mappings... (voir ci-dessous).
 - Les notes et les changements de programme basculent la cible.
 - Pour le contournement et la coupure du son, et pour les paramètres marche/arrêt comme Record, Curve détermine si un bouton CC est momentané, chaque pression basculant l’état, ou à verrouillage, l’état suivant celui du bouton.
 - Une commande peut piloter plusieurs cibles : assignez-la de nouveau avec MIDI Learn pour en ajouter une. Une commande à plusieurs cibles ne modifie pas les paramètres des nœuds coupés : dans les [scènes](presets.md), un même potentiomètre peut ainsi piloter l’instrument qu’utilise la scène.
-- Un potentiomètre ou un fader assigné au tempo couvre de 40 à 240 BPM, plage que vous pouvez restreindre dans MIDI Mappings for Current Preset.... Un bouton sur Tap tape le tempo, et un bouton sur Start/Stop démarre et arrête le transport.
+- Un potentiomètre ou un fader assigné au tempo couvre de 40 à 240 BPM, plage que vous pouvez restreindre dans MIDI Mappings.... Un bouton sur Tap tape le tempo, et un bouton sur Start/Stop démarre et arrête le transport.
 
 Les nœuds comportant des assignations affichent une petite icône de prise MIDI. Survolez le nœud pour voir ses assignations dans la barre d’état.
 
@@ -58,7 +60,7 @@ Les messages MIDI assignés ne sont pas transmis aux plug-ins par le nœud MIDI 
 
 ## Ajuster une assignation
 
-Cliquez sur l’icône de menu en haut à gauche de la fenêtre de l’éditeur et sélectionnez MIDI Mappings for Current Preset... pour voir les assignations du preset chargé. La fenêtre peut rester ouverte pendant que vous utilisez MIDI Learn ou changez de preset. Pour chaque assignation, vous pouvez régler :
+Cliquez sur l’icône de menu en haut à gauche de la fenêtre de l’éditeur et sélectionnez MIDI Mappings... pour voir les assignations du preset chargé et celles du master. La fenêtre peut rester ouverte pendant que vous utilisez MIDI Learn ou changez de preset. Pour chaque assignation, vous pouvez régler :
 
 - **Mode :** Range, où un potentiomètre ou un fader règle la valeur ; Toggle, où chaque pression bascule entre deux valeurs ; ou Follow, où la cible suit un bouton et est activée tant qu’il est maintenu ou verrouillé.
 - **Input :** les valeurs qu'un bouton, un fader ou une pédale envoie d'un bout à l'autre de sa course, 0–127 sauf si vous les changez. Si une pédale d'expression n'atteint pas 0 ou 127, de sorte que le paramètre n'arrive jamais tout à fait à From ou To, cliquez sur Learn, déplacez la pédale d'un bout à l'autre puis cliquez sur Done. Ou tapez les deux valeurs, par exemple 5–120. Input ne concerne que le mode Range.
@@ -76,7 +78,7 @@ Sélectionnez Settings > Preferences..., puis l’onglet MIDI. Ces réglages s�
 - **Next Preset Control** et **Previous Preset Control :** cliquez sur MIDI Learn... à côté de l’un d’eux, puis appuyez sur le bouton de votre contrôleur que vous souhaitez utiliser. Ils parcourent les presets dans l’ordre du [panneau de la barre des menus](menu-bar-panel.md), chaque groupe de scènes étant réuni.
 - **Clear Preset Controls :** supprime ces deux assignations de boutons.
 
-Si le preset chargé assigne lui-même cette commande, c’est son assignation qui est utilisée. Les presets ne changent pas par MIDI tant qu’une fenêtre comme Save As Preset... ou Audio Settings est ouverte.
+Si le preset chargé ou le master assigne lui-même cette commande, c’est cette assignation qui est utilisée. Les presets ne changent pas par MIDI tant qu’une fenêtre comme Save As Preset... ou Audio Settings est ouverte.
 
 ## Commandes globales
 

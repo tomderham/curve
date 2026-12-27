@@ -335,9 +335,8 @@ namespace WindowPlacement
         return positions;
     }
 
-    /** The area a backdrop behind these windows covers: all of them, with a margin around, kept to
-        the display's usable area. Empty without any windows. Frames include title bars. */
-    inline Rect backdropArea (const std::vector<Rect>& windows, const Rect& usable, int margin)
+    /** The smallest area with all of these windows in it. Empty without any. */
+    inline Rect boundsOf (const std::vector<Rect>& windows)
     {
         if (windows.empty())
             return {};
@@ -353,12 +352,63 @@ namespace WindowPlacement
             bottom = std::max (bottom, w.bottom());
         }
 
-        left   = std::max (usable.x, left - margin);
-        top    = std::max (usable.y, top - margin);
-        right  = std::min (usable.right(), right + margin);
-        bottom = std::min (usable.bottom(), bottom + margin);
+        return { left, top, right - left, bottom - top };
+    }
+
+    /** The area a backdrop behind these windows covers: all of them, with a margin around, kept to
+        the display's usable area. Empty without any windows. Frames include title bars. */
+    inline Rect backdropArea (const std::vector<Rect>& windows, const Rect& usable, int margin)
+    {
+        if (windows.empty())
+            return {};
+
+        const auto all = boundsOf (windows);
+        const int left   = std::max (usable.x, all.x - margin);
+        const int top    = std::max (usable.y, all.y - margin);
+        const int right  = std::min (usable.right(), all.right() + margin);
+        const int bottom = std::min (usable.bottom(), all.bottom() + margin);
 
         return right > left && bottom > top ? Rect { left, top, right - left, bottom - top } : Rect {};
+    }
+
+    /** A backdrop's area without the part of its margin that would go over an area reserved for
+        other windows, so the two meet at its edge. As it is if its own windows are in that area. */
+    inline Rect trimBackdrop (const Rect& backdrop, const std::vector<Rect>& windows, const Rect& reserved)
+    {
+        const auto all = boundsOf (windows);
+
+        if (backdrop.overlapArea (reserved) == 0 || all.overlapArea (reserved) > 0)
+            return backdrop;
+
+        int left = backdrop.x, top = backdrop.y, right = backdrop.right(), bottom = backdrop.bottom();
+
+        if (all.x >= reserved.right())        left   = std::max (left, reserved.right());
+        else if (all.right() <= reserved.x)   right  = std::min (right, reserved.x);
+        else if (all.y >= reserved.bottom())  top    = std::max (top, reserved.bottom());
+        else                                  bottom = std::min (bottom, reserved.y);
+
+        return { left, top, right - left, bottom - top };
+    }
+
+    /** The largest part of a display's usable area beside, above or below an area reserved for other
+        windows that has room for a window of this size, its title bar included. All of the usable
+        area if nothing's reserved there, or no part has the room. */
+    inline Rect freeArea (const Rect& usable, const Rect& reserved, int width, int height)
+    {
+        if (usable.overlapArea (reserved) == 0)
+            return usable;
+
+        const Rect parts[] { { usable.x, usable.y, reserved.x - usable.x, usable.h },
+                             { reserved.right(), usable.y, usable.right() - reserved.right(), usable.h },
+                             { usable.x, usable.y, usable.w, reserved.y - usable.y },
+                             { usable.x, reserved.bottom(), usable.w, usable.bottom() - reserved.bottom() } };
+        const Rect* best = nullptr;
+
+        for (const auto& p : parts)
+            if (p.w >= std::max (1, width) && p.h >= std::max (1, height) && (best == nullptr || p.w * p.h > best->w * best->h))
+                best = &p;
+
+        return best != nullptr ? *best : usable;
     }
 
     /** Where a window with content of the given size, and a title bar this high (0 if hidden), should reopen. */

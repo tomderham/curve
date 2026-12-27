@@ -58,9 +58,11 @@ Você também pode percorrer os presets de master com um controlador MIDI. Veja 
 ## Bom saber
 
 - O master segue o tempo e o transporte do preset. Ele não tem os seus próprios.
-- O MIDI dos seus controladores chega à entrada MIDI do master, assim como à do preset. Os mapeamentos MIDI e o MIDI Learn valem apenas para os nós do preset.
-- Show/Hide Plug-in Windows, Restore Window Layout e o bloqueio das janelas de plug-ins agem sobre as janelas do preset, não sobre as do master.
+- O MIDI dos seus controladores chega à entrada MIDI do master, assim como à do preset.
+- O MIDI Learn também funciona com os nós do master, por exemplo para colocar um botão giratório no ganho da correção dos seus alto-falantes. Esses mapeamentos são salvos com o preset de master, então funcionam com todos os presets que enviam ao master, e MIDI Mappings... os mostra sob o título Master. Um controle mapeado tanto no preset quanto no master altera os dois. O tempo, Tap e Start/Stop pertencem ao preset, mesmo quando você clica neles em uma janela Transport do master.
+- Show/Hide Plug-in Windows e Restore Window Layout, na barra de menus, agem sobre as janelas do preset, não sobre as do master.
 - O master tem um layout de janelas próprio: abra as janelas dos plug-ins dele e escolha Save Window Layout no editor do master. As janelas dele abrem quando você escolhe o preset de master e quando você muda de um preset sem nó Master para um com ele. Elas fecham quando você muda para um preset sem nó Master.
+- As janelas de plug-ins do master têm um bloqueio próprio, salvo com o preset de master: clique no cadeado no editor do master. Bloqueadas, elas têm um fundo próprio, e a parte da tela que ocupam fica reservada para elas: as janelas do preset se alinham à borda dela, e as novas e Arrange Plug-in Windows usam o espaço ao lado, se couber. Os layouts de janelas que você já salvou ficam onde estão.
 - Um preset de master não tem nó Audio Input: traga esse som pelo preset.
 - Um preset de master pode ter um nó [Interface Loopback (In)](loopback.md), em Audio I/O no menu do clique com o botão direito. Por exemplo, ele pode enviar o que o seu Mac toca direto para a correção das caixas de som, e você pode usar presets para instrumentos. Ele só funciona enquanto o preset tiver um nó Master: com outros presets, o áudio do seu Mac vai direto para a interface, sem a correção, a menos que o preset tenha seu próprio nó Interface Loopback (In) conectado. Se o preset também tiver um nó Interface Loopback (In) conectado, os dois são ouvidos, e o som fica dobrado se ambos chegarem às mesmas saídas.
 - Presets de master não têm cenas.
