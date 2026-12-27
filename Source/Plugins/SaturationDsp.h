@@ -34,6 +34,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <vector>
 
 //==============================================================================
@@ -333,7 +334,8 @@ inline double softLimit (double x, double limit, double knee) noexcept
     level; but loud ones are pinned at the model's ceiling, so they'd get quieter as Drive rises
     (by 5 dB at -3 dBFS and Drive +12 on Tape). Instead, each model keeps a reference sine
     (1 kHz at -12 dBFS) at the same level: it runs its own nonlinearity on the reference whenever a
-    control changes, and divides by the gain it measures. Bounded to +-12 dB.
+    control changes, and divides by the gain it measures. Bounded to +-12 dB. The models that take
+    long to measure spread it over several blocks (see SpreadLevelMatch).
 */
 constexpr double referenceAmplitude = 0.25;
 constexpr double referenceHz = 1000.0;
@@ -344,29 +346,61 @@ constexpr double maxLevelMatch = 4.0;
     thread) from growing with the sample rate. */
 constexpr double referenceRate = 384000.0;
 
-/** The RMS gain of step (one sample in, one out, at rate) on the reference sine, over its 3rd and
-    4th cycles. withoutDc leaves out the output's mean, for a model whose output carries DC that
-    its DC blocker removes, too slowly to have settled in the reference's four cycles. hz: another
-    tone than the reference's. */
+/** The RMS gain of a step (one sample in, one out, at rate) on the reference sine, over its 3rd and
+    4th cycles, measured in as many parts as wanted. withoutDc leaves out the output's mean, for a
+    model whose output carries DC that its DC blocker removes, too slowly to have settled in the
+    reference's four cycles. hz: another tone than the reference's. */
+struct SineMeasurement
+{
+    void start (double rate, bool leaveOutDc = false, double hz = referenceHz) noexcept
+    {
+        perCycle = std::max (8, (int) std::lround (rate / hz));
+        withoutDc = leaveOutDc;
+        at = 0;
+        in = out = sum = 0.0;
+    }
+
+    bool finished() const noexcept { return at >= 4 * perCycle; }
+
+    /** Up to maxSteps of it, which this many are taken off; true when it has finished. */
+    template <typename Step>
+    bool advance (int& maxSteps, Step&& step) noexcept
+    {
+        for (; maxSteps > 0 && ! finished(); --maxSteps, ++at)
+        {
+            const double x = referenceAmplitude * std::sin (2.0 * pi * (double) at / (double) perCycle);
+            const double y = step (x);
+            if (at >= 2 * perCycle)
+            {
+                in += x * x;
+                out += y * y;
+                sum += y;
+            }
+        }
+        return finished();
+    }
+
+    double gain() const noexcept
+    {
+        const double power = withoutDc ? out - sum * sum / (2.0 * perCycle) : out;
+        return std::sqrt (std::max (power, 0.0) / std::max (in, 1e-30));
+    }
+
+private:
+    int perCycle = 8, at = 0;
+    double in = 0.0, out = 0.0, sum = 0.0;
+    bool withoutDc = false;
+};
+
+/** The same, all at once. */
 template <typename Step>
 double referenceGain (double rate, Step&& step, bool withoutDc = false, double hz = referenceHz) noexcept
 {
-    const int perCycle = std::max (8, (int) std::lround (rate / hz));
-    double in = 0.0, out = 0.0, sum = 0.0;
-    for (int i = 0; i < 4 * perCycle; ++i)
-    {
-        const double x = referenceAmplitude * std::sin (2.0 * pi * (double) i / (double) perCycle);
-        const double y = step (x);
-        if (i >= 2 * perCycle)
-        {
-            in += x * x;
-            out += y * y;
-            sum += y;
-        }
-    }
-    if (withoutDc)
-        out -= sum * sum / (2.0 * perCycle);
-    return std::sqrt (std::max (out, 0.0) / std::max (in, 1e-30));
+    SineMeasurement m;
+    m.start (rate, withoutDc, hz);
+    int all = std::numeric_limits<int>::max();
+    m.advance (all, step);
+    return m.gain();
 }
 
 /** Whether a control has moved since the level match was computed. */
@@ -376,6 +410,54 @@ inline double levelMatchFor (double gain) noexcept
 {
     return std::clamp (1.0 / std::max (gain, 1e-9), 1.0 / maxLevelMatch, maxLevelMatch);
 }
+
+/**
+    A level match measured over several blocks, too much work for one: Reference runs the model on
+    its reference, for some controls, in parts. The model stays at the controls last measured until
+    the next have been, and then goes to them and their level together: Drive never gets ahead of
+    its match, which would be as loud as Drive is far.
+
+    Reference has start (controls), advance (maxSteps) (true once it has finished), gain(), and
+    isSame (controls, controls), whether the two have the same gain.
+*/
+template <typename Controls, typename Reference>
+class SpreadLevelMatch
+{
+public:
+    static constexpr int allSteps = std::numeric_limits<int>::max();
+
+    /** Whether it's been measured for these controls. */
+    bool isFor (const Controls& c) const noexcept { return measured && ! active && Reference::isSame (matched, c); }
+
+    void forget() noexcept { measured = active = false; }
+
+    /** Starts measuring when the controls have moved since the last time, or goes on with the
+        measurement in progress, whose controls stay as they were. True when one has just finished:
+        controls() are now what the model should run at, with gain(). */
+    bool update (const Controls& target, int maxSteps) noexcept
+    {
+        if (! active)
+        {
+            if (isFor (target))
+                return false;
+            matched = target;
+            active = true;
+            reference.start (matched);
+        }
+        if (! reference.advance (maxSteps))
+            return false;
+        active = false;
+        return measured = true;
+    }
+
+    const Controls& controls() const noexcept { return matched; }
+    double gain() const noexcept { return reference.gain(); }
+
+private:
+    Controls matched;
+    Reference reference;
+    bool measured = false, active = false;
+};
 
 //==============================================================================
 /** A radix-2 FFT in place (size a power of two); inverse unscaled. */
@@ -988,6 +1070,39 @@ public:
         }
     };
 
+    /** The gain through the core, after / Drive: the reference sine's and a low tone's, which
+        loses level as the core saturates, averaged in dB. */
+    class Reference
+    {
+    public:
+        static bool isSame (const TransformerControls& a, const TransformerControls& b) noexcept
+        {
+            return ! moved (a.driveDb, b.driveDb) && ! moved (a.coreSize, b.coreSize);
+        }
+
+        void start (const TransformerControls& c) noexcept
+        {
+            drive = gainFor (c.driveDb);
+            k = 2.0 * pi * onsetHz (c.coreSize);
+            sine.start (referenceRate, true);
+            low.start (lowReferenceRate, true, lowReferenceHz);
+            sineCore = lowCore = Core {};
+        }
+
+        bool advance (int maxSteps) noexcept
+        {
+            return sine.advance (maxSteps, [this] (double x) { return sineCore.process (drive * x, k, 1.0 / referenceRate) / drive; })
+                && low.advance (maxSteps, [this] (double x) { return lowCore.process (drive * x, k, 1.0 / lowReferenceRate) / drive; });
+        }
+
+        double gain() const noexcept { return std::sqrt (sine.gain() * low.gain()); }
+
+    private:
+        SineMeasurement sine, low;
+        Core sineCore, lowCore;
+        double drive = 1.0, k = 1.0;
+    };
+
     void prepare (double newSampleRate, int numChannels)
     {
         sampleRate = newSampleRate;
@@ -999,14 +1114,22 @@ public:
             setDcBlocker (ch.dc, sampleRate);
             ch.resonance.setLowPass (resonanceHz, resonanceQ, factor * sampleRate);
         }
+        match.forget();
         reset();
+        updateLevelMatch (match.allSteps);
+        appear.snap();
     }
 
+    /** Starts afresh. On the audio thread too, so the level match made for these controls is kept;
+        when there isn't one it's measured over the next blocks, and the sound fades in at it. */
     void reset()
     {
-        applyTargets();
-        matchedOnce = false;
-        updateLevelMatch();
+        const bool matchKept = match.isFor (target);
+        if (! matchKept)
+            match.forget();
+        appear.target = matchKept ? 1.0 : 0.0;
+        appear.snap();
+        goTo (target);
         levelMatch.snap();
         drive.snap();
         coreSize.snap();
@@ -1023,35 +1146,31 @@ public:
     void setControls (const TransformerControls& c) noexcept { target = c; }
     const TransformerControls& controls() const noexcept { return target; }
 
-    /** The gain through the core at these controls, after / Drive: the reference sine's and a low
-        tone's, which loses level as the core saturates, averaged in dB. */
+    /** The reference's gain at these controls (see Reference). */
     double referenceGainFor (const TransformerControls& c) const noexcept
     {
-        const double g = gainFor (c.driveDb), kk = 2.0 * pi * onsetHz (c.coreSize);
-        const auto gain = [g, kk] (double rate, double hz)
-        {
-            Core core;
-            return referenceGain (rate, [&] (double x) { return core.process (g * x, kk, 1.0 / rate) / g; }, true, hz);
-        };
-        return std::sqrt (gain (referenceRate, referenceHz) * gain (lowReferenceRate, lowReferenceHz));
+        Reference r;
+        r.start (c);
+        r.advance (match.allSteps);
+        return r.gain();
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
-        applyTargets();
-        updateLevelMatch();
+        updateLevelMatch (std::max (512, 6 * numSamples));
         const int count = std::min (numChannels, (int) channels.size());
 
         for (int n = 0; n < numSamples; ++n)
         {
             drive.step (smoothing);
             levelMatch.step (smoothing);
+            appear.step (smoothing);
             if (coreSize.moving())
             {
                 coreSize.step (smoothing);
                 updateCore();
             }
-            const double compensation = levelMatch.current / drive.current;
+            const double compensation = appear.current * levelMatch.current / drive.current;
 
             for (int c = 0; c < count; ++c)
             {
@@ -1073,26 +1192,32 @@ private:
         Biquad resonance, dc;
     };
 
-    void applyTargets() noexcept
+    void goTo (const TransformerControls& c) noexcept
     {
-        drive.target = gainFor (target.driveDb);
-        coreSize.target = std::clamp (target.coreSize, 0.0, 1.0);
+        drive.target = gainFor (c.driveDb);
+        coreSize.target = std::clamp (c.coreSize, 0.0, 1.0);
     }
 
     void updateCore() noexcept { k = 2.0 * pi * onsetHz (coreSize.current); }
 
-    void updateLevelMatch() noexcept
+    void updateLevelMatch (int maxSteps) noexcept
     {
-        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.coreSize, target.coreSize))
+        if (! match.update (target, maxSteps))
             return;
-        matched = target;
-        matchedOnce = true;
-        levelMatch.target = levelMatchFor (referenceGainFor (target));
+        goTo (match.controls());
+        levelMatch.target = levelMatchFor (match.gain());
+        if (appear.target < 1.0)   // the first since a reset, from silence
+        {
+            appear.target = 1.0;
+            drive.snap();
+            levelMatch.snap();
+        }
     }
 
-    TransformerControls target, matched;
-    bool matchedOnce = false;
+    TransformerControls target;
+    SpreadLevelMatch<TransformerControls, Reference> match;
     Smoothed drive, coreSize, levelMatch;
+    Smoothed appear;   // 0 until there's a level match, then 1
     std::vector<Channel> channels;
     double sampleRate = 48000.0, period = 1.0 / (factor * 48000.0), smoothing = 0.0, k = 1.0;
 };
@@ -1377,21 +1502,40 @@ struct GuitarReference
 
 inline const GuitarReference guitar;
 
-/** The gain in loudness of step (one sample in, one out, at GuitarReference::rate) on the guitar
-    reference, over its second period. */
-template <typename Step>
-double guitarGain (Step&& step) noexcept
+/** The gain in loudness of a step (one sample in, one out, at GuitarReference::rate) on the guitar
+    reference, over its second period, measured in as many parts as wanted. */
+struct GuitarMeasurement
 {
-    LoudnessWeighting weighting (GuitarReference::rate);
-    double power = 0.0;
-    for (int i = 0; i < 2 * GuitarReference::period; ++i)
+    void start() noexcept
     {
-        const double y = weighting.process (step (guitar.samples[(size_t) (i % GuitarReference::period)]));
-        if (i >= GuitarReference::period)
-            power += y * y;
+        weighting = LoudnessWeighting (GuitarReference::rate);
+        at = 0;
+        power = 0.0;
     }
-    return std::sqrt (power / guitar.power);
-}
+
+    /** Up to maxSteps of it; true when it has finished. */
+    template <typename Step>
+    bool advance (int maxSteps, Step&& step) noexcept
+    {
+        for (; maxSteps > 0 && at < 2 * GuitarReference::period; --maxSteps, ++at)
+        {
+            const double y = weighting.process (step (guitar.samples[(size_t) (at % GuitarReference::period)]));
+            if (at >= GuitarReference::period)
+                power += y * y;
+        }
+        return at >= 2 * GuitarReference::period;
+    }
+
+    double gain() const noexcept { return std::sqrt (power / guitar.power); }
+
+private:
+    LoudnessWeighting weighting { GuitarReference::rate };
+    int at = 0;
+    double power = 0.0;
+};
+
+/** The reference samples of a level match that a pedal runs in a block. */
+inline int stepsPerBlock (int numSamples) noexcept { return std::max (384, 3 * numSamples); }
 }
 
 //==============================================================================
@@ -1588,25 +1732,76 @@ public:
         }
     };
 
+    /** The guitar reference's gain in loudness, through the whole pedal, with Tone at
+        Pedal::matchedTone. */
+    class Reference
+    {
+    public:
+        static bool isSame (const OverdriveControls& a, const OverdriveControls& b) noexcept
+        {
+            return a.variant == b.variant && ! moved (a.driveDb, b.driveDb) && ! moved (a.gain, b.gain);
+        }
+
+        void start (const OverdriveControls& c) noexcept
+        {
+            const auto& k = circuitFor (std::clamp (c.variant, 0, 1));
+            coefficients.setRate (k, Pedal::GuitarReference::rate);
+            coefficients.setGain (k, c.gain);
+            coefficients.setTone (k, Pedal::matchedTone);
+            input1 = input2 = {};
+            input1.set (k.inputHz1(), Pedal::GuitarReference::rate);
+            input2.set (k.inputHz2(), Pedal::GuitarReference::rate);
+            drive = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
+            state = {};
+            guitar.start();
+        }
+
+        bool advance (int maxSteps) noexcept
+        {
+            return guitar.advance (maxSteps, [this] (double x)
+            {
+                return state.step (input2.process (input1.process (drive * x)), coefficients) / Pedal::voltsAtFullScale;
+            });
+        }
+
+        double gain() const noexcept { return guitar.gain(); }
+
+    private:
+        Pedal::GuitarMeasurement guitar;
+        Coefficients coefficients;
+        Pedal::OnePoleHighPass input1, input2;
+        State state;
+        double drive = 1.0;
+    };
+
     void prepare (double newSampleRate, int numChannels)
     {
         sampleRate = newSampleRate;
         smoothing = smoothingFor (0.02, sampleRate);
         channels.assign ((size_t) std::max (1, numChannels), Channel {});
+        match.forget();
         reset();
+        updateLevelMatch (match.allSteps);
+        appear.snap();
     }
 
+    /** Starts afresh. On the audio thread too, so the level match made for these controls is kept;
+        when there isn't one it's measured over the next blocks, and the sound fades in at it. */
     void reset()
     {
+        const bool matchKept = match.isFor (target);
+        if (! matchKept)
+            match.forget();
+        appear.target = matchKept ? 1.0 : 0.0;
+        appear.snap();
         applyTargets();
-        matchedOnce = false;
-        updateLevelMatch();
+        goTo (target);
         levelMatch.snap();
         level.snap();
         drive.snap();
         gain.snap();
         tone.snap();
-        activeVariant = target.variant;
+        activeVariant = wantedVariant;
         setUpCircuit();
         for (auto& ch : channels)
         {
@@ -1621,30 +1816,22 @@ public:
     void setControls (const OverdriveControls& c) noexcept { target = c; }
     const OverdriveControls& controls() const noexcept { return target; }
 
-    /** The guitar reference's gain in loudness, through the whole pedal at these controls, with
-        Tone at Pedal::matchedTone. */
+    /** The reference's gain at these controls (see Reference). */
     double referenceGainFor (const OverdriveControls& c) const noexcept
     {
-        const auto& k = circuitFor (c.variant);
-        Coefficients co;
-        co.setRate (k, Pedal::GuitarReference::rate);
-        co.setGain (k, c.gain);
-        co.setTone (k, Pedal::matchedTone);
-        Pedal::OnePoleHighPass h1, h2;
-        h1.set (k.inputHz1(), Pedal::GuitarReference::rate);
-        h2.set (k.inputHz2(), Pedal::GuitarReference::rate);
-        State s;
-        const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
-        return Pedal::guitarGain ([&] (double x) { return s.step (h2.process (h1.process (g * x)), co) / Pedal::voltsAtFullScale; });
+        Reference r;
+        r.start (c);
+        r.advance (match.allSteps);
+        return r.gain();
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
         applyTargets();
-        updateLevelMatch();
-        if (target.variant != activeVariant)
+        updateLevelMatch (Pedal::stepsPerBlock (numSamples));
+        if (wantedVariant != activeVariant)
         {
-            activeVariant = target.variant;
+            activeVariant = wantedVariant;
             setUpCircuit();
         }
 
@@ -1653,6 +1840,7 @@ public:
         {
             drive.step (smoothing);
             levelMatch.step (smoothing);
+            appear.step (smoothing);
             level.step (smoothing);
             if (gain.moving())
             {
@@ -1665,7 +1853,7 @@ public:
                 coefficients.setTone (circuitFor (activeVariant), tone.current);
             }
             const double in = drive.current * Pedal::voltsAtFullScale;
-            const double out = levelMatch.current * level.current / Pedal::voltsAtFullScale;
+            const double out = appear.current * levelMatch.current * level.current / Pedal::voltsAtFullScale;
 
             for (int c = 0; c < count; ++c)
             {
@@ -1705,27 +1893,37 @@ private:
 
     void applyTargets() noexcept
     {
-        target.variant = std::clamp (target.variant, 0, 1);
-        drive.target = gainFor (target.driveDb);
-        gain.target = std::clamp (target.gain, 0.0, 1.0);
         tone.target = std::clamp (target.tone, 0.0, 1.0);
         level.target = gainFor (target.levelDb);
     }
 
-    void updateLevelMatch() noexcept
+    /** What the level match depends on: to these controls, once it's been measured for them. */
+    void goTo (const OverdriveControls& c) noexcept
     {
-        if (matchedOnce && matched.variant == target.variant && ! moved (matched.driveDb, target.driveDb)
-            && ! moved (matched.gain, target.gain))
-            return;
-        matched = target;
-        matchedOnce = true;
-        levelMatch.target = Pedal::levelMatchFor (referenceGainFor (target));
+        wantedVariant = std::clamp (c.variant, 0, 1);
+        drive.target = gainFor (c.driveDb);
+        gain.target = std::clamp (c.gain, 0.0, 1.0);
     }
 
-    OverdriveControls target, matched;
-    bool matchedOnce = false;
-    int activeVariant = 0;
+    void updateLevelMatch (int maxSteps) noexcept
+    {
+        if (! match.update (target, maxSteps))
+            return;
+        goTo (match.controls());
+        levelMatch.target = Pedal::levelMatchFor (match.gain());
+        if (appear.target < 1.0)   // the first since a reset, from silence
+        {
+            appear.target = 1.0;
+            drive.snap();
+            levelMatch.snap();
+        }
+    }
+
+    OverdriveControls target;
+    SpreadLevelMatch<OverdriveControls, Reference> match;
+    int activeVariant = 0, wantedVariant = 0;
     Smoothed drive, gain, tone, levelMatch, level;
+    Smoothed appear;   // 0 until there's a level match, then 1
     Coefficients coefficients;
     std::vector<Channel> channels;
     double sampleRate = 48000.0, smoothing = 0.0;
@@ -1965,6 +2163,48 @@ public:
         }
     };
 
+    /** The guitar reference's gain in loudness, through the whole pedal, with Tone at
+        Pedal::matchedTone. */
+    class Reference
+    {
+    public:
+        static bool isSame (const DistortionControls& a, const DistortionControls& b) noexcept
+        {
+            return ! moved (a.driveDb, b.driveDb) && ! moved (a.gain, b.gain);
+        }
+
+        void start (const DistortionControls& c) noexcept
+        {
+            coefficients.setRate (Pedal::GuitarReference::rate);
+            coefficients.setGain (c.gain);
+            coefficients.setTone (Pedal::matchedTone);
+            input = output1 = output2 = {};
+            input.set (inputHz, Pedal::GuitarReference::rate);
+            output1.set (outputHz1, Pedal::GuitarReference::rate);
+            output2.set (outputHz2, Pedal::GuitarReference::rate);
+            drive = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
+            state = {};
+            guitar.start();
+        }
+
+        bool advance (int maxSteps) noexcept
+        {
+            return guitar.advance (maxSteps, [this] (double x)
+            {
+                return output2.process (output1.process (state.step (input.process (drive * x), coefficients))) / Pedal::voltsAtFullScale;
+            });
+        }
+
+        double gain() const noexcept { return guitar.gain(); }
+
+    private:
+        Pedal::GuitarMeasurement guitar;
+        Coefficients coefficients;
+        Pedal::OnePoleHighPass input, output1, output2;
+        State state;
+        double drive = 1.0;
+    };
+
     void prepare (double newSampleRate, int numChannels)
     {
         sampleRate = newSampleRate;
@@ -1976,14 +2216,23 @@ public:
             ch.output1.set (outputHz1, sampleRate);
             ch.output2.set (outputHz2, sampleRate);
         }
+        match.forget();
         reset();
+        updateLevelMatch (match.allSteps);
+        appear.snap();
     }
 
+    /** Starts afresh. On the audio thread too, so the level match made for these controls is kept;
+        when there isn't one it's measured over the next blocks, and the sound fades in at it. */
     void reset()
     {
+        const bool matchKept = match.isFor (target);
+        if (! matchKept)
+            match.forget();
+        appear.target = matchKept ? 1.0 : 0.0;
+        appear.snap();
         applyTargets();
-        matchedOnce = false;
-        updateLevelMatch();
+        goTo (target);
         levelMatch.snap();
         level.snap();
         drive.snap();
@@ -2005,36 +2254,26 @@ public:
     void setControls (const DistortionControls& c) noexcept { target = c; }
     const DistortionControls& controls() const noexcept { return target; }
 
-    /** The guitar reference's gain in loudness, through the whole pedal at these controls, with
-        Tone at Pedal::matchedTone. */
+    /** The reference's gain at these controls (see Reference). */
     double referenceGainFor (const DistortionControls& c) const noexcept
     {
-        Coefficients co;
-        co.setRate (Pedal::GuitarReference::rate);
-        co.setGain (c.gain);
-        co.setTone (Pedal::matchedTone);
-        Pedal::OnePoleHighPass in, out1, out2;
-        in.set (inputHz, Pedal::GuitarReference::rate);
-        out1.set (outputHz1, Pedal::GuitarReference::rate);
-        out2.set (outputHz2, Pedal::GuitarReference::rate);
-        State s;
-        const double g = gainFor (c.driveDb) * Pedal::voltsAtFullScale;
-        return Pedal::guitarGain ([&] (double x)
-        {
-            return out2.process (out1.process (s.step (in.process (g * x), co))) / Pedal::voltsAtFullScale;
-        });
+        Reference r;
+        r.start (c);
+        r.advance (match.allSteps);
+        return r.gain();
     }
 
     void process (float* const* data, int numChannels, int numSamples) noexcept
     {
         applyTargets();
-        updateLevelMatch();
+        updateLevelMatch (Pedal::stepsPerBlock (numSamples));
         const int count = std::min (numChannels, (int) channels.size());
 
         for (int n = 0; n < numSamples; ++n)
         {
             drive.step (smoothing);
             levelMatch.step (smoothing);
+            appear.step (smoothing);
             level.step (smoothing);
             if (gain.moving())
             {
@@ -2047,7 +2286,7 @@ public:
                 coefficients.setTone (tone.current);
             }
             const double in = drive.current * Pedal::voltsAtFullScale;
-            const double out = levelMatch.current * level.current / Pedal::voltsAtFullScale;
+            const double out = appear.current * levelMatch.current * level.current / Pedal::voltsAtFullScale;
 
             for (int c = 0; c < count; ++c)
             {
@@ -2072,24 +2311,35 @@ private:
 
     void applyTargets() noexcept
     {
-        drive.target = gainFor (target.driveDb);
-        gain.target = std::clamp (target.gain, 0.0, 1.0);
         tone.target = std::clamp (target.tone, 0.0, 1.0);
         level.target = gainFor (target.levelDb);
     }
 
-    void updateLevelMatch() noexcept
+    /** What the level match depends on: to these controls, once it's been measured for them. */
+    void goTo (const DistortionControls& c) noexcept
     {
-        if (matchedOnce && ! moved (matched.driveDb, target.driveDb) && ! moved (matched.gain, target.gain))
-            return;
-        matched = target;
-        matchedOnce = true;
-        levelMatch.target = Pedal::levelMatchFor (referenceGainFor (target));
+        drive.target = gainFor (c.driveDb);
+        gain.target = std::clamp (c.gain, 0.0, 1.0);
     }
 
-    DistortionControls target, matched;
-    bool matchedOnce = false;
+    void updateLevelMatch (int maxSteps) noexcept
+    {
+        if (! match.update (target, maxSteps))
+            return;
+        goTo (match.controls());
+        levelMatch.target = Pedal::levelMatchFor (match.gain());
+        if (appear.target < 1.0)   // the first since a reset, from silence
+        {
+            appear.target = 1.0;
+            drive.snap();
+            levelMatch.snap();
+        }
+    }
+
+    DistortionControls target;
+    SpreadLevelMatch<DistortionControls, Reference> match;
     Smoothed drive, gain, tone, levelMatch, level;
+    Smoothed appear;   // 0 until there's a level match, then 1
     Coefficients coefficients;
     std::vector<Channel> channels;
     double sampleRate = 48000.0, smoothing = 0.0;

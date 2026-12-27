@@ -13,7 +13,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <random>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -255,10 +257,96 @@ cd distortionCircuit (double gain, double tone, double hz)
     const cd filter = load / (D::r9 + 1.0 / (s * D::c11) + load) * zc / load;
     return onePoleHighPass (hz, D::inputHz) * opAmp * filter * onePoleHighPass (hz, D::outputHz1) * onePoleHighPass (hz, D::outputHz2);
 }
+/** A level match that's measured over several blocks: from controls a to b, a steady tone
+    doesn't jump up in level, and ends where a model prepared at b has it. */
+template <typename Model, typename Controls>
+void checkSpreadMatch (const char* name, const Controls& a, const Controls& b)
+{
+    constexpr double rate = 48000.0;
+    constexpr size_t block = 64;
+    const auto tone = sine (1000.0, 0.125, 48000, rate);
+    const auto label = [name] (const char* what) { return std::string (name) + ": " + what; };
+
+    // A second of it, as each cycle's level
+    const auto levels = [&] (Model& model)
+    {
+        auto out = tone;
+        for (size_t at = 0; at < out.size(); at += block)
+        {
+            float* channels[] = { out.data() + at };
+            model.process (channels, 1, (int) block);
+        }
+        std::vector<double> db;
+        for (size_t at = 0; at + 48 <= out.size(); at += 48)
+        {
+            double sum = 0.0;
+            for (size_t i = 0; i < 48; ++i)
+                sum += (double) out[at + i] * out[at + i];
+            db.push_back (dbOf (std::sqrt (sum / 48.0)));
+        }
+        return db;
+    };
+    const auto prepared = [&] (const Controls& c)
+    {
+        auto model = std::make_unique<Model>();
+        model->setControls (c);
+        model->prepare (rate, 1);
+        return model;
+    };
+    const auto highest = [] (const std::vector<double>& v) { return *std::max_element (v.begin(), v.end()); };
+    const double endA = levels (*prepared (a)).back(), endB = levels (*prepared (b)).back();
+
+    auto model = prepared (a);
+    levels (*model);
+    model->setControls (b);
+    const auto moved = levels (*model);
+    // The pedals' Gain and Drive glide at their own pace, all the way at once: some louder on the way
+    checkRange (label ("moved, its loudest over both ends, dB").c_str(), highest (moved) - std::max (endA, endB), -1.0, 8.0);
+    checkRange (label ("... ends as if prepared there, dB apart").c_str(), moved.back() - endB, -0.05, 0.05);
+    size_t settled = moved.size();
+    while (settled > 0 && std::abs (moved[settled - 1] - endB) < 0.5)
+        --settled;
+    checkRange (label ("... within 0.5 dB of it after, ms").c_str(), (double) settled, 0.0, 200.0);
+
+    model = prepared (a);
+    levels (*model);
+    model->setControls (b);
+    model->reset();
+    const auto fresh = levels (*model);
+    checkRange (label ("moved and reset, starts quiet, dB").c_str(), fresh[0] - endB, -1000.0, -30.0);
+    checkRange (label ("... its loudest over where it ends, dB").c_str(), highest (fresh) - endB, -0.1, 1.0);
+
+    model = prepared (b);
+    const auto first = levels (*model);
+    model->reset();
+    checkRange (label ("only reset, as when prepared (1: not)").c_str(), levels (*model) == first ? 0.0 : 1.0, 0.0, 0.0);
+}
 }
 
 int main()
 {
+    //==============================================================================
+    std::printf ("\nLevel matches measured over several blocks\n");
+    checkSpreadMatch<Transformer> ("Transformer up", TransformerControls { 0.5, 0.0 }, TransformerControls { 0.5, 24.0 });
+    checkSpreadMatch<Transformer> ("Transformer down", TransformerControls { 0.5, 24.0 }, TransformerControls { 0.0, 0.0 });
+    {
+        OverdriveControls low, high;
+        low.gain = 0.0;
+        high.gain = 1.0;
+        high.driveDb = 24.0;
+        checkSpreadMatch<Overdrive> ("Overdrive up", low, high);
+        high.variant = 1;
+        checkSpreadMatch<Overdrive> ("Overdrive down, other circuit", high, low);
+    }
+    {
+        DistortionControls low, high;
+        low.gain = 0.0;
+        high.gain = 1.0;
+        high.driveDb = 24.0;
+        checkSpreadMatch<Distortion> ("Distortion up", low, high);
+        checkSpreadMatch<Distortion> ("Distortion down", high, low);
+    }
+
     //==============================================================================
     std::printf ("Oversampler\n");
     auto oversamplerChecks = [] (auto os, int factor, double rate)

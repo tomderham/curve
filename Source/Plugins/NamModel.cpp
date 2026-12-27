@@ -34,12 +34,12 @@
 // resampler, in the NAM library CMake makes, so none of them reach the rest of Curve.
 
 #include "NamModel.h"
+#include "NamRealTime.h"
 
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <filesystem>
-#include <functional>
 #include <mutex>
 #include <variant>
 #include <vector>
@@ -47,12 +47,8 @@
 #include "NAM/activations.h"
 #include "NAM/dsp.h"
 #include "NAM/get_dsp.h"
+#include "NAM/nam_file.h"
 #include "NAM/slimmable.h"
-
-// AudioDSPTools' resampler uses two of iPlug2's constants without declaring them
-namespace iplug { constexpr double PI = 3.14159265358979323846; }
-namespace dsp { constexpr int DEFAULT_BLOCK_SIZE = 512; }
-#include "dsp/ResamplingContainer/ResamplingContainer.h"
 
 // The resampler's filter tables, 3 MB for each kind of resampler, are filled the first time one is
 // made. As a template's members they'd be weak symbols, which the linker stores in the binary,
@@ -69,9 +65,10 @@ namespace NamDsp
 {
     namespace
     {
-        // A Lanczos filter of 12, as Gateway's
-        template <int Outputs>
-        using Resampler = dsp::ResamplingContainer<double, 1, 12, Outputs>;
+        const nam::ConfigParserHelper ownConvNet (convNetName, [] (const nlohmann::json& config, double)
+        {
+            return std::unique_ptr<nam::ModelConfig> (new ConvNetConfig (config));
+        });
 
         // The first resampler of each kind fills its tables, without a lock: done here once, before
         // any other's made, as they are on several threads (each node's loader, and the message thread)
@@ -80,10 +77,8 @@ namespace NamDsp
             static std::once_flag filled;
             std::call_once (filled, []
             {
-                Resampler<1> one (48000.0);
-                one.Reset (44100.0, 64);
-                Resampler<2> two (48000.0);
-                two.Reset (44100.0, 64);
+                Resampler<1> one (44100.0, 48000.0, 64);
+                Resampler<2> two (44100.0, 48000.0, 64);
             });
         }
     }
@@ -96,7 +91,6 @@ namespace NamDsp
         int maxFrames = 512;
         bool resampling = false;
         std::variant<std::monostate, std::unique_ptr<Resampler<1>>, std::unique_ptr<Resampler<2>>> resampler;
-        std::function<void (double**, double**, int)> runModel;   // made once: copying it doesn't allocate
     };
 
     Model::Model (std::unique_ptr<Impl> i) : impl (std::move (i)) {}
@@ -110,9 +104,9 @@ namespace NamDsp
     int Model::latency() const noexcept
     {
         if (auto* r = std::get_if<std::unique_ptr<Resampler<1>>> (&impl->resampler))
-            return (*r)->GetLatency();
+            return (*r)->getLatency();
         if (auto* r = std::get_if<std::unique_ptr<Resampler<2>>> (&impl->resampler))
-            return (*r)->GetLatency();
+            return (*r)->getLatency();
         return 0;
     }
 
@@ -129,7 +123,9 @@ namespace NamDsp
             nam::dspData config;
             nam::DspLoadOptions options;
             options.prewarm = false;
-            impl->dsp = nam::get_dsp (std::filesystem::path (utf8Path), config, options);
+            auto file = nam::validate_nam_file (std::filesystem::path (utf8Path));
+            useOwnConvNet (file);
+            impl->dsp = nam::get_dsp (file, config, options);
 
             if (impl->dsp == nullptr)
             {
@@ -157,7 +153,7 @@ namespace NamDsp
             }
 
             auto& info = impl->info;
-            info.architecture = config.architecture;
+            info.architecture = config.architecture == convNetName ? "ConvNet" : config.architecture;
             info.sampleRateKnown = model.GetExpectedSampleRate() > 0.0;
             // Older models don't say: nearly all were made at 48 kHz, as Gateway assumes
             info.sampleRate = info.sampleRateKnown ? model.GetExpectedSampleRate() : 48000.0;
@@ -204,20 +200,9 @@ namespace NamDsp
                 fillResamplerTables();
 
                 if (info.outputs == 1)
-                {
-                    auto r = std::make_unique<Resampler<1>> (impl->modelRate);
-                    r->Reset (impl->host, impl->maxFrames);
-                    impl->resampler = std::move (r);
-                }
+                    impl->resampler = std::make_unique<Resampler<1>> (impl->host, impl->modelRate, impl->maxFrames);
                 else
-                {
-                    auto r = std::make_unique<Resampler<2>> (impl->modelRate);
-                    r->Reset (impl->host, impl->maxFrames);
-                    impl->resampler = std::move (r);
-                }
-
-                auto* dspPtr = impl->dsp.get();
-                impl->runModel = [dspPtr] (double** in, double** out, int frames) { dspPtr->process (in, out, frames); };
+                    impl->resampler = std::make_unique<Resampler<2>> (impl->host, impl->modelRate, impl->maxFrames);
             }
         }
         catch (const std::exception& e)
@@ -247,9 +232,9 @@ namespace NamDsp
             double* out[2] = { outs[0] + start, outs[1] + start };
 
             if (auto* r1 = std::get_if<std::unique_ptr<Resampler<1>>> (&m.resampler))
-                (*r1)->ProcessBlock (in, out, n, m.runModel);
+                (*r1)->process (in, out, n, *m.dsp);
             else if (auto* r2 = std::get_if<std::unique_ptr<Resampler<2>>> (&m.resampler))
-                (*r2)->ProcessBlock (in, out, n, m.runModel);
+                (*r2)->process (in, out, n, *m.dsp);
             else
                 m.dsp->process (in, out, n);
         }
@@ -261,9 +246,7 @@ namespace NamDsp
             return 0;
 
         fillResamplerTables();
-        Resampler<1> r (modelRate);
-        r.Reset (hostRate, 512);
-        return r.GetLatency();
+        return Resampler<1> (hostRate, modelRate, 512).getLatency();
     }
 
     void useFastTanh()

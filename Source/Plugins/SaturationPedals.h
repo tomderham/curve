@@ -1308,7 +1308,7 @@ public:
     {
         knobsMoved = false;   // before applyTargets(), which may move them this block
         applyTargets();
-        updateLevelMatch (std::max (stepsPerBlock, 3 * numSamples));
+        updateLevelMatch (Pedal::stepsPerBlock (numSamples));
         const int count = std::min (numChannels, (int) channels.size());
 
         // A channel whose input this block is the same as the first's (a mono source on a stereo
@@ -1443,7 +1443,6 @@ public:
 
 private:
     static constexpr int controlInterval = 32;
-    static constexpr int stepsPerBlock = 384;          // reference samples of a level match per block, at least
     static constexpr double referenceRate = Pedal::GuitarReference::rate;
     static constexpr double restingVolts = 1e-6;       // the output a silent channel rests below: -130 dBFS
     static constexpr double settledVolts = 1e-7;       // the most its circuit may move in a block to rest
