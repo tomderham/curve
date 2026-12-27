@@ -91,6 +91,31 @@ Crée une réponse impulsionnelle (IR) d’autres plug-ins, que l’[IR Loader](
 - Le fichier est un WAV 32 bits à virgule flottante à la fréquence d’échantillonnage de la session, de 30 secondes au plus, aussi fort que les plug-ins. Open in IR Loader désactive [Auto Level](amps-and-cabinets.md) pour que cela reste ainsi.
 - Les plug-ins muets sont laissés de côté, et rien de ce qui est connecté depuis l’extérieur de la boucle n’est entendu. Il ne peut capturer ni Looper, Loop Player, Player, Metronome ou Audio Recorder, ni du matériel.
 
+## NAM Capture
+
+Crée un modèle NAM d’autres plug-ins, que le [NAM Loader](amps-and-cabinets.md#nam-loader) joue à leur place, surtout pour utiliser moins de CPU : un modèle en demande environ dix fois moins que le Guitar Amp. Le modèle est créé sur votre Mac, qui doit avoir une puce Apple.
+
+1. Connectez la sortie de NAM Capture au premier plug-in, et la sortie du dernier plug-in à l’entrée de NAM Capture. Les plug-ins peuvent rester connectés comme ils le sont, et continuent de jouer.
+2. Cliquez sur **Capture...** et choisissez où enregistrer le modèle. Un son de test passe par des copies des plug-ins : vous ne l’entendez donc pas. Le modèle est ensuite entraîné sur le résultat. Cela prend plusieurs minutes, par exemple environ 8 sur un M4 Pro. Vous pouvez fermer la fenêtre ou charger un autre préréglage pendant ce temps : tout NAM Capture montre où il en est.
+3. La fenêtre indique à quel point le modèle est proche des plug-ins. Cliquez sur **Open in NAM Loader** pour ajouter un NAM Loader avec le modèle, aussi fort qu’eux.
+
+- Un modèle convient aux amplis, aux pédales et aux autres distorsions. Laissez le baffle de côté et utilisez pour lui un [IR Loader](amps-and-cabinets.md#ir-loader) : une IR le reproduit exactement.
+- Il ne peut pas contenir de réverbération, de delay, ni de mouvement comme celui d’un trémolo ou d’un chorus. S’il en trouve, il demande avant l’entraînement.
+- Il est mono : un câble dans chaque sens suffit. Le son de test va aux deux côtés d’une entrée stéréo, et si les deux sorties d’un plug-in lui sont reliées, seule la gauche est capturée.
+- Il contient les plug-ins avec leurs réglages actuels. Pour d’autres réglages, capturez de nouveau.
+- Les plug-ins de Curve sont capturés avec Oversampling sur High, quel que soit leur réglage.
+- L’entraînement utilise le processeur graphique. Si l’audio a déjà des coupures, elles peuvent s’aggraver pendant ce temps.
+- Les plug-ins muets sont laissés de côté. Il ne peut capturer ni Looper, Loop Player, Player, Metronome ou Audio Recorder, ni du matériel.
+
+### Utiliser moins de CPU pour un ampli
+
+1. Coupez la réverbération et le trémolo de l’ampli. Si vous les utilisez, ajoutez plutôt un [Reverb](delay-and-reverb.md) ou un [Tremolo](modulation-and-filters.md) après lui.
+2. Enregistrez le préréglage sous un nouveau nom, pour que celui avec l’ampli reste tel quel.
+3. Capturez l’ampli seul, sans son baffle.
+4. Faites un clic droit sur l’ampli et choisissez NAM Loader dans **Replace With**, qui garde ses connexions. Ouvrez-y le modèle, et réglez **Output Mode** sur **Raw**.
+
+Pour changer plus tard les réglages de l’ampli, revenez au premier préréglage et capturez-le de nouveau. Pour la basse et le jeu doux, essayez d’abord Oversampling sur Low dans l’ampli : il y est plus proche de High qu’un modèle.
+
 ## Sample Delay
 
 Retard par échantillons entiers allant jusqu’à 2 secondes, affiché en échantillons, millisecondes ou centimètres, pour aligner des enceintes ou synchroniser l’audio avec la vidéo. Le modifier pendant la lecture peut provoquer un bref clic. Multicanal.

@@ -91,6 +91,31 @@ IR 列在一个文本文件里，采用 jconvolver 的 `.conf` 格式，其他�
 - 文件是 32 位浮点 WAV，采样率与会话相同，最长 30 秒，响度与插件一致。Open in IR Loader 会关闭 [Auto Level](amps-and-cabinets.md)，以保持响度不变。
 - 静音的插件会被排除，从回路外连接进来的声音也不会录入。它不能采集 Looper、Loop Player、Player、Metronome 或 Audio Recorder，也不能采集硬件。
 
+## NAM Capture
+
+把其他插件做成 NAM 模型，由 [NAM Loader](amps-and-cabinets.md#nam-loader) 代替它们播放，主要用来节省 CPU：模型占用的 CPU 约为 Guitar Amp 的十分之一。模型在你的 Mac 上制作，需要 Apple 芯片。
+
+1. 把 NAM Capture 的输出连接到第一个插件，再把最后一个插件的输出连回 NAM Capture 的输入。这些插件可以保持原有的连接，并继续播放。
+2. 点按 **Capture...**，选择模型的存储位置。测试声音通过的是插件的副本，所以你不会听到；然后用得到的结果训练模型。这需要几分钟，例如在 M4 Pro 上约 8 分钟。其间你可以关闭窗口或载入其他预设：任何一个 NAM Capture 都会显示进度。
+3. 窗口会说明模型与插件有多接近。点按 **Open in NAM Loader**，就会添加一个已打开该模型的 NAM Loader，响度与插件一致。
+
+- 模型适合放大器、踏板和其他失真。不要包含箱体，箱体请用 [IR Loader](amps-and-cabinets.md#ir-loader)：IR 可以准确还原它。
+- 它无法包含混响、延迟，或颤音、合唱之类的变化。如果发现这些，它会在训练前询问。
+- 它是单声道的，所以来回各连一根线就够了。测试声音会送入立体声输入的两侧；如果一个插件的两个输出都连了回来，则只采集左输出。
+- 它包含的是插件当前的控制设置。要用其他设置，请重新采集。
+- 采集 Curve 自带的插件时，无论如何设置，Oversampling 都会用 High。
+- 训练会使用图形处理器。如果音频已经有断音，其间可能会更严重。
+- 静音的插件会被排除。它不能采集 Looper、Loop Player、Player、Metronome 或 Audio Recorder，也不能采集硬件。
+
+### 让放大器少用 CPU
+
+1. 关闭放大器的混响和颤音。如果你要用它们，改为在它后面添加 [Reverb](delay-and-reverb.md) 或 [Tremolo](modulation-and-filters.md)。
+2. 用新名称存储预设，这样带放大器的那个预设保持不变。
+3. 只采集放大器，不包含箱体。
+4. 右键点按放大器，从 **Replace With** 中选择 NAM Loader，它会保留原有连接。在其中打开模型，并把 **Output Mode** 设为 **Raw**。
+
+以后要更改放大器的设置，请回到第一个预设并重新采集。弹贝斯或轻柔演奏时，先试试把放大器的 Oversampling 设为 Low：这时它比模型更接近 High。
+
 ## Sample Delay
 
 最长 2 秒的整采样延迟，可用采样数、毫秒或厘米显示，用于音箱对齐或音视频同步。在播放时更改可能会产生短暂的咔嗒声。多通道。

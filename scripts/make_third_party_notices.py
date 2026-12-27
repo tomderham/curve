@@ -28,6 +28,7 @@ def whole(path):
 
 
 nam = root / "third_party" / "NeuralAmpModelerCore"
+capture = root / "third_party" / "nam-capture"
 resampling = root / "third_party" / "AudioDSPTools" / "dsp" / "ResamplingContainer"
 
 
@@ -74,6 +75,12 @@ components = [
      + whole(nam / "Dependencies" / "eigen" / "COPYING.MPL2")),
     ("JSON for Modern C++ (Niels Lohmann)", "reading NAM models (in NeuralAmpModelerCore)", "MIT",
      nlohmann_notice()),
+    ("Neural Amp Modeler (Steven Atkinson)", "the NAM Capture's training, and the sound it measures loudness with", "MIT",
+     whole(capture / "LICENSE-neural-amp-modeler.txt")),
+    ("auraloss (Christian Steinmetz)", "the NAM Capture's training: its spectral loss, written anew", "Apache License 2.0",
+     whole(capture / "LICENSE-auraloss.txt")),
+    ("nam-wasm (TONE3000)", "the recorded playing in the NAM Capture's test sound", "MIT",
+     whole(capture / "LICENSE-nam-wasm.txt")),
     ("ChordMini", "the Chords plug-in's model: its weights, converted to Core ML", "MIT",
      whole(root / "third_party" / "chord-model" / "LICENSE-ChordMini.txt")),
     ("BTC (Jonggwon Park)", "the Chords plug-in's model: its network", "MIT",

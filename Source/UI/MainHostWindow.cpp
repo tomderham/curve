@@ -64,6 +64,7 @@
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/MatrixConvolverNode.h"
+#include "../Plugins/NamCapture.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 
 constexpr const char* scanModeKey = "pluginScanMode";
@@ -1337,8 +1338,38 @@ void MainHostWindow::closeButtonPressed()
     hideWindow();
 }
 
+void MainHostWindow::askToStopNamCapture (std::function<void()> then)
+{
+    auto* capture = NamCapture::getIfExists();
+
+    if (capture == nullptr || ! capture->isBusy())
+    {
+        then();
+        return;
+    }
+
+    Process::makeForegroundProcess(); // as Curve's other questions: not hidden behind other apps
+
+    const auto options = MessageBoxOptions()
+                             .withIconType (MessageBoxIconType::QuestionIcon)
+                             .withTitle ("Quit and Stop NAM Capture?")
+                             .withMessage ("NAM Capture is still making a model. If Curve quits now, you have to start the capture again.")
+                             .withButton ("Quit")
+                             .withButton ("Cancel");
+
+    NativeMessageBox::showAsync (options, [then] (int button)
+    {
+        if (button == 0)
+            then();
+    });
+}
+
 void MainHostWindow::tryToQuitApplication()
 {
+    // Its copies are plug-ins too, so they go before what made them
+    if (auto* capture = NamCapture::getIfExists())
+        capture->cancel();
+
     // As the graph still is, its plug-in windows open
     if (sessionRecovery != nullptr)
         sessionRecovery->quitting();
@@ -1570,7 +1601,7 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
             { "Stereo",             { "Widener", "Stereo Utility", "Pan" } },
             { "Loops",              { "Looper", "Loop Player" } },
             { "Record and Play",    { "Audio Recorder", "Player", "Metronome" } },
-            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Matrix Convolver", "IR Capture", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
+            { "Utilities",          { "Gain", "Meter", "A/B Switch (Inputs)", "A/B Switch (Outputs)", "Matrix Convolver", "IR Capture", "NAM Capture", "Sample Delay", "Invert Phase", "Mid/Side Encoder", "Mid/Side Decoder" } },
         };
 
         // Each heading starts its group, so no line between them
@@ -3176,7 +3207,7 @@ void MainHostWindow::offerRestartForUpdatedPlugins()
     NativeMessageBox::showAsync (options, [safeThis = SafePointer<MainHostWindow> (this)] (int button)
     {
         if (safeThis != nullptr && button == 0)
-            safeThis->restartCurve();
+            safeThis->askToStopNamCapture ([safeThis] { if (safeThis != nullptr) safeThis->restartCurve(); });
     });
 }
 

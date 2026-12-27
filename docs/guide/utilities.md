@@ -91,6 +91,31 @@ Makes an impulse response (IR) of other plug-ins, for the [IR Loader](amps-and-c
 - The file is a 32-bit float WAV at the session's sample rate, up to 30 seconds long, as loud as the plug-ins are. Open in IR Loader turns [Auto Level](amps-and-cabinets.md) off to keep it that way.
 - Muted plug-ins are left out, and nothing connected from outside the loop is heard. It can't capture a Looper, Loop Player, Player, Metronome or Audio Recorder, or hardware.
 
+## NAM Capture
+
+Makes a NAM model of other plug-ins, for the [NAM Loader](amps-and-cabinets.md#nam-loader) to play in their place, mainly to use less CPU: a model takes about a tenth of what the Guitar Amp does. The model is made on your Mac, which has to have Apple silicon.
+
+1. Connect NAM Capture's output to the first plug-in, and the last plug-in's output back to NAM Capture's input. The plug-ins can stay connected as they are, and go on playing.
+2. Click **Capture...** and choose where to save the model. It plays a test sound through copies of the plug-ins, so you don't hear it, then trains the model on the result. That takes several minutes, for example about 8 on an M4 Pro. You can close the window or load another preset meanwhile: any NAM Capture shows how far it is.
+3. The window says how close the model is to the plug-ins. Click **Open in NAM Loader** to add a NAM Loader with the model in it, as loud as they are.
+
+- A model suits amps, pedals and other distortion. Leave out the cabinet, and use an [IR Loader](amps-and-cabinets.md#ir-loader) for it: an IR reproduces it exactly.
+- It can't hold reverb, delay, or movement such as a tremolo or chorus. If it finds any, it asks before training.
+- It's mono, so one wire each way is enough. The test sound goes to both sides of a stereo input, and if both outputs of a plug-in are connected back, only the left is captured.
+- It holds the plug-ins with their controls as they are now. For other settings, capture again.
+- Curve's own plug-ins are captured with their Oversampling at High, whatever it's set to.
+- Training uses the graphics processor. If the audio is already dropping out, it can get worse meanwhile.
+- Muted plug-ins are left out. It can't capture a Looper, Loop Player, Player, Metronome or Audio Recorder, or hardware.
+
+### Use less CPU for an amp
+
+1. Turn off the amp's reverb and tremolo. If you use them, add a [Reverb](delay-and-reverb.md) or [Tremolo](modulation-and-filters.md) after it instead.
+2. Save the preset under a new name, so the one with the amp stays as it is.
+3. Capture the amp alone, without its cabinet.
+4. Right-click the amp and choose NAM Loader from **Replace With**, which keeps its connections. Open the model in it, and set **Output Mode** to **Raw**.
+
+To change the amp's settings later, go back to the first preset and capture it again. For bass and quiet playing, try the amp's Oversampling at Low first: there it's closer to High than a model is.
+
 ## Sample Delay
 
 Whole-sample delay of up to 2 seconds, shown in samples, milliseconds or centimeters, for speaker alignment or syncing audio with video. Changing it during playback may cause a brief click. Multi-channel.

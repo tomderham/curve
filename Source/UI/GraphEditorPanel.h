@@ -777,6 +777,7 @@ private:
 
     // For the warning when plug-ins make the audio drop out
     OverloadWatch overloadWatch;
+    int lastDropoutCount = -1;
     uint64 offeredToLower = 0;   // the node whose Oversampling the last warning offered to lower
     void forgetOverload()        { overloadWatch.reset(); offeredToLower = 0; }
     AudioProblems::Problem findOverload();

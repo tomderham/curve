@@ -16,7 +16,7 @@ Pasa el puntero sobre cualquier control para ver qué hace y, en la mayoría de 
 - [Estéreo](stereo.md): Widener, Stereo Utility, Pan
 - [Loops](loops.md): Looper, Loop Player
 - [Herramientas y reproducción](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [Utilidades](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Utilidades](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, NAM Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## Ventanas
 

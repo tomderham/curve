@@ -87,6 +87,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/MatrixConvolverEditor.cpp
     Source/Plugins/IRCaptureNode.cpp
     Source/Plugins/IRCaptureEditor.cpp
+    Source/Plugins/NamCapture.cpp
+    Source/Plugins/NamCaptureNode.cpp
+    Source/Plugins/NamCaptureEditor.cpp
     Source/Plugins/NamLoaderNode.cpp
     Source/Plugins/NamLoaderEditor.cpp
     Source/Plugins/GraphicEqNode.cpp
@@ -268,7 +271,30 @@ foreach(model ChordsNeuralEngine ChordsCpu)
         COMMENT "Copying the chord model (${model})")
 endforeach()
 
+# The NAM Capture's sounds, and its trainer: a program of its own, so it's no part of what loads as
+# Curve opens. For Apple silicon only, as training is untested on Intel
+add_custom_command(TARGET Curve POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Resources/NamCapture"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/nam-capture/playing.flac"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/nam-capture/loudness.wav" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Resources/NamCapture"
+    COMMENT "Copying the NAM Capture's sounds")
+
 if(APPLE)
+    add_executable(CurveNamTrainer Source/NamTrainer/NamTrainer.mm)
+    target_compile_features(CurveNamTrainer PRIVATE cxx_std_20)
+    target_compile_options(CurveNamTrainer PRIVATE -fobjc-arc -O2)
+    set_target_properties(CurveNamTrainer PROPERTIES OSX_ARCHITECTURES arm64
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/NamTrainer")
+    target_link_libraries(CurveNamTrainer PRIVATE "-framework Foundation" "-framework AudioToolbox" "-framework Metal"
+        "-framework MetalPerformanceShaders" "-framework MetalPerformanceShadersGraph")
+    add_dependencies(Curve CurveNamTrainer)
+    # So Curve is put together again when only the trainer has changed
+    set_property(TARGET Curve APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/NamTrainer/CurveNamTrainer")
+    add_custom_command(TARGET Curve POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers"
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:CurveNamTrainer>" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/CurveNamTrainer"
+        COMMENT "Copying the NAM Capture's trainer")
+
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
     # Must run before codesign, which seals the bundle's resources
@@ -288,8 +314,10 @@ if(APPLE)
     # across rebuilds.
     set(CURVE_CODESIGN_IDENTITY "-" CACHE STRING "Identity for signing local builds of Curve.app")
 
+    # The trainer first, with none of Curve's permissions, such as the microphone: --deep would give it them all
     add_custom_command(TARGET Curve POST_BUILD
-        COMMAND codesign --deep --force --options runtime --entitlements "${CMAKE_CURRENT_BINARY_DIR}/Curve_artefacts/JuceLibraryCode/Curve.entitlements" -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:Curve>"
+        COMMAND codesign --force --options runtime --identifier com.thomasderham.curve.nam-trainer -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/CurveNamTrainer"
+        COMMAND codesign --force --options runtime --entitlements "${CMAKE_CURRENT_BINARY_DIR}/Curve_artefacts/JuceLibraryCode/Curve.entitlements" -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:Curve>"
         COMMENT "Signing Curve.app with Hardened Runtime and plugin hosting entitlements"
         VERBATIM
     )

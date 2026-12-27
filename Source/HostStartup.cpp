@@ -1100,7 +1100,10 @@ public:
 
   void systemRequestedQuit() override {
     if (mainWindow != nullptr)
-      mainWindow->tryToQuitApplication();
+      mainWindow->askToStopNamCapture([this] {
+        if (mainWindow != nullptr)
+          mainWindow->tryToQuitApplication();
+      });
     else
       JUCEApplicationBase::quit();
   }

@@ -41,7 +41,7 @@
 #include "SceneSync.h"
 #include "HostTransport.h"
 
-struct IRCaptureSource;
+struct CaptureSource;
 
 //==============================================================================
 /** A type that encapsulates a PluginDescription and some preferences regarding
@@ -622,9 +622,9 @@ private:
 
     AudioProcessorGraph::Node* findAudioOutput() const;
     AudioProcessorGraph::Node::Ptr addMasterNode (Point<double> pos);
-    // What an IR Capture in it measures, and an IR Loader for what it's saved, beside it
-    IRCaptureSource getCaptureSource (NodeID tool);
-    void openInIRLoader (const File&, NodeID beside);
+    // What an IR Capture or NAM Capture in it captures, and a loader for what it's saved, beside it
+    CaptureSource getCaptureSource (NodeID tool);
+    void openCaptured (const File&, NodeID beside);
 
     void addSystemSoundEQ();   // the EQ of a new preset for the Mac's own sound, connected
 

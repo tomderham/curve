@@ -80,6 +80,7 @@
 #include "IRLoaderNode.h"
 #include "MatrixConvolverNode.h"
 #include "IRCaptureNode.h"
+#include "NamCaptureNode.h"
 #include "NamLoaderNode.h"
 #include "GraphicEqNode.h"
 #include "ExciterNode.h"
@@ -318,6 +319,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         IRCaptureNode().fillInPluginDescription (ircp);
         result.push_back (ircp);
 
+        PluginDescription namc;
+        NamCaptureNode().fillInPluginDescription (namc);
+        result.push_back (namc);
+
         PluginDescription naml;
         NamLoaderNode().fillInPluginDescription (naml);
         result.push_back (naml);
@@ -520,6 +525,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<IRLoaderNode>(); },
         [] { return std::make_unique<MatrixConvolverNode>(); },
         [] { return std::make_unique<IRCaptureNode>(); },
+        [] { return std::make_unique<NamCaptureNode>(); },
         [] { return std::make_unique<NamLoaderNode>(); },
         [] { return std::make_unique<GraphicEqNode>(); },
         [] { return std::make_unique<ExciterNode>(); },

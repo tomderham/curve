@@ -58,6 +58,7 @@
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/LooperNode.h"
 #include "../Plugins/MeterNode.h"
+#include "../Plugins/NamCapture.h"
 #include "../Plugins/NodeBuses.h"
 #include "MainHostWindow.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
@@ -279,6 +280,8 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Matrix Convolver: Plays a set of impulse responses, to correct several speakers";
     if (name == "IR Capture")
         return "IR Capture: Makes an impulse response of the plug-ins connected from its output to its input";
+    if (name == "NAM Capture")
+        return "NAM Capture: Makes a NAM model of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
         return "Guitar Amp: Three tube amps, two British and one American; put a cabinet after it";
     if (name == "Bass Amp")
@@ -4686,6 +4689,10 @@ void GraphDocumentComponent::updateOverloadWatch()
         const auto info = g->graph.getParallelInfo();
         reading.load += info.renderingInParallel && averages > 0.0f ? peaks * jlimit (0.0f, 1.0f, info.measuredCriticalPath / averages) : peaks;
     }
+
+    if (reading.dropouts > lastDropoutCount && lastDropoutCount >= 0)
+        NamCapture::noteDropout();
+    lastDropoutCount = reading.dropouts;
 
     overloadWatch.update (Time::getMillisecondCounter(), reading);
 }

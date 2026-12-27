@@ -125,6 +125,9 @@ public:
 
     void tryToQuitApplication();
 
+    /** Asks first if quitting would stop a NAM Capture, which takes minutes. */
+    void askToStopNamCapture (std::function<void()> then);
+
     void createPlugin (const PluginDescriptionAndPreference&, Point<int> pos);
 
     // forReplacing: only plug-ins, to put in a node's place (see PluginGraph::replaceNode()), not the

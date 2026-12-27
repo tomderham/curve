@@ -16,40 +16,11 @@
 
 #include <JuceHeader.h>
 #include "IRCaptureDsp.h"
+#include "CaptureChain.h"
 #include "InternalParameter.h"
 
 //==============================================================================
-/** What an IR Capture measures, as the graph gives it: copies are made of its plug-ins. */
-struct IRCaptureSource
-{
-    using NodeID = juce::AudioProcessorGraph::NodeID;
-
-    juce::String error;                 // why there's nothing to measure, or empty
-
-    struct Item
-    {
-        NodeID id;
-        juce::PluginDescription description;
-        juce::String name;
-        juce::MemoryBlock state;
-        juce::AudioProcessor::BusesLayout layout;
-        bool bypassed = false, usesHostBypass = false;
-        int latency = 0;
-    };
-    std::vector<Item> items;            // in the order the audio reaches them
-    std::vector<juce::AudioProcessorGraph::Connection> connections;
-    NodeID tool;                        // the IR Capture's, at both ends of them
-
-    /** Makes one of the plug-ins. Calls back on the message thread, before it returns or later. */
-    using Created = std::function<void (std::unique_ptr<juce::AudioPluginInstance>, const juce::String& error)>;
-    std::function<void (const juce::PluginDescription&, double rate, int blockSize, Created)> create;
-
-    /** An empty graph for the copies to play in, with the preset's tempo. */
-    std::function<std::unique_ptr<juce::AudioProcessorGraph>()> makeGraph;
-
-    /** Any thread but the audio thread: whether a copy has finished loading its files, waiting up to this long for it. */
-    std::function<bool (juce::AudioProcessor&, int milliseconds)> waitUntilReady;
-};
+using IRCaptureSource = CaptureSource;
 
 //==============================================================================
 /**
@@ -63,6 +34,7 @@ struct IRCaptureSource
     disturbed, nothing's heard, and the chain can be one that's in use.
 */
 class IRCaptureNode final : public juce::AudioPluginInstance,
+                            public CaptureTool,
                             public juce::ChangeBroadcaster,
                             private juce::AudioProcessorParameter::Listener,
                             private juce::AsyncUpdater
@@ -94,10 +66,6 @@ public:
     void fillInPluginDescription (juce::PluginDescription&) const override;
 
     //==============================================================================
-    // Set by the graph it's in. Message thread
-    std::function<IRCaptureSource()> getSource;
-    std::function<void (const juce::File&)> openInLoader;
-
     /** Message thread. Starts measuring; says so to change listeners, and again when it's done. */
     void capture();
     void cancel();

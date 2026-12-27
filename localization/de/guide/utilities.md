@@ -91,6 +91,31 @@ Erstellt eine Impulsantwort (IR) anderer Plug-ins, die der [IR Loader](amps-and-
 - Die Datei ist eine WAV mit 32 Bit Gleitkomma in der Abtastrate der Sitzung, bis zu 30 Sekunden lang und so laut wie die Plug-ins. Open in IR Loader schaltet [Auto Level](amps-and-cabinets.md) aus, damit es so bleibt.
 - Stummgeschaltete Plug-ins werden weggelassen, und nichts, was von außerhalb der Schleife verbunden ist, ist zu hören. Looper, Loop Player, Player, Metronome und Audio Recorder sowie Hardware lassen sich nicht erfassen.
 
+## NAM Capture
+
+Erstellt ein NAM-Modell anderer Plug-ins, das der [NAM Loader](amps-and-cabinets.md#nam-loader) an ihrer Stelle spielt, vor allem um CPU zu sparen: Ein Modell braucht etwa ein Zehntel dessen, was der Guitar Amp braucht. Das Modell entsteht auf deinem Mac, der einen Apple-Chip haben muss.
+
+1. Verbinde den Ausgang von NAM Capture mit dem ersten Plug-in und den Ausgang des letzten Plug-ins zurück mit dem Eingang von NAM Capture. Die Plug-ins können verbunden bleiben, wie sie sind, und spielen weiter.
+2. Klicke auf **Capture...** und wähle, wo das Modell gesichert wird. Ein Testsignal läuft durch Kopien der Plug-ins, du hörst es also nicht; danach wird das Modell mit dem Ergebnis trainiert. Das dauert mehrere Minuten, auf einem M4 Pro zum Beispiel etwa 8. Du kannst währenddessen das Fenster schließen oder ein anderes Preset laden: Jedes NAM Capture zeigt, wie weit es ist.
+3. Das Fenster sagt, wie nah das Modell den Plug-ins kommt. Klicke auf **Open in NAM Loader**, um einen NAM Loader mit dem Modell hinzuzufügen, so laut wie die Plug-ins.
+
+- Ein Modell eignet sich für Verstärker, Pedale und andere Verzerrung. Lass die Box weg und nimm dafür einen [IR Loader](amps-and-cabinets.md#ir-loader): Eine IR gibt sie exakt wieder.
+- Hall, Delay oder Bewegung wie bei einem Tremolo oder Chorus kann es nicht enthalten. Findet es etwas davon, fragt es vor dem Training nach.
+- Es ist mono, also genügt ein Kabel in jede Richtung. Das Testsignal geht an beide Seiten eines Stereo-Eingangs, und wenn beide Ausgänge eines Plug-ins zurückgeführt sind, wird nur der linke erfasst.
+- Es enthält die Plug-ins mit den Reglern, wie sie jetzt stehen. Für andere Einstellungen erfasse sie noch einmal.
+- Curves eigene Plug-ins werden mit Oversampling auf High erfasst, egal wie es eingestellt ist.
+- Das Training nutzt den Grafikprozessor. Hat der Ton schon Aussetzer, können es währenddessen mehr werden.
+- Stummgeschaltete Plug-ins werden weggelassen. Looper, Loop Player, Player, Metronome und Audio Recorder sowie Hardware lassen sich nicht erfassen.
+
+### Weniger CPU für einen Verstärker
+
+1. Schalte Hall und Tremolo des Verstärkers aus. Wenn du sie nutzt, füge stattdessen danach einen [Reverb](delay-and-reverb.md) oder [Tremolo](modulation-and-filters.md) hinzu.
+2. Sichere das Preset unter einem neuen Namen, damit das mit dem Verstärker bleibt, wie es ist.
+3. Erfasse den Verstärker allein, ohne seine Box.
+4. Klicke mit der rechten Maustaste auf den Verstärker und wähle unter **Replace With** den NAM Loader; die Verbindungen bleiben erhalten. Öffne darin das Modell und stelle **Output Mode** auf **Raw**.
+
+Um die Einstellungen des Verstärkers später zu ändern, geh zurück zum ersten Preset und erfasse ihn noch einmal. Für Bass und leises Spiel probiere zuerst Oversampling auf Low am Verstärker: Dort ist es näher an High als ein Modell.
+
 ## Sample Delay
 
 Samplegenaue Verzögerung von bis zu 2 Sekunden, angezeigt in Samples, Millisekunden oder Zentimetern, zur Lautsprecherausrichtung oder zum Synchronisieren von Ton und Video. Eine Änderung während der Wiedergabe kann ein kurzes Klicken verursachen. Mehrkanalig.

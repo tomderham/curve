@@ -39,7 +39,7 @@ Curve에는 약 40개의 [자체 플러그인](curve-plugins.md)도 들어 있�
 - [스테레오](stereo.md): Widener, Stereo Utility, Pan
 - [루프](loops.md): Looper, Loop Player
 - [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
-- [유틸리티](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [유틸리티](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, NAM Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
 
 ## 컨트롤
 
