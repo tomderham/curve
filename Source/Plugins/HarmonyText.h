@@ -69,7 +69,7 @@ inline bool readChord (const std::string& text, Chord& result)
         { "min7", minor7 }, { "-7", minor7 }, { "min9", minor9 }, { "-9", minor9 }, { "min11", minor11 }, { "min6", minor6 }, { "-6", minor6 }, { "dom7", seven }, { "69", sixNine },
         { "mM7", minorMajor7 }, { "mmaj7", minorMajor7 }, { "minmaj7", minorMajor7 }, { "sus", sus4 }, { "7sus", sevenSus }, { "9sus", nineSus }, { "13sus", thirteenSus }, { "11", nineSus },
         { "+", augmented }, { "+7", augmented7 }, { "7+", augmented7 }, { "aug7", augmented7 }, { "7alt", sevenSharp5Sharp9 }, { "add2", addNine }, { "2", sus2 }, { "4", sus4 }, { "madd9", minorAdd9 },
-        { "dim", diminished7 }, { "o", diminished7 }, { "o7", diminished7 }, { "m7-5", halfDiminished7 }, { "min7b5", halfDiminished7 }, { "hdim7", halfDiminished7 }, { "0", halfDiminished7 }, { "m69", minorSixNine },
+        { "dim", diminishedTriad }, { "o", diminishedTriad }, { "o7", diminished7 }, { "m7-5", halfDiminished7 }, { "min7b5", halfDiminished7 }, { "hdim7", halfDiminished7 }, { "0", halfDiminished7 }, { "m69", minorSixNine },
         { "maj9#11", major7Sharp11 }, { "7#11", nineSharp11 } };
     c.quality = -1;
     for (int q = 0; q < numQualities && c.quality < 0; ++q) if (type == infoFor (q).suffix) c.quality = q;

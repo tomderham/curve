@@ -59,7 +59,7 @@ enum class Family { major, minor, dominant, altered, suspended, augmented, dimin
 
 enum Quality { triad, minorTriad, sixth, sixNine, addNine, major7, major9, minor7, minor9, minor11, minor6, minorMajor7, seven, nine, thirteen,
                sevenFlat9, sevenSharp9, nineSharp11, nineSus, thirteenSus, augmented, augmented7, thirteenFlat9, major7Sharp11, minorAdd9, sevenSus,
-               minorFourths, minorSixNine, sus2, sus4, sevenSharp5Sharp9, fifth, diminished7, halfDiminished7, numQualities };
+               minorFourths, minorSixNine, sus2, sus4, sevenSharp5Sharp9, fifth, diminished7, halfDiminished7, diminishedTriad, numQualities };
 
 struct QualityInfo
 {
@@ -89,7 +89,8 @@ inline const QualityInfo& infoFor (int quality)
         { "m7q", "m11", { 0,3,5,7,10 }, { 3,5,7,10 }, F::minor },                { "m69", "m6/9", { 0,2,3,7,9 }, { 2,3,7,9 }, F::minor },
         { "sus2", "sus2", { 0,2,7 }, { 0,2,7 }, F::suspended },                  { "sus4", "sus4", { 0,5,7 }, { 0,5,7 }, F::suspended },
         { "7#5#9", "7#5#9", { 0,3,4,8,10 }, { 3,4,8,10 }, F::altered },          { "5", "5", { 0,7 }, { 0,7 }, F::open },
-        { "dim7", "dim7", { 0,3,6,9 }, { 0,3,6,9 }, F::diminished },             { "hd7", "m7b5", { 0,3,6,10 }, { 0,3,6,10 }, F::halfDiminished } } };
+        { "dim7", "dim7", { 0,3,6,9 }, { 0,3,6,9 }, F::diminished },             { "hd7", "m7b5", { 0,3,6,10 }, { 0,3,6,10 }, F::halfDiminished },
+        { "dim", "dim", { 0,3,6 }, { 0,3,6 }, F::diminished } } };
     return table[(size_t) quality];
 }
 

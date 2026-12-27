@@ -178,7 +178,7 @@ private:
             case minorTriad: return "";
             case minor7: return "7";                case minor9: return "9";            case minor11: case minorFourths: return "11";
             case minor6: return "6";                case minorMajor7: return "(maj7)";  case minorAdd9: return "(add9)";
-            case minorSixNine: return "6/9";        case diminished7: return "°7";      case halfDiminished7: return "ø7";
+            case minorSixNine: return "6/9";        case diminished7: return "°7";      case halfDiminished7: return "ø7";      case diminishedTriad: return "°";
             case augmented: return "+";             default: return infoFor (c.quality).suffix;
         }
     }

@@ -200,9 +200,9 @@ public:
         share (area.removeFromTop (34), chordButtons.begin() + 12, 12);
         area.removeFromTop (14);
         typesRow = area.removeFromTop (28);
-        share (typesRow, typeButtons.begin(), 9);
+        share (typesRow, typeButtons.begin(), 10);
         area.removeFromTop (4);
-        share (area.removeFromTop (28), typeButtons.begin() + 9, 9);
+        share (area.removeFromTop (28), typeButtons.begin() + 10, 10);
         area.removeFromTop (14);
 
         lengthRow = area.removeFromTop (28);
@@ -290,8 +290,8 @@ private:
     };
 
     static constexpr int labelWidth = 62;
-    static constexpr std::array<int, 18> types { triad, minorTriad, seven, major7, minor7, sus2, sus4, sixth, minor6,
-                                                 addNine, nine, major9, minor9, thirteen, halfDiminished7, diminished7, augmented, fifth };
+    static constexpr std::array<int, 20> types { triad, minorTriad, seven, major7, minor7, sus2, sus4, sixth, minor6,
+                                                 addNine, nine, major9, minor9, thirteen, halfDiminished7, diminishedTriad, diminished7, augmented, sevenSus, fifth };
 
     bool isAdding() const       { return chosen >= (int) chords.size(); }
     int target() const          { return isAdding() ? (int) chords.size() - 1 : chosen; }       // the one that's changed

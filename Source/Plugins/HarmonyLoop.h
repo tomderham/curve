@@ -45,7 +45,6 @@ struct Heard
     double start = 0.0, end = 0.0;      // seconds
     int root = -1;                      // -1: no chord
     int quality = triad;
-    int bass = -1;                      // its lowest note, if that's known
 };
 
 struct FoundLoop
@@ -59,7 +58,7 @@ struct FoundLoop
 
 namespace LoopFinding
 {
-    struct Part { int root, quality; double seconds; int bass = -1; };
+    struct Part { int root, quality; double seconds; };
 
     inline char kindOf (int quality)
     {
@@ -134,8 +133,6 @@ namespace LoopFinding
         return found;
     }
 
-    inline Chord chordOf (const Part& p, double beats)     { return { p.root, p.quality, beats, p.bass == p.root ? -1 : p.bass }; }
-
     /** The loop's parts in beats. Its length is taken as whole bars, at a tempo people play. */
     inline Progression inBeats (const std::vector<Part>& parts, double beatsPerBar, double& bpm)
     {
@@ -165,7 +162,7 @@ namespace LoopFinding
             if (cost < best) { best = cost; bestBeats = beats; bpm = tempo; }
         }
         Progression out;
-        for (size_t i = 0; i < bestBeats.size(); ++i) out.push_back (chordOf (parts[i], bestBeats[i]));
+        for (size_t i = 0; i < bestBeats.size(); ++i) out.push_back ({ parts[i].root, parts[i].quality, (double) bestBeats[i] });
         return out;
     }
 
@@ -286,10 +283,10 @@ inline FoundLoop findLoop (const std::vector<Heard>& all, double beatsPerBar)
     std::vector<Part> parts;
     for (const auto& [chord, seconds] : clean)
     {
-        std::map<std::pair<int, int>, double> kinds;        // its quality and bass
-        for (const auto& h : heard) if (id (h) == chord) kinds[{ h.quality, h.bass }] += h.end - h.start;
-        const auto [quality, bass] = std::max_element (kinds.begin(), kinds.end(), [] (const auto& a, const auto& b) { return a.second < b.second; })->first;
-        parts.push_back ({ chord / 4, quality, seconds, bass });
+        std::map<int, double> qualities;
+        for (const auto& h : heard) if (id (h) == chord) qualities[h.quality] += h.end - h.start;
+        const int quality = std::max_element (qualities.begin(), qualities.end(), [] (const auto& a, const auto& b) { return a.second < b.second; })->first;
+        parts.push_back ({ chord / 4, quality, seconds });
     }
 
     FoundLoop loop;
@@ -354,7 +351,7 @@ inline FoundLoop lastOf (const std::vector<Heard>& heard, size_t most, double be
         if (h->root >= 0 && h->end - h->start >= .35)
         {
             if (! parts.empty() && parts.front().root == h->root && LoopFinding::kindOf (parts.front().quality) == LoopFinding::kindOf (h->quality)) parts.front().seconds += h->end - h->start;
-            else parts.insert (parts.begin(), { h->root, h->quality, h->end - h->start, h->bass });
+            else parts.insert (parts.begin(), { h->root, h->quality, h->end - h->start });
         }
 
     FoundLoop loop;
@@ -374,7 +371,7 @@ inline FoundLoop lastOf (const std::vector<Heard>& heard, size_t most, double be
         while (loop.bpm > 185.0 && std::fmod (beats, 2.0) <= 0.0) { loop.bpm *= 0.5; beats *= 0.5; }
         loop.bpm = std::clamp (loop.bpm, 40.0, 240.0);
         loop.chords.clear();
-        for (const auto& p : parts) loop.chords.push_back (LoopFinding::chordOf (p, beats));
+        for (const auto& p : parts) loop.chords.push_back ({ p.root, p.quality, beats });
     }
     loop.home = LoopFinding::keyOf (loop.chords, false);
     return loop;

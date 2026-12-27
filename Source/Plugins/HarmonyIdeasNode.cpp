@@ -448,7 +448,7 @@ void HarmonyIdeasNode::setWindowVisible (bool isVisible)
 
 std::vector<Heard> HarmonyIdeasNode::heardChords (const ChordListener::Snapshot& s) const
 {
-    static constexpr int qualities[] { minorTriad, triad, diminished7, augmented, minor6, sixth, minor7, minorMajor7, major7, seven, diminished7, halfDiminished7, sus2, sus4 };
+    static constexpr int qualities[] { minorTriad, triad, diminishedTriad, augmented, minor6, sixth, minor7, minorMajor7, major7, seven, diminished7, halfDiminished7, sus2, sus4 };
     static_assert (std::size (qualities) == ChordDsp::numQualities);
 
     std::vector<Heard> heard;
@@ -531,7 +531,7 @@ void HarmonyIdeasNode::update()
         lastSettled = 0.0;
         ++revision;
     }
-    const double settled = isMidi ? playedChords.getTime() : s.settled;
+    const double settled = isMidi ? playedChords.getTime() : s.settled, beatsPerBar = beatsPerBarNow();
 
     // A few times a second is plenty. Once its clock's started again, what's settled goes back
     if ((! isMidi && s.state != ChordListener::State::listening) || (settled >= lastSettled && settled < lastSettled + 0.25))
@@ -540,10 +540,20 @@ void HarmonyIdeasNode::update()
         settler.reset();
     lastSettled = settled;
 
-    const auto heard = isMidi ? playedChords.getHeard() : heardChords (s);
-    const double beatsPerBar = beatsPerBarNow();
-    const bool isSettled = settler.update (heard, settled, beatsPerBar);
-    auto soFar = settler.loop.isValid() && settler.isSteady ? settler.loop : lastOf (heard, 4, beatsPerBar);
+    bool isSettled = false;
+    FoundLoop soFar;
+    if (isMidi)
+    {
+        const auto byHand = playedChords.findLoop (beatsPerBar);
+        isSettled = byHand.isSettled;
+        soFar = byHand.chords;
+    }
+    else
+    {
+        const auto heard = heardChords (s);
+        isSettled = settler.update (heard, settled, beatsPerBar);
+        soFar = settler.loop.isValid() && settler.isSteady ? settler.loop : lastOf (heard, 4, beatsPerBar);
+    }
     if (soFar.chords != hearing.soFar.chords || soFar.home != hearing.soFar.home)
         ++revision;
     hearing.soFar = std::move (soFar);
