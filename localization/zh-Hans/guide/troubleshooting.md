@@ -6,6 +6,7 @@
 - 检查节点是否一直连接到 Audio Output。
 - 如果预设中有 Interface Loopback (In) 节点但你并未使用它，请将其移除或不要连接其引脚。请参阅[环回](loopback.md)。
 - 如果你拔下了所选的接口，Curve 会保持静音，直到接口重新连接，而不会改用其他输出。要使用其他接口，请在 Audio Settings 中选择它。
+- 如果使用高负载预设时声音停止，请等待几秒钟：当 macOS 不再向 Curve 请求音频时，Curve 会重新启动接口，并在状态栏中提示。如果再次发生，请旁路一些插件，或在 Audio Settings 中选择更大的缓冲区。
 - 检查是否有节点被旁通或静音，以及是否在 [Audio Settings](audio-settings.md) 中启用了正确的通道。
 
 ## Curve Help 显示内容不可用

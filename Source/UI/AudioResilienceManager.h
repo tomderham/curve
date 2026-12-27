@@ -25,6 +25,7 @@ juce::PropertiesFile* getUserSettings();
 #include "AppReplacement.h"
 #include "SystemSleepManager.h"
 #include "AudioInputNeed.h"
+#include "AudioStallWatch.h"
 #include "../AudioDiagnostics.h"
 struct MacOSSleepWakeNotifierBase
 {
@@ -67,7 +68,8 @@ public:
     {
         timerPeriodicHealthCheck = 1,
         timerDebouncedResilience = 2,
-        timerWakeRecovery        = 3
+        timerWakeRecovery        = 3,
+        timerStallWatch          = 4
     };
 
     /** What decides whether the input chosen is opened (see AudioInputNeed). */
@@ -161,6 +163,7 @@ public:
         });
 
         startTimer (timerPeriodicHealthCheck, 5000);
+        startTimer (timerStallWatch, (int) AudioStallWatch::readEveryMs);
     }
 
     //==============================================================================
@@ -360,6 +363,7 @@ public:
         stopTimer (timerPeriodicHealthCheck);
         stopTimer (timerDebouncedResilience);
         stopTimer (timerWakeRecovery);
+        stopTimer (timerStallWatch);
         deviceManager.removeChangeListener(this);
     }
 
@@ -769,6 +773,12 @@ public:
     // Timer callback runs every 5s for periodic health checks
     void timerCallback (int timerId) override
     {
+        if (timerId == timerStallWatch)
+        {
+            restartIfStalled();
+            return;
+        }
+
         if (isIdleReleased)
         {
             // exitIdleRelease() reconfigures directly, so pending one-shot recovery timers aren't needed
@@ -842,6 +852,50 @@ public:
             doResilience();
             return;
         }
+    }
+
+    // The interface is open, but macOS has stopped asking for audio (see AudioStallWatch)
+    void restartIfStalled()
+    {
+        auto* device = deviceManager.getCurrentAudioDevice();
+
+        AudioStallWatch::Reading reading;
+        reading.shouldRun = device != nullptr && device->isPlaying()
+                         && ! (isSuspended || isAsleep || isIdleReleased || isRestarting || isWaitingForMicrophone);
+        reading.ended = AudioStallWatch::ended.load (std::memory_order_relaxed);
+        reading.begun = AudioStallWatch::begun.load (std::memory_order_relaxed);
+        reading.dropouts = device != nullptr ? device->getXRunCount() : -1;
+
+        if (! stallWatch.update (juce::Time::getMillisecondCounter(), reading))
+            return;
+
+        // Replaced on disk, it couldn't be reopened without macOS asking for permission: says to reopen Curve
+        if (holdForMicrophonePermission())
+            return;
+
+        CURVE_AUDIO_LOG ("[StallWatch] macOS has stopped asking for audio, with %d dropouts counted: restarting the interface", reading.dropouts);
+
+        // Silent as it starts, then faded in, as what was playing may be loud
+        if (inputUse.holdOutput != nullptr)
+            inputUse.holdOutput (true);
+
+        // As it was, with the same channels. JUCE waits up to 2 s for a last callback, which won't come
+        isRestarting = true;
+        deviceManager.closeAudioDevice();
+        deviceManager.restartLastAudioDevice();
+        isRestarting = false;
+
+        // Finds the loopback in order, or tries again if the interface didn't open
+        consecutiveEnforceFailures = 0;
+        doResilience();
+
+        if (inputUse.holdOutput != nullptr)
+            inputUse.holdOutput (false);
+
+        if (onConfigRestored != nullptr)
+            juce::MessageManager::callAsync ([callback = onConfigRestored] { callback(); });
+
+        AudioStallWatch::lastRestartedMs.store (juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter()), std::memory_order_relaxed);
     }
 
     void doResilience()
@@ -1002,6 +1056,7 @@ private:
     LoopbackSwitchMute switchMute;
     InputUse inputUse;
     AudioInputNeed inputNeed { wasInputUsed() };
+    AudioStallWatch stallWatch;
     bool isInputShown = false; // open for Audio Settings, though it isn't used
     bool isInputHidden = false; // chosen, but not open while Audio Settings is
 

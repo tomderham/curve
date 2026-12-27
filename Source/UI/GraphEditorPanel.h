@@ -58,6 +58,7 @@
 #include "AudioInputNeed.h"
 #include "AudioInputChannels.h"
 #include "AudioProblems.h"
+#include "AudioStallWatch.h"
 #include "OutputVolume.h"
 #include "../Plugins/MasterChain.h"
 
@@ -394,6 +395,7 @@ public:
                                            int numSamples,
                                            const AudioIODeviceCallbackContext& context) override
     {
+        AudioStallWatch::begun.fetch_add (1, std::memory_order_relaxed);
         const auto diagnostics = AudioDiagnostics::beginCallback (numSamples, currentSampleRate.load (std::memory_order_relaxed));
 
         // Blocks missed, e.g. as the last callback took too long, which the loopback's health check
@@ -543,6 +545,7 @@ public:
 
         AudioDiagnostics::endCallback (diagnostics, presetGraph.load (std::memory_order_acquire),
                                        masterGraph.load (std::memory_order_acquire));
+        AudioStallWatch::ended.fetch_add (1, std::memory_order_relaxed);
     }
 
 private:

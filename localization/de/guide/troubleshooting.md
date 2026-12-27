@@ -6,6 +6,7 @@
 - Prüfe, ob die Nodes durchgehend bis zu Audio Output verbunden sind.
 - Wenn sich der Node Interface Loopback (In) in einem Preset befindet, du ihn aber nicht verwendest, entferne ihn oder lass seine Pins unverbunden. Siehe [Loopback](loopback.md).
 - Wenn du dein ausgewähltes Interface getrennt hast, bleibt Curve stumm, bis es wieder da ist, statt einen anderen Ausgang zu verwenden. Um ein anderes zu verwenden, wähle es in Audio Settings aus.
+- Wenn der Ton bei einem aufwendigen Preset aussetzt, warte ein paar Sekunden: Wenn macOS von Curve kein Audio mehr anfordert, startet Curve das Interface neu und meldet das in der Statusleiste. Passiert es erneut, umgehe einige Plug-ins oder wähle in Audio Settings einen größeren Puffer.
 - Prüfe, ob kein Node umgangen oder stummgeschaltet ist und ob die richtigen Kanäle in [Audio Settings](audio-settings.md) aktiviert sind.
 
 ## Curve Help meldet, dass der Inhalt nicht verfügbar ist

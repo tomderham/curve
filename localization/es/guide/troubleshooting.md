@@ -6,6 +6,7 @@
 - Comprueba que los nodos estén conectados en todo el recorrido hasta Audio Output.
 - Si el nodo Interface Loopback (In) está en un preset pero no lo usas, elimínalo o deja sus pines sin conectar. Consulta [Loopback](loopback.md).
 - Si has desconectado la interfaz seleccionada, Curve permanece en silencio hasta que vuelva, en lugar de usar otra salida. Para usar otra, selecciónala en Audio Settings.
+- Si el sonido se detiene con un preset exigente, espera unos segundos: cuando macOS deja de pedirle audio a Curve, Curve reinicia la interfaz y lo indica en la barra de estado. Si vuelve a ocurrir, desactiva algunos plug-ins o elige un búfer mayor en Audio Settings.
 - Comprueba que ningún nodo esté omitido o silenciado, y que estén activados los canales correctos en [Audio Settings](audio-settings.md).
 
 ## Curve Help dice que el contenido no está disponible

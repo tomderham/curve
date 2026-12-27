@@ -17,6 +17,7 @@
 #include "IdleReleaseController.h"
 #include "MicrophonePermission.h"
 #include "OutputGuard.h"
+#include "AudioStallWatch.h"
 #include "../Plugins/OutputInterfaceLoopbackNode.h"
 
 //==============================================================================
@@ -115,6 +116,14 @@ namespace AudioProblems
             if ((inputInUse || tap.wanted) && MicrophonePermission::isDenied())
             {
                 p.affectsInput = inputInUse;
+            if (const auto restartedMs = AudioStallWatch::lastRestartedMs.load (std::memory_order_relaxed); restartedMs != 0 && now - restartedMs < 10000)
+            {
+                p.text = "The audio stopped, so Curve restarted the interface";
+                p.detail = "macOS had stopped asking Curve for audio, as it can when plug-ins take nearly all the time there is. "
+                           "If it happens again, bypass some plug-ins, or choose a larger buffer in Audio Settings";
+                return p;
+            }
+
                 p.affectsLoopback = tap.wanted;
                 p.fix = Fix::microphoneSettings;
                 p.text = inputInUse ? "Microphone access is off for Curve, so its input is silent"
