@@ -17,6 +17,7 @@
 #include <JuceHeader.h>
 #include "ConvolutionDsp.h"
 #include "InternalParameter.h"
+#include "EffectPresets.h"
 #include "SpeakerEmulationDsp.h"
 #include "WindowViews.h"
 
@@ -39,6 +40,7 @@
 */
 class SpeakerEmulationNode : public juce::AudioPluginInstance,
                              public Curve::HasWindowViews,
+                             public Curve::HasEffectPresets,
                              private juce::AudioProcessorParameter::Listener,
                              private juce::AsyncUpdater
 {
@@ -60,10 +62,12 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets
+    int getNumPrograms() override { return presets.getNumFactory(); }
+    int getCurrentProgram() override { return presets.getCurrentFactory(); }
+    void setCurrentProgram (int index) override { presets.loadFactory (index); }
+    const juce::String getProgramName (int index) override { return presets.getFactoryName (index); }
+    Curve::EffectPresets& getEffectPresets() override { return presets; }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -175,6 +179,11 @@ private:
     juce::AudioBuffer<float> dryBuffer;
 
     std::unique_ptr<Builder> builder;   // after the player: goes first
+
+    // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, and head and pinna,
+    // which are the listener's, as they are
+    static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
+    Curve::EffectPresets presets { "Headphone Speaker Emulation", makeFactoryPresets(), { "bypass", "head", "pinna" } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpeakerEmulationNode)
 };

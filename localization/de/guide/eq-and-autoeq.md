@@ -95,5 +95,6 @@ Die Lautsprecher:
 Dein Kopf:
 
 - **Head** und **Pinna** passen diesen Kopf an deinen an: Ein größerer Kopf hört die Lautsprecher weiter auseinander, größere Ohren verschieben die Spitzen und Senken der Höhen nach unten.
+- Beim Laden eines [Presets](curve-plugins.md#presets-für-ein-einzelnes-plug-in) dieses Plug-ins bleiben **Head** und **Pinna**, wie sie sind, denn sie passen zu deinem Kopf, nicht zum Raum.
 
 Nach einer Änderung zeigt Natural **Updating…**, bis der neue Raum berechnet ist, was bei einem großen, kahlen Raum einige Sekunden dauern kann. Bis dahin hörst du die vorherigen Einstellungen.

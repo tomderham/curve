@@ -95,5 +95,6 @@ The speakers:
 Your head:
 
 - **Head** and **Pinna** fit the measured head to yours: a larger head hears the speakers further apart, and larger ears move the treble's peaks and dips lower.
+- Loading one of its [presets](curve-plugins.md#presets-for-one-plug-in) leaves **Head** and **Pinna** as they are, as they fit your head rather than the room.
 
 After a change, Natural shows **Updating…** as it works out the new room, which can take a few seconds in a large, bare one. Until then you hear the settings before.

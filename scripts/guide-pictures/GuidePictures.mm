@@ -605,7 +605,7 @@ public:
 
         add ("Drive", "Rodent", 3);
         add ("Graphic EQ", "Guitar EQ", 1);
-        add ("Headphone Speaker Emulation", "Headphone Speaker Emulation").set ("Model", "Natural");
+        add ("Headphone Speaker Emulation", "Headphone Speaker Emulation", 2);
         add ("BBD Modulation", "Chorus").set ("Model", "Chorus");
         add ("Tape Echo", "Tape Echo", 1);
         auto& looper = add ("Looper", "Looper");

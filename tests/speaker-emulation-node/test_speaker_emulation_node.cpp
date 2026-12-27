@@ -307,6 +307,55 @@ int main()
                    && n.getMonitorsParameter().getIndex() == 3);
         }
 
+        // Factory presets: each gives the same room whichever was loaded before, Distance not following
+        // Monitors, and with speakers where it says, as the room allows
+        {
+            SpeakerEmulationNode n;
+            auto& presets = n.getEffectPresets();
+            check ("factory presets name only controls there are, in range", presets.findProblems().isEmpty());
+            n.getHeadParameter().set (92.0f);
+            n.getPinnaParameter().set (108.0f);
+
+            bool same = true, fits = true, clean = true;
+            for (int before = 0; before < presets.getNumFactory(); ++before)
+                for (int i = 0; i < presets.getNumFactory(); ++i)
+                {
+                    SpeakerEmulationNode fresh;
+                    fresh.getHeadParameter().set (92.0f);
+                    fresh.getPinnaParameter().set (108.0f);
+                    fresh.setCurrentProgram (i);
+                    n.setCurrentProgram (before);
+                    n.setCurrentProgram (i);
+                    for (int p = 0; p < n.getParameters().size(); ++p)
+                        same = same && std::abs (n.getParameters()[p]->getValue() - fresh.getParameters()[p]->getValue()) < 1.0e-5f;
+                    clean = clean && ! presets.isModified() && n.getCurrentProgram() == i;
+
+                    auto& distance = n.getDistanceParameter();
+                    auto& angle = n.getAngleParameter();
+                    fits = fits && std::abs (n.getDistanceText (distance.get()).getFloatValue() - distance.get()) < 0.011f
+                                && std::abs (n.getAngleText (angle.get()).getFloatValue() - angle.get()) < 0.51f;
+                }
+            check ("a factory preset is the same whichever was loaded before", same && clean);
+            check ("its speakers fit its room", fits);
+            check ("Head and Pinna are left as they are", std::abs (n.getHeadParameter().get() - 92.0f) < 0.01f && std::abs (n.getPinnaParameter().get() - 108.0f) < 0.01f);
+
+            // Living Room's 2.5 m is Mains' default, with Coaxial speakers
+            n.setCurrentProgram (0);
+            for (int i = 0; i < n.getNumPrograms(); ++i)
+                if (n.getProgramName (i) == "Living Room")
+                    n.setCurrentProgram (i);
+            check ("Living Room keeps its own Distance", std::abs (n.getDistanceParameter().get() - 2.5f) < 0.01f && n.getMonitorsParameter().getIndex() == 2);
+
+            // In the state, with the change since
+            n.getAmbienceParameter().set (3.0f);
+            juce::MemoryBlock state;
+            n.getStateInformation (state);
+            SpeakerEmulationNode restored;
+            restored.setStateInformation (state.getData(), (int) state.getSize());
+            check ("the preset's name and that it's changed are in the state", restored.getEffectPresets().getCurrentName() == "Living Room"
+                                                                              && restored.getEffectPresets().isModified());
+        }
+
         // Back to Classic, rebuilt; updating until then
         node.getModelParameter().set (0.0f);
         check ("Back to Classic: updating at first", node.isUpdating());

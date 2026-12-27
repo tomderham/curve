@@ -95,5 +95,6 @@ As caixas de som:
 Sua cabeça:
 
 - **Head** e **Pinna** ajustam essa cabeça à sua: uma cabeça maior ouve as caixas mais afastadas, e orelhas maiores descem os picos e vales dos agudos.
+- Carregar um dos [presets](curve-plugins.md#presets-de-um-só-plug-in) dele mantém **Head** e **Pinna** como estão, pois eles se ajustam à sua cabeça, não à sala.
 
 Depois de uma mudança, o Natural mostra **Updating…** enquanto calcula a nova sala, o que pode levar alguns segundos se ela for grande e nua. Até lá, você ouve os ajustes anteriores.

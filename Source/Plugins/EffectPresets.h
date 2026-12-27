@@ -110,6 +110,10 @@ public:
        #endif
     }
 
+    /** Whether a preset is being loaded, for an effect where changing one control moves another: a
+        preset sets both itself. */
+    bool isLoading() const noexcept     { return applying.load(); }
+
     /** Call when something the effect saves that isn't a control changes, e.g. the file it plays. The
         user's presets have it, so one loaded is now modified; the factory presets leave it alone.
         Message thread. */

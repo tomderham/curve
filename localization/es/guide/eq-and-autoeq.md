@@ -95,5 +95,6 @@ Los altavoces:
 Tu cabeza:
 
 - **Head** y **Pinna** ajustan esa cabeza a la tuya: una cabeza más grande oye los altavoces más separados, y unas orejas más grandes bajan los picos y valles de los agudos.
+- Al cargar uno de sus [presets](curve-plugins.md#presets-de-un-solo-plug-in), **Head** y **Pinna** se quedan como están, porque se ajustan a tu cabeza y no a la sala.
 
 Después de un cambio, Natural muestra **Updating…** mientras calcula la nueva sala, lo que puede tardar unos segundos si es grande y desnuda. Hasta entonces oyes los ajustes anteriores.

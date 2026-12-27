@@ -302,7 +302,8 @@ public:
           wideSize (baseWidth, baseHeight),
           baseSize (baseWidth, baseHeight),
           hasBypassSwitch (bypass == Bypass::withSwitch),
-          hasTitleRowSwitch (bypass == Bypass::inTitleRow)
+          hasTitleRowSwitch (bypass == Bypass::inTitleRow),
+          hasPresets (dynamic_cast<HasEffectPresets*> (&owner) != nullptr)
     {
         content.setSize (baseWidth, baseHeight);
         content.setInterceptsMouseClicks (false, true);
@@ -655,8 +656,12 @@ protected:
         it. One whose controls fill the top says not, and has neither. */
     virtual bool hasTitleRow() const { return true; }
 
-    /** In the title row, at the left: a power button's place, for an effect without presets there. */
-    static juce::Rectangle<int> getTitleRowBypassArea() { return { 8, 8, 80, 24 }; }
+    /** In the title row, a power button's place: at the left or, for an effect with its presets there,
+        at the right, before the help. */
+    juce::Rectangle<int> getTitleRowBypassArea() const
+    {
+        return hasPresets ? juce::Rectangle<int> (baseSize.x - 100, 8, 64, 24) : juce::Rectangle<int> (8, 8, 80, 24);
+    }
 
     /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
     virtual juce::Rectangle<int> getBypassArea() const { return hasTitleRowSwitch ? getTitleRowBypassArea() : juce::Rectangle<int>(); }
@@ -1014,7 +1019,7 @@ private:
 
     juce::Point<int> wideSize;
     juce::Point<int> baseSize, narrowSize, reducedWideSize, reducedNarrowSize, largest;
-    const bool hasBypassSwitch, hasTitleRowSwitch;
+    const bool hasBypassSwitch, hasTitleRowSwitch, hasPresets;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
     bool namedByWindow = false, namedAboveControls = false;

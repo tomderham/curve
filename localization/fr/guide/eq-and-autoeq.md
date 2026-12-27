@@ -95,5 +95,6 @@ Les enceintes :
 Votre tête :
 
 - **Head** et **Pinna** adaptent cette tête à la vôtre : une tête plus grande entend les enceintes plus écartées, et des oreilles plus grandes abaissent les pics et creux des aigus.
+- Charger l’un de ses [presets](curve-plugins.md#presets-d-un-seul-plug-in) laisse **Head** et **Pinna** tels quels, car ils correspondent à votre tête et non à la pièce.
 
 Après un changement, Natural affiche **Updating…** le temps de calculer la nouvelle pièce, ce qui peut prendre quelques secondes si elle est grande et nue. D’ici là, vous entendez les réglages précédents.

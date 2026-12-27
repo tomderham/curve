@@ -58,6 +58,32 @@ private:
 };
 
 //==============================================================================
+// The factory presets, after Default, which is Classic. Controls not named are at their default. Each
+// one's Distance and Angle fit its room, and Ambience keeps the livelier rooms about as loud as the rest.
+std::vector<Curve::EffectPresets::Preset> SpeakerEmulationNode::makeFactoryPresets()
+{
+    return {
+        { "Small Room",     { { "size", 70.0 }, { "ambience", -4.0 } } },
+        { "Mastering Room", { { "model", "Natural" }, { "monitors", "Mains" }, { "width", 6.5 }, { "length", 8.5 }, { "height", 3.2 },
+                              { "distance", 2.8 }, { "treatment", 75.0 }, { "roomEq", 50.0 } } },
+        { "Mixing Console", { { "model", "Natural" }, { "monitors", "Midfield" }, { "width", 5.3 }, { "length", 7.0 }, { "height", 2.8 },
+                              { "distance", 2.0 }, { "treatment", 70.0 }, { "console", true }, { "roomEq", 50.0 } } },
+        { "Nearfields",     { { "model", "Natural" }, { "monitors", "Nearfield" }, { "width", 4.0 }, { "length", 5.0 }, { "height", 2.6 },
+                              { "distance", 1.2 }, { "treatment", 65.0 }, { "roomEq", 50.0 } } },
+        { "Wood Studio",    { { "model", "Natural" }, { "monitors", "Coaxial" }, { "width", 6.0 }, { "length", 8.0 }, { "height", 3.2 },
+                              { "distance", 2.0 }, { "treatment", 60.0 }, { "reflections", 10.0 }, { "finish", "Wood" }, { "roomEq", 30.0 } } },
+        { "Large Studio",   { { "model", "Natural" }, { "monitors", "Mains" }, { "width", 10.0 }, { "length", 13.0 }, { "height", 5.0 },
+                              { "distance", 4.0 }, { "treatment", 75.0 }, { "finish", "Wood" }, { "roomEq", 30.0 } } },
+        { "Home Studio",    { { "model", "Natural" }, { "monitors", "Nearfield" }, { "width", 3.2 }, { "length", 4.2 }, { "height", 2.4 },
+                              { "distance", 1.1 }, { "treatment", 45.0 }, { "reflections", 15.0 }, { "ambience", -2.0 } } },
+        { "Living Room",    { { "model", "Natural" }, { "monitors", "Coaxial" }, { "width", 4.5 }, { "length", 6.0 }, { "height", 2.5 },
+                              { "distance", 2.5 }, { "angle", 25.0 }, { "treatment", 35.0 }, { "reflections", 20.0 }, { "ambience", -6.0 },
+                              { "roomEq", 50.0 } } },   // or its 57 Hz mode, along the length, booms on a kick
+        { "Far Speakers",   { { "model", "Natural" }, { "monitors", "Mains" }, { "width", 12.0 }, { "length", 15.0 }, { "height", 6.0 },
+                              { "distance", 7.0 }, { "angle", 22.0 }, { "treatment", 100.0 }, { "roomEq", 30.0 } } },
+    };
+}
+
 SpeakerEmulationNode::SpeakerEmulationNode()
     : AudioPluginInstance (BusesProperties().withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
@@ -202,6 +228,10 @@ SpeakerEmulationNode::SpeakerEmulationNode()
     monitorsParam->addListener (this);
 
     builder = std::make_unique<Builder> (*this);
+
+    // Nor does Distance follow a change of Monitors from just before the preset
+    presets.onFactoryLoaded = [this] { monitorsToFollowFrom = noMonitors; };
+    presets.attach (*this);
 }
 
 SpeakerEmulationNode::~SpeakerEmulationNode()
@@ -338,13 +368,18 @@ void SpeakerEmulationNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("holdLevel", holdLevelParam->isOn());
     xml.setAttribute ("bypass", bypassParam->isOn());
     xml.setAttribute ("version", 2);
+    if (const auto preset = presets.getStateName(); preset.isNotEmpty())
+    {
+        xml.setAttribute ("preset", preset);
+        xml.setAttribute ("presetModified", presets.isModified());
+    }
     copyXmlToBinary (xml, destData);
 }
 
 void SpeakerEmulationNode::parameterValueChanged (int, float)
 {
     const int now = monitorsParam->getIndex(), before = lastMonitors.exchange (now);
-    if (now == before || loadingState)
+    if (now == before || loadingState || presets.isLoading())
         return;
 
     int none = noMonitors;
@@ -368,6 +403,14 @@ void SpeakerEmulationNode::handleAsyncUpdate()
 
 void SpeakerEmulationNode::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Last, after the controls, however this returns: the preset loaded last
+    const juce::ScopeGuard restorePreset { [this, data, sizeInBytes]
+    {
+        const auto saved = getXmlFromBinary (data, sizeInBytes);
+        presets.restoreFromState (saved != nullptr ? saved->getStringAttribute ("preset") : juce::String(),
+                                  saved != nullptr && saved->getBoolAttribute ("presetModified", false));
+    } };
+
     loadingState = true;
     const juce::ScopeGuard loaded { [this]
     {
