@@ -345,6 +345,7 @@ public:
     // Bypassed by Curve rather than by the plug-in's own bypass, which some plug-ins report but
     // don't act on. Only for plug-ins that have their own: the others are always bypassed by Curve
     static inline const Identifier usesCurveBypassProp { "curveBypass" };
+    static inline const Identifier livePathsWaitProp { "livePathsWait" };   // see setLivePathsWaitForNode()
     static inline const Identifier varyBySceneProp { Curve::Scenes::varyAttribute };
     static inline const Identifier mutedProp { Curve::Scenes::mutedAttribute };
 
@@ -601,6 +602,15 @@ public:
 
     void setNodeUsesCurveBypass (NodeID, bool shouldUseCurves);
     bool doesNodeUseCurveBypass (NodeID) const;
+
+    /** Has what's played live wait for this node's latency where the two meet, as for paths of the
+        same sound. By default it doesn't: only the other paths are lined up (see
+        AudioProcessorGraph::setLivePathsFirst()). */
+    void setLivePathsWaitForNode (NodeID, bool shouldWait);
+    bool doLivePathsWaitForNode (NodeID) const;
+
+    /** Whether that makes a difference: the node has latency, and isn't on a live path itself. */
+    bool canLivePathsWaitForNode (NodeID) const;
     void tapTempo();
     void setTransportPlaying (bool);
 

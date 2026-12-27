@@ -118,12 +118,14 @@ static void testDelay()
 
     rig.play (5.0, noise, expect (3.0));
     check ("held back 3 s to the sample, both channels", exact);
-    check ("not reported as latency", rig.node.getLatencySamples() == 0);
+    check ("reported as latency", rig.node.getLatencySamples() == (int) (3.0 * rate));
 
     rig.node.getDelayParameter().set (4.5f);
     rig.play (0.05, noise, [] (auto, auto&) {});
     rig.play (5.0, noise, expect (4.5));
     check ("the same after moving to 4.5 s", exact);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+    check ("and its latency follows", rig.node.getLatencySamples() == (int) (4.5 * rate));
 
     rig.node.reset();
     float loudest = 0.0f;
@@ -173,6 +175,8 @@ static void testBypass()
                 through = through && juce::exactlyEqual (rig.buffer.getSample (ch, n), in.getSample (ch, n));
     }
     check ("bypassed, passes the audio through at once", through && rig.node.getSnapshot().bypassed);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+    check ("and reports no latency", rig.node.getLatencySamples() == 0);
 
     rig.node.reset();      // as PluginGraph::applyBypass() does
     rig.play (2.0, noise, [&] (int64_t at, const juce::AudioBuffer<float>& b)

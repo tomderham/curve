@@ -123,7 +123,7 @@ public:
                     && mainWindow.graphHolder != nullptr && mainWindow.graphHolder->isMasterLoaded())
                 addPlugins (state, *master);
             state.latencySamples = mainWindow.graphHolder != nullptr ? mainWindow.graphHolder->getTotalLatencySamples()
-                                                                     : graph->graph.getLatencySamples();
+                                                                     : graph->graph.getLivePathLatencySamples();
             state.numPluginWindows = graph->getNumPluginWindows();
             state.arePluginWindowsHidden = graph->arePluginWindowsHidden();
             state.arePluginWindowPositionsLocked = graph->arePluginWindowsLocked();

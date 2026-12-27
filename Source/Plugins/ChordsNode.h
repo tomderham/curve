@@ -26,8 +26,10 @@
     to play along to. It holds the audio back a few seconds, so each chord is worked out, and shown,
     before it's heard.
 
-    The delay isn't reported as latency: the graph would hold back everything else to match it, the
-    instrument you're playing along on included.
+    The delay is reported as latency, so what else plays with the song, e.g. a click, stays in time with
+    it. The graph doesn't hold back the instrument you're playing along on to match it, unless it's asked
+    to or both come in through Audio Input (see AudioProcessorGraph::setLivePathsFirst()). Bypassed, it
+    has none.
 
     It works out chords only while its window's open: the audio thread keeps the last few seconds of the
     input either way, and a thread of its own runs the detection on them (ChordDsp, ChordModel). When the
@@ -35,7 +37,9 @@
     The audio is delayed either way.
 */
 class ChordsNode : public juce::AudioPluginInstance,
-                   private juce::Thread
+                   private juce::Thread,
+                   private juce::AsyncUpdater,
+                   private juce::Timer
 {
 public:
     ChordsNode();
@@ -109,6 +113,13 @@ private:
     void run() override;
     void process (juce::AudioBuffer<float>&, bool bypassed) noexcept;
     double lookaheadFor (double delay) const noexcept;
+
+    // The latency follows the delay and bypass, once they've settled: each change rebuilds the graph,
+    // so not at every step as the delay's dragged
+    int delaySamples (double sampleRate) const noexcept;
+    void handleAsyncUpdate() override   { startTimer (250); }
+    void timerCallback() override;
+    std::atomic<int> wantedLatency { 0 };
 
     InternalParameter* delayParam = nullptr;
     InternalParameter* capoParam = nullptr;

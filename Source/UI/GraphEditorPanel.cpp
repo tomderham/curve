@@ -1443,6 +1443,12 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 graph.setNodeUsesCurveBypass (pluginID, ! graph.doesNodeUseCurveBypass (pluginID));
             });
 
+        if (graph.canLivePathsWaitForNode (pluginID))
+            menu->addItem ("Delay Live Sound to Match", true, graph.doLivePathsWaitForNode (pluginID), [this]
+            {
+                graph.setLivePathsWaitForNode (pluginID, ! graph.doLivePathsWaitForNode (pluginID));
+            });
+
         menu->addSeparator();
         menu->addItem ("Save Plug-in State", [this] { savePluginState(); });
         menu->addItem ("Load Plug-in State", [this] { loadPluginState(); });
@@ -4402,7 +4408,7 @@ bool GraphDocumentComponent::isMasterTransitionFadedOut() const
 
 int GraphDocumentComponent::getTotalLatencySamples() const
 {
-    return (graph != nullptr ? graph->graph.getLatencySamples() : 0) + graphPlayer.getMasterLatencySamples();
+    return (graph != nullptr ? graph->graph.getLivePathLatencySamples() : 0) + graphPlayer.getMasterLatencySamples();
 }
 
 void GraphDocumentComponent::setMasterBusChannels (int numChannels)
@@ -4521,7 +4527,8 @@ String GraphDocumentComponent::describeSetupForDiagnostics() const
 
         const auto info = g->graph.getParallelInfo();
         text << indent << (g == graph.get() ? "Preset: " : "Master: ") << g->getDocumentTitle()
-             << ", latency " << inMs (g->graph.getLatencySamples());
+             << ", latency " << inMs (g->graph.getLatencySamples())
+             << ", live " << inMs (g->graph.getLivePathLatencySamples());
 
         if (info.numTasks > 0)
             text << ", " << info.numTasks << " tasks, at most " << info.width << " at once";
@@ -4545,6 +4552,9 @@ String GraphDocumentComponent::describeSetupForDiagnostics() const
 
             if (const auto latency = processor->getLatencySamples(); latency > 0)
                 text << ", latency " << latency;
+
+            if (node->isOnLivePath())            text << ", live";
+            if (node->doLivePathsWait())         text << ", live paths wait for it";
 
             if (node->isBypassed())              text << ", bypassed";
             if (node->runsOnRenderingThread())   text << ", kept on the audio thread";

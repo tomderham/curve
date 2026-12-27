@@ -23,7 +23,7 @@ Nomme les accords d’un morceau pendant qu’il joue, pour que vous puissiez l�
 - **Delay** règle la durée pendant laquelle le son est retenu, de 1,5 à 6 secondes, 3 par défaut. Une valeur plus longue annonce chaque accord plus tôt. Les plus courtes laissent moins de musique pour juger d’un accord : les erreurs peuvent être plus nombreuses.
 - Le menu à côté montre les positions à jouer avec un capodastre, de **Capo 1** à **Capo 9**, ou sur une guitare accordée de 1 à 3 demi-tons plus bas, de **Tuned down 1** à **Tuned down 3**. Le son ne change pas.
 - Le morceau n’a pas besoin d’être accordé sur A4 = 440 Hz : la valeur en bas à droite indique de combien il s’en écarte, en cents, et il en est tenu compte.
-- Seul ce qui le traverse est retenu : reliez donc votre instrument à la sortie par un autre chemin pour l’entendre sans ce retard. Le son d’une vidéo arrive après l’image. Contourné, il laisse passer le son directement, sans retard, et n’affiche aucun accord.
+- Seul ce qui le traverse est retenu : reliez donc votre instrument à la sortie par un autre chemin pour l’entendre sans ce retard. Le son d’une vidéo arrive après l’image. Contourné, il laisse passer le son directement, sans retard, et n’affiche aucun accord. Si le morceau et votre instrument arrivent tous deux par Audio Input, comme avec le loopback propre à une interface, Curve ne peut pas les distinguer et retient les deux : utilisez plutôt le nœud Interface Loopback (In) pour le morceau.
 - Il ne cherche les accords que lorsque sa fenêtre est visible, et tout se fait sur votre Mac. À la première ouverture, le chargement peut prendre plusieurs secondes.
 
 ## Pitch

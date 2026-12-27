@@ -23,7 +23,7 @@ Mostra o nome dos acordes de uma música enquanto ela toca, para você tocar jun
 - **Delay** define por quanto tempo o som é segurado, de 1,5 a 6 segundos, 3 por padrão. Um valor maior avisa cada acorde mais cedo. Os mais curtos deixam menos música para avaliar um acorde, então mais deles podem sair errados.
 - O menu ao lado mostra as posições para tocar com capotraste, de **Capo 1** a **Capo 9**, ou numa guitarra afinada de 1 a 3 semitons abaixo, de **Tuned down 1** a **Tuned down 3**. O som não muda.
 - A música não precisa estar afinada em A4 = 440 Hz: o valor no canto inferior direito mostra o quanto ela se desvia, em cents, e isso é levado em conta.
-- Só o que passa por ele é segurado, então conecte seu instrumento à saída por outro caminho para ouvi-lo sem o atraso. O som de um vídeo chega depois da imagem. Em bypass, ele deixa o som passar direto, sem atraso, e não mostra acordes.
+- Só o que passa por ele é segurado, então conecte seu instrumento à saída por outro caminho para ouvi-lo sem o atraso. O som de um vídeo chega depois da imagem. Em bypass, ele deixa o som passar direto, sem atraso, e não mostra acordes. Se a música e o seu instrumento entrarem ambos pelo Audio Input, como no loopback próprio de uma interface, o Curve não consegue distingui-los e segura os dois: use o nó Interface Loopback (In) para a música.
 - Ele só identifica acordes enquanto sua janela está visível, e tudo é feito no seu Mac. Na primeira vez que você o abre, ele pode levar vários segundos para carregar.
 
 ## Pitch

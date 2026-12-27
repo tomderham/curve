@@ -23,7 +23,7 @@ Nennt die Akkorde eines Songs, während er läuft, damit du mitspielen kannst. S
 - **Delay** legt fest, wie lange der Ton zurückgehalten wird, von 1,5 bis 6 Sekunden, voreingestellt sind 3. Mehr kündigt dir jeden Akkord früher an. Bei den kürzesten Werten bleibt weniger Musik, um einen Akkord zu beurteilen, sodass mehr davon falsch sein können.
 - Das Menü daneben zeigt die Griffe, die du mit einem Kapodaster spielst, von **Capo 1** bis **Capo 9**, oder auf einer um 1 bis 3 Halbtöne tiefer gestimmten Gitarre, von **Tuned down 1** bis **Tuned down 3**. Der Klang ändert sich nicht.
 - Der Song muss nicht auf A4 = 440 Hz gestimmt sein: Die Anzeige unten rechts zeigt in Cent, wie weit er abweicht, und das wird berücksichtigt.
-- Nur was hindurchgeht, wird zurückgehalten. Verbinde dein Instrument also auf einem anderen Weg mit dem Ausgang, um es ohne die Verzögerung zu hören. Bei einem Video kommt der Ton später als das Bild. Umgangen lässt es den Ton ohne Verzögerung direkt durch und zeigt keine Akkorde.
+- Nur was hindurchgeht, wird zurückgehalten. Verbinde dein Instrument also auf einem anderen Weg mit dem Ausgang, um es ohne die Verzögerung zu hören. Bei einem Video kommt der Ton später als das Bild. Umgangen lässt es den Ton ohne Verzögerung direkt durch und zeigt keine Akkorde. Kommen der Song und dein Instrument beide über Audio Input herein, wie beim eigenen Loopback eines Interfaces, kann Curve sie nicht unterscheiden und hält beide zurück: Verwende für den Song stattdessen den Node Interface Loopback (In).
 - Es ermittelt Akkorde nur, solange sein Fenster zu sehen ist, und alles auf deinem Mac. Beim ersten Öffnen kann das Laden mehrere Sekunden dauern.
 
 ## Pitch

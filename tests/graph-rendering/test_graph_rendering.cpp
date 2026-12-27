@@ -7,6 +7,8 @@
 #include <atomic>
 #include <cstdio>
 #include <thread>
+#include <utility>
+#include <vector>
 
 static int failures = 0;
 
@@ -589,6 +591,283 @@ static void testNodeTapWhileRendering()
     graph.clear();
 }
 
+// What a path is late by: passes its first two inputs on, later by the latency it reports. With a
+// sidechain, which it ignores
+struct Late final : public juce::AudioProcessor
+{
+    explicit Late (int samples, bool instrument = false)
+        : AudioProcessor (instrument ? BusesProperties().withOutput ("Out", juce::AudioChannelSet::mono())
+                                     : BusesProperties().withInput ("In", juce::AudioChannelSet::mono())
+                                                        .withOutput ("Out", juce::AudioChannelSet::mono())
+                                                        .withInput ("Sidechain", juce::AudioChannelSet::mono())),
+          line ((size_t) samples, 0.0f) { setLatencySamples (samples); }
+
+    std::vector<float> line;
+    size_t position = 0;
+    int sidechainAt = -1, played = 0;
+
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        for (int i = 0; i < buffer.getNumSamples(); ++i, ++played)
+        {
+            if (buffer.getNumChannels() > 1 && sidechainAt < 0 && buffer.getSample (1, i) > 0.0f)
+                sidechainAt = played;
+
+            if (! line.empty())
+            {
+                auto sample = buffer.getSample (0, i);
+                std::swap (sample, line[position]);
+                buffer.setSample (0, i, sample);
+                position = (position + 1) % line.size();
+            }
+        }
+    }
+
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    const juce::String getName() const override { return "Late"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+// A backing track: a click of its own at the start, at its own level
+struct Track final : public juce::AudioProcessor
+{
+    Track() : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::mono())) {}
+    bool started = false;
+
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        buffer.clear();
+        if (! std::exchange (started, true))
+            buffer.setSample (0, 0, 100.0f);
+    }
+
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    const juce::String getName() const override { return "Track"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+// What's played live isn't held back by other sounds' latency (see setLivePathsFirst())
+struct LiveRig
+{
+    using Graph = juce::AudioProcessorGraph;
+    using IO = Graph::AudioGraphIOProcessor;
+    static constexpr auto none = Graph::UpdateKind::none;
+
+    Graph graph;
+    Graph::Node::Ptr input, midi, output;
+
+    explicit LiveRig (bool livePathsFirst = true)
+    {
+        graph.setPlayConfigDetails (1, 1, 48000.0, 64);
+        graph.setLivePathsFirst (livePathsFirst);
+        input  = graph.addNode (std::make_unique<IO> (IO::audioInputNode), {}, none);
+        midi   = graph.addNode (std::make_unique<IO> (IO::midiInputNode), {}, none);
+        output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, none);
+    }
+
+    Graph::Node::Ptr late (int samples, bool instrument = false)  { return graph.addNode (std::make_unique<Late> (samples, instrument), {}, none); }
+    Graph::Node::Ptr track()                                      { return graph.addNode (std::make_unique<Track>(), {}, none); }
+
+    void connect (Graph::Node::Ptr from, Graph::Node::Ptr to, int channel = 0)
+    {
+        const int source = channel == Graph::midiChannelIndex ? channel : 0;
+        const bool connected = graph.addConnection ({ { from->nodeID, source }, { to->nodeID, channel } }, none);
+        if (! connected) check ("connected", false);
+    }
+
+    // Clicks in the input (1) and any track (100) at the start: what comes out, as "sample:level"
+    juce::String play()
+    {
+        graph.prepareToPlay (48000.0, 64);
+        juce::StringArray heard;
+        juce::MidiBuffer noMidi;
+
+        for (int block = 0; block < 16; ++block)
+        {
+            juce::AudioBuffer<float> buffer (1, 64);
+            buffer.clear();
+            if (block == 0)
+                buffer.setSample (0, 0, 1.0f);
+
+            graph.processBlock (buffer, noMidi);
+
+            for (int i = 0; i < 64; ++i)
+                if (const int level = juce::roundToInt (buffer.getSample (0, i)); level != 0)
+                    heard.add (juce::String (block * 64 + i) + ":" + juce::String (level));
+        }
+        return heard.joinIntoString (" ");
+    }
+};
+
+static void checkHeard (const char* what, const juce::String& heard, const char* expected)
+{
+    if (heard != expected)
+        std::printf ("        (heard %s, expected %s)\n", heard.toRawUTF8(), expected);
+    check (what, heard == expected);
+}
+
+static void testLivePathsFirst()
+{
+    std::printf ("\nLive paths first\n");
+
+    // The guitar through an amp, 10 late, and a song through something 300 late
+    const auto songAndGuitar = [] (LiveRig& rig, bool wait)
+    {
+        auto amp = rig.late (10), song = rig.track(), pitch = rig.late (300);
+        pitch->setLivePathsWait (wait);
+        rig.connect (rig.input, amp);
+        rig.connect (amp, rig.output);
+        rig.connect (song, pitch);
+        rig.connect (pitch, rig.output);
+        return pitch;
+    };
+
+    {
+        LiveRig rig (false);
+        songAndGuitar (rig, true);
+        checkHeard ("off, everything's lined up, as in JUCE", rig.play(), "300:101");
+        check ("and there's one latency", rig.graph.getLatencySamples() == 300 && rig.graph.getLivePathLatencySamples() == 300);
+    }
+    {
+        LiveRig rig;
+        auto pitch = songAndGuitar (rig, false);
+        checkHeard ("a guitar doesn't wait for the song's latency", rig.play(), "10:1 300:100");
+        check ("each latency is given", rig.graph.getLatencySamples() == 300 && rig.graph.getLivePathLatencySamples() == 10);
+        check ("the song isn't on a live path", ! pitch->isOnLivePath());
+
+        pitch->setLivePathsWait (true);
+        rig.graph.rebuild();
+        check ("asked to wait, it does from the next rebuild", rig.graph.getLivePathLatencySamples() == 300);
+    }
+    {
+        LiveRig rig;
+        songAndGuitar (rig, true);
+        checkHeard ("asked to wait for it, the guitar does", rig.play(), "300:101");
+    }
+    {
+        LiveRig rig;
+        auto wet = rig.late (50);
+        rig.connect (rig.input, wet);
+        rig.connect (wet, rig.output);
+        rig.connect (rig.input, rig.output);
+        checkHeard ("the guitar's dry and wet paths are lined up", rig.play(), "50:2");
+    }
+    {
+        LiveRig rig;
+        auto song = rig.track(), wet = rig.late (50);
+        rig.connect (song, wet);
+        rig.connect (wet, rig.output);
+        rig.connect (song, rig.output);
+        checkHeard ("and the song's", rig.play(), "50:200");
+    }
+    {
+        LiveRig rig;
+        auto amp = rig.late (40), song = rig.track();
+        rig.connect (rig.input, amp);
+        rig.connect (amp, rig.output);
+        rig.connect (song, rig.output);
+        checkHeard ("a song still waits for a later guitar", rig.play(), "40:101");
+    }
+    {
+        // Mixed, both through something 20 late, then with the dry guitar and another late song
+        LiveRig rig;
+        auto song = rig.track(), pitch = rig.late (300), both = rig.late (20), other = rig.track();
+        rig.connect (song, pitch);
+        rig.connect (pitch, both);
+        rig.connect (rig.input, both);
+        rig.connect (both, rig.output);
+        rig.connect (rig.input, rig.output);
+        rig.connect (other, rig.output);
+        checkHeard ("after a mix, the guitar in it lines up with the guitar, and the songs with each other",
+                    rig.play(), "20:2 320:200");
+    }
+    {
+        // The song ducked by the guitar, then 300 late: the guitar's only in the sidechain
+        LiveRig rig;
+        auto song = rig.track(), duck = rig.late (0), pitch = rig.late (300);
+        rig.connect (song, duck);
+        rig.connect (rig.input, duck, 1);
+        rig.connect (duck, pitch);
+        rig.connect (pitch, rig.output);
+        rig.connect (rig.input, rig.output);
+        checkHeard ("a song with the guitar on its sidechain isn't live", rig.play(), "0:1 300:100");
+    }
+    {
+        // The guitar with the late song on its sidechain
+        LiveRig rig;
+        auto song = rig.track(), pitch = rig.late (300), gate = rig.late (0);
+        rig.connect (song, pitch);
+        rig.connect (pitch, gate, 1);
+        rig.connect (rig.input, gate);
+        rig.connect (gate, rig.output);
+        checkHeard ("a guitar doesn't wait for its sidechain", rig.play(), "0:1");
+        check ("which gets the song when it comes", dynamic_cast<Late*> (gate->getProcessor())->sidechainAt == 300);
+    }
+    {
+        LiveRig rig;
+        auto synth = rig.late (5, true), song = rig.track(), pitch = rig.late (300);
+        rig.connect (rig.midi, synth, juce::AudioProcessorGraph::midiChannelIndex);
+        rig.connect (rig.midi, pitch, juce::AudioProcessorGraph::midiChannelIndex);
+        rig.connect (synth, rig.output);
+        rig.connect (song, pitch);
+        rig.connect (pitch, rig.output);
+        rig.play();
+        check ("an instrument played by MIDI is live", synth->isOnLivePath() && rig.graph.getLivePathLatencySamples() == 5);
+        check ("but not a song's effect that MIDI controls", ! pitch->isOnLivePath());
+    }
+    {
+        // As a master preset: what comes from the preset, and a song of its own held back, mixed and
+        // then through something 20 late
+        struct Listener final : juce::AudioProcessorListener
+        {
+            int told = 0;
+            void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+            void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override  { told += d.latencyChanged ? 1 : 0; }
+        } listener;
+
+        LiveRig rig;
+        auto fromPreset = rig.track(), song = rig.track(), chords = rig.late (300), mix = rig.late (20);
+        fromPreset->setLiveSource (true);
+        rig.connect (fromPreset, mix);
+        rig.connect (song, chords);
+        rig.connect (chords, mix);
+        rig.connect (mix, rig.output);
+        checkHeard ("in a master, the preset doesn't wait for the master's own song", rig.play(), "20:100 320:100");
+        check ("and that's the latency it adds", rig.graph.getLivePathLatencySamples() == 20 && rig.graph.getLatencySamples() == 320);
+
+        rig.graph.addListener (&listener);
+        chords->setLivePathsWait (true);
+        rig.graph.rebuild();
+        check ("listeners are told when only the live latency changes",
+               listener.told == 1 && rig.graph.getLivePathLatencySamples() == 320 && rig.graph.getLatencySamples() == 320);
+        rig.graph.removeListener (&listener);
+    }
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -649,6 +928,7 @@ int main()
     testNodeTap<float>();
     testNodeTap<double>();
     testNodeTapWhileRendering();
+    testLivePathsFirst();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

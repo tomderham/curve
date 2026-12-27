@@ -287,7 +287,7 @@ public:
         masterGraph.store (dynamic_cast<AudioProcessorGraph*> (proc), std::memory_order_release);
 
         // Its latency as the message thread sets it, for the audio thread to read
-        masterLatency.store (proc != nullptr ? proc->getLatencySamples() : 0, std::memory_order_relaxed);
+        masterLatency.store (latencyFromPreset (proc), std::memory_order_relaxed);
 
         if (proc != nullptr)
             proc->addListener (this);
@@ -381,7 +381,7 @@ public:
         return isFadedOut.load (std::memory_order_acquire);
     }
 
-    /** The master graph's latency, while it runs, added to the preset's. */
+    /** The latency the master adds to the preset's sound, while it runs. */
     int getMasterLatencySamples() const
     {
         return masterChain.isRunning() ? masterLatency.load (std::memory_order_relaxed) : 0;
@@ -556,11 +556,18 @@ private:
             keepAudioInputChannels (*graph, channels);
     }
 
+    // How late the master makes the preset's sound, which its own tracks may be later than
+    static int latencyFromPreset (AudioProcessor* master)
+    {
+        auto* g = dynamic_cast<AudioProcessorGraph*> (master);
+        return g != nullptr ? g->getLivePathLatencySamples() : 0;
+    }
+
     // The master graph's latency changes on the message thread, as it's rebuilt
     void audioProcessorChanged (AudioProcessor* proc, const ChangeDetails& details) override
     {
         if (details.latencyChanged && proc == masterPlayer.getCurrentProcessor())
-            masterLatency.store (proc->getLatencySamples(), std::memory_order_relaxed);
+            masterLatency.store (latencyFromPreset (proc), std::memory_order_relaxed);
     }
 
     void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
@@ -664,7 +671,8 @@ public:
     void endMasterTransition();
     bool isMasterTransitionFadedOut() const;
 
-    /** The preset's latency, and the master's while it runs. */
+    /** The latency of what's played live through the preset, or of the whole preset if nothing is,
+        and the master's while it runs. */
     int getTotalLatencySamples() const;
 
     /** The bus's width, a setting the same for every preset: sets both ends to it. */

@@ -23,7 +23,7 @@ Nombra los acordes de una canción mientras suena, para que puedas tocar encima.
 - **Delay** ajusta cuánto se retiene el sonido, de 1,5 a 6 segundos, 3 de forma predeterminada. Con más, cada acorde se anuncia antes. Los valores más cortos dejan menos música con la que juzgar un acorde, así que puede haber más errores.
 - El menú de al lado muestra las posiciones que se tocan con cejilla, de **Capo 1** a **Capo 9**, o en una guitarra afinada de 1 a 3 semitonos más grave, de **Tuned down 1** a **Tuned down 3**. El sonido no cambia.
 - La canción no tiene que estar afinada a A4 = 440 Hz: el indicador de abajo a la derecha muestra cuánto se desvía, en cents, y se tiene en cuenta.
-- Solo se retiene lo que pasa por él, así que conecta tu instrumento a la salida por otro camino para oírlo sin el retardo. El sonido de un vídeo llega más tarde que la imagen. Omitido, deja pasar el sonido directamente, sin retardo, y no muestra acordes.
+- Solo se retiene lo que pasa por él, así que conecta tu instrumento a la salida por otro camino para oírlo sin el retardo. El sonido de un vídeo llega más tarde que la imagen. Omitido, deja pasar el sonido directamente, sin retardo, y no muestra acordes. Si la canción y tu instrumento entran ambos por Audio Input, como con el loopback propio de una interfaz, Curve no puede distinguirlos y retiene los dos: usa el nodo Interface Loopback (In) para la canción.
 - Solo busca acordes mientras su ventana está a la vista, y todo se hace en tu Mac. La primera vez que lo abres puede tardar varios segundos en cargarse.
 
 ## Pitch

@@ -96,6 +96,10 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl, Ro
       formatManager (fm),
       knownPlugins (kpl)
 {
+    // What's played live doesn't wait for a backing track's latency. In a master preset, which can play
+    // tracks of its own, that's what comes from the preset (see addPinnedNode)
+    graph.setLivePathsFirst (true);
+
     newDocument();
     graph.addListener (this);
 
@@ -272,6 +276,9 @@ AudioProcessorGraph::Node::Ptr PluginGraph::addPinnedNode (std::unique_ptr<Audio
 
     if (node != nullptr)
         Curve::MultiCore::applyToNode (*node);
+
+    if (node != nullptr && isMaster() && isMasterBusNode (*node->getProcessor()))
+        node->setLiveSource (true);
 
     if (auto* capture = node != nullptr ? dynamic_cast<IRCaptureNode*> (node->getProcessor()) : nullptr)
     {
@@ -623,7 +630,8 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
     NamedValueSet kept;
 
     for (const auto& prop : { Identifier ("x"), Identifier ("y"), Identifier (freePositionProp),
-                              Identifier (hiddenFromPanelProp), Identifier (shownInPanelProp), Identifier (varyBySceneProp) })
+                              Identifier (hiddenFromPanelProp), Identifier (shownInPanelProp), Identifier (varyBySceneProp),
+                              Identifier (livePathsWaitProp) })
         if (old->properties.contains (prop))
             kept.set (prop, old->properties[prop]);
 
@@ -717,6 +725,7 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
     for (const auto& [name, value] : kept)
         node->properties.set (name, value);
 
+    node->setLivePathsWait (node->properties[livePathsWaitProp]);
     node->properties.set ("useARA", useARA == PluginDescriptionAndPreference::UseARA::yes);
 
     // Its outputs past the first hidden, as a new plug-in's are: what was connected to them isn't
@@ -2385,6 +2394,39 @@ bool PluginGraph::doesNodeUseCurveBypass (NodeID nodeID) const
     return node != nullptr && node->usesHostBypass();
 }
 
+void PluginGraph::setLivePathsWaitForNode (NodeID nodeID, bool shouldWait)
+{
+    auto* node = graph.getNodeForId (nodeID);
+
+    if (node == nullptr || node->doLivePathsWait() == shouldWait)
+        return;
+
+    node->setLivePathsWait (shouldWait);
+
+    if (shouldWait)
+        node->properties.set (livePathsWaitProp, true);
+    else
+        node->properties.remove (livePathsWaitProp);
+
+    graph.rebuild();
+    changed();
+}
+
+bool PluginGraph::doLivePathsWaitForNode (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr && node->doLivePathsWait();
+}
+
+bool PluginGraph::canLivePathsWaitForNode (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return node != nullptr
+        && (node->doLivePathsWait()
+            || (! node->isOnLivePath() && node->getProcessor()->getLatencySamples() > 0
+                && node->getProcessor()->getTotalNumOutputChannels() > 0));
+}
+
 String PluginGraph::getNodeDisplayName (NodeID nodeID) const
 {
     if (auto* node = graph.getNodeForId (nodeID))
@@ -3040,6 +3082,9 @@ static XmlElement* createNodeXml (AudioProcessorGraph::Node* const node, bool in
         if (node->properties[PluginGraph::usesCurveBypassProp])
             e->setAttribute (PluginGraph::usesCurveBypassProp, true);
 
+        if (node->properties[PluginGraph::livePathsWaitProp])
+            e->setAttribute (PluginGraph::livePathsWaitProp, true);
+
         if (node->properties[PluginGraph::mutedProp])
             e->setAttribute (PluginGraph::mutedProp, true);
 
@@ -3368,6 +3413,12 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
             m.fromBase64Encoding (state->getAllSubText());
 
             node->getProcessor()->setStateInformation (m.getData(), (int) m.getSize());
+        }
+
+        if (xml.getBoolAttribute (livePathsWaitProp))
+        {
+            node->properties.set (livePathsWaitProp, true);
+            node->setLivePathsWait (true);
         }
 
         // Which bypass it uses, before it's bypassed

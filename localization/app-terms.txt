@@ -15,6 +15,7 @@ Automatic, from Its Place in the List
 Parametric EQ (import from AutoEQ...)
 Record audio diagnostics for 24 hours
 Lock Plug-in Windows for This Preset
+Delay Live Sound to Match
 MIDI Mappings...
 Parametric EQ (import from file...)
 Protect against sudden loud output

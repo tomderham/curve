@@ -23,7 +23,7 @@ Names the chords in a song as it plays, so you can play along. Put it on the son
 - **Delay** sets how long the sound is held back, from 1.5 to 6 seconds, 3 by default. More gives you earlier notice of each chord. The shortest delays leave less of the music to judge a chord by, so more of them may be wrong.
 - The menu beside it shows the shapes to play with a capo, from **Capo 1** to **Capo 9**, or on a guitar tuned down by 1 to 3 semitones, from **Tuned down 1** to **Tuned down 3**. The sound doesn't change.
 - The song needn't be tuned to A4 = 440 Hz: the reading at the bottom right shows how far off it is, in cents, and it's allowed for.
-- Only what goes through it is held back, so connect your instrument to the output by another path to hear it without the delay. A video's sound comes later than its picture. Bypassed, it passes the sound straight through with no delay, and shows no chords.
+- Only what goes through it is held back, so connect your instrument to the output by another path to hear it without the delay. A video's sound comes later than its picture. Bypassed, it passes the sound straight through with no delay, and shows no chords. If the song and your instrument both come in through Audio Input, as with an interface's own loopback, Curve can't tell them apart and holds back both: use the Interface Loopback (In) node for the song instead.
 - It works out chords only while its window can be seen, and all on your Mac. The first time you open it, it may take several seconds to load.
 
 ## Pitch

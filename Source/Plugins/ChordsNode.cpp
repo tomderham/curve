@@ -53,6 +53,8 @@ int ChordsNode::getSemitonesDown() const noexcept
 
 ChordsNode::~ChordsNode()
 {
+    cancelPendingUpdate();
+    stopTimer();
     signalThreadShouldExit();
     wake.signal();
     stopThread (-1);
@@ -67,7 +69,10 @@ void ChordsNode::prepareToPlay (double sampleRate, int)
     line.clear();
     writePosition = kept = 0;
     fadeLeft = 0;
-    currentDelay = nextDelay = juce::jmin (line.getNumSamples() - 1, juce::roundToInt (delayParam->get() * rate));
+    currentDelay = nextDelay = delaySamples (rate);
+
+    wantedLatency.store (isBypassed.load() ? 0 : currentDelay);
+    setLatencySamples (wantedLatency.load());
 
     {
         const std::lock_guard<std::mutex> held (ringLock);
@@ -77,6 +82,17 @@ void ChordsNode::prepareToPlay (double sampleRate, int)
         preparedRate.store (rate);
         restart.store (true);
     }
+}
+
+int ChordsNode::delaySamples (double sampleRate) const noexcept
+{
+    return juce::jlimit (0, juce::jmax (0, line.getNumSamples() - 1), juce::roundToInt (delayParam->get() * sampleRate));
+}
+
+void ChordsNode::timerCallback()
+{
+    stopTimer();
+    setLatencySamples (wantedLatency.load());
 }
 
 void ChordsNode::reset()
@@ -134,7 +150,10 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
         written.store (start + numSamples);
     }
 
-    const int wanted = juce::jlimit (0, length - 1, juce::roundToInt (delayParam->get() * preparedRate.load (std::memory_order_relaxed)));
+    const int wanted = delaySamples (preparedRate.load (std::memory_order_relaxed));
+
+    if (const int latency = bypassed ? 0 : wanted; wantedLatency.exchange (latency) != latency)
+        triggerAsyncUpdate();
 
     for (int n = 0; n < numSamples; ++n)
     {
@@ -402,5 +421,12 @@ void ChordsNode::setStateInformation (const void* data, int sizeInBytes)
         const auto delay = (float) xml->getDoubleAttribute ("delay", defaultDelay);
         delayParam->set (std::isfinite (delay) ? juce::jlimit (minDelay, maxDelay, delay) : defaultDelay);
         capoParam->set ((float) juce::jlimit (0, getCapoNames().size() - 1, xml->getIntAttribute ("capo", 0)));
+
+        // At once as a preset loads, rather than rebuilding the graph again just after
+        if (line.getNumSamples() > 0 && ! isBypassed.load() && juce::MessageManager::existsAndIsCurrentThread())
+        {
+            wantedLatency.store (delaySamples (preparedRate.load()));
+            setLatencySamples (wantedLatency.load());
+        }
     }
 }
