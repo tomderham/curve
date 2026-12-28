@@ -257,12 +257,12 @@ public:
                 if (beat >= score->beats)
                 {
                     if (score->isOnce)
+                        score = nullptr;        // what's sounding dies away
+                    else
                     {
-                        score = nullptr;
-                        continue;
+                        beat += score->repeatsFrom - score->beats;
+                        seek (score->repeatsFrom - 1.0e-9);
                     }
-                    beat += score->repeatsFrom - score->beats;
-                    seek (score->repeatsFrom - 1.0e-9);
                 }
                 restSamples = (int) (2.0 * rate);
             }

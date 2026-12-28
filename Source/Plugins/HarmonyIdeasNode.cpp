@@ -419,6 +419,7 @@ void HarmonyIdeasNode::useWhatsHeard()
     loop.chords = hearing.soFar.chords;
     loop.bpm = juce::jlimit (minTempo, maxTempo, hearing.soFar.bpm);
     loop.beatsPerBar = beatsPerBarNow();
+    keepWithinLimits (loop.chords, loop.beatsPerBar);       // or it wouldn't load again
     loopChanged (false);
 }
 

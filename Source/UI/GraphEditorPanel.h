@@ -688,7 +688,8 @@ public:
 
     // Around replacing the master's graph: it fades out, and so does the preset
     void startMasterTransition();
-    void endMasterTransition();
+    /** andFadeIn: not if something else has faded it out, and fades it in again itself. */
+    void endMasterTransition (bool andFadeIn = true);
     bool isMasterTransitionFadedOut() const;
 
     /** The latency of what's played live through the preset, or of the whole preset if nothing is,
@@ -728,9 +729,7 @@ public:
     {
         graphPlayer.startFadeOut();
 
-        for (int i = 0; i < 6 && ! graphPlayer.isFullyFadedOut(); ++i)
-            juce::Thread::sleep (5);
-
+        waitForFadeOut ([this] { return graphPlayer.isFullyFadedOut(); });
         graphPlayer.holdSilentUntilFadeIn();
     }
 

@@ -132,7 +132,7 @@ public:
 
     double operator() (double x, double& slope) const noexcept
     {
-        const double wanted = (x - low) * inverseStep, t = std::min (std::max (wanted, 0.0), end);
+        const double wanted = (x - low) * inverseStep, t = std::min (std::max (0.0, wanted), end);   // 0 if it isn't a number
         const int k = (int) t;
         const double* q = c[(size_t) k].data();
         const double f = t - k, rise = q[1] + f * (2.0 * q[2] + f * 3.0 * q[3]);
@@ -680,7 +680,7 @@ private:
                 error = std::max (error, std::abs (d[r]) * closeness[r]);
                 big = std::max (big, std::abs (d[r]));
             }
-            if (! (big < 1e9))
+            if (! (big < 1e9) || ! std::isfinite (before))     // big passes over what isn't a number
                 return false;
             const double scale = careful ? std::min (1.0, 50.0 / std::max (big, 1e-12)) : 1.0;
             for (int r = 0; r < numPorts; ++r)

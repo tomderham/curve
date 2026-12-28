@@ -122,7 +122,10 @@ public:
 
     /** True while the interface is closed because Curve was idle, also once it's wanted back, until
         it's open: macOS may have to be asked about the microphone first. */
-    bool isReleased() const { return released.load (std::memory_order_acquire) || isReopening; }
+    bool isReleased() const { return released.load (std::memory_order_acquire) || isReopening.load (std::memory_order_acquire); }
+
+    /** Calls back once the interface is open: now if it is already. Message thread. */
+    void callWhenOpen (std::function<void()>);
 
     /** Call on the message thread when the graph's connections change. Re-opens the interface if
         it is released and the preset now uses a physical input. */
@@ -130,9 +133,10 @@ public:
 
     /** Call from any thread when MIDI destined for the graph arrives. Restarts the silence
         countdown, and wakes the interface if it is released (on the message thread).
-        Returns true if it was released, in which case the message would be lost when the
-        device restarts: the caller must hold it and forward it from a message-thread callback
-        posted after this call (which therefore runs after the wake). */
+        Returns true if it was released, or isn't open yet, in which case the message would be
+        lost when the device restarts: the caller must hold it, and forward it from callWhenOpen(),
+        called on the message thread from a callback posted after this call (which therefore runs
+        after the wake has begun). */
     bool noteMidiActivity();
 
     static bool isEnabledInSettings();
@@ -163,7 +167,8 @@ private:
 
     bool enabled = false;
     std::atomic<bool> released { false };
-    bool isReopening = false;   // resumed, but the interface isn't open yet. Message thread
+    std::atomic<bool> isReopening { false };   // resumed, but the interface isn't open yet
+    std::vector<std::function<void()>> waitingForOpen;
     bool physicalInputWasActive = false;
     const char* lastBlockingReason = nullptr;
     bool looksAgainLater = false;   // the last look had to ask macOS, and found it can't be released

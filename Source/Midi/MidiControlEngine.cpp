@@ -299,33 +299,45 @@ void MidiControlEngine::forwardToGraph (const MidiMessage& message)
 
     auto* idle = getIdleReleaseController();
 
-    if (idle == nullptr || ! idle->noteMidiActivity())
-    {
-        queueForGraphs (message);
-        return;
-    }
+    const bool isClosed = idle != nullptr && idle->noteMidiActivity();
 
     {
         const ScopedLock sl (heldLock);
-        heldWhileReleased.push_back (message);
+
+        // Behind any still held, once it's open too
+        if (! isClosed && heldWhileReleased.isEmpty())
+        {
+            queueForGraphs (message);
+            return;
+        }
+
+        heldWhileReleased.add (message, Time::getMillisecondCounter());
     }
 
-    // Runs after the wake that noteMidiActivity() queued, once the device has restarted
+    // Runs after the wake that noteMidiActivity() queued has begun. It may take a while, e.g. if macOS
+    // has to be asked about the microphone first
     MessageManager::callAsync ([this, token = isAlive]
     {
         if (! token->load (std::memory_order_acquire))
             return;
 
-        std::vector<MidiMessage> toForward;
-
+        const auto forward = [this, token]
         {
-            const ScopedLock sl (heldLock);
-            toForward.swap (heldWhileReleased);
-        }
+            if (token->load (std::memory_order_acquire))
+                forwardHeld();
+        };
 
-        for (auto& m : toForward)
-            queueForGraphs (m);
+        if (auto* controller = getIdleReleaseController())
+            controller->callWhenOpen (forward);
+        else
+            forward();
     });
+}
+
+void MidiControlEngine::forwardHeld()
+{
+    const ScopedLock sl (heldLock);
+    heldWhileReleased.release (Time::getMillisecondCounter(), [this] (const MidiMessage& m) { queueForGraphs (m); });
 }
 
 void MidiControlEngine::handleAsyncUpdate()

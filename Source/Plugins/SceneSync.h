@@ -127,6 +127,60 @@ inline void upgradeWindowLayout (juce::XmlElement& graph)
     graph.setAttribute (windowLayoutAttribute, 1);
 }
 
+/** Gives a preset's MIDI mappings the same range they had when it was saved. A mapping's From and To
+    are shares of its parameter's range, so where a later version of Curve gave a parameter a wider
+    range, or more choices, they'd reach further than they did. Nothing else changes.
+
+    Raise mappingRangesVersion, and add what changed to the list, whenever a built-in parameter's
+    range or number of choices changes. The version is on the mappings, not the preset, as they're
+    copied from one scene to another. */
+inline constexpr const char* mappingRangesAttribute = "ranges";
+inline constexpr int mappingRangesVersion = 1;
+
+inline void upgradeMidiMappings (juce::XmlElement& graph)
+{
+    auto* mappings = graph.getChildByName ("MIDIMAPPINGS");
+
+    if (mappings == nullptr || mappings->getIntAttribute (mappingRangesAttribute) >= mappingRangesVersion)
+        return;
+
+    // The old range's ends, as shares of the new one
+    struct Change { const char* node; const char* parameter; double from, to; };
+    static constexpr Change changes[]
+    {
+        { "IR Loader",  "level",        0.25, 0.75 },       // +/-24 dB, then +/-48 dB
+        { "Reverb",     "character",    0.0,  4.0 / 5.0 },  // Spring added
+        { "Compressor", "model",        0.0,  3.0 / 6.0 },  // FET, Variable-Mu and Tube Opto added
+        { "Drive",      "boostCircuit", 0.0,  2.0 / 3.0 },  // Tube added
+        { "Saturation", "boostCircuit", 0.0,  2.0 / 3.0 },
+    };
+
+    std::map<int, juce::String> nodes;
+
+    for (auto* node : graph.getChildWithTagNameIterator ("FILTER"))
+        if (const auto* plugin = node->getChildByName ("PLUGIN"); plugin != nullptr && plugin->getStringAttribute ("format") == "Internal")
+            nodes[node->getIntAttribute ("uid")] = plugin->getStringAttribute ("file");
+
+    for (auto* m : mappings->getChildWithTagNameIterator ("MAPPING"))
+    {
+        const auto node = nodes.find (m->getIntAttribute ("node"));
+
+        if (node == nodes.end() || m->getStringAttribute ("target") != "parameter")
+            continue;
+
+        for (const auto& c : changes)
+        {
+            if (node->second != c.node || m->getStringAttribute ("paramID") != c.parameter)
+                continue;
+
+            for (const auto& [name, otherwise] : { std::pair ("min", 0.0), std::pair ("max", 1.0) })
+                m->setAttribute (name, c.from + (c.to - c.from) * m->getDoubleAttribute (name, otherwise));
+        }
+    }
+
+    mappings->setAttribute (mappingRangesAttribute, mappingRangesVersion);
+}
+
 /** The Audio Input and Audio Output nodes, whose channel count is the audio interface's, not
     something set in the preset: it's whatever interface was in use when the scene was saved.
     It's in their LAYOUT, and in numInputs and numOutputs on their PLUGIN description. And the
@@ -172,6 +226,7 @@ inline bool isNeverBypassed (const juce::XmlElement& node)
 inline std::unique_ptr<juce::XmlElement> getSharedPart (const juce::XmlElement& graph)
 {
     auto shared = std::make_unique<juce::XmlElement> (graph);
+    upgradeMidiMappings (*shared);     // a scene from before means the same by what it has
     shared->removeAttribute (groupAttribute);
     shared->removeAttribute (tempoAttribute);
     shared->removeAttribute (timeSignatureAttribute);
@@ -459,8 +514,11 @@ inline SharedChanges describeChanges (const juce::XmlElement& saved, const juce:
     changes.connectionsChanged = getConnections (*updated) != getConnections (other);
 
     // Shared too, and not a change in sound until a control is used
-    const auto* mappings = updated->getChildByName ("MIDIMAPPINGS");
-    const auto* ownMappings = other.getChildByName ("MIDIMAPPINGS");
+    juce::XmlElement upgradedUpdated (*updated), upgradedOther (other);
+    upgradeMidiMappings (upgradedUpdated);
+    upgradeMidiMappings (upgradedOther);
+    const auto* mappings = upgradedUpdated.getChildByName ("MIDIMAPPINGS");
+    const auto* ownMappings = upgradedOther.getChildByName ("MIDIMAPPINGS");
     changes.midiMappingsChanged = (mappings == nullptr) != (ownMappings == nullptr)
                                || (mappings != nullptr && ! mappings->isEquivalentTo (ownMappings, true));
     return changes;

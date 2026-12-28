@@ -779,9 +779,15 @@ private:
             }
             factors.solve (res);
 
-            double furthest = 0.0;   // in steps small enough to stop at
+            double furthest = 0.0, sum = 0.0;   // in steps small enough to stop at
             for (int c = 0; c < NC; ++c)
-                furthest = std::max (furthest, std::abs (res[(size_t) c]) * perSmall[(size_t) c]);
+            {
+                const double step = std::abs (res[(size_t) c]) * perSmall[(size_t) c];
+                furthest = std::max (furthest, step);
+                sum += step;
+            }
+            if (! std::isfinite (sum))   // furthest passes over what isn't a number
+                break;
             solved = furthest < (fresh ? 1.0 : 0.1);
             if (! solved && (furthest > 1000.0 || iteration >= 4 || (iteration > 0 && furthest > 0.1 * before)))
                 factored = false;

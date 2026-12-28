@@ -607,6 +607,40 @@ static void testSaveThatWouldLosePlugins()
     CHECK (checkSave (true, true, false) == SaveCheck::stillLoading); // still loading: nor as a new one
 }
 
+// A mapping reaches as far as it did when it was saved, where its parameter's range has grown since
+static void testOldMidiMappingsKeepTheirRange()
+{
+    const juce::String graph (R"(<FILTERGRAPH><FILTER uid="2"><PLUGIN format="Internal" file="IR Loader"/></FILTER>
+  <FILTER uid="3"><PLUGIN format="Internal" file="Compressor"/></FILTER><FILTER uid="4"><PLUGIN format="VST3" file="IR Loader"/></FILTER>
+  <MIDIMAPPINGS><MAPPING target="parameter" node="2" paramID="level"/><MAPPING target="parameter" node="2" paramID="level" min="0.5" max="0.75"/>
+  <MAPPING target="parameter" node="2" paramID="mix"/><MAPPING target="parameter" node="3" paramID="model"/>
+  <MAPPING target="parameter" node="4" paramID="level"/><MAPPING target="bypass" node="2"/></MIDIMAPPINGS></FILTERGRAPH>)");
+    const auto old = parse (graph.toRawUTF8());
+    auto upgraded = std::make_unique<juce::XmlElement> (*old);
+    upgradeMidiMappings (*upgraded);
+    const auto* mappings = upgraded->getChildByName ("MIDIMAPPINGS");
+    const auto range = [mappings] (int i)
+    {
+        const auto* m = mappings->getChildElement (i);
+        return juce::String (m->getDoubleAttribute ("min", 0.0), 3) + " " + juce::String (m->getDoubleAttribute ("max", 1.0), 3);
+    };
+
+    CHECK (range (0) == "0.250 0.750");     // -24 to 24 dB, of -48 to 48
+    CHECK (range (1) == "0.500 0.625");     // 0 to 12 dB
+    CHECK (range (2) == "0.000 1.000");
+    CHECK (range (3) == "0.000 0.500");     // the first four models, of seven
+    CHECK (range (4) == "0.000 1.000");     // someone else's plug-in
+    CHECK (! mappings->getChildElement (5)->hasAttribute ("min"));
+
+    // Only once, and a scene from before still shares its graph with one from after
+    auto again = std::make_unique<juce::XmlElement> (*upgraded);
+    upgradeMidiMappings (*again);
+    CHECK (again->isEquivalentTo (upgraded.get(), true));
+    CHECK (shareGraph (*old, *upgraded));
+    CHECK (shareStructure (*old, *upgraded));
+    CHECK (! describeChanges (*upgraded, *old).midiMappingsChanged);
+}
+
 int main()
 {
     testVaryingNodeWithoutStateKeepsNone();
@@ -645,6 +679,7 @@ int main()
     testShareStructureIgnoresState();
     testPluginVersionIsIgnored();
     testSaveThatWouldLosePlugins();
+    testOldMidiMappingsKeepTheirRange();
 
     if (failures == 0)
         std::printf ("All preset scene tests passed\n");

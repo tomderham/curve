@@ -284,7 +284,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "NAM Capture")
         return "NAM Capture: Makes a NAM model of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
-        return "Guitar Amp: Three tube amps, two British and one American; put a cabinet after it";
+        return "Guitar Amp: Four tube amps, two British and two American; put a cabinet after it";
     if (name == "Bass Amp")
         return "Bass Amp: A tube and a solid-state bass amp; put a cabinet after it";
     if (name == "NAM Loader")
@@ -4411,11 +4411,13 @@ void GraphDocumentComponent::startMasterTransition()
     graphPlayer.getMasterChain().startSwitch();
 }
 
-void GraphDocumentComponent::endMasterTransition()
+void GraphDocumentComponent::endMasterTransition (bool andFadeIn)
 {
     forgetOverload();   // another master preset's nodes can have the same IDs
     graphPlayer.getMasterChain().endSwitch();
-    graphPlayer.startFadeIn();
+
+    if (andFadeIn)
+        graphPlayer.startFadeIn();
 }
 
 bool GraphDocumentComponent::isMasterTransitionFadedOut() const
@@ -4441,6 +4443,8 @@ void GraphDocumentComponent::setMasterBusChannels (int numChannels)
     // Faded out around it, as the graphs are prepared again
     const bool hasDevice = deviceManager.getCurrentAudioDevice() != nullptr;
 
+    const bool isHeld = graphPlayer.isHeldSilent();     // as in changeNodeBuses()
+
     if (hasDevice)
     {
         startMasterTransition();
@@ -4456,7 +4460,7 @@ void GraphDocumentComponent::setMasterBusChannels (int numChannels)
         masterGraph->applyMasterBusWidth();
 
     if (hasDevice)
-        endMasterTransition();
+        endMasterTransition (! isHeld);
 }
 
 bool GraphDocumentComponent::changeNodeBuses (AudioProcessor& processor, const std::function<void()>& change)
@@ -4473,7 +4477,8 @@ bool GraphDocumentComponent::changeNodeBuses (AudioProcessor& processor, const s
         return changing.changeNodeBuses (processor, change);
 
     // Something else that has faded it out, e.g. a preset loading, fades it in again itself
-    const bool isHeld = isInMaster ? graphPlayer.getMasterChain().isSwitching() : graphPlayer.isHeldSilent();
+    const bool isSilent = graphPlayer.isHeldSilent();
+    const bool isHeld = isInMaster ? graphPlayer.getMasterChain().isSwitching() : isSilent;
 
     if (! isHeld)
     {
@@ -4489,7 +4494,7 @@ bool GraphDocumentComponent::changeNodeBuses (AudioProcessor& processor, const s
     if (! isHeld)
     {
         if (isInMaster)
-            endMasterTransition();
+            endMasterTransition (! isSilent);
         else
             graphPlayer.startFadeIn();
     }

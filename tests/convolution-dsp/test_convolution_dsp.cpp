@@ -121,6 +121,33 @@ int main()
         check ("matches at lengths 1 to 20000 and blocks of 1 to 4099 (and varying), within -94 dB", allGood);
     }
 
+    std::printf ("IRs of different lengths together\n");
+    {
+        const auto x0 = noise (30000, 21), x1 = noise (30000, 22);
+        const std::vector<Path> paths { { 0, 0, noise (600, 23) }, { 0, 1, noise (20000, 24, 3.0f) }, { 1, 0, noise (5000, 25, 3.0f) }, { 1, 1, noise (70, 26) } };
+        auto left = convolve (x0, paths[0].ir), right = convolve (x0, paths[1].ir);
+        const auto left1 = convolve (x1, paths[2].ir), right1 = convolve (x1, paths[3].ir);
+        for (size_t n = 0; n < left.size(); ++n) { left[n] += left1[n]; right[n] += right1[n]; }
+        bool good = true;
+        for (int block : { 1, 64, 512, 4099, 0 })
+        {
+            Engine e (paths, 2, 2, 48000.0);
+            std::vector<float> y0, y1;
+            run (e, x0, x1, y0, y1, block);
+            good = good && maxError (y0, left) < 2.0e-5 * peak (left) && maxError (y1, right) < 2.0e-5 * peak (right);
+        }
+        check ("each is what it is by itself, at any block size", good);
+
+        // One of 10 s among many just into the last stage: each takes what its own length needs
+        std::vector<Path> many { { 0, 0, std::vector<float> (480000, 0.001f) } };
+        for (int o = 1; o < 16; ++o) for (int i = 0; i < 16; ++i) many.push_back ({ i, o, std::vector<float> (4200, 0.001f) });
+        size_t samples = 0;
+        for (const auto& p : many) samples += p.ir.size();
+        const Engine e (many, 16, 16, 48000.0);
+        std::printf ("        %zu samples, %zu values\n", samples, e.spectraSize());
+        check ("one long IR doesn't make short ones take its memory", e.spectraSize() < 5 * samples);
+    }
+
     std::printf ("No latency\n");
     {
         const auto h = noise (9000, 3, 2.0f);

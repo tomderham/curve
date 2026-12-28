@@ -107,6 +107,7 @@ private:
     static constexpr int maxTroubles = 3;
     static constexpr juce::uint32 troubleForgottenMs = 10 * 60 * 1000;
     int troubles = 0;
+    std::atomic<pid_t> foundEnded { 0 };    // the last helper isActive() found had ended
     juce::uint32 lastTroubleMs = 0;
 
     inline static std::atomic<pid_t> helperPid { 0 };

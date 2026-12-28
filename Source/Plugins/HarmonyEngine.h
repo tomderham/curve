@@ -191,7 +191,13 @@ public:
     static Progression normal (Progression loop, double bar)
     {
         if (loop.size() == 1 && loop[0].beats > bar)
-            loop = Progression ((size_t) (loop[0].beats / bar), loop[0].lasting (bar));
+        {
+            // Whole bars, and what's left over
+            const auto chord = loop[0];
+            const double left = std::fmod (chord.beats, bar);
+            loop = Progression ((size_t) (chord.beats / bar), chord.lasting (bar));
+            if (! isZero (left)) loop.push_back (chord.lasting (left));
+        }
         for (double t = beatsIn (loop); t > 0.0 && t < 4 * bar && isZero (std::fmod (4 * bar, t)); t = beatsIn (loop))
         {
             const auto once = loop;

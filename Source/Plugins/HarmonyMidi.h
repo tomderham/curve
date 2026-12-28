@@ -242,6 +242,8 @@ namespace PlayedLoops
                 loop.chords.push_back (usualOf ({ &runs[i] }).lasting (lengthOf ({ isLast && i > first ? std::max (runs[i].seconds, runs[i - 1].seconds) : runs[i].seconds })));
             }
         }
+        // More than a loop can have, e.g. a chord held for minutes: the last of it, which isn't what went round
+        if (keepWithinLimits (loop.chords, beatsPerBar)) result.isLoop = result.isSettled = false;
         loop.home = LoopFinding::keyOf (loop.chords, true);
         return result;
     }

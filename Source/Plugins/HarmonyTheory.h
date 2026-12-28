@@ -141,6 +141,18 @@ constexpr size_t mostChords = 64;
 
 inline double beatsIn (const Progression& p)      { double t = 0.0; for (const auto& c : p) t += c.beats; return t; }
 
+/** Leaves the last of one that's more than a loop can have, a lone chord in whole bars. Whether it was. */
+inline bool keepWithinLimits (Progression& p, double beatsPerBar)
+{
+    size_t first = 0;
+    double beats = beatsIn (p);
+    while (first + 1 < p.size() && (p.size() - first > mostChords || beats > mostBeats)) beats -= p[first++].beats;
+    p.erase (p.begin(), p.begin() + (std::ptrdiff_t) first);
+    const bool isTooLong = ! p.empty() && beats > mostBeats;
+    if (isTooLong) p.back().beats = std::floor (mostBeats / beatsPerBar) * beatsPerBar;
+    return first > 0 || isTooLong;
+}
+
 //==============================================================================
 enum class Mode { major, minor, dorian, mixolydian, lydian, phrygian, harmonicMinor, blues };
 

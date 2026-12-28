@@ -12,6 +12,7 @@
 */
 
 #include "MidiMapping.h"
+#include "../Plugins/SceneSync.h"
 
 //==============================================================================
 std::optional<MidiTrigger> MidiTrigger::fromMessage (const MidiMessage& m)
@@ -405,6 +406,7 @@ bool MidiMappingSet::hasMappingsForNode (AudioProcessorGraph::NodeID nodeID) con
 std::unique_ptr<XmlElement> MidiMappingSet::toXml() const
 {
     auto xml = std::make_unique<XmlElement> (xmlTag);
+    xml->setAttribute (Curve::Scenes::mappingRangesAttribute, Curve::Scenes::mappingRangesVersion);
 
     for (auto& m : mappings)
         xml->addChildElement (m.toXml().release());

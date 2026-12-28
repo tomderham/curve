@@ -312,6 +312,22 @@ static void testPlayer()
     check ("no click as it's changed or stopped", roughest (left) < 1.4f * usual);
     check ("silent soon after it's stopped", peakOf (left, before + (size_t) (4.0 * rate)) < .0005f && ! player.isSounding());
 
+    // Played once, it ends without a gap: what's sounding fades from where it was, sample by sample
+    {
+        auto once = Score::make ({ part (typed ("Am")) }, { 0, 1, 2, 3 }, Groove::forGenre ("pop"), 4.0, 120.0);
+        once.isOnce = true;
+        Player p;
+        p.setHeard (false, true);
+        p.prepare (rate);
+        p.play (&once);
+        std::vector<float> l ((size_t) (3.0 * rate)), r (l.size());
+        p.add (l.data(), r.data(), (int) l.size(), 1.0f, 1.0f);
+        const auto end = (size_t) (2.0 * rate);
+        int silent = 0;
+        for (size_t i = end - 4; i < end + 4; ++i) silent += std::equal_to<float>() (l[i], 0.0f) && std::equal_to<float>() (r[i], 0.0f);
+        check ("no sample missing as it ends", ! p.isPlaying() && silent == 0);
+    }
+
     // Any tempo and rate, the fullest rhythm
     bool finite = true;
     float loudest = 0.0f;
@@ -688,6 +704,33 @@ static void testMidi()
     check ("forgotten", ! p.hasChords() && ! p.findLoop (4.0).chords.isValid());
 }
 
+static void testLimits()
+{
+    std::printf ("Limits\n");
+    const auto fits = [] (const Progression& p) { return ! p.empty() && p.size() <= mostChords && beatsIn (p) <= mostBeats; };
+
+    // Changing root by a varying step, so that it never goes round, a beat each
+    std::vector<Strike> strikes;
+    int root = 0;
+    for (int i = 0; i < 256; ++i) { root = wrap (root + 1 + (i * i / 7) % 11); strikes.push_back ({ i * 0.6, Chord { root, triad } }); }
+    check ("many chords", fits (PlayedLoops::find (strikes, 160.0, 5.0, 4.0).chords.chords));
+
+    for (double bar : { 3.0, 4.0, 5.0, 6.0, 7.0 })
+    {
+        const auto held = PlayedLoops::find ({ { 0.0, Chord { 0, triad } }, { 1.0, Chord { 5, triad } } }, 1200.0, 0.0, bar).chords.chords;
+        check ("a chord held for 20 minutes", fits (held) && ! (std::fmod (held.back().beats, bar) > 0.0));
+    }
+
+    Progression p (100, Chord { 0, triad }.lasting (4.0));
+    p.back() = Chord { 7, triad }.lasting (4.0);
+    check ("cut to the last of it", keepWithinLimits (p, 4.0) && p.size() == 56 && p.back().root == 7);
+    check ("left as it is if it fits", ! keepWithinLimits (p, 4.0) && p.size() == 56);
+
+    const auto one = Engine::normal ({ Chord { 0, triad }.lasting (6.0) }, 4.0);
+    check ("one chord of a bar and a half stays that long", std::abs (beatsIn (one) - 6.0) < 1.0e-9 && one.size() == 2);
+    check ("one of two bars is a chord for each", Engine::normal ({ Chord { 0, triad }.lasting (8.0) }, 4.0).size() == 4);
+}
+
 int main (int argc, char** argv)
 {
     std::ifstream in (argc > 1 ? argv[1] : "");
@@ -709,6 +752,7 @@ int main (int argc, char** argv)
     testTheory (data);
     testGuitar();
     testMidi();
+    testLimits();
     std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

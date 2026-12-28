@@ -66,6 +66,7 @@
 #include "Plugins/AudioRecorderNode.h"
 #include "Plugins/LooperNode.h"
 #include "Plugins/LoopPlayerNode.h"
+#include "Plugins/PlayerNode.h"
 #include "UI/GitHubUpdater.h"
 #include "UI/LoginItemManager.h"
 #include "UI/SystemSleepManager.h"
@@ -581,6 +582,8 @@ public:
         if (auto *looper = dynamic_cast<LooperNode *>(&p))
           return looper->getState() != LooperNode::State::empty &&
                  looper->getState() != LooperNode::State::stopped;
+        if (auto *player = dynamic_cast<PlayerNode *>(&p))
+          return player->isPlaying();
         auto *loops = dynamic_cast<LoopPlayerNode *>(&p);
         return loops != nullptr && loops->isActive();
       });

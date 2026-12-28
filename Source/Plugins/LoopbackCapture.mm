@@ -630,7 +630,7 @@ void LoopbackCaptureHost::watchHelper (pid_t pid)
     auto stillAlive = alive;
     dispatch_source_set_event_handler (exitSource, ^{
         // Not if it was stopped meanwhile, or another has taken its place
-        if (*stillAlive && helperPid.load() == pid && onHelperEnded != nullptr)
+        if (*stillAlive && (helperPid.load() == pid || foundEnded.load() == pid) && onHelperEnded != nullptr)
             onHelperEnded();
     });
     dispatch_resume (exitSource);
@@ -695,6 +695,8 @@ bool LoopbackCaptureHost::isActive()
     if (waitpid (pid, &status, WNOHANG) != pid)
         return true;
 
+    // Whoever asked may do nothing about it, so onHelperEnded() is still called (see watchHelper())
+    foundEnded.store (pid);
     helperPid.store (0, std::memory_order_release);
     helperTrouble ("ended by itself");
     return false;

@@ -261,7 +261,7 @@ bool IdleReleaseController::noteMidiActivity()
 {
     IdleAudioActivity::markActiveNow();
 
-    if (! released.load (std::memory_order_acquire))
+    if (! isReleased())
         return false;
 
     auto aliveToken = isAlive;
@@ -273,6 +273,14 @@ bool IdleReleaseController::noteMidiActivity()
     });
 
     return true;
+}
+
+void IdleReleaseController::callWhenOpen (std::function<void()> callback)
+{
+    if (isReleased())
+        waitingForOpen.push_back (std::move (callback));
+    else
+        callback();
 }
 
 void IdleReleaseController::graphChanged()
@@ -456,8 +464,8 @@ void IdleReleaseController::release (const juce::StringArray& devicesToWatch)
     wakeDeviceNames = devicesToWatch;
     physicalInputWasActive = isPhysicalInputActive();
     rm->enterIdleRelease();
-    isReopening = false;
     released = true;
+    isReopening = false;
     armWakeListeners();
 
     CURVE_AUDIO_LOG ("[IdleRelease] Released after %d s of silence; waking on: %s",
@@ -494,6 +502,7 @@ void IdleReleaseController::resume (const char* reason)
     juce::ignoreUnused (reason); // only used when audio diagnostics logging is enabled
     wakeListeners.clear();
     armedDeviceIDs.clear();
+    isReopening = true;     // first, so that it's never seen as open meanwhile
     released = false;
     lastBlockingReason = nullptr;
 
@@ -507,7 +516,6 @@ void IdleReleaseController::resume (const char* reason)
 
     // Once the device and tap are running again (or recovery has taken over): fade in. Always called,
     // so a device opened later by recovery doesn't stay silent.
-    isReopening = true;
     auto finish = [this, aliveToken = isAlive]
     {
         if (! aliveToken->load (std::memory_order_acquire))
@@ -518,6 +526,9 @@ void IdleReleaseController::resume (const char* reason)
 
         if (holdOutput != nullptr)
             holdOutput (false);
+
+        for (auto& callback : std::exchange (waitingForOpen, {}))
+            callback();
     };
 
     if (auto* rm = getResilienceManager())

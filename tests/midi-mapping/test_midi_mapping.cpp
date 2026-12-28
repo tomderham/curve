@@ -6,6 +6,7 @@
     run.sh).
 */
 
+#include "../../Source/Midi/HeldMidi.h"
 #include "../../Source/Midi/MidiMapping.h"
 #include "../../Source/Plugins/MetronomeNode.h"
 #include <cstdio>
@@ -279,6 +280,36 @@ static void testStepPresses()
     check ("repeats: never a pedal swept up and down", ! everRepeated);
 }
 
+//==============================================================================
+static void testHeldMidi()
+{
+    HeldMidi held;
+    juce::StringArray played;
+    const auto play = [&played] (const juce::MidiMessage& m) { played.add (m.isNoteOn() ? "on" : m.isNoteOff() ? "off" : m.isController() ? "cc" : "pc"); };
+
+    held.add (juce::MidiMessage::programChange (1, 3), 1000);
+    held.add (juce::MidiMessage::noteOn (1, 60, 0.8f), 1100);
+    held.add (juce::MidiMessage::controllerEvent (1, 64, 127), 1200);
+    held.release (1500, play);
+    check ("held: what woke it is played, in order", played.joinIntoString (" ") == "pc on cc");
+    check ("held: once", held.isEmpty());
+
+    played.clear();
+    held.add (juce::MidiMessage::noteOn (1, 60, 0.8f), 1000);
+    held.add (juce::MidiMessage::controllerEvent (1, 64, 0), 1000);
+    held.add (juce::MidiMessage::noteOff (1, 60), 1100);
+    held.add (juce::MidiMessage::noteOn (1, 62, 0.8f), 9000);
+    held.release (10000, play);
+    check ("held: a note from long before isn't played late, the rest is", played.joinIntoString (" ") == "cc off on");
+
+    played.clear();
+    for (int i = 0; i < 5000; ++i)
+        held.add (juce::MidiMessage::controllerEvent (1, 1, i % 128), 1000);
+    held.add (juce::MidiMessage::noteOn (1, 62, 0.8f), 1000);
+    held.release (1001, play);
+    check ("held: no more than there's room for, the last kept", played.size() == (int) HeldMidi::mostMessages && played[played.size() - 1] == "on");
+}
+
 int main()
 {
     juce::MessageManager::getInstance();
@@ -289,6 +320,7 @@ int main()
     testSets();
     testSavedAndRead();
     testStepPresses();
+    testHeldMidi();
 
     juce::MessageManager::deleteInstance();
     juce::DeletedAtShutdown::deleteAll();

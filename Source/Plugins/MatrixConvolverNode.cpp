@@ -142,19 +142,43 @@ private:
         std::vector<ConvolutionDsp::Path> paths;
         if (job.file != juce::File())
         {
-            result.error = read (job, result, paths);
+            try
+            {
+                result.error = read (job, result, paths);
+            }
+            catch (const std::bad_alloc&)
+            {
+                result.error = notEnoughMemory;
+            }
             if (shouldStop())
                 return;
             result.status = result.error.isEmpty() ? Info::Status::loaded : Info::Status::failed;
-            if (result.error.isNotEmpty())
-            {
-                paths.clear();
-                result.rows.clear();
-            }
         }
 
-        auto engine = job.rate > 0.0 ? std::make_unique<MatrixConvolverDsp::Engine> (paths, result.numInputs, result.numOutputs, job.rate)
-                                     : nullptr;
+        std::unique_ptr<MatrixConvolverDsp::Engine> engine;
+        const auto build = [&]
+        {
+            if (result.error.isNotEmpty())
+            {
+                paths = {};
+                result.rows.clear();
+            }
+            if (job.rate > 0.0)
+                engine = std::make_unique<MatrixConvolverDsp::Engine> (paths, result.numInputs, result.numOutputs, job.rate);
+        };
+
+        try
+        {
+            build();
+        }
+        catch (const std::bad_alloc&)
+        {
+            // An empty one, as for any set that can't be loaded
+            result.error = notEnoughMemory;
+            result.status = Info::Status::failed;
+            build();
+        }
+
         {
             // With the lock, so a job asked for meanwhile isn't undone
             const juce::ScopedLock sl (lock);
@@ -174,6 +198,8 @@ private:
         }
         owner.triggerAsyncUpdate();
     }
+
+    static constexpr const char* notEnoughMemory = "There isn't enough memory for these IRs";
 
     /** What's wrong, or empty. */
     juce::String read (const Job& job, Info& result, std::vector<ConvolutionDsp::Path>& paths)

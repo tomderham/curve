@@ -200,6 +200,15 @@ public:
     double autoGain() const noexcept      { return autoGainValue; }
     size_t length() const noexcept        { return irLength; }
 
+    /** How many values the IRs' spectra take, which is most of a long engine's memory. */
+    size_t spectraSize() const noexcept
+    {
+        size_t size = 0;
+        for (const auto& s : stages)
+            size += s->hRe.size() + s->hIm.size();
+        return size;
+    }
+
     void reset() noexcept
     {
         for (int i = 0; i < numIn; ++i)
@@ -281,11 +290,23 @@ private:
               input ((size_t) inputs), fdlRe ((size_t) inputs), fdlIm ((size_t) inputs),
               accRe ((size_t) outputs), accIm ((size_t) outputs), output ((size_t) outputs)
         {
-            for (const auto* p : paths)
-                pairs.push_back ({ p->in, p->out });
-
+            // As many partitions as each IR needs, so one long IR doesn't make the short ones long too
             const size_t bins = (size_t) S;
-            hRe.assign (pairs.size() * (size_t) P * bins, 0.0f);
+            size_t total = 0;
+            for (const auto* p : paths)
+            {
+                const auto needed = (int) std::min ((size_t) P, (p->ir.size() - offset + bins - 1) / bins);
+                pairs.push_back ({ p->in, p->out, needed, total * bins });
+                total += (size_t) needed;
+            }
+
+            // The older partitions' multiply-adds, the newest blocks' first
+            for (int part = 1; part < P; ++part)
+                for (size_t k = 0; k < pairs.size(); ++k)
+                    if (part < pairs[k].parts)
+                        units.push_back ({ (int) k, part });
+
+            hRe.assign (total * bins, 0.0f);
             hIm.assign (hRe.size(), 0.0f);
 
             // Each partition zero-padded to 2S, its spectrum scaled for the round trip
@@ -294,13 +315,13 @@ private:
             for (size_t k = 0; k < pairs.size(); ++k)
             {
                 const auto& h = paths[k]->ir;
-                for (int part = 0; part < P; ++part)
+                for (int part = 0; part < pairs[k].parts; ++part)
                 {
                     std::fill (time.begin(), time.end(), 0.0f);
                     const size_t from = offset + (size_t) part * (size_t) S;
                     for (size_t m = 0; m < (size_t) S && from + m < h.size(); ++m)
                         time[m] = h[from + m] * scale;
-                    const size_t at = (k * (size_t) P + (size_t) part) * bins;
+                    const size_t at = pairs[k].spectra + (size_t) part * bins;
                     fft.forward (time.data(), hRe.data() + at, hIm.data() + at);
                 }
             }
@@ -318,7 +339,6 @@ private:
                 output[(size_t) o].assign (bins, 0.0f);
             }
             scratch.assign ((size_t) (2 * S), 0.0f);
-            units = (P - 1) * (int) pairs.size();
         }
 
         static int log2 (int n) { int l = 0; while ((1 << l) < n) ++l; return l; }
@@ -353,7 +373,8 @@ private:
 
             // The older partitions' share of the work, in proportion to how far into the block
             // this is; all of it by the boundary
-            work (pos >= S ? units : (int) ((long long) units * pos / S));
+            const int all = (int) units.size();
+            work (pos >= S ? all : (int) ((long long) all * pos / S));
 
             if (pos >= S)
                 boundary();
@@ -361,21 +382,20 @@ private:
 
         void work (int target) noexcept
         {
-            const int numPairs = (int) pairs.size();
             const size_t bins = (size_t) S;
             for (; done < target; ++done)
             {
                 // For the next boundary's block: partition p meets the block p-1 before the newest,
                 // if the delay line holds one that old since the last reset
-                const int part = 1 + done / numPairs;
+                const int part = units[(size_t) done].part;
                 if (part > filled)
                 {
                     done = target - 1;
                     continue;
                 }
-                const auto& pair = pairs[(size_t) (done % numPairs)];
+                const auto& pair = pairs[(size_t) units[(size_t) done].pair];
                 const size_t slot = (size_t) ((head + 1 - part + P) % P) * bins;
-                const size_t h = ((size_t) (done % numPairs) * (size_t) P + (size_t) part) * bins;
+                const size_t h = pair.spectra + (size_t) part * bins;
                 multiplyAdd (fdlRe[(size_t) pair.in].data() + slot, fdlIm[(size_t) pair.in].data() + slot,
                              hRe.data() + h, hIm.data() + h,
                              accRe[(size_t) pair.out].data(), accIm[(size_t) pair.out].data(), S);
@@ -394,11 +414,10 @@ private:
                 std::copy (x.begin() + S, x.end(), x.begin());
             }
 
-            for (size_t k = 0; k < pairs.size(); ++k)
+            for (const auto& pair : pairs)
             {
-                const auto& pair = pairs[k];
                 const size_t slot = (size_t) head * bins;
-                const size_t h = k * (size_t) P * bins;
+                const size_t h = pair.spectra;
                 multiplyAdd (fdlRe[(size_t) pair.in].data() + slot, fdlIm[(size_t) pair.in].data() + slot,
                              hRe.data() + h, hIm.data() + h,
                              accRe[(size_t) pair.out].data(), accIm[(size_t) pair.out].data(), S);
@@ -417,17 +436,19 @@ private:
             done = 0;
         }
 
-        struct Route { int in, out; };
+        struct Route { int in, out, parts; size_t spectra; };     // its partitions, and where they start
+        struct Unit { int pair, part; };
 
         const int S, P, numIn, numOut;
         Fft fft;
         std::vector<Route> pairs;
+        std::vector<Unit> units;                           // in the order they're worked through
         std::vector<float> hRe, hIm;                       // [pair][partition][bin]
         std::vector<std::vector<float>> input;             // the last two blocks, per input
         std::vector<std::vector<float>> fdlRe, fdlIm;      // [partition][bin], per input
         std::vector<std::vector<float>> accRe, accIm, output;   // per output
         std::vector<float> scratch;
-        int pos = 0, head = 0, done = 0, units = 0;
+        int pos = 0, head = 0, done = 0;
         int filled = 0;   // how many of the delay line's blocks are real, since the last reset
     };
 

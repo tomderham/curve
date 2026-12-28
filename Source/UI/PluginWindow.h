@@ -334,6 +334,10 @@ public:
             return;
         }
 
+        // Locked, it can't be dragged: it's the backdrop being resized, which puts it back
+        if (isLocked())
+            return;
+
         stopTimer();
         isDisplaced = false;
         rememberBounds();
@@ -1786,7 +1790,7 @@ private:
     // was arranged; without, as locked windows show nothing there
     void dropped()
     {
-        if (node == nullptr)
+        if (node == nullptr || isLocked())
             return;
 
         using Curve::WindowPlacement::Rect;

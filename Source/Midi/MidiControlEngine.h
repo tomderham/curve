@@ -14,6 +14,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "HeldMidi.h"
 #include "MidiMapping.h"
 
 class PluginGraph;
@@ -149,11 +150,12 @@ private:
     std::vector<PendingMessage> pending;
 
     /** Passes a message on to the graph. If the audio interface is released for idleness, wakes it
-        and holds the message until the device is running again, because restarting it clears the collector. */
+        and holds the message until it's open, because restarting it clears the collector. */
     void forwardToGraph (const MidiMessage&);
 
     CriticalSection heldLock;
-    std::vector<MidiMessage> heldWhileReleased;
+    HeldMidi heldWhileReleased;
+    void forwardHeld();
     std::shared_ptr<std::atomic<bool>> isAlive = std::make_shared<std::atomic<bool>> (true);
     bool presetLoaded = false;
 
