@@ -296,7 +296,7 @@ private:
                 re[(size_t) ((i - centre + big) % big)] = wa[(size_t) i];
             DSPSplitComplex z { re.data(), im.data() };
             const auto log2Big = (vDSP_Length) (log2n + 6);
-            const auto bigSetup = vDSP_create_fftsetup (log2Big, kFFTRadix2);
+            const FFTSetup bigSetup = vDSP_create_fftsetup (log2Big, kFFTRadix2);
             vDSP_fft_zip (bigSetup, &z, 1, log2Big, kFFTDirection_Forward);
             vDSP_destroy_fftsetup (bigSetup);
             tables->lobe.assign ((size_t) (2 * lobeBins * lobeOversampling + 2), Complex {});
