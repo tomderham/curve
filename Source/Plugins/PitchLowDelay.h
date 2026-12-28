@@ -265,8 +265,9 @@ private:
 
     // A band's FFT setup and its window's spectrum at fractional bins, which depend only on the window: the
     // same for every shifter at the same rate and latency. Made once each and kept, as making them takes a
-    // transform 64 times the frame's length, and a setup twice that (most of what preparing costs, as each
-    // Pitch node has six shifters of three bands). A setup is only read once made, so any thread can use it
+    // transform 64 times the frame's length (most of what preparing costs, as each Pitch node has six shifters
+    // of three bands). That one's setup takes tens of megabytes, so it's let go again: the frames' own is all
+    // that processing uses. A setup is only read once made, so any thread can use it
     struct WindowTables
     {
         FFTSetup setup = nullptr;
@@ -284,7 +285,7 @@ private:
         if (tables == nullptr)
         {
             tables = std::make_unique<WindowTables>();
-            tables->setup = vDSP_create_fftsetup ((vDSP_Length) (log2n + 7), kFFTRadix2);   // also big enough for the lobe table
+            tables->setup = vDSP_create_fftsetup ((vDSP_Length) log2n, kFFTRadix2);
 
             // With time 0 at the middle of the heard piece (as the frames are), from one long transform of the
             // window, zero-padded
@@ -294,7 +295,10 @@ private:
             for (int i = 0; i < n; ++i)
                 re[(size_t) ((i - centre + big) % big)] = wa[(size_t) i];
             DSPSplitComplex z { re.data(), im.data() };
-            vDSP_fft_zip (tables->setup, &z, 1, (vDSP_Length) (log2n + 6), kFFTDirection_Forward);
+            const auto log2Big = (vDSP_Length) (log2n + 6);
+            const auto bigSetup = vDSP_create_fftsetup (log2Big, kFFTRadix2);
+            vDSP_fft_zip (bigSetup, &z, 1, log2Big, kFFTDirection_Forward);
+            vDSP_destroy_fftsetup (bigSetup);
             tables->lobe.assign ((size_t) (2 * lobeBins * lobeOversampling + 2), Complex {});
             for (int m = 0; m < (int) tables->lobe.size(); ++m)
             {
