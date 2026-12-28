@@ -125,7 +125,7 @@ public:
         for (size_t ch = 0; ch < (size_t) juce::jlimit (0, MeterDsp::maxChannels, numChannels); ++ch)
         {
             for (const auto db : { rmsDb[ch], peaks[ch].get(), holds[ch].get() })
-                state.add (proportionOf (db) * (float) barWidth, 0.5);   // half a pixel
+                state.add ((double) proportionOf (db) * barWidth, 0.5);   // half a pixel
 
             state.add (rmsReadouts[ch].get(), 0.05f);
             state.add (peakReadouts[ch].get(), 0.05f);

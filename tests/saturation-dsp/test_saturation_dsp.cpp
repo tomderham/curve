@@ -676,15 +676,14 @@ int main()
                 c.coreSize = size;
                 c.driveDb = drive;
                 transformer.setControls (c);
-                char line[160];
-                int used = std::snprintf (line, sizeof line, "THD at -6 dBFS, Core %3.0f%%, Drive %+3.0f:", 100 * size, drive);
+                std::printf ("     THD at -6 dBFS, Core %3.0f%%, Drive %+3.0f:", 100 * size, drive);
                 for (double hz : { 40.0, 100.0, 300.0, 1000.0 })
                 {
                     transformer.reset();
-                    used += std::snprintf (line + used, sizeof line - (size_t) used, "  %4.0f Hz %6.1f dB", hz,
-                                           thdDb (run (transformer, sine (hz, 0.5, second, rate)), hz, rate));
+                    std::printf ("  %4.0f Hz %6.1f dB", hz,
+                                 thdDb (run (transformer, sine (hz, 0.5, second, rate)), hz, rate));
                 }
-                std::printf ("     %s\n", line);
+                std::printf ("\n");
             }
 
         c = {};

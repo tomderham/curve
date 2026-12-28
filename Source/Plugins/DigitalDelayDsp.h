@@ -703,7 +703,7 @@ private:
             const auto i = (size_t) c;
             float x = in[i];
             if (gains.driven > 0.0f)
-                x += gains.driven * (gains.makeup * (float) driveCurve (gains.drive * x) - x);
+                x += gains.driven * (gains.makeup * (float) driveCurve ((double) gains.drive * x) - x);
             // Coupled out through a capacitor: the asymmetry's DC goes no further
             const float coupled = x - couplingIn[i] + couplingPole * couplingOut[i];
             couplingIn[i] = x;

@@ -884,7 +884,7 @@ private:
                 frameNumbers[place] = middle + constantQ.getReach() < written ? frame : none;
             }
 
-            std::copy (f, f + numBins, ordered.begin() + i * numBins);
+            std::copy (f, f + numBins, ordered.begin() + (std::ptrdiff_t) i * numBins);
         }
 
         if (upTo <= settledFrames)

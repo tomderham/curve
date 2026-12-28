@@ -707,7 +707,7 @@ void testOctave()
 
             // About the input's level
             double inPower = 0.0, outPower = 0.0;
-            for (size_t i = (size_t) rate; i < in.size(); ++i) { inPower += in[i] * in[i]; outPower += out[i] * out[i]; }
+            for (size_t i = (size_t) rate; i < in.size(); ++i) { inPower += (double) in[i] * in[i]; outPower += (double) out[i] * out[i]; }
             std::snprintf (name, sizeof name, "... its level against the input's, dB");
             checkRange (name, 10.0 * std::log10 (outPower / inPower), -9.0, 3.0);
         }

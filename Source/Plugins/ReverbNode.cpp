@@ -578,7 +578,7 @@ double ReverbNode::getTailLengthSeconds() const
         return std::numeric_limits<double>::infinity();
 
     // Long enough to fall 100 dB, in the band that rings longest, or Bloom's feedback if that's longer
-    double longest = decayParam->get() * juce::jmax (1.0f, lowDecayParam->get() / 100.0f);
+    double longest = (double) decayParam->get() * juce::jmax (1.0f, lowDecayParam->get() / 100.0f);
     const double bloom = bloomSeconds();
     if (bloom > 0.0)
     {

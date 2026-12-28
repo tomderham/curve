@@ -685,7 +685,7 @@ private:
 		for (size_t i = 0; i < interval; ++i) {
 			double sum2 = 0;
 			for (size_t index = i; index < windowLength; index += interval) {
-				sum2 += data[index]*data[index];
+				sum2 += double(data[index])*data[index]; // Curve change: squared as double
 			}
 			double factor = 1/std::sqrt(sum2);
 			for (size_t index = i; index < windowLength; index += interval) {

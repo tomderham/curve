@@ -165,7 +165,7 @@ static void testSwitchDips()
 
     // It came back: the last 0.1 s isn't silent
     double energy = 0.0;
-    for (size_t i = out.size() - 4800; i < out.size(); ++i) energy += out[i] * out[i];
+    for (size_t i = out.size() - 4800; i < out.size(); ++i) energy += (double) out[i] * out[i];
     check ("Sound after the switch", energy > 1.0);
 }
 

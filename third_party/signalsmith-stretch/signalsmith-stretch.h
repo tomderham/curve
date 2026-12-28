@@ -79,19 +79,19 @@ struct SignalsmithStretch {
 		stashedOutput = stft.output;
 
 		bands = int(stft.bands());
-		_channelBands.assign(bands*channels, Band());
+		_channelBands.assign(size_t(bands)*size_t(channels), Band()); // Curve change: sizes multiplied as size_t, here and below
 		
 		peaks.reserve((bands + 1)/2); // Curve change: room for the most there can be, with an odd number of bands
 		energy.resize(bands);
 		smoothedEnergy.resize(bands);
 		outputMap.resize(bands);
-		channelPredictions.resize(channels*bands);
+		channelPredictions.resize(size_t(channels)*size_t(bands));
 
 		blockProcess = {};
 		formantMetric.resize(bands + 2);
 
 		tmpProcessBuffer.resize(blockSamples + intervalSamples);
-		tmpPreRollBuffer.resize(outputLatency()*channels);
+		tmpPreRollBuffer.resize(size_t(outputLatency())*size_t(channels));
 	}
 	// For querying the existing config
 	int blockSamples() const {
@@ -182,7 +182,7 @@ struct SignalsmithStretch {
 		int seekSamples = inputLength - surplusInput;
 		seek(inputs, seekSamples, playbackRate);
 		
-		tmpPreRollBuffer.resize(outputLatency()*channels);
+		tmpPreRollBuffer.resize(size_t(outputLatency())*size_t(channels));
 		struct BufferOutput {
 			Sample *samples;
 			int length;

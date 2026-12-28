@@ -244,7 +244,7 @@ static NSDictionary* modelJson (const Net& net, float outputGain, double loudnes
         layer[film] = @{ @"active": @NO, @"shift": @YES, @"groups": @1 };
     NSMutableArray* w = [NSMutableArray array];
     for (float v : net.best) [w addObject: @(v)];
-    const double scale = headScale * outputGain;
+    const double scale = (double) headScale * outputGain;
     [w addObject: @(scale)];
     return @{ @"version": @"0.7.0", @"architecture": @"WaveNet", @"sample_rate": @(rate), @"metadata": @{ @"date": date, @"loudness": @(loudness) },
               @"config": @{ @"layers": @[ layer ], @"head": [NSNull null], @"head_scale": @(scale) }, @"weights": w };
@@ -402,8 +402,8 @@ int main (int argc, char** argv)
                 for (int b = 0; b < batch; ++b)
                 {
                     const int at = trainStart + order[(size_t) (s * batch + b)] * window;
-                    std::copy_n (x.begin() + at, inLength, bx.begin() + b * inLength);
-                    std::copy_n (y.begin() + at + rf - 1, window, by.begin() + b * window);
+                    std::copy_n (x.begin() + at, inLength, bx.begin() + (std::ptrdiff_t) b * inLength);
+                    std::copy_n (y.begin() + at + rf - 1, window, by.begin() + (std::ptrdiff_t) b * window);
                 }
                 ++step;
                 const float r = (float) learning, m = (float) (1 - std::pow (0.9, step)), v = (float) (1 - std::pow (0.999, step));
@@ -432,7 +432,7 @@ int main (int argc, char** argv)
                 Tensor out = net.run (h, in, length);
                 const auto p = floats ([h runWithMTLCommandQueue: queue feeds: @{ in: data (padded.data(), in.shape) } targetTensors: @[ out ] targetOperations: nil][out], l.size());
                 double s = 0; for (float v : p) s += (double) v * v;
-                loudness[i] = 10 * std::log10 (s / (double) p.size()) + 20 * std::log10 (outputGain);
+                loudness[i] = 10 * std::log10 (s / (double) p.size()) + 20 * std::log10 ((double) outputGain);
             }
         }
 
