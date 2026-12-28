@@ -207,6 +207,12 @@ public:
 
         nameEditor.setInputRestrictions (ABSwitchNode::maxNameLength);
         nameEditor.setJustification (juce::Justification::centred);
+        // As it's typed, so a preset saved, or the window closed, before it's finished has it too
+        nameEditor.onTextChange = [this]
+        {
+            if (renaming >= 0)
+                node.setCustomName (renaming, nameEditor.getText());
+        };
         nameEditor.onReturnKey = nameEditor.onFocusLost = [this] { finishRenaming (true); };
         nameEditor.onEscapeKey = [this] { finishRenaming (false); };
         content.addChildComponent (nameEditor);
@@ -349,7 +355,8 @@ private:
     {
         finishRenaming (true);
         renaming = choice;
-        nameEditor.setText (node.getCustomName (choice), false);
+        nameBefore = node.getCustomName (choice);
+        nameEditor.setText (nameBefore, false);
         nameEditor.setTextToShowWhenEmpty (ABSwitchNode::choiceName (choice), Curve::Colours::dimText);
         nameEditor.setVisible (true);
         nameEditor.toFront (false);
@@ -367,8 +374,7 @@ private:
         const int choice = std::exchange (renaming, -1);
         const bool hadFocus = nameEditor.hasKeyboardFocus (true);
         nameEditor.setVisible (false);
-        if (keep)
-            node.setCustomName (choice, nameEditor.getText());
+        node.setCustomName (choice, keep ? nameEditor.getText() : nameBefore);
         showChoices();
         if (hadFocus)
             grabKeyboardFocus();
@@ -434,6 +440,7 @@ private:
     juce::TextButton matchButton;
     ABSwitchNode::Match shownMatch = ABSwitchNode::Match::off;
     int renaming = -1;   // the choice whose name is being typed, if any
+    juce::String nameBefore;   // its name until then, for Escape
     juce::TextEditor nameEditor;
     juce::Label titleLabel, modeLabel, hint;
 
