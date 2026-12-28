@@ -6,10 +6,10 @@ For a guitar or bass amp, use the Guitar Amp or the Bass Amp, or load an amp mod
 
 Four classic tube amps. Choose one with the buttons at the top. Curve solves each one's whole circuit from its schematic: the tubes, the tone controls, the output transformer, the load of its speakers, and the power supply, which sags as you play harder. The schematics leave some parts out, such as the transformers and speakers, so those follow measurements of similar parts, or are estimates.
 
-- **British 100** is a 100 W lead head, the late-1960s design as reissued in the early 1990s: two channels, four EL34 output tubes and no master volume.
-- **British 30** is an AC30-style 30 W combo with the top boost, the 1960s design as reissued in the 1990s: chiming when clean, and early to break up. It has four EL84 output tubes and no feedback, so its speakers shape its tone more.
-- **American 85** is a Twin Reverb-style 85 W combo from the 1960s, with four 6L6GC output tubes: loud and clean, with scooped mids, a spring reverb and a tremolo.
-- **American 100** is a Tremoverb-style 100 W high gain amp from the 1990s, with a master volume, a spring reverb and a tremolo, and four 6L6GC output tubes.
+- **British 100** (Marshall 1959 Super Lead) is a 100 W lead head, the late-1960s design as reissued in the early 1990s: two channels, four EL34 output tubes and no master volume.
+- **British 30** (Vox AC30) is a 30 W combo with the top boost, the 1960s design as reissued in the 1990s: chiming when clean, and early to break up. It has four EL84 output tubes and no feedback, so its speakers shape its tone more.
+- **American 85** (Fender Twin Reverb, AB763) is an 85 W combo from the 1960s, with four 6L6GC output tubes: loud and clean, with scooped mids, a spring reverb and a tremolo.
+- **American 100** (Mesa/Boogie Tremoverb) is a 100 W high gain amp from the 1990s, with a master volume, a spring reverb and a tremolo, and four 6L6GC output tubes.
 - It has no cabinet: put an **IR Loader** after it, with a cabinet IR.
 - The row under the models sets where the guitar is plugged in. British 100 and British 30 have **Bright**, **Normal**, or **Bridged**: both at once, with a short cable between them. **Plug Into** then sets which channel the guitar is in; the cable goes on to the other. The channel at the end of the cable loses some highs, so plugging into **Normal** is a little darker. On British 30, the two channels partly cancel each other's lows, as on the amp.
 - British 30's **Vib/Trem** channel bends the pitch with **Vibrato**, or moves the level with **Tremolo**, at one of three speeds. **Depth** sets how strong either is, as a preset inside the amp does.
@@ -34,8 +34,8 @@ Four classic tube amps. Choose one with the buttons at the top. Curve solves eac
 
 Two classic bass amps, one with tubes and one solid-state. Choose one with the buttons at the top. As with the Guitar Amp, Curve solves each one's whole circuit from its schematic, with its power amp and supply. The schematics leave some parts out, such as Tube 300's output transformer and speakers, so those follow the data sheets of similar parts, or are estimates.
 
-- **Tube 300** is an SVT-style 300 W head in its 1990s form, with six 6550 output tubes: full and warm, with a growl as you push it.
-- **Solid-State 400** is an 800RB-style head from the early 1990s, with two power amps, 300 W and 100 W: clean, tight and punchy.
+- **Tube 300** (Ampeg SVT-CL) is a 300 W head in its 1990s form, with six 6550 output tubes: full and warm, with a growl as you push it.
+- **Solid-State 400** (Gallien-Krueger 800RB) is a head from the early 1990s, with two power amps, 300 W and 100 W: clean, tight and punchy.
 - It has no cabinet: put an **IR Loader** after it, with a bass cabinet's IR, such as an 8x10.
 - **Gain**, on Tube 300, sets the preamp's level, and distorts as you turn it up. **Master** sets how hard the power amp is driven, which distorts too when it's high.
 - **Middle** lifts or cuts the middle, at the frequency you choose with the buttons from **Mid 220** to **Mid 3k**.
@@ -97,3 +97,5 @@ An IR records how a space or a piece of gear answers a single click, so whatever
 - **Mix** sets the input against the IR's sound, from the input alone to the IR's sound alone; in between, for example, it blends a direct guitar with its cabinet.
 - Its [Custom Controls](curve-plugins.md#windows) can include Next IR and Previous IR.
 - No latency, however long the IR. A long IR, such as a hall, uses more CPU than a short one, such as a cabinet, but even a 10-second true-stereo IR at 96 kHz uses only a few percent of one core.
+
+The product and company names on this page are trademarks of their owners, who aren't affiliated with Curve and don't endorse it. See [Product names](curve-plugins.md#product-names).

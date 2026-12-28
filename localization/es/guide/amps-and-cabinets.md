@@ -6,10 +6,10 @@ Para un amplificador de guitarra o de bajo, usa Guitar Amp o Bass Amp, o carga u
 
 Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
 
-- **British 100** es un cabezal lead de 100 W, el diseño de finales de los 60 en su reedición de principios de los 90: dos canales, cuatro válvulas de salida EL34 y sin volumen master.
-- **British 30** es un combo de 30 W al estilo del AC30 con top boost, el diseño de los 60 en su reedición de los 90: brillante y campanilleante en limpio, y distorsiona pronto. Tiene cuatro válvulas de salida EL84 y no tiene realimentación, así que sus altavoces influyen más en el tono.
-- **American 85** es un combo de 85 W de los 60 al estilo del Twin Reverb, con cuatro válvulas de salida 6L6GC: potente y limpio, con los medios recortados, reverb de muelles y trémolo.
-- **American 100** es un amplificador de alta ganancia de 100 W de los 90 al estilo del Tremoverb, con volumen maestro, reverb de muelles, trémolo y cuatro válvulas de salida 6L6GC.
+- **British 100** (Marshall 1959 Super Lead) es un cabezal lead de 100 W, el diseño de finales de los 60 en su reedición de principios de los 90: dos canales, cuatro válvulas de salida EL34 y sin volumen master.
+- **British 30** (Vox AC30) es un combo de 30 W con top boost, el diseño de los 60 en su reedición de los 90: brillante y campanilleante en limpio, y distorsiona pronto. Tiene cuatro válvulas de salida EL84 y no tiene realimentación, así que sus altavoces influyen más en el tono.
+- **American 85** (Fender Twin Reverb, AB763) es un combo de 85 W de los 60, con cuatro válvulas de salida 6L6GC: potente y limpio, con los medios recortados, reverb de muelles y trémolo.
+- **American 100** (Mesa/Boogie Tremoverb) es un amplificador de alta ganancia de 100 W de los 90, con volumen maestro, reverb de muelles, trémolo y cuatro válvulas de salida 6L6GC.
 - No tiene gabinete: pon después un **IR Loader** con una IR de gabinete.
 - La fila bajo los modelos define dónde se conecta la guitarra. British 100 y British 30 tienen **Bright**, **Normal** o **Bridged**: los dos a la vez, con un cable corto entre ellos. **Plug Into** define entonces a qué canal va la guitarra; el cable sigue hasta el otro. El canal al final del cable pierde algo de agudos, así que con la guitarra en **Normal** suena un poco más oscuro. En British 30, los graves de los dos canales se cancelan en parte, como en el amplificador.
 - El canal **Vib/Trem** de British 30 desvía la afinación con **Vibrato** o mueve el nivel con **Tremolo**, a una de tres velocidades. **Depth** define la intensidad de ambos, como un ajuste interno del amplificador.
@@ -34,8 +34,8 @@ Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arrib
 
 Dos amplificadores de bajo clásicos, uno de válvulas y otro de transistores. Elige uno con los botones de arriba. Como con Guitar Amp, Curve resuelve todo el circuito de cada uno a partir de su esquema, con su etapa de potencia y su fuente de alimentación. Los esquemas no lo dan todo, como el transformador de salida y los altavoces de Tube 300, así que esos valores proceden de las hojas de datos de piezas similares o son estimaciones.
 
-- **Tube 300** es un cabezal de 300 W de estilo SVT en su versión de los 90, con seis válvulas de salida 6550: lleno y cálido, y gruñe cuando lo fuerzas.
-- **Solid-State 400** es un cabezal de estilo 800RB de principios de los 90, con dos etapas de potencia, de 300 W y 100 W: limpio, firme y con pegada.
+- **Tube 300** (Ampeg SVT-CL) es un cabezal de 300 W en su versión de los 90, con seis válvulas de salida 6550: lleno y cálido, y gruñe cuando lo fuerzas.
+- **Solid-State 400** (Gallien-Krueger 800RB) es un cabezal de principios de los 90, con dos etapas de potencia, de 300 W y 100 W: limpio, firme y con pegada.
 - No tiene gabinete: pon un **IR Loader** después, con la IR de un gabinete de bajo, como un 8x10.
 - **Gain**, en Tube 300, ajusta el nivel del previo, y distorsiona al subirlo. **Master** define con qué fuerza se excita la etapa de potencia, que también distorsiona cuando está alto.
 - **Middle** realza o recorta los medios, en la frecuencia que elijas con los botones de **Mid 220** a **Mid 3k**.
@@ -97,3 +97,5 @@ Una IR registra cómo responde un espacio o un equipo a un solo clic, así que t
 - **Mix** equilibra la entrada y el sonido de la IR, de solo la entrada a solo el sonido de la IR; en medio, por ejemplo, mezcla una guitarra directa con su gabinete.
 - Sus [Custom Controls](curve-plugins.md#ventanas) pueden incluir Next IR y Previous IR.
 - Sin latencia, por larga que sea la IR. Una IR larga, como un auditorio, usa más CPU que una corta, como un gabinete, pero incluso una IR de 10 segundos en estéreo real a 96 kHz usa solo un pequeño porcentaje de un núcleo.
+
+Los nombres de productos y empresas de esta página son marcas de sus propietarios, que no están afiliados a Curve ni lo respaldan. Consulta [Nombres de productos](curve-plugins.md#nombres-de-productos).

@@ -48,3 +48,7 @@ Carregar um deles não liga nem desliga o efeito. Os presets do próprio Curve s
 ## Controles com MIDI Learn
 
 Consulte [Controle MIDI](midi-control.md) para ver o que cada plug-in disponibiliza.
+
+## Nomes de produtos
+
+Os nomes de produtos e empresas neste guia são marcas de seus respectivos donos. São usados só para identificar os equipamentos em cujos circuitos ou som os plug-ins do Curve se baseiam ou se inspiram. O Curve não é afiliado a essas empresas, nem patrocinado ou endossado por elas, e nenhuma delas forneceu, testou ou aprovou estes plug-ins. Os modelos são trabalho próprio do Curve e podem diferir dos equipamentos originais.

@@ -44,7 +44,7 @@ Nomme les accords d’un morceau pendant qu’il joue, pour que vous puissiez l�
 
 ## Pitch
 
-Décale la hauteur, pour transposer ou s’accorder sur une piste d’accompagnement, la fait plier avec une pédale d’expression, dans le style des pédales classiques de pitch bend, ou ajoute les octaves sous une note, comme les pédales d’octave analogiques classiques. Choisissez un modèle avec les boutons du haut.
+Décale la hauteur, pour transposer ou s’accorder sur une piste d’accompagnement, la fait plier avec une pédale d’expression, dans le style de pédales de pitch bend comme la DigiTech Whammy, ou ajoute les octaves sous une note, comme les pédales d’octave analogiques classiques. Choisissez un modèle avec les boutons du haut.
 
 - **Shift** décale tout le signal. **Semitones** le décale jusqu’à deux octaves dans un sens ou l’autre, et **Cents** l’affine, en centièmes de demi-ton. L’affichage en haut à droite de l’image indique où sort le A4 (440 Hz), pour voir l’accordage d’un coup d’œil. Placez Pitch sur votre instrument pour jouer dans une autre tonalité, ou sur une piste d’accompagnement, par exemple un Player, pour l’amener à votre accordage.
 - **Blend** règle le son décalé par rapport au vôtre. À 100 %, la valeur par défaut, vous n’entendez que le décalage. Baissez-le pour ramener votre propre note dessous, par exemple pour jouer avec une seconde voix une octave plus bas ou plus haut.
@@ -71,3 +71,5 @@ Cinq résonateurs accordés, comme en avaient les effets en rack de la fin des a
 - **Decay** règle combien de temps les notes résonnent, de 0,1 à 30 secondes (le temps pour baisser de 60 dB). **Tone** va du sombre, où les notes résonnent presque pures, au brillant, où chaque harmonique résonne avec elles. **Spread** répartit les cinq notes dans le champ stéréo, de toutes au centre jusqu'aux côtés.
 - **Mix** dose le son sec face aux résonateurs, du sec seul aux résonateurs seuls. Les résonateurs sonnent mieux avant un délai et une réverbération, comme sur les appareils en rack. Réactivé, le Resonator repart sans rien qui résonne.
 - Aucune latence. Il utilise très peu de CPU, et aucun tant qu'il n'y a pas de son.
+
+Les noms de produits et de sociétés cités sur cette page sont des marques de leurs propriétaires, qui ne sont pas affiliés à Curve et ne le cautionnent pas. Consultez [Noms de produits](curve-plugins.md#noms-de-produits).

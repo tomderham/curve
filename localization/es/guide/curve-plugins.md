@@ -48,3 +48,7 @@ Cargar uno no activa ni desactiva el efecto. Los presets de Curve guardan los aj
 ## Controles asignables por MIDI
 
 Consulta [Control MIDI](midi-control.md) para ver qué ofrece cada plug-in.
+
+## Nombres de productos
+
+Los nombres de productos y empresas de esta guía son marcas de sus respectivos propietarios. Se usan solo para identificar los equipos en cuyos circuitos o sonido se basan o se inspiran los plug-ins de Curve. Curve no está afiliado a esas empresas, ni cuenta con su patrocinio o respaldo, y ninguna de ellas ha suministrado, probado ni aprobado estos plug-ins. Los modelos son obra propia de Curve y pueden diferir de los equipos originales.

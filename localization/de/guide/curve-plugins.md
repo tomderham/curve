@@ -48,3 +48,7 @@ Beim Laden wird der Effekt weder ein- noch ausgeschaltet. Curves eigene Presets 
 ## Per MIDI Learn steuerbare Regler
 
 Unter [MIDI-Steuerung](midi-control.md) findest du, was jedes Plug-in bereitstellt.
+
+## Produktnamen
+
+Die Produkt- und Firmennamen in dieser Anleitung sind Marken ihrer jeweiligen Inhaber. Sie dienen nur dazu, die Geräte zu nennen, deren Schaltung oder Klang die Plug-ins von Curve nachbilden oder denen sie nachempfunden sind. Curve ist mit diesen Firmen nicht verbunden und wird von ihnen weder gesponsert noch unterstützt, und keine von ihnen hat diese Plug-ins geliefert, getestet oder genehmigt. Die Modelle sind Curves eigene Arbeit und können von den Originalgeräten abweichen.

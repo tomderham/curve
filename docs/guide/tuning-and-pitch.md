@@ -44,7 +44,7 @@ Listens to a loop, finds its chords, and suggests where to take them. It plays i
 
 ## Pitch
 
-Shifts the pitch, to transpose or to tune to a backing track, bends it with an expression pedal, in the style of the classic pitch-bending pedals, or adds the octaves below a note, as the classic analog octave pedals do. Choose one with the buttons at the top.
+Shifts the pitch, to transpose or to tune to a backing track, bends it with an expression pedal, in the style of pitch-bending pedals such as the DigiTech Whammy, or adds the octaves below a note, as the classic analog octave pedals do. Choose one with the buttons at the top.
 
 - **Shift** moves the whole signal. **Semitones** shifts it by up to two octaves either way, and **Cents** fine-tunes it, in hundredths of a semitone. The readout at the top right of the picture shows where A4 (440 Hz) comes out, so you can see the tuning at a glance. Put Pitch on your instrument to play in another key, or on a backing track, for example a Player, to bring the track to your tuning.
 - **Blend** sets the shifted sound against your own. At 100%, the default, you hear only the shift. Turn it down to bring your own note back under it, for example to play with a second voice an octave below or above.
@@ -71,3 +71,5 @@ Five tuned resonators, as late-1980s rack effects had. Each rings at a note, so 
 - **Decay** sets how long the notes ring, from 0.1 to 30 seconds (the time to fall by 60 dB). **Tone** goes from dark, where the notes ring almost pure, to bright, where every harmonic rings with them. **Spread** spreads the five notes across the stereo field, from all in the center to out to the sides.
 - **Mix** sets the dry sound against the resonators, from dry to all resonators. The resonators sound best placed before a delay and a reverb, as on the rack units. Switched back on, the Resonator starts with nothing ringing.
 - No latency. It uses very little CPU, and none while there's no sound.
+
+The product and company names on this page are trademarks of their owners, who aren't affiliated with Curve and don't endorse it. See [Product names](curve-plugins.md#product-names).

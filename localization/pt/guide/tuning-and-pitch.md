@@ -44,7 +44,7 @@ Ouve um loop, encontra seus acordes e sugere para onde levá-los. Ele também to
 
 ## Pitch
 
-Desloca a altura, para transpor ou afinar com uma faixa de acompanhamento, a dobra com um pedal de expressão, no estilo dos pedais clássicos de pitch bend, ou acrescenta as oitavas abaixo de uma nota, como os pedais clássicos de oitava analógicos. Escolha um modelo com os botões no topo.
+Desloca a altura, para transpor ou afinar com uma faixa de acompanhamento, a dobra com um pedal de expressão, no estilo de pedais de pitch bend como o DigiTech Whammy, ou acrescenta as oitavas abaixo de uma nota, como os pedais clássicos de oitava analógicos. Escolha um modelo com os botões no topo.
 
 - **Shift** desloca o sinal inteiro. **Semitones** o desloca em até duas oitavas para cima ou para baixo, e **Cents** faz o ajuste fino, em centésimos de semitom. O mostrador no canto superior direito da imagem mostra onde o A4 (440 Hz) sai, para você ver a afinação num relance. Coloque o Pitch no seu instrumento para tocar em outro tom, ou numa faixa de acompanhamento, por exemplo um Player, para trazer a faixa para a sua afinação.
 - **Blend** define o som deslocado em relação ao seu. Em 100%, o padrão, você ouve só o deslocamento. Abaixe-o para trazer sua própria nota de volta por baixo, por exemplo para tocar com uma segunda voz uma oitava abaixo ou acima.
@@ -71,3 +71,5 @@ Cinco ressonadores afinados, como os que tinham os efeitos de rack do fim dos an
 - **Decay** define por quanto tempo as notas soam, de 0,1 a 30 segundos (o tempo para cair 60 dB). **Tone** vai do escuro, em que as notas soam quase puras, ao brilhante, em que todos os harmônicos soam com elas. **Spread** espalha as cinco notas no campo estéreo, de todas no centro até as laterais.
 - **Mix** equilibra o som seco e os ressonadores, de só seco a só ressonadores. Os ressonadores soam melhor antes de um delay e de um reverb, como nos aparelhos de rack. Ao ser religado, o Resonator começa sem nada soando.
 - Sem latência. Usa muito pouca CPU, e nenhuma enquanto não há som.
+
+Os nomes de produtos e empresas nesta página são marcas de seus donos, que não são afiliados ao Curve nem o endossam. Consulte [Nomes de produtos](curve-plugins.md#nomes-de-produtos).

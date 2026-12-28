@@ -44,7 +44,7 @@ Escucha un loop, encuentra sus acordes y sugiere adónde llevarlos. También toc
 
 ## Pitch
 
-Desplaza el tono, para transponer o para afinar con una pista de acompañamiento, lo dobla con un pedal de expresión, al estilo de los clásicos pedales de pitch bend, o añade las octavas por debajo de una nota, como los clásicos pedales de octava analógicos. Elige un modelo con los botones de arriba.
+Desplaza el tono, para transponer o para afinar con una pista de acompañamiento, lo dobla con un pedal de expresión, al estilo de pedales de pitch bend como el DigiTech Whammy, o añade las octavas por debajo de una nota, como los clásicos pedales de octava analógicos. Elige un modelo con los botones de arriba.
 
 - **Shift** desplaza toda la señal. **Semitones** la desplaza hasta dos octavas en cualquier sentido, y **Cents** la afina con precisión, en centésimas de semitono. El indicador de arriba a la derecha de la imagen muestra dónde queda el A4 (440 Hz), para ver la afinación de un vistazo. Pon Pitch en tu instrumento para tocar en otra tonalidad, o en una pista de acompañamiento, por ejemplo un Player, para llevar la pista a tu afinación.
 - **Blend** ajusta el sonido desplazado frente al tuyo. Al 100 %, el predeterminado, solo oyes el desplazamiento. Bájalo para que tu propia nota vuelva a sonar debajo, por ejemplo para tocar con una segunda voz una octava más grave o más aguda.
@@ -71,3 +71,5 @@ Cinco resonadores afinados, como los que tenían los efectos de rack de finales 
 - **Decay** fija cuánto suenan las notas, de 0,1 a 30 segundos (el tiempo en caer 60 dB). **Tone** va de oscuro, donde las notas suenan casi puras, a brillante, donde suenan con todos sus armónicos. **Spread** reparte las cinco notas en el campo estéreo, desde todas en el centro hasta los lados.
 - **Mix** equilibra el sonido seco y los resonadores, de solo seco a solo resonadores. Los resonadores suenan mejor antes de un delay y una reverb, como en los equipos de rack. Al volver a activarlo, el Resonator empieza sin nada sonando.
 - Sin latencia. Usa muy poca CPU, y ninguna mientras no hay sonido.
+
+Los nombres de productos y empresas de esta página son marcas de sus propietarios, que no están afiliados a Curve ni lo respaldan. Consulta [Nombres de productos](curve-plugins.md#nombres-de-productos).

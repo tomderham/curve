@@ -98,3 +98,17 @@ Your head:
 - Loading one of its [presets](curve-plugins.md#presets-for-one-plug-in) leaves **Head** and **Pinna** as they are, as they fit your head rather than the room.
 
 After a change, Natural shows **Updating…** as it works out the new room, which can take a few seconds in a large, bare one. Until then you hear the settings before.
+
+### How Natural works out its room
+
+Natural doesn't play a recording of a room. It calculates one from your settings, as four impulse responses, from each speaker to each ear, and plays your sound through them with no latency. It assumes that your head stays in one position, facing the same way. They're made of these parts:
+
+- **The direct sound** comes from each speaker's direction, with the differences in time, level and tone between the ears that a dummy head has. They come from the University of York's SADIE II measurements.
+- **The first reflections** are worked out by the image-source method: each wall, the floor and the ceiling acts as an acoustic mirror, so a reflection is heard as another speaker behind it. Natural finds every path with up to three bounces, about 40 for each speaker. The path's length sets how late and how quiet it is, each surface it meets absorbs part of it, and the air takes a little treble. Speakers send less treble to the sides, so a path that leaves at an angle is duller. Each reflection then reaches the ears from its own direction, through the head.
+- **The surfaces** absorb a different share at each frequency, from published measurements, and from theory in the deepest bass. Bare walls are plasterboard and the bare floor concrete, or parquet with Wood. Treatment covers a growing share of each surface: with mineral-fiber panels, a bass trap on the rear wall and carpet, or, with Wood, slats on the side walls.
+- **Scattering** is what a wall sends back in every direction, rather than as a mirror would. Uneven surfaces scatter little in the bass and more higher up, and Natural follows a published curve for it. Reflections sets how strong it is: what a wall scatters is taken from the clear reflections and goes into the diffuse sound.
+- **The diffuse sound** is what's left once there are too many reflections to tell apart, coming from everywhere. It's noise, shaped in third-octave bands. Each band dies away in the time that Eyring's reverberation formula gives for the room's size, surfaces and air. How loud it is follows from the distance to the speakers, how widely they spread their sound and how much the room absorbs. It builds up as the first reflections arrive, and it's as alike at the two ears as it is for a real head: nearly the same in the bass, and different in the treble.
+- **The room's bass** is worked out separately, as low notes make a room resonate at particular frequencies, which noise can't imitate. Below the Schroeder frequency, about 100 Hz in the room Natural starts with, it follows every reflection until the sound has died away. Added together, they make the room's resonances, and the peaks and dips at your seat. Over the octave above, this blends into the other parts. A large, bare room has millions of these reflections, which is why it takes longest to update.
+- **The console** is too small to reflect long waves, so it reflects the mids and treble but little bass. In the same way, it shades you from the mids and treble of reflections that would pass through it.
+
+The room is always a rectangular box, empty but for the console.

@@ -44,7 +44,7 @@ Hört einem Loop zu, findet seine Akkorde und schlägt vor, wohin sie führen k�
 
 ## Pitch
 
-Verschiebt die Tonhöhe, um zu transponieren oder an einen Backing-Track anzupassen, biegt sie mit einem Expression-Pedal, im Stil der klassischen Pitch-Bend-Pedale, oder fügt die Oktaven unter einem Ton hinzu, wie die klassischen analogen Oktav-Pedale. Wähle eines der Modelle mit den Tasten oben aus.
+Verschiebt die Tonhöhe, um zu transponieren oder an einen Backing-Track anzupassen, biegt sie mit einem Expression-Pedal, im Stil von Pitch-Bend-Pedalen wie dem DigiTech Whammy, oder fügt die Oktaven unter einem Ton hinzu, wie die klassischen analogen Oktav-Pedale. Wähle eines der Modelle mit den Tasten oben aus.
 
 - **Shift** verschiebt das ganze Signal. **Semitones** verschiebt es um bis zu zwei Oktaven in jede Richtung, und **Cents** stimmt es fein, in Hundertsteln eines Halbtons. Die Anzeige oben rechts im Bild zeigt, wo A4 (440 Hz) herauskommt, so siehst du die Stimmung auf einen Blick. Setze Pitch auf dein Instrument, um in einer anderen Tonart zu spielen, oder auf einen Backing-Track, etwa einen Player, um den Track an deine Stimmung anzupassen.
 - **Blend** stellt den verschobenen Klang gegen deinen eigenen ein. Bei 100 %, der Voreinstellung, hörst du nur die Verschiebung. Dreh es herunter, um deinen eigenen Ton darunter zurückzuholen, zum Beispiel, um mit einer zweiten Stimme eine Oktave tiefer oder höher zu spielen.
@@ -71,3 +71,5 @@ Fünf gestimmte Resonatoren, wie sie Rack-Effekte der späten 1980er hatten. Jed
 - **Decay** legt fest, wie lange die Noten klingen, von 0,1 bis 30 Sekunden (die Zeit, in der sie um 60 dB abfallen). **Tone** reicht von dunkel, wo die Noten fast rein klingen, bis hell, wo jeder Oberton mitklingt. **Spread** verteilt die fünf Noten im Stereobild, von allen in der Mitte bis weit nach außen.
 - **Mix** stellt das trockene Signal gegen die Resonatoren, von trocken bis nur Resonatoren. Am besten klingen die Resonatoren vor einem Delay und einem Hall, wie bei den Rack-Geräten. Wieder eingeschaltet, beginnt der Resonator, ohne dass etwas nachklingt.
 - Keine Latenz. Er braucht sehr wenig CPU und gar keine, solange kein Signal anliegt.
+
+Die Produkt- und Firmennamen auf dieser Seite sind Marken ihrer Inhaber, die nicht mit Curve verbunden sind und es nicht unterstützen. Siehe [Produktnamen](curve-plugins.md#produktnamen).

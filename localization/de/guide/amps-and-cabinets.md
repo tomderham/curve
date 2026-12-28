@@ -6,10 +6,10 @@ Für einen Gitarren- oder Bassverstärker nimm den Guitar Amp oder den Bass Amp,
 
 Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve berechnet jeweils die ganze Schaltung nach dem Schaltplan: die Röhren, die Klangregelung, den Ausgangsübertrager, die Last der Lautsprecher und das Netzteil, dessen Spannung bei härterem Spiel einbricht. Einiges geben die Schaltpläne nicht an, etwa zu Übertragern und Lautsprechern; diese Werte stammen aus Messungen ähnlicher Teile oder sind geschätzt.
 
-- **British 100** ist ein 100-W-Lead-Topteil, die Schaltung der späten 1960er in der Neuauflage der frühen 1990er: zwei Kanäle, vier EL34-Endröhren und kein Master-Regler.
-- **British 30** ist ein 30-W-Combo im Stil des AC30 mit Top Boost, die Schaltung der 1960er in der Neuauflage der 1990er: clean glockig, und er verzerrt früh. Er hat vier EL84-Endröhren und keine Gegenkopplung, daher prägen seine Lautsprecher den Klang stärker.
-- **American 85** ist ein 85-W-Combo im Stil des Twin Reverb aus den 1960ern mit vier 6L6GC-Endröhren: laut und clean, mit abgesenkten Mitten, Federhall und Tremolo.
-- **American 100** ist ein 100-W-High-Gain-Verstärker im Stil des Tremoverb aus den 1990ern mit Master-Lautstärke, Federhall, Tremolo und vier 6L6GC-Endröhren.
+- **British 100** (Marshall 1959 Super Lead) ist ein 100-W-Lead-Topteil, die Schaltung der späten 1960er in der Neuauflage der frühen 1990er: zwei Kanäle, vier EL34-Endröhren und kein Master-Regler.
+- **British 30** (Vox AC30) ist ein 30-W-Combo mit Top Boost, die Schaltung der 1960er in der Neuauflage der 1990er: clean glockig, und er verzerrt früh. Er hat vier EL84-Endröhren und keine Gegenkopplung, daher prägen seine Lautsprecher den Klang stärker.
+- **American 85** (Fender Twin Reverb, AB763) ist ein 85-W-Combo aus den 1960ern mit vier 6L6GC-Endröhren: laut und clean, mit abgesenkten Mitten, Federhall und Tremolo.
+- **American 100** (Mesa/Boogie Tremoverb) ist ein 100-W-High-Gain-Verstärker aus den 1990ern mit Master-Lautstärke, Federhall, Tremolo und vier 6L6GC-Endröhren.
 - Er hat keine Box: Setze einen **IR Loader** mit einer Boxen-IR dahinter.
 - Die Reihe unter den Modellen legt fest, wo die Gitarre eingesteckt ist. British 100 und British 30 haben **Bright**, **Normal** oder **Bridged**: beide zugleich, mit einem kurzen Kabel dazwischen. **Plug Into** legt dann fest, in welchem Kanal die Gitarre steckt; das Kabel führt weiter zum anderen. Der Kanal am Ende des Kabels verliert etwas Höhen, daher klingt es mit der Gitarre in **Normal** etwas dunkler. Bei British 30 löschen sich die Bässe der beiden Kanäle teilweise aus, wie am Verstärker.
 - Der Kanal **Vib/Trem** von British 30 verbiegt mit **Vibrato** die Tonhöhe oder bewegt mit **Tremolo** den Pegel, in einer von drei Geschwindigkeiten. **Depth** stellt ein, wie stark beides wirkt, wie ein Trimmer im Inneren des Verstärkers.
@@ -34,8 +34,8 @@ Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve bere
 
 Zwei klassische Bassverstärker, einer mit Röhren und einer mit Transistoren. Wähle einen mit den Tasten oben. Wie beim Guitar Amp berechnet Curve jeweils die ganze Schaltung nach dem Schaltplan, mit Endstufe und Netzteil. Einiges geben die Schaltpläne nicht an, etwa zu Ausgangsübertrager und Lautsprechern von Tube 300; diese Werte stammen aus Datenblättern ähnlicher Teile oder sind geschätzt.
 
-- **Tube 300** ist ein 300-W-Topteil im SVT-Stil in der Ausführung der 1990er, mit sechs 6550-Endröhren: voll und warm, und knurrend, wenn du es forderst.
-- **Solid-State 400** ist ein Topteil im 800RB-Stil aus den frühen 1990ern mit zwei Endstufen, 300 W und 100 W: sauber, straff und druckvoll.
+- **Tube 300** (Ampeg SVT-CL) ist ein 300-W-Topteil in der Ausführung der 1990er, mit sechs 6550-Endröhren: voll und warm, und knurrend, wenn du es forderst.
+- **Solid-State 400** (Gallien-Krueger 800RB) ist ein Topteil aus den frühen 1990ern mit zwei Endstufen, 300 W und 100 W: sauber, straff und druckvoll.
 - Er hat keine Box: Setze einen **IR Loader** dahinter, mit der IR einer Bassbox, etwa einer 8x10.
 - **Gain**, bei Tube 300, stellt den Pegel der Vorstufe ein und verzerrt beim Aufdrehen. **Master** bestimmt, wie stark die Endstufe angesteuert wird; hoch aufgedreht verzerrt auch sie.
 - **Middle** hebt die Mitten an oder senkt sie ab, bei der Frequenz, die du mit den Tasten von **Mid 220** bis **Mid 3k** wählst.
@@ -97,3 +97,5 @@ Eine IR hält fest, wie ein Raum oder ein Gerät auf einen einzelnen Klick antwo
 - **Mix** stellt den Eingang gegen den Klang der IR, vom Eingang allein bis zum Klang der IR allein; dazwischen mischt es zum Beispiel eine direkte Gitarre mit ihrer Box.
 - Zu seinen [Custom Controls](curve-plugins.md#fenster) können Next IR und Previous IR gehören.
 - Keine Latenz, wie lang die IR auch ist. Eine lange IR, etwa ein Saal, braucht mehr CPU als eine kurze, etwa eine Box, aber selbst eine 10 Sekunden lange True-Stereo-IR bei 96 kHz braucht nur wenige Prozent eines Kerns.
+
+Die Produkt- und Firmennamen auf dieser Seite sind Marken ihrer Inhaber, die nicht mit Curve verbunden sind und es nicht unterstützen. Siehe [Produktnamen](curve-plugins.md#produktnamen).

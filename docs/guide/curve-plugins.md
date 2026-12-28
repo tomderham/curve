@@ -48,3 +48,7 @@ Loading one doesn't turn the effect on or off. Curve's own presets save every pl
 ## MIDI-learnable controls
 
 See [MIDI control](midi-control.md) for what each plug-in exposes.
+
+## Product names
+
+The product and company names in this guide are trademarks of their respective owners. They're used only to identify the equipment whose circuits or sound Curve's plug-ins are modeled on or styled after. Curve isn't affiliated with, sponsored by or endorsed by those companies, and none of them has supplied, tested or approved these plug-ins. The models are Curve's own work, and may differ from the original equipment.
