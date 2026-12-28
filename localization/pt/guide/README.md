@@ -11,7 +11,7 @@ O Curve é um host de plug-ins de áudio gratuito e leve para macOS. Ele roda na
 
 Salve cada configuração como um preset e alterne entre eles com um clique, uma tecla ou um footswitch.
 
-O Curve também traz cerca de 40 [plug-ins próprios](curve-plugins.md), o bastante para montar um rig completo de guitarra, baixo ou sintetizadores sem comprar mais nada: afinador, noise gate, compressores, drives, modelos de amplificador e gabinetes que você carrega de arquivos, modulação, delays e reverbs, além de looper, metrônomo e gravador.
+O Curve também traz cerca de 50 [plug-ins próprios](curve-plugins.md), o bastante para montar um rig completo de guitarra, baixo ou sintetizadores sem comprar mais nada: afinador, noise gate, compressores, drives, amplificadores de guitarra e baixo, modelos de amplificador e gabinetes que você carrega de arquivos, modulação, delays e reverbs, além de looper, metrônomo e gravador.
 
 ## Comece aqui
 

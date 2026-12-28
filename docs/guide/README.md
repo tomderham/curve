@@ -9,7 +9,7 @@ Curve is a free, lightweight audio plug-in host for macOS. It runs in the menu b
 
 Save each setup as a preset, and switch between them with a click, a key or a footswitch.
 
-Curve also comes with about 40 [plug-ins of its own](curve-plugins.md), enough to build a complete rig for guitar, bass or synths without buying anything else: a tuner, noise gate, compressors, drives, amp models and cabinets you load from files, modulation, delays and reverbs, plus a looper, metronome and recorder.
+Curve also comes with about 50 [plug-ins of its own](curve-plugins.md), enough to build a complete rig for guitar, bass or synths without buying anything else: a tuner, noise gate, compressors, drives, guitar and bass amps, amp models and cabinets you load from files, modulation, delays and reverbs, plus a looper, metronome and recorder.
 
 ## Get started
 
