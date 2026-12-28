@@ -101,6 +101,7 @@ private:
     static constexpr int ringBufferCapacity = 32768; // 2^15 samples: power-of-two alignment & fits inside L2/L3 cache
     juce::AbstractFifo fifo { ringBufferCapacity };
     juce::AudioBuffer<float> ringBuffer { maxTapChannels, ringBufferCapacity };
+    LoopbackFifo::PreparedChannels preparedChannels; // of ringBuffer and dropFadeBuffer
 
     std::atomic<bool> isCapturing { false };
     std::atomic<bool> isPrimed { false };

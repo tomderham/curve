@@ -828,7 +828,6 @@ OutputInterfaceLoopbackNode::OutputInterfaceLoopbackNode()
     : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       ringBuffer (maxTapChannels, ringBufferCapacity)
 {
-    ringBuffer.clear();
     if (auto* settings = getUserSettings())
         if (auto savedState = settings->getXmlValue ("audioDeviceState"))
             targetOutputDeviceName = savedState->getStringAttribute ("audioOutputDeviceName");
@@ -1092,6 +1091,14 @@ void OutputInterfaceLoopbackNode::prepareToPlay (double sampleRate, int samplesP
         restartFade.reset (sampleRate > 0.0 ? sampleRate : Curve::AudioConstants::defaultSampleRate, 0.3);
         restartFade.setCurrentAndTargetValue (1.0f);
     }
+
+    if (isActiveInGraph.load (std::memory_order_acquire))
+        preparedChannels.prepare (juce::jmin (maxTapChannels, getTotalNumOutputChannels()), [this] (int ch)
+        {
+            juce::FloatVectorOperations::clear (ringBuffer.getWritePointer (ch), ringBufferCapacity);
+            juce::FloatVectorOperations::clear (dropFadeBuffer.getWritePointer (ch), maxDropFade);
+        });
+
     resetBuffers();
 
     if (! isActiveInGraph.load (std::memory_order_acquire))
@@ -1132,7 +1139,7 @@ void OutputInterfaceLoopbackNode::pushCaptured (const float* const* channelData,
 
     // Only what the node gives out: the tap can have more channels, and the FIFO always does. It's
     // emptied when the node's channels change, as it's prepared again
-    int destChannels = juce::jmin (ringBuffer.getNumChannels(), getTotalNumOutputChannels());
+    int destChannels = juce::jmin (preparedChannels.get(), getTotalNumOutputChannels());
     int copyChannels = juce::jmin (destChannels, numChannels);
 
     for (int ch = 0; ch < copyChannels; ++ch)
@@ -1283,7 +1290,7 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
         if (wasPrimed)
         {
             const int fadeLength = juce::jmin (maxDropFade, (int) std::ceil (sr * 0.002));
-            const int channels = juce::jmin (buffer.getNumChannels(), ringBuffer.getNumChannels());
+            const int channels = juce::jmin (buffer.getNumChannels(), preparedChannels.get());
 
             for (int ch = 0; ch < channels; ++ch)
             {
@@ -1322,18 +1329,19 @@ void OutputInterfaceLoopbackNode::readCapturedAudio (juce::AudioBuffer<float>& b
         
         if (size1 + size2 > 0)
         {
-            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            const int channels = juce::jmin (buffer.getNumChannels(), preparedChannels.get());
+
+            for (int ch = 0; ch < channels; ++ch)
             {
-                if (size1 > 0 && ch < ringBuffer.getNumChannels())
+                if (size1 > 0)
                     buffer.copyFrom (ch, 0, ringBuffer.getReadPointer(ch, start1), size1);
-                if (size2 > 0 && ch < ringBuffer.getNumChannels())
+                if (size2 > 0)
                     buffer.copyFrom (ch, size1, ringBuffer.getReadPointer(ch, start2), size2);
             }
             fifo.finishedRead (size1 + size2);
 
             if (dropCrossfade.isActive())
             {
-                const int channels = juce::jmin (buffer.getNumChannels(), ringBuffer.getNumChannels());
                 for (int ch = 0; ch < channels; ++ch)
                     dropCrossfade.apply (buffer.getWritePointer (ch), dropFadeBuffer.getReadPointer (ch), maxDropFade, numSamplesToRead);
                 dropCrossfade.advance (numSamplesToRead);

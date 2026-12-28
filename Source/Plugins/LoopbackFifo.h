@@ -14,6 +14,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 
@@ -138,5 +139,33 @@ namespace LoopbackFifo
         }
 
         void advance (int numFrames) { done = std::min (length, done + numFrames); }
+    };
+
+    /**
+        How many of the FIFO's channels can be used. It has room for the most a tap can have, but
+        memory is only taken up once it's written to, so only the channels a node gives out are:
+        cleared as the node is prepared, never first touched on the audio thread, where macOS
+        would have to find the memory during a block.
+    */
+    class PreparedChannels
+    {
+    public:
+        /** Any thread: the audio thread uses channels below this only. */
+        int get() const noexcept { return prepared.load (std::memory_order_acquire); }
+
+        /** Not the audio thread: clear (channel) is called for each one not prepared before. Those
+            that were stay so, and aren't touched, as the audio thread may be using them. */
+        template <typename Clear>
+        void prepare (int numChannels, Clear&& clear)
+        {
+            for (int ch = get(); ch < numChannels; ++ch)
+            {
+                clear (ch);
+                prepared.store (ch + 1, std::memory_order_release);
+            }
+        }
+
+    private:
+        std::atomic<int> prepared { 0 };
     };
 }

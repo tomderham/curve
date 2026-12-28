@@ -131,6 +131,31 @@ int testNeverFull()
     return ok ? 0 : 1;
 }
 
+// The node's channels as its layout changes: each cleared once, before it can be used, and never
+// again, as the audio thread may be using it
+int testPreparedChannels()
+{
+    LoopbackFifo::PreparedChannels channels;
+    std::vector<int> cleared;
+    bool usableTooSoon = false;
+
+    const auto prepare = [&] (int n)
+    {
+        channels.prepare (n, [&] (int ch)
+        {
+            usableTooSoon |= ch < channels.get();
+            cleared.push_back (ch);
+        });
+        return channels.get();
+    };
+
+    const bool ok = channels.get() == 0 && prepare (0) == 0 && prepare (2) == 2 && prepare (2) == 2
+                    && prepare (6) == 6 && prepare (1) == 6 && prepare (6) == 6
+                    && cleared == std::vector<int> { 0, 1, 2, 3, 4, 5 } && ! usableTooSoon;
+    std::printf ("%-4s %-44s\n", ok ? "ok" : "FAIL", "channels cleared once, before they're used");
+    return ok ? 0 : 1;
+}
+
 int main()
 {
     constexpr double jitter = 48.0; // 1 ms at 48 kHz on each thread
@@ -316,6 +341,7 @@ int main()
 
     failures += testTapTrouble();
     failures += testNeverFull();
+    failures += testPreparedChannels();
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;
