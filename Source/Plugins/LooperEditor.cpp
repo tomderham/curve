@@ -377,8 +377,10 @@ public:
         // The screen takes the rest: what it's doing on top, then the loop, if there's room
         screenArea = r;
         auto screen = r.reduced (10, 6);
-        const bool showsWave = screen.getHeight() >= statusHeight + 4 + minWaveHeight / 2;
-        statusArea = screen.removeFromTop (showsWave ? statusHeight : screen.getHeight());
+        // In a short one, what it's doing goes on one line, to leave room for the loop
+        const auto roomForStatus = screen.getHeight() - 4 - minWaveHeight / 2;
+        const bool showsWave = roomForStatus >= minStatusHeight;
+        statusArea = screen.removeFromTop (! showsWave ? screen.getHeight() : roomForStatus >= statusHeight ? statusHeight : minStatusHeight);
         waveArea = showsWave ? screen.withTrimmedTop (4).withTrimmedBottom (4) : juce::Rectangle<int>();
 
         if (showsOptions)
@@ -503,6 +505,24 @@ private:
         return detail;
     }
 
+    /*  Scales the loop to its loudest part, so a quiet one, e.g. a guitar's at -20 dBFS, is seen
+        being recorded, however small the window. Only so far, so noise alone still looks like silence.
+    */
+    void scaleOverview (bool recording)
+    {
+        auto peak = overview.empty() ? 0.0f : *std::max_element (overview.begin(), overview.end());
+
+        // While recording, the scale only ever goes down: the columns' peaks vary a little as they
+        // come to stand for more time, which would make it all shiver
+        peak = recordingPeak = recording ? juce::jmax (peak, recordingPeak) : peak;
+
+        constexpr float tallest = 0.9f, quietest = 0.03f;   // about -30 dBFS
+
+        if (peak < tallest)
+            for (auto& column : overview)
+                column *= tallest / juce::jmax (peak, quietest);
+    }
+
     void timerCallback() override
     {
         const auto s = looper.getState();
@@ -514,6 +534,8 @@ private:
             looper.getOverview (overview, juce::jmax (1, waveArea.getWidth() / 3));
         else
             overview.clear();
+
+        scaleOverview (s == State::recording);
 
         // Overdubbing: how far it's gone round since it started, to show what it's recorded over
         if (s == State::overdubbing && length > 0)
@@ -788,6 +810,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> panelArea, screenArea, statusArea, waveArea;
     std::vector<float> overview;
+    float recordingPeak = 0.0f;   // the loudest so far, for the scale it's drawn at
     DrawnState statusDrawn, waveDrawn;
 
     // Overdubbing: where it started, and how far round it's gone since, in the loop's samples
