@@ -301,7 +301,7 @@ void checkSpreadMatch (const char* name, const Controls& a, const Controls& b)
     model->setControls (b);
     const auto moved = levels (*model);
     // The pedals' Gain and Drive glide at their own pace, all the way at once: some louder on the way
-    checkRange (label ("moved, its loudest over both ends, dB").c_str(), highest (moved) - std::max (endA, endB), -1.0, 8.0);
+    checkRange (label ("moved, its loudest over both ends, dB").c_str(), highest (moved) - std::max (endA, endB), -1.0, 6.0);
     checkRange (label ("... ends as if prepared there, dB apart").c_str(), moved.back() - endB, -0.05, 0.05);
     size_t settled = moved.size();
     while (settled > 0 && std::abs (moved[settled - 1] - endB) < 0.5)
@@ -345,6 +345,58 @@ int main()
         high.driveDb = 24.0;
         checkSpreadMatch<Distortion> ("Distortion up", low, high);
         checkSpreadMatch<Distortion> ("Distortion down", high, low);
+    }
+
+    // One control moved at once, short of end to end for Gain: hardly any louder on the way
+    {
+        const auto checkMove = [] (const char* name, auto model, double gainA, double driveA, double gainB, double driveB)
+        {
+            double worst = -1000.0;
+            for (const double dBFS : { -50.0, -40.0, -30.0, -18.0 })
+            {
+                auto controls = model.controls();
+                controls.gain = gainA;
+                controls.driveDb = driveA;
+                model.setControls (controls);
+                model.prepare (48000.0, 1);
+                std::vector<double> levels;
+                const auto run = [&]
+                {
+                    levels.clear();
+                    auto out = sine (1000.0, std::pow (10.0, dBFS / 20.0), 24000, 48000.0);
+                    for (size_t at = 0; at + 64 <= out.size(); at += 64)
+                    {
+                        float* channels[] = { out.data() + at };
+                        model.process (channels, 1, 64);
+                    }
+                    for (size_t at = 0; at + 48 <= out.size() - 64; at += 48)
+                    {
+                        double sum = 0.0;
+                        for (size_t i = 0; i < 48; ++i)
+                            sum += (double) out[at + i] * out[at + i];
+                        levels.push_back (dbOf (std::sqrt (sum / 48.0)));
+                    }
+                };
+                run();
+                const double before = levels.back();
+                controls.gain = gainB;
+                controls.driveDb = driveB;
+                model.setControls (controls);
+                run();
+                worst = std::max (worst, *std::max_element (levels.begin(), levels.end()) - std::max (before, levels.back()));
+            }
+            checkRange ((std::string (name) + ", its loudest over both ends, dB").c_str(), worst, -0.1, 2.0);
+        };
+        Overdrive asymmetric;
+        OverdriveControls c;
+        c.variant = 1;
+        asymmetric.setControls (c);
+        checkMove ("Overdrive: Drive 0 to 24 dB", Overdrive(), 0.5, 0.0, 0.5, 24.0);
+        checkMove ("Overdrive: Drive 24 to 0 dB", Overdrive(), 0.5, 24.0, 0.5, 0.0);
+        checkMove ("Overdrive, Asymmetric: Drive 24 to 0 dB", asymmetric, 0.5, 24.0, 0.5, 0.0);
+        checkMove ("Overdrive, Asymmetric: Gain 10% to 0", asymmetric, 0.1, 0.0, 0.0, 0.0);
+        checkMove ("Distortion: Gain 10% to 0", Distortion(), 0.1, 0.0, 0.0, 0.0);
+        checkMove ("Distortion: Gain 0 to 10%", Distortion(), 0.0, 0.0, 0.1, 0.0);
     }
 
     //==============================================================================

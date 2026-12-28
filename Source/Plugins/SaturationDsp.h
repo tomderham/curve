@@ -1676,7 +1676,8 @@ public:
             reverse = k.reverse;
         }
 
-        void setGain (const Circuit& k, double setting) noexcept { conductance = 1.0 / k.feedbackR (setting); }
+        void setGain (const Circuit& k, double setting) noexcept { setFeedbackR (k.feedbackR (setting)); }
+        void setFeedbackR (double ohms) noexcept { conductance = 1.0 / ohms; }
 
         void setTone (const Circuit& k, double setting) noexcept
         {
@@ -1845,15 +1846,15 @@ public:
             if (gain.moving())
             {
                 gain.step (smoothing);
-                coefficients.setGain (circuitFor (activeVariant), gain.current);
+                coefficients.setFeedbackR (std::exp (gain.current));
             }
             if (tone.moving())
             {
                 tone.step (smoothing);
                 coefficients.setTone (circuitFor (activeVariant), tone.current);
             }
-            const double in = drive.current * Pedal::voltsAtFullScale;
-            const double out = appear.current * levelMatch.current * level.current / Pedal::voltsAtFullScale;
+            const double in = std::exp (drive.current) * Pedal::voltsAtFullScale;
+            const double out = appear.current * std::exp (levelMatch.current) * level.current / Pedal::voltsAtFullScale;
 
             for (int c = 0; c < count; ++c)
             {
@@ -1881,7 +1882,7 @@ private:
     {
         const auto& k = circuitFor (activeVariant);
         coefficients.setRate (k, factor * sampleRate);
-        coefficients.setGain (k, gain.current);
+        coefficients.setFeedbackR (std::exp (gain.current));
         coefficients.setTone (k, tone.current);
         for (auto& ch : channels)
         {
@@ -1901,8 +1902,8 @@ private:
     void goTo (const OverdriveControls& c) noexcept
     {
         wantedVariant = std::clamp (c.variant, 0, 1);
-        drive.target = gainFor (c.driveDb);
-        gain.target = std::clamp (c.gain, 0.0, 1.0);
+        drive.target = std::log (gainFor (c.driveDb));
+        gain.target = std::log (circuitFor (wantedVariant).feedbackR (std::clamp (c.gain, 0.0, 1.0)));
     }
 
     void updateLevelMatch (int maxSteps) noexcept
@@ -1910,7 +1911,7 @@ private:
         if (! match.update (target, maxSteps))
             return;
         goTo (match.controls());
-        levelMatch.target = Pedal::levelMatchFor (match.gain());
+        levelMatch.target = std::log (Pedal::levelMatchFor (match.gain()));
         if (appear.target < 1.0)   // the first since a reset, from silence
         {
             appear.target = 1.0;
@@ -1922,7 +1923,9 @@ private:
     OverdriveControls target;
     SpreadLevelMatch<OverdriveControls, Reference> match;
     int activeVariant = 0, wantedVariant = 0;
-    Smoothed drive, gain, tone, levelMatch, level;
+    Smoothed tone, level;
+    Smoothed drive, gain, levelMatch;   // natural logs, so as one rises the other falls as much, all the way.
+                                        // gain: of the feedback resistance, which the pot sets
     Smoothed appear;   // 0 until there's a level match, then 1
     Coefficients coefficients;
     std::vector<Channel> channels;
@@ -2019,11 +2022,13 @@ public:
 
         static constexpr double theta() noexcept { return Pedal::theta; }
 
-        void setGain (double setting) noexcept
+        void setGain (double setting) noexcept { setFeedbackR (feedbackR (setting)); }
+
+        void setFeedbackR (double ohms) noexcept
         {
             Pedal::Matrix3 a;
             Pedal::Vector3 b;
-            feedbackStateSpace (feedbackR (setting), a, b);
+            feedbackStateSpace (ohms, a, b);
             const double t = period, th = theta();
             Pedal::Matrix3 minus = Pedal::identity3(), plus = Pedal::identity3();
             for (size_t i = 0; i < 3; ++i)
@@ -2239,7 +2244,7 @@ public:
         gain.snap();
         tone.snap();
         coefficients.setRate (factor * sampleRate);
-        coefficients.setGain (gain.current);
+        coefficients.setFeedbackR (std::exp (gain.current));
         coefficients.setTone (tone.current);
         for (auto& ch : channels)
         {
@@ -2278,15 +2283,15 @@ public:
             if (gain.moving())
             {
                 gain.step (smoothing);
-                coefficients.setGain (gain.current);
+                coefficients.setFeedbackR (std::exp (gain.current));
             }
             if (tone.moving())
             {
                 tone.step (smoothing);
                 coefficients.setTone (tone.current);
             }
-            const double in = drive.current * Pedal::voltsAtFullScale;
-            const double out = appear.current * levelMatch.current * level.current / Pedal::voltsAtFullScale;
+            const double in = std::exp (drive.current) * Pedal::voltsAtFullScale;
+            const double out = appear.current * std::exp (levelMatch.current) * level.current / Pedal::voltsAtFullScale;
 
             for (int c = 0; c < count; ++c)
             {
@@ -2318,8 +2323,8 @@ private:
     /** What the level match depends on: to these controls, once it's been measured for them. */
     void goTo (const DistortionControls& c) noexcept
     {
-        drive.target = gainFor (c.driveDb);
-        gain.target = std::clamp (c.gain, 0.0, 1.0);
+        drive.target = std::log (gainFor (c.driveDb));
+        gain.target = std::log (feedbackR (std::clamp (c.gain, 0.0, 1.0)));
     }
 
     void updateLevelMatch (int maxSteps) noexcept
@@ -2327,7 +2332,7 @@ private:
         if (! match.update (target, maxSteps))
             return;
         goTo (match.controls());
-        levelMatch.target = Pedal::levelMatchFor (match.gain());
+        levelMatch.target = std::log (Pedal::levelMatchFor (match.gain()));
         if (appear.target < 1.0)   // the first since a reset, from silence
         {
             appear.target = 1.0;
@@ -2338,7 +2343,9 @@ private:
 
     DistortionControls target;
     SpreadLevelMatch<DistortionControls, Reference> match;
-    Smoothed drive, gain, tone, levelMatch, level;
+    Smoothed tone, level;
+    Smoothed drive, gain, levelMatch;   // natural logs, so as one rises the other falls as much, all the way.
+                                        // gain: of the feedback resistance, which the pot sets
     Smoothed appear;   // 0 until there's a level match, then 1
     Coefficients coefficients;
     std::vector<Channel> channels;
