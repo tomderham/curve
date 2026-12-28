@@ -378,6 +378,12 @@ public:
         isFadedOut.store (false, std::memory_order_release);
     }
 
+    /** Fading out, or faded out, until startFadeIn(). */
+    bool isHeldSilent() const
+    {
+        return targetGain.load (std::memory_order_acquire) <= 0.0f;
+    }
+
     bool isFullyFadedOut() const
     {
         return isFadedOut.load (std::memory_order_acquire);
@@ -692,6 +698,10 @@ public:
     /** The bus's width, a setting the same for every preset: sets both ends to it. */
     void setMasterBusChannels (int);
 
+    /** A node changing its own buses (Curve::NodeBuses), in whichever graph has it: faded out around
+        it, as that graph is prepared again. False if neither has it. */
+    bool changeNodeBuses (AudioProcessor&, const std::function<void()>& change);
+
     //==============================================================================
     void propagateDeviceSettingsToNodes();
 
@@ -743,6 +753,9 @@ private:
     FadingAudioProcessorPlayer graphPlayer;
     MidiKeyboardState keyState;
     bool isInPresetTransition = false;
+
+    /** Waits for a fade out that's been started, for as long as it can take while the device runs. */
+    void waitForFadeOut (const std::function<bool()>& isFadedOut) const;
     bool hasLoadedMaster = false;
     bool masterWindowsDue = false;
     MidiOutput* midiOutput = nullptr;

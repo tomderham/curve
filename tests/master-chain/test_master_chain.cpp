@@ -78,6 +78,27 @@ int main()
     using namespace Curve::Master;
 
     {
+        // Fewer channels than the block before: what's left of the others isn't heard
+        auto bus = std::make_unique<Bus>();
+        std::vector<float> ones (block, 1.0f), out[3];
+        const float* sent[] { ones.data(), ones.data(), ones.data() };
+        float* read[3];
+        for (int ch = 0; ch < 3; ++ch) { out[ch].assign (block, 9.0f); read[ch] = out[ch].data(); }
+
+        bus->begin();
+        bus->write (sent, 3, block);
+        bus->applyGain (0.5f);
+        bus->read (read, 3, block);
+        check ("bus: every channel sent is given out, with the fade", out[0][0] == 0.5f && out[2][block - 1] == 0.5f);
+
+        bus->begin();
+        bus->write (sent, 1, block);
+        bus->applyGain (block, [] (int) { return 0.25f; });
+        bus->read (read, 3, block);
+        check ("bus: channels not sent this block are silent", out[0][5] == 0.25f && out[1][0] == 0.0f && out[2][block - 1] == 0.0f);
+    }
+
+    {
         Rig rig;
         Outputs o;
         rig.run (o, 0.25f, 0.5f, false);

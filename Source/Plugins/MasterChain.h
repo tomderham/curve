@@ -48,7 +48,7 @@ public:
     static void setNumChannels (int n)      { numChannels().store (std::clamp (n, 1, maxBusChannels), std::memory_order_relaxed); }
 
     /** Each callback, before the preset's graph runs: nothing's been sent yet. */
-    void begin() noexcept                   { numWritten = 0; }
+    void begin() noexcept                   { numWritten = numChannelsWritten = 0; }
 
     /** The Master node: what reaches it, this block. */
     void write (const float* const* channels, int numChannelsIn, int numSamples) noexcept
@@ -64,10 +64,8 @@ public:
                 std::fill (data[ch], data[ch] + numSamples, 0.0f);
         }
 
-        for (int ch = numChannelsIn; ch < maxBusChannels; ++ch)
-            std::fill (data[ch], data[ch] + numSamples, 0.0f);
-
         numWritten = numSamples;
+        numChannelsWritten = numChannelsIn;
     }
 
     /** The From Preset node: what the Master node sent this block, or silence if nothing was. */
@@ -78,7 +76,7 @@ public:
             if (channels[ch] == nullptr)
                 continue;
 
-            const int fromBus = ch < maxBusChannels ? std::min (numSamples, numWritten) : 0;
+            const int fromBus = ch < numChannelsWritten ? std::min (numSamples, numWritten) : 0;
 
             if (fromBus > 0)
                 std::memcpy (channels[ch], data[ch], sizeof (float) * (size_t) fromBus);
@@ -99,14 +97,14 @@ public:
         {
             const float g = gainForSample (s);
 
-            for (int ch = 0; ch < maxBusChannels; ++ch)
+            for (int ch = 0; ch < numChannelsWritten; ++ch)
                 data[ch][s] *= g;
         }
     }
 
     void applyGain (float gain) noexcept
     {
-        for (int ch = 0; ch < maxBusChannels; ++ch)
+        for (int ch = 0; ch < numChannelsWritten; ++ch)
             for (int s = 0; s < numWritten; ++s)
                 data[ch][s] *= gain;
     }
@@ -126,7 +124,7 @@ private:
     }
 
     float data[maxBusChannels][maxBlockSize] {};
-    int numWritten = 0;
+    int numWritten = 0, numChannelsWritten = 0;     // this block. Channels past those are silent
 };
 
 //==============================================================================
@@ -214,6 +212,7 @@ public:
     // Message thread
     void setWanted (bool shouldRun) noexcept   { wanted.store (shouldRun); }
     bool isWanted() const noexcept             { return wanted.load(); }
+    bool isSwitching() const noexcept          { return switching.load(); }
     void startSwitch() noexcept                { switching.store (true); fadedOut.store (! runningForUI.load()); }
     void endSwitch() noexcept                  { switching.store (false); }
 

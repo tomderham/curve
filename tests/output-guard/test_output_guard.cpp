@@ -194,6 +194,18 @@ int main()
         r.run (1.0, 8.0, 0.9);
         check ("turned on again, it mutes", r.muted);
     }
+    {
+        Rig r;
+        r.run (5.0, -60.0);
+        OutputGuard::enabled.store (false);
+        r.run (5.0, -60.0);
+        OutputGuard::enabled.store (true);
+        r.run (12.0, -6.0, 0.9);
+        check ("interrupted as it's turned on again, playing isn't touched, as what was before isn't known", r.watched && ! r.changed && r.finished);
+        r.run (240.0, -60.0);
+        r.run (1.0, -6.0, 0.9);
+        check ("but it's known again after that", r.muted);
+    }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

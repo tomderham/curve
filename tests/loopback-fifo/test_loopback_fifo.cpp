@@ -3,6 +3,7 @@
 // Build and run: tests/loopback-fifo/run.sh
 
 #include "../../Source/Plugins/LoopbackFifo.h"
+#include "../../Source/Plugins/LoopbackRing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -99,6 +100,35 @@ static int testTapTrouble()
     expect ("but not while Curve misses every other block", ! isTapTrouble (157, 470, 2500));
     expect ("nor is a drop now and then", ! isTapTrouble (9, 0, 1000) && ! isTapTrouble (12, 0, 10000));
     return failures;
+}
+
+// However far behind the node gets, what the ring gives it at once fits: the FIFO never fills, so
+// nothing is lost without the crossfade of a drop. The ring gives half its frames at most, or else
+// starts again from the newest (LoopbackRing::Reader)
+int testNeverFull()
+{
+    std::mt19937 rng (3);
+    const int sizes[] { 16, 32, 64, 100, 128, 256, 480, 512, 1024, 2048, 4096 };
+    const auto oneOf = [&] { return sizes[rng() % std::size (sizes)]; };
+    int fullest = 0, ready = 0;
+    bool primed = false;
+
+    for (int i = 0; i < 4000000; ++i)
+    {
+        const int block = oneOf(), chunk = oneOf();
+        const int limit = LoopbackRing::capacity / 2;
+        ready += rng() % 3 == 0 ? limit : std::min (limit, (int) (rng() % 4) * chunk);
+        fullest = std::max (fullest, ready);
+
+        const int minCushion = rng() % 2 == 0 ? 240 : 960;     // 5 ms at 48 and 192 kHz
+        const auto p = LoopbackFifo::plan (ready, primed, block, chunk, capacity, minCushion);
+        ready -= p.drop + p.read;
+        primed = p.primed;
+    }
+
+    const bool ok = fullest <= capacity - 1;    // a FIFO holds one less than its size
+    std::printf ("%-4s %-44s at most %d of %d\n", ok ? "ok" : "FAIL", "never full, with sizes up to 4096", fullest, capacity - 1);
+    return ok ? 0 : 1;
 }
 
 int main()
@@ -285,6 +315,7 @@ int main()
     }
 
     failures += testTapTrouble();
+    failures += testNeverFull();
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

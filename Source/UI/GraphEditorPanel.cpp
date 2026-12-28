@@ -3980,19 +3980,14 @@ void GraphDocumentComponent::init()
     // A node changing its own inputs (the A/B Switch): in whichever graph has it
     Curve::NodeBuses::handler() = [this] (AudioProcessor& processor, const Curve::NodeBuses::Change& change)
     {
-        for (auto* g : { graph.get(), masterGraph.get() })
-        {
-            if (g != nullptr && g->changeNodeBuses (processor, change))
-            {
-                for (auto* panel : { graphPanel.get(), masterPanel.get() })
-                    if (panel != nullptr)
-                        panel->updateComponents();
+        if (! changeNodeBuses (processor, change))
+            return false;
 
-                return true;
-            }
-        }
+        for (auto* panel : { graphPanel.get(), masterPanel.get() })
+            if (panel != nullptr)
+                panel->updateComponents();
 
-        return false;
+        return true;
     };
 
     graphPanel->updateComponents();
@@ -4448,9 +4443,7 @@ void GraphDocumentComponent::setMasterBusChannels (int numChannels)
     if (hasDevice)
     {
         startMasterTransition();
-
-        for (int i = 0; i < 6 && ! isMasterTransitionFadedOut(); ++i)
-            Thread::sleep (5);
+        waitForFadeOut ([this] { return isMasterTransitionFadedOut(); });
     }
 
     Bus::setNumChannels (numChannels);
@@ -4463,6 +4456,56 @@ void GraphDocumentComponent::setMasterBusChannels (int numChannels)
 
     if (hasDevice)
         endMasterTransition();
+}
+
+bool GraphDocumentComponent::changeNodeBuses (AudioProcessor& processor, const std::function<void()>& change)
+{
+    const auto isIn = [&processor] (const auto& g) { return g != nullptr && g->hasNodeFor (processor); };
+    const bool isInMaster = isIn (masterGraph);
+
+    if (! isInMaster && ! isIn (graph))
+        return false;
+
+    auto& changing = isInMaster ? *masterGraph : *graph;
+
+    if (deviceManager.getCurrentAudioDevice() == nullptr)
+        return changing.changeNodeBuses (processor, change);
+
+    // Something else that has faded it out, e.g. a preset loading, fades it in again itself
+    const bool isHeld = isInMaster ? graphPlayer.getMasterChain().isSwitching() : graphPlayer.isHeldSilent();
+
+    if (! isHeld)
+    {
+        if (isInMaster)
+            startMasterTransition();
+        else
+            graphPlayer.startFadeOut();
+    }
+
+    waitForFadeOut ([this, isInMaster] { return isInMaster ? isMasterTransitionFadedOut() : graphPlayer.isFullyFadedOut(); });
+    changing.changeNodeBuses (processor, change);
+
+    if (! isHeld)
+    {
+        if (isInMaster)
+            endMasterTransition();
+        else
+            graphPlayer.startFadeIn();
+    }
+
+    return true;
+}
+
+void GraphDocumentComponent::waitForFadeOut (const std::function<bool()>& isFadedOut) const
+{
+    // The fade's 20 ms, begun with the next block and seen once the last one's done
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto rate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+    const auto blockMs = rate > 0.0 ? 1000.0 * device->getCurrentBufferSizeSamples() / rate : 0.0;
+    const auto deadline = Time::getMillisecondCounterHiRes() + 30.0 + 2.0 * blockMs;
+
+    while (! isFadedOut() && Time::getMillisecondCounterHiRes() < deadline)
+        Thread::sleep (2);
 }
 
 void GraphDocumentComponent::applyMultiCoreProcessing()

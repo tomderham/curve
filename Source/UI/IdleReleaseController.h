@@ -31,11 +31,17 @@ namespace IdleAudioActivity
 {
     inline std::atomic<juce::uint32> lastNonSilentMs { 0 };
 
+    // Whether anyone wants to know: only while idle release is on
+    inline std::atomic<bool> isMeasuring { false };
+
     // ~ -100 dBFS: below this a block counts as silence
     constexpr float silenceThreshold = 1.0e-5f;
 
     inline void noteBlock (const float* const* channels, int numChannels, int numSamples) noexcept
     {
+        if (! isMeasuring.load (std::memory_order_relaxed))
+            return;
+
         for (int ch = 0; ch < numChannels; ++ch)
         {
             if (channels[ch] == nullptr)

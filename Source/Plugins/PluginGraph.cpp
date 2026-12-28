@@ -1145,11 +1145,15 @@ void PluginGraph::applyMasterBusWidth()
     changed();
 }
 
+bool PluginGraph::hasNodeFor (const AudioProcessor& processor) const
+{
+    const auto& nodes = graph.getNodes();
+    return std::any_of (nodes.begin(), nodes.end(), [&processor] (auto* node) { return node->getProcessor() == &processor; });
+}
+
 bool PluginGraph::changeNodeBuses (AudioProcessor& processor, const std::function<void()>& change)
 {
-    const auto nodes = graph.getNodes();
-
-    if (std::none_of (nodes.begin(), nodes.end(), [&processor] (auto* node) { return node->getProcessor() == &processor; }))
+    if (! hasNodeFor (processor))
         return false;
 
     // As applyMasterBusWidth()

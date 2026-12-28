@@ -121,6 +121,9 @@ public:
         and drops connections to channels it no longer has. */
     void applyMasterBusWidth();
 
+    /** Whether a node of this graph has this processor. */
+    bool hasNodeFor (const AudioProcessor&) const;
+
     /** A node in this graph changing its own buses (Curve::NodeBuses): the graph released and
         prepared again around the change, and connections left without pins dropped. False, and
         nothing done, if the node isn't in this graph. */

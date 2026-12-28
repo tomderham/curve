@@ -199,6 +199,7 @@ IdleReleaseController::IdleReleaseController (juce::AudioDeviceManager& dm, Busy
 IdleReleaseController::~IdleReleaseController()
 {
     isAlive->store (false, std::memory_order_release);
+    IdleAudioActivity::isMeasuring.store (false, std::memory_order_relaxed);
     stopTimer();
     defaultOutputNotifier.reset();
     wakeListeners.clear();
@@ -227,6 +228,7 @@ void IdleReleaseController::setEnabledInSettings (bool shouldBeEnabled)
 void IdleReleaseController::settingsChanged()
 {
     enabled = isEnabledInSettings();
+    IdleAudioActivity::isMeasuring.store (enabled, std::memory_order_relaxed);
 
     // Restart the silence countdown so enabling the setting never releases instantly
     IdleAudioActivity::markActiveNow();

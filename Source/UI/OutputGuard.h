@@ -77,22 +77,30 @@ namespace OutputGuard
             if (numSamples <= 0)
                 return Event::none;
 
-            const bool on = enabled.load (std::memory_order_relaxed);
+            // Turned off, it lets go of what it was holding, and doesn't measure anything. Turned on
+            // again, it doesn't know how loud it was before, so an interruption right then is held to
+            // full scale, as when something else is about to be played
+            if (! enabled.load (std::memory_order_relaxed))
+            {
+                watching = false;
+                muteLeft = 0.0;
+                nextMute = muteSeconds;
+                level = loudest = 0.0;
+                expectsOther = true;
+
+                if (gain != 1.0f)
+                    apply (channels, numChannels, numSamples, 1.0f, true, (float) (numSamples / sampleRate / fadeSeconds));
+
+                return Event::none;
+            }
+
             const bool isOther = std::exchange (expectsOther, false);
             auto event = Event::none;
             const auto seconds = numSamples / sampleRate;
             const auto power = measure (channels, numChannels, numSamples);
             const bool valid = std::isfinite (power);
 
-            // Turned off, it lets go of what it was holding, and only keeps up with the level
-            if (! on)
-            {
-                watching = false;
-                muteLeft = 0.0;
-                nextMute = muteSeconds;
-            }
-
-            if (on && secondsSinceLast >= shortestGap && secondsSinceLast <= longestGap)
+            if (secondsSinceLast >= shortestGap && secondsSinceLast <= longestGap)
             {
                 if (isOther)
                     reference = toPower (highestReference);
@@ -107,7 +115,7 @@ namespace OutputGuard
 
             level = valid ? std::max (power, level * std::exp (-seconds / 0.1)) : level;
 
-            if (! watching && gain == 1.0f && (valid || ! on))
+            if (! watching && gain == 1.0f && valid)
             {
                 // Remembered for minutes: 6 dB down after each
                 loudest = std::max (std::min (level, toPower (highestReference)), loudest * std::pow (10.0, -0.01 * seconds));
@@ -159,7 +167,7 @@ namespace OutputGuard
                 }
             }
 
-            apply (channels, numChannels, numSamples, target, valid || ! on, (float) (seconds / fadeSeconds));
+            apply (channels, numChannels, numSamples, target, valid, (float) (seconds / fadeSeconds));
             return event;
         }
 

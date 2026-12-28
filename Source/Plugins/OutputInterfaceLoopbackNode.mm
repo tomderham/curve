@@ -1071,11 +1071,14 @@ void OutputInterfaceLoopbackNode::pushCaptured (const float* const* channelData,
     int totalSpace = size1 + size2;
     if (totalSpace < numSamples)
     {
-        // FIFO full, drop audio
+        // Can't happen with the tap's chunks and Curve's blocks up to 4096: the node leaves less than
+        // half the FIFO filled, and the ring gives half of it at most (see tests/loopback-fifo)
         return;
     }
 
-    int destChannels = ringBuffer.getNumChannels();
+    // Only what the node gives out: the tap can have more channels, and the FIFO always does. It's
+    // emptied when the node's channels change, as it's prepared again
+    int destChannels = juce::jmin (ringBuffer.getNumChannels(), getTotalNumOutputChannels());
     int copyChannels = juce::jmin (destChannels, numChannels);
 
     for (int ch = 0; ch < copyChannels; ++ch)

@@ -363,6 +363,15 @@ public:
     // Before any audio device is opened, so what happens as it is gets logged, if that's turned on
     AudioDiagnostics::getInstance().startFromSettings();
 
+    // How often the interface restarts because of what macOS says of it, not Curve: each is a gap.
+    // One for its inputs and one for its outputs can come together, and make a single restart
+    AudioIODeviceType::setDeviceChangeObserver ([] (const String& device, const String& what)
+    {
+        static std::atomic<int> count { 0 };
+        const int number = ++count;
+        CURVE_AUDIO_LOG ("[DeviceChange] '%s', %s (%d since Curve opened)", device.toRawUTF8(), what.toRawUTF8(), number);
+    });
+
     SystemSleepManager::applyCurrentSetting();
     OutputGuard::enabled.store (appProperties->getUserSettings()->getBoolValue (OutputGuard::settingKey, true));
     VolumeKeyManager::start();
