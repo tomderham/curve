@@ -1525,10 +1525,24 @@ void testDetection()
             check ("detection: a named tempo stands", keys->tempo.source == Source::fileName);
         }
 
+        // One index between the library and detection, not one each: a large library's is large
+        auto shared = [&library] { return library.getRoots()[0]->index.use_count() == 2; };
+        check ("index: shared once detection's done", waitFor (shared));
+
+        const std::shared_ptr<const LoopIndex> held = library.getRoots()[0]->index;     // as the browser's rows do
         library.setTempoFactor (root, "Pack/groove.wav", 2.0);
         const auto* fixed = infoOf (library, "Pack/groove.wav");
         check ("fix: doubled at once", fixed != nullptr && std::abs (fixed->tempo.value - 190.0) < 0.01 && fixed->tempoFactor == 2.0);
         waitFor ([] { return false; }, 0.5);   // for detection's thread to save it
+        check ("index: shared again after a fix, which stays", waitFor (shared)
+                                                                   && std::abs (infoOf (library, "Pack/groove.wav")->tempo.value - 190.0) < 0.01);
+        const auto* was = held->find ("Pack/groove.wav");
+        check ("index: one held from before isn't changed, nor kept by anyone else",
+               was != nullptr && was->tempoFactor == 1.0 && std::abs (was->info.tempo.value - 95.0) < 0.01 && held.use_count() == 1);
+
+        library.rescan (root);
+        check ("index: shared after a rescan, with the fix", waitFor ([&] { return ! library.isScanning() && shared(); }, 30.0)
+                                                                 && std::abs (infoOf (library, "Pack/groove.wav")->tempo.value - 190.0) < 0.01);
     }
 
     {
@@ -1541,6 +1555,7 @@ void testDetection()
         check ("detection: kept in the analysis file", loaded && groove != nullptr && groove->tempo.source == Source::detected);
         check ("fix: kept", groove != nullptr && std::abs (groove->tempo.value - 190.0) < 0.01);
         check ("detection: not run again", library.getDetectionTotal() == 0);
+        check ("index: shared when there's nothing to analyze", library.getRoots()[0]->index.use_count() == 2);
         check ("detection: the analysis file is Curve's own",
                library.getRoots()[0]->index->getAnalysisFile (folder).existsAsFile());
     }
@@ -1658,6 +1673,7 @@ void testDetection()
 // stand in for analyzing it
 static void testTriedAgain()
 {
+    const juce::ScopedJuceInitialiser_GUI gui;
     const auto base = juce::File::createTempFile ("");
     const auto root = base.getChildFile ("Loops"), kept = base.getChildFile ("Kept");
     kept.createDirectory();

@@ -373,6 +373,12 @@ void LoopIndex::applyAnalysis (Entry& e) const
     e.tempoFactor = found != analysis.end() ? found->second.tempoFactor : 1.0;
 }
 
+bool LoopIndex::hasAnalysis (const std::string& relativePath, const Analysis& a) const
+{
+    const auto found = analysis.find (relativePath);
+    return found != analysis.end() && found->second.detected == a.detected && std::equal_to<double>() (found->second.tempoFactor, a.tempoFactor);
+}
+
 void LoopIndex::setAnalysis (const std::string& relativePath, const Analysis& a)
 {
     analysis[relativePath] = a;
@@ -785,8 +791,8 @@ ScanSummary scanRoot (LoopIndex& index, const ScanOptions& options,
 }
 
 //==============================================================================
-LoopScanner::LoopScanner (const juce::File& root, ScanOptions o)
-    : juce::Thread ("Loop Library Scanner"), index (root), options (std::move (o))
+LoopScanner::LoopScanner (const juce::File& r, ScanOptions o)
+    : juce::Thread ("Loop Library Scanner"), root (r), options (std::move (o))
 {
 }
 
@@ -808,6 +814,9 @@ void LoopScanner::cancel()
 
 void LoopScanner::run()
 {
+    // Only for as long as the scan: a large library's takes tens of megabytes
+    LoopIndex index (root);
+
     if (options.indexFolder != juce::File())
     {
         if (index.load (index.getIndexFile (options.indexFolder)))

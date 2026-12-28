@@ -95,7 +95,11 @@ private:
     struct RootWork
     {
         juce::File root;
-        std::shared_ptr<LoopIndex> index;               // the thread's own copy, with what it found
+        std::shared_ptr<const LoopIndex> index;         // the library's too, unless there's a copy
+        std::shared_ptr<LoopIndex> copy;                // the same, with what the library hasn't been given yet; or none
+
+        /** The index to write to: a copy, made if there's none, as the library's is never changed. */
+        LoopIndex& writable();
         int generation = 0;
         std::vector<std::string> todo;                  // paths, in order
         size_t next = 0;
@@ -105,7 +109,6 @@ private:
         size_t systemNext = 0;
         std::map<std::string, LoopIndex::Analysis> found;   // this session's, put on a newer index too
         std::unique_ptr<AnalysisWriter> writer;
-        bool changed = false;
     };
 
     struct Pending

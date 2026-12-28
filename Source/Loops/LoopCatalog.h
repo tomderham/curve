@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -148,6 +149,16 @@ struct DetectedFacts
     double hitsPerBeat = 0;
     bool userOnly = false;              // only the user's tempo so far: still to be analyzed
     bool systemTried = false;           // the system's music analysis has had its say
+
+    /** Every field: whether there's anything new in it. */
+    bool operator== (const DetectedFacts& o) const
+    {
+        const std::equal_to<double> same;
+        return present == o.present && size == o.size && modifiedNs == o.modifiedNs
+            && same (tempo, o.tempo) && tempoSource == o.tempoSource && key == o.key && keySource == o.keySource
+            && same (kickNote, o.kickNote) && kind == o.kind && kindSource == o.kindSource
+            && same (swing, o.swing) && same (hitsPerBeat, o.hitsPerBeat) && userOnly == o.userOnly && systemTried == o.systemTried;
+    }
 };
 
 /** What reading a file gave, as kept in the index. */

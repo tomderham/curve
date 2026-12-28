@@ -133,6 +133,18 @@ bool LoopDetector::wantsSystem (const LoopIndex::Entry& e)
     return ! given (info.tempo.source) || ! given (info.kind.source) || (! given (info.key.source) && ! isDrumKind (info.kind.value));
 }
 
+// A large library's index takes tens of megabytes, so it's shared, and copied only to change it
+LoopIndex& LoopDetector::RootWork::writable()
+{
+    if (copy == nullptr)
+    {
+        copy = std::make_shared<LoopIndex> (*index);
+        index = copy;
+    }
+
+    return *copy;
+}
+
 // On the thread: what's been asked for, taken
 void LoopDetector::take()
 {
@@ -165,11 +177,13 @@ void LoopDetector::take()
         }
 
         // The newer index, with what this session found that it may not have read
-        work->index = std::make_shared<LoopIndex> (*p.index);
+        work->index = p.index;
+        work->copy = nullptr;
         work->generation = p.generation;
 
         for (const auto& [path, analysis] : work->found)
-            work->index->setAnalysis (path, analysis);
+            if (! work->index->hasAnalysis (path, analysis))
+                work->writable().setAnalysis (path, analysis);
 
         plan (*work);
     }
@@ -195,7 +209,10 @@ void LoopDetector::take()
             analysis.detected = f.analysis.detected;
 
         work->found[f.path] = analysis;
-        work->index->setAnalysis (f.path, analysis);
+
+        if (! work->index->hasAnalysis (f.path, analysis))
+            work->writable().setAnalysis (f.path, analysis);
+
         work->writer->write (f.path, analysis);
         work->writer->flush();
     }
@@ -250,22 +267,22 @@ void LoopDetector::plan (RootWork& work)
     work.todo.insert (work.todo.end(), later.begin(), later.end());
 }
 
+// The library is given the index itself: from here on it's only read, here too
 void LoopDetector::post (RootWork& work)
 {
-    work.changed = false;
+    work.copy = nullptr;
     work.writer->flush();
 
     if (onUpdated == nullptr)
         return;
 
-    auto copy = std::make_shared<const LoopIndex> (*work.index);
     const auto root = work.root;
     const auto generation = work.generation;
 
-    juce::MessageManager::callAsync ([this, flag = alive, root, copy, generation]
+    juce::MessageManager::callAsync ([this, flag = alive, root, index = work.index, generation]
     {
         if (flag->load() && onUpdated != nullptr)
-            onUpdated (root, copy, generation);
+            onUpdated (root, index, generation);
     });
 }
 
@@ -288,9 +305,8 @@ void LoopDetector::store (RootWork& work, const std::string& path, LoopIndex::An
     }
 
     work.found[path] = analysis;
-    work.index->setAnalysis (path, analysis);
+    work.writable().setAnalysis (path, analysis);
     work.writer->write (path, analysis);
-    work.changed = true;
 
     // To the library every few seconds
     if (const auto now = juce::Time::getMillisecondCounter(); now - lastPost > 4000)
@@ -298,7 +314,7 @@ void LoopDetector::store (RootWork& work, const std::string& path, LoopIndex::An
         lastPost = now;
 
         for (auto& r : roots)
-            if (r->changed)
+            if (r->copy != nullptr)
                 post (*r);
     }
 }
@@ -454,7 +470,7 @@ void LoopDetector::run()
         }
 
         for (auto& r : roots)
-            if (r->changed)
+            if (r->copy != nullptr)
                 post (*r);
 
         working.store (false);

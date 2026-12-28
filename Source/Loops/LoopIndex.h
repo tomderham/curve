@@ -88,6 +88,9 @@ public:
     /** Sets one file's analysis, and works out again what it means. */
     void setAnalysis (const std::string& relativePath, const Analysis&);
 
+    /** Whether a file's analysis is already just this, so there's nothing to set. */
+    bool hasAnalysis (const std::string& relativePath, const Analysis&) const;
+
     const std::unordered_map<std::string, Analysis>& getAnalysis() const    { return analysis; }
 
     /** Writes the index file. Refuses a file inside the root. */
@@ -173,8 +176,8 @@ public:
     LoopScanner (const juce::File& root, ScanOptions options);
     ~LoopScanner() override;
 
-    /** Called on the scanner's thread when it's done, with the index (the scanner's own: copy
-        what's needed) and what the scan did. */
+    /** Called on the scanner's thread when it's done, with the index (the scan's own, gone after
+        this: copy what's needed) and what the scan did. */
     std::function<void (const LoopIndex&, const ScanSummary&)> onFinished;
 
     /** Called on the scanner's thread once the saved index is loaded, before the scan, so what was
@@ -188,7 +191,7 @@ public:
     int getFilesSeen() const           { return filesSeen.load(); }
 
 private:
-    LoopIndex index;
+    const juce::File root;
     ScanOptions options;
     std::atomic<int> filesSeen { 0 };
 

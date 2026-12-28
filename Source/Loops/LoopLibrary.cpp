@@ -140,11 +140,12 @@ std::shared_ptr<const LoopIndex> LoopLibrary::withFixes (const Root& r, std::sha
     if (index == nullptr || r.fixes.empty())
         return index;
 
-    auto copy = std::make_shared<LoopIndex> (*index);
+    // Copied only if it lacks one: a large library's takes tens of megabytes, and detection shares it
+    std::shared_ptr<LoopIndex> copy;
 
     for (const auto& [path, fixed] : r.fixes)
     {
-        const auto& known = copy->getAnalysis();
+        const auto& known = index->getAnalysis();
         auto analysis = known.count (path) > 0 ? known.at (path) : LoopIndex::Analysis {};
         analysis.tempoFactor = fixed.tempoFactor;
 
@@ -164,10 +165,19 @@ std::shared_ptr<const LoopIndex> LoopLibrary::withFixes (const Root& r, std::sha
             }
         }
 
+        if (index->hasAnalysis (path, analysis))
+            continue;
+
+        if (copy == nullptr)
+        {
+            copy = std::make_shared<LoopIndex> (*index);
+            index = copy;
+        }
+
         copy->setAnalysis (path, analysis);
     }
 
-    return copy;
+    return index;
 }
 
 bool LoopLibrary::addRoot (const juce::File& f)
