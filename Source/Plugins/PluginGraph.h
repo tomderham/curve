@@ -139,6 +139,10 @@ public:
         whatever holds the master graph. */
     static inline std::function<String()> describeMaster;
 
+    /** How late the sound is that reaches one of this graph's output nodes, for its tooltip. Set by
+        whatever holds the graphs, as it takes both. */
+    static inline std::function<String (const PluginGraph&, const AudioProcessorGraph::Node&)> describeLatencyAt;
+
     /** Imports an EQ file dropped on a Parametric EQ's window into that node. Set by the main window. */
     static inline std::function<void (PluginGraph&, AudioProcessorGraph::NodeID, const File&)> importEqFile;
 
@@ -616,6 +620,12 @@ public:
     void stopWatchingLatencies();
 
     TransportGraph graph;
+
+    // Has the graph allow for a node being bypassed by it, or not any longer, which changes how late
+    // it is (see Node::getLatencyInGraph()): once the bypass has faded, which a rebuild cuts short, and
+    // the audio thread has had a large block to do it in
+    void bypassedLatencyChanged()   { bypassedLatencyTimer.startTimer (100); }
+    TimedCallback bypassedLatencyTimer { [this] { bypassedLatencyTimer.stopTimer(); graph.rebuild(); } };
 
     //==============================================================================
     // The preset's tempo, which each scene has its own of, and the transport plug-ins follow.

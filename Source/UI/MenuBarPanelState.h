@@ -14,6 +14,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "LatencyText.h"
 
 //==============================================================================
 /** What the menu bar panel shows, and what it can ask for, without the rest of Curve, so the
@@ -71,7 +72,8 @@ namespace MenuBarPanelState
         juce::String audioProblem, audioProblemDetail, audioProblemFix;
         int audioProblemFixID = 0; // which fix that is, for fixAudioProblem
         double sampleRate = 0.0;
-        int bufferSize = 0, latencySamples = 0;
+        int bufferSize = 0;
+        Curve::LatencyText::Latency latency; // the plug-ins', in the preset and the master
 
         // What the volume slider sets (see VolumeKeyManager::getVolumeControl()): Curve's own volume,
         // in steps, or the interface's, 0 to 1

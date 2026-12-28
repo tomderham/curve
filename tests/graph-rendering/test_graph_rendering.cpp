@@ -4,6 +4,7 @@
 */
 
 #include <JuceHeader.h>
+#include "../../Source/UI/LatencyText.h"
 #include <atomic>
 #include <cstdio>
 #include <functional>
@@ -872,6 +873,108 @@ static void testLivePathsFirst()
     }
 }
 
+// Bypassed by the graph, a node passes its input straight through, so nothing waits for its latency;
+// and what's held back elsewhere carries on through a rebuild
+static void testBypassedLatency()
+{
+    std::printf ("\nLatency while bypassed\n");
+
+    {
+        LiveRig rig;
+        auto song = rig.track(), wet = rig.late (50);
+        rig.connect (song, wet);
+        rig.connect (wet, rig.output);
+        rig.connect (song, rig.output);
+        wet->setBypassed (true);
+        checkHeard ("nothing waits for a node the graph bypasses", rig.play(), "0:200");
+        check ("and it has no latency", rig.graph.getLatencySamples() == 0 && wet->getLatencyInGraph() == 0
+                                        && wet->getProcessor()->getLatencySamples() == 50);
+
+        wet->setBypassed (false);
+        rig.graph.rebuild();
+        check ("switched back on, it has it again from the next rebuild", rig.graph.getLatencySamples() == 50);
+        check ("which is how late the output's sound is", rig.output->getInputLatency().longest == 50
+                                                           && ! rig.output->getInputLatency().live.has_value());
+    }
+    {
+        LiveRig rig;
+        auto amp = rig.late (10), song = rig.track(), pitch = rig.late (300);
+        rig.connect (rig.input, amp);
+        rig.connect (amp, rig.output);
+        rig.connect (song, pitch);
+        rig.connect (pitch, rig.output);
+        rig.play();
+        check ("an output tells live sound from the rest", rig.output->getInputLatency().longest == 300
+                                                            && rig.output->getInputLatency().live == 10);
+    }
+
+    // The guitar, dry beside something 200 late, as a song's effect is bypassed on another path. A ramp,
+    // so a gap or a jump in it shows
+    for (const bool stopped : { false, true })
+    {
+        LiveRig rig;
+        auto wet = rig.late (200), song = rig.track(), pitch = rig.late (300);
+        auto other = rig.graph.addNode (std::make_unique<LiveRig::IO> (LiveRig::IO::audioOutputNode), {}, LiveRig::none);
+        rig.connect (rig.input, wet);
+        rig.connect (rig.input, rig.output);
+        rig.connect (wet, rig.output);
+        rig.connect (song, pitch);
+        rig.connect (pitch, other);
+        rig.graph.prepareToPlay (48000.0, 64);
+
+        juce::MidiBuffer noMidi;
+        std::vector<float> out;
+
+        for (int block = 0; block < 24; ++block)
+        {
+            if (block == 12)
+            {
+                if (stopped)
+                {
+                    rig.graph.releaseResources();
+                    rig.graph.rebuild();
+                    rig.graph.prepareToPlay (48000.0, 64);
+                }
+
+                pitch->setBypassed (true);
+                rig.graph.rebuild();
+            }
+
+            juce::AudioBuffer<float> buffer (1, 64);
+            for (int i = 0; i < 64; ++i)
+                buffer.setSample (0, i, (float) (block * 64 + i + 1));
+
+            rig.graph.processBlock (buffer, noMidi);
+            out.insert (out.end(), buffer.getReadPointer (0), buffer.getReadPointer (0) + 64);
+        }
+
+        // Dry and wet, both 200 late
+        if (stopped)
+            check ("but nothing from before the graph stopped", out[12 * 64] < (float) (12 * 64));
+        else
+        {
+            bool isContinuous = true;
+            for (int i = 11 * 64; i < 14 * 64; ++i)
+                isContinuous = isContinuous && juce::approximatelyEqual (out[(size_t) i], 2.0f * (float) (i - 199));
+            check ("a path that's still held back plays on through a rebuild", isContinuous);
+        }
+    }
+}
+
+static void testLatencyText()
+{
+    std::printf ("\nLatency described\n");
+    using namespace Curve::LatencyText;
+
+    check ("one figure when there's nothing live", describe ({ 480, {} }, 48000.0) == "10.0 ms");
+    check ("or it's all as late", describe ({ 480, 480 }, 48000.0) == "10.0 ms");
+    check ("two when they differ", describe ({ 12754, 0 }, 44100.0) == "live 0 ms, other sounds 289.2 ms");
+    check ("none", Latency { 0, 0 }.isNone() && ! Latency { 5, 0 }.isNone());
+    check ("the master holds back all the preset plays", Latency { 300, 10 }.through ({ 20, 20 }) == Latency { 320, 30 });
+    check ("and may play later sounds of its own", Latency { 0, 0 }.through ({ 500, 20 }) == Latency { 500, 20 });
+    check ("a preset with nothing live has one figure", Latency { 300, {} }.through ({ 20, 20 }) == Latency { 320, {} });
+}
+
 // Allocations and frees on one thread while it's watched, as told by the sanitizer
 static pthread_t watchedThread;
 static std::atomic<bool> watching { false };
@@ -1135,6 +1238,8 @@ int main()
     testNodeTap<double>();
     testNodeTapWhileRendering();
     testLivePathsFirst();
+    testBypassedLatency();
+    testLatencyText();
     testNoAllocations<float> (2);
     testNoAllocations<double> (2);
     testNoAllocations<double> (24);   // from 32, JUCE's AudioBuffer allocates its list of channels

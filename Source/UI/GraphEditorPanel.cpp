@@ -874,6 +874,37 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         setTooltip (tooltip);
     }
 
+    // With the latency as it is now: a plug-in's own, or that of what reaches an output
+    String getTooltip() override
+    {
+        const auto tooltip = SettableTooltipClient::getTooltip();
+        const auto latency = getLatencyNote();
+
+        return latency.isEmpty() ? tooltip : tooltip + "  " + String::fromUTF8 ("\xe2\x80\xa2") + "  " + latency;
+    }
+
+    String getLatencyNote() const
+    {
+        const auto node = graph.graph.getNodeForId (pluginID);
+
+        if (node == nullptr)
+            return {};
+
+        const auto& processor = *node->getProcessor();
+        const auto* io = dynamic_cast<const AudioProcessorGraph::AudioGraphIOProcessor*> (&processor);
+
+        if (isMasterSend() || (io != nullptr && io->getType() == AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode))
+            return PluginGraph::describeLatencyAt != nullptr ? PluginGraph::describeLatencyAt (graph, *node) : String();
+
+        const auto latency = processor.getLatencySamples();
+
+        if (latency <= 0 || graph.graph.getSampleRate() <= 0.0)
+            return {};
+
+        return Curve::LatencyText::inMs (latency, graph.graph.getSampleRate()) + " latency"
+             + (node->isBypassedByGraph() ? ", none while bypassed" : "");
+    }
+
     void audioProblemChanged()
     {
         applyTooltip();
@@ -3830,8 +3861,8 @@ void GraphDocumentComponent::init()
                     + String (device->getCurrentBufferSizeSamples()) + " samples";
 
         if (graph != nullptr && rate > 0.0)
-            if (const auto latency = getTotalLatencySamples(); latency > 0)
-                text << dot << "Plug-in latency " << String (1000.0 * latency / rate, 1) << " ms";
+            if (const auto latency = getTotalLatency(); ! latency.isNone())
+                text << dot << "Plug-in latency " << Curve::LatencyText::describe (latency, rate);
 
         // The menu bar panel's output switches, which apply to everything until switched off
         StringArray switches;
@@ -3916,6 +3947,14 @@ void GraphDocumentComponent::init()
 
         return masterGraph->getFile().existsAsFile() ? masterGraph->getFile().getFileNameWithoutExtension()
                                                      : String ("Untitled");
+    };
+
+    // For what's shown pointing at an output
+    PluginGraph::describeLatencyAt = [this] (const PluginGraph& in, const AudioProcessorGraph::Node& node)
+    {
+        const auto latency = getLatencyAt (in, node);
+        return latency.isNone() ? String ("No plug-in latency")
+                                : "Plug-in latency " + Curve::LatencyText::describe (latency, in.graph.getSampleRate());
     };
 
     if (auto* device = deviceManager.getCurrentAudioDevice())
@@ -4232,6 +4271,7 @@ void GraphDocumentComponent::releaseGraph()
 
     midiEngine->setMasterPassThrough (nullptr);
     PluginGraph::describeMaster = nullptr;
+    PluginGraph::describeLatencyAt = nullptr;
     graphPlayer.getMasterChain().setWanted (false);
     graphPlayer.setMasterProcessor (nullptr);
     graphPlayer.setProcessor (nullptr);
@@ -4425,9 +4465,58 @@ bool GraphDocumentComponent::isMasterTransitionFadedOut() const
     return graphPlayer.isFullyFadedOut() && graphPlayer.getMasterChain().isFadedOut();
 }
 
-int GraphDocumentComponent::getTotalLatencySamples() const
+static Curve::LatencyText::Latency getLatencyOf (const AudioProcessorGraph& graph)
 {
-    return (graph != nullptr ? graph->graph.getLivePathLatencySamples() : 0) + graphPlayer.getMasterLatencySamples();
+    Curve::LatencyText::Latency latency;
+    latency.longest = graph.getLatencySamples();
+
+    // The graph gives the longest as the live paths' if there are none
+    for (const auto* node : graph.getNodes())
+        if (node->getProcessor()->getTotalNumOutputChannels() == 0 && node->getInputLatency().live.has_value())
+            latency.live = graph.getLivePathLatencySamples();
+
+    return latency;
+}
+
+Curve::LatencyText::Latency GraphDocumentComponent::getTotalLatency() const
+{
+    if (graph == nullptr)
+        return {};
+
+    const auto latency = getLatencyOf (graph->graph);
+
+    if (masterGraph == nullptr || ! graphPlayer.getMasterChain().isRunning())
+        return latency;
+
+    // What the preset plays is held back by the master's live latency, whichever way it goes out
+    Curve::LatencyText::Latency master;
+    master.longest = masterGraph->graph.getLatencySamples();
+    master.live = graphPlayer.getMasterLatencySamples();
+    return latency.through (master);
+}
+
+Curve::LatencyText::Latency GraphDocumentComponent::getLatencyAt (const PluginGraph& in, const AudioProcessorGraph::Node& node) const
+{
+    const auto at = [] (const AudioProcessorGraph::Node& n)
+    {
+        const auto input = n.getInputLatency();
+        return Curve::LatencyText::Latency { input.longest, input.live };
+    };
+
+    const auto latency = at (node);
+
+    if (in.isMaster())
+    {
+        const auto* sent = graph != nullptr ? graph->findMasterBusNode() : nullptr;
+        return sent != nullptr ? at (*sent).through (latency) : latency;
+    }
+
+    // Straight to the interface, it waits for the master, to be in time with what goes through it
+    if (PluginGraph::isMasterBusNode (*node.getProcessor()) || ! graphPlayer.getMasterChain().isRunning())
+        return latency;
+
+    const auto master = graphPlayer.getMasterLatencySamples();
+    return latency.through ({ master, master });
 }
 
 void GraphDocumentComponent::setMasterBusChannels (int numChannels)
@@ -4579,7 +4668,7 @@ String GraphDocumentComponent::describeSetupForDiagnostics() const
              << indent << "Sample rate " << String (rate, 0) << " Hz, buffer " << inMs (device->getCurrentBufferSizeSamples()) << "\n"
              << indent << "Latency: input " << inMs (device->getInputLatencyInSamples())
              << ", output " << inMs (device->getOutputLatencyInSamples())
-             << ", plug-ins " << inMs (getTotalLatencySamples()) << "\n";
+             << ", plug-ins " << Curve::LatencyText::describe (getTotalLatency(), rate) << "\n";
     }
     else
     {
@@ -4626,7 +4715,7 @@ String GraphDocumentComponent::describeSetupForDiagnostics() const
             if (node->isOnLivePath())            text << ", live";
             if (node->doLivePathsWait())         text << ", live paths wait for it";
 
-            if (node->isBypassed())              text << ", bypassed";
+            if (node->isBypassed())              text << (node->isBypassedByGraph() ? ", bypassed by Curve" : ", bypassed");
             if (node->runsOnRenderingThread())   text << ", kept on the audio thread";
 
             if (const auto from = sources.find (node->nodeID.uid); from != sources.end())

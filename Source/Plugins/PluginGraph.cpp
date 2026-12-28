@@ -171,6 +171,7 @@ PluginGraph::~PluginGraph()
     closeAnyOpenPluginWindows();
     stopWatchingPluginStates();
     stopWatchingLatencies();
+    bypassedLatencyTimer.stopTimer();
     graph.clear();
     keptForLoad.clear();
 }
@@ -3476,6 +3477,9 @@ bool PluginGraph::finishNodeFromXml (std::unique_ptr<AudioPluginInstance> instan
         // node that can't be bypassed, which another scene's save once added bypassed
         node->setBypassed (xml.getBoolAttribute ("bypassed") && canBeBypassed (*node->getProcessor()));
 
+        if (node->isBypassedByGraph() && node->getProcessor()->getLatencySamples() > 0)
+            bypassedLatencyChanged();
+
         if (auto* state = xml.getChildByName ("STATE"))
             rememberStateAsSaved (*node, state->getAllSubText());
 
@@ -4058,7 +4062,11 @@ void PluginGraph::applyBypass (AudioProcessorGraph::Node& node, bool shouldBeByp
     if (resetsWhenUnbypassed)
         resetProcessor (processor);
 
+    const auto latencyBefore = node.getLatencyInGraph();
     node.setBypassed (shouldBeBypassed);
+
+    if (node.getLatencyInGraph() != latencyBefore)
+        bypassedLatencyChanged();
 
     // A compact view's footswitch, however it was changed: the node, MIDI, a scene, Bypass All
     for (auto* w : activePluginWindows)

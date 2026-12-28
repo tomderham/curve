@@ -65,6 +65,7 @@
 
 namespace CurveControls { class OutputStrip; class TransportStrip; }
 #include "OutputMeter.h"
+#include "LatencyText.h"
 #include "OutputGuard.h"
 #include "OutputMonitor.h"
 
@@ -692,9 +693,11 @@ public:
     void endMasterTransition (bool andFadeIn = true);
     bool isMasterTransitionFadedOut() const;
 
-    /** The latency of what's played live through the preset, or of the whole preset if nothing is,
-        and the master's while it runs. */
-    int getTotalLatencySamples() const;
+    /** The latency of the preset's plug-ins, and the master's while it runs. */
+    Curve::LatencyText::Latency getTotalLatency() const;
+
+    /** Of what reaches an Audio Output or Master node, in the preset or the master. */
+    Curve::LatencyText::Latency getLatencyAt (const PluginGraph&, const AudioProcessorGraph::Node&) const;
 
     /** The bus's width, a setting the same for every preset: sets both ends to it. */
     void setMasterBusChannels (int);

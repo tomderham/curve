@@ -2246,8 +2246,8 @@ private:
             device = state.deviceName + " " + juce::String::fromUTF8 ("\xc2\xb7") + " " + rate;
             tooltip = state.deviceName + ", " + rate + ", " + juce::String (state.bufferSize) + " samples";
 
-            if (state.latencySamples > 0 && state.sampleRate > 0.0)
-                tooltip << ", plug-in latency " << juce::String (1000.0 * state.latencySamples / state.sampleRate, 1) << " ms";
+            if (! state.latency.isNone() && state.sampleRate > 0.0)
+                tooltip << ", plug-in latency " << Curve::LatencyText::describe (state.latency, state.sampleRate);
         }
 
         NSTextField* deviceLabel = makeLabel (toNS (device), 11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
