@@ -72,6 +72,10 @@ public:
     static bool ensureTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = Curve::AudioConstants::defaultTapBufferSize, bool forceReinit = false);
     // bufferSize 0 skips the buffer size check
     static bool isTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize = 0);
+
+    /** Whether the tap needs isTapHealthy()'s full check, from what Curve knows already: nothing is
+        asked of macOS, which holds up the thread asking. False if no node wants the tap. */
+    static bool doesTapLookWrong (const juce::String& targetDevice, double sampleRate, int bufferSize);
     static void teardownTap();
 
     /** Whether the tap is on this interface and running, so other apps are muted there. */

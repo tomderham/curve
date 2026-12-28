@@ -77,6 +77,9 @@ namespace IdleReleaseCoreAudio
     /** True if any process other than Curve is running audio input or output on this device. */
     bool isAnotherProcessUsingDevice (juce::uint32 deviceID);
 
+    /** Every audio device there is now. A device gets another ID when it's connected again. */
+    std::vector<juce::uint32> getDeviceIDs();
+
     /** True for virtual devices such as BlackHole or Loopback, which are fed by other apps. */
     bool isVirtualDevice (juce::uint32 deviceID);
 
@@ -140,7 +143,7 @@ private:
 
     /** Returns why the interface can't be released right now, or nullptr if it can.
         On success, wakeDevicesOut holds the devices whose use by another app should wake Curve. */
-    const char* getReasonNotToRelease (juce::StringArray& wakeDevicesOut) const;
+    const char* getReasonNotToRelease (juce::StringArray& wakeDevicesOut);
     bool isPhysicalInputActive() const;
     void release (const juce::StringArray& devicesToWatch);
     void resume (const char* reason);
@@ -156,15 +159,18 @@ private:
     OutputHold holdOutput;
 
     static constexpr int idleSeconds = 5;
+    static constexpr juce::uint32 lookAgainSeconds = 5;
 
     bool enabled = false;
     std::atomic<bool> released { false };
     bool isReopening = false;   // resumed, but the interface isn't open yet. Message thread
     bool physicalInputWasActive = false;
     const char* lastBlockingReason = nullptr;
+    bool looksAgainLater = false;   // the last look had to ask macOS, and found it can't be released
+    juce::uint32 lastLookMs = 0;
 
     juce::StringArray wakeDeviceNames;
-    std::vector<juce::uint32> armedDeviceIDs;
+    std::vector<juce::uint32> armedDeviceIDs, devicesWhenArmed;
     std::vector<std::shared_ptr<void>> wakeListeners;
     std::unique_ptr<MacOSDefaultOutputChangeNotifierBase> defaultOutputNotifier;
     std::shared_ptr<std::atomic<bool>> isAlive = std::make_shared<std::atomic<bool>> (true);

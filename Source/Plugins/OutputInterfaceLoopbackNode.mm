@@ -610,6 +610,55 @@ struct SharedTapSession {
         return ! hasPersistentFifoTrouble();
     }
 
+    // What of isTapHealthyInternal() can be told without asking macOS. Anything here gets it that
+    // check, which decides
+    bool looksWrong (const juce::String& targetDevice, double sampleRate, int bufferSize)
+    {
+        const juce::ScopedLock sl (lock);
+
+        if (! hasTap || ! capture.isActive() || ring.guard.isBlocked() || ! ring.tapValid.load (std::memory_order_acquire))
+            return true;
+
+        if ((sampleRate > 0.0 && std::abs (currentSampleRate - sampleRate) >= 1.0)
+            || (bufferSize > 0 && tapBufferSizeFor (bufferSize) != requestedTapBufferSize)
+            || (targetDevice.isNotEmpty() && currentDeviceName.isNotEmpty() && currentDeviceName != targetDevice))
+            return true;
+
+        // The audio stopped coming. The last can be just after now
+        const auto last = ring.lastDeliveryMs.load (std::memory_order_acquire);
+        const auto now = juce::Time::getMillisecondCounter();
+
+        if (last == 0 || (now >= last && now - last > 2000))
+            return true;
+
+        return hasFifoTroubleSinceLastCheck();
+    }
+
+    // For looksWrong(): begins the next stretch to count over, unless there was trouble in this one,
+    // which hasPersistentFifoTrouble() then finds in the full check
+    bool hasFifoTroubleSinceLastCheck()
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        const auto events = fifoTroubleEvents.load (std::memory_order_relaxed);
+        const auto missed = OutputInterfaceLoopbackNode::missedBlocks.load (std::memory_order_relaxed);
+
+        if (lastTroubleCheckMs != 0 && now >= lastTroubleCheckMs)
+        {
+            const auto elapsed = now - lastTroubleCheckMs;
+
+            if (elapsed < 1000)
+                return false;
+
+            if (LoopbackFifo::isTapTrouble (events - troubleEventsAtLastCheck, missed - missedBlocksAtLastCheck, elapsed))
+                return true;
+        }
+
+        lastTroubleCheckMs = now;
+        troubleEventsAtLastCheck = events;
+        missedBlocksAtLastCheck = missed;
+        return false;
+    }
+
     // True when the listening nodes' FIFOs have been dropping or running dry more than a few
     // times a second for at least a second, other than because Curve's own audio thread is
     // overloaded. At most one rebuild every 10 s for this, in case the cause is elsewhere.
@@ -949,6 +998,11 @@ bool OutputInterfaceLoopbackNode::ensureTapHealthy (const juce::String& targetDe
 bool OutputInterfaceLoopbackNode::isTapHealthy (const juce::String& targetDevice, double sampleRate, int bufferSize)
 {
     return getSharedTapSession().isTapHealthy (targetDevice, sampleRate, bufferSize);
+}
+
+bool OutputInterfaceLoopbackNode::doesTapLookWrong (const juce::String& targetDevice, double sampleRate, int bufferSize)
+{
+    return isAnyTapActiveInGraph() && getSharedTapSession().looksWrong (targetDevice, sampleRate, bufferSize);
 }
 
 bool OutputInterfaceLoopbackNode::isCapturingFrom (const juce::String& deviceName)

@@ -26,6 +26,7 @@ juce::PropertiesFile* getUserSettings();
 #include "SystemSleepManager.h"
 #include "AudioInputNeed.h"
 #include "AudioStallWatch.h"
+#include "HealthCheckPacing.h"
 #include "../AudioDiagnostics.h"
 struct MacOSSleepWakeNotifierBase
 {
@@ -97,8 +98,7 @@ public:
             lastBufferSize = device->getCurrentBufferSizeSamples();
         }
 
-        lastTimeCheckMonotonic = juce::Time::getMillisecondCounter();
-        lastTimeCheckWallClock = juce::Time::getCurrentTime().toMilliseconds();
+        healthCheck.unsettle (juce::Time::getMillisecondCounter());
         updateTargetSettings();
         updateChannelsWhileClosed();
 
@@ -116,6 +116,7 @@ public:
                 wokeFromSleepFlag = true;
                 microphoneConfirmed = false; // macOS may have forgotten it meanwhile: see holdForMicrophonePermission()
                 wakeRecoveryStartTimeMs = juce::Time::getMillisecondCounter();
+                healthCheck.unsettle (wakeRecoveryStartTimeMs);
                 setSuspended (false);
                 SystemSleepManager::applyCurrentSetting();
 
@@ -153,6 +154,9 @@ public:
         {
             if (! aliveToken->load (std::memory_order_acquire))
                 return;
+
+            // For "Force macOS system output to this interface". Not at once, so as not to fight anything else that sets it
+            healthCheck.request();
 
             // Follow mode: switch soon after macOS does, rather than at the next health check. While
             // it isn't switching yet, other apps aren't muted either: it could be seconds, or minutes
@@ -371,11 +375,10 @@ public:
     void setSuspended (bool suspend)
     {
         isSuspended = suspend;
-        if (!isSuspended)
-        {
-            lastTimeCheckMonotonic = juce::Time::getMillisecondCounter();
-            lastTimeCheckWallClock = juce::Time::getCurrentTime().toMilliseconds();
-        }
+
+        // Whatever changed meanwhile, the settings included
+        if (! isSuspended)
+            healthCheck.request();
     }
 
     bool isSuspendedNow() const
@@ -742,6 +745,8 @@ public:
         if (auto* device = deviceManager.getCurrentAudioDevice(); idleExitHeld && ! isRestarting && device != nullptr && device->isPlaying())
             finishIdleExit();
 
+        healthCheck.unsettle (juce::Time::getMillisecondCounter());
+
         if (isRestarting || isSuspended || isIdleReleased) return;
 
         // Update baseline device properties immediately
@@ -802,7 +807,6 @@ public:
         }
     }
 
-    // Timer callback runs every 5s for periodic health checks
     void timerCallback (int timerId) override
     {
         if (timerId == timerStallWatch)
@@ -884,7 +888,10 @@ public:
                 return;
 
             updateInputNeed();
-            doResilience();
+
+            if (healthCheck.isDue (juce::Time::getMillisecondCounter(), looksWrong()))
+                doResilience();
+
             return;
         }
     }
@@ -933,6 +940,21 @@ public:
         AudioStallWatch::lastRestartedMs.store (juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter()), std::memory_order_relaxed);
     }
 
+    /** From what Curve knows already, without asking macOS: whether the interface or the loopback
+        needs seeing to. */
+    bool looksWrong() const
+    {
+        auto* device = deviceManager.getCurrentAudioDevice();
+
+        return ! isConfigurationMatching (device)
+            || wokeFromSleepFlag
+            || pendingDefaultPresetDevice.isNotEmpty()
+            || OutputInterfaceLoopbackNode::doesTapLookWrong (targetOutputDeviceName, device->getCurrentSampleRate(),
+                                                              device->getCurrentBufferSizeSamples());
+    }
+
+    /** The full check of the interface and the loopback, which puts right what it finds (see
+        HealthCheckPacing for when the health check gets to it). */
     void doResilience()
     {
         if (isSuspended || isIdleReleased)
@@ -953,13 +975,11 @@ public:
         }
 
         juce::uint32 nowMonotonic = juce::Time::getMillisecondCounter();
-        juce::int64 nowWallClock = juce::Time::getCurrentTime().toMilliseconds();
 
         bool wokeFromSleep = wokeFromSleepFlag;
         wokeFromSleepFlag = false;
 
-        lastTimeCheckMonotonic = nowMonotonic;
-        lastTimeCheckWallClock = nowWallClock;
+        healthCheck.checked (nowMonotonic);
 
         if (wokeFromSleep)
             consecutiveEnforceFailures = 0;
@@ -1190,8 +1210,7 @@ private:
         AudioInputNeed::channelsWhileClosed = targetInputDeviceName.isEmpty() || opensInput() ? 0 : getRememberedInputChannels();
     }
 
-    juce::uint32 lastTimeCheckMonotonic;
-    juce::int64 lastTimeCheckWallClock;
+    HealthCheckPacing healthCheck;
     bool isRestarting = false;
     bool isWarmedUp = false;
     bool isSuspended = false;

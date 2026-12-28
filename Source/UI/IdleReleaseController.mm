@@ -138,6 +138,11 @@ namespace IdleReleaseCoreAudio
 
     bool isAnotherProcessUsingDevice (juce::uint32 deviceID)
     {
+        // Nobody is, Curve included, as while it's released: one question, where the rest asks about
+        // every process there is, which takes many times as long
+        if (getValue<UInt32> (deviceID, kAudioDevicePropertyDeviceIsRunningSomewhere, 1) == 0)
+            return false;
+
         const auto ownPid = getpid();
         const auto helperPid = LoopbackCaptureHost::getHelperPid(); // captures for Curve, if it's there
 
@@ -164,6 +169,11 @@ namespace IdleReleaseCoreAudio
     bool isVirtualDevice (juce::uint32 deviceID)
     {
         return getValue<UInt32> (deviceID, kAudioDevicePropertyTransportType, 0) == kAudioDeviceTransportTypeVirtual;
+    }
+
+    std::vector<juce::uint32> getDeviceIDs()
+    {
+        return getObjectList (kAudioObjectSystemObject, kAudioHardwarePropertyDevices);
     }
 
     std::shared_ptr<void> addRunningSomewhereListener (juce::uint32 deviceID, std::function<void()> onChange)
@@ -233,6 +243,7 @@ void IdleReleaseController::settingsChanged()
     // Restart the silence countdown so enabling the setting never releases instantly
     IdleAudioActivity::markActiveNow();
     lastBlockingReason = nullptr;
+    looksAgainLater = false;
 
     CURVE_AUDIO_LOG ("[IdleRelease] %s (timeout %d s)", enabled ? "Enabled" : "Disabled", idleSeconds);
 
@@ -266,15 +277,19 @@ bool IdleReleaseController::noteMidiActivity()
 
 void IdleReleaseController::graphChanged()
 {
+    // Audio Input may be connected or not now, which decides whether it can be released
+    looksAgainLater = false;
+
     // The preset started using a live input, which can't wake Curve by itself. The reopened device
     // then fails getReasonNotToRelease(), so this can't turn into a release/wake loop.
     if (released && physicalInputWasActive && isAudioInputConnected != nullptr && isAudioInputConnected())
         resume ("the Audio Input node was connected");
 }
 
-const char* IdleReleaseController::getReasonNotToRelease (juce::StringArray& wakeDevicesOut) const
+const char* IdleReleaseController::getReasonNotToRelease (juce::StringArray& wakeDevicesOut)
 {
     wakeDevicesOut.clear();
+    looksAgainLater = false;
 
     auto* rm = getResilienceManager();
 
@@ -291,6 +306,9 @@ const char* IdleReleaseController::getReasonNotToRelease (juce::StringArray& wak
 
     if (isHostBusy != nullptr && isHostBusy())
         return "a recorder node is recording";
+
+    // From here on macOS is asked
+    looksAgainLater = true;
 
     juce::AudioDeviceManager::AudioDeviceSetup setup;
     deviceManager.getAudioDeviceSetup (setup);
@@ -370,6 +388,12 @@ void IdleReleaseController::timerCallback()
             }
         }
 
+        // Only a new list of devices can have given one another ID
+        if (auto devices = IdleReleaseCoreAudio::getDeviceIDs(); devices != devicesWhenArmed)
+            devicesWhenArmed = std::move (devices);
+        else
+            return;
+
         // Re-arm if a device was unplugged/replugged (its ID changes)
         for (int i = 0; i < wakeDeviceNames.size(); ++i)
         {
@@ -390,8 +414,24 @@ void IdleReleaseController::timerCallback()
                         - IdleAudioActivity::lastNonSilentMs.load (std::memory_order_relaxed);
 
     juce::StringArray devicesToWatch;
-    const char* reason = silentMs < (juce::uint32) idleSeconds * 1000u ? "waiting for the silence timeout"
-                                                                       : getReasonNotToRelease (devicesToWatch);
+    const char* reason = "waiting for the silence timeout";
+
+    if (silentMs < (juce::uint32) idleSeconds * 1000u)
+    {
+        looksAgainLater = false;
+    }
+    else
+    {
+        // What had to be asked of macOS isn't asked again every second, as that holds up the message
+        // thread. A little less, as the timer's seconds aren't exact
+        const auto now = juce::Time::getMillisecondCounter();
+
+        if (looksAgainLater && now - lastLookMs < lookAgainSeconds * 1000u - 200u)
+            return;
+
+        lastLookMs = now;
+        reason = getReasonNotToRelease (devicesToWatch);
+    }
 
     // Log only when the blocking reason changes, to keep the diagnostics log readable
     if (reason != lastBlockingReason)
@@ -490,6 +530,7 @@ void IdleReleaseController::armWakeListeners()
 {
     wakeListeners.clear();
     armedDeviceIDs.clear();
+    devicesWhenArmed = IdleReleaseCoreAudio::getDeviceIDs();
 
     auto aliveToken = isAlive;
 
