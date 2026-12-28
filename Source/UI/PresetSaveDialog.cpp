@@ -855,11 +855,16 @@ void PresetSaveDialog::updateSceneNames()
 
 void PresetSaveDialog::updateLayoutToggle()
 {
+    const auto target = getTargetFile();
+    const bool isLoaded = target != juce::File() && target == graph.getFile() && target.existsAsFile();
+
+    // Off by default when saving over the loaded preset, so it says if that leaves the windows unsaved
+    layoutToggle.setButtonText (isLoaded && graph.windowsDifferFromLayout() ? "Save window layout (the windows have changed)"
+                                                                            : "Save window layout");
+
     if (layoutToggleChosen)
         return;
 
-    const auto target = getTargetFile();
-    const bool isLoaded = target != juce::File() && target == graph.getFile() && target.existsAsFile();
     layoutToggle.setToggleState (! isLoaded, juce::dontSendNotification);
 }
 

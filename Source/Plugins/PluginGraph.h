@@ -236,11 +236,16 @@ public:
     void restoreWindowLayout();
 
     // Writes the windows as they are now to the preset's file as its layout, and nothing else, so
-    // other changes stay unsaved. Fails for a preset that's never been saved
-    Result saveWindowLayout();
+    // other changes stay unsaved. With the lock too, if asked. Fails for a preset that's never been saved
+    Result saveWindowLayout (bool withLock = false);
 
     // Whether the windows are other than the preset's layout has them, e.g. moved since it loaded
     bool windowsDifferFromLayout() const;
+
+    // Whether to offer to save the layout (see WindowLayoutPrompts.h): the windows differ from it, and
+    // it hasn't been turned down since the preset was loaded
+    bool shouldAskToSaveWindowLayout() const;
+    void stopAskingToSaveWindowLayout()     { layoutTurnedDownFor = { getFile(), restoreGeneration }; }
 
     // While set, plug-ins that finish loading in the background don't open the preset's windows, as
     // MainHostWindow opens them once quick switching between presets has settled
@@ -296,8 +301,9 @@ public:
 
     // Stops the plug-in windows being dragged, and hides their title bars if that's set. Each scene has
     // its own, saved with it as its window layout is, so changing it is a change to the preset. A master
-    // preset has its own too, as its windows stay as presets are switched
-    void setPluginWindowPositionsLocked (bool shouldLock);
+    // preset has its own too, as its windows stay as presets are switched. Not marked as a change if
+    // the caller saves it
+    void setPluginWindowPositionsLocked (bool shouldLock, bool marksChanged = true);
 
     bool arePluginWindowsLocked() const     { return windowsLocked; }
     void setPluginWindowLockedTitle (PluginWindow::LockedTitle);
@@ -730,6 +736,9 @@ private:
     // out (see PluginWindow::isLaidOut()), without those of windows that aren't open
     using WindowLayout = std::map<uint32, NamedValueSet>;
     WindowLayout savedLayout;
+
+    // The preset, and the load of it, whose layout the user chose not to save when asked
+    std::pair<File, uint32> layoutTurnedDownFor;
 
     static NamedValueSet readLayout (const XmlElement& node);
     static NamedValueSet readLayout (const NamedValueSet& properties);

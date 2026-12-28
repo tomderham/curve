@@ -49,6 +49,7 @@
 #include "TransportControls.h"
 #include "IdleReleaseController.h"
 #include "VolumeKeyManager.h"
+#include "WindowLayoutPrompts.h"
 #include "CurveColours.h"
 #include "FilteredAudioDeviceSelectorComponent.h"
 #include "GitHubUpdater.h"
@@ -2430,7 +2431,7 @@ public:
                                                 : "Lock this preset's plug-in windows in place");
         lockButton.onClick = [this]
         {
-            graph.setPluginWindowPositionsLocked (! graph.arePluginWindowsLocked());
+            Curve::WindowLayoutPrompts::setLocked (graph, ! graph.arePluginWindowsLocked());
             repaint();
         };
 

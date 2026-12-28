@@ -1577,7 +1577,7 @@ void PluginGraph::restoreWindowLayout()
     updateBackdropSoon();
 }
 
-Result PluginGraph::saveWindowLayout()
+Result PluginGraph::saveWindowLayout (bool withLock)
 {
     const auto file = getFile();
 
@@ -1593,9 +1593,15 @@ Result PluginGraph::saveWindowLayout()
 
     // Only the windows: everything else in the file stays as it is. Nodes whose plug-in didn't
     // load, or is still loading, keep the layout the file has, as they have no windows
-    const auto writeCurrent = [this, &current] (XmlElement& graphXml)
+    const auto writeCurrent = [this, &current, withLock] (XmlElement& graphXml)
     {
         Curve::Scenes::upgradeWindowLayout (graphXml);
+
+        // As createXml() writes it
+        if (withLock && arePluginWindowsLocked())
+            graphXml.setAttribute (Curve::Scenes::windowsLockedAttribute, true);
+        else if (withLock)
+            graphXml.removeAttribute (Curve::Scenes::windowsLockedAttribute);
 
         for (auto* e : graphXml.getChildWithTagNameIterator ("FILTER"))
         {
@@ -1629,6 +1635,13 @@ Result PluginGraph::saveWindowLayout()
 
     sendChangeMessage();
     return Result::ok();
+}
+
+bool PluginGraph::shouldAskToSaveWindowLayout() const
+{
+    return getFile().existsAsFile()
+        && layoutTurnedDownFor != std::make_pair (getFile(), restoreGeneration)
+        && windowsDifferFromLayout();
 }
 
 bool PluginGraph::windowsDifferFromLayout() const
@@ -2290,7 +2303,7 @@ void PluginGraph::setWindowView (NodeID nodeID, Curve::WindowView view)
     updateBackdropSoon();
 }
 
-void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
+void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock, bool marksChanged)
 {
     if (shouldLock == windowsLocked)
         return;
@@ -2298,7 +2311,8 @@ void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock)
     applyWindowLock (shouldLock);
 
     // Part of the scene, as its window layout is, so saved with it
-    changed();
+    if (marksChanged)
+        changed();
 }
 
 void PluginGraph::applyWindowLock (bool shouldLock)

@@ -146,13 +146,14 @@ public:
     // afterSaving, if given, runs once the dialog has saved the preset, not if it's cancelled
     void saveAsPreset (std::function<void()> afterSaving = nullptr);
 
-    /** Cmd-S: saves over the loaded preset, or master preset if the master is shown, without asking.
-        A scene, whose save can update its other scenes, or a preset not yet saved, opens the Save
+    /** Cmd-S: saves over the loaded preset, or master preset if the master is shown, without asking,
+        unless the plug-in windows aren't as in its window layout, which it then offers to save too. A scene, whose save can update its other scenes, or a preset not yet saved, opens the Save
         dialog instead, which says what saving does. */
     void savePreset();
 
-    // Saves over a loaded preset, asking first if plug-ins that didn't load would be lost from it
-    void saveOverLoadedPreset (PluginGraph&, std::function<void()> save);
+    // Saves over a loaded preset, asking first if plug-ins that didn't load would be lost from it, and
+    // whether to save the window layout too, if the windows aren't as in it
+    void saveOverLoadedPreset (PluginGraph&, std::function<void (bool withWindowLayout)> save);
 
     // The Save dialog for a preset or a master preset; afterSaving as for saveAsPreset()
     void showSaveDialog (PluginGraph&, std::function<void()> afterSaving = nullptr);

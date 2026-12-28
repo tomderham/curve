@@ -746,7 +746,7 @@ public:
         menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, graph != nullptr && graph->arePluginWindowsLocked(), [safeWindow] {
           if (auto *w = safeWindow.getComponent())
             if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-              w->graphHolder->graph->setPluginWindowPositionsLocked(!w->graphHolder->graph->arePluginWindowsLocked());
+              Curve::WindowLayoutPrompts::setLocked(*w->graphHolder->graph, !w->graphHolder->graph->arePluginWindowsLocked());
         });
     }
     menu.addSubMenu("Settings", settingsmenu, true);

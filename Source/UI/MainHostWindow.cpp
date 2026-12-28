@@ -61,6 +61,7 @@
 #include "OnlineCalibrationDialog.h"
 #include "PluginChangeWatcher.h"
 #include "WindowArrangement.h"
+#include "WindowLayoutPrompts.h"
 #include "../Calibration/AUNBandEQConverter.h"
 #include "../Plugins/InternalPlugins.h"
 #include "../Plugins/MatrixConvolverNode.h"
@@ -2552,19 +2553,6 @@ void MainHostWindow::newMasterPreset()
     });
 }
 
-// Shown once a preset's saved over with its window layout kept: if the windows aren't as in it, says how
-// to save them too
-static juce::String describeSave (const PluginGraph& graph)
-{
-    const auto saved = "Saved \"" + graph.getFile().getFileNameWithoutExtension() + "\".";
-
-    return graph.windowsDifferFromLayout()
-             ? saved + " To save the window layout too, use the button beside the lock."
-             : saved;
-}
-
-static int getSaveMessageTime (const PluginGraph& graph)  { return graph.windowsDifferFromLayout() ? 8000 : 3000; }
-
 void MainHostWindow::saveMasterPreset (bool asNewPreset)
 {
     if (graphHolder == nullptr || graphHolder->masterGraph == nullptr)
@@ -2583,7 +2571,7 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
         auto& m = *w->graphHolder->masterGraph;
         file.getParentDirectory().createDirectory();
 
-        // A new preset is saved with its window layout; saving over one keeps the layout it was saved with
+        // Saving over a preset keeps the layout it was saved with, unless asked to save that too
         if (auto result = m.saveSeparatePreset (file, withWindowLayout); result.failed())
         {
             juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
@@ -2597,12 +2585,12 @@ void MainHostWindow::saveMasterPreset (bool asNewPreset)
         if (w->graphHolder->graph != nullptr)
             w->graphHolder->graph->sendChangeMessage();
 
-        w->graphHolder->showStatusMessage (describeSave (m), getSaveMessageTime (m));
+        w->graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
     };
 
     if (! asNewPreset && current.existsAsFile())
     {
-        saveOverLoadedPreset (master, [save, current] { save (current, false); });
+        saveOverLoadedPreset (master, [save, current] (bool withWindowLayout) { save (current, withWindowLayout); });
         return;
     }
 
@@ -2725,12 +2713,16 @@ void MainHostWindow::savePreset()
         return;
     }
 
-    saveOverLoadedPreset (graph, [this, file]
+    saveOverLoadedPreset (graph, [safeThis = SafePointer<MainHostWindow> (this), file] (bool withWindowLayout)
     {
-        auto& g = *graphHolder->graph;
+        auto* w = safeThis.getComponent();
 
-        // As the Save dialog saves over the loaded preset: keeping the window layout it was saved with
-        if (const auto result = g.saveSeparatePreset (file, false); result.failed())
+        if (w == nullptr || w->graphHolder == nullptr || w->graphHolder->graph == nullptr)
+            return;
+
+        auto& g = *w->graphHolder->graph;
+
+        if (const auto result = g.saveSeparatePreset (file, withWindowLayout); result.failed())
         {
             juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save Failed",
                                                          "Could not save preset:\n" + result.getErrorMessage());
@@ -2738,18 +2730,27 @@ void MainHostWindow::savePreset()
         }
 
         g.setLastDocumentOpened (file);
-        graphHolder->showStatusMessage (describeSave (g), getSaveMessageTime (g));
+        w->graphHolder->showStatusMessage ("Saved \"" + file.getFileNameWithoutExtension() + "\".", 3000);
     });
 }
 
-// Saves, asking first if plug-ins that didn't load would be lost from the file
-void MainHostWindow::saveOverLoadedPreset (PluginGraph& graph, std::function<void()> save)
+// Saves, asking first if plug-ins that didn't load would be lost from the file, then whether to save
+// the window layout too, if the windows aren't as in it
+void MainHostWindow::saveOverLoadedPreset (PluginGraph& graph, std::function<void (bool withWindowLayout)> save)
 {
     const auto file = graph.getFile();
+    const auto check = graph.checkSave (file);
 
-    if (graph.checkSave (file) != Curve::Scenes::SaveCheck::removesPlugins)
+    // Which fails, saying why
+    if (check == Curve::Scenes::SaveCheck::stillLoading)
     {
-        save();
+        save (false);
+        return;
+    }
+
+    if (check != Curve::Scenes::SaveCheck::removesPlugins)
+    {
+        Curve::WindowLayoutPrompts::askBeforeSaving (graph, std::move (save));
         return;
     }
 
@@ -2766,7 +2767,7 @@ void MainHostWindow::saveOverLoadedPreset (PluginGraph& graph, std::function<voi
         // Numbered from 0. Not if another preset was loaded, e.g. by MIDI, while it was asking
         if (auto* g = weakGraph.get(); button == 0 && safeThis != nullptr && g != nullptr
                                        && g->getGraphGeneration() == generation && g->getFile() == file)
-            save();
+            Curve::WindowLayoutPrompts::askBeforeSaving (*g, save);
     });
 }
 

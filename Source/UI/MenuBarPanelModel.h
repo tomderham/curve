@@ -22,6 +22,7 @@
 #include "OutputMonitor.h"
 #include "PresetSlots.h"
 #include "WindowArrangement.h"
+#include "WindowLayoutPrompts.h"
 #include "IdleReleaseController.h"
 #include "AudioProblems.h"
 #include "SessionRecovery.h"
@@ -435,7 +436,7 @@ public:
     void setPluginWindowPositionsLocked (bool shouldLock) override
     {
         if (auto* graph = getGraph())
-            graph->setPluginWindowPositionsLocked (shouldLock);
+            Curve::WindowLayoutPrompts::setLocked (*graph, shouldLock);
     }
 
     void setMetering (bool shouldMeter) override    { OutputMeter::setEnabled (shouldMeter); }
