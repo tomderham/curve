@@ -1,5 +1,5 @@
-/*  The Chords plug-in's audio and timing: it holds the audio back by its delay exactly, doesn't
-    report that as latency, moves to a new delay without a click, listens only while something shows
+/*  The Chords plug-in's audio and timing: it holds the audio back by its delay exactly,
+    reports that as latency unless it's bypassed, moves to a new delay without a click, listens only while something shows
     it, and has each chord ready before it's heard, lined up with the audio that comes out.
 
     Built against Curve's own ChordsNode.cpp (see run.sh), with a stand-in for the network, which names
@@ -196,6 +196,51 @@ static void testBypass()
     rig.play (2.9, [] (int64_t) { return 0.0; }, [&] (int64_t, const juce::AudioBuffer<float>& b) { old = std::max (old, b.getMagnitude (0, blockSize)); });
     check ("but starts afresh when unmuted", old == 0.0f);
 
+    // Its own Bypass, as its window's button sets it: faded, with the same sound either side
+    const auto tone = [] (int64_t n) { return 0.1 * std::sin (juce::MathConstants<double>::twoPi * 100.0 * (double) n / rate); };
+    Rig own;
+    own.play (5.0, tone, [] (int64_t, auto&) {});
+    float last = 0.0f, step = 0.0f;
+    bool hasLast = false, straight = true, delayed = true;
+    const auto measure = [&] (int64_t, const juce::AudioBuffer<float>& b)
+    {
+        for (int n = 0; n < blockSize; ++n)
+        {
+            const float value = b.getSample (0, n);
+            if (hasLast) step = std::max (step, std::abs (value - last));
+            last = value;
+            hasLast = true;
+        }
+    };
+    own.node.getBypassParam().set (1.0f);
+    own.play (0.1, tone, measure);
+    own.play (1.0, noise, [&] (int64_t at, const juce::AudioBuffer<float>& b)
+    {
+        for (int n = 0; n < blockSize; ++n) straight = straight && juce::exactlyEqual (b.getSample (0, n), (float) noise (at + n));
+    });
+    check ("its own Bypass passes the audio through too", straight && own.node.getSnapshot().bypassed);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+    check ("and reports no latency", own.node.getLatencySamples() == 0);
+
+    juce::MemoryBlock state;
+    own.node.getStateInformation (state);
+    Rig loaded;
+    loaded.node.setStateInformation (state.getData(), (int) state.getSize());
+    check ("saved bypassed, it loads bypassed, with no latency", loaded.node.getBypassParam().isOn() && loaded.node.getLatencySamples() == 0);
+
+    own.play (5.0, tone, [] (int64_t, auto&) {});
+    hasLast = false;
+    own.play (0.1, tone, measure);
+    own.node.getBypassParam().set (0.0f);
+    own.play (0.1, tone, measure);
+    checkRange ("biggest step as it's switched either way (the tone's own: 0.0013)", step, 0.0, 0.003);
+    own.play (1.0, tone, [&] (int64_t at, const juce::AudioBuffer<float>& b)
+    {
+        for (int n = 0; n < blockSize; ++n) delayed = delayed && juce::exactlyEqual (b.getSample (0, n), (float) tone (at + n - (int64_t) (3.0 * rate)));
+    });
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+    check ("turned back on, it carries on from 3 s ago, with its latency", delayed && own.node.getLatencySamples() == (int) (3.0 * rate));
+
     // Bad samples from a plug-in before it
     bool finite = true;
     const auto isFinite = [&] (int64_t, const juce::AudioBuffer<float>& b)
@@ -245,7 +290,7 @@ static void testAtOnce()
             {
                 case 0: if (std::exchange (viewed, ! viewed)) node.removeViewer(); else node.addViewer(); break;
                 case 1: node.getDelayParameter().set (1.5f + 4.5f * random.nextFloat()); break;
-                case 2: node.reset(); break;
+                case 2: node.reset(); if (random.nextBool()) node.getBypassParam().set (random.nextBool() ? 1.0f : 0.0f); break;
                 case 3: if (i % 10 == 0) { const std::lock_guard<std::mutex> held (callback); node.prepareToPlay (random.nextBool() ? 44100.0 : 96000.0, 1024); } break;
                 default: node.getSnapshot(); break;
             }

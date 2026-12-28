@@ -37,6 +37,10 @@ ChordsNode::ChordsNode()
     auto spelling = InternalParameter::makeChoice ("spelling", "Spelling", { "Auto", "Sharps", "Flats" }, 0);
     spellingParam = spelling.get();
     addHostedParameter (std::move (spelling));
+
+    auto bypass = InternalParameter::makeBool ("bypass", "Bypass", false);
+    bypassParam = bypass.get();
+    addHostedParameter (std::move (bypass));
 }
 
 ChordsNode::~ChordsNode()
@@ -69,7 +73,10 @@ void ChordsNode::prepareToPlay (double sampleRate, int)
     preparedRate = rate;
     currentDelay = nextDelay = delaySamples();
 
-    wantedLatency.store (isBypassed.load() ? 0 : currentDelay);
+    bypassMix = isBypassed() ? 1.0f : 0.0f;
+    bypassStep = (float) (1.0 / (0.015 * rate));
+
+    wantedLatency.store (isBypassed() ? 0 : currentDelay);
     setLatencySamples (wantedLatency.load());
 
     listener.prepare (rate);
@@ -90,7 +97,7 @@ void ChordsNode::reset()
 {
     // The graph resets it as its bypass is turned off, taking it not to have been processed meanwhile.
     // But it was, so what it has is up to date. Unmuted after a while, it's suspended, and what it has is old
-    if (isBypassed.load() && ! isSuspended())
+    if (graphBypasses.load() && ! isSuspended())
         return;
 
     emptyLine.store (true);
@@ -99,7 +106,7 @@ void ChordsNode::reset()
 void ChordsNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)            { process (buffer, false); }
 void ChordsNode::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)    { process (buffer, true); }
 
-void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexcept
+void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassedByGraph) noexcept
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -112,7 +119,12 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
     if (numSamples == 0 || numChannels == 0 || length < 2)
         return;
 
-    isBypassed.store (bypassed, std::memory_order_relaxed);
+    // The graph fades to and from its own bypass, so that's switched at once. Its own is faded here
+    const bool wasBypassedByGraph = graphBypasses.exchange (bypassedByGraph, std::memory_order_relaxed);
+    const bool bypassed = isBypassed();
+    const float mixTarget = bypassed ? 1.0f : 0.0f;
+    if (bypassedByGraph || wasBypassedByGraph)
+        bypassMix = mixTarget;
 
     if (emptyLine.exchange (false))
     {
@@ -154,9 +166,14 @@ void ChordsNode::process (juce::AudioBuffer<float>& buffer, bool bypassed) noexc
             auto* const held = line.getWritePointer (ch);
             held[writePosition] = data[n];
 
-            if (! bypassed)
-                data[n] = (fromLevel > 0.0f ? held[from] * fromLevel : 0.0f) + (toLevel > 0.0f ? held[to] * toLevel : 0.0f);
+            if (bypassMix < 1.0f)
+            {
+                const float delayed = (fromLevel > 0.0f ? held[from] * fromLevel : 0.0f) + (toLevel > 0.0f ? held[to] * toLevel : 0.0f);
+                data[n] = bypassMix > 0.0f ? delayed + bypassMix * (data[n] - delayed) : delayed;
+            }
         }
+
+        bypassMix = bypassMix < mixTarget ? juce::jmin (mixTarget, bypassMix + bypassStep) : juce::jmax (mixTarget, bypassMix - bypassStep);
 
         if (fadeLeft > 0 && --fadeLeft == 0)
             currentDelay = nextDelay;
@@ -175,7 +192,7 @@ double ChordsNode::lookaheadFor (double delay) const noexcept
 ChordsNode::Snapshot ChordsNode::getSnapshot() const
 {
     auto s = listener.getSnapshot();
-    s.bypassed = isBypassed.load (std::memory_order_relaxed);
+    s.bypassed = isBypassed();
     return s;
 }
 
@@ -205,6 +222,7 @@ void ChordsNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("delay", delayParam->get());
     xml.setAttribute ("capo", capoParam->getIndex());
     xml.setAttribute ("spelling", spellingParam->getIndex());
+    xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }
 
@@ -217,11 +235,14 @@ void ChordsNode::setStateInformation (const void* data, int sizeInBytes)
         capoParam->set ((float) juce::jlimit (0, getCapoNames().size() - 1, xml->getIntAttribute ("capo", 0)));
         spellingParam->set ((float) juce::jlimit (0, 2, xml->getIntAttribute ("spelling", 0)));
 
+        bypassParam->set (xml->getBoolAttribute ("bypass", false) ? 1.0f : 0.0f);
+
         // At once as a preset loads, rather than rebuilding the graph again just after
-        if (line.getNumSamples() > 0 && ! isBypassed.load() && juce::MessageManager::existsAndIsCurrentThread())
+        if (line.getNumSamples() > 0 && juce::MessageManager::existsAndIsCurrentThread())
         {
-            wantedLatency.store (delaySamples());
-            setLatencySamples (delaySamples());
+            const int latency = isBypassed() ? 0 : delaySamples();
+            wantedLatency.store (latency);
+            setLatencySamples (latency);
         }
     }
 }

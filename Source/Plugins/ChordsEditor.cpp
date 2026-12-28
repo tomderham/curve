@@ -135,7 +135,7 @@ class ChordsEditor final : public Curve::ScalingEditor,
                            private juce::Timer
 {
 public:
-    explicit ChordsEditor (ChordsNode& owner) : ScalingEditor (owner, 620, 224, Bypass::none), node (owner)
+    explicit ChordsEditor (ChordsNode& owner) : ScalingEditor (owner, 620, 224, Bypass::inTitleRow), node (owner)
     {
         titleLabel.setText ("Chords", juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
@@ -143,6 +143,8 @@ public:
         content.addAndMakeVisible (titleLabel);
 
         content.addAndMakeVisible (view);
+
+        bypassSwitch.setTooltip ("Turn Chords on or off: off, the sound isn't held back");
 
         delayLabel.setText ("Delay", juce::dontSendNotification);
         delayLabel.setFont (juce::FontOptions (13.0f));
@@ -193,7 +195,7 @@ public:
 
     void layoutContent() override
     {
-        titleLabel.setBounds (40, 10, content.getWidth() - 80, 20);     // clear of the help button
+        titleLabel.setBounds (96, 10, content.getWidth() - 192, 20);     // clear of the power and help buttons
         auto area = content.getLocalBounds().reduced (12).withTrimmedTop (24);
         auto row = area.removeFromBottom (26);
         area.removeFromBottom (8);
@@ -244,6 +246,7 @@ private:
     std::unique_ptr<InternalComboBoxBinding> capoBinding;
     juce::ComboBox spelling;
     std::unique_ptr<InternalComboBoxBinding> spellingBinding;
+    InternalButtonBinding bypassBinding { node.getBypassParam(), bypassSwitch };
 };
 } // namespace
 

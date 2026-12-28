@@ -50,8 +50,9 @@ public:
 
     /** Passes the audio through at once, but goes on keeping it and listening: turned back on, it
         carries on from what was heard its delay ago, with the chords ready, rather than from what was
-        left when it was bypassed. */
+        left when it was bypassed. Its own Bypass does the same, faded to and from. */
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
     //==============================================================================
     juce::AudioProcessorEditor* createEditor() override;
@@ -76,6 +77,7 @@ public:
     InternalParameter& getDelayParameter() noexcept    { return *delayParam; }    // seconds
     InternalParameter& getCapoParameter() noexcept     { return *capoParam; }     // an index into getCapoNames()
     InternalParameter& getSpellingParameter() noexcept { return *spellingParam; } // a ChordDsp::Accidentals
+    InternalParameter& getBypassParam() noexcept       { return *bypassParam; }
 
     /** No capo, one at each fret to 9, then a guitar tuned down 1 to 3 semitones. */
     static const juce::StringArray& getCapoNames();
@@ -96,7 +98,8 @@ public:
     static constexpr double historySeconds = 40.0;          // how far back the snapshot's changes go
 
 private:
-    void process (juce::AudioBuffer<float>&, bool bypassed) noexcept;
+    void process (juce::AudioBuffer<float>&, bool bypassedByGraph) noexcept;
+    bool isBypassed() const noexcept    { return graphBypasses.load (std::memory_order_relaxed) || bypassParam->isOn(); }
     double lookaheadFor (double delay) const noexcept;
 
     // The latency follows the delay and bypass, once they've settled: each change rebuilds the graph,
@@ -108,12 +111,14 @@ private:
     InternalParameter* delayParam = nullptr;
     InternalParameter* capoParam = nullptr;
     InternalParameter* spellingParam = nullptr;
+    InternalParameter* bypassParam = nullptr;
 
     // The delay, on the audio thread. A new time is faded to, not jumped to. Only the newest `kept`
     // samples in the line count, so it's emptied without clearing it, which takes too long there
     juce::AudioBuffer<float> line;
     int writePosition = 0, currentDelay = 0, nextDelay = 0, fadeLength = 1, fadeLeft = 0, kept = 0;
-    std::atomic<bool> emptyLine { false }, isBypassed { false };
+    std::atomic<bool> emptyLine { false }, graphBypasses { false };
+    float bypassMix = 0.0f, bypassStep = 1.0f;      // how far it's faded from the held-back sound (0) to the input (1)
 
     double preparedRate = 48000.0;
     ChordListener listener;             // after what its timing uses
