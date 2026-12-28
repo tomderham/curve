@@ -106,6 +106,7 @@ int main()
         auto& level = node.getLevelParameter();
         check ("Level shows 0.0 dB, and +3.0 dB", level.getText (level.getValue(), 16) == "0.0 dB"
                                                     && level.getText (level.getRange().convertTo0to1 (3.0f), 16) == "+3.0 dB");
+        check ("Level goes from -48 to +48 dB, with 0 half way", level.getRange().start == -48.0f && level.getRange().end == 48.0f && level.getValue() == 0.5f);
         check ("Mix 100%, Length 100%, Auto Level on by default", node.getMixParameter().get() == 100.0f && node.getLengthParameter().get() == 100.0f
                                                                     && node.getAutoLevelParameter().isOn());
         check ("no file: nothing to show", node.getInfo().status == IRLoaderNode::Info::Status::none);
@@ -284,6 +285,19 @@ int main()
         check ("previous, round to the end", node.getFile().getFileName() == "c.wav");
     }
 
+    std::printf ("Level at its ends\n");
+    for (const float db : { -48.0f, 48.0f })
+    {
+        IRLoaderNode node;
+        node.getAutoLevelParameter().set (0.0f);
+        node.getLevelParameter().set (db);
+        node.prepareToPlay (48000.0, 64);
+        node.setFile (folder.getChildFile ("b.wav"));
+        check ("loads", node.waitUntilLoaded (5000));
+        const float got = impulseResponse (node, 256).getSample (0, 10), want = 0.5f * juce::Decibels::decibelsToGain (db);
+        check ("as loud as it says", std::abs (got / want - 1.0f) < 1.0e-3f);
+    }
+
     std::printf ("Saved state\n");
     {
         IRLoaderNode node;
@@ -292,6 +306,7 @@ int main()
         node.getLengthParameter().set (60.0f);
         node.getPreDelayParameter().set (25.0f);
         node.getAutoLevelParameter().set (0.0f);
+        node.getLevelParameter().set (-24.0f);
         juce::MemoryBlock state;
         node.getStateInformation (state);
 
@@ -300,6 +315,7 @@ int main()
         check ("the file's path", other.getFile() == folder.getChildFile ("c.wav"));
         check ("Mix, Length, Pre-delay, Auto Level", std::abs (other.getMixParameter().get() - 40.0f) < 1.0e-3f && std::abs (other.getLengthParameter().get() - 60.0f) < 1.0e-3f
                                                        && std::abs (other.getPreDelayParameter().get() - 25.0f) < 1.0e-3f && ! other.getAutoLevelParameter().isOn());
+        check ("Level, in dB", std::abs (other.getLevelParameter().get() + 24.0f) < 1.0e-3f);
         check ("only the path: no audio in it", state.getSize() < 1000);
 
         IRLoaderNode missing;
