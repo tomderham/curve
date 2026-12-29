@@ -46,6 +46,9 @@ public:
         std::function<bool()> isBypassed;
         std::function<void (bool)> setBypassed;
 
+        /** Called when one of its programs has been chosen here. */
+        std::function<void()> programChosen;
+
         /** The chosen parameters, as CompactView::encode() writes them, or nothing if none have been
             chosen yet. An empty string is a choice of none. */
         std::function<std::optional<juce::String>()> getChosen;
@@ -570,6 +573,8 @@ private:
             return;
 
         processor.setCurrentProgram (index);
+        if (host.programChosen != nullptr)
+            host.programChosen();
         programDirty = true;
         syncFromPlugin();
     }

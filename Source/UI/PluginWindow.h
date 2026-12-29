@@ -276,10 +276,12 @@ public:
             rememberBounds();
 
         addKeyListener (keyListener);
+        addMouseListener (&useListener, true);
     }
 
     ~PluginWindow() override
     {
+        removeMouseListener (&useListener);
         WindowArrangement::detachFromBackdrop (*this);
 
         if (node != nullptr)
@@ -1040,6 +1042,13 @@ public:
     /** Called after the window switches views, e.g. for menus that depend on it. */
     std::function<void()> onViewSwitched;
 
+    /** Called as the window's used: clicked, or the pointer comes back to it, e.g. from a menu or a
+        file dialog, or another window's chosen. A setting may have been changed since the last. */
+    std::function<void()> onUsed;
+
+    /** Called when one of the plug-in's programs is chosen from Curve's own list of them. */
+    std::function<void()> onProgramChosen;
+
     /** Called when its compact view's footswitch is pressed: the node's bypass, which the graph sets. */
     std::function<void (bool)> onSetBypassed;
 
@@ -1149,6 +1158,9 @@ public:
     {
         DocumentWindow::activeWindowStatusChanged();
         keepTitleBarAsLocked();
+
+        if (onUsed != nullptr)
+            onUsed();
     }
 
     void keepTitleBarAsLocked()
@@ -1270,6 +1282,18 @@ public:
     const AudioProcessorGraph::Node::Ptr node;
     const Type type;
     const bool& windowsLocked;  // its graph's
+
+    // The plug-in's own view, if it isn't JUCE's, keeps these to itself
+    struct UseListener final : public MouseListener
+    {
+        explicit UseListener (PluginWindow& w) : window (w) {}
+        void mouseEnter (const MouseEvent&) override   { used(); }
+        void mouseExit (const MouseEvent&) override    { used(); }
+        void mouseUp (const MouseEvent&) override      { used(); }
+        void used()   { if (window.onUsed != nullptr) window.onUsed(); }
+        PluginWindow& window;
+    };
+    UseListener useListener { *this };
     const GetReservedArea getReservedArea;
 
     BorderSize<int> getBorderThickness() const override
@@ -1638,6 +1662,11 @@ private:
         {
             if (onSetBypassed != nullptr)
                 onSetBypassed (shouldBypass);
+        };
+        host.programChosen = [this]
+        {
+            if (onProgramChosen != nullptr)
+                onProgramChosen();
         };
         host.getChosen = [this]() -> std::optional<String>
         {
@@ -2100,7 +2129,12 @@ private:
             void selectedRowsChanged (int row) override
             {
                 if (0 <= row)
+                {
                     proc.setCurrentProgram (row);
+
+                    if (auto* window = owner.findParentComponentOfClass<PluginWindow>(); window != nullptr && window->onProgramChosen != nullptr)
+                        window->onProgramChosen();
+                }
             }
 
         private:

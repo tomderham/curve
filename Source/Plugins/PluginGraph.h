@@ -35,6 +35,7 @@
 #pragma once
 
 #include "AudioThreadNotifier.h"
+#include "EditWatcher.h"
 #include "PresetTemplate.h"
 #include "../UI/PluginWindow.h"
 #include "../UI/LoginItemManager.h"
@@ -415,15 +416,16 @@ public:
     String describeMidiMappingTarget (const MidiMappingTarget&) const;
 
     //==============================================================================
-    // Only the graph's own changes mark the preset as changed. A plug-in's, while its states are
-    // watched (see watchPluginStates()), are only noted, from whichever thread it reports them on
+    // The graph's own changes mark the preset as changed here, and plug-ins' settings where they're
+    // watched for that (see editWatcher). A plug-in's, while its states are watched (see
+    // watchPluginStates()), are only noted here, from whichever thread it reports them on
     void audioProcessorParameterChanged (AudioProcessor*, int, float) override { pluginStateTouched.store (true); }
     void audioProcessorChanged (AudioProcessor*, const ChangeDetails&) override;
 
     //==============================================================================
     // Unsaved changes, kept to restore when Curve opens again (see SessionRecovery)
 
-    // Notes a plug-in's parameter or other state changing, which doesn't mark the preset as
+    // Notes a plug-in's parameter or other state changing, whether or not that marks the preset as
     // changed, so it's known whether there may be anything new to keep without asking every
     // plug-in for its state. Watches the plug-ins in the graph now: call it again after adding some
     void watchPluginStates();
@@ -432,7 +434,10 @@ public:
 
     // Whether this graph, from createXml(), isn't the preset as loaded or last saved, plug-ins'
     // settings included. Without a preset file, whether it has anything beyond the default nodes
-    bool differsFromSaved (const XmlElement& current) const;
+    // Edits only leaves out what's saved to carry on from, e.g. the track a Player's on, which is
+    // kept but doesn't mark the preset as changed (see Curve::withoutPlace())
+    enum class Differences { all, editsOnly };
+    bool differsFromSaved (const XmlElement& current, Differences = Differences::all) const;
     bool hasOnlyDefaultNodes() const;
 
     // Whether the plug-in with this bypass parameter is still open: in the graph, or kept while a
@@ -619,6 +624,11 @@ public:
     void watchLatencies();   // the plug-ins in the graph now; again after adding some
     void stopWatchingLatencies();
 
+    // Marks the preset as changed when a plug-in's settings are, by hand or MIDI. Watches the same
+    // plug-ins as latencyWatcher, and before the graph for the same reason
+    Curve::EditWatcher editWatcher;
+    bool settingsDifferFromSaved (AudioProcessor&) const;
+
     TransportGraph graph;
 
     // Has the graph allow for a node being bypassed by it, or not any longer, which changes how late
@@ -720,7 +730,7 @@ private:
     // synchronously (e.g. AUv3) finish restoring after restoreFromXml() returns;
     // restoreGeneration lets those callbacks detect that the graph was replaced.
     uint32 restoreGeneration = 0, saveGeneration = 0;
-    uint32 unsavedChangesGeneration = 0;   // restored by restoreUnsavedChanges(), and not saved since
+    uint32 unsavedChangesGeneration = 0;   // restored by restoreUnsavedChanges() as edits, and not saved since
     std::atomic<bool> pluginStateTouched { false };
     int pendingAsyncRestores = 0;
 

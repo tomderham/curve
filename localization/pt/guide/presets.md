@@ -7,7 +7,7 @@ Um preset armazena um grafo inteiro: seus plug-ins e os ajustes deles, conexões
 1. Clique em Save... no [painel da barra de menus](menu-bar-panel.md) ou selecione Save As Preset... no menu do Curve. No editor, pressione ⇧⌘S.
 2. Digite um nome e clique em Save.
 
-As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified. O título do editor então mostra Edited depois do nome do preset, com um ponto no botão de fechar. Mudanças feitas na janela própria de um plug-in, como girar os knobs dele, não são percebidas, então não marcam o preset, mas são salvas com ele.
+As alterações não são salvas automaticamente no preset. Use Save As Preset... sempre que quiser mantê-las. Enquanto o preset atual tiver alterações não salvas, o título Presets do painel mostra modified. O título do editor então mostra Edited depois do nome do preset, com um ponto no botão de fechar. Qualquer alteração conta, inclusive os ajustes de um plug-in, à mão ou por MIDI, e colocá-lo em bypass ou silenciá-lo. O ponto em que está um Player, Score Viewer ou Loop Player não conta. Alguns plug-ins de terceiros não informam todas as mudanças feitas na janela deles, então elas podem não ser marcadas até o Curve ser aberto de novo, mas são salvas com o preset.
 
 No editor, pressione ⌘S, ou selecione Save no menu do editor, para salvar o preset atual com o próprio nome. Uma [cena](#cenas) abre a janela Save Preset em vez disso, que informa quais outras cenas o salvamento atualiza.
 

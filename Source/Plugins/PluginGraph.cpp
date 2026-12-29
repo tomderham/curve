@@ -102,6 +102,19 @@ PluginGraph::PluginGraph (AudioPluginFormatManager& fm, KnownPluginList& kpl, Ro
     // tracks of its own, that's what comes from the preset (see addPinnedNode)
     graph.setLivePathsFirst (true);
 
+    // Before the new document, as its nodes are watched. Curve's own plug-ins are quick to ask for
+    // their settings, as is Apple's EQ, whose settings Curve also changes itself, e.g. from an EQ file
+    editWatcher.canCompare = [] (AudioProcessor& processor)
+    {
+        auto* instance = dynamic_cast<AudioPluginInstance*> (&processor);
+        return instance == nullptr
+            || instance->getPluginDescription().pluginFormatName == Curve::AudioConstants::internalPluginFormat
+            || AUNBandEQConverter::isAUNBandEQ (instance);
+    };
+    editWatcher.differsFromSaved = [this] (AudioProcessor& processor) { return settingsDifferFromSaved (processor); };
+    editWatcher.isMarked = [this] { return hasChangedSinceSaved(); };
+    editWatcher.onEdited = [this] { changed(); };
+
     newDocument();
     graph.addListener (this);
 
@@ -221,12 +234,16 @@ void PluginGraph::listenForEdits()
     lastTopology = getTopology();
     graph.addChangeListener (this);
     watchLatencies();
+    editWatcher.reset();
 }
 
 void PluginGraph::stopWatchingLatencies()
 {
     for (auto* node : graph.getNodes())
+    {
         node->getProcessor()->removeListener (&latencyWatcher);
+        editWatcher.forget (*node->getProcessor());
+    }
 }
 
 // Not the graph's own input and output nodes, whose latency is always none
@@ -249,6 +266,32 @@ void PluginGraph::watchLatencies()
 
     for (auto* processor : processors)
         processor->addListener (&latencyWatcher);   // once each, if it's already watched
+
+    editWatcher.watch (processors);
+}
+
+bool PluginGraph::settingsDifferFromSaved (AudioProcessor& processor) const
+{
+    for (auto* node : graph.getNodes())
+    {
+        if (node->getProcessor() != &processor)
+            continue;
+
+        // Added since: the preset's marked as changed for that
+        const auto saved = statesAsSaved.find (node->nodeID.uid);
+
+        if (saved == statesAsSaved.end())
+            return false;
+
+        MemoryBlock now;
+        processor.getStateInformation (now);
+        const auto text = now.toBase64Encoding();
+
+        return text != saved->second.reported
+            && Curve::withoutPlace (text) != Curve::withoutPlace (saved->second.reported);
+    }
+
+    return false;
 }
 
 void PluginGraph::changeListenerCallback (ChangeBroadcaster*)
@@ -988,6 +1031,7 @@ void PluginGraph::removeNode (NodeID nodeID, AudioProcessorGraph::UpdateKind upd
         node->getProcessor()->removeListener (this);
         node->getProcessor()->removeListener (&latencyWatcher);
         latencyWatcher.forget (*node->getProcessor());
+        editWatcher.forget (*node->getProcessor());
     }
 
     midiMappings.removeForNode (nodeID);
@@ -1345,6 +1389,21 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
             {
                 if (auto* self = weakSelf.get(); self != nullptr && importEqFile != nullptr)
                     importEqFile (*self, nodeID, file);
+            };
+
+            // Settings that a plug-in doesn't report, e.g. a choice in a menu
+            window->onUsed = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID]
+            {
+                if (auto* self = weakSelf.get())
+                    if (auto* used = self->graph.getNodeForId (nodeID))
+                        self->editWatcher.windowUsed (*used->getProcessor());
+            };
+
+            window->onProgramChosen = [weakSelf = WeakReference<PluginGraph> (this), nodeID = node->nodeID]
+            {
+                if (auto* self = weakSelf.get())
+                    if (auto* used = self->graph.getNodeForId (nodeID))
+                        self->editWatcher.changed (*used->getProcessor());
             };
 
             // Its footswitch, as the node's bypass button
@@ -2407,6 +2466,10 @@ void PluginGraph::setNodeBypassed (NodeID nodeID, bool shouldBeBypassed)
         }
 
         graph.sendChangeMessage();
+
+        // Bypass All only compares, and isn't saved
+        if (! isApplyingComparison)
+            changed();
     }
 }
 
@@ -3732,6 +3795,7 @@ std::vector<AudioProcessorGraph::Node::Ptr> PluginGraph::findPluginsTheLoadAlsoU
                 wanted.removeString (keyOf (d));
                 instance->removeListener (&latencyWatcher);
                 latencyWatcher.forget (*instance);
+                editWatcher.forget (*instance);
                 kept.push_back (node);
             }
         }
@@ -3856,13 +3920,13 @@ bool PluginGraph::hasOnlyDefaultNodes() const
     });
 }
 
-bool PluginGraph::differsFromSaved (const XmlElement& current) const
+bool PluginGraph::differsFromSaved (const XmlElement& current, Differences which) const
 {
     if (! getFile().existsAsFile() || loadedXml == nullptr)
         return ! hasOnlyDefaultNodes();
 
     // Not what saving adds, or changes without a change to the preset, e.g. a plug-in updated
-    const auto normalise = [] (const XmlElement& xml)
+    const auto normalise = [which] (const XmlElement& xml)
     {
         auto copy = std::make_unique<XmlElement> (xml);
         copy->removeAttribute (Curve::Scenes::groupAttribute);
@@ -3898,6 +3962,13 @@ bool PluginGraph::differsFromSaved (const XmlElement& current) const
         {
             Curve::Scenes::removeDescriptionTimes (*node);
 
+            if (auto* state = node->getChildByName ("STATE"); state != nullptr && which == Differences::editsOnly)
+            {
+                const auto text = Curve::withoutPlace (state->getAllSubText());
+                state->deleteAllTextElements();
+                state->addTextElement (text);
+            }
+
             // The audio device nodes' channels follow the interface, not the preset, so opening it on
             // one with more or fewer channels isn't a change to it; the master bus's ends follow
             // its width setting
@@ -3924,7 +3995,6 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
 {
     graph.removeChangeListener (this);
     restoreFromXml (kept, restorePluginWindowsOnLoad);
-    unsavedChangesGeneration = restoreGeneration;
 
     // The preset as saved, not as kept: a scene save rewrites the scenes still sharing it
     auto saved = presetFile.existsAsFile() ? parseXMLIfTagMatches (presetFile, "FILTERGRAPH") : nullptr;
@@ -3950,14 +4020,21 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
         setFile ({});
     }
 
+    // Not if all that was kept is where it had got to, e.g. a Player's track, which didn't mark the
+    // preset as changed before Curve quit either
+    const bool isEdited = loadedXml == nullptr || differsFromSaved (kept, Differences::editsOnly);
+
+    if (isEdited)
+        unsavedChangesGeneration = restoreGeneration;
+
     // As loadDocument(), but changed: after the change messages, which loading clears it after. Not
     // if another preset's loaded meanwhile, which these changes aren't to
     juce::WeakReference<PluginGraph> weakSelf (this);
-    MessageManager::callAsync ([weakSelf, generation = restoreGeneration]
+    MessageManager::callAsync ([weakSelf, isEdited, generation = restoreGeneration]
     {
         if (auto* self = weakSelf.get(); self != nullptr && self->restoreGeneration == generation)
         {
-            self->setChangedFlag (true);
+            self->setChangedFlag (isEdited);
             self->listenForEdits();
         }
     });
@@ -4006,6 +4083,7 @@ void PluginGraph::setNodeMuted (NodeID nodeID, bool shouldBeMuted)
 
         applyMute (*node, shouldBeMuted);
         graph.sendChangeMessage();
+        changed();
     }
 }
 
@@ -4558,6 +4636,7 @@ Result PluginGraph::saveScene (const SceneSave& save, bool* wasPresetSaved)
     rememberSavedStates (*saved);
     ++saveGeneration;
     unsavedChangesGeneration = 0;
+    editWatcher.reset();
     setChangedFlag (false);
 
     StringArray problems;
@@ -4618,6 +4697,7 @@ Result PluginGraph::saveSeparatePreset (const File& file, bool withWindowLayout)
     rememberSavedStates (*xml);
     ++saveGeneration;
     unsavedChangesGeneration = 0;
+    editWatcher.reset();
     setChangedFlag (false);
     return Result::ok();
 }

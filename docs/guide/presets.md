@@ -7,7 +7,7 @@ A preset stores a whole graph: its plug-ins and their settings, connections, aud
 1. Click Save... in the [menu bar panel](menu-bar-panel.md), or select Save As Preset... from Curve's menu. In the editor, press ⇧⌘S.
 2. Enter a name and click Save.
 
-Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. When the current preset has unsaved changes, the panel's Presets heading says modified, and the editor's title says Edited after the preset's name, with a dot in its close button. Changes made in a plug-in's own window, such as turning its knobs, aren't noticed, so they don't mark the preset, but they're saved with it.
+Changes aren't saved to the preset automatically. Use Save As Preset... whenever you want to keep them. When the current preset has unsaved changes, the panel's Presets heading says modified, and the editor's title says Edited after the preset's name, with a dot in its close button. Any change counts, including a plug-in's settings, by hand or by MIDI, and bypassing or muting it. Where a Player, Score Viewer or Loop Player has got to doesn't. Some third-party plug-ins don't report every change made in their own window, so it may not be marked until Curve next opens, but it's saved with the preset.
 
 In the editor, press ⌘S, or select Save from the editor's menu, to save the current preset under its own name. A [scene](#scenes) opens the Save Preset window instead, which says which other scenes the save updates.
 
