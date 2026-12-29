@@ -21,7 +21,7 @@
 #include "LoopbackRing.h"
 
 struct LoopbackCaptureRequest;
-class LoopbackCapture;
+class LoopbackTap;
 
 //==============================================================================
 /**
@@ -57,7 +57,8 @@ private:
 
     macOS won't switch AirPods to another device by itself while one process has audio going both in
     and out, and the tap counts as in. With the tap in a process of its own, Curve only plays, as a
-    music app does. The helper is this same app, started with an argument, and ends when Curve does.
+    music app does. The helper is a small program in the app's Helpers folder (Source/LoopbackHelper),
+    and ends when Curve does.
 
     If the helper can't be started, or keeps ending, the capture runs in this process instead.
 */
@@ -86,10 +87,6 @@ public:
     /** Called on the message thread if the helper ends by itself. */
     std::function<void()> onHelperEnded;
 
-    /** At the very start of main(): in a helper, captures until Curve ends and never returns.
-        Otherwise does nothing. */
-    static void runHelperIfAsked (int argc, char* argv[]);
-
 private:
     enum class Outcome { capturing, refused, unavailable };
     Outcome startHelper (const LoopbackCaptureRequest&);
@@ -99,7 +96,7 @@ private:
 
     LoopbackRing* ring = nullptr; // shared memory, kept for as long as Curve runs
     int ringFile = -1;
-    std::unique_ptr<LoopbackCapture> inProcess;
+    std::unique_ptr<LoopbackTap> inProcess;
     dispatch_source_t exitSource = nullptr;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true); // message thread
 

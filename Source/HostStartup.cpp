@@ -61,7 +61,6 @@
 #include "UI/AppReplacement.h"
 #include "UI/ApplicationsFolder.h"
 #include "UI/IdleReleaseController.h"
-#include "Plugins/LoopbackCapture.h"
 #include "Plugins/AudioWake.h"
 #include "Plugins/AudioRecorderNode.h"
 #include "Plugins/LooperNode.h"
@@ -1300,9 +1299,6 @@ juce::String getCurrentPresetName() {
 JUCE_CREATE_APPLICATION_DEFINE(PluginHostApp)
 
 int main(int argc, char *argv[]) {
-  // A copy started to capture the loopback's audio for Curve: only that, with no app around it
-  LoopbackCaptureHost::runHelperIfAsked(argc, argv);
-
   juce::JUCEApplicationBase::createInstance = &juce_CreateApplication;
   return juce::JUCEApplicationBase::main(argc, (const char **)argv);
 }

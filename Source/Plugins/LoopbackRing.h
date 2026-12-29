@@ -23,7 +23,7 @@
 //==============================================================================
 /**
     What the loopback tap captures, and how it's doing, in memory shared between the process that
-    captures (LoopbackCapture) and Curve: one writer, and a reader for each Interface Loopback (In)
+    captures (LoopbackTap) and Curve: one writer, and a reader for each Interface Loopback (In)
     node. All zeros is its starting state, as new shared memory is.
 
     The samples are passed on exactly as captured. Neither side waits for the other: a reader left

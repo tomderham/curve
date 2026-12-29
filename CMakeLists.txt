@@ -133,6 +133,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/LoopbackCapture.h
     Source/Plugins/LoopbackCapture.mm
     Source/Plugins/LoopbackRing.h
+    Source/Plugins/LoopbackTap.h
+    Source/Plugins/LoopbackTap.mm
     Source/Plugins/OutputInterfaceLoopbackNode.mm
     Source/Plugins/MusicAppNotifications.h
     Source/Plugins/MusicAppNotifications.mm
@@ -298,6 +300,22 @@ if(APPLE)
         COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:CurveNamTrainer>" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/CurveNamTrainer"
         COMMENT "Copying the NAM Capture's trainer")
 
+    # What captures the loopback's audio, in a process of its own (see LoopbackCaptureHost). The name is
+    # what Activity Monitor shows, and as in LoopbackHelper.h
+    juce_add_console_app(CurveLoopbackHelper PRODUCT_NAME "Curve Loopback Helper")
+    target_sources(CurveLoopbackHelper PRIVATE Source/LoopbackHelper/LoopbackHelper.mm Source/Plugins/LoopbackTap.mm)
+    target_compile_features(CurveLoopbackHelper PRIVATE cxx_std_20)
+    target_compile_definitions(CurveLoopbackHelper PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(CurveLoopbackHelper PRIVATE juce::juce_audio_basics juce::juce_recommended_config_flags
+        $<$<NOT:$<BOOL:${CURVE_DEV}>>:juce::juce_recommended_lto_flags> juce::juce_recommended_warning_flags
+        "-framework CoreAudio")
+    add_dependencies(Curve CurveLoopbackHelper)
+    set_property(TARGET Curve APPEND PROPERTY LINK_DEPENDS "$<TARGET_FILE:CurveLoopbackHelper>")
+    add_custom_command(TARGET Curve POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:CurveLoopbackHelper>" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/Curve Loopback Helper"
+        COMMENT "Copying the loopback helper"
+        VERBATIM)
+
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
     # Must run before codesign, which seals the bundle's resources
@@ -317,9 +335,10 @@ if(APPLE)
     # across rebuilds.
     set(CURVE_CODESIGN_IDENTITY "-" CACHE STRING "Identity for signing local builds of Curve.app")
 
-    # The trainer first, with none of Curve's permissions, such as the microphone: --deep would give it them all
+    # The helpers first, each with only the permissions it needs: --deep would give them all of Curve's
     add_custom_command(TARGET Curve POST_BUILD
         COMMAND codesign --force --options runtime --identifier com.thomasderham.curve.nam-trainer -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/CurveNamTrainer"
+        COMMAND codesign --force --options runtime --identifier com.thomasderham.curve.loopback-helper --entitlements "${CMAKE_CURRENT_SOURCE_DIR}/Source/LoopbackHelper/LoopbackHelper.entitlements" -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_CONTENT_DIR:Curve>/Helpers/Curve Loopback Helper"
         COMMAND codesign --force --options runtime --entitlements "${CMAKE_CURRENT_BINARY_DIR}/Curve_artefacts/JuceLibraryCode/Curve.entitlements" -s "${CURVE_CODESIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:Curve>"
         COMMENT "Signing Curve.app with Hardened Runtime and plugin hosting entitlements"
         VERBATIM
