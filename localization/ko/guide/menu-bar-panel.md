@@ -10,7 +10,7 @@
 
 헤더에는 출력 인터페이스와 그 샘플레이트가 표시됩니다. 포인터를 올리면 버퍼 크기와 플러그인 레이턴시를 볼 수 있습니다. 재생 중인 소리가 없어 Curve가 인터페이스를 놓아 주었다면 Released while idle이 표시됩니다. [AirPods 및 자동 전환](audio-settings.md)을 참조하십시오. macOS가 마이크를 허용하지 않는 등 Curve가 입력이나 루프백을 듣지 못하게 하는 문제가 있으면, 헤더 아래에 경고가 표시되고 해결할 수 있는 곳을 여는 버튼이 함께 나타납니다.
 
-톱니바퀴를 클릭하면 Settings 메뉴가 열립니다: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve, Quit Curve.
+톱니바퀴를 클릭하면 Settings 메뉴가 열립니다: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, Curve Forum, About Curve, Quit Curve.
 
 ## 프리셋 (Presets)
 

@@ -10,6 +10,7 @@ Settings 菜单是[菜单栏面板](menu-bar-panel.md)右上角的齿轮，也�
 | Restore Window Layout | 位于面板的菜单中。让预设的插件窗口恢复到其布局中的样子。请参阅[窗口布局](editor.md)。 |
 | Lock Plug-in Windows for This Preset | 位于面板的菜单中。将预设的插件窗口锁定在原位。请参阅[插件窗口](editor.md)。 |
 | Curve Help | 打开本指南。 |
+| Curve Forum | 在浏览器中打开 Curve Forum，可以寻求帮助、分享预设和提出想法。 |
 | About Curve | 显示版本和许可证信息。 |
 | Quit Curve | 退出 Curve 并停止其音频处理。 |
 

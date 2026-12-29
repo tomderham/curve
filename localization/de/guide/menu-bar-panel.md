@@ -10,7 +10,7 @@ Wenn du das einfache Menü bevorzugst, das frühere Versionen von Curve über da
 
 Die Kopfzeile zeigt das Ausgabe-Interface und seine Samplerate. Zeige mit der Maus darauf, um Puffergröße und Plug-in-Latenz zu sehen. Wenn Curve das Interface freigegeben hat, weil nichts abgespielt wird, steht dort Released while idle. Siehe [AirPods und automatisches Umschalten](audio-settings.md). Hält etwas Curve davon ab, seinen Eingang oder das Loopback zu hören, etwa weil macOS ihm das Mikrofon nicht erlaubt, weist eine Warnung unter der Kopfzeile darauf hin, mit einer Taste, die öffnet, was es behebt.
 
-Klicke auf das Zahnrad für das Menü Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve und Quit Curve.
+Klicke auf das Zahnrad für das Menü Settings: Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, Curve Forum, About Curve und Quit Curve.
 
 ## Presets
 

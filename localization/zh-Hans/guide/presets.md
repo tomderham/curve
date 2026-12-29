@@ -83,3 +83,9 @@
 在 Save Preset 窗口中，右键点按某个预设可将其重命名、移到废纸篓或在访达中显示。重命名预设时，它的按键和程序编号会随之保留。
 
 预设是位于 `~/Library/Application Support/Curve/Presets/` 中的 `.filtergraph` 文件，因此你也可以在访达中管理它们。
+
+## 分享预设
+
+在 Save Preset 窗口中右键点按预设，在“访达”中显示它。该文件就是整个预设，因此可以发送给别人，或发布到 [Curve Forum](https://tomderham.github.io/curve/forum/)。要使用别人的预设，请将其放入 `~/Library/Application Support/Curve/Presets/`。它是为其他设备制作的，因此载入前请调低音量。
+
+预设不包含第三方插件，也不包含它使用的文件，例如脉冲响应、NAM 模型、乐谱和伴奏音轨。请说明它需要哪些。使用者需要安装这些插件，并在使用文件的插件中重新选择文件。

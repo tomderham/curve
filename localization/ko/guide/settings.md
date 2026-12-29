@@ -10,6 +10,7 @@ Settings 메뉴는 [메뉴 막대 패널](menu-bar-panel.md) 오른쪽 위의 �
 | Restore Window Layout | 패널의 메뉴에 있습니다. 프리셋의 플러그인 창을 창 레이아웃대로 되돌립니다. [창 레이아웃](editor.md)을 참조하십시오. |
 | Lock Plug-in Windows for This Preset | 패널의 메뉴에 있습니다. 프리셋의 플러그인 창을 제자리에 잠급니다. [플러그인 창](editor.md)을 참조하십시오. |
 | Curve Help | 이 도움말을 엽니다. |
+| Curve Forum | 브라우저에서 Curve Forum을 엽니다. 도움을 요청하고, 프리셋을 공유하고, 아이디어를 제안할 수 있습니다. |
 | About Curve | 버전 및 라이선스 정보를 표시합니다. |
 | Quit Curve | Curve를 종료하고 오디오 처리를 멈춥니다. |
 

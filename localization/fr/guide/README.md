@@ -50,3 +50,4 @@ Curve comprend aussi une cinquantaine de [plug-ins maison](curve-plugins.md), de
 
 - [Référence des réglages](settings.md) : tous les éléments du menu Settings et de la fenêtre Preferences, avec leurs valeurs par défaut.
 - [Dépannage](troubleshooting.md) : solutions aux problèmes courants.
+- [Curve Forum](https://tomderham.github.io/curve/forum/) : demander de l’aide, partager des presets et proposer des idées.

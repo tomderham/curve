@@ -10,6 +10,7 @@ Das Menü Settings ist das Zahnrad oben rechts im [Menüleisten-Panel](menu-bar-
 | Restore Window Layout | Im Menü des Panels. Setzt die Plug-in-Fenster des Presets wieder so, wie sein Layout sie hat. Siehe [Fensterlayouts](editor.md). |
 | Lock Plug-in Windows for This Preset | Im Menü des Panels. Sperrt die Plug-in-Fenster des Presets an ihrem Platz. Siehe [Plug-in-Fenster](editor.md). |
 | Curve Help | Öffnet diese Anleitung. |
+| Curve Forum | Öffnet das Curve Forum im Browser. Dort kannst du um Hilfe bitten, Presets teilen und Ideen vorschlagen. |
 | About Curve | Zeigt Version und Lizenzangaben an. |
 | Quit Curve | Beendet Curve und stoppt die Audioverarbeitung. |
 

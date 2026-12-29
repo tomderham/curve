@@ -54,7 +54,7 @@ Keep a piano, synth or guitar rig ready without opening a DAW. Loop, play backin
 
 The editor opens on first use. Click the menu bar icon for the panel, or the menu icon at the top left of the editor for Curve's menu.
 
-[Curve Help](https://tomderham.github.io/curve/help/) covers everything, starting with [Getting started](https://tomderham.github.io/curve/help/getting-started.html). It's also in the app, under Settings > Curve Help.
+[Curve Help](https://tomderham.github.io/curve/help/) covers everything, starting with [Getting started](https://tomderham.github.io/curve/help/getting-started.html). It's also in the app, under Settings > Curve Help. For questions, problems and ideas, there's the [Curve Forum](https://tomderham.github.io/curve/forum/).
 
 
 # Building from source code on macOS

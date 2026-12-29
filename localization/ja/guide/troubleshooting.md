@@ -79,3 +79,7 @@ Bypass Effectsはエフェクトだけをバイパスします。インストゥ
 ## CurveがMIDIコントローラに反応しない
 
 Audio SettingsのMIDI入力でコントローラが有効になっていること、マッピングがプリセットと一緒に保存されていることを確認します。[MIDIコントロール](midi-control.md)を参照してください。
+
+## ここの方法で解決しない
+
+[Curve Forum](https://tomderham.github.io/curve/forum/)で質問してください。SettingsメニューのCurve Forumからも開けます。何が起きたか、CurveとmacOSのバージョン、使っているオーディオインターフェイスとプラグインを書いてください。フォーラムは誰でも読めます。投稿には無料のアカウントが必要です。

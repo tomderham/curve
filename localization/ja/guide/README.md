@@ -50,3 +50,4 @@ Curveには約50種類の[独自のプラグイン](curve-plugins.md)も付属�
 
 - [設定リファレンス](settings.md): SettingsメニューとPreferencesウインドウのすべての項目と、そのデフォルト値。
 - [トラブルシューティング](troubleshooting.md): よくある問題の解決方法。
+- [Curve Forum](https://tomderham.github.io/curve/forum/): 質問、プリセットの共有、アイデアの提案ができます。

@@ -50,3 +50,4 @@ Curve에는 약 50개의 [자체 플러그인](curve-plugins.md)도 들어 있�
 
 - [설정 참고 자료](settings.md): Settings 메뉴와 Preferences 창의 모든 항목과 기본값.
 - [문제 해결](troubleshooting.md): 일반적인 문제의 해결 방법.
+- [Curve Forum](https://tomderham.github.io/curve/forum/): 도움을 요청하고, 프리셋을 공유하고, 아이디어를 제안합니다.

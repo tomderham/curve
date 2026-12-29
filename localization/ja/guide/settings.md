@@ -10,6 +10,7 @@ Settingsメニューは、[メニューバーパネル](menu-bar-panel.md)の右
 | Restore Window Layout | パネルのメニューにあります。プリセットのプラグインウインドウを、そのレイアウトのとおりに戻します。[ウインドウレイアウト](editor.md)を参照してください。 |
 | Lock Plug-in Windows for This Preset | パネルのメニューにあります。プリセットのプラグインウインドウをその場所に固定します。[プラグインウインドウ](editor.md)を参照してください。 |
 | Curve Help | このガイドを開きます。 |
+| Curve Forum | ブラウザでCurve Forumを開きます。質問したり、プリセットを共有したり、アイデアを提案したりできます。 |
 | About Curve | バージョンとライセンスの情報を表示します。 |
 | Quit Curve | Curveを終了し、オーディオ処理を停止します。 |
 

@@ -10,7 +10,7 @@ Si vous préférez le menu simple que les versions précédentes de Curve ouvrai
 
 L’en-tête affiche l’interface de sortie et sa fréquence d’échantillonnage. Placez le pointeur dessus pour voir la taille de la mémoire tampon et la latence des plug-ins. Si Curve a libéré l’interface pendant que rien n’est lu, il indique Released while idle. Voir [AirPods et bascule automatique](audio-settings.md). Si quelque chose empêche Curve d’entendre son entrée ou le loopback, par exemple si macOS ne l’autorise pas à utiliser le micro, un avertissement sous l’en-tête l’indique, avec un bouton qui ouvre ce qui le corrige.
 
-Cliquez sur l’engrenage pour ouvrir le menu Settings : Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, About Curve et Quit Curve.
+Cliquez sur l’engrenage pour ouvrir le menu Settings : Audio Settings..., Plug-in Manager, Preferences..., Restore Window Layout, Lock Plug-in Windows for This Preset, Curve Help, Curve Forum, About Curve et Quit Curve.
 
 ## Presets
 

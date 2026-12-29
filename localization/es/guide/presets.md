@@ -83,3 +83,9 @@ Cada preset tiene una tecla que lo selecciona mientras el panel o el menú de Cu
 En la ventana Save Preset, haz clic con el botón derecho en un preset para renombrarlo, moverlo a la Papelera o mostrarlo en el Finder. La tecla y el número de programa de un preset se mantienen al renombrarlo.
 
 Los presets son archivos `.filtergraph` en `~/Library/Application Support/Curve/Presets/`, por lo que también puedes gestionarlos en el Finder.
+
+## Compartir un preset
+
+En la ventana Save Preset, haz clic con el botón derecho en el preset para mostrarlo en el Finder. Ese archivo es el preset completo, así que puedes enviárselo a alguien o publicarlo en el [Curve Forum](https://tomderham.github.io/curve/forum/). Para usar el de otra persona, ponlo en `~/Library/Application Support/Curve/Presets/`. Baja el volumen antes de cargarlo, ya que se hizo para otro equipo.
+
+Un preset no incluye los plug-ins de otros fabricantes ni los archivos que usa, como respuestas de impulso, modelos NAM, partituras y pistas de acompañamiento. Indica cuáles necesita. Quien lo use tendrá que instalar los plug-ins y volver a elegir los archivos en los plug-ins que los usan.

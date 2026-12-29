@@ -50,3 +50,4 @@ Curve 还自带约 50 个[插件](curve-plugins.md)，无需另外购买，就�
 
 - [设置参考](settings.md)：Settings 菜单和 Preferences 窗口中的所有项目及其默认值。
 - [故障排除](troubleshooting.md)：常见问题的解决方法。
+- [Curve Forum](https://tomderham.github.io/curve/forum/)：寻求帮助、分享预设和提出想法。

@@ -72,7 +72,7 @@
   "Read the full guide": "전체 가이드 읽기",
   "Requires macOS Sonoma 14.2 or later. macOS asks for permission the first time Curve captures system audio.": "macOS Sonoma 14.2 이상이 필요합니다. Curve가 시스템 오디오를 처음 캡처할 때 macOS에서 권한을 요청합니다.",
   "Curve's menu bar icon": "Curve 메뉴 막대 아이콘",
-  "Found a bug or have an idea? <a href=\"https://github.com/tomderham/curve/issues\">Open an issue on GitHub</a>.": "버그를 발견했거나 아이디어가 있으신가요? <a href=\"https://github.com/tomderham/curve/issues\">GitHub에서 이슈를 등록</a>하십시오.",
+  "Have a question, a problem or an idea? <a href=\"https://tomderham.github.io/curve/forum/\">Ask on the Curve Forum</a>.": "질문, 문제 또는 아이디어가 있으신가요? <a href=\"https://tomderham.github.io/curve/forum/\">Curve Forum에 글을 남겨</a> 주십시오.",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> and built with <a href=\"https://juce.com\">JUCE</a>. Headphone profiles come from the <a href=\"https://autoeq.app\">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.": "Curve는 <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> 라이선스의 오픈 소스 소프트웨어이며 <a href=\"https://juce.com\">JUCE</a>로 만들어졌습니다. 헤드폰 프로필은 <a href=\"https://autoeq.app\">AutoEQ</a> 프로젝트에서 제공합니다. 표시된 플러그인은 각 소유자의 자산입니다. 이 사이트는 분석 도구나 쿠키를 사용하지 않습니다.",
   "Curve can follow the output you pick in macOS, with a preset of its own for each device.": "Curve는 macOS에서 선택한 출력을 따라가며, 기기마다 고유한 프리셋을 사용할 수 있습니다.",
   "Tune up, loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "튜닝, 루프 녹음과 오버더빙, 반주 트랙 재생, 메트로놈, 페달로 악보 넘기기를 할 수 있습니다.",

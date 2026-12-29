@@ -35,6 +35,8 @@ public:
     }
 
     // Every release's notes, so someone a few versions behind can see all that's new
+    // Forwards to the forum, so it can move without an update to Curve (see site/forum)
+    static constexpr const char* forumUrl = "https://tomderham.github.io/curve/forum/";
     static constexpr const char* releasesUrl = "https://github.com/tomderham/curve/releases";
 
     std::shared_ptr<std::atomic<GitHubUpdater*>> getLifetimeToken() const { return threadState; }

@@ -79,3 +79,7 @@ Bypass Effects 只旁通效果。音频源（例如乐器、Player 和 Looper）
 ## Curve 对我的 MIDI 控制器没有反应
 
 检查是否已在 Audio Settings 的 MIDI 输入中启用该控制器，以及映射是否已随预设一起存储。请参阅[MIDI 控制](midi-control.md)。
+
+## 以上方法都没有用
+
+请在 [Curve Forum](https://tomderham.github.io/curve/forum/) 上提问。也可以从 Settings 菜单中的 Curve Forum 打开。请说明发生了什么、Curve 和 macOS 的版本，以及使用的音频接口和插件。任何人都可以阅读论坛。发帖需要一个免费账户。

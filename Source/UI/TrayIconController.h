@@ -96,6 +96,7 @@ public:
     callbacks.showPluginManager = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showPluginListWindow(); };
     callbacks.showPreferences = [safeSelf] { if (auto *self = safeSelf.getComponent()) self->showPreferences(); };
     callbacks.showHelp = [] { HelpBookManager::showHelp(); };
+    callbacks.showForum = [] { juce::URL(GitHubUpdater::forumUrl).launchInDefaultBrowser(); };
     callbacks.showAbout = [safeWindow] { if (auto *w = safeWindow.getComponent()) w->showAboutBox(); };
     callbacks.quit = [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); };
     callbacks.fixAudioProblem = [safeWindow](int fixID) {
@@ -623,6 +624,9 @@ public:
     settingsmenu.addSeparator();
     settingsmenu.addItem("Curve Help", [] {
       HelpBookManager::showHelp();
+    });
+    settingsmenu.addItem("Curve Forum", [] {
+      juce::URL(GitHubUpdater::forumUrl).launchInDefaultBrowser();
     });
     settingsmenu.addItem("About Curve", [safeWindow] {
       if (auto* w = safeWindow.getComponent())

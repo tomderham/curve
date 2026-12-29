@@ -10,6 +10,7 @@ Le menu Settings est l’engrenage en haut à droite du [panneau de la barre des
 | Restore Window Layout | Dans le menu du panneau. Remet les fenêtres de plug-ins du preset comme le prévoit sa disposition. Voir [Dispositions des fenêtres](editor.md). |
 | Lock Plug-in Windows for This Preset | Dans le menu du panneau. Verrouille en place les fenêtres de plug-ins du preset. Voir [Fenêtres des plug-ins](editor.md). |
 | Curve Help | Ouvre ce guide. |
+| Curve Forum | Ouvre le Curve Forum dans votre navigateur, pour demander de l’aide, partager des presets et proposer des idées. |
 | About Curve | Affiche la version et les informations de licence. |
 | Quit Curve | Quitte Curve et arrête son traitement audio. |
 

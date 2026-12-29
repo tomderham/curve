@@ -50,3 +50,4 @@ Curve के साथ लगभग 50 [अपने प्लग-इन](curve-
 
 - [सेटिंग्स संदर्भ](settings.md): Settings मेनू और Preferences विंडो का हर आइटम, उनके डिफ़ॉल्ट के साथ।
 - [समस्या निवारण](troubleshooting.md): आम समस्याओं के समाधान।
+- [Curve Forum](https://tomderham.github.io/curve/forum/): मदद माँगें, प्रीसेट शेयर करें और सुझाव दें।

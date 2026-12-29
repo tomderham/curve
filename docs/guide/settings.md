@@ -10,6 +10,7 @@ The Settings menu is the gear at the top right of the [menu bar panel](menu-bar-
 | Restore Window Layout | In the panel's menu. Puts the preset's plug-in windows back as its layout has them. See [Window layouts](editor.md). |
 | Lock Plug-in Windows for This Preset | In the panel's menu. Locks the preset's plug-in windows in place. See [Plug-in windows](editor.md). |
 | Curve Help | Opens this guide. |
+| Curve Forum | Opens the Curve Forum in your browser, to ask for help, share presets and suggest ideas. |
 | About Curve | Shows version and license details. |
 | Quit Curve | Quits Curve and stops its audio processing. |
 

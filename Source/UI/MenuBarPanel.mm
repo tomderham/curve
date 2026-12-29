@@ -2343,6 +2343,7 @@ private:
         [menu addItem: lockItem];
         [menu addItem: [NSMenuItem separatorItem]];
         add (@"Curve Help", callbacks.showHelp);
+        add (@"Curve Forum", callbacks.showForum);
         add (@"About Curve", callbacks.showAbout);
         [menu addItem: [NSMenuItem separatorItem]];
         add (@"Quit Curve", callbacks.quit);

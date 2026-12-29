@@ -238,6 +238,7 @@ Loop Player
 Temperament
 Sensitivity
 About Curve
+Curve Forum
 Audio Input
 Hide Editor
 Loop Volume

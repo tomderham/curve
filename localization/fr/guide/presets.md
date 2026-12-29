@@ -83,3 +83,9 @@ Chaque preset a une touche qui le sélectionne lorsque le panneau ou le menu de 
 Dans la fenêtre Save Preset, cliquez avec le bouton droit sur un preset pour le renommer, le placer dans la Corbeille ou l’afficher dans le Finder. La touche et le numéro de programme d’un preset le suivent lorsque vous le renommez.
 
 Les presets sont des fichiers `.filtergraph` situés dans `~/Library/Application Support/Curve/Presets/`, vous pouvez donc aussi les gérer dans le Finder.
+
+## Partager un preset
+
+Dans la fenêtre Save Preset, faites un clic droit sur le preset pour l’afficher dans le Finder. Ce fichier est le preset complet : vous pouvez l’envoyer à quelqu’un ou le publier sur le [Curve Forum](https://tomderham.github.io/curve/forum/). Pour utiliser celui de quelqu’un d’autre, placez-le dans `~/Library/Application Support/Curve/Presets/`. Baissez le volume avant de le charger, car il a été conçu pour un autre équipement.
+
+Un preset ne contient ni les plug-ins d’autres éditeurs, ni les fichiers qu’il utilise, comme les réponses impulsionnelles, les modèles NAM, les partitions et les pistes d’accompagnement. Précisez ceux dont il a besoin. La personne qui l’utilise doit installer les plug-ins et choisir à nouveau les fichiers dans les plug-ins qui s’en servent.

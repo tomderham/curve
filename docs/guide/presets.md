@@ -83,3 +83,9 @@ Each preset has a key that selects it while the panel or Curve's menu is open, a
 In the Save Preset window, right-click a preset to rename it, move it to the Trash or reveal it in Finder. A preset's key and program number go with it when you rename it.
 
 Presets are `.filtergraph` files in `~/Library/Application Support/Curve/Presets/`, so you can also manage them in Finder.
+
+## Share a preset
+
+In the Save Preset window, right-click the preset to reveal it in Finder. That file is the whole preset, so you can send it to someone or post it on the [Curve Forum](https://tomderham.github.io/curve/forum/). To use someone else's, put it in `~/Library/Application Support/Curve/Presets/`. Turn the volume down before you load it, as it was made for other equipment.
+
+A preset doesn't include third-party plug-ins, or the files it uses, such as impulse responses, NAM models, scores and backing tracks. Say which ones it needs. Whoever uses it installs the plug-ins, and chooses the files again in the plug-ins that use them.

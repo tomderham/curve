@@ -31,7 +31,7 @@ public:
     struct Callbacks
     {
         std::function<void()> showAudioSettings, showPluginManager, showPreferences,
-                              showHelp, showAbout, quit;
+                              showHelp, showForum, showAbout, quit;
 
         // Does what fixes the audio problem shown, given its audioProblemFixID (see AudioProblems)
         std::function<void (int)> fixAudioProblem;

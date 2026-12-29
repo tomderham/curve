@@ -79,3 +79,7 @@ Bypass Effects는 이펙트만 바이패스합니다. 악기, Player, Looper 같
 ## Curve가 MIDI 컨트롤러에 반응하지 않음
 
 Audio Settings의 MIDI 입력에서 컨트롤러가 활성화되어 있는지, 매핑이 프리셋과 함께 저장되었는지 확인하십시오. [MIDI 제어](midi-control.md)를 참고하십시오.
+
+## 여기 있는 방법으로 해결되지 않음
+
+[Curve Forum](https://tomderham.github.io/curve/forum/)에 질문하십시오. Settings 메뉴의 Curve Forum에서도 열 수 있습니다. 어떤 일이 있었는지, Curve와 macOS의 버전, 사용하는 오디오 인터페이스와 플러그인을 알려 주십시오. 포럼은 누구나 읽을 수 있습니다. 글을 쓰려면 무료 계정이 필요합니다.

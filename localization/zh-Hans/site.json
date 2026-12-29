@@ -72,7 +72,7 @@
   "Read the full guide": "阅读完整指南",
   "Requires macOS Sonoma 14.2 or later. macOS asks for permission the first time Curve captures system audio.": "需要 macOS Sonoma 14.2 或更高版本。Curve 首次捕获系统音频时，macOS 会请求权限。",
   "Curve's menu bar icon": "Curve 的菜单栏图标",
-  "Found a bug or have an idea? <a href=\"https://github.com/tomderham/curve/issues\">Open an issue on GitHub</a>.": "发现错误或有好的想法？<a href=\"https://github.com/tomderham/curve/issues\">在 GitHub 上提交问题</a>。",
+  "Have a question, a problem or an idea? <a href=\"https://tomderham.github.io/curve/forum/\">Ask on the Curve Forum</a>.": "有问题或想法？ <a href=\"https://tomderham.github.io/curve/forum/\">请在 Curve Forum 上发帖</a>。",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> and built with <a href=\"https://juce.com\">JUCE</a>. Headphone profiles come from the <a href=\"https://autoeq.app\">AutoEQ</a> project. Plug-ins shown belong to their respective owners. This site has no analytics or cookies.": "Curve 依据 <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> 开源，使用 <a href=\"https://juce.com\">JUCE</a> 构建。耳机配置文件来自 <a href=\"https://autoeq.app\">AutoEQ</a> 项目。所示插件归各自所有者所有。本网站不使用分析工具或 Cookie。",
   "Curve can follow the output you pick in macOS, with a preset of its own for each device.": "Curve 可以跟随你在 macOS 中选择的输出，并为每个设备使用各自的预设。",
   "Tune up, loop and overdub, play backing tracks, click a metronome and turn the pages of a score from a pedal.": "调音、循环录音与叠录、播放伴奏、使用节拍器，还能用踏板翻乐谱。",

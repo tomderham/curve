@@ -50,3 +50,4 @@ O Curve também traz cerca de 50 [plug-ins próprios](curve-plugins.md), o basta
 
 - [Referência de ajustes](settings.md): todos os itens do menu Settings e da janela Preferences, com seus valores padrão.
 - [Solução de problemas](troubleshooting.md): correções para problemas comuns.
+- [Curve Forum](https://tomderham.github.io/curve/forum/): peça ajuda, compartilhe presets e sugira ideias.

@@ -79,3 +79,7 @@ Verifique se há algo conectado a um nó Audio Input no seu preset. O macOS não
 ## O Curve não responde ao meu controlador MIDI
 
 Verifique se o controlador está ativado em MIDI inputs em Audio Settings e se o mapeamento foi salvo com o preset. Veja [Controle MIDI](midi-control.md).
+
+## Nada disso ajuda
+
+Pergunte no [Curve Forum](https://tomderham.github.io/curve/forum/). Ele também está no menu Settings, como Curve Forum. Diga o que aconteceu, quais versões do Curve e do macOS você tem e qual interface de áudio e quais plug-ins usa. Qualquer pessoa pode ler o fórum. Para escrever, é preciso ter uma conta gratuita.

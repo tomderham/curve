@@ -83,3 +83,9 @@ Jedes Preset hat eine Taste, die es auswählt, solange das Panel oder Curves Men
 Klicke im Fenster Save Preset mit der rechten Maustaste auf ein Preset, um es umzubenennen, in den Papierkorb zu legen oder im Finder anzuzeigen. Taste und Programmnummer eines Presets bleiben beim Umbenennen erhalten.
 
 Presets sind `.filtergraph`-Dateien in `~/Library/Application Support/Curve/Presets/`, du kannst sie also auch im Finder verwalten.
+
+## Ein Preset teilen
+
+Klicke im Fenster Save Preset mit der rechten Maustaste auf das Preset, um es im Finder anzuzeigen. Diese Datei ist das ganze Preset. Du kannst sie also jemandem senden oder im [Curve Forum](https://tomderham.github.io/curve/forum/) veröffentlichen. Um ein Preset von jemand anderem zu verwenden, lege es in `~/Library/Application Support/Curve/Presets/`. Stelle vor dem Laden die Lautstärke leiser, da es für andere Geräte erstellt wurde.
+
+Ein Preset enthält weder Plug-ins anderer Hersteller noch die Dateien, die es verwendet, etwa Impulsantworten, NAM-Modelle, Noten und Backing-Tracks. Gib an, welche es braucht. Wer es verwendet, installiert die Plug-ins und wählt die Dateien in den jeweiligen Plug-ins neu aus.

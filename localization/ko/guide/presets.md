@@ -83,3 +83,9 @@ Curve가 활성 앱일 때(예: 플러그인 창이 앞에 있을 때), 불러�
 Save Preset 창에서 프리셋을 오른쪽 클릭하여 이름을 바꾸거나, 휴지통으로 옮기거나, Finder에서 볼 수 있습니다. 이름을 바꿔도 프리셋의 키와 프로그램 번호는 그대로 따라갑니다.
 
 프리셋은 `~/Library/Application Support/Curve/Presets/`에 있는 `.filtergraph` 파일이므로 Finder에서도 관리할 수 있습니다.
+
+## 프리셋 공유하기
+
+Save Preset 창에서 프리셋을 오른쪽 클릭하여 Finder에서 표시합니다. 그 파일이 프리셋 전체이므로 다른 사람에게 보내거나 [Curve Forum](https://tomderham.github.io/curve/forum/)에 올릴 수 있습니다. 다른 사람의 프리셋을 사용하려면 `~/Library/Application Support/Curve/Presets/`에 넣으십시오. 다른 장비에 맞춰 만든 것이므로 불러오기 전에 음량을 낮추십시오.
+
+프리셋에는 다른 회사의 플러그인이나 임펄스 응답, NAM 모델, 악보, 반주 트랙처럼 프리셋이 사용하는 파일이 들어 있지 않습니다. 무엇이 필요한지 함께 알려 주십시오. 사용하는 사람은 플러그인을 설치하고, 파일을 사용하는 플러그인에서 파일을 다시 선택해야 합니다.
