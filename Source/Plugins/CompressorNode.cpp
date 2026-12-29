@@ -791,7 +791,8 @@ CompressorNode::CompressorNode()
     optoReleaseParam = addPercent ("optoRelease", "Tube Opto Release", 30.0f);
     optoGainParam = addDecibels ("optoGain", "Tube Opto Gain", -10.0f, 30.0f, 4.0f, "dB");
 
-    setLatencySamples (CompressorDsp::latencySamples (currentSampleRate));
+    limiterLatency = CompressorDsp::latencySamples (currentSampleRate);
+    setLatencySamples (latencyFor (getModel()));
 
     presets.attach (*this);
 }
@@ -932,19 +933,21 @@ std::array<std::vector<float>, 2> CompressorNode::previewLevels (double seconds,
 void CompressorNode::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
-    latency = CompressorDsp::latencySamples (currentSampleRate);
-    setLatencySamples (latency);
+    limiterLatency = CompressorDsp::latencySamples (currentSampleRate);
     updateControls();
     runningModel = incomingModel = getModel();
+    wantedLatency.store (latencyFor (runningModel));
+    setLatencySamples (latencyFor (runningModel));
+    dryLimiterMix = runningModel == Model::limiter ? 1.0f : 0.0f;
     switching = false;
     bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
 
     const int channels = juce::jmax (1, getTotalNumInputChannels());
     dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
     incomingBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
-    dryRings.assign ((size_t) channels, std::vector<float> ((size_t) latency + 1, 0.0f));
+    dryRings.assign ((size_t) channels, std::vector<float> ((size_t) limiterLatency + 1, 0.0f));
     for (auto& rings : padRings)
-        rings.assign ((size_t) channels, std::vector<float> ((size_t) latency + 1, 0.0f));
+        rings.assign ((size_t) channels, std::vector<float> ((size_t) limiterLatency + 1, 0.0f));
     dryPosition = 0;
     padPositions.fill (0);
 
@@ -980,6 +983,7 @@ void CompressorNode::reset()
         for (auto& r : rings)
             std::fill (r.begin(), r.end(), 0.0f);
     runningModel = incomingModel = getModel();
+    dryLimiterMix = runningModel == Model::limiter ? 1.0f : 0.0f;
     switching = false;
     gainReduction.store (noReduction, std::memory_order_relaxed);
 }
@@ -989,7 +993,7 @@ int CompressorNode::modelLatency (Model model) const noexcept
     switch (model)
     {
         case Model::ota:     return CompressorDsp::Ota::latency;
-        case Model::limiter: return latency;
+        case Model::limiter: return limiterLatency;
         case Model::fet:     return CompressorDsp::Fet::latency;
         case Model::variableMu: return CompressorDsp::VariableMuModel::latency;
         case Model::tubeOpto:   return CompressorDsp::TubeOptoModel::latency;
@@ -997,6 +1001,17 @@ int CompressorNode::modelLatency (Model model) const noexcept
         case Model::optical: break;
     }
     return 0;
+}
+
+int CompressorNode::latencyFor (Model model) const noexcept
+{
+    return model == Model::limiter ? limiterLatency : CompressorDsp::unlimitedLatencySamples;
+}
+
+void CompressorNode::reportLatency()
+{
+    if (const int latency = wantedLatency.load(); latency != getLatencySamples())
+        setLatencySamples (latency);
 }
 
 /** How long a model runs unheard before it takes over: Variable-Mu's capacitors take longer to charge. */
@@ -1026,6 +1041,32 @@ void CompressorNode::delayRing (std::vector<std::vector<float>>& rings, int& pos
         p = p + 1 == size ? 0 : p + 1;
     }
     position = p;
+}
+
+/** Delays dryBuffer as the model heard is, crossfading when that changes to or from the Limiter. */
+void CompressorNode::delayDry (int channels, int numSamples, Model heard)
+{
+    const int size = (int) dryRings[0].size();
+    const int shorter = juce::jmin (size - 1, CompressorDsp::unlimitedLatencySamples);
+    const float target = heard == Model::limiter ? 1.0f : 0.0f;
+    const float step = (float) (1.0 / (0.03 * currentSampleRate));
+    auto* const* data = dryBuffer.getArrayOfWritePointers();
+    int p = dryPosition;
+    float mix = dryLimiterMix;
+    for (int n = 0; n < numSamples; ++n)
+    {
+        mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+        const auto early = (size_t) ((p - shorter + size) % size), late = (size_t) ((p + 1) % size);
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& ring = dryRings[(size_t) ch];
+            ring[(size_t) p] = data[ch][n];
+            data[ch][n] = mix <= 0.0f ? ring[early] : mix >= 1.0f ? ring[late] : ring[early] + mix * (ring[late] - ring[early]);
+        }
+        p = p + 1 == size ? 0 : p + 1;
+    }
+    dryPosition = p;
+    dryLimiterMix = mix;
 }
 
 void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -1085,6 +1126,7 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy
     // always runs through the latency's delay, so bypassing doesn't shift the timing.
+    // A model being switched to is the one heard, and its latency the node's, once it has warmed up.
     const float step = (float) (1.0 / (0.015 * currentSampleRate));
     const float switchStep = (float) (1.0 / (0.03 * currentSampleRate));
     const float target = bypassed ? 1.0f : 0.0f;
@@ -1093,7 +1135,6 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (chunk <= 0)    // not yet prepared: the input passes through
         return;
     auto* const* data = buffer.getArrayOfWritePointers();
-    auto* const* dry = dryBuffer.getArrayOfWritePointers();
     auto* const* incoming = incomingBuffer.getArrayOfWritePointers();
 
     for (int start = 0; start < numSamples; start += chunk)
@@ -1106,7 +1147,10 @@ void CompressorNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             for (int ch = 0; ch < channels; ++ch)
                 incomingBuffer.copyFrom (ch, 0, buffer, ch, start, length);
 
-        delayRing (dryRings, dryPosition, dry, channels, 0, length, latency);
+        const auto heard = switching && warmupLeft <= 0 ? incomingModel : runningModel;
+        delayDry (channels, length, heard);
+        if (const int latency = latencyFor (heard); wantedLatency.exchange (latency) != latency)
+            latencyChanged.notify();
 
         if (bypassed && bypassMix >= 1.0f)
         {
@@ -1198,7 +1242,7 @@ void CompressorNode::noteGainReduction (float db) noexcept
     }
 }
 
-/** Runs one model on data[ch][start ..], padded to the latency; returns its gain reduction. */
+/** Runs one model on data[ch][start ..], padded to latencyFor (model); returns its gain reduction. */
 float CompressorNode::processModel (Model model, float* const* data, int numChannels, int start, int numSamples)
 {
     // The channels from start, in pointers prepareToPlay allocated
@@ -1219,7 +1263,7 @@ float CompressorNode::processModel (Model model, float* const* data, int numChan
     }
 
     const auto index = (size_t) model;
-    delayRing (padRings[index], padPositions[index], data, numChannels, start, numSamples, latency - modelLatency (model));
+    delayRing (padRings[index], padPositions[index], data, numChannels, start, numSamples, latencyFor (model) - modelLatency (model));
     return (float) reduction;
 }
 

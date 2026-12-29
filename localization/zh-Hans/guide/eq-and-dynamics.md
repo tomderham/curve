@@ -67,7 +67,7 @@
 - 每个模型都有一个默认预设，即 **OTA Default**、**VCA Default**、**FET Default**、**Optical Default**、**Variable-Mu Default**、**Tube Opto Default** 和 **Limiter Default**，可把该模型的控件恢复为默认值；连按某个旋钮则只恢复那一个。
 - **Output**、**Level** 或 **Gain** 处于 50% 时，无论其他怎么设置，即使最重的起音，输出也保持在 -1 dBFS 以下。默认值会让峰值在 -12 dBFS 左右的演奏衰减约 10 dB；弹得更轻、在 -24 dBFS 左右时，把 Sensitivity、Sustain 或 Peak Reduction 调到约 75%。在 Optical 上，和原机一样，Peak Reduction 越多电平也越低：用 Gain 拉回来，它会圆滑地削顶而不会超过满刻度。Limiter 的默认值不会改动这样的演奏，只拦住峰值。
 - Variable-Mu 和 Tube Opto 会为每个采样计算整个电子管电路，因此比其他模型占用更多处理器。
-- 每种模型的延迟都是 2 ms（48 kHz 下 96 个采样），因为 Limiter 需要前视。Curve 会补偿这一延迟，Bypass 也保持相同的延迟，因此切换模型或旁通时时间不会错位。多通道。
+- 几乎没有延迟（4 个采样），只有 Limiter 例外：因为需要前视，延迟为 2 ms（48 kHz 下 96 个采样）。Curve 会补偿这一延迟，Bypass 也保持相同的延迟，因此旁通时时间不会错位。切换到 Limiter 或从它切换走时，时间会略有错位。多通道。
 
 ## De-Esser
 

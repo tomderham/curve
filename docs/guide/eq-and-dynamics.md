@@ -67,7 +67,7 @@ The meter at the bottom shows how much the gain is being turned down, or, with *
 - Each model has a default preset, **OTA Default**, **VCA Default**, **FET Default**, **Optical Default**, **Variable-Mu Default**, **Tube Opto Default** and **Limiter Default**, which sets its controls back to their defaults; double-click a knob to reset just that one.
 - With **Output**, **Level** or **Gain** at 50%, the output stays below -1 dBFS whatever else you set, even on the hardest attacks. The defaults take about 10 dB off playing that peaks around -12 dBFS; for softer playing, around -24 dBFS, turn Sensitivity, Sustain or Peak Reduction up to about 75%. On Optical, more Peak Reduction also lowers the level, as on the original: bring it back with Gain, which rounds off rather than going over full scale. The Limiter's defaults leave such playing alone and catch only peaks.
 - Variable-Mu and Tube Opto work out a whole tube circuit for every sample, so they use more of the processor than the other models.
-- 2 ms of latency (96 samples at 48 kHz), the same for every model, because the Limiter looks ahead. Curve compensates for it, and Bypass keeps the same delay, so switching models or bypassing doesn't shift the timing. Multi-channel.
+- Almost no latency (4 samples), except on the Limiter: 2 ms (96 samples at 48 kHz), because it looks ahead. Curve compensates for it, and Bypass keeps the same delay, so bypassing doesn't shift the timing. Switching to or from the Limiter does, slightly. Multi-channel.
 
 ## De-Esser
 

@@ -67,7 +67,7 @@ Die Anzeige unten zeigt, wie weit die Verstärkung gerade abgesenkt wird, oder, 
 - Jedes Modell hat ein Standard-Preset, **OTA Default**, **VCA Default**, **FET Default**, **Optical Default**, **Variable-Mu Default**, **Tube Opto Default** und **Limiter Default**, das seine Regler auf ihre Standardwerte zurücksetzt; ein Doppelklick auf einen Regler setzt nur diesen zurück.
 - Mit **Output**, **Level** oder **Gain** bei 50 % bleibt der Ausgang unter -1 dBFS, egal was sonst eingestellt ist, selbst bei den härtesten Anschlägen. Die Standardwerte nehmen etwa 10 dB von Spiel, das um -12 dBFS herum Spitzen hat; für leiseres Spiel, um -24 dBFS, dreh Sensitivity, Sustain oder Peak Reduction auf etwa 75 %. Bei Optical senkt mehr Peak Reduction auch den Pegel, wie beim Original: hol ihn mit Gain zurück, das weich abrundet, statt über Vollaussteuerung zu gehen. Die Standardwerte des Limiters lassen solches Spiel unverändert und fangen nur Spitzen ab.
 - Variable-Mu und Tube Opto berechnen für jedes Sample eine ganze Röhrenschaltung und beanspruchen den Prozessor deshalb stärker als die anderen Modelle.
-- 2 ms Latenz (96 Samples bei 48 kHz), gleich für jedes Modell, weil der Limiter vorausschaut. Curve gleicht sie aus, und Bypass behält dieselbe Verzögerung bei, damit sich das Timing beim Wechsel des Modells oder beim Bypass nicht verschiebt. Mehrkanalig.
+- Fast keine Latenz (4 Samples), außer beim Limiter: 2 ms (96 Samples bei 48 kHz), weil er vorausschaut. Curve gleicht sie aus, und Bypass behält dieselbe Verzögerung bei, damit sich das Timing beim Bypass nicht verschiebt. Beim Wechsel zum Limiter oder von ihm weg verschiebt es sich leicht. Mehrkanalig.
 
 ## De-Esser
 

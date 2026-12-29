@@ -67,7 +67,7 @@ AppleのAUNBandEQマルチバンドパラメトリックEQへのショートカ�
 - 各モデルにはデフォルトのプリセット **OTA Default**、**VCA Default**、**FET Default**、**Optical Default**、**Variable-Mu Default**、**Tube Opto Default**、**Limiter Default** があり、選ぶとそのモデルのコントロールがデフォルトに戻ります。
 - 1 つのノブだけを戻すにはダブルクリックします。**Output**、**Level**、**Gain** が 50% なら、ほかをどう設定しても、最も強いアタックでも出力は -1 dBFS 未満に収まります。デフォルトでは、ピークが -12 dBFS 前後の演奏を約 10 dB 圧縮します。-24 dBFS 前後の弱い演奏では、Sensitivity、Sustain、Peak Reduction を 75% 程度まで上げます。Optical ではオリジナルと同じく、Peak Reduction を上げるとレベルも下がります。Gain で戻してください。Gain はフルスケールを超えずに丸めます。Limiter のデフォルトはそうした演奏には手を付けず、ピークだけを抑えます。
 - Variable-Mu と Tube Opto はサンプルごとに真空管回路全体を計算するので、ほかのモデルよりプロセッサーを多く使います。
-- レイテンシーはどのモデルも 2 ms（48 kHz で 96 サンプル）です。Limiter が先読みするためです。Curve がこれを補正し、Bypass 中も同じ遅延を保つので、モデルを切り替えたりバイパスしたりしてもタイミングはずれません。マルチチャンネル。
+- レイテンシーはほとんどありません（4 サンプル）。Limiter だけは先読みするため 2 ms（48 kHz で 96 サンプル）です。Curve がこれを補正し、Bypass 中も同じ遅延を保つので、バイパスしてもタイミングはずれません。Limiter との切り替えでは、わずかにずれます。マルチチャンネル。
 
 ## De-Esser
 

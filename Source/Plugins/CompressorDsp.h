@@ -102,8 +102,12 @@ inline int lookaheadSamples (double sampleRate) noexcept
     return std::max (1, (int) std::lround (lookaheadSeconds * sampleRate));
 }
 
-/** The node's latency, the same for every model so switching doesn't move the timing: the
-    Limiter's. The other models delay their output to match. */
+/** The latency of the node's other models: the 4 samples that the oversampled ones take. VCA and
+    Optical, which take none, delay their output to match, so switching among them doesn't move the
+    timing. */
+constexpr int unlimitedLatencySamples = SaturationDsp::latencySamples;
+
+/** The Limiter's latency. */
 inline int latencySamples (double sampleRate) noexcept
 {
     return truePeakDelay + lookaheadSamples (sampleRate);

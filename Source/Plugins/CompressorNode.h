@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "AudioThreadNotifier.h"
 #include "InternalParameter.h"
 #include "EffectPresets.h"
 #include "CompressorDsp.h"
@@ -40,9 +41,9 @@
     - Limiter: a lookahead limiter whose ceiling holds on true peaks. Input, Ceiling, Release.
 
     Link (on by default) gives all channels one detector, so the stereo image holds. The Limiter
-    looks ahead, so the node reports its latency (CompressorDsp::latencySamples) whatever the
-    model, and the other models delay their output to match; switching models doesn't move the
-    timing.
+    looks ahead, so it has a latency (CompressorDsp::latencySamples) that the other models don't
+    wait for: theirs is 4 samples, the same for each. Switching to or from the Limiter changes the
+    latency reported, and moves the timing as the two crossfade; other switches don't.
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Switching it fades over 15 ms, and the dry signal is delayed by the latency.
@@ -164,7 +165,10 @@ private:
     void startModel (Model);
     float processModel (Model, float* const* data, int numChannels, int start, int numSamples);
     void noteGainReduction (float db) noexcept;
-    int modelLatency (Model) const noexcept;
+    void reportLatency();
+    int modelLatency (Model) const noexcept;    // the model's own
+    int latencyFor (Model) const noexcept;      // with its padding: what the node reports
+    void delayDry (int channels, int numSamples, Model heard);
     void delayRing (std::vector<std::vector<float>>& rings, int& position, float* const* data, int channels,
                     int start, int numSamples, int delay);
 
@@ -216,11 +220,13 @@ private:
     float switchMix = 0.0f;
 
     double currentSampleRate = 48000.0;
-    int latency = 0;
+    int limiterLatency = 0;
+    float dryLimiterMix = 0.0f;                // the dry delay: 0 the other models', 1 the Limiter's
+    std::atomic<int> wantedLatency { 0 };
     float bypassMix = 0.0f;                    // 0 processing, 1 passing the (delayed) input through
     juce::AudioBuffer<float> dryBuffer, incomingBuffer;
     std::vector<std::vector<float>> dryRings;  // per channel: the dry delay
-    std::array<std::vector<std::vector<float>>, numModels> padRings;   // per model, per channel: its padding to the latency
+    std::array<std::vector<std::vector<float>>, numModels> padRings;   // per model, per channel: its padding to latencyFor
     std::array<int, numModels> padPositions {};
     int dryPosition = 0;
     std::vector<float*> piecePointers;         // processModel's channel pointers, sized in prepareToPlay
@@ -231,6 +237,8 @@ private:
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass as it is
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();
     Curve::EffectPresets presets { "Compressor", makeFactoryPresets(), { "bypass" }, false };
+
+    Curve::AudioThreadNotifier latencyChanged { [this] { reportLatency(); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CompressorNode)
 };

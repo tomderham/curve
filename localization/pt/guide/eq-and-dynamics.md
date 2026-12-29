@@ -67,7 +67,7 @@ O medidor embaixo mostra quanto o ganho está sendo reduzido ou, com **Output** 
 - Cada modelo tem um preset padrão, **OTA Default**, **VCA Default**, **FET Default**, **Optical Default**, **Variable-Mu Default**, **Tube Opto Default** e **Limiter Default**, que volta seus controles aos valores padrão; clique duas vezes em um botão giratório para redefinir só ele.
 - Com **Output**, **Level** ou **Gain** em 50%, a saída fica abaixo de -1 dBFS seja qual for o resto dos ajustes, mesmo nos ataques mais fortes. Os valores padrão tiram cerca de 10 dB de uma execução com picos por volta de -12 dBFS; para tocar mais suave, por volta de -24 dBFS, suba Sensitivity, Sustain ou Peak Reduction para cerca de 75%. No Optical, mais Peak Reduction também baixa o nível, como no original: traga-o de volta com Gain, que arredonda em vez de passar da escala cheia. Os valores padrão do Limiter deixam essa execução intacta e só pegam os picos.
 - Variable-Mu e Tube Opto calculam um circuito valvulado inteiro para cada amostra, então usam mais o processador do que os outros modelos.
-- 2 ms de latência (96 amostras a 48 kHz), a mesma para todos os modelos, porque o Limiter olha à frente. O Curve compensa isso, e o Bypass mantém o mesmo atraso, então trocar de modelo ou usar o bypass não desloca o tempo. Multicanal.
+- Quase sem latência (4 amostras), exceto no Limiter: 2 ms (96 amostras a 48 kHz), porque ele olha à frente. O Curve compensa isso, e o Bypass mantém o mesmo atraso, então usar o bypass não desloca o tempo. Mudar para o Limiter ou sair dele desloca, ligeiramente. Multicanal.
 
 ## De-Esser
 

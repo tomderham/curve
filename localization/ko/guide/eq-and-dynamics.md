@@ -67,7 +67,7 @@
 - 모델마다 기본 프리셋 **OTA Default**, **VCA Default**, **FET Default**, **Optical Default**, **Variable-Mu Default**, **Tube Opto Default**, **Limiter Default**가 있어, 그 모델의 컨트롤을 기본값으로 되돌립니다. 노브 하나만 되돌리려면 더블클릭합니다.
 - **Output**, **Level**, **Gain**이 50%이면 나머지를 어떻게 설정하든, 가장 센 어택에서도 출력이 -1 dBFS 아래에 머뭅니다. 기본값은 피크가 -12 dBFS 안팎인 연주를 약 10 dB 줄입니다. -24 dBFS 안팎의 약한 연주라면 Sensitivity, Sustain, Peak Reduction을 75% 정도까지 올립니다. Optical에서는 원래 장비처럼 Peak Reduction을 올리면 레벨도 내려갑니다. Gain으로 되돌리십시오. Gain은 풀 스케일을 넘지 않고 부드럽게 다듬습니다. Limiter의 기본값은 그런 연주를 건드리지 않고 피크만 잡습니다.
 - Variable-Mu와 Tube Opto는 샘플마다 진공관 회로 전체를 계산하므로 다른 모델보다 프로세서를 더 많이 씁니다.
-- 레이턴시는 모든 모델에서 2 ms(48 kHz에서 96샘플)입니다. Limiter가 앞을 내다보기 때문입니다. Curve가 이를 보정하며, Bypass도 같은 지연을 유지하므로 모델을 바꾸거나 바이패스해도 타이밍이 어긋나지 않습니다. 멀티채널.
+- 레이턴시가 거의 없습니다(4샘플). 단, Limiter는 앞을 내다보기 때문에 2 ms(48 kHz에서 96샘플)입니다. Curve가 이를 보정하며, Bypass도 같은 지연을 유지하므로 바이패스해도 타이밍이 어긋나지 않습니다. Limiter로 바꾸거나 Limiter에서 바꿀 때는 약간 어긋납니다. 멀티채널.
 
 ## De-Esser
 
