@@ -3956,7 +3956,7 @@ void GraphDocumentComponent::init()
         if (node.getProcessor()->getTotalNumOutputChannels() > 0)
             return Curve::LatencyText::describeNode (node.getLatencyInGraph(), latency, rate);
 
-        return latency.isNone() ? String ("No latency") : "Latency " + Curve::LatencyText::describe (latency, rate);
+        return Curve::LatencyText::describeEnd (latency, rate);
     };
 
     if (auto* device = deviceManager.getCurrentAudioDevice())

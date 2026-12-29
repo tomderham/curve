@@ -47,15 +47,18 @@ namespace Curve::LatencyText
         return inMs (latency.longest, sampleRate);
     }
 
-    /** For a node's tooltip, which has its description too, so in few words: what it adds, and how late
-        the sound is once through it. "Latency 1.8 ms, 3.6 ms so far". */
-    inline juce::String describeNode (int added, const Latency& soFar, double sampleRate)
+    /** For the tooltip of a node that sound ends at, such as Audio Output: "Latency: total 3.6 ms". */
+    inline juce::String describeEnd (const Latency& total, double sampleRate)
     {
-        if (soFar.isNone())
-            return "No latency";
+        return total.isNone() ? juce::String ("No latency") : "Latency: total " + describe (total, sampleRate);
+    }
 
-        const auto own = "Latency " + inMs (added, sampleRate);
-        return soFar.longest == added && soFar.live.value_or (added) == added ? own
-                                                                             : own + ", " + describe (soFar, sampleRate) + " so far";
+    /** For a node's tooltip, which has its description too, so in few words: what it adds, and how late
+        the sound is once through it. Both are always named, even if they're the same, so neither is
+        taken for the other. "Latency: adds 1.8 ms, total 3.6 ms". */
+    inline juce::String describeNode (int added, const Latency& total, double sampleRate)
+    {
+        return total.isNone() ? juce::String ("No latency")
+                              : "Latency: adds " + inMs (added, sampleRate) + ", total " + describe (total, sampleRate);
     }
 }
