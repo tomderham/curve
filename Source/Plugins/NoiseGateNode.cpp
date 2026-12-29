@@ -131,8 +131,9 @@ NoiseGateNode::NoiseGateNode()
     linkParam = add (InternalParameter::makeBool ("link", "Link", true));
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
 
-    // Lookahead changes the latency, which is set on the message thread
-    lookaheadParam->addListener (this);
+    // Lookahead and Bypass change the latency, which is set on the message thread
+    for (auto* p : { lookaheadParam, bypassParam })
+        p->addListener (this);
     setLatencySamples (0);
 
     // A factory preset is a complete setting, so a Guitar one also undoes what Calibrate narrowed
@@ -149,7 +150,8 @@ NoiseGateNode::NoiseGateNode()
 
 NoiseGateNode::~NoiseGateNode()
 {
-    lookaheadParam->removeListener (this);
+    for (auto* p : { lookaheadParam, bypassParam })
+        p->removeListener (this);
     cancelPendingUpdate();
 }
 
@@ -184,7 +186,7 @@ void NoiseGateNode::updateControls()
     NoiseGateDsp::Controls c;
     c.thresholdDb = thresholdParam->get();
     c.link = linkParam->isOn();
-    c.lookahead = lookaheadParam->isOn();
+    c.lookahead = runningLatency > 0;   // follows the parameter once the output has dipped
 
     if (getModel() == Model::guitar)
     {
@@ -228,7 +230,12 @@ void NoiseGateNode::parameterValueChanged (int, float)
 
 void NoiseGateNode::handleAsyncUpdate()
 {
-    setLatencySamples (NoiseGateDsp::latencySamples (currentSampleRate, lookaheadParam->isOn()));
+    setLatencySamples (latencyFor (bypassParam->isOn()));
+}
+
+int NoiseGateNode::latencyFor (bool bypassed) const noexcept
+{
+    return NoiseGateDsp::latencySamples (currentSampleRate, lookaheadParam->isOn() && ! bypassed);
 }
 
 void NoiseGateNode::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -237,14 +244,16 @@ void NoiseGateNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     const int channels = juce::jlimit (1, NoiseGateDsp::Gate::maxChannels, getMainBusNumInputChannels());
     gate.prepare (currentSampleRate, channels);
     gate.setRecorder (&recorder);
+    runningBypassed = bypassParam->isOn();
+    runningLatency = latencyFor (runningBypassed);
+    dipping = false;
+    dipGain = 1.0f;
+    dipHold = 0;
     updateControls();
-    setLatencySamples (gate.getLatency());
+    setLatencySamples (runningLatency);
 
-    bypassMix = bypassParam->isOn() ? 1.0f : 0.0f;
+    bypassMix = runningBypassed ? 1.0f : 0.0f;
     dryBuffer.setSize (channels, juce::jmax (1, samplesPerBlock));
-    const int maxLatency = NoiseGateDsp::latencySamples (currentSampleRate, true);
-    dryRings.assign ((size_t) channels, std::vector<float> ((size_t) maxLatency + 1, 0.0f));
-    dryPosition = 0;
     windowMinimum = 0.0;
     windowSamples = 0;
 }
@@ -253,8 +262,6 @@ void NoiseGateNode::reset()
 {
     updateControls();
     gate.reset();
-    for (auto& ring : dryRings)
-        std::fill (ring.begin(), ring.end(), 0.0f);
 }
 
 void NoiseGateNode::lowerTo (std::atomic<float>& value, float v) noexcept
@@ -280,11 +287,10 @@ void NoiseGateNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
                                         NoiseGateDsp::Gate::maxChannels);
     const int numSamples = buffer.getNumSamples();
     const int chunk = dryBuffer.getNumSamples();
-    if (numSamples == 0 || numChannels == 0 || chunk <= 0 || dryRings.empty())   // not yet prepared: the input passes through
+    if (numSamples == 0 || numChannels == 0 || chunk <= 0)   // not yet prepared: the input passes through
         return;
 
     updateControls();
-    const int latency = gate.getLatency();
 
     // The sidechain, when it's on and there
     const float* const* key = nullptr;
@@ -300,83 +306,103 @@ void NoiseGateNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         }
     }
 
+    // A switch that changes the latency dips to silence first; until then, what's running carries on
     const bool bypassed = bypassParam->isOn();
-    if (! bypassed && bypassMix >= 1.0f)
+    if (latencyFor (bypassed) != runningLatency)
+        dipping = true;
+    if (! dipping)
+        runningBypassed = bypassed;
+    if (! runningBypassed && bypassMix >= 1.0f)
         gate.reset();   // switched back on: afresh
 
-    // In pieces no longer than the dry copy prepared, so nothing is allocated here. The dry copy
-    // always runs through the latency's delay, so bypassing doesn't shift the timing.
+    // In pieces no longer than the dry copy prepared, so nothing is allocated here
     const float step = (float) (1.0 / (0.015 * currentSampleRate));
-    const float target = bypassed ? 1.0f : 0.0f;
-    const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels(), (int) dryRings.size());
+    const float dipStep = (float) (1.0 / (0.005 * currentSampleRate));
+    const int channels = juce::jmin (numChannels, dryBuffer.getNumChannels());
     auto* const* data = buffer.getArrayOfWritePointers();
-    const int ringSize = (int) dryRings[0].size();
 
     for (int start = 0; start < numSamples; start += chunk)
     {
         const int length = juce::jmin (chunk, numSamples - start);
+        const float target = runningBypassed ? 1.0f : 0.0f;
 
-        // The dry copy, delayed by the latency
-        int p = dryPosition;
-        for (int n = 0; n < length; ++n)
+        // Bypassed and faded out: the input passes through
+        if (! (runningBypassed && bypassMix >= 1.0f))
         {
-            const int read = (p - latency + ringSize) % ringSize;
+            const bool fading = runningBypassed || bypassMix > 0.0f;
+            if (fading)
+                for (int ch = 0; ch < channels; ++ch)
+                    dryBuffer.copyFrom (ch, 0, buffer, ch, start, length);
+
+            std::array<const float*, NoiseGateDsp::Gate::maxChannels> keyPart {};
+            const int keyUsed = juce::jmin (keyChannels, (int) keyPart.size());
+            for (int ch = 0; ch < keyUsed; ++ch)
+                keyPart[(size_t) ch] = key[ch] + start;
             for (int ch = 0; ch < channels; ++ch)
+                partPointers[(size_t) ch] = data[ch] + start;
+
+            gate.process (partPointers.data(), channels, length, keyUsed > 0 ? keyPart.data() : nullptr, keyUsed);
+
+            // The meter's readings, and the recalibrate hint's lowest level over 5 s
+            raiseTo (meterLevel, (float) gate.getLevelDb());
+            raiseTo (meterPeak, (float) gate.getPeakDb());
+            lowerTo (meterGain, (float) gate.getGainDb());
+            meterState.store ((int) gate.getState(), std::memory_order_relaxed);
+            meterHasAudio.store (true, std::memory_order_relaxed);
+            keyFallback.store (gate.isKeyFallback(), std::memory_order_relaxed);
+
+            windowMinimum = windowSamples == 0 ? gate.getLevelDb() : juce::jmin (windowMinimum, gate.getLevelDb());
+            windowSamples += length;
+            if (windowSamples >= (std::int64_t) (5.0 * currentSampleRate))
             {
-                auto& ring = dryRings[(size_t) ch];
-                ring[(size_t) p] = data[ch][start + n];
-                dryBuffer.setSample (ch, n, ring[(size_t) read]);
+                recentFloor.store (windowMinimum, std::memory_order_relaxed);
+                windowSamples = 0;
             }
-            p = p + 1 == ringSize ? 0 : p + 1;
-        }
-        dryPosition = p;
 
-        if (bypassed && bypassMix >= 1.0f)
-        {
-            for (int ch = 0; ch < channels; ++ch)
-                buffer.copyFrom (ch, start, dryBuffer, ch, 0, length);
-            continue;
-        }
-
-        std::array<const float*, NoiseGateDsp::Gate::maxChannels> keyPart {};
-        const int keyUsed = juce::jmin (keyChannels, (int) keyPart.size());
-        for (int ch = 0; ch < keyUsed; ++ch)
-            keyPart[(size_t) ch] = key[ch] + start;
-        for (int ch = 0; ch < channels; ++ch)
-            partPointers[(size_t) ch] = data[ch] + start;
-
-        gate.process (partPointers.data(), channels, length, keyUsed > 0 ? keyPart.data() : nullptr, keyUsed);
-
-        // The meter's readings, and the recalibrate hint's lowest level over 5 s
-        raiseTo (meterLevel, (float) gate.getLevelDb());
-        raiseTo (meterPeak, (float) gate.getPeakDb());
-        lowerTo (meterGain, (float) gate.getGainDb());
-        meterState.store ((int) gate.getState(), std::memory_order_relaxed);
-        meterHasAudio.store (true, std::memory_order_relaxed);
-        keyFallback.store (gate.isKeyFallback(), std::memory_order_relaxed);
-
-        windowMinimum = windowSamples == 0 ? gate.getLevelDb() : juce::jmin (windowMinimum, gate.getLevelDb());
-        windowSamples += length;
-        if (windowSamples >= (std::int64_t) (5.0 * currentSampleRate))
-        {
-            recentFloor.store (windowMinimum, std::memory_order_relaxed);
-            windowSamples = 0;
-        }
-
-        if (! bypassed && bypassMix <= 0.0f)
-            continue;
-
-        float mix = bypassMix;
-        for (int n = 0; n < length; ++n)
-        {
-            mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
-            for (int ch = 0; ch < channels; ++ch)
+            if (fading)
             {
-                auto* out = data[ch] + start;
-                out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+                float mix = bypassMix;
+                for (int n = 0; n < length; ++n)
+                {
+                    mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+                    for (int ch = 0; ch < channels; ++ch)
+                    {
+                        auto* out = data[ch] + start;
+                        out[n] += mix * (dryBuffer.getSample (ch, n) - out[n]);
+                    }
+                }
+                bypassMix = mix;
             }
         }
-        bypassMix = mix;
+
+        if (! dipping && dipGain >= 1.0f)
+            continue;
+
+        for (int n = 0; n < length; ++n)
+        {
+            if (dipping)
+                dipGain = juce::jmax (0.0f, dipGain - dipStep);
+            else if (dipHold > 0)
+                --dipHold;
+            else
+                dipGain = juce::jmin (1.0f, dipGain + dipStep);
+            for (int ch = 0; ch < channels; ++ch)
+                data[ch][start + n] *= dipGain;
+        }
+
+        if (dipping && dipGain <= 0.0f)
+        {
+            // Silent: switch, with the gate afresh if it wasn't running
+            const bool wasOff = bypassMix >= 1.0f;
+            dipping = false;
+            runningBypassed = bypassed;
+            runningLatency = latencyFor (bypassed);
+            bypassMix = bypassed ? 1.0f : 0.0f;
+            updateControls();
+            if (wasOff && ! bypassed)
+                gate.reset();
+            dipHold = runningLatency;
+        }
     }
 }
 

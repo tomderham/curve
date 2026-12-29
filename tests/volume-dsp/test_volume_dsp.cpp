@@ -402,6 +402,34 @@ int main()
         checkRange ("Switched on: 20 ms after, at Position 20% (dB)", db (gainAt (toggled.left, in.left, rate, 1.03)), -28.5, -27.5);
         checkRange ("Switched on: the largest step, re the tone's own", largestStep (toggled.left, rate, 0.9, 1.2) / largestStep (in.left, rate, 0.9, 1.2), 0.0, 1.01);
     }
+    {
+        // Every Note's delay goes while it's bypassed, and comes back, dipping rather than clicking
+        const double rate = 48000.0;
+        const auto in = tone (rate, 3.0);
+        Controls c;
+        c.mode = swell;
+        c.riseSeconds = 0.1;
+        c.restart = everyNote;
+        const auto out = run (c, in, rate, [] (Volume& v, Controls& k, double t)
+        {
+            k.active = t < 1.0 || t >= 2.0;
+            v.setControls (k);
+        });
+        const auto delay = (size_t) latencySamples (rate, c);
+        const auto differs = [&] (double from, double to, size_t late)
+        {
+            float largest = 0.0f;
+            for (auto n = (size_t) (from * rate); n < (size_t) (to * rate); ++n)
+                largest = std::max (largest, std::abs (out.left[n] - in.left[n - late]));
+            return (double) largest;
+        };
+        checkRange ("Every Note: late by the delay", differs (0.6, 0.95, delay), 0.0, 0.001);
+        checkRange ("bypassed: not late", differs (1.1, 1.95, 0), 0.0, 0.0);
+        checkRange ("on again: late again", differs (2.5, 2.95, delay), 0.0, 0.001);
+        checkRange ("Its bypass: the largest step, re the tone's own", largestStep (out.left, rate, 0.5, 2.9) / largestStep (in.left, rate, 0.5, 2.9), 0.0, 1.3);
+        c.active = false;
+        checkTrue ("No latency bypassed", latencySamples (rate, c) == 0);
+    }
 
     std::printf (failures == 0 ? "\nAll volume tests passed\n" : "\nSome volume tests FAILED\n");
     return failures == 0 ? 0 : 1;

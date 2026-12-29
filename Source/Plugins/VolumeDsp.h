@@ -86,6 +86,7 @@ constexpr double closeRatio = 0.31622776601683794;   // the swell fades 10 dB un
 constexpr double restartGain = 0.1;                   // a restart dips to 20 dB down
 constexpr double lookaheadSeconds = 0.01;             // the latency of Every Note
 constexpr double lookaheadDipSeconds = 0.009;         // the dip then: over before the attack arrives
+constexpr double delayDipSeconds = 0.005;             // to silence and back, as the delay comes or goes
 constexpr double fastReleaseSeconds = 0.015, averageSeconds = 0.08;
 
 struct Controls
@@ -100,10 +101,10 @@ struct Controls
     bool active = true;
 };
 
-/** The delay through the node: the lookahead of Swell's Every Note. */
+/** The delay through the node: the lookahead of Swell's Every Note, unless it's bypassed. */
 inline int latencySamples (double sampleRate, const Controls& c) noexcept
 {
-    return c.mode == swell && c.restart == everyNote ? (int) std::lround (lookaheadSeconds * sampleRate) : 0;
+    return c.active && c.mode == swell && c.restart == everyNote ? (int) std::lround (lookaheadSeconds * sampleRate) : 0;
 }
 
 /** A share of the travel, 0..1, as a gain along the curve. */
@@ -138,7 +139,7 @@ public:
         refractoryLimit = (int) (refractorySeconds * sampleRate);
         strumLimit = (int) (strumSeconds * sampleRate);
         const auto maxDelay = (size_t) std::lround (lookaheadSeconds * sampleRate);
-        delays.assign ((size_t) std::max (1, numChannels), std::vector<float> (maxDelay, 0.0f));
+        delays.assign ((size_t) std::max (1, numChannels), std::vector<float> (maxDelay + 1, 0.0f));
         reset();
     }
 
@@ -154,6 +155,7 @@ public:
         armed = true;
         gainNow = (float) total();
         delay = latencySamples (sampleRate, controls);
+        delayDip = 1.0;
         clearDelays();
     }
 
@@ -170,12 +172,9 @@ public:
         const double threshold = std::pow (10.0, std::clamp (controls.sensitivityDb, minSensitivityDb, maxSensitivityDb) / 20.0);
         const double riseStep = 1.0 / (std::clamp (controls.riseSeconds, minRiseSeconds, maxRiseSeconds) * sampleRate);
         const bool swelling = controls.mode == swell;
+        // A change of delay dips to silence, as the sound jumps in time
         const int wanted = latencySamples (sampleRate, controls);
-        if (wanted != delay)
-        {
-            delay = wanted;
-            clearDelays();
-        }
+        const double delayDipStep = 1.0 / (delayDipSeconds * sampleRate);
         const double dipStep = 1.0 / ((delay > 0 ? lookaheadDipSeconds : dipSeconds) * sampleRate);
 
         for (int n = 0; n < numSamples; ++n)
@@ -205,14 +204,31 @@ public:
                 }
             }
 
+            if (delay != wanted)
+            {
+                delayDip = std::max (0.0, delayDip - delayDipStep);
+                if (delayDip <= 0.0)
+                    delay = wanted;
+            }
+            else if (delayDip < 1.0)
+                delayDip = std::min (1.0, delayDip + delayDipStep);
+
+            // The delays are always fed, so there's sound in them as soon as they're used
             const auto g = (float) total();
+            const auto heard = g * (float) delayDip;
+            const int size = (int) delays[0].size();
+            const auto read = (size_t) (position >= delay ? position - delay : position - delay + size);
             for (int c = 0; c < numChannels; ++c)
             {
-                if (delay > 0 && c < (int) delays.size())
-                    std::swap (channels[c][n], delays[(size_t) c][(size_t) position]);
-                channels[c][n] *= g;
+                if (c < (int) delays.size())
+                {
+                    auto& ring = delays[(size_t) c];
+                    ring[(size_t) position] = channels[c][n];
+                    channels[c][n] = ring[read];
+                }
+                channels[c][n] *= heard;
             }
-            if (delay > 0 && ++position >= delay)
+            if (++position >= size)
                 position = 0;
             gainNow = g;
         }
@@ -321,6 +337,7 @@ private:
     double fallStep = 0.0004;
     std::vector<std::vector<float>> delays;     // the lookahead's, per channel
     int delay = 0, position = 0;
+    double delayDip = 1.0;                      // 0 while the delay changes
     int quietLimit = 3840, refractoryLimit = 2880, strumLimit = 9600, sinceOnset = 0, sinceStart = 0;
 
     double level = 1.0, bypass = 0.0, fast = 0.0, average = 0.0, swellGain = 1.0, progress = 0.0;

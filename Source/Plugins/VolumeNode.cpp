@@ -331,7 +331,7 @@ VolumeNode::VolumeNode()
     curveParam = add (InternalParameter::makeChoice ("curve", "Curve", curveNames, audio));   // after bypass: added later
     restartParam = add (InternalParameter::makeChoice ("restart", "Restart", restartNames, VolumeDsp::afterPause));
 
-    for (auto* p : { modeParam, restartParam })
+    for (auto* p : { modeParam, restartParam, bypassParam })
         p->addListener (this);
     setLatencySamples (0);
 
@@ -340,7 +340,7 @@ VolumeNode::VolumeNode()
 
 VolumeNode::~VolumeNode()
 {
-    for (auto* p : { modeParam, restartParam })
+    for (auto* p : { modeParam, restartParam, bypassParam })
         p->removeListener (this);
     cancelPendingUpdate();
 }

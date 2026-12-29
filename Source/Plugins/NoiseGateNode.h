@@ -38,13 +38,14 @@
     (isKeyFallback()).
 
     Lookahead (off by default) delays the output by NoiseGateDsp::maxLookaheadMs, whatever its
-    amount, so only switching it changes the latency.
+    amount, so only switching it, or bypass, changes the latency.
 
     Calibrate (in the window) records the detector's frames (getRecorder()) during a silence and
     the softest playing, and applyCalibration() sets the thresholds.
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
-    parameter. Switching it fades over 15 ms, with the dry signal delayed by the latency.
+    parameter. Bypassed there's no latency. Without Lookahead, switching it fades over 15 ms; with it,
+    the output dips to silence as the latency changes, as it does when Lookahead is switched.
 */
 class NoiseGateNode : public juce::AudioPluginInstance,
                       public Curve::HasLiveView,
@@ -140,6 +141,7 @@ private:
     void parameterValueChanged (int, float) override;
     void parameterGestureChanged (int, bool) override {}
     void handleAsyncUpdate() override;
+    int latencyFor (bool bypassed) const noexcept;
     static void lowerTo (std::atomic<float>&, float) noexcept;
     static void raiseTo (std::atomic<float>&, float) noexcept;
 
@@ -171,10 +173,13 @@ private:
     NoiseGateDsp::Gate gate;
     NoiseGateDsp::FrameRecorder recorder;
     double currentSampleRate = 48000.0;
-    float bypassMix = 0.0f;                     // 0 processing, 1 passing the (delayed) input through
+    float bypassMix = 0.0f;                     // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
-    std::vector<std::vector<float>> dryRings;   // per channel: the dry delay, matching the latency
-    int dryPosition = 0;
+    // The latency running, and the bypass it's for. A change of latency dips to silence (dipGain), switches,
+    // and stays silent until the gate's delay has filled (dipHold samples)
+    int runningLatency = 0, dipHold = 0;
+    bool runningBypassed = false, dipping = false;
+    float dipGain = 1.0f;
     std::array<float*, NoiseGateDsp::Gate::maxChannels> partPointers {};
 
     double windowMinimum = 0.0;                 // the recalibrate hint's running minimum

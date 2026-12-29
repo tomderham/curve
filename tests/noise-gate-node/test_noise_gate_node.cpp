@@ -158,6 +158,74 @@ static void testBypass()
     checkRange ("on again: the noise is muted (dBFS)", rig.run (0.5, -200.0, 0.0), -240.0, -150.0);
 }
 
+/** With Lookahead, bypassing drops the latency, and neither switch clicks. */
+static void testBypassWithLookahead()
+{
+    std::printf ("\nBypass with Lookahead\n");
+    const auto pump = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (50); };
+    NoiseGateNode gate;
+    gate.setRateAndBufferSizeDetails (rate, blockSize);
+    gate.prepareToPlay (rate, blockSize);
+    juce::MidiBuffer midi;
+    std::vector<float> in, out;
+    const auto play = [&] (double seconds)
+    {
+        const size_t from = out.size();
+        for (int i = 0; i < (int) (seconds * rate / blockSize); ++i)
+        {
+            juce::AudioBuffer<float> b (gate.getTotalNumInputChannels(), blockSize);
+            b.clear();
+            for (int n = 0; n < blockSize; ++n)
+            {
+                in.push_back (0.1f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (double) in.size() / rate));
+                b.setSample (0, n, in.back());
+                b.setSample (1, n, in.back());
+            }
+            gate.processBlock (b, midi);
+            out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + blockSize);
+        }
+        return from;
+    };
+    // The largest difference from the input that many samples earlier, over the last 0.1 s
+    const auto differs = [&] (int late)
+    {
+        float largest = 0.0f;
+        for (size_t n = out.size() - 4800; n < out.size(); ++n)
+            largest = std::max (largest, std::abs (out[n] - in[n - (size_t) late]));
+        return largest;
+    };
+    const auto step = [&] (size_t from)
+    {
+        float largest = 0.0f;
+        for (size_t n = std::max<size_t> (1, from); n < out.size(); ++n)
+            largest = std::max (largest, std::abs (out[n] - out[n - 1]));
+        return largest;
+    };
+    const float usual = 0.1f * 2.0f * juce::MathConstants<float>::pi * 220.0f / (float) rate;
+    const auto expect = [&] (const char* what, int latency)
+    {
+        const auto from = play (0.5);
+        pump();
+        std::printf ("  %s\n", what);
+        checkRange ("reports (samples)", gate.getLatencySamples(), latency, latency);
+        checkRange ("takes it: the difference from the input that late", differs (latency), 0.0, 0.001);
+        checkRange ("the largest step, re the tone's own", step (from) / usual, 0.0, 1.3);
+    };
+    play (0.5);
+    gate.parameter ("lookahead").set (1.0f);
+    expect ("Lookahead switched on", 240);
+    gate.parameter ("bypass").set (1.0f);
+    expect ("Bypassed", 0);
+    gate.parameter ("bypass").set (0.0f);
+    expect ("On again", 240);
+    gate.parameter ("lookahead").set (0.0f);
+    expect ("Lookahead switched off", 0);
+    gate.parameter ("bypass").set (1.0f);
+    expect ("Bypassed without Lookahead", 0);
+    gate.parameter ("lookahead").set (1.0f);
+    expect ("Lookahead switched on while bypassed", 0);
+}
+
 static void testCalibrationAndState()
 {
     std::printf ("\nCalibrate and state\n");
@@ -221,6 +289,7 @@ int main()
     testModels();
     testLatency();
     testBypass();
+    testBypassWithLookahead();
     testCalibrationAndState();
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "PASSED" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

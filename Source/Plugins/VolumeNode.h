@@ -29,7 +29,8 @@
 
     Any number of channels, in as out, all at the same gain. No latency, except 10 ms in Swell with Every Note. It has its own bypass, so
     its window can have a footswitch; Curve's bypass drives the same parameter. Switching it glides
-    the gain to unity over 15 ms.
+    the gain to unity over 15 ms. Bypassed there's no latency, so with Every Note it dips to silence
+    for a moment as the delay comes or goes.
 */
 class VolumeNode : public juce::AudioPluginInstance,
                    public Curve::HasLiveView,
@@ -88,7 +89,7 @@ public:
 private:
     InternalParameter* add (std::unique_ptr<InternalParameter>);
 
-    // Mode and Restart change the latency, which is set on the message thread
+    // Mode, Restart and Bypass change the latency, which is set on the message thread
     void parameterValueChanged (int, float) override    { triggerAsyncUpdate(); }
     void parameterGestureChanged (int, bool) override   {}
     void handleAsyncUpdate() override;
