@@ -30,6 +30,7 @@ Show Master Presets in Finder
 Convert to Standalone Preset
 Done Cropping Plug-in Window
 Send to Audio Output Instead
+Lock New Plug-in Windows Too
 Headphone Speaker Emulation
 Show a backdrop behind them
 Show User Presets in Finder

@@ -1380,7 +1380,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
                 const auto editing = graph.isEditingWindowCrop (pluginID);
                 const auto cropped = graph.isWindowCropped (pluginID);
                 menu->addItem (editing ? "Done Cropping Plug-in Window" : cropped ? "Change Plug-in Window Crop" : "Crop Plug-in Window",
-                               editing || (! graph.arePluginWindowsLocked() && graph.canCropWindow (pluginID)), false,
+                               editing || (! graph.isWindowLocked (pluginID) && graph.canCropWindow (pluginID)), false,
                                [this, editing] { graph.setWindowCropEditing (pluginID, ! editing); });
 
                 // A hosted plug-in's parameters played live, in a window of Curve's own controls
@@ -2454,14 +2454,21 @@ public:
         startTimer (500);
 
         lockButton.isOn = [this] { return graph.arePluginWindowsLocked(); };
-        lockButton.drawGlyph = [this] (Graphics& gr, Rectangle<float> r, Colour c) { drawLock (gr, r, c, graph.arePluginWindowsLocked()); };
 
-        lockButton.setTooltip (graph.isMaster() ? "Lock the master's plug-in windows in place"
-                                                : "Lock this preset's plug-in windows in place");
+        // With a dot while a new window's still free, for a click to lock too
+        lockButton.drawGlyph = [this] (Graphics& gr, Rectangle<float> r, Colour c)
+        {
+            drawLock (gr, r, c, graph.arePluginWindowsLocked());
+
+            if (graph.hasPluginWindowsLeftFree())
+                drawDot (gr, r);
+        };
+
+        updateLockTooltip();
         lockButton.onClick = [this]
         {
-            Curve::WindowLayoutPrompts::setLocked (graph, ! graph.arePluginWindowsLocked());
-            repaint();
+            Curve::WindowLayoutPrompts::toggleLock (graph);
+            update();
         };
 
         addAndMakeVisible (lockButton);
@@ -2480,11 +2487,19 @@ public:
     // The lock can change from the menus, and with the scene
     void update()
     {
+        updateLockTooltip();
         lockButton.repaint();
         timerCallback();
     }
 
 private:
+    void updateLockTooltip()
+    {
+        lockButton.setTooltip (graph.hasPluginWindowsLeftFree() ? "Lock the new plug-in windows in place too"
+                               : graph.isMaster()               ? "Lock the master's plug-in windows in place"
+                                                                : "Lock this preset's plug-in windows in place");
+    }
+
     // Windows move without telling the graph, so it's looked at now and then
     void timerCallback() override
     {
@@ -2586,10 +2601,13 @@ private:
         g.fillRect (front.getX() + 0.6f, front.getY() + 0.6f, front.getWidth() - 1.2f, 2.0f);
 
         if (changed)
-        {
-            g.setColour (Curve::Colours::accent);
-            g.fillEllipse (Rectangle<float> (5.0f, 5.0f).withCentre ({ r.getRight() + 1.0f, r.getY() }));
-        }
+            drawDot (g, r);
+    }
+
+    static void drawDot (Graphics& g, Rectangle<float> r)
+    {
+        g.setColour (Curve::Colours::accent);
+        g.fillEllipse (Rectangle<float> (5.0f, 5.0f).withCentre ({ r.getRight() + 1.0f, r.getY() }));
     }
 
     struct GlyphButton final : public Button

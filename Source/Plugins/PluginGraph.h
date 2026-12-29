@@ -311,6 +311,12 @@ public:
     void setPluginWindowPositionsLocked (bool shouldLock, bool marksChanged = true);
 
     bool arePluginWindowsLocked() const     { return windowsLocked; }
+
+    // While they're locked, a window that's never been open, e.g. a plug-in's just added, opens free, to
+    // be put in place. The rest stay locked, and locking them again locks it too, where it is. Whether
+    // any that are open are free, and whether a node's window is locked, or would be if it were open
+    bool hasPluginWindowsLeftFree() const;
+    bool isWindowLocked (NodeID) const;
     void setPluginWindowLockedTitle (PluginWindow::LockedTitle);
     void setPluginWindowBackdropShownWhenLocked (bool shouldShow);
 
@@ -698,6 +704,8 @@ private:
 
     WindowArrangement::Backdrop backdrop;
     void applyWindowLock (bool shouldLock); // As a scene has it, without changing the preset
+    bool opensFreeOfLock (const AudioProcessorGraph::Node&, PluginWindow::Type) const;
+    static void forgetLeftFree (AudioProcessorGraph::Node&);
     bool backdropUpdatePending = false;
     void updateBackdrop();
     Curve::WindowPlacement::Rect backdropShownOver;     // empty while it isn't
@@ -706,7 +714,7 @@ private:
     WeakReference<PluginGraph> presetGraph;     // the master's graph's
 
     // The frames of the plug-in windows showing, with their title bars
-    std::vector<Curve::WindowPlacement::Rect> getWindowFrames() const;
+    std::vector<Curve::WindowPlacement::Rect> getWindowFrames (bool lockedOnly = false) const;
 
     // The part of the display with this usable area that the windows take up while they're locked, with
     // their backdrop if they have one. Empty if there are none there, or they aren't locked

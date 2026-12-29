@@ -252,7 +252,7 @@ public:
         // Locked before it's shown: shown with a title bar it was placed without, near the top of
         // a display macOS would move it down to fit the title bar, and that place was remembered
         if (isLocked())
-            applyLock (true);
+            applyLock();
 
         setVisible (true);
 
@@ -485,7 +485,20 @@ public:
     bool isLockable() const     { return isLaidOut (type); }
 
     /** Whether it's locked in place, so a layout can't be knocked out of place on stage. */
-    bool isLocked() const override  { return isLockable() && windowsLocked; }
+    bool isLocked() const override  { return isLockable() && windowsLocked && ! isLeftFree(); }
+
+    /** Opened for the first time while the others were locked, so it's free to be put in place, until
+        the windows are next locked (see PluginGraph::setPluginWindowPositionsLocked()). Kept with the
+        node, so it still is if it's closed and opened again, but not saved. */
+    bool isLeftFree() const         { return node != nullptr && node->properties[getLeftFreeProp (type)]; }
+
+    static Identifier getLeftFreeProp (Type type)   { return "leftFreeOfLock_" + getTypeName (type); }
+
+    /** Whether a window of this type has a place to open at: it's been open before, or a layout has one. */
+    static bool hasPlace (const NamedValueSet& properties, Type type)
+    {
+        return properties.contains (getLastXProp (type)) || properties.contains (getDisplayProp (type));
+    }
 
     /** The window types a preset's window layout has: a plug-in's own window and its generic one. */
     static bool isLaidOut (Type t)  { return t == Type::normal || t == Type::generic; }
@@ -1126,11 +1139,13 @@ public:
 
     /** Locked, the window can't be dragged or resized from its edges, and its title bar shows only
         its name, or nothing, as that's set. A plug-in can still resize itself, e.g. from its own
-        size menu. */
-    void applyLock (bool shouldLock)
+        size menu. Called after the lock changes, or whether this window's left free of it. */
+    void applyLock()
     {
         if (! isLockable())
             return;
+
+        const bool shouldLock = isLocked();
 
         if (shouldLock)
             setEditingCrop (false);

@@ -130,6 +130,7 @@ public:
             state.numPluginWindows = graph->getNumPluginWindows();
             state.arePluginWindowsHidden = graph->arePluginWindowsHidden();
             state.arePluginWindowPositionsLocked = graph->arePluginWindowsLocked();
+            state.arePluginWindowsLeftFree = graph->hasPluginWindowsLeftFree();
             state.hasWindowLayout = graph->getFile().existsAsFile();
             state.isBypassingAll = graph->isBypassingAll();
         }
@@ -435,10 +436,10 @@ public:
             graph->setWindowKeptOnTop (nodeID, shouldKeepOnTop);
     }
 
-    void setPluginWindowPositionsLocked (bool shouldLock) override
+    void togglePluginWindowLock() override
     {
         if (auto* graph = getGraph())
-            Curve::WindowLayoutPrompts::setLocked (*graph, shouldLock);
+            Curve::WindowLayoutPrompts::toggleLock (*graph);
     }
 
     void setMetering (bool shouldMeter) override    { OutputMeter::setEnabled (shouldMeter); }

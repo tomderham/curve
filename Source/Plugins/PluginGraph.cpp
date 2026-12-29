@@ -708,6 +708,11 @@ void PluginGraph::finishReplacing (NodeID oldID, std::unique_ptr<AudioPluginInst
             if (old->properties.contains (prop))
                 kept.set (prop, old->properties[prop]);
 
+    // In place of a locked window, the new one's locked there; of one still to be put in place, free
+    for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+        if (const auto prop = PluginWindow::getLeftFreeProp ((PluginWindow::Type) i); old->properties.contains (prop))
+            kept.set (prop, old->properties[prop]);
+
     const bool wasBypassed = old->isBypassed();
     const bool wasBypassedToCompare = bypassedForComparison.count (oldID.uid) > 0;   // by Bypass All, to turn back on
     const bool wasMuted = old->properties[mutedProp];
@@ -1326,6 +1331,10 @@ PluginWindow* PluginGraph::getOrCreateWindowFor (AudioProcessorGraph::Node* node
                 }
             }
 
+            // Before it's made, as it opens locked or not
+            if (windowsLocked && opensFreeOfLock (*node, type))
+                node->properties.set (PluginWindow::getLeftFreeProp (type), true);
+
             auto* window = activePluginWindows.add (new PluginWindow (node,
                                                                       type,
                                                                       activePluginWindows,
@@ -1460,6 +1469,37 @@ static bool isOpenInLayout (const std::map<uint32, NamedValueSet>& layout, uint3
 {
     const auto found = layout.find (uid);
     return found != layout.end() && (bool) found->second[Identifier (PluginWindow::getOpenProp (type))];
+}
+
+bool PluginGraph::opensFreeOfLock (const AudioProcessorGraph::Node& node, PluginWindow::Type type) const
+{
+    if (! PluginWindow::isLaidOut (type))
+        return false;
+
+    if (node.properties[PluginWindow::getLeftFreeProp (type)])
+        return true;
+
+    // One the layout has open is locked, even if it doesn't say where, as an old preset may not
+    return ! PluginWindow::hasPlace (node.properties, type)
+        && ! isOpenInLayout (savedLayout, node.nodeID.uid, type);
+}
+
+void PluginGraph::forgetLeftFree (AudioProcessorGraph::Node& node)
+{
+    for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
+        node.properties.remove (PluginWindow::getLeftFreeProp ((PluginWindow::Type) i));
+}
+
+bool PluginGraph::hasPluginWindowsLeftFree() const
+{
+    return windowsLocked && std::any_of (activePluginWindows.begin(), activePluginWindows.end(),
+                                         [] (const PluginWindow* w) { return w->isLockable() && w->isLeftFree(); });
+}
+
+bool PluginGraph::isWindowLocked (NodeID nodeID) const
+{
+    auto* node = graph.getNodeForId (nodeID);
+    return windowsLocked && node != nullptr && ! opensFreeOfLock (*node, PluginWindow::Type::normal);
 }
 
 void PluginGraph::openPresetPluginWindows()
@@ -1628,7 +1668,13 @@ void PluginGraph::restoreWindowLayout()
         for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
             if (const auto type = (PluginWindow::Type) i; PluginWindow::isLaidOut (type))
                 PluginWindow::restoreArrangement (laidOut, node->properties, type, true);
+
+        forgetLeftFree (*node);
     }
+
+    // Any that were free are in the layout, so locked where it has them
+    for (auto* w : activePluginWindows)
+        w->applyLock();
 
     placeOpenWindowsAsLaidOut();
     openPresetPluginWindows();
@@ -1815,7 +1861,8 @@ void PluginGraph::arrangePluginWindows()
 
     // Beside the master's windows, if they're locked and there's room for the largest of these
     constexpr int gap = 10;
-    const auto titleBar = windows.getFirst()->hasTitleBar() ? titleBarHeight : 0;
+    const bool anyTitleBars = std::any_of (windows.begin(), windows.end(), [] (const PluginWindow* w) { return w->hasTitleBar(); });
+    const auto titleBar = anyTitleBars ? titleBarHeight : 0;
     Size largest;
 
     for (const auto& size : sizes)
@@ -1866,12 +1913,12 @@ static Curve::WindowPlacement::Rect getFrame (const PluginWindow& w)
     return { w.getX(), w.getY() - titleBar, w.getWidth(), w.getHeight() + titleBar };
 }
 
-std::vector<Curve::WindowPlacement::Rect> PluginGraph::getWindowFrames() const
+std::vector<Curve::WindowPlacement::Rect> PluginGraph::getWindowFrames (bool lockedOnly) const
 {
     std::vector<Curve::WindowPlacement::Rect> frames;
 
     for (auto* w : activePluginWindows)
-        if (w->isVisible() && ! w->isMinimised() && w->isLockable())
+        if (w->isVisible() && ! w->isMinimised() && w->isLockable() && (w->isLocked() || ! lockedOnly))
             frames.push_back (getFrame (*w));
 
     return frames;
@@ -1888,7 +1935,7 @@ Curve::WindowPlacement::Rect PluginGraph::getLockedArea (const Curve::WindowPlac
     const auto* display = findDisplayFor (displays, usable);
     std::vector<Rect> frames;
 
-    for (const auto& frame : getWindowFrames())
+    for (const auto& frame : getWindowFrames (true))
         if (findDisplayFor (displays, frame) == display)
             frames.push_back (frame);
 
@@ -1994,14 +2041,23 @@ void PluginGraph::updateBackdrop()
         return;
     }
 
-    Array<PluginWindow*> windows;
+    // It's behind the locked ones. Those left free are kept in front of it, where they'd otherwise be
+    // lost behind it as it came forward, but it isn't made to fit them
+    Array<PluginWindow*> windows, locked;
 
     for (auto* w : activePluginWindows)
+    {
         if (w->isVisible() && ! w->isMinimised() && w->isLockable())
+        {
             windows.add (w);
 
+            if (w->isLocked())
+                locked.add (w);
+        }
+    }
+
     const auto displays = WindowArrangement::getDisplays();
-    const auto* display = windows.isEmpty() ? nullptr : findLayoutDisplay (displays, windows);
+    const auto* display = locked.isEmpty() ? nullptr : findLayoutDisplay (displays, locked);
 
     if (display == nullptr)
     {
@@ -2030,7 +2086,9 @@ void PluginGraph::updateBackdrop()
 
         if (const auto* d = findDisplayFor (displays, frame); d != nullptr && d->id == display->id)
         {
-            frames.push_back (frame);
+            if (w->isLocked())
+                frames.push_back (frame);
+
             inFront.add (w);
         }
     }
@@ -2191,7 +2249,7 @@ void PluginGraph::setWindowCropEditing (NodeID nodeID, bool shouldEdit)
     auto* node = graph.getNodeForId (nodeID);
 
     // Locked, its edges can't be dragged, and a compact view is Curve's own: the menus don't offer it
-    if (node == nullptr || (shouldEdit && (arePluginWindowsLocked() || ! canCropWindow (nodeID))))
+    if (node == nullptr || (shouldEdit && (isWindowLocked (nodeID) || ! canCropWindow (nodeID))))
         return;
 
     // Shown, if it's hidden or minimised, to be cropped
@@ -2365,13 +2423,19 @@ void PluginGraph::setWindowView (NodeID nodeID, Curve::WindowView view)
 
 void PluginGraph::setPluginWindowPositionsLocked (bool shouldLock, bool marksChanged)
 {
-    if (shouldLock == windowsLocked)
-        return;
+    // Those open that were left free are where they're wanted now. One that's closed may never have
+    // been put in place, so it's still free when it's next open
+    if (shouldLock)
+        for (auto* w : activePluginWindows)
+            if (w->isLockable())
+                w->node->properties.remove (PluginWindow::getLeftFreeProp (w->type));
 
+    const bool changesLock = shouldLock != windowsLocked;
     applyWindowLock (shouldLock);
 
-    // Part of the scene, as its window layout is, so saved with it
-    if (marksChanged)
+    // Part of the scene, as its window layout is, so saved with it. Not if only windows left free
+    // are locked, as the lock was on already
+    if (marksChanged && changesLock)
         changed();
 }
 
@@ -2380,7 +2444,7 @@ void PluginGraph::applyWindowLock (bool shouldLock)
     windowsLocked = shouldLock;
 
     for (auto* w : activePluginWindows)
-        w->applyLock (shouldLock);
+        w->applyLock();
 
     sendChangeMessage();
     updateBackdropSoon();
@@ -2397,7 +2461,7 @@ void PluginGraph::setPluginWindowLockedTitle (PluginWindow::LockedTitle title)
     PluginWindow::setLockedTitle (title);
 
     for (auto* w : activePluginWindows)
-        w->applyLock (arePluginWindowsLocked());
+        w->applyLock();
 
     updateBackdropSoon();
 }
@@ -4400,6 +4464,8 @@ void PluginGraph::switchScene (const File& file, const XmlElement& scene)
         // Where this scene's plug-in windows are
         for (int i = 0; i < (int) PluginWindow::Type::numTypes; ++i)
             PluginWindow::restoreArrangement (*e, node->properties, (PluginWindow::Type) i, true);
+
+        forgetLeftFree (*node);
     }
 
     placeOpenWindowsAsLaidOut();

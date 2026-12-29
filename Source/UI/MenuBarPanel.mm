@@ -2334,9 +2334,10 @@ private:
             [menu addItem: restoreItem];
         }
 
-        const bool locked = panelState.arePluginWindowPositionsLocked;
-        auto* lock = makeAction ([this, locked] (id) { source.setPluginWindowPositionsLocked (! locked); });
-        NSMenuItem* lockItem = [[[NSMenuItem alloc] initWithTitle: @"Lock Plug-in Windows for This Preset" action: @selector (perform:) keyEquivalent: @""] autorelease];
+        const bool someLeftFree = panelState.arePluginWindowsLeftFree;
+        const bool locked = panelState.arePluginWindowPositionsLocked && ! someLeftFree;
+        auto* lock = makeAction ([this] (id) { source.togglePluginWindowLock(); });
+        NSMenuItem* lockItem = [[[NSMenuItem alloc] initWithTitle: someLeftFree ? @"Lock New Plug-in Windows Too" : @"Lock Plug-in Windows for This Preset" action: @selector (perform:) keyEquivalent: @""] autorelease];
         [lockItem setTarget: lock];
         [lockItem setRepresentedObject: lock];
         [lockItem setState: locked ? NSControlStateValueOn : NSControlStateValueOff];

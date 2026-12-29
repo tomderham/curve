@@ -95,6 +95,7 @@ namespace MenuBarPanelState
         int numPluginWindows = 0;          // Open, shown or hidden
         bool arePluginWindowsHidden = false;
         bool arePluginWindowPositionsLocked = false;
+        bool arePluginWindowsLeftFree = false; // New ones, while the rest are locked
         bool hasWindowLayout = false; // A saved preset, whose window layout its windows can be put back to
 
         // The output switches (see OutputMonitor), and Bypass All (see PluginGraph::setBypassingAll())
@@ -186,6 +187,6 @@ namespace MenuBarPanelState
         virtual void setTimeSignature (const juce::String&) = 0; // e.g. "3/4"
         virtual void setTransportPlaying (bool) = 0;
         virtual void setWindowKeptOnTop (juce::uint32 nodeID, bool) = 0;
-        virtual void setPluginWindowPositionsLocked (bool) = 0;
+        virtual void togglePluginWindowLock() = 0;
     };
 }

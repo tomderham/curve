@@ -747,10 +747,11 @@ public:
 
       // Saved with the scene, as its window layout is
       if (includeVisibilityToggle)
-        menu.addItem("Lock Plug-in Windows for This Preset", graph != nullptr, graph != nullptr && graph->arePluginWindowsLocked(), [safeWindow] {
+        menu.addItem(Curve::WindowLayoutPrompts::getLockItemName(graph != nullptr && graph->hasPluginWindowsLeftFree()), graph != nullptr,
+                     graph != nullptr && graph->arePluginWindowsLocked() && !graph->hasPluginWindowsLeftFree(), [safeWindow] {
           if (auto *w = safeWindow.getComponent())
             if (w->graphHolder != nullptr && w->graphHolder->graph != nullptr)
-              Curve::WindowLayoutPrompts::setLocked(*w->graphHolder->graph, !w->graphHolder->graph->arePluginWindowsLocked());
+              Curve::WindowLayoutPrompts::toggleLock(*w->graphHolder->graph);
         });
     }
     menu.addSubMenu("Settings", settingsmenu, true);

@@ -76,10 +76,13 @@ namespace Curve::WindowLayoutPrompts
 
     /** Locks or unlocks the plug-in windows, as the user asks to. Locking them usually means they're
         arranged, so if they aren't as in the saved layout, it offers to save them, with the lock but
-        nothing else. */
+        nothing else. Locking them while they're locked already locks those left free (see
+        PluginGraph::hasPluginWindowsLeftFree()). */
     inline void setLocked (PluginGraph& graph, bool shouldLock)
     {
-        if (shouldLock == graph.arePluginWindowsLocked())
+        const bool wasLocked = graph.arePluginWindowsLocked();
+
+        if (shouldLock == wasLocked && ! (shouldLock && graph.hasPluginWindowsLeftFree()))
             return;
 
         if (! shouldLock || graph.getNumPluginWindows() == 0 || ! graph.shouldAskToSaveWindowLayout())
@@ -99,14 +102,14 @@ namespace Curve::WindowLayoutPrompts
                                                + quoted (file.getFileNameWithoutExtension())
                                                + ", so they open like this next time?\n\n"
                                                  "This saves only the window layout and the lock. It doesn't save other changes, such "
-                                                 "as plug-in settings: save the preset for those.\n\n"
+                                                 "as plug-ins you've added or their settings: save the preset for those.\n\n"
                                                + describeNotAskingAgain ("Don't Save"))
                                  .withButton ("Save Layout Only")
                                  .withButton ("Don't Save");
 
         juce::Process::makeForegroundProcess();
 
-        juce::NativeMessageBox::showAsync (options, [weakGraph = juce::WeakReference<PluginGraph> (&graph), file,
+        juce::NativeMessageBox::showAsync (options, [weakGraph = juce::WeakReference<PluginGraph> (&graph), file, wasLocked,
                                                      generation = graph.getGraphGeneration()] (int button)
         {
             auto* g = weakGraph.get();
@@ -129,7 +132,21 @@ namespace Curve::WindowLayoutPrompts
                 g->stopAskingToSaveWindowLayout();
             }
 
-            g->changed(); // the lock, which isn't saved
+            if (! wasLocked)
+                g->changed(); // the lock, which isn't saved
         });
+    }
+
+    /** What the lock's button and menu items do: locks the windows, or those left free if the rest are
+        locked, or unlocks them if they're all locked. */
+    inline void toggleLock (PluginGraph& graph)
+    {
+        setLocked (graph, ! graph.arePluginWindowsLocked() || graph.hasPluginWindowsLeftFree());
+    }
+
+    /** The menu items' name: ticked while the windows are all locked. */
+    inline const char* getLockItemName (bool someLeftFree)
+    {
+        return someLeftFree ? "Lock New Plug-in Windows Too" : "Lock Plug-in Windows for This Preset";
     }
 }
