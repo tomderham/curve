@@ -14,6 +14,7 @@
 
 
 #include "LoopPlayerNode.h"
+#include "SavedPath.h"
 #include "FileResampler.h"
 #include "AudioWake.h"
 #include "../Loops/LoopNames.h"
@@ -1891,7 +1892,7 @@ void LoopPlayerNode::takeCommands()
 // A loop, as an element's attributes
 static void writeLoop (juce::XmlElement& e, const LoopPlayerNode::Loop& loop)
 {
-    e.setAttribute ("root", loop.root);
+    e.setAttribute ("root", Curve::SavedPath::fromPath (loop.root));
     e.setAttribute ("path", loop.path);
     e.setAttribute ("size", juce::String (loop.size));
     e.setAttribute ("tempo", loop.tempo);
@@ -1924,7 +1925,7 @@ static void readRange (const juce::XmlElement& e, const char* start, const char*
 static LoopPlayerNode::Loop readLoop (const juce::XmlElement& e)
 {
     LoopPlayerNode::Loop loop;
-    loop.root = e.getStringAttribute ("root");
+    loop.root = Curve::SavedPath::toFullPath (e.getStringAttribute ("root"));
     loop.path = e.getStringAttribute ("path");
     loop.size = e.getStringAttribute ("size").getLargeIntValue();
     loop.tempo = saneTempo (e.getDoubleAttribute ("tempo", 0.0));
@@ -2059,7 +2060,12 @@ void LoopPlayerNode::getStateInformation (juce::MemoryBlock& destData)
         writeLoop (*xml.createNewChildElement ("CHOSEN"), chosenLoop);
 
     if (auto browser = browserState.createXml())
+    {
+        if (browser->hasAttribute ("root"))
+            browser->setAttribute ("root", Curve::SavedPath::fromPath (browser->getStringAttribute ("root")));
+
         xml.addChildElement (browser.release());
+    }
 
     copyXmlToBinary (xml, destData);
 }
@@ -2105,7 +2111,13 @@ void LoopPlayerNode::setStateInformation (const void* data, int sizeInBytes)
 
         // Copied into the tree the window listens to, rather than replacing it
         if (auto* browser = xml->getChildByName ("BROWSER"))
+        {
+            // In full, as the window compares it with the library's folders
+            if (browser->hasAttribute ("root"))
+                browser->setAttribute ("root", Curve::SavedPath::toFullPath (browser->getStringAttribute ("root")));
+
             browserState.copyPropertiesFrom (juce::ValueTree::fromXml (*browser), nullptr);
+        }
 
         // It was playing: the selected slot plays with the Transport, once it's ready
         if (wasPlaying)

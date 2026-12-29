@@ -641,8 +641,68 @@ static void testOldMidiMappingsKeepTheirRange()
     CHECK (! describeChanges (*upgraded, *old).midiMappingsChanged);
 }
 
+// A node's state, as AudioProcessor::copyXmlToBinary() makes it
+static juce::String toState (const juce::String& xml)
+{
+    juce::MemoryBlock block;
+    {
+        juce::MemoryOutputStream out (block, false);
+        out.writeInt (0x21324356);
+        out.writeInt ((int) xml.getNumBytesAsUTF8());
+        out.write (xml.toRawUTF8(), xml.getNumBytesAsUTF8() + 1);
+    }
+    return block.toBase64Encoding();
+}
+
+static juce::String fromState (const juce::XmlElement& graph, int uid)
+{
+    juce::MemoryBlock block;
+    CHECK (block.fromBase64Encoding (node (graph, uid)->getChildByName ("STATE")->getAllSubText()));
+    return juce::String::fromUTF8 (static_cast<const char*> (block.getData()) + 8, (int) block.getSize() - 8);
+}
+
+// Files in the home folder lose the user's name as a preset's read, without it counting as a change
+static void testOldFilePathsLoseTheHomeFolder()
+{
+    const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
+    const auto graph = [] (const juce::String& ir, const juce::String& player, const juce::String& theirs)
+    {
+        return parse (("<FILTERGRAPH sceneGroup=\"g\"><FILTER uid=\"2\"><PLUGIN format=\"Internal\" file=\"IR Loader\"/><STATE>" + toState (ir)
+                       + "</STATE></FILTER><FILTER uid=\"3\" varyByScene=\"1\"><PLUGIN format=\"Internal\" file=\"Player\"/><STATE>" + toState (player)
+                       + "</STATE></FILTER><FILTER uid=\"4\"><PLUGIN format=\"VST3\" file=\"IR Loader\"/><STATE>" + toState (theirs) + "</STATE></FILTER></FILTERGRAPH>").toRawUTF8());
+    };
+    const auto ir = [] (const juce::String& file) { return "<IR_LOADER_SETTINGS file=\"" + file + "\" mix=\"40.0\"/>"; };
+    const auto player = [] (const juce::String& a) { return "<PLAYER track=\"1\"><FILE path=\"" + a + "\"/><FILE path=\"/Volumes/Disk/b.wav\"/></PLAYER>"; };
+
+    const auto old = graph (ir (home + "/IRs/caf\xc3\xa9 &amp; bar.wav"), player (home + "/a.wav"), ir (home + "/x.wav"));
+    auto upgraded = std::make_unique<juce::XmlElement> (*old);
+    upgradeFilePaths (*upgraded);
+
+    CHECK (fromState (*upgraded, 2).contains ("file=\"~/IRs/caf") && fromState (*upgraded, 2).contains ("mix=\"40.0\"") && ! fromState (*upgraded, 2).contains (home));
+    CHECK (fromState (*upgraded, 3).contains ("path=\"~/a.wav\"") && fromState (*upgraded, 3).contains ("path=\"/Volumes/Disk/b.wav\""));
+    CHECK (fromState (*upgraded, 4) == fromState (*old, 4));     // someone else's plug-in
+
+    auto again = std::make_unique<juce::XmlElement> (*upgraded);
+    upgradeFilePaths (*again);
+    CHECK (again->isEquivalentTo (upgraded.get(), true));
+
+    CHECK (shareGraph (*old, *upgraded));
+    CHECK (! describeChanges (*upgraded, *old).changesSound());
+    CHECK (describeChanges (*upgraded, *old).changedNodes.isEmpty());
+    CHECK (! fromState (*createOtherScene (*upgraded, *old), 3).contains (home));     // its own state too
+
+    // Another file is still a change
+    CHECK (! shareGraph (*graph (ir (home + "/other.wav"), player (home + "/a.wav"), ir (home + "/x.wav")), *upgraded));
+
+    // Not a state of ours, or damaged: left alone
+    auto damaged = parse ("<FILTERGRAPH><FILTER uid=\"2\"><PLUGIN format=\"Internal\" file=\"Player\"/><STATE>4.abcd</STATE></FILTER></FILTERGRAPH>");
+    upgradeFilePaths (*damaged);
+    CHECK (node (*damaged, 2)->getChildByName ("STATE")->getAllSubText() == "4.abcd");
+}
+
 int main()
 {
+    testOldFilePathsLoseTheHomeFolder();
     testVaryingNodeWithoutStateKeepsNone();
     testVaryingNodeGetsOwnStateWhenSavedHasNone();
     testPluginDescriptionTimesAreIgnored();

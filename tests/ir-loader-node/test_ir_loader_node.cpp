@@ -8,6 +8,7 @@
 */
 
 #include "../../Source/Plugins/IRLoaderNode.h"
+#include "../../Source/Plugins/SavedPath.h"
 #include <limits>
 #include <cmath>
 #include <cstdio>
@@ -327,6 +328,19 @@ int main()
         }
         missing.setStateInformation (gone.getData(), (int) gone.getSize());
         check ("a missing file's path is kept", missing.getFile() == folder.getChildFile ("not there.wav"));
+
+        // In the home folder: saved from ~, without the user's name
+        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+        const auto atHome = home.getChildFile ("Curve test, not there/a.wav");
+        IRLoaderNode sharer, receiver;
+        sharer.setFile (atHome);
+        juce::MemoryBlock shared;
+        sharer.getStateInformation (shared);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (shared.getData(), (int) shared.getSize());
+        check ("a path in the home folder is saved from ~", xml != nullptr && xml->getStringAttribute ("file") == "~/Curve test, not there/a.wav");
+        receiver.setStateInformation (shared.getData(), (int) shared.getSize());
+        check ("and read back in full", receiver.getFile() == atHome);
+        check ("another folder starting with its name isn't in it", Curve::SavedPath::fromPath (home.getFullPathName() + "2/a.wav") == home.getFullPathName() + "2/a.wav");
     }
 
     std::printf ("Mono input\n");

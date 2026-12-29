@@ -13,6 +13,7 @@
 */
 
 #include "IRLoaderNode.h"
+#include "SavedPath.h"
 #include "../UI/CurveFolders.h"
 #include "FileTree.h"
 
@@ -694,7 +695,7 @@ void IRLoaderNode::fillInPluginDescription (juce::PluginDescription& description
 void IRLoaderNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("IR_LOADER_SETTINGS");
-    xml.setAttribute ("file", file.getFullPathName());
+    xml.setAttribute ("file", Curve::SavedPath::fromFile (file));
     for (auto* p : { mixParam, lengthParam, preDelayParam, lowCutParam, highCutParam, widthParam, levelParam, overloadParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     for (auto* p : { autoLevelParam, bypassParam })

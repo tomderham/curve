@@ -3641,6 +3641,7 @@ void PluginGraph::restoreFromXml (const XmlElement& xmlAsSaved, bool restorePlug
     XmlElement xml (xmlAsSaved);
     Curve::Scenes::upgradeWindowLayout (xml);
     Curve::Scenes::upgradeMidiMappings (xml);
+    Curve::Scenes::upgradeFilePaths (xml);
     savedLayout = readLayouts (xml);
 
     sceneGroup = xml.getStringAttribute (Curve::Scenes::groupAttribute);
@@ -3933,6 +3934,7 @@ void PluginGraph::restoreUnsavedChanges (const XmlElement& kept, const File& pre
         // Its window layout as the file has it, which Restore Window Layout goes back to
         Curve::Scenes::upgradeWindowLayout (*saved);
         Curve::Scenes::upgradeMidiMappings (*saved);
+        Curve::Scenes::upgradeFilePaths (*saved);
         savedLayout = readLayouts (*saved);
 
         sceneGroup = saved->getStringAttribute (Curve::Scenes::groupAttribute);
@@ -4205,6 +4207,7 @@ std::unique_ptr<XmlElement> PluginGraph::prepareSceneSwitch (const File& file, S
     // A scene from before window layouts: the layout it opened with
     Curve::Scenes::upgradeWindowLayout (*scene);
     Curve::Scenes::upgradeMidiMappings (*scene);
+    Curve::Scenes::upgradeFilePaths (*scene);
 
     const auto loadInFull = [&] (const String& why) -> std::unique_ptr<XmlElement>
     {

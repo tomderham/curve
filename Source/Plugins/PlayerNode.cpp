@@ -13,6 +13,7 @@
 */
 
 #include "PlayerNode.h"
+#include "SavedPath.h"
 #include "DrawnState.h"
 #include "AudioWake.h"
 #include "../UI/CurveColours.h"
@@ -853,7 +854,7 @@ void PlayerNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("level", (double) levelParam->get());
 
     for (const auto& f : playlist)
-        xml.createNewChildElement ("FILE")->setAttribute ("path", f.getFullPathName());
+        xml.createNewChildElement ("FILE")->setAttribute ("path", Curve::SavedPath::fromFile (f));
 
     copyXmlToBinary (xml, destData);
 }

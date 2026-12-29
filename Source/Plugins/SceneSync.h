@@ -15,6 +15,7 @@
 
 #include <map>
 #include <memory>
+#include "SavedPath.h"
 
 /*  Scenes: presets that share their plug-ins and connections.
 
@@ -181,6 +182,75 @@ inline void upgradeMidiMappings (juce::XmlElement& graph)
     mappings->setAttribute (mappingRangesAttribute, mappingRangesVersion);
 }
 
+/** Presets from before files' paths were saved from ~ (see SavedPath.h) have them in full, with the
+    user's name. A node that isn't changed is saved as its file has it, so they're put right as
+    they're read, or they'd keep the name however often they're saved. */
+inline void upgradeFilePaths (juce::XmlElement& graph)
+{
+    // As AudioProcessor::copyXmlToBinary() writes it: this, the text's length, the text and a zero
+    constexpr juce::uint32 xmlMagic = 0x21324356;
+    constexpr size_t headerSize = 8;
+
+    static const juce::StringArray nodesWithFiles { "IR Loader", "NAM Loader", "Matrix Convolver", "Score Viewer", "Player", "LoopPlayer" };
+    static const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName() + "/";
+
+    for (auto* node : graph.getChildWithTagNameIterator ("FILTER"))
+    {
+        const auto* plugin = node->getChildByName ("PLUGIN");
+        auto* state = node->getChildByName ("STATE");
+
+        if (plugin == nullptr || state == nullptr || plugin->getStringAttribute ("format") != "Internal"
+            || ! nodesWithFiles.contains (plugin->getStringAttribute ("file")))
+            continue;
+
+        juce::MemoryBlock data;
+
+        if (! data.fromBase64Encoding (state->getAllSubText()) || data.getSize() <= headerSize
+            || juce::ByteOrder::littleEndianInt (data.getData()) != xmlMagic)
+            continue;
+
+        const auto text = juce::String::fromUTF8 (static_cast<const char*> (data.getData()) + headerSize, (int) (data.getSize() - headerSize));
+        auto xml = juce::parseXML (text);
+
+        if (xml == nullptr)
+            continue;
+
+        bool changed = false;
+
+        const auto upgrade = [&changed] (juce::XmlElement& e, const auto& self) -> void
+        {
+            for (const auto* name : { "file", "path", "root" })
+            {
+                if (e.getStringAttribute (name).startsWith (home))
+                {
+                    e.setAttribute (name, SavedPath::fromPath (e.getStringAttribute (name)));
+                    changed = true;
+                }
+            }
+
+            for (auto* child : e.getChildIterator())
+                self (*child, self);
+        };
+
+        upgrade (*xml, upgrade);
+
+        if (! changed)
+            continue;
+
+        const auto upgraded = xml->toString (juce::XmlElement::TextFormat().singleLine());
+        juce::MemoryBlock out;
+        {
+            juce::MemoryOutputStream stream (out, false);
+            stream.writeInt ((int) xmlMagic);
+            stream.writeInt ((int) upgraded.getNumBytesAsUTF8());
+            stream.write (upgraded.toRawUTF8(), upgraded.getNumBytesAsUTF8() + 1);
+        }
+
+        state->deleteAllTextElements();
+        state->addTextElement (out.toBase64Encoding());
+    }
+}
+
 /** The Audio Input and Audio Output nodes, whose channel count is the audio interface's, not
     something set in the preset: it's whatever interface was in use when the scene was saved.
     It's in their LAYOUT, and in numInputs and numOutputs on their PLUGIN description. And the
@@ -227,6 +297,7 @@ inline std::unique_ptr<juce::XmlElement> getSharedPart (const juce::XmlElement& 
 {
     auto shared = std::make_unique<juce::XmlElement> (graph);
     upgradeMidiMappings (*shared);     // a scene from before means the same by what it has
+    upgradeFilePaths (*shared);
     shared->removeAttribute (groupAttribute);
     shared->removeAttribute (tempoAttribute);
     shared->removeAttribute (timeSignatureAttribute);
@@ -398,6 +469,7 @@ inline std::unique_ptr<juce::XmlElement> createOtherScene (const juce::XmlElemen
         }
     }
 
+    upgradeFilePaths (*result);     // the nodes that stay its own have theirs from its file
     return result;
 }
 
@@ -471,10 +543,14 @@ inline bool childDiffers (const juce::XmlElement& a, const juce::XmlElement& b, 
 }
 
 /** The changes that saving `saved` makes to `other`, another scene of its group. */
-inline SharedChanges describeChanges (const juce::XmlElement& saved, const juce::XmlElement& other)
+inline SharedChanges describeChanges (const juce::XmlElement& saved, const juce::XmlElement& otherAsSaved)
 {
     SharedChanges changes;
-    const auto updated = createOtherScene (saved, other);
+    const auto updated = createOtherScene (saved, otherAsSaved);
+
+    // How a path's written isn't a change
+    juce::XmlElement other (otherAsSaved);
+    upgradeFilePaths (other);
 
     std::map<int, const juce::XmlElement*> otherNodes;
 

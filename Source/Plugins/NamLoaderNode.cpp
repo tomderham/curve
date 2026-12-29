@@ -13,6 +13,7 @@
 */
 
 #include "NamLoaderNode.h"
+#include "SavedPath.h"
 #include "../UI/CurveFolders.h"
 #include "FileTree.h"
 
@@ -851,7 +852,7 @@ void NamLoaderNode::fillInPluginDescription (juce::PluginDescription& descriptio
 void NamLoaderNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("NAM_LOADER_SETTINGS");
-    xml.setAttribute ("file", file.getFullPathName());
+    xml.setAttribute ("file", Curve::SavedPath::fromFile (file));
     for (auto* p : { inputParam, bassParam, middleParam, trebleParam, outputParam, slimParam })
         xml.setAttribute (p->getParameterID(), (double) p->get());
     xml.setAttribute ("outputMode", outputModeParam->getIndex());

@@ -13,6 +13,7 @@
 */
 
 #include "MatrixConvolverNode.h"
+#include "SavedPath.h"
 #include "MatrixConfig.h"
 #include "NodeBuses.h"
 #include <map>
@@ -536,7 +537,7 @@ void MatrixConvolverNode::fillInPluginDescription (juce::PluginDescription& desc
 void MatrixConvolverNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("MATRIX_CONVOLVER_SETTINGS");
-    xml.setAttribute ("file", file.getFullPathName());
+    xml.setAttribute ("file", Curve::SavedPath::fromFile (file));
     xml.setAttribute ("bypass", bypassParam->isOn());
     copyXmlToBinary (xml, destData);
 }

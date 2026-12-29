@@ -1073,6 +1073,21 @@ int main()
                                        && restored.getSongKeyRoot() == 4 && restored.isSongKeyMinor() && restored.getKickTarget() == 0);
     check ("state: the loop chosen in the browser", restored.getChosenLoop() == untimed);
     check ("state: the browser's state", restored.getBrowserState()["search"] == "kick");
+    {
+        // A library in the home folder: saved from ~, without the user's name, and in full again once loaded
+        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
+        LoopPlayerNode sharer, receiver;
+        auto atHome = drums;
+        atHome.root = home + "/Curve test, not there";
+        sharer.setSlot (0, atHome);
+        sharer.getBrowserState().setProperty ("root", atHome.root, nullptr);
+        juce::MemoryBlock shared;
+        sharer.getStateInformation (shared);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (shared.getData(), (int) shared.getSize());
+        check ("state: no home folder in it", xml != nullptr && ! xml->toString().contains (home + "/"));
+        receiver.setStateInformation (shared.getData(), (int) shared.getSize());
+        check ("state: the folder in full once loaded", receiver.getSlot (0).loop == atHome && receiver.getBrowserState()["root"].toString() == atHome.root);
+    }
     check ("state: the loop chosen is ready to play", restored.getSlot (LoopPlayerNode::auditionSlot).loop == untimed);
     restored.waitUntilRendered (5000);
     check ("state: its slots rendered", restored.getSlotStatus (0).state == LoopPlayerNode::SlotState::ready

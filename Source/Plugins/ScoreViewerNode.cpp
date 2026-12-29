@@ -13,6 +13,7 @@
 */
 
 #include "ScoreViewerNode.h"
+#include "SavedPath.h"
 #include "PdfView.h"
 #include "../UI/CurveColours.h"
 #include "../UI/WindowLock.h"
@@ -390,7 +391,7 @@ juce::AudioProcessorEditor* ScoreViewerNode::createEditor()
 void ScoreViewerNode::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::XmlElement xml ("SCOREVIEWER");
-    xml.setAttribute ("file", file.getFullPathName());
+    xml.setAttribute ("file", Curve::SavedPath::fromFile (file));
     xml.setAttribute ("page", page);
     xml.setAttribute ("twoUp", twoUp);
     copyXmlToBinary (xml, destData);
