@@ -34,15 +34,28 @@ namespace Curve::LatencyText
 
     inline juce::String inMs (int samples, double sampleRate)
     {
-        return samples > 0 && sampleRate > 0.0 ? juce::String (1000.0 * samples / sampleRate, 1) + " ms" : juce::String ("0 ms");
+        const auto ms = samples > 0 && sampleRate > 0.0 ? 1000.0 * samples / sampleRate : 0.0;
+        return ms <= 0.0 ? juce::String ("0 ms") : ms < 0.05 ? juce::String ("<0.1 ms") : juce::String (ms, 1) + " ms";
     }
 
-    /** "5.3 ms", or "live 5.3 ms, other sounds 289.2 ms" if they differ. */
+    /** "5.3 ms", or "live 5.3 ms, other 289.2 ms" if they differ. */
     inline juce::String describe (const Latency& latency, double sampleRate)
     {
         if (latency.live.has_value() && *latency.live != latency.longest)
-            return "live " + inMs (*latency.live, sampleRate) + ", other sounds " + inMs (latency.longest, sampleRate);
+            return "live " + inMs (*latency.live, sampleRate) + ", other " + inMs (latency.longest, sampleRate);
 
         return inMs (latency.longest, sampleRate);
+    }
+
+    /** For a node's tooltip, which has its description too, so in few words: what it adds, and how late
+        the sound is once through it. "Latency 1.8 ms, 3.6 ms so far". */
+    inline juce::String describeNode (int added, const Latency& soFar, double sampleRate)
+    {
+        if (soFar.isNone())
+            return "No latency";
+
+        const auto own = "Latency " + inMs (added, sampleRate);
+        return soFar.longest == added && soFar.live.value_or (added) == added ? own
+                                                                             : own + ", " + describe (soFar, sampleRate) + " so far";
     }
 }

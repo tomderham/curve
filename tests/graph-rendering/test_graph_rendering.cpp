@@ -968,7 +968,12 @@ static void testLatencyText()
 
     check ("one figure when there's nothing live", describe ({ 480, {} }, 48000.0) == "10.0 ms");
     check ("or it's all as late", describe ({ 480, 480 }, 48000.0) == "10.0 ms");
-    check ("two when they differ", describe ({ 12754, 0 }, 44100.0) == "live 0 ms, other sounds 289.2 ms");
+    check ("two when they differ", describe ({ 12754, 0 }, 44100.0) == "live 0 ms, other 289.2 ms");
+    check ("a few samples aren't none", describe ({ 4, {} }, 96000.0) == "<0.1 ms");
+    check ("a node's own, when nothing's late before it", describeNode (480, { 480, 480 }, 48000.0) == "Latency 10.0 ms");
+    check ("and with what came before", describeNode (480, { 960, 960 }, 48000.0) == "Latency 10.0 ms, 20.0 ms so far");
+    check ("or only that", describeNode (0, { 960, 0 }, 48000.0) == "Latency 0 ms, live 0 ms, other 20.0 ms so far");
+    check ("or neither", describeNode (0, { 0, 0 }, 48000.0) == "No latency");
     check ("none", Latency { 0, 0 }.isNone() && ! Latency { 5, 0 }.isNone());
     check ("the master holds back all the preset plays", Latency { 300, 10 }.through ({ 20, 20 }) == Latency { 320, 30 });
     check ("and may play later sounds of its own", Latency { 0, 0 }.through ({ 500, 20 }) == Latency { 500, 20 });

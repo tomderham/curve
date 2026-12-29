@@ -139,8 +139,8 @@ public:
         whatever holds the master graph. */
     static inline std::function<String()> describeMaster;
 
-    /** How late the sound is that reaches one of this graph's output nodes, for its tooltip. Set by
-        whatever holds the graphs, as it takes both. */
+    /** A node's latency, and how late the sound is by there, for its tooltip. Set by whatever holds the
+        graphs, as it takes both. */
     static inline std::function<String (const PluginGraph&, const AudioProcessorGraph::Node&)> describeLatencyAt;
 
     /** Imports an EQ file dropped on a Parametric EQ's window into that node. Set by the main window. */

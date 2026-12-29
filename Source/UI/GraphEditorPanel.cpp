@@ -874,7 +874,7 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         setTooltip (tooltip);
     }
 
-    // With the latency as it is now: a plug-in's own, or that of what reaches an output
+    // With the latency as it is now
     String getTooltip() override
     {
         const auto tooltip = SettableTooltipClient::getTooltip();
@@ -891,18 +891,16 @@ struct GraphEditorPanel::PluginComponent final : public Component,
             return {};
 
         const auto& processor = *node->getProcessor();
-        const auto* io = dynamic_cast<const AudioProcessorGraph::AudioGraphIOProcessor*> (&processor);
 
-        if (isMasterSend() || (io != nullptr && io->getType() == AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode))
-            return PluginGraph::describeLatencyAt != nullptr ? PluginGraph::describeLatencyAt (graph, *node) : String();
+        // Not for where the sound starts, e.g. Audio Input, whose latency is the interface's, nor for
+        // what has no sound, e.g. the Transport
+        const bool isInstrument = processor.acceptsMidi() && processor.getTotalNumOutputChannels() > 0;
 
-        const auto latency = processor.getLatencySamples();
-
-        if (latency <= 0 || graph.graph.getSampleRate() <= 0.0)
+        if ((processor.getTotalNumInputChannels() == 0 && ! isInstrument)
+            || graph.graph.getSampleRate() <= 0.0 || PluginGraph::describeLatencyAt == nullptr)
             return {};
 
-        return Curve::LatencyText::inMs (latency, graph.graph.getSampleRate()) + " latency"
-             + (node->isBypassedByGraph() ? ", none while bypassed" : "");
+        return PluginGraph::describeLatencyAt (graph, *node);
     }
 
     void audioProblemChanged()
@@ -3949,12 +3947,16 @@ void GraphDocumentComponent::init()
                                                      : String ("Untitled");
     };
 
-    // For what's shown pointing at an output
+    // For what's shown pointing at a node
     PluginGraph::describeLatencyAt = [this] (const PluginGraph& in, const AudioProcessorGraph::Node& node)
     {
         const auto latency = getLatencyAt (in, node);
-        return latency.isNone() ? String ("No plug-in latency")
-                                : "Plug-in latency " + Curve::LatencyText::describe (latency, in.graph.getSampleRate());
+        const auto rate = in.graph.getSampleRate();
+
+        if (node.getProcessor()->getTotalNumOutputChannels() > 0)
+            return Curve::LatencyText::describeNode (node.getLatencyInGraph(), latency, rate);
+
+        return latency.isNone() ? String ("No latency") : "Latency " + Curve::LatencyText::describe (latency, rate);
     };
 
     if (auto* device = deviceManager.getCurrentAudioDevice())
@@ -4499,8 +4501,16 @@ Curve::LatencyText::Latency GraphDocumentComponent::getLatencyAt (const PluginGr
 {
     const auto at = [] (const AudioProcessorGraph::Node& n)
     {
+        // A node that puts nothing out is told by what reaches it. One live only in its sidechain isn't
+        // live, and an instrument is with no input at all
         const auto input = n.getInputLatency();
-        return Curve::LatencyText::Latency { input.longest, input.live };
+
+        if (n.getProcessor()->getTotalNumOutputChannels() == 0)
+            return Curve::LatencyText::Latency { input.longest, input.live };
+
+        const auto added = n.getLatencyInGraph();
+        return Curve::LatencyText::Latency { input.longest + added,
+                                             n.isOnLivePath() ? std::optional<int> (input.live.value_or (0) + added) : std::nullopt };
     };
 
     const auto latency = at (node);
@@ -4512,7 +4522,9 @@ Curve::LatencyText::Latency GraphDocumentComponent::getLatencyAt (const PluginGr
     }
 
     // Straight to the interface, it waits for the master, to be in time with what goes through it
-    if (PluginGraph::isMasterBusNode (*node.getProcessor()) || ! graphPlayer.getMasterChain().isRunning())
+    const auto* io = dynamic_cast<const AudioProcessorGraph::AudioGraphIOProcessor*> (node.getProcessor());
+
+    if (io == nullptr || io->getType() != AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode || ! graphPlayer.getMasterChain().isRunning())
         return latency;
 
     const auto master = graphPlayer.getMasterLatencySamples();

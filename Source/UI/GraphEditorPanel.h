@@ -696,7 +696,8 @@ public:
     /** The latency of the preset's plug-ins, and the master's while it runs. */
     Curve::LatencyText::Latency getTotalLatency() const;
 
-    /** Of what reaches an Audio Output or Master node, in the preset or the master. */
+    /** Of what comes out of a node, or reaches an Audio Output or Master node, in the preset or the
+        master. */
     Curve::LatencyText::Latency getLatencyAt (const PluginGraph&, const AudioProcessorGraph::Node&) const;
 
     /** The bus's width, a setting the same for every preset: sets both ends to it. */
