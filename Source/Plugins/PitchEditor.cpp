@@ -292,7 +292,7 @@ public:
         settingBinding->onParameterChanged = [this] { showModel(); };
 
         showModel();
-        setSwitchingSizes ({ baseWidth, baseHeight }, { 430, 234 });   // the reduced ones as wide and as high as any model
+        setSwitchingSizes ({ baseWidth, baseHeight }, { liveWideSize (3).x, 228 });   // the reduced ones as wide and as high as any model
         openAtBaseSize();
         startTimerHz (20);
     }
@@ -363,16 +363,16 @@ private:
     {
         switch (model)
         {
-            case PitchNode::Model::shift:  return { 330, 144 };
-            case PitchNode::Model::octave: return { 430, 144 };
+            case PitchNode::Model::shift:  return liveWideSize (2, 1, shiftKnobWidth);
+            case PitchNode::Model::octave: return liveWideSize (3);
             case PitchNode::Model::bend:
-            default:                       return { 250, 234 };
+            default:                       return { 190, 228 };
         }
     }
 
     static juce::Point<int> reducedNarrowSizeFor (PitchNode::Model model)
     {
-        return model == PitchNode::Model::shift ? juce::Point<int> { 220, 250 } : juce::Point<int>();
+        return model == PitchNode::Model::bend ? juce::Point<int>() : model == PitchNode::Model::shift ? liveNarrowSize (2, 1, shiftKnobWidth) : liveNarrowSize (3);
     }
 
     /** Quality, at the same place in Shift and Bend. */
@@ -390,12 +390,17 @@ private:
         matchStatus.setBounds (secondColumn, below + 46, bypassArea.getX() - secondColumn - 10, 40);
     }
 
+    static constexpr int shiftKnobWidth = 86;      // for "+100.0 cents"
+
+    LiveColumn liveKnob (const juce::String& id)
+    {
+        auto& k = *knobs[id];
+        return { { k.slider, k.label } };
+    }
+
     void layoutReducedShift()
     {
-        placeKnob ("semitones", 10, 10, slotWidth, 84);
-        placeKnob ("cents", 10 + slotWidth, 10, slotWidth, 84);
-        bypassArea = isNarrow() ? juce::Rectangle<int> { 60, 116, slotWidth, 124 }
-                                : juce::Rectangle<int> { 20 + 2 * slotWidth, 10, slotWidth, 124 };
+        layoutLiveControls ({ liveKnob ("semitones"), liveKnob ("cents") }, {}, shiftKnobWidth);
     }
 
     void layoutOctave()
@@ -406,16 +411,13 @@ private:
 
     void layoutReducedOctave()
     {
-        placeKnob ("direct", 10, 10, slotWidth, 84);
-        placeKnob ("oct1", 10 + slotWidth, 10, slotWidth, 84);
-        placeKnob ("oct2", 10 + 2 * slotWidth, 10, slotWidth, 84);
-        bypassArea = { 20 + 3 * slotWidth, 10, slotWidth, 124 };
+        layoutLiveControls ({ liveKnob ("direct"), liveKnob ("oct1"), liveKnob ("oct2") });
     }
 
     void layoutReducedBend()
     {
-        placePedal ({ 25, 10, 90, 190 });
-        bypassArea = { 140, 40, slotWidth, 124 };
+        placePedal ({ 12, 10, 90, 190 });
+        bypassArea = { 112, 50, 70, 110 };
     }
 
     void placePedal (juce::Rectangle<int> pedal)

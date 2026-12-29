@@ -29,6 +29,8 @@ Por padrão ele não tem saídas, então conecte-o como uma derivação a partir
 
 Alterna entre plug-ins ou cadeias, para compará-los ou para mudar de som dentro de um mesmo preset. Cada troca faz um crossfade de 5 ms, então não estala, e o Curve compensa qualquer diferença de latência, então as entradas ficam em sincronia. Mono ou estéreo.
 
+Para mostrar só um botão grande, que passa para a próxima opção, clique com o botão direito no fundo da janela e escolha **Live Controls**. Ela continua assim em qualquer tamanho.
+
 Há dois no menu.
 
 **A/B Switch (Inputs)** toca uma de suas entradas. Ligue a mesma fonte a cada uma, passando pelos próprios plug-ins.

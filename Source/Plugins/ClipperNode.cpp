@@ -49,7 +49,7 @@ class ClipperEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit ClipperEditor (ClipperNode& owner)
-        : ScalingEditor (owner, 300, 210, Bypass::withSwitch),
+        : ScalingEditor (owner, 232, 206, Bypass::withSwitch),
           clipperNode (owner)
     {
         titleLabel.setText ("Clipper", juce::dontSendNotification);
@@ -88,7 +88,7 @@ private:
         titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
         ceilingSlider.setBounds (content.getWidth() / 2 - 55, 34, 110, 100);
         clipLight.setBounds (content.getWidth() / 2 - 22, 138, 50, 18);
-        infoLabel.setBounds (10, 166, content.getWidth() - 20, 34);
+        infoLabel.setBounds (4, 164, content.getWidth() - 8, 34);
     }
 
     juce::Rectangle<int> getBypassArea() const override

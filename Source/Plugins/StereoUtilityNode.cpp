@@ -20,7 +20,7 @@ class StereoUtilityEditor final : public Curve::ScalingEditor
 {
 public:
     explicit StereoUtilityEditor (StereoUtilityNode& owner)
-        : ScalingEditor (owner, 300, 210, Bypass::inTitleRow),
+        : ScalingEditor (owner, 176, 204, Bypass::inTitleRow),
           stereoNode (owner)
     {
         titleLabel.setText ("Stereo Utility", juce::dontSendNotification);

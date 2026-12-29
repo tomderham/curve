@@ -29,6 +29,8 @@ It has no outputs by default, so connect it as a branch from any pin. To put it 
 
 Switches between plug-ins or chains, to compare them or to change sound within one preset. A switch crossfades over 5 ms, so it doesn't click, and Curve makes up for any difference in latency, so the inputs stay in time. Mono or stereo.
 
+To show only one large button, which goes to the next choice, right-click the window's background and choose **Live Controls**. It stays that way at any size.
+
 There are two in the menu.
 
 **A/B Switch (Inputs)** plays one of its inputs. Connect the same source to each, through its own plug-ins.

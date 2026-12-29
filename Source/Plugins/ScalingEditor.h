@@ -319,7 +319,7 @@ public:
             bypassSwitch.setPowerButton();
 
         viewsOwner = offersViews ? dynamic_cast<HasWindowViews*> (&owner) : nullptr;
-        jassert (viewsOwner == nullptr || hasBypassSwitch);
+        jassert (viewsOwner == nullptr || hasBypassSwitch || ! viewsOwner->hasSwitchAndCustomViews());
 
         if (viewsOwner != nullptr)
         {
@@ -484,6 +484,8 @@ public:
             baseSize = layoutSize;
             content.setTransform ({});
             content.setSize (baseSize.x, baseSize.y);
+            liveSpareTop = 0;
+            liveBypassArea = {};
             layoutContent();
             placeTopBar();
         }
@@ -509,8 +511,15 @@ public:
             // The live controls, or those chosen, under the name, unless the window's title bar has it
             auto area = getLocalBounds();
             nameArea = ! namedByWindow && (reduced || namedAboveControls)
-                           ? area.removeFromTop (juce::jlimit (18, 28, area.getHeight() / 7)).withTrimmedTop (3).reduced (6, 0)
+                           ? area.removeFromTop (nameStripFor (area.getHeight())).withTrimmedTop (3).reduced (6, 0)
                            : juce::Rectangle<int>();
+
+            // The name takes the room above the live controls first, so they shrink less for it
+            if (reduced && liveSpareTop > 0 && ! nameArea.isEmpty())
+            {
+                const float scale = juce::jmin ((float) area.getWidth() / (float) baseSize.x, (float) area.getHeight() / (float) (baseSize.y - liveSpareTop));
+                area = area.withTop (juce::jmax (0, area.getY() - (int) (scale * (float) liveSpareTop)));
+            }
 
             const auto across = (float) area.getWidth() / (float) baseSize.x, down = (float) area.getHeight() / (float) baseSize.y;
             float fitted = juce::jmin (across, down);
@@ -645,16 +654,17 @@ protected:
     using LiveColumn = std::vector<LiveKnob>;
 
     /** The reduced layout's size, for setBaseSizes(): the knobs, then the footswitches, the bypass
-        switch among them, in one row. */
-    static juce::Point<int> liveWideSize (int numKnobs, int numSwitches = 1)
+        switch among them, in one row. Wider columns, for values that need them, go to
+        layoutLiveControls() too. */
+    static juce::Point<int> liveWideSize (int numKnobs, int numSwitches = 1, int knobWidth = liveKnobWidth)
     {
-        return { 2 * liveMargin + numKnobs * liveKnobWidth + liveGap + liveSwitchesWidth (numSwitches), 2 * liveMargin + liveSwitchHeight };
+        return { 2 * liveMargin + numKnobs * knobWidth + liveGap + liveSwitchesWidth (numSwitches), 2 * liveMargin + liveSwitchHeight };
     }
 
     /** As liveWideSize(), with the footswitches below the knobs. */
-    static juce::Point<int> liveNarrowSize (int numKnobs, int numSwitches = 1)
+    static juce::Point<int> liveNarrowSize (int numKnobs, int numSwitches = 1, int knobWidth = liveKnobWidth)
     {
-        return { 2 * liveMargin + juce::jmax (numKnobs * liveKnobWidth, liveSwitchesWidth (numSwitches)),
+        return { 2 * liveMargin + juce::jmax (numKnobs * knobWidth, liveSwitchesWidth (numSwitches)),
                  2 * liveMargin + liveKnobHeight + liveGap + liveSwitchHeight };
     }
 
@@ -662,25 +672,28 @@ protected:
         bypass switch. Every other control is given no size, rather than hidden, so the editor can
         go on showing and hiding its controls as its settings change. The full layout must place
         them all again. */
-    void layoutLiveControls (const std::vector<LiveColumn>& columns, const std::vector<juce::Component*>& footswitches = {})
+    void layoutLiveControls (const std::vector<LiveColumn>& columns, const std::vector<juce::Component*>& footswitches = {},
+                             int knobWidth = liveKnobWidth)
     {
         for (auto* child : content.getChildren())
             child->setBounds ({});
 
         const int numSwitches = (int) footswitches.size() + 1;
-        const int knobsWidth = (int) columns.size() * liveKnobWidth;
+        const int knobsWidth = (int) columns.size() * knobWidth;
         int x = narrow ? (content.getWidth() - knobsWidth) / 2 : liveMargin;
         const int knobsTop = narrow ? liveMargin : liveMargin + (liveSwitchHeight - liveKnobHeight) / 2;
         liveKnobsArea = { x, knobsTop, knobsWidth, liveKnobHeight };
+        liveSpareTop = knobsTop - 2;
 
         for (const auto& column : columns)
         {
             for (const auto& knob : column)
             {
-                knob.label.setBounds (x, knobsTop, liveKnobWidth, 16);
-                knob.slider.setBounds (x + 4, knobsTop + 16, liveKnobWidth - 8, liveKnobHeight - 16);
+                // A label's wider, for its border: its text can be as wide as the column
+                knob.label.setBounds (x - 4, knobsTop, knobWidth + 8, 16);
+                knob.slider.setBounds (x, knobsTop + 16, knobWidth, liveKnobHeight - 16);
             }
-            x += liveKnobWidth;
+            x += knobWidth;
         }
 
         x = narrow ? (content.getWidth() - liveSwitchesWidth (numSwitches)) / 2 : x + liveGap;
@@ -707,10 +720,11 @@ protected:
     virtual bool hasTitleRow() const { return true; }
 
     /** In the title row, a power button's place: at the left or, for an effect with its presets there,
-        at the right, before the help. */
+        at the right, before the help. In a narrow window, only the button, whose colour shows its
+        state, without its caption: the title's centred beside it. */
     juce::Rectangle<int> getTitleRowBypassArea() const
     {
-        return hasPresets ? juce::Rectangle<int> (baseSize.x - 100, 8, 64, 24) : juce::Rectangle<int> (8, 8, 80, 24);
+        return hasPresets ? juce::Rectangle<int> (baseSize.x - 100, 8, 64, 24) : juce::Rectangle<int> (8, 8, baseSize.x < 240 ? 24 : 80, 24);
     }
 
     /** Where the bypass switch goes, in `content`'s coordinates, if there is one. */
@@ -758,10 +772,6 @@ protected:
             onNameChanged();
     }
 
-    juce::Component content;
-    BypassSwitch bypassSwitch;
-
-private:
     /** What can be shown in the window, ticked as it's set. */
     void showViewMenu()
     {
@@ -795,6 +805,10 @@ private:
         menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this));
     }
 
+    juce::Component content;
+    BypassSwitch bypassSwitch;
+
+private:
     /** A right-click on a label, which would otherwise take it from the window. The value under a
         knob is the knob's. */
     struct LabelClicks final : public juce::MouseListener
@@ -843,6 +857,9 @@ private:
             if (editor.view != WindowView::live || editor.showingAll)
                 return;
 
+            if (hugLiveControls (bounds, asked, previous, top, left, bottom, right))
+                return;
+
             const auto size = editor.getReadableLiveSize ({ bounds.getWidth(), bounds.getHeight() });
 
             if (left && ! right)
@@ -851,6 +868,59 @@ private:
                 bounds.setTop (bounds.getBottom() - size.y);
 
             bounds.setSize (size.x, size.y);
+        }
+
+        /** Dragged by a corner while it's set to show the live controls, the window takes their shape,
+            so there's no empty space beside them: any it had goes within the first part of the drag,
+            rather than at once. Dragged by an edge, its shape is free, so it can be lined up with
+            others. Returns whether it set the size. */
+        bool hugLiveControls (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& asked, const juce::Rectangle<int>& previous,
+                              bool top, bool left, bool bottom, bool right)
+        {
+            if (! dragStart.has_value() || (previous != lastGiven && previous != lastPrevious))
+            {
+                dragStart = previous;
+                draggedWidth = draggedHeight = false;
+                lastBase = editor.baseSize.toFloat();
+                startScale = editor.content.getTransform().mat00;
+            }
+            lastPrevious = previous;
+            lastGiven = bounds;
+
+            const auto start = *dragStart;
+            draggedWidth = draggedWidth || left || right || asked.getWidth() != start.getWidth();
+            draggedHeight = draggedHeight || top || bottom || asked.getHeight() != start.getHeight();
+            following = draggedWidth && draggedHeight ? Following::corner : (draggedWidth ? Following::width : Following::height);
+            if (! editor.reduced || following != Following::corner)
+                return false;
+
+            // The window that fits the controls at a scale, under the name if that's shown
+            const auto base = lastBase;
+            const auto sizeAt = [&] (float scale)
+            {
+                float height = scale * base.y;
+                if (! editor.namedByWindow)
+                {
+                    const float controls = scale * (base.y - (float) editor.liveSpareTop);
+                    height = controls + 18.0f;
+                    for (int i = 0; i < 3; ++i)
+                        height = controls + (float) nameStripFor (juce::roundToInt (height));
+                }
+                return juce::Point<float> (scale * base.x, height);
+            };
+
+            const auto moved = juce::Point<int> (asked.getWidth() - start.getWidth(), asked.getHeight() - start.getHeight()).toFloat();
+            const auto startSize = juce::Point<int> (start.getWidth(), start.getHeight()).toFloat();
+            float scale = startScale + (moved.x * base.x + moved.y * base.y) / (base.x * base.x + base.y * base.y);
+            scale = juce::jmin (scale, (float) getMaximumWidth() / base.x, (float) getMaximumHeight() / (base.y + 28.0f));
+            scale = juce::jmax (scale, smallestScale);
+
+            constexpr float distance = 60.0f;
+            const float remaining = juce::jmax (0.0f, 1.0f - moved.getDistanceFromOrigin() / distance);
+            const auto spare = startSize - sizeAt (startScale);
+            const auto size = sizeAt (scale) + juce::Point<float> (juce::jmax (0.0f, spare.x), juce::jmax (0.0f, spare.y)) * remaining;
+            place (bounds, asked, start, (int) std::ceil (size.x - 0.01f), (int) std::ceil (size.y - 0.01f), top, left, bottom, right);
+            return true;
         }
 
         /** Dragged while it's set to show the full layout, the window keeps the layout's shape,
@@ -877,7 +947,7 @@ private:
 
             // The name over the controls, when shown, takes a strip of the height (see resized())
             const bool named = ! editor.namedByWindow && editor.namedAboveControls;
-            const auto nameStrip = [named] (int height) { return named ? juce::jlimit (18, 28, height / 7) : 0; };
+            const auto nameStrip = [named] (int height) { return named ? nameStripFor (height) : 0; };
             const auto controlsSize = [&] (const juce::Rectangle<int>& r)
             {
                 return juce::Point<float> ((float) r.getWidth(), (float) (r.getHeight() - nameStrip (r.getHeight())));
@@ -1043,6 +1113,9 @@ private:
         float lastScale = 1.0f, fromScale = 1.0f, startScale = 1.0f;
     };
 
+    /** The height the name over the controls takes, in a window this high. */
+    static int nameStripFor (int windowHeight) { return juce::jlimit (18, 28, windowHeight / 7); }
+
     /** The scale of the controls in a window this size, in whichever full layout has them larger. */
     float stretchedScaleAt (float width, float height) const
     {
@@ -1138,8 +1211,10 @@ private:
         setBoundsConstrained (getBounds());
     }
 
-    static constexpr int liveMargin = 10, liveGap = 8, liveKnobWidth = 84, liveKnobHeight = 96,
-                         liveSwitchWidth = 86, liveSwitchHeight = 110;
+    // The live controls, as close together as their text allows: a knob's column is the width of its
+    // value box, with a little between them
+    static constexpr int liveMargin = 6, liveGap = 4, liveKnobWidth = 76, liveKnobHeight = 96,
+                         liveSwitchWidth = 70, liveSwitchHeight = 110;
 
     static constexpr int liveSwitchesWidth (int numSwitches)
     {
@@ -1159,6 +1234,7 @@ private:
     bool namedByWindow = false, namedAboveControls = false;
     juce::String shownName;
     juce::Rectangle<int> nameArea, liveBypassArea, liveKnobsArea;
+    int liveSpareTop = 0;       // the empty rows above the live controls
     std::unique_ptr<EffectPresetBar> topBar;
 
     struct SwitchingSizes { juce::Point<int> full, liveWide, liveNarrow; };

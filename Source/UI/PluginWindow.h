@@ -906,8 +906,8 @@ public:
         compact view, whichever it showed last: the plug-in's own is for a change now and then. */
     static bool canBeCompact (AudioProcessor& processor)
     {
-        if (dynamic_cast<Curve::HasWindowViews*> (&processor) != nullptr)
-            return true;
+        if (auto* own = dynamic_cast<Curve::HasWindowViews*> (&processor))
+            return own->hasSwitchAndCustomViews();
 
         auto* plugin = dynamic_cast<AudioPluginInstance*> (&processor);
         return plugin != nullptr && plugin->getPluginDescription().pluginFormatName != Curve::AudioConstants::internalPluginFormat;

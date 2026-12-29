@@ -41,13 +41,17 @@ inline juce::String getWindowViewName (WindowView view)
     return "Native UI";
 }
 
-/** An effect whose window has a bypass switch, so it can be set to show only that. On the effect
+/** An effect whose window can be set to show less, e.g. only its bypass switch. On the effect
     rather than its editor, so its node's menu can offer the views while the window's closed. */
 struct HasWindowViews
 {
     virtual ~HasWindowViews() = default;
 
     virtual bool hasLiveView() const { return false; }
+
+    /** Whether it can show only its switch, or the controls chosen for it; not a tool whose live view
+        is one button already, with no switch of its own beside it. */
+    virtual bool hasSwitchAndCustomViews() const { return true; }
 
     /** Whether its switch is a footswitch; for a tool that isn't switched as you play, such as one
         for headphones, it's a power button. */
@@ -61,6 +65,9 @@ struct HasWindowViews
 
     std::vector<WindowView> getWindowViews() const
     {
+        if (! hasSwitchAndCustomViews())
+            return { WindowView::all, WindowView::live };
+
         if (hasLiveView())
             return { WindowView::all, WindowView::live, WindowView::custom, WindowView::footswitch };
 

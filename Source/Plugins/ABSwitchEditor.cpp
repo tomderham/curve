@@ -86,6 +86,20 @@ class CycleButton final : public juce::Button
 public:
     CycleButton() : juce::Button ("Next") {}
 
+    /** Called for a right-click, which then doesn't press it. */
+    std::function<void()> onMenu;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseDown (e);
+        else if (onMenu != nullptr)
+            onMenu();
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override   { if (! e.mods.isPopupMenu()) juce::Button::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override     { if (! e.mods.isPopupMenu()) juce::Button::mouseUp (e); }
+
     void show (int newChoice, int newCount, const juce::String& newName)
     {
         if (newChoice == choice && newCount == count && newName == name)
@@ -164,6 +178,7 @@ public:
         cycleButton.setTooltip ("Switch to the next one");
         cycleButton.setWantsKeyboardFocus (false);
         cycleButton.onClick = [this] { node.select ((node.getSelected() + 1) % node.getNumChoices()); };
+        cycleButton.onMenu = [this] { showViewMenu(); };
         MidiLearnable::mark (cycleButton);
         content.addAndMakeVisible (cycleButton);
         binding.onParameterChanged = [this] { showCycle(); };
@@ -304,9 +319,10 @@ public:
             grabKeyboardFocus();
     }
 
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
     {
         grabKeyboardFocus();
+        ScalingEditor::mouseDown (e);
     }
 
 private:

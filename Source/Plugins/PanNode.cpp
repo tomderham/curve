@@ -21,10 +21,10 @@ class PanEditor final : public Curve::ScalingEditor,
 {
 public:
     explicit PanEditor (PanNode& owner)
-        : ScalingEditor (owner, 320, 200, Bypass::inTitleRow),
+        : ScalingEditor (owner, 190, 188, Bypass::inTitleRow),
           panNode (owner)
     {
-        titleLabel.setText (panNode.hasMonoInput() ? "Pan (Mono to Stereo)" : "Balance (Stereo)",
+        titleLabel.setText (panNode.hasMonoInput() ? "Pan" : "Balance",
                             juce::dontSendNotification);
         titleLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
         titleLabel.setJustificationType (juce::Justification::centred);
@@ -64,8 +64,8 @@ public:
     {
         titleLabel.setBounds (10, 10, content.getWidth() - 20, 20);
         panSlider.setBounds (content.getWidth() / 2 - 55, 34, 110, 100);
-        lawLabel.setBounds (10, 152, content.getWidth() / 2 - 25, 24);
-        lawBox.setBounds (content.getWidth() / 2 - 10, 152, 100, 24);
+        lawLabel.setBounds (10, 152, 66, 24);
+        lawBox.setBounds (80, 152, 100, 24);
     }
 
     void comboBoxChanged (juce::ComboBox* box) override

@@ -18,6 +18,7 @@
 #include "InternalParameter.h"
 #include "LoudnessMatch.h"
 #include "NodeBuses.h"
+#include "WindowViews.h"
 
 //==============================================================================
 /**
@@ -42,6 +43,7 @@
 */
 class ABSwitchNode : public juce::AudioPluginInstance,
                      public Curve::NodeBuses::BusNames,
+                     public Curve::HasLiveView,
                      private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -58,6 +60,7 @@ public:
     //==============================================================================
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
+    bool hasSwitchAndCustomViews() const override { return false; }     // live, it's one large button
     const juce::String getName() const override { return "A/B Switch"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }

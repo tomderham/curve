@@ -29,6 +29,8 @@ Par défaut, il n’a pas de sorties : connectez-le donc en dérivation depuis n
 
 Bascule entre des plug-ins ou des chaînes, pour les comparer ou pour changer de son au sein d’un même preset. Chaque bascule fait un fondu de 5 ms, sans clic, et Curve compense toute différence de latence, pour que les entrées restent synchrones. Mono ou stéréo.
 
+Pour n’afficher qu’un grand bouton, qui passe au choix suivant, faites un clic droit sur le fond de la fenêtre et choisissez **Live Controls**. Cela reste ainsi à toutes les tailles.
+
 Il y en a deux dans le menu.
 
 **A/B Switch (Inputs)** joue l’une de ses entrées. Reliez la même source à chacune, à travers ses propres plug-ins.

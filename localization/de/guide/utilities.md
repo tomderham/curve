@@ -29,6 +29,8 @@ Standardmäßig hat es keine Ausgänge, verbinde es also als Abzweig von einem b
 
 Schaltet zwischen Plug-ins oder Ketten um, um sie zu vergleichen oder um innerhalb eines Presets den Klang zu wechseln. Ein Umschalten blendet über 5 ms über, sodass es nicht knackt, und Curve gleicht Latenzunterschiede aus, sodass die Eingänge zeitgleich bleiben. Mono oder Stereo.
 
+Um nur eine große Taste zu zeigen, die zur nächsten Wahl umschaltet, klicke mit der rechten Maustaste auf den Hintergrund des Fensters und wähle **Live Controls**. Das bleibt bei jeder Größe so.
+
 Im Menü gibt es zwei davon.
 
 **A/B Switch (Inputs)** spielt einen seiner Eingänge. Verbinde dieselbe Quelle mit jedem Eingang, jeweils über seine eigenen Plug-ins.

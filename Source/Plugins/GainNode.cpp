@@ -20,7 +20,7 @@ class GainEditor final : public Curve::ScalingEditor
 {
 public:
     explicit GainEditor (GainNode& owner)
-        : ScalingEditor (owner, 300, 180, Bypass::inTitleRow),
+        : ScalingEditor (owner, 150, 176, Bypass::inTitleRow),
           gainNode (owner)
     {
         gainSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);

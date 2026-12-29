@@ -29,6 +29,8 @@ Por defecto no tiene salidas, así que conéctalo como derivación desde cualqui
 
 Cambia entre plug-ins o cadenas, para compararlos o para cambiar de sonido dentro de un mismo preset. Cada cambio hace un fundido de 5 ms, así que no hace clic, y Curve compensa cualquier diferencia de latencia, así que las entradas siguen sincronizadas. Mono o estéreo.
 
+Para mostrar solo un botón grande, que pasa a la siguiente opción, haz clic derecho en el fondo de la ventana y elige **Live Controls**. Se mantiene así a cualquier tamaño.
+
 Hay dos en el menú.
 
 **A/B Switch (Inputs)** reproduce una de sus entradas. Conecta la misma fuente a cada una, a través de sus propios plug-ins.
