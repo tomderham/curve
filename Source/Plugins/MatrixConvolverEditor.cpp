@@ -73,6 +73,7 @@ public:
         node.addChangeListener (this);
         refresh();
         setAccent (matrixAccent);
+        setStretch ({ 2.0f, 2.5f });
         openAtBaseSize();
     }
 
@@ -86,16 +87,16 @@ public:
 
     void layoutContent() override
     {
-        const int width = content.getWidth();
+        const int width = content.getWidth(), height = content.getHeight();
         titleLabel.setBounds (Curve::Faceplate::Layout::title (width));
         reloadButton.setBounds (width - 12 - 66, 42, 66, 24);
         openButton.setBounds (reloadButton.getX() - 6 - 66, 42, 66, 24);
         fileButton.setBounds (12, 42, openButton.getX() - 6 - 12, 24);
-        well.setBounds (12, 74, width - 24, baseHeight - 74 - 36);
+        well.setBounds (12, 74, width - 24, height - 74 - 36);
         list.setBounds (well.getBounds().reduced (6));
         message.setBounds (well.getBounds().reduced (14));
-        channelsButton.setBounds (width - 12 - 110, baseHeight - 30, 110, 22);
-        status.setBounds (10, baseHeight - 30, width - 20 - (channelsButton.isVisible() ? 116 : 0), 22);
+        channelsButton.setBounds (width - 12 - 110, height - 30, 110, 22);
+        status.setBounds (10, height - 30, width - 20 - (channelsButton.isVisible() ? 116 : 0), 22);
     }
 
     //==============================================================================

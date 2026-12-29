@@ -24,6 +24,8 @@ Die meisten Plug-in-Fenster lassen sich in der Größe ändern und zeigen wenige
 
 ![Das Fenster von Drive mit allen Bedienelementen, nur mit denen, mit denen du spielst, und nur mit seinem Fußschalter](images/window-sizes@2x.png)
 
+Fenster mit Reglern behalten beim Ziehen ihre Form. Transport, Chords, Harmony Ideas und Matrix Convolver lassen sich durch Ziehen an einer Seite auch nur breiter oder höher machen, damit sie mit den Fenstern daneben abschließen.
+
 Der Fußschalter, oder bei manchen Plug-ins eine Ein/Aus-Taste, tut dasselbe wie der Bypass-Knopf auf dem Node des Plug-ins. Sein Licht leuchtet, wenn der Effekt eingeschaltet ist.
 
 Damit ein Fenster in jeder Größe dasselbe zeigt, klicke mit der rechten Maustaste auf seinen Hintergrund und wähle einen dieser Einträge. Manche Plug-ins haben nicht alle.

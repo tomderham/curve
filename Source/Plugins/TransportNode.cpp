@@ -130,7 +130,7 @@ public:
     {
         const auto r = getLocalBounds().toFloat();
         g.setColour (Curve::Colours::text);
-        g.setFont (juce::FontOptions (13.5f).withStyle ("Bold"));
+        g.setFont (juce::FontOptions (0.75f * r.getHeight()).withStyle ("Bold"));
         g.drawText (name, r, juce::Justification::centredLeft, true);
     }
 
@@ -150,7 +150,8 @@ private:
 //==============================================================================
 /*  The preset's name over the tempo and transport, then the output switches, the volume and the
     level: on one row, or on two in a narrower window, at the sizes the editor's top bar has them,
-    scaled to the window, which keeps its shape as it's dragged larger, as the effects' windows do.
+    scaled to the window. In a longer one, the volume and tempo are longer; in a taller one, the
+    rows are taller, until there's room for two.
 */
 class TransportEditor final : public Curve::ScalingEditor
 {
@@ -170,6 +171,10 @@ public:
         content.addAndMakeVisible (level);
 
         setBaseSizes (oneRowSize, twoRowSize);
+
+        // One row stretches down as far as two rows stretch across, so one or the other fills any window
+        setStretch ({ 1.7f, 1.5f }, { 1.7f, 1.25f });
+        static_assert ((float) oneRowSize.x / (1.5f * (float) oneRowSize.y) < 1.7f * (float) twoRowSize.x / (float) twoRowSize.y);
         openAtBaseSize();
     }
 
@@ -185,9 +190,16 @@ public:
 
     void layoutContent() override
     {
-        auto r = content.getLocalBounds().reduced (padding, 10);
+        const auto base = isNarrow() ? twoRowSize : oneRowSize;
+        const int numRows = isNarrow() ? 2 : 1;
+        const int spareWidth = juce::jmax (0, content.getWidth() - base.x), spareHeight = juce::jmax (0, content.getHeight() - base.y);
 
-        presetName.setBounds (r.removeFromTop (nameHeight));
+        // In a taller window, taller rows and a larger name, then room around them
+        const int rowGrowth = juce::jmin (14, spareHeight / (2 * numRows)), nameGrowth = juce::jmin (6, spareHeight / 4);
+        const int height = rowHeight + rowGrowth;
+        auto r = content.getLocalBounds().reduced (padding, 10 + (spareHeight - numRows * rowGrowth - nameGrowth) / 2);
+
+        presetName.setBounds (r.removeFromTop (nameHeight + nameGrowth));
         r.removeFromTop (gap);
 
         // The level down the right, the height of the rows
@@ -202,15 +214,15 @@ public:
         if (isNarrow())
         {
             if (transport != nullptr)
-                transport->setBounds (r.removeFromTop (rowHeight));
+                transport->setBounds (r.removeFromTop (height));
 
             r.removeFromTop (gap);
-            output.setBounds (r.removeFromTop (rowHeight));
+            output.setBounds (r.removeFromTop (height));
             return;
         }
 
         if (transport != nullptr)
-            transport->setBounds (r.removeFromLeft (transportWidth));
+            transport->setBounds (r.removeFromLeft (transportWidth + rowGrowth + juce::jmin (60, spareWidth / 4)));
 
         r.removeFromLeft (16);
         output.setBounds (r);

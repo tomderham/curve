@@ -112,7 +112,7 @@ public:
             }
             g.setColour ((c.chord.isNew ? Curve::Colours::link.brighter (isPlaying ? 0.4f : 0.0f) : dim ? Curve::Colours::dimText : Curve::Colours::text)
                              .withMultipliedAlpha (c.leadsThere && ! isPlaying ? 0.75f : 1.0f));
-            g.setFont (juce::FontOptions (juce::jmin (16.0f, area.getHeight() * 0.62f)).withStyle ("Bold"));
+            g.setFont (juce::FontOptions (juce::jmin (juce::jlimit (16.0f, 24.0f, area.getHeight() * 0.36f), area.getHeight() * 0.62f)).withStyle ("Bold"));
             g.drawFittedText (juce::String (nameOf (c.chord, c.home)), area.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.45f);
         }
     }
@@ -428,7 +428,7 @@ public:
         top.removeFromRight (8);
         theory.setBounds (top.removeFromRight (theoryWidth));
         area.removeFromTop (4);
-        strip.setBounds (area.removeFromTop (46));
+        strip.setBounds (area.withTrimmedBottom (whyHeight));     // taller in a taller window
     }
 
     void paint (juce::Graphics& g) override
@@ -460,7 +460,7 @@ public:
         g.setFont (juce::FontOptions (14.0f));
         g.drawFittedText (title, top, juce::Justification::centredLeft, 1, 0.8f);
 
-        area.removeFromTop (54);
+        area = area.withTop (strip.getBottom() + 4);
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (12.5f));
         g.drawFittedText (why, area, juce::Justification::topLeft, 2, 0.85f);
@@ -473,7 +473,7 @@ public:
     int leadChords = 0;
 
 private:
-    static constexpr int countWidth = 58, theoryWidth = 66;
+    static constexpr int countWidth = 58, theoryWidth = 66, whyHeight = 37;
     Kind kind = Kind::color;
     bool hasIdea = false;
     juce::String title, why, count, message;
@@ -607,6 +607,7 @@ public:
         node.update();
         refresh();
         startTimerHz (30);
+        setStretch ({ 1.6f, 1.4f });
         openAtBaseSize();
     }
 

@@ -24,6 +24,8 @@ Most plug-in windows can be resized, and show less as they get smaller, for exam
 
 ![Drive's window with every control, with only the ones you play with, and with only its footswitch](images/window-sizes@2x.png)
 
+Windows with knobs keep their shape as you drag them. Transport, Chords, Harmony Ideas and Matrix Convolver can also be made just longer or taller by dragging one side, to line up with the windows around them.
+
 The footswitch, or on some plug-ins a power button, does the same as the bypass button on the plug-in's node. Its light is on when the effect is.
 
 To keep a window showing the same thing at any size, right-click its background and choose one of these. Some plug-ins don't have them all.

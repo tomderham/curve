@@ -284,6 +284,10 @@ private:
     An effect that's a HasWindowViews can be set to show only its live controls or only its switch,
     at any size (see setView()), from a menu on its window, or its node's.
 
+    One whose controls can use more room one way, e.g. a list or a long slider, says how much with
+    setStretch(): its window can then be dragged longer or taller by its edges, and is laid out
+    again to fill it.
+
     A subclass adds its controls to `content`, and lays them out in layoutContent(), in base
     coordinates. With a bypass switch, it says where the switch goes in getBypassArea() and binds
     `bypassSwitch` to its bypass parameter. It calls openAtBaseSize() at the end of its constructor.
@@ -387,6 +391,12 @@ public:
         return wideSize;
     }
 
+    /** Whether the window can be dragged out of its layout's shape (see setStretch()). */
+    bool canStretch() const noexcept
+    {
+        return wideStretch.x > 1.0f || wideStretch.y > 1.0f || narrowStretch.x > 1.0f || narrowStretch.y > 1.0f;
+    }
+
     /** Called when a view's chosen from the window's menu, for its window to set and save. Without
         it, e.g. in another host, the editor sets it and resizes itself, and has no custom one. */
     std::function<void (WindowView)> onViewChosen;
@@ -439,15 +449,39 @@ public:
         const bool fullIsUsable = switchingSizes.has_value() ? isUsable (switchingSizes->full, {}) : isUsable (wideSize, narrowSize);
         const bool useReduced = ! reducedWideSize.isOrigin()
                                 && (wanted == WindowView::live || (wanted == WindowView::all && ! fullIsUsable));
-        const bool useNarrow = useReduced ? prefersNarrow (reducedWideSize, reducedNarrowSize) : prefersNarrow (wideSize, narrowSize);
+        bool useNarrow = useReduced ? prefersNarrow (reducedWideSize, reducedNarrowSize) : prefersNarrow (wideSize, narrowSize);
+        auto layoutSize = useReduced ? (useNarrow ? reducedNarrowSize : reducedWideSize)
+                                     : (useNarrow ? narrowSize : wideSize);
 
-        if (useNarrow != narrow || useReduced != reduced || layoutPending)
+        // Scaled by its corner, a window that stretches keeps the layout it has, but for rounding to
+        // whole pixels; otherwise it's laid out to fill the window, as far as it stretches
+        const bool isStretchable = canStretch() && ! useReduced;
+        const bool keepsLayout = isStretchable && ! reduced && ! layoutPending && limits.isScaling()
+                                 && std::abs ((float) getWidth() / (float) baseSize.x - (float) getHeight() / (float) baseSize.y)
+                                        * (float) juce::jmin (baseSize.x, baseSize.y) <= 2.0f;
+        const float stretchedScale = scaleFor (layoutSize);
+
+        if (keepsLayout)
+        {
+            useNarrow = narrow;
+            layoutSize = baseSize;
+        }
+        else if (isStretchable)
+        {
+            const auto most = useNarrow ? narrowStretch : wideStretch;
+            const auto filled = [stretchedScale] (int window, int base, float furthest)
+            {
+                return juce::jlimit (base, juce::roundToInt (furthest * (float) base), (int) std::floor ((float) window / stretchedScale + 0.001f));
+            };
+            layoutSize = { filled (getWidth(), layoutSize.x, most.x), filled (getHeight(), layoutSize.y, most.y) };
+        }
+
+        if (useNarrow != narrow || useReduced != reduced || layoutPending || layoutSize != baseSize)
         {
             narrow = useNarrow;
             reduced = useReduced;
             layoutPending = false;
-            baseSize = reduced ? (narrow ? reducedNarrowSize : reducedWideSize)
-                               : (narrow ? narrowSize : wideSize);
+            baseSize = layoutSize;
             content.setTransform ({});
             content.setSize (baseSize.x, baseSize.y);
             layoutContent();
@@ -483,7 +517,11 @@ public:
 
             // In the layout's shape but for rounding to whole pixels: from the longer side alone, whose
             // steps are finer, so the controls move evenly as the window's dragged
-            if (std::abs (across - down) * (float) juce::jmin (baseSize.x, baseSize.y) <= 1.0f)
+            if (isStretchable && ! keepsLayout)
+            {
+                fitted = stretchedScale;    // the same as an edge is dragged, so the controls hold still
+            }
+            else if (keepsLayout || std::abs (across - down) * (float) juce::jmin (baseSize.x, baseSize.y) <= 1.0f)
             {
                 fitted = baseSize.x >= baseSize.y ? across : down;
                 area.setSize (juce::roundToInt (fitted * (float) baseSize.x), juce::roundToInt (fitted * (float) baseSize.y));
@@ -554,6 +592,18 @@ protected:
         applyResizeLimits();
         layoutPending = true;
         resized();
+    }
+
+    /** Lets the window be dragged out of the full layout's shape by its edges, for controls that
+        can use the room: how many times the base width and height the layout can be, for the wide
+        one and the narrow. layoutContent() then lays out to `content`'s size, not the base size.
+        With both layouts, the shapes they reach should meet, so there's one for every shape
+        between them. Not for an editor named above its controls. Call before openAtBaseSize(). */
+    void setStretch (juce::Point<float> wideMost, juce::Point<float> narrowMost = { 1.0f, 1.0f })
+    {
+        jassert (wideMost.x >= 1.0f && wideMost.y >= 1.0f && narrowMost.x >= 1.0f && narrowMost.y >= 1.0f);
+        wideStretch = wideMost;
+        narrowStretch = narrowMost;
     }
 
     /** For an effect whose sizes differ, e.g. by its model: the sizes by which the window changes
@@ -770,6 +820,9 @@ private:
         void resizeStart() override { resizing = true; dragStart.reset(); }
         void resizeEnd() override   { resizing = false; dragStart.reset(); }
 
+        /** Whether it's being dragged by a corner. */
+        bool isScaling() const noexcept { return dragStart.has_value() && following == Following::corner; }
+
         void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& previous, const juce::Rectangle<int>& screen,
                           bool top, bool left, bool bottom, bool right) override
         {
@@ -861,6 +914,12 @@ private:
             if (! draggedWidth && ! draggedHeight)
                 return false;
 
+            if (editor.canStretch())
+            {
+                resizeStretched (bounds, asked, start, top, left, bottom, right);
+                return true;
+            }
+
             // From where the mouse was when it started to move the way it does: an edge moves with
             // the mouse; a corner by how far the mouse moves along the layout's shape, so it follows
             // the mouse whichever way it goes, and doesn't flip between its width and its height
@@ -922,7 +981,48 @@ private:
             const int width = juce::jlimit (getMinimumWidth(), getMaximumWidth(), mix (freeSize.x, shapeWidth));
             const int height = juce::jlimit (getMinimumHeight(), getMaximumHeight(), mix (freeSize.y, shapeHeight));
 
-            // From the edges that stay put: those the mouse isn't moving
+            place (bounds, asked, start, width, height, top, left, bottom, right);
+            return true;
+        }
+
+        /** Dragged while its layout can stretch: an edge changes only its own length, as far as the
+            layout can fill the window and its controls can be read; a corner scales the window in
+            the shape it had when the drag started. */
+        void resizeStretched (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& asked, const juce::Rectangle<int>& start,
+                              bool top, bool left, bool bottom, bool right)
+        {
+            following = draggedWidth && draggedHeight ? Following::corner : (draggedWidth ? Following::width : Following::height);
+            const auto from = start.toFloat();
+            const float largestWidth = (float) getMaximumWidth(), largestHeight = (float) getMaximumHeight();
+            float width = from.getWidth(), height = from.getHeight();
+
+            if (following == Following::corner)
+            {
+                const float across = (float) asked.getWidth() - width, down = (float) asked.getHeight() - height;
+                const float moved = (across * width + down * height) / (width * width + height * height);
+                const float smallest = juce::jmin (1.0f, smallestScale / editor.stretchedScaleAt (width, height));
+                const float scale = juce::jmax (smallest, juce::jmin (1.0f + moved, largestWidth / width, largestHeight / height));
+                width *= scale;
+                height *= scale;
+            }
+            else if (following == Following::width)
+            {
+                const auto range = editor.stretchedRange (height, true);
+                width = juce::jmax (range.getStart(), juce::jmin ((float) asked.getWidth(), range.getEnd(), largestWidth));
+            }
+            else
+            {
+                const auto range = editor.stretchedRange (width, false);
+                height = juce::jmax (range.getStart(), juce::jmin ((float) asked.getHeight(), range.getEnd(), largestHeight));
+            }
+
+            place (bounds, asked, start, juce::roundToInt (width), juce::roundToInt (height), top, left, bottom, right);
+        }
+
+        /** Gives the window its size, from the edges that stay put: those the mouse isn't moving. */
+        void place (juce::Rectangle<int>& bounds, const juce::Rectangle<int>& asked, const juce::Rectangle<int>& start,
+                    int width, int height, bool top, bool left, bool bottom, bool right)
+        {
             const bool fromRight = asked.getX() != start.getX() ? asked.getRight() == start.getRight() : (left && ! right);
             const bool fromBottom = asked.getY() != start.getY() ? asked.getBottom() == start.getBottom() : (top && ! bottom);
             bounds = fromRight ? bounds.withLeft (start.getRight() - width).withRight (start.getRight())
@@ -930,7 +1030,6 @@ private:
             bounds = fromBottom ? bounds.withTop (start.getBottom() - height).withBottom (start.getBottom())
                                 : bounds.withY (start.getY()).withHeight (height);
             lastGiven = bounds;
-            return true;
         }
 
         ScalingEditor& editor;
@@ -943,6 +1042,40 @@ private:
         juce::Point<float> lastAsked, fromAsked, lastBase;
         float lastScale = 1.0f, fromScale = 1.0f, startScale = 1.0f;
     };
+
+    /** The scale of the controls in a window this size, in whichever full layout has them larger. */
+    float stretchedScaleAt (float width, float height) const
+    {
+        const auto scaleOf = [=] (juce::Point<int> size) { return juce::jmin (width / (float) size.x, height / (float) size.y); };
+        return narrowSize.isOrigin() ? scaleOf (wideSize) : juce::jmax (scaleOf (wideSize), scaleOf (narrowSize));
+    }
+
+    /** How long one side can be, given the other's length: as far as the full layouts fill the
+        window, with their controls still large enough to read. */
+    juce::Range<float> stretchedRange (float otherSide, bool isWidth) const
+    {
+        float least = std::numeric_limits<float>::max(), most = 0.0f, readable = least;
+
+        const auto add = [&] (juce::Point<int> size, juce::Point<float> stretch)
+        {
+            const auto base = size.toFloat();
+            const float side = isWidth ? base.x : base.y, other = isWidth ? base.y : base.x;
+            const float sideStretch = isWidth ? stretch.x : stretch.y, otherStretch = isWidth ? stretch.y : stretch.x;
+            least = juce::jmin (least, otherSide * side / (other * otherStretch));
+            most = juce::jmax (most, otherSide * side * sideStretch / other);
+
+            if (otherSide >= smallestScale * other - 1.0f)
+                readable = juce::jmin (readable, std::ceil (smallestScale * side));
+        };
+
+        add (wideSize, wideStretch);
+        if (! narrowSize.isOrigin())
+            add (narrowSize, narrowStretch);
+
+        if (readable < std::numeric_limits<float>::max())
+            least = juce::jmax (least, readable);
+        return { least, juce::jmax (least, most) };
+    }
 
     /** The size, or if neither layout of the live controls can be read at it, the nearest larger
         one the layout that's in use can be. */
@@ -1019,6 +1152,7 @@ private:
 
     juce::Point<int> wideSize;
     juce::Point<int> baseSize, narrowSize, reducedWideSize, reducedNarrowSize, largest;
+    juce::Point<float> wideStretch { 1.0f, 1.0f }, narrowStretch { 1.0f, 1.0f };
     const bool hasBypassSwitch, hasTitleRowSwitch, hasPresets;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;

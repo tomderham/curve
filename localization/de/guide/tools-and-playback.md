@@ -9,7 +9,7 @@ Transport, Score Viewer und Music Remote sind Werkzeuge: Sie haben kein Audio, n
 
 ## Transport
 
-Tempo, Taktart, Tap und Play/Stop des Presets sowie Mono, Dim, Mute, die Lautstärke und der Ausgangspegel in einem eigenen Fenster. Es entspricht der oberen Leiste des Editors und den Bereichen Tempo und Output im [Menüleisten-Panel](menu-bar-panel.md), für ein Bühnenlayout, bei dem der Editor nicht geöffnet sein soll. Es verarbeitet kein Audio. Oben steht der Name des geladenen Presets. In einem schmalen Fenster legt es die Ausgabe-Regler in eine zweite Reihe. Seine Bedienelemente skalieren mit dem Fenster, das beim Vergrößern ihre Form behält.
+Tempo, Taktart, Tap und Play/Stop des Presets sowie Mono, Dim, Mute, die Lautstärke und der Ausgangspegel in einem eigenen Fenster. Es entspricht der oberen Leiste des Editors und den Bereichen Tempo und Output im [Menüleisten-Panel](menu-bar-panel.md), für ein Bühnenlayout, bei dem der Editor nicht geöffnet sein soll. Es verarbeitet kein Audio. Oben steht der Name des geladenen Presets. In einem schmalen Fenster legt es die Ausgabe-Regler in eine zweite Reihe. Ziehe an einer Ecke des Fensters, um alles zu vergrößern oder zu verkleinern, oder an einer Seite, um es nur breiter oder höher zu machen.
 
 Tempo und Taktart gehören zum Preset und die Ausgabe-Regler zu Curve, sie sind also gleich, egal wo du sie änderst. Sein Fenster öffnet sich mit dem Preset und bleibt dort, wo du es hinlegst, wie die Fenster anderer Plug-ins.
 

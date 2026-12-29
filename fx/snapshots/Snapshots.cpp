@@ -20,12 +20,14 @@
 // Draws only one effect, if it's named, such as DigitalDelay.
 // With --text-fit instead of a folder, draws nothing, and checks that the text in each window fits
 // (see TextFit.h), or only one effect's, if it's named after it; --list names them all.
-// tests/editor-text-fit runs it.
+// --window-stretch checks how windows that stretch are dragged (see WindowStretch.h).
+// tests/editor-text-fit runs both.
 
 #include <JuceHeader.h>
 #include "UI/CurveLookAndFeel.h"
 #include "EffectPresetBar.h"
 #include "TextFit.h"
+#include "WindowStretch.h"
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
@@ -288,6 +290,13 @@ int main (int argc, char** argv)
         CURVE_TEXT_FIT_EFFECTS (CURVE_LIST)
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         return 0;
+    }
+
+    if (argc > 1 && juce::String (argv[1]) == "--window-stretch")
+    {
+        const int failed = WindowStretchCheck().run();
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        return failed == 0 ? 0 : 1;
     }
 
     if (argc > 1 && juce::String (argv[1]) == "--text-fit")

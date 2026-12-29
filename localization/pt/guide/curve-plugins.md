@@ -24,6 +24,8 @@ A maioria das janelas de plug-ins pode ser redimensionada e mostra menos à medi
 
 ![A janela do Drive com todos os controles, só com os que você usa ao tocar e só com o footswitch](images/window-sizes@2x.png)
 
+As janelas com botões giratórios mantêm o formato quando você as arrasta. Transport, Chords, Harmony Ideas e Matrix Convolver também podem ficar só mais largas ou mais altas ao arrastar um lado, para se alinhar às janelas ao redor.
+
 O footswitch, ou em alguns plug-ins um botão liga/desliga, faz o mesmo que o botão de bypass no nó do plug-in. A luz dele fica acesa quando o efeito está ligado.
 
 Para que uma janela mostre a mesma coisa em qualquer tamanho, clique com o botão direito no fundo dela e escolha uma destas opções. Alguns plug-ins não têm todas.

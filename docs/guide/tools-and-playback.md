@@ -9,7 +9,7 @@ The Transport, Score Viewer and Music Remote are tools: they have no audio, only
 
 ## Transport
 
-The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. Across the top is the name of the loaded preset. In a narrow window, it puts the output controls on a second row. Its controls scale with the window, which keeps their shape as you drag it larger.
+The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. Across the top is the name of the loaded preset. In a narrow window, it puts the output controls on a second row. Drag a corner of the window to make everything larger or smaller, or one side to make it only longer or taller.
 
 The tempo and time signature are the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
 

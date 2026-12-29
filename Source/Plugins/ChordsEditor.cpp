@@ -91,7 +91,9 @@ private:
 
     void paintChord (juce::Graphics& g, juce::Rectangle<float> area, const ChordDsp::Row::Item& item, float place, double now) const
     {
-        const auto look = lookAt (place);
+        // Larger in a taller window, as far as there's width for it
+        auto look = lookAt (place);
+        look.height *= juce::jmax (1.0f, area.getHeight() / 142.0f);
         const float x = area.getX() + look.x * area.getWidth(), y = area.getCentreY();
         const int tonic = item.tonics[(size_t) ChordDsp::noteDown (0, -semitonesDown)];
         const juce::String name (ChordDsp::chordName (ChordDsp::chordDown (item.chord, semitonesDown), ChordDsp::noteDown (item.bass, semitonesDown), tonic, accidentals, item.noThird));
@@ -182,6 +184,7 @@ public:
         viewing = true;
         refresh();
         startTimerHz (60);
+        setStretch ({ 2.0f, 1.6f });
         openAtBaseSize();
     }
 

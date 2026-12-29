@@ -24,6 +24,8 @@ La plupart des fenêtres de plug-ins sont redimensionnables et montrent moins de
 
 ![La fenêtre de Drive avec toutes les commandes, avec seulement celles dont vous jouez, et avec seulement son footswitch](images/window-sizes@2x.png)
 
+Les fenêtres à potentiomètres gardent leurs proportions quand vous les redimensionnez. Transport, Chords, Harmony Ideas et Matrix Convolver peuvent aussi devenir seulement plus larges ou plus hautes en faisant glisser un côté, pour s’aligner sur les fenêtres voisines.
+
 Le footswitch, ou sur certains plug-ins un bouton d’alimentation, fait la même chose que le bouton de bypass du nœud du plug-in. Son voyant est allumé quand l’effet est actif.
 
 Pour qu’une fenêtre montre toujours la même chose quelle que soit sa taille, cliquez avec le bouton droit sur son fond et choisissez l’une de ces options. Certains plug-ins ne les ont pas toutes.

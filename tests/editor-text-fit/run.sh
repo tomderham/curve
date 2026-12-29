@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks that no text in the effects' windows is cut short: every value a knob can show, in every
-# model and mode. Builds fx/'s snapshot tool, for this Mac only, kept between runs.
+# model and mode; and that a window that stretches is filled at any size. Builds fx/'s snapshot tool, for this Mac only, kept between runs.
 set -e
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,8 +15,9 @@ out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 "$tool" --list > "$out/effects"
 status=0
+"$tool" --window-stretch || status=1
 xargs -P "$(( ($(sysctl -n hw.ncpu) + 1) / 2 ))" -I {} sh -c '"$1" --text-fit "$2" > "$3/$2.log" 2>&1' _ "$tool" {} "$out" < "$out/effects" || status=1
 
 while read -r effect; do cat "$out/$effect.log"; done < "$out/effects"
-[ "$status" = 0 ] || { echo "Text is cut short, or an effect's check failed"; exit 1; }
+[ "$status" = 0 ] || { echo "Text is cut short, or a check failed"; exit 1; }
 echo "All text fits in $(wc -l < "$out/effects" | tr -d ' ') effects' windows"

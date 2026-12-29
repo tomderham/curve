@@ -9,7 +9,7 @@ Transport, Score Viewer et Music Remote sont des outils : ils n’ont pas d’au
 
 ## Transport
 
-Le tempo du preset, sa signature rythmique, Tap et Play/Stop, ainsi que Mono, Dim, Mute, le volume et le niveau de sortie, dans une fenêtre à part. C’est la barre supérieure de l’éditeur et les sections Tempo et Output du [panneau de la barre des menus](menu-bar-panel.md), pour une disposition de scène où vous ne voulez pas garder l’éditeur ouvert. Il n’a pas d’audio. En haut figure le nom du preset chargé. Dans une fenêtre étroite, il place les commandes de sortie sur une deuxième rangée. Ses commandes suivent la taille de la fenêtre, qui garde leurs proportions quand vous l’agrandissez.
+Le tempo du preset, sa signature rythmique, Tap et Play/Stop, ainsi que Mono, Dim, Mute, le volume et le niveau de sortie, dans une fenêtre à part. C’est la barre supérieure de l’éditeur et les sections Tempo et Output du [panneau de la barre des menus](menu-bar-panel.md), pour une disposition de scène où vous ne voulez pas garder l’éditeur ouvert. Il n’a pas d’audio. En haut figure le nom du preset chargé. Dans une fenêtre étroite, il place les commandes de sortie sur une deuxième rangée. Faites glisser un coin de la fenêtre pour tout agrandir ou réduire, ou un côté pour la rendre seulement plus large ou plus haute.
 
 Le tempo et la signature rythmique sont ceux du preset, et les commandes de sortie sont celles de Curve : ils sont donc identiques où que vous les changiez. Sa fenêtre s’ouvre avec le preset et reste là où vous la placez, comme les fenêtres des autres plug-ins.
 

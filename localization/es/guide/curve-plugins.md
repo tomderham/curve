@@ -24,6 +24,8 @@ La mayoría de las ventanas de plug-ins se pueden redimensionar y muestran menos
 
 ![La ventana de Drive con todos los controles, con solo los que usas al tocar y con solo su pedal](images/window-sizes@2x.png)
 
+Las ventanas con perillas mantienen su forma al arrastrarlas. Transport, Chords, Harmony Ideas y Matrix Convolver también pueden hacerse solo más anchas o más altas arrastrando un lado, para alinearlas con las ventanas de alrededor.
+
 El pedal, o en algunos plug-ins un botón de encendido, hace lo mismo que el botón de bypass del nodo del plug-in. Su luz está encendida cuando el efecto está activado.
 
 Para que una ventana muestre lo mismo a cualquier tamaño, haz clic con el botón derecho en su fondo y elige una de estas opciones. Algunos plug-ins no las tienen todas.

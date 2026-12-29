@@ -17,11 +17,12 @@
 #include <JuceHeader.h>
 #include <map>
 #include <set>
+#include "ScalingEditor.h"
 
 /**
     Finds text that's cut short in an effect's window: every value each visible slider's text box
     can show, each choice of a combo box, and labels' and buttons' text, laid out as they're drawn.
-    Looks in the wide and narrow layouts, with each pair of the effect's switches and choices in
+    Looks in the wide and narrow layouts, and stretched each way if they can be, with each pair of the effect's switches and choices in
     every combination. Text painted directly, e.g. on a graph, isn't seen.
 */
 class TextFitCheck
@@ -44,6 +45,14 @@ public:
             layout = narrow ? "narrow" : "wide";
             checkStates (*editor);
         }
+
+        if (auto* scaling = dynamic_cast<Curve::ScalingEditor*> (editor.get()); scaling != nullptr && scaling->canStretch())
+            for (const bool tall : { false, true })
+            {
+                editor->setSize (size.getWidth() * (tall ? 1 : 2), size.getHeight() * (tall ? 2 : 1));
+                layout = tall ? "taller" : "longer";
+                checkStates (*editor);
+            }
 
         processor.editorBeingDeleted (editor.get());
         editor = nullptr;
