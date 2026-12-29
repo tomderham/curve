@@ -197,6 +197,10 @@ public:
         setUpKnob (outputSlider, outputLabel, "Output", 0.0, "Output level");
         setUpKnob (slimSlider, slimLabel, "Slim", 1.0, "How much of the model runs: 100% is all of it, 0% uses the least CPU");
 
+        // On the panel, so as on a studio unit
+        for (auto* slider : { &inputSlider, &bassSlider, &middleSlider, &trebleSlider, &outputSlider, &slimSlider })
+            slider->setLookAndFeel (&studioLook);
+
         outputModeLabel.setText ("Output Mode", juce::dontSendNotification);
         outputModeLabel.setFont (juce::FontOptions (11.0f));
         outputModeLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
@@ -404,6 +408,7 @@ private:
     Curve::Faceplate::Backdrop panel;   // charcoal: a gold one would be brown
     NamInfoPanel infoPanel;
     bool slimShown = false;
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };   // before the sliders, so it outlives them
     juce::Slider inputSlider, bassSlider, middleSlider, trebleSlider, outputSlider, slimSlider;
     juce::Label inputLabel, bassLabel, middleLabel, trebleLabel, outputLabel, slimLabel;
     juce::Label outputModeLabel;

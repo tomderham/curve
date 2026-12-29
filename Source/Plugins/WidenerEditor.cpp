@@ -87,6 +87,11 @@ public:
         setUpKnob (widthBassMonoSlider, widthBassMonoLabel, "Bass Mono", WidenerNode::bassMonoOffHz,
                    "Makes lows below this frequency mono");
 
+        // The panel's knobs as on a pedal; Bass Mono, below it, keeps Curve's
+        for (auto* slider : { &tightnessSlider, &levelSlider, &monoFoldSlider, &detuneSlider, &leftDelaySlider, &rightDelaySlider,
+                              &microMixSlider, &amountSlider, &widthSlider })
+            slider->setLookAndFeel (&pedalLook);
+
         guardButton.setColour (juce::ToggleButton::tickColourId, accent);
         guardButton.setTooltip ("Limits widening where it would sound hollow");
         content.addAndMakeVisible (guardButton);
@@ -314,6 +319,7 @@ private:
     FilledBox qualityBox { { "Live (no latency)", "Studio (30 ms latency)" } };
     std::array<juce::TextButton, 4> modelButtons;
     std::array<juce::TextButton, 2> sourceButtons, layoutButtons;
+    Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal };   // before the sliders, so it outlives them
     juce::Slider tightnessSlider, levelSlider, monoFoldSlider, doubleBassMonoSlider, detuneSlider, leftDelaySlider, rightDelaySlider,
                  microMixSlider, microBassMonoSlider, amountSlider, spreadBassMonoSlider, widthSlider, widthBassMonoSlider;
     juce::Label tightnessLabel, levelLabel, monoFoldLabel, doubleBassMonoLabel, detuneLabel, leftDelayLabel, rightDelayLabel,

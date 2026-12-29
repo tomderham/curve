@@ -57,7 +57,7 @@ WidenerNode::WidenerNode()
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         levelParam = add (std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f),
                                                                (float) doubleDefaults.levelDb, options));
     }

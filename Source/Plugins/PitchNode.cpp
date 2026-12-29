@@ -110,14 +110,14 @@ PitchNode::PitchNode()
     {
         InternalParameter::Options options;
         options.label = "st";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (juce::roundToInt (v)) + " st"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "st", 0); };
         options.textToValue = [] (const juce::String& text) { return (float) text.trim().getIntValue(); };
         semitonesParam = add (std::make_unique<InternalParameter> ("semitones", "Semitones", juce::NormalisableRange<float> (-24.0f, 24.0f, 1.0f), 0.0f, options));
     }
     {
         InternalParameter::Options options;
         options.label = "cents";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " cents"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "cents"); };
         options.textToValue = [] (const juce::String& text) { return text.trim().getFloatValue(); };
         centsParam = add (std::make_unique<InternalParameter> ("cents", "Cents", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, options));
     }

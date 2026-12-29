@@ -86,6 +86,14 @@ public:
                                                     (float) defaultIndex, std::move (o));
     }
 
+    /** A value with its sign, "+3.0 dB": none for one that shows as zero, however it was rounded. */
+    static juce::String withSign (float v, const juce::String& unit, int decimals = 1)
+    {
+        const float shown = std::abs (v) < 0.5f * std::pow (10.0f, (float) -decimals) ? 0.0f : v;
+        return (shown > 0.0f ? "+" : "") + (decimals > 0 ? juce::String (shown, decimals) : juce::String (juce::roundToInt (shown)))
+               + (unit.isEmpty() ? juce::String() : " " + unit);
+    }
+
     int getIndex() const noexcept   { return juce::roundToInt (get()); }
 
     //==============================================================================

@@ -122,8 +122,8 @@ public:
         modeButtons[1].setTooltip ("More gain, with a mid hump");
 
         oversamplingLabel.setText ("Oversampling", juce::dontSendNotification);
-        oversamplingLabel.setFont (juce::FontOptions (10.0f));
-        oversamplingLabel.setJustificationType (juce::Justification::centredRight);
+        oversamplingLabel.setFont (juce::FontOptions (11.0f));
+        oversamplingLabel.setJustificationType (juce::Justification::centred);
         oversamplingLabel.setColour (juce::Label::textColourId, Curve::Colours::dimText);
         content.addAndMakeVisible (oversamplingLabel);
         setUpSegments ({ &oversamplingButtons[0], &oversamplingButtons[1] });
@@ -244,13 +244,12 @@ public:
         Curve::Faceplate::Layout::placeKnob (driveSlider, driveLabel, 10, bottom, slot, Curve::Faceplate::Layout::ownKnobHeight);
         Curve::Faceplate::Layout::placeKnob (blendSlider, blendLabel, 10 + slot, bottom, slot, Curve::Faceplate::Layout::ownKnobHeight);
 
-        // Its name beside it, or over it in the narrower window
-        const int oversamplingX = 10 + 2 * slot + (isDrive() ? 90 : 26), oversamplingY = bottom + 40;
-        oversamplingLabel.setJustificationType (isDrive() ? juce::Justification::centredRight : juce::Justification::centred);
-        oversamplingLabel.setBounds (isDrive() ? juce::Rectangle<int> (oversamplingX - 84, oversamplingY + 2, 80, 14)
-                                               : juce::Rectangle<int> (oversamplingX - 6, oversamplingY - 18, 100, 14));
+        // Its name over it, as on the amps, midway between Blend and the footswitch
+        const int buttonWidth = 38;
+        const int oversamplingX = (10 + 2 * slot + getBypassArea().getX()) / 2 - buttonWidth;
+        oversamplingLabel.setBounds (oversamplingX - 10, bottom + 20, 2 * buttonWidth + 20, 16);
         for (int i = 0; i < 2; ++i)
-            oversamplingButtons[i].setBounds (oversamplingX + 44 * i, oversamplingY, 44, 18);
+            oversamplingButtons[i].setBounds (oversamplingX + buttonWidth * i, bottom + 36, buttonWidth, 20);
     }
 
 private:
@@ -803,7 +802,7 @@ SaturationNode::SaturationNode (Kind k)
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         driveParam = adopt (std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, options), true);
         levelParam = adopt (std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, options), pedals);
     }

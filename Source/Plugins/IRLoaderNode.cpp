@@ -379,7 +379,7 @@ IRLoaderNode::IRLoaderNode()
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         // With Auto Level off, an IR is as loud as its file, and files can be 40 dB apart
         levelParam = add (std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (-48.0f, 48.0f, 0.1f), 0.0f, options));
     }

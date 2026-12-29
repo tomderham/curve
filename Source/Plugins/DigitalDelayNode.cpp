@@ -130,7 +130,7 @@ DigitalDelayNode::DigitalDelayNode()
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return "+" + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         driveParam = add (std::make_unique<InternalParameter> ("drive", "Drive",
             juce::NormalisableRange<float> (0.0f, (float) maxDriveDb, 0.1f), 0.0f, options));
     }

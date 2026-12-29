@@ -53,8 +53,9 @@ public:
         rateReadout.setTooltip ("Current speed");
         content.addAndMakeVisible (rateReadout);
 
-        // The hardware's knobs as on a pedal or an amp; Curve's own (Sync's note value, Drive) keep Curve's
-        for (auto* slider : { &rateSlider, &waveSlider, &depthSlider, &opticalSpeedSlider, &opticalIntensitySlider,
+        // The hardware's knobs as on a pedal or an amp, and Sync's note value, in the rate's
+        // place; Curve's own (Drive) keeps Curve's
+        for (auto* slider : { &rateSlider, &divisionSlider, &waveSlider, &depthSlider, &opticalSpeedSlider, &opticalIntensitySlider,
                               &harmonicSpeedSlider, &harmonicIntensitySlider })
             slider->setLookAndFeel (&knobLook);
 
@@ -408,7 +409,7 @@ TremoloNode::TremoloNode()
         // From next to clean at the bottom to well past the grids' clipping at the top
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         auto drive = std::make_unique<InternalParameter> ("harmonicDrive", "Harmonic Drive", juce::NormalisableRange<float> (-24.0f, 18.0f, 0.1f), 0.0f, options);
         harmonicDriveParam = drive.get();
         addHostedParameter (std::move (drive));

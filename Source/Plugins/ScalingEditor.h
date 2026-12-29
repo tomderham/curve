@@ -18,6 +18,7 @@
 #include "../UI/CurveColours.h"
 #include "../UI/ZoomableEditor.h"
 #include "EffectPresetBar.h"
+#include "Faceplate.h"
 #include "WindowViews.h"
 
 namespace Curve
@@ -486,6 +487,8 @@ public:
             content.setSize (baseSize.x, baseSize.y);
             liveSpareTop = 0;
             liveBypassArea = {};
+            if (! reduced)
+                restoreKnobLooks();
             layoutContent();
             placeTopBar();
         }
@@ -671,7 +674,9 @@ protected:
     /** Lays out the reduced layout: these knobs, any footswitches of the effect's own, then the
         bypass switch. Every other control is given no size, rather than hidden, so the editor can
         go on showing and hiding its controls as its settings change. The full layout must place
-        them all again. */
+        them all again.
+
+        The knobs are drawn as a pedal's, whatever they are in the full layout, until it's back. */
     void layoutLiveControls (const std::vector<LiveColumn>& columns, const std::vector<juce::Component*>& footswitches = {},
                              int knobWidth = liveKnobWidth)
     {
@@ -692,6 +697,7 @@ protected:
                 // A label's wider, for its border: its text can be as wide as the column
                 knob.label.setBounds (x - 4, knobsTop, knobWidth + 8, 16);
                 knob.slider.setBounds (x, knobsTop + 16, knobWidth, liveKnobHeight - 16);
+                useLiveLook (knob.slider);
             }
             x += knobWidth;
         }
@@ -1168,6 +1174,24 @@ private:
         return { juce::jmax (size.x, limit.x), juce::jmax (size.y, limit.y) };
     }
 
+    void useLiveLook (juce::Slider& slider)
+    {
+        auto& own = slider.getLookAndFeel();
+        if (&own == &liveKnobLook)
+            return;
+
+        ownKnobLooks.push_back ({ &slider, &own == &content.getLookAndFeel() ? nullptr : &own });
+        slider.setLookAndFeel (&liveKnobLook);
+    }
+
+    /** The live knobs as they were before useLiveLook(). */
+    void restoreKnobLooks()
+    {
+        for (const auto& [slider, look] : ownKnobLooks)
+            slider->setLookAndFeel (look);
+        ownKnobLooks.clear();
+    }
+
     /** The presets and help in the title row, over the controls; not in a reduced layout, which
         has only the controls played live. Narrow where there's no room beside the title for the
         preset's name. */
@@ -1234,6 +1258,8 @@ private:
     bool namedByWindow = false, namedAboveControls = false;
     juce::String shownName;
     juce::Rectangle<int> nameArea, liveBypassArea, liveKnobsArea;
+    Faceplate::KnobLook liveKnobLook { Faceplate::KnobLook::Kind::pedal };
+    std::vector<std::pair<juce::Slider*, juce::LookAndFeel*>> ownKnobLooks;     // the live knobs', null for Curve's
     int liveSpareTop = 0;       // the empty rows above the live controls
     std::unique_ptr<EffectPresetBar> topBar;
 

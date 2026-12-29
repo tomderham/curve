@@ -277,7 +277,7 @@ NamLoaderNode::NamLoaderNode()
     static std::once_flag fastTanh;
     std::call_once (fastTanh, [] { NamDsp::useFastTanh(); });
 
-    const auto decibels = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
+    const auto decibels = [] (float v) { return InternalParameter::withSign (v, "dB"); };
     {
         InternalParameter::Options options;
         options.label = "dB";

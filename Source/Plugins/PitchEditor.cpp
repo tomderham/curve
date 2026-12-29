@@ -285,6 +285,9 @@ public:
         MidiLearnable::mark (holdPad);
         content.addChildComponent (holdPad);
 
+        // The panel's knobs as on a pedal; those below it keep Curve's
+        for (const auto* id : { "semitones", "cents", "blend", "direct", "oct1", "oct2" })
+            knobs[id]->slider.setLookAndFeel (&pedalLook);
 
         for (auto* binding : { modelGroup.binding.get(), engineGroup.binding.get() })
             binding->onParameterChanged = [this] { showModel(); };
@@ -300,6 +303,8 @@ public:
     ~PitchEditor() override
     {
         stopTimer();
+        for (auto& [id, k] : knobs)
+            k->slider.setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }
 
@@ -450,6 +455,7 @@ private:
         holdPad.setBounds (pedal);
     }
 
+    Curve::Faceplate::KnobLook pedalLook { Curve::Faceplate::KnobLook::Kind::pedal };
     juce::Rectangle<int> bypassArea;
     juce::Rectangle<int> getBypassArea() const override { return bypassArea; }
 

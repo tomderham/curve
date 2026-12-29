@@ -364,7 +364,7 @@ PhaserNode::PhaserNode()
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         auto drive = std::make_unique<InternalParameter> ("drive", "Drive", juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f, options);
         driveParam = drive.get();
         addHostedParameter (std::move (drive));

@@ -87,6 +87,10 @@ public:
         setUpKnob (levelSlider, levelLabel, "Level", 0.0, "Level of the IR's sound");
         setUpKnob (mixSlider, mixLabel, "Mix", 100.0, "Balance of dry input and IR");
 
+        // The panel's knobs as on a studio unit; those below it keep Curve's
+        for (auto* slider : { &overloadSlider, &lengthSlider, &preDelaySlider, &lowCutSlider, &highCutSlider, &widthSlider })
+            slider->setLookAndFeel (&studioLook);
+
         autoLevelButton.setColour (juce::ToggleButton::tickColourId, irAccent);
         autoLevelButton.setTooltip ("Match each IR's level to the input, to compare IRs fairly");
         content.addAndMakeVisible (autoLevelButton);
@@ -247,6 +251,7 @@ private:
     juce::TextButton previousButton, nextButton, fileButton, openButton;
     Curve::Faceplate::Backdrop panel;   // charcoal: a copper one would be brown
     IRPicture picture { irAccent };
+    Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };   // before the sliders, so it outlives them
     juce::Slider overloadSlider, lengthSlider, preDelaySlider, lowCutSlider, highCutSlider, widthSlider, levelSlider, mixSlider;
     juce::Label overloadLabel, lengthLabel, preDelayLabel, lowCutLabel, highCutLabel, widthLabel, levelLabel, mixLabel;
     juce::ToggleButton autoLevelButton { "Auto Level" };

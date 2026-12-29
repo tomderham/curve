@@ -297,13 +297,13 @@ public:
         content.addAndMakeVisible (graph);
         graph.toBack();
 
-        // The pedals' knobs as on the pedals, the levelling amplifier's as on its panel; the
-        // limiter's and Curve's own (Drive) keep Curve's
+        // The pedals' knobs as on the pedals, the others' as on a studio
+        // unit; Curve's own (Drive), below the panel, keeps Curve's
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider })
             slider->setLookAndFeel (&pedalLook);
         for (auto* slider : { &peakReductionSlider, &gainSlider, &fetInputSlider, &fetAttackSlider, &fetReleaseSlider, &fetOutputSlider,
                               &muInputSlider, &muBalanceSlider, &muOutputSlider, &optoThresholdSlider, &optoRatioSlider,
-                              &optoAttackSlider, &optoReleaseSlider, &optoGainSlider })
+                              &optoAttackSlider, &optoReleaseSlider, &optoGainSlider, &inputSlider, &ceilingSlider, &releaseSlider })
             slider->setLookAndFeel (&studioLook);
 
         modelBinding.onParameterChanged = [this] { showModel(); };
@@ -319,7 +319,7 @@ public:
         for (auto* slider : { &sensitivitySlider, &outputSlider, &sustainSlider, &attackSlider, &toneSlider, &levelSlider,
                               &peakReductionSlider, &gainSlider, &fetInputSlider, &fetAttackSlider, &fetReleaseSlider, &fetOutputSlider,
                               &muInputSlider, &muBalanceSlider, &muOutputSlider, &optoThresholdSlider, &optoRatioSlider,
-                              &optoAttackSlider, &optoReleaseSlider, &optoGainSlider })
+                              &optoAttackSlider, &optoReleaseSlider, &optoGainSlider, &inputSlider, &ceilingSlider, &releaseSlider })
             slider->setLookAndFeel (nullptr);
         node.editorBeingDeleted (this);
     }

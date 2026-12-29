@@ -110,7 +110,7 @@ namespace
     {
         InternalParameter::Options options;
         options.label = "dB";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "dB"); };
         return std::make_unique<InternalParameter> (id, name, juce::NormalisableRange<float> (low, high, 0.1f), defaultDb, options);
     }
 }
@@ -206,7 +206,8 @@ public:
         for (const auto* id : { "opticalLevel", "opticalRange", "triggerSensitivity", "triggerAttack", "triggerDecay",
                                 "triggerIntensity", "triggerColor", "triggerBlend" })
             knobs[id]->slider.setLookAndFeel (&pedalLook);
-        for (const auto* id : { "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance" })
+        for (const auto* id : { "synthSensitivity", "synthAttack", "synthRelease", "synthSweep", "synthCutoff", "synthResonance",
+                                "wahSensitivity", "wahAttack", "wahRelease" })
             knobs[id]->slider.setLookAndFeel (&studioLook);
 
         content.addChildComponent (triggerLed);
@@ -253,6 +254,10 @@ public:
 
         graph.setBounds (content.getLocalBounds());
         graph.setAreas (L::panel (width, panelBottom), L::well (width));
+
+        // On the panel for Wah, below it for the others
+        for (const auto* id : { "position", "lfoRate", "lfoDepth" })
+            knobs[id]->slider.setLookAndFeel (node.getModel() == Model::wah ? &studioLook : nullptr);
 
         switch (node.getModel())
         {
@@ -635,7 +640,7 @@ EnvelopeFilterNode::EnvelopeFilterNode()
     {
         InternalParameter::Options options;
         options.label = "oct";
-        options.valueToText = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " oct"; };
+        options.valueToText = [] (float v) { return InternalParameter::withSign (v, "oct"); };
         params.synthSweep = add (std::make_unique<InternalParameter> ("synthSweep", "Synth Env Sweep", juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 4.0f, options));
     }
     params.synthCutoff = add (makeHz ("synthCutoff", "Synth Cut Off", 20.0f, 20000.0f, 200.0f));

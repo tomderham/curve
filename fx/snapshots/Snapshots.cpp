@@ -220,6 +220,17 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
                     rotary->getSpeakerParameter().setValueNotifyingHost (1.0f);
                 }
 
+                // The Tremolo's note value, in the rate's place
+                if (auto* tremolo = dynamic_cast<TremoloNode*> (&processor); tremolo != nullptr)
+                {
+                    auto& sync = tremolo->getSyncParameter();
+                    const auto was = sync.getValue();
+                    sync.setValueNotifyingHost (1.0f);
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+                    save ("-model" + juce::String (i + 1) + "-sync");
+                    sync.setValueNotifyingHost (was);
+                }
+
                 // The Digital Delay's modes, which change its picture and a knob
                 if (auto* digital = dynamic_cast<DigitalDelayNode*> (&processor); digital != nullptr && i == 0)
                 {
@@ -318,6 +329,12 @@ int main (int argc, char** argv)
     const juce::String only (argc > 2 ? argv[2] : "");
    #define CURVE_SNAPSHOT(name) if (only.isEmpty() || only == #name) { name##Node node; snapshot (node, #name, folder); }
     CURVE_SNAPSHOT_EFFECTS (CURVE_SNAPSHOT)
+
+    // Those whose text only is checked, if one's named
+    if (only.isNotEmpty())
+    {
+        CURVE_TEXT_FIT_EFFECTS (CURVE_SNAPSHOT)
+    }
 
     // In sheets of a dozen
     for (int sheet = 0; sheet * 12 < strips.size(); ++sheet)

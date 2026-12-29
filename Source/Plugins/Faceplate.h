@@ -134,7 +134,9 @@ private:
     - studio: a dark skirt with a cream pointer line and a knurled cap, as on rack and studio
       units (tape echoes, plates, optical compressors);
     - pedal: a smaller black knob with a fluted edge and a white line, as on effect pedals.
-    Curve's own controls keep Curve's knobs. Set it on the sliders of a faceplate; it must
+    In an effect with a footswitch, the knobs on the panel have one of these, and those below it
+    keep Curve's plain knobs; its live controls all have the pedal's (see ScalingEditor's
+    layoutLiveControls()). A tool with a power button has plain knobs throughout. Set it on the sliders of a faceplate; it must
     outlive them.
 */
 class KnobLook final : public ::CurveLookAndFeel

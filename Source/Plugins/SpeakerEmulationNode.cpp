@@ -95,7 +95,7 @@ SpeakerEmulationNode::SpeakerEmulationNode()
         {
             if (v <= (float) SpeakerEmulationDsp::ambienceOffDb)
                 return juce::String ("Off");
-            return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
+            return InternalParameter::withSign (v, "dB");
         };
         options.textToValue = [] (const juce::String& t)
         {

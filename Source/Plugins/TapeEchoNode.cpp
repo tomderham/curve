@@ -278,15 +278,8 @@ public:
         showHeads();
 
         // The hardware's knobs as on its panel; Curve's own keep Curve's
-        for (auto* slider : { &inputSlider, &repeatRateSlider, &divisionSlider, &intensitySlider, &echoSlider, &bassSlider, &trebleSlider })
-        {
+        for (auto* slider : panelKnobs())
             slider->setLookAndFeel (&knobLook);
-            slider->setColour (juce::Slider::rotarySliderFillColourId, cream);
-            slider->setColour (juce::Slider::textBoxTextColourId, cream);
-            slider->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        }
-        for (auto* label : { &inputLabel, &repeatRateLabel, &divisionLabel, &intensityLabel, &echoLabel, &bassLabel, &trebleLabel })
-            label->setColour (juce::Label::textColourId, cream);
         longBinding.onParameterChanged = [this] { repeatRateSlider.updateText(); };
         showSync();
         setBaseSizes ({ baseWidth, baseHeight }, {}, liveWideSize (3), liveNarrowSize (3));
@@ -303,6 +296,8 @@ public:
 
     void layoutContent() override
     {
+        colourPanelKnobs();
+
         if (isReduced())
         {
             layoutLiveControls ({ { { repeatRateSlider, repeatRateLabel }, { divisionSlider, divisionLabel } },
@@ -360,6 +355,33 @@ public:
     }
 
 private:
+    std::array<juce::Slider*, 7> panelKnobs()
+    {
+        return { &inputSlider, &repeatRateSlider, &divisionSlider, &intensitySlider, &echoSlider, &bassSlider, &trebleSlider };
+    }
+
+    /** Cream on the green panel, their values without boxes; as every effect's among the live controls. */
+    void colourPanelKnobs()
+    {
+        const bool onPanel = ! isReduced();
+        for (auto* slider : panelKnobs())
+        {
+            slider->setColour (juce::Slider::rotarySliderFillColourId, onPanel ? cream : accent);
+            if (onPanel)
+            {
+                slider->setColour (juce::Slider::textBoxTextColourId, cream);
+                slider->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+            }
+            else
+            {
+                slider->removeColour (juce::Slider::textBoxTextColourId);
+                slider->removeColour (juce::Slider::textBoxOutlineColourId);
+            }
+        }
+        for (auto* label : { &inputLabel, &repeatRateLabel, &divisionLabel, &intensityLabel, &echoLabel, &bassLabel, &trebleLabel })
+            label->setColour (juce::Label::textColourId, onPanel ? cream : Curve::Colours::dimText);
+    }
+
     static constexpr int slotWidth = 75;   // six slots across the base width
     static constexpr int baseWidth = 20 + 6 * slotWidth;
     static constexpr int panelBottom = 258, baseHeight = panelBottom + Curve::Faceplate::Layout::belowHeight;
@@ -474,8 +496,7 @@ namespace
         options.label = "%";
         options.valueToText = [] (float v)
         {
-            const float t = (v - 50.0f) / 5.0f;
-            return (t > 0.05f ? "+" : "") + juce::String (t, 1);
+            return InternalParameter::withSign ((v - 50.0f) / 5.0f, {});
         };
         options.textToValue = [] (const juce::String& text)
         {
