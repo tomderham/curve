@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes Source/Assets/ThirdPartyNotices.txt: the licenses of the third-party code compiled into Curve.
+"""Writes Source/Assets/ThirdPartyNotices.txt: Curve's own license, and those of the third-party code and data in it.
 
-The file is copied into the app bundle's Resources with the other assets. Run it again after updating
+The file is copied into the app bundle's Resources with the other assets, and About Curve opens it. Run it again after updating
 JUCE or anything in third_party, and after enabling a JUCE feature that brings in another library
 (the list follows JUCE/LICENSE.md, limited to what the macOS app links).
 
@@ -56,9 +56,9 @@ def nlohmann_notice():
 # (name, what it does in Curve, license name, license text)
 components = [
     ("JUCE", "the application framework",
-     "AGPLv3, as Curve itself: see LICENSE in Curve's source",
+     "AGPLv3, as Curve itself: its text is above",
      whole(root / "JUCE" / "LICENSE.md").split("## The JUCE Framework Dependencies")[0].strip()),
-    ("Signalsmith Stretch", "the Pitch plug-in's High quality", "MIT",
+    ("Signalsmith Stretch", "the Pitch plug-in's High quality, and the Loop Player's tempo and key", "MIT",
      whole(root / "third_party" / "signalsmith-stretch" / "LICENSE.txt")),
     ("Signalsmith Linear", "the FFT used by Signalsmith Stretch", "MIT",
      whole(root / "third_party" / "signalsmith-stretch" / "signalsmith-linear" / "LICENSE.txt")),
@@ -66,6 +66,8 @@ components = [
      whole(nam / "LICENSE")),
     ("AudioDSPTools (Steven Atkinson)", "the NAM Loader's resampling", "MIT",
      whole(root / "third_party" / "AudioDSPTools" / "LICENSE")),
+    ("NeuralAmpModelerPlugin (Steven Atkinson)", "the NAM Loader's tone stack, which follows its formulas", "MIT",
+     whole(root / "third_party" / "neural-amp-modeler-plugin" / "LICENSE.txt")),
     ("iPlug 2", "the NAM Loader's resampling (in AudioDSPTools)", "zlib-style",
      iplug_notice()),
     ("WDL (Cockos)", "the NAM Loader's resampling (in AudioDSPTools)", "zlib-style",
@@ -112,6 +114,13 @@ components = [
      "the changes are listed in Source/Plugins/SpeakerEmulationHeadData.h)", "Apache License 2.0",
      "Copyright 2018, University of York.\n\n"
      + whole(juce / "juce_graphics" / "unicode" / "sheenbidi" / "LICENSE")),
+    ("ChoCo, the Chord Corpus", "the chord habits of the genres in the Harmony Ideas plug-in", "CC BY 4.0",
+     "By Jacopo de Berardinis, Albert Meroño-Peñuela, Andrea Poltronieri and Valentina Presutti.\n"
+     "https://github.com/smashub/choco\n\n"
+     "Licensed under the Creative Commons Attribution 4.0 International License:\n"
+     "https://creativecommons.org/licenses/by/4.0/\n\n"
+     "Changed from the original: Curve includes none of its charts, only how often chords and their changes\n"
+     "occur in each genre, counted from a selection of them, in HarmonyIdeas.txt."),
 ]
 
 acknowledgements = [
@@ -120,24 +129,30 @@ acknowledgements = [
     'Julian Parker and Stefan Bilbao, "Spring Reverberation: A Physical Perspective" (DAFx 2009): the springs of the Reverb\'s Spring and of the Guitar Amp.',
     "Jatin Chowdhury, \"Real-time Physical Modelling for Analog Tape Machines\" (DAFx 2019): the "
     "hysteresis of the Saturation plug-in's Transformer model and of Tape Echo's tape, and the starting point of Saturation's Tape model.",
-    "ChoCo, the Chord Corpus (de Berardinis, Merono-Penuela, Poltronieri and Presutti, CC BY 4.0): the chord habits of the genres in the Harmony Ideas plug-in, counted from its charts.",
+    'Martin Holters and Julian Parker, "A Combined Model for a Bucket Brigade Device and its Input and Output Filters" (DAFx 2018): the delay chips of BBD Modulation.',
 ]
 
 rule = "=" * 78
 out = [
-    "Curve: third-party notices",
+    "Curve: licenses and third-party notices",
+    "",
+    "Curve is Copyright (c) 2026 Thomas Derham, and free software under the GNU Affero General Public License,",
+    "version 3 or later, which follows. Its source code: https://github.com/tomderham/curve",
     "",
     "Curve includes the following third-party software. Each is used under the license that follows it.",
     "",
     "Contents:",
 ]
 out += [f"  - {name}: {what} ({lic})" for name, what, lic, _ in components]
+out += ["", rule, "Curve", "License: AGPLv3", rule, "", whole(root / "LICENSE")]
 for name, what, lic, text in components:
     out += ["", rule, f"{name}: {what}", f"License: {lic}", rule, "", text]
 out += ["", rule, "Acknowledgements", rule, "",
         "Curve's own code follows these designs; none of their code is included, so no license applies,",
         "but they deserve the credit:", ""]
 out += [f"  - {a}" for a in acknowledgements]
+out += ["", "The headphone profiles that Curve downloads when asked are from AutoEQ, by Jaakko Pasanen (MIT):",
+        "https://github.com/jaakkopasanen/AutoEq"]
 
 target = root / "Source" / "Assets" / "ThirdPartyNotices.txt"
 target.write_text("\n".join(out) + "\n", encoding="utf-8")

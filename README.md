@@ -4,43 +4,60 @@
 
 [Website](https://tomderham.github.io/curve/) · [Download](https://github.com/tomderham/curve/releases/latest) · [Help](https://tomderham.github.io/curve/help/)
 
-Curve is a free, open-source menu bar app that runs Audio Unit and VST3 plug-ins on everything your Mac plays, with no drivers to install. macOS 14.2 (Sonoma) or later, on Apple silicon or Intel.
+**Hear it right. Play it live.** Curve is a free, open-source app that puts effects, loops and amps in your Mac's menu bar, for your instruments and for everything your Mac plays. Chain as many as you like, along with your own AU and VST3 plug-ins, and save every chain as a preset.
 
-<img src="site/assets/hero.png" width="900" alt="Curve's menu bar panel with presets and plug-in switches, beside the editor showing a chain from Interface Loopback, through crossfeed and EQ, to Audio Output.">
+macOS 14.2 (Sonoma) or later, on Apple silicon or Intel, with no drivers to install.
 
-## Headphone and speaker correction
+<img src="site/assets/site/img/og-hero.jpg" width="900" alt="On the left, a preset with Curve's Drive, BBD Modulation and Tape Echo. On the right, the Master, with Curve's EQ and a pair of headphones.">
 
-Search the AutoEQ database for your headphones and Curve builds the EQ for you, or import a curve from AutoEQ, Squig.link or REW. Add crossfeed, or emulate studio speakers on headphones.
+Your presets are for what you're playing. The Master has its own, chosen separately, for chains that often stay the same, like an EQ for your headphones or your speakers.
 
-<img src="site/assets/headphones.png" width="900" alt="The AutoEQ search with Sennheiser HD 650 selected, beside the Parametric EQ made from it.">
+## Effects with a circuit inside
 
-## Your plug-ins on everything
+Overdrives and fuzzes, chorus and flanger, tape echo, studio compressors, spring and plate reverbs, and guitar and bass amps. The classics are worked out from their schematics, part by part. Curve plays your NAM models and cabinet IRs too, and can make new ones from your own plug-ins. [Hear them](https://tomderham.github.io/curve/effects/).
 
-Process music, films and calls through the plug-ins you already own. Curve taps your audio device's output directly, with no virtual device in the path, and can send separately corrected audio to each set of outputs.
+<img src="site/assets/site/img/amps.jpg" width="900" alt="A tube head on its cabinet, a combo and a bass rig.">
 
-<img src="site/assets/everything.png" width="900" alt="A preset sending system audio through several EQs to separate outputs, beside the loudness meter.">
+## Practice and write
 
-## Practice and play live
+Play a loop, and Harmony Ideas works out its chords, then plays you ideas with bass and drums. Find loops by key and tempo, loop yourself, follow a song's chords, tune up and keep time. [More on practice and writing](https://tomderham.github.io/curve/practice/).
 
-Keep a piano, synth or guitar rig ready without opening a DAW. Loop, play backing tracks, click a metronome and read your score, then lock the windows into a layout and switch scenes without reloading plug-ins.
+<img src="site/assets/site/img/w-harmony.jpg" width="640" alt="Harmony Ideas showing a loop of four chords and three ideas for it.">
 
-<img src="site/assets/stage-piano.jpg" width="900" alt="A locked window layout with a piano, the Looper, Transport, Metronome and a chord chart.">
+## Perform
+
+Set up each song as a scene, switch by foot without reloading plug-ins, and keep your score beside your controls. Then lock the windows and forget there's a computer. [More on playing live](https://tomderham.github.io/curve/perform/).
+
+<img src="site/assets/site/img/stage.jpg" width="900" alt="A laptop running the Loop Player behind a foot controller.">
+
+## Listen
+
+Curve works on whatever your Mac plays: a streaming service, your own library, a movie, or the mix in your DAW. Look up your headphones in AutoEQ, or import a correction from Squig.link or REW. Add crossfeed, or hear a pair of studio speakers in a room that isn't there. [More on listening](https://tomderham.github.io/curve/listen/).
+
+<img src="site/assets/site/img/eq.jpg" width="900" alt="Curve's EQ window: a curve with eight bands to drag.">
 
 ## Features
 
-- Audio Units and VST3 effects and instruments, in chains with any routing.
+- Audio Unit and VST3 effects and instruments, in chains with any routing: side by side, switched, or to more than one output.
 - Bit-perfect, low-latency system audio loopback without drivers, with full control of device, channels, sample rate and buffer size.
-- Menu bar panel for presets, plug-in bypass, Mono, Dim, Mute and volume.
+- Menu bar panel for presets, the Master, plug-in bypass, Mono, Dim, Mute and volume.
 - Presets and scenes, switched from the panel, keyboard or MIDI, with MIDI Learn for plug-in controls.
-- A master with its own presets, such as speaker or headphone correction, that stays in place as you switch presets.
-- Multi-Core Processing, which shares heavy presets across your Mac's cores.
-- Plug-in window layouts saved with each preset: lock, snap, crop and keep on top.
-- Built-in plug-ins for EQ, crossfeed, metering, tuning, routing, recording, looping, playback, impulse responses and NAM amp models, plus Transport, Score Viewer and Music Remote.
-- Built-in effects: compressors, noise gate, drive, saturation, exciter, phasers, tremolo, envelope filters, chorus, flanger, delays, tape echo, reverb, pitch shifting and stereo widening, many modeled on classic pedal and studio equipment circuits.
+- Plug-in window layouts saved with each preset: lock, snap, resize and keep on top.
+- About 50 plug-ins of Curve's own:
+  - **Amps and cabinets:** Guitar Amp, Bass Amp, NAM Loader, IR Loader
+  - **Drive and dynamics:** Drive, Saturation, Exciter, Compressor, De-Esser, Noise Gate, Clipper
+  - **Modulation, delay and reverb:** BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter, Digital Delay, Tape Echo, Reverb
+  - **EQ, headphones and stereo:** Parametric EQ, Graphic EQ, Headphone Crossfeed, Headphone Speaker Emulation, Matrix Convolver, Widener
+  - **Pitch and harmony:** Tuner, Chords, Harmony Ideas, Pitch, Resonator
+  - **Loops and playback:** Looper, Loop Player, Player, Audio Recorder, Metronome, Transport, Score Viewer, Music Remote
+  - **Tools:** Meter, A/B Switch, IR Capture, NAM Capture and more
+- Latency shown for each plug-in, and Multi-Core Processing to share heavy presets across your Mac's cores.
 - Follows your Mac's output device if you like, and recovers by itself after sleep or reconnecting an interface.
-- Stable hosting based on JUCE 8.0.18 with backported fixes. Help in nine languages.
+- Help in nine languages.
 
 ## Quick start
+
+<img src="docs/guide/images/editor@2x.png" width="500" alt="Curve's editor: Audio Input into Drive, Amp and Digital Delay, then the Master."> <img src="docs/guide/images/menu-bar-panel@2x.png" width="310" alt="The menu bar panel, with presets, the Master's presets and plug-in switches.">
 
 1. Download Curve from the [latest release](https://github.com/tomderham/curve/releases/latest), copy it to your Applications folder and open it. It lives in your menu bar:
    <picture>
@@ -59,13 +76,7 @@ The editor opens on first use. Click the menu bar icon for the panel, or the men
 
 # Building from source code on macOS
 
-Please note that this project is licensed under the AGPLv3, as it is derived from the JUCE framework. Ensure that your use of this code and any derivative works complies with the terms of this license and includes the necessary copyright notices.
-
-The exception is the plug-ins' signal processing, which doesn't depend on JUCE: the `*Dsp.h` headers in `Source/Plugins` and the others marked `SPDX-License-Identifier: MIT` at the top are under the MIT license, as each file states.
-
 The CMake build process is configured to produce a Universal 2 Binary for macOS by default.
-
-This application was developed based on the `AudioPluginHost` example provided with the JUCE framework. Many thanks to the JUCE developers for making this framework and the reference host application available under open source license.
 
 ## Prerequisites
 
@@ -103,6 +114,26 @@ The project is built using CMake. It is not necessary to use Projucer or Xcode I
     ```sh
     open ./Curve_artefacts/Release/Curve.app
     ```
+
+
+# License and credits
+
+Curve is licensed under the [AGPLv3](LICENSE), as it's derived from the JUCE framework. If you use this code or build on it, follow the terms of that license and keep the copyright notices.
+
+The exception is the plug-ins' signal processing, which doesn't depend on JUCE: the `*Dsp.h` headers in `Source/Plugins` and the others marked `SPDX-License-Identifier: MIT` at the top are under the MIT license, as each file states.
+
+Curve is built on the work of others, with thanks to:
+
+- [JUCE](https://juce.com), the application framework. Curve started from its `AudioPluginHost` example, and uses JUCE 8.0.18 with [fixes of its own](https://github.com/tomderham/JUCE).
+- [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) by Steven Atkinson, for NAM Loader and NAM Capture, with [Eigen](https://gitlab.com/libeigen/eigen), [JSON for Modern C++](https://github.com/nlohmann/json), [auraloss](https://github.com/csteinmetz1/auraloss) and recordings from TONE3000's [nam-wasm](https://github.com/tone-3000/nam-wasm).
+- [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) by Signalsmith Audio, for changing pitch and tempo.
+- [ChordMini](https://github.com/ptnghia-j/ChordMini) and [BTC](https://github.com/jayg996/BTC-ISMIR19) by Jonggwon Park, for recognizing chords, and [ChoCo, the Chord Corpus](https://github.com/smashub/choco) (CC BY 4.0), for the chord habits of each genre in Harmony Ideas.
+- [SADIE II](https://www.york.ac.uk/sadie-project/) by the University of York, for the head measurements in Headphone Speaker Emulation.
+- [AutoEQ](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen, for the headphone profiles that Curve can download.
+
+[Licenses and third-party notices](Source/Assets/ThirdPartyNotices.txt) has the full list with every license, and the research papers behind the models.
+
+The products that Curve's effects are modeled on belong to their owners, who have no connection with Curve: [more about product names](https://tomderham.github.io/curve/help/curve-plugins.html#product-names).
 
 
 # Use of AI

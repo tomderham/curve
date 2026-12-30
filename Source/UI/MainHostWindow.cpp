@@ -3256,7 +3256,21 @@ void MainHostWindow::showAboutBox()
         + "Audio Unit is a trademark of Apple Inc.\n"
         + "VST is a registered trademark of Steinberg Media Technologies GmbH.";
 
-    juce::NativeMessageBox::showMessageBoxAsync (juce::AlertWindow::InfoIcon, "About " + juce::JUCEApplication::getInstance()->getApplicationName(), msg);
+    const auto options = MessageBoxOptions()
+                             .withIconType (MessageBoxIconType::InfoIcon)
+                             .withTitle ("About " + juce::JUCEApplication::getInstance()->getApplicationName())
+                             .withMessage (msg)
+                             .withButton ("OK")
+                             .withButton ("Licenses");
+
+    NativeMessageBox::showAsync (options, [] (int button)
+    {
+        // Curve's own, and those of the software it includes: scripts/make_third_party_notices.py
+        if (button == 1)
+            File::getSpecialLocation (File::currentApplicationFile)
+                .getChildFile ("Contents/Resources/Assets/ThirdPartyNotices.txt")
+                .startAsProcess();
+    });
 }
 
 void MainHostWindow::showWindow()
