@@ -19,7 +19,11 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "LoopbackTap.h"
 
+#include <algorithm>
+#include <dlfcn.h>
+#include <libproc.h>
 #include <limits>
+#include <map>
 #include <utility>
 
 namespace
@@ -83,6 +87,275 @@ namespace
 }
 
 //==============================================================================
+namespace
+{
+    std::vector<AudioObjectID> getProcesses()
+    {
+        auto address = propertyOf (kAudioHardwarePropertyProcessObjectList);
+        UInt32 size = 0;
+
+        if (AudioObjectGetPropertyDataSize (kAudioObjectSystemObject, &address, 0, nullptr, &size) != noErr)
+            return {};
+
+        std::vector<AudioObjectID> processes (size / sizeof (AudioObjectID));
+
+        if (AudioObjectGetPropertyData (kAudioObjectSystemObject, &address, 0, nullptr, &size, processes.data()) != noErr)
+            return {};
+
+        processes.resize (size / sizeof (AudioObjectID));
+        return processes;
+    }
+
+    // The app a program is in: the outermost, as a browser's helpers are apps inside its own
+    juce::String getAppContaining (pid_t pid)
+    {
+        char path[PROC_PIDPATHINFO_MAXSIZE] {};
+
+        if (pid <= 0 || proc_pidpath (pid, path, sizeof (path)) <= 0)
+            return {};
+
+        NSString* full = [NSString stringWithUTF8String: path];
+        const auto range = [full rangeOfString: @".app/"];
+
+        if (full == nil || range.location == NSNotFound)
+            return {};
+
+        NSString* bundleID = [[NSBundle bundleWithPath: [full substringToIndex: range.location + 4]] bundleIdentifier];
+        return bundleID != nil ? juce::String::fromUTF8 ([bundleID UTF8String]) : juce::String();
+    }
+
+    /*  The apps a process plays for, by bundle ID. Often not its own: browsers play from helpers, and
+        Safari and every other app showing web pages from a system program, com.apple.WebKit.GPU, which
+        only macOS can tell whose it is. Without that function, those apps just can't be left out.
+    */
+    juce::StringArray getAppsOf (AudioObjectID process)
+    {
+        juce::StringArray apps;
+        CFStringRef own = nullptr;
+
+        if (read (process, propertyOf (kAudioProcessPropertyBundleID), own) && own != nullptr)
+        {
+            apps.add (juce::String::fromCFString (own));
+            CFRelease (own);
+        }
+
+        pid_t pid = 0;
+
+        if (read (process, propertyOf (kAudioProcessPropertyPID), pid) && pid > 0)
+        {
+            apps.addIfNotAlreadyThere (getAppContaining (pid));
+
+            static const auto getResponsible = (pid_t (*) (pid_t)) dlsym (RTLD_DEFAULT, "responsibility_get_pid_responsible_for_pid");
+
+            if (getResponsible != nullptr)
+                if (const auto responsible = getResponsible (pid); responsible > 0 && responsible != pid)
+                    apps.addIfNotAlreadyThere (getAppContaining (responsible));
+        }
+
+        apps.removeEmptyStrings();
+        return apps;
+    }
+
+    bool containsAny (const juce::StringArray& list, const juce::StringArray& wanted)
+    {
+        return std::any_of (wanted.begin(), wanted.end(), [&list] (const auto& s) { return list.contains (s); });
+    }
+}
+
+std::vector<AudioObjectID> LoopbackTap::findProcessesOf (const juce::StringArray& bundleIDs)
+{
+    std::vector<AudioObjectID> found;
+
+    if (! bundleIDs.isEmpty())
+        @autoreleasepool
+        {
+            for (const auto process : getProcesses())
+                if (containsAny (bundleIDs, getAppsOf (process)))
+                    found.push_back (process);
+        }
+
+    return found;
+}
+
+juce::StringArray LoopbackTap::findAppsPlaying()
+{
+    juce::StringArray apps;
+
+    @autoreleasepool
+    {
+        for (const auto process : getProcesses())
+            if (UInt32 playing = 0; read (process, propertyOf (kAudioProcessPropertyIsRunningOutput), playing) && playing != 0)
+                apps.mergeArray (getAppsOf (process));
+    }
+
+    return apps;
+}
+
+//==============================================================================
+/*  Keeps the processes the tap leaves out up to date, as apps open and quit. macOS takes changes to a
+    tap that's being read without a break in it. (From macOS 26 it can look for bundle IDs itself, but
+    only a process's own: see getAppsOf().)
+
+    macOS calls on a queue of this one's own, perhaps still once the tap has gone, so it keeps this alive.
+*/
+struct LoopbackTap::Exclusions : std::enable_shared_from_this<LoopbackTap::Exclusions>
+{
+    Exclusions (std::vector<AudioObjectID> alwaysOut, const juce::StringArray& apps) : always (std::move (alwaysOut)), bundleIDs (apps) {}
+    ~Exclusions() { [description release]; dispatch_release (queue); }
+
+    /** For a new tap's description. */
+    NSArray* find()
+    {
+        const juce::ScopedLock sl (lock);
+        current = findNow();
+        return toArray (current);
+    }
+
+    /** From when it's made. */
+    void begin (AudioObjectID madeTap, CATapDescription* itsDescription)
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            tap = madeTap;
+            description = [itsDescription retain];
+        }
+
+        watch();
+        update(); // any that opened meanwhile
+    }
+
+    /** Before the tap goes. */
+    void end()
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            tap = 0;
+        }
+
+        unwatch();
+    }
+
+    void setApps (const juce::StringArray& apps)
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            bundleIDs = apps;
+        }
+
+        watch();
+        update();
+    }
+
+    std::atomic<bool> hasFailed { false }; // to change the tap: it has to be made again
+
+private:
+    juce::CriticalSection lock;
+    AudioObjectID tap = 0;
+    CATapDescription* description = nil;
+    const std::vector<AudioObjectID> always;
+    std::vector<AudioObjectID> current;
+    juce::StringArray bundleIDs;
+    std::map<AudioObjectID, juce::StringArray> known; // whose the processes are, which takes a while to find
+    dispatch_queue_t queue = dispatch_queue_create ("com.thomasderham.curve.left-out-apps", DISPATCH_QUEUE_SERIAL);
+    AudioObjectPropertyListenerBlock listener = nil; // only the thread that owns the tap
+
+    static NSArray* toArray (const std::vector<AudioObjectID>& processes)
+    {
+        NSMutableArray* array = [NSMutableArray array];
+        for (const auto process : processes)
+            [array addObject: @(process)];
+        return array;
+    }
+
+    std::vector<AudioObjectID> findNow()
+    {
+        auto found = always;
+
+        if (bundleIDs.isEmpty())
+        {
+            known.clear();
+            return found;
+        }
+
+        std::map<AudioObjectID, juce::StringArray> stillThere;
+
+        for (const auto process : getProcesses())
+        {
+            const auto it = known.find (process);
+            auto apps = it != known.end() ? it->second : getAppsOf (process);
+
+            if (containsAny (bundleIDs, apps) && std::find (always.begin(), always.end(), process) == always.end())
+                found.push_back (process);
+
+            if (! apps.isEmpty()) // else asked again
+                stillThere.emplace (process, std::move (apps));
+        }
+
+        known = std::move (stillThere);
+        return found;
+    }
+
+    void update()
+    {
+        @autoreleasepool
+        {
+            const juce::ScopedLock sl (lock);
+
+            if (tap == 0)
+                return;
+
+            auto wanted = findNow();
+
+            if (wanted == current)
+                return;
+
+            description.processes = toArray (wanted);
+            auto address = propertyOf (kAudioTapPropertyDescription);
+
+            if (AudioObjectSetPropertyData (tap, &address, 0, nullptr, sizeof (description), &description) == noErr)
+                current = std::move (wanted);
+            else
+                hasFailed.store (true);
+        }
+    }
+
+    // Only while there are apps to look for
+    void watch()
+    {
+        if (bundleIDs.isEmpty())
+            return unwatch();
+
+        if (listener != nil)
+            return;
+
+        auto self = shared_from_this();
+        listener = [^(UInt32, const AudioObjectPropertyAddress*) { self->update(); } copy];
+        auto address = propertyOf (kAudioHardwarePropertyProcessObjectList);
+        AudioObjectAddPropertyListenerBlock (kAudioObjectSystemObject, &address, queue, listener);
+    }
+
+    void unwatch()
+    {
+        if (listener == nil)
+            return;
+
+        auto address = propertyOf (kAudioHardwarePropertyProcessObjectList);
+        AudioObjectRemovePropertyListenerBlock (kAudioObjectSystemObject, &address, queue, listener);
+        [listener release];
+        listener = nil;
+    }
+};
+
+//==============================================================================
+LoopbackTap::LoopbackTap (LoopbackRing& ringToWrite) : ring (ringToWrite) {}
+LoopbackTap::~LoopbackTap() { stop(); }
+
+void LoopbackTap::setLeftOut (const juce::StringArray& bundleIDs)
+{
+    if (exclusions != nullptr)
+        exclusions->setApps (bundleIDs);
+}
+
 AudioObjectID LoopbackTap::findProcess (pid_t pid)
 {
     auto address = propertyOf (kAudioHardwarePropertyTranslatePIDToProcessObject);
@@ -101,14 +374,18 @@ juce::String LoopbackTap::start (const LoopbackCaptureRequest& request)
         const auto fail = [this] (const juce::String& why) { stop(); return why; };
 
         // Never tapped unless it's certain Curve is left out: its own output would feed back
-        NSMutableArray* excluded = [NSMutableArray array];
+        std::vector<AudioObjectID> always;
         for (const auto pid : request.excluded)
         {
             const auto process = findProcess (pid);
             if (process == kAudioObjectUnknown)
                 return fail ("process " + juce::String (pid) + " isn't known to CoreAudio, so it couldn't be left out");
-            [excluded addObject: @(process)];
+            always.push_back (process);
         }
+
+        // Not so for the apps left out: one that isn't open is left out once it is
+        auto leftOut = std::make_shared<Exclusions> (std::move (always), request.leftOut);
+        NSArray* excluded = leftOut->find();
 
         const auto outputDevice = findDevice (request.outputUID);
         if (outputDevice == kAudioObjectUnknown)
@@ -139,6 +416,9 @@ juce::String LoopbackTap::start (const LoopbackCaptureRequest& request)
             tapID = 0;
             return fail ("couldn't make the tap, error " + juce::String ((int) error));
         }
+
+        exclusions = std::move (leftOut);
+        exclusions->begin (tapID, description);
 
         // The output device is there as the clock
         NSDictionary* aggregate = @{
@@ -328,6 +608,9 @@ void LoopbackTap::stop()
     if (aggregateID != 0)
         AudioHardwareDestroyAggregateDevice (std::exchange (aggregateID, 0));
 
+    if (exclusions != nullptr)
+        std::exchange (exclusions, nullptr)->end();
+
     if (tapID != 0)
         AudioHardwareDestroyProcessTap (std::exchange (tapID, 0));
 }
@@ -343,5 +626,5 @@ void LoopbackTap::updateHealth()
         CFRelease (description);
 
     ring.deviceRunning.store (deviceThere && isRunning != 0, std::memory_order_release);
-    ring.tapValid.store (deviceThere && tapThere, std::memory_order_release);
+    ring.tapValid.store (deviceThere && tapThere && ! (exclusions != nullptr && exclusions->hasFailed.load()), std::memory_order_release);
 }

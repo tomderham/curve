@@ -54,6 +54,7 @@
 #include "FilteredAudioDeviceSelectorComponent.h"
 #include "GitHubUpdater.h"
 #include "GraphLayout.h"
+#include "LoopbackAppsComponent.h"
 #include "MultiCoreProcessing.h"
 #include "../Plugins/DrawnState.h"
 #include "../Plugins/InternalPlugins.h"
@@ -1464,6 +1465,9 @@ struct GraphEditorPanel::PluginComponent final : public Component,
         }
 
         menu->addSeparator();
+
+        if (dynamic_cast<OutputInterfaceLoopbackNode*> (getProcessor()) != nullptr)
+            menu->addItem (LoopbackAppsComponent::menuText, [this] { LoopbackAppsComponent::show (getTopLevelComponent()); });
 
         // MIDI I/O nodes have no audio buses to configure
         if (auto* proc = getProcessor(); proc != nullptr && PluginGraph::isConfiguredByAudioSettings (*proc))

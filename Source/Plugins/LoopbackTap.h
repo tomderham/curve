@@ -15,6 +15,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <CoreAudio/CoreAudio.h>
+#include <memory>
 #include <sys/types.h>
 #include <vector>
 
@@ -31,6 +32,7 @@ struct LoopbackCaptureRequest
     juce::String outputUID;      // the output device's
     int bufferSize = 0;          // asked of the aggregate device
     std::vector<pid_t> excluded; // processes left out of the tap: Curve, and what captures for it
+    juce::StringArray leftOut;   // apps left out too, by bundle ID, whether they're open or not
 
     // Runs only the tap's streams, not the output device's own that come with it in the aggregate
     // device, so the process that captures only takes audio in
@@ -46,8 +48,8 @@ struct LoopbackCaptureRequest
 class LoopbackTap
 {
 public:
-    explicit LoopbackTap (LoopbackRing& ringToWrite) : ring (ringToWrite) {}
-    ~LoopbackTap() { stop(); }
+    explicit LoopbackTap (LoopbackRing& ringToWrite);
+    ~LoopbackTap();
 
     /** Returns why it couldn't, or an empty string. ring.message says how it's set up. */
     juce::String start (const LoopbackCaptureRequest&);
@@ -57,13 +59,25 @@ public:
     /** Asks macOS whether the tap and its device are still there, for ring.deviceRunning and tapValid. */
     void updateHealth();
 
+    /** Changes the apps left out, while it captures: what's captured of the others isn't interrupted. */
+    void setLeftOut (const juce::StringArray& bundleIDs);
+
     /** CoreAudio's object for a process, or kAudioObjectUnknown. */
     static AudioObjectID findProcess (pid_t);
+
+    /** CoreAudio's objects for every process of these apps. */
+    static std::vector<AudioObjectID> findProcessesOf (const juce::StringArray& bundleIDs);
+
+    /** The apps with a process that's playing now, by bundle ID. */
+    static juce::StringArray findAppsPlaying();
 
 private:
     LoopbackRing& ring;
     AudioObjectID tapID = 0, aggregateID = 0;
     AudioDeviceIOProcID procID = nullptr;
+
+    struct Exclusions;
+    std::shared_ptr<Exclusions> exclusions; // while there's a tap
 
     JUCE_DECLARE_NON_COPYABLE (LoopbackTap)
 };

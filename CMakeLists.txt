@@ -132,6 +132,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/StereoUtilityNode.cpp
     Source/Plugins/LoopbackCapture.h
     Source/Plugins/LoopbackCapture.mm
+    Source/Plugins/LoopbackLeftOutApps.h
     Source/Plugins/LoopbackRing.h
     Source/Plugins/LoopbackTap.h
     Source/Plugins/LoopbackTap.mm
@@ -139,6 +140,9 @@ target_sources(Curve PRIVATE
     Source/Plugins/MusicAppNotifications.h
     Source/Plugins/MusicAppNotifications.mm
     Source/UI/GraphEditorPanel.cpp
+    Source/UI/LoopbackAppsComponent.h
+    Source/UI/MacApps.h
+    Source/UI/MacApps.mm
     Source/UI/ApplicationsFolder.h
     Source/UI/ApplicationsFolder.mm
     Source/UI/DockIconManager.h

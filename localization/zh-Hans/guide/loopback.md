@@ -18,6 +18,14 @@
 
 [Audio Settings](audio-settings.md) 中的 **Force macOS system output to this interface** 默认打开。它让 macOS 的系统输出始终设为 Curve 中选择的接口。如果你想自己选择系统输出，请将其关闭。如果你希望 Curve 跟随你在 macOS 中选择的输出，请改为打开 Use output interface selected in macOS。
 
+## 排除应用
+
+在 [Audio Settings](audio-settings.md) 中选择 **Apps Excluded from Loopback...**，或右键点按节点并在那里选择它。然后选择 Add App... 来选取应用。它的声音会直接送到输出接口，就像 Curve 没有运行一样，而其他所有声音仍由 Curve 处理。例如，你可以用它来播放测量应用的测试扫频而不经过扬声器校正，或配合自带监听链路的 DAW 使用。
+
+所有预设共用一个列表，Curve 会记住它，因此应用只要打开就会被排除。
+
+Curve 的音量对这些应用不起作用，对突然的大音量输出的保护也不起作用，因此在播放响亮的内容之前，请先检查它们的电平。它们的声音会与 Curve 的声音相加，两者合在一起可能会削波。如果应用需要更改接口的采样率，请让 Always enforce sample rate 保持关闭。
+
 ## 使用音频接口自带的环回
 
 另外，如果你的接口具有硬件环回功能，这也是一个不错的选择，因为它可以将延迟降到最低。以 RME TotalMix 为例：

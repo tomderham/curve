@@ -14,6 +14,7 @@
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "OutputInterfaceLoopbackNode.h"
 #include "LoopbackCapture.h"
+#include "LoopbackTap.h"
 #include "TapGuard.h"
 #include "../UI/AudioResilienceManager.h"
 #include "../AudioDiagnostics.h"
@@ -1016,6 +1017,18 @@ bool OutputInterfaceLoopbackNode::isCapturingFrom (const juce::String& deviceNam
     const auto now = juce::Time::getMillisecondCounter();
     const auto last = session.ring.lastCallbackMs.load();   // can be just after now
     return now - session.sessionStartTimeMs.load() > 100 && (last >= now || now - last < 60);
+}
+
+void OutputInterfaceLoopbackNode::updateLeftOutApps()
+{
+    auto& session = getSharedTapSession();
+    const juce::ScopedLock sl (session.lock);
+    session.capture.updateLeftOutApps();
+}
+
+juce::StringArray OutputInterfaceLoopbackNode::findAppsPlaying()
+{
+    return LoopbackTap::findAppsPlaying();
 }
 
 void OutputInterfaceLoopbackNode::teardownTap()

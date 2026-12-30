@@ -78,6 +78,12 @@ public:
     static bool doesTapLookWrong (const juce::String& targetDevice, double sampleRate, int bufferSize);
     static void teardownTap();
 
+    /** Applies a change to the apps left out (LoopbackLeftOutApps), if anything's being captured. */
+    static void updateLeftOutApps();
+
+    /** The bundle IDs of the apps playing anything now. */
+    static juce::StringArray findAppsPlaying();
+
     /** Whether the tap is on this interface and running, so other apps are muted there. */
     static bool isCapturingFrom (const juce::String& deviceName);
     void resetBuffers();

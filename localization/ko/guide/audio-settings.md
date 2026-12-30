@@ -26,6 +26,8 @@ Curve는 출력 인터페이스마다 샘플레이트, 버퍼 크기, 활성화�
 
 **Force macOS system output to this interface**는 기본적으로 켜져 있습니다. 이 옵션은 macOS의 시스템 출력을 Curve의 출력 인터페이스로 유지하여 [Interface Loopback (In) 노드](loopback.md)가 모든 시스템 오디오를 받도록 합니다. 시스템 출력을 직접 선택하려면 끄십시오. Use output interface selected in macOS가 켜져 있으면 macOS의 출력이 항상 Curve의 출력이 되므로 이 옵션은 회색으로 표시됩니다.
 
+루프백을 거치지 않고 출력 인터페이스로 바로 재생할 앱을 고르려면 **Apps Excluded from Loopback...**를 선택하십시오. [루프백 및 시스템 오디오](loopback.md)를 참조하십시오.
+
 ## 샘플레이트 및 버퍼 크기
 
 여기에서 샘플레이트와 버퍼 크기를 선택합니다. 버퍼가 작을수록 지연 시간이 줄어들지만 Mac에 부하가 커지고 소리가 끊길 수 있습니다.

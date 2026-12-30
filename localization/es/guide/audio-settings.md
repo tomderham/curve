@@ -26,6 +26,8 @@ Mientras esta opción está activada, selecciona **Default Presets for each outp
 
 **Force macOS system output to this interface** está activado por defecto. Mantiene la salida del sistema de macOS en la interfaz de salida de Curve, para que el [nodo Interface Loopback (In)](loopback.md) reciba todo el audio del sistema. Desactívalo si quieres elegir tú la salida del sistema. Aparece atenuado mientras Use output interface selected in macOS está activado, porque en ese caso la salida de macOS siempre es la de Curve.
 
+Selecciona **Apps Excluded from Loopback...** para elegir aplicaciones que suenen directamente por la interfaz de salida en lugar de pasar por el loopback. Consulta [Loopback y audio del sistema](loopback.md).
+
 ## Frecuencia de muestreo y tamaño de búfer
 
 Selecciona aquí la frecuencia de muestreo y el tamaño de búfer. Un búfer más pequeño implica menos latencia, pero exige más a tu Mac y puede provocar cortes.

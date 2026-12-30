@@ -18,6 +18,14 @@
 
 [Audio Settings](audio-settings.md)의 **Force macOS system output to this interface**는 기본적으로 켜져 있습니다. 이 옵션은 macOS의 시스템 출력을 Curve에서 선택한 인터페이스로 유지합니다. 시스템 출력을 직접 선택하려면 끄십시오. Curve가 macOS에서 선택한 출력을 따르도록 하려면 대신 Use output interface selected in macOS를 켭니다.
 
+## 앱 제외하기
+
+[Audio Settings](audio-settings.md)에서 **Apps Excluded from Loopback...**를 선택하거나, 노드를 오른쪽 클릭하여 선택하십시오. 그런 다음 Add App...을 선택하여 앱을 고르십시오. 그 앱의 소리는 Curve가 실행되지 않는 것처럼 출력 인터페이스로 바로 가고, 나머지는 모두 Curve가 계속 처리합니다. 예를 들어 측정 앱의 테스트 스윕을 스피커 보정 없이 재생하거나, 자체 모니터링 체인이 있는 DAW를 사용할 때 쓸 수 있습니다.
+
+목록은 모든 프리셋에 공통이며 Curve가 기억하므로, 앱은 열려 있을 때마다 제외됩니다.
+
+이러한 앱에는 Curve의 음량도, 갑작스러운 큰 소리에 대한 보호도 적용되지 않으므로, 큰 소리를 재생하기 전에 레벨을 확인하십시오. 앱의 소리는 Curve의 소리에 더해지므로 둘을 합치면 클리핑될 수 있습니다. 앱이 인터페이스의 샘플 레이트를 변경해야 한다면 Always enforce sample rate를 꺼 두십시오.
+
 ## 오디오 인터페이스 자체 루프백 사용
 
 인터페이스에 하드웨어 루프백이 있다면 레이턴시를 최소화할 수 있으므로 좋은 대안이 될 수 있습니다. 예를 들어 RME TotalMix의 경우:

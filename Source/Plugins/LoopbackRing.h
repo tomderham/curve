@@ -54,7 +54,46 @@ struct LoopbackRing
     std::atomic<float> peak;
     std::atomic<std::uint32_t> deliveries, emptyCallbacks, longestGapUs;
 
+    // The apps the tap leaves out, a bundle ID a line, for the helper: Curve writes it
+    static constexpr std::size_t leftOutSize = 16384;
+    std::atomic<std::uint32_t> leftOutVersion; // odd while it's written
+    std::atomic<char> leftOut[leftOutSize];
+
     float samples[maxChannels][capacity];
+
+    /** One thread at a time. A list that's too long loses the apps that don't fit. */
+    void writeLeftOut (const char* text) noexcept
+    {
+        auto length = std::strlen (text);
+
+        if (length >= leftOutSize)
+            for (length = leftOutSize - 1; length > 0 && text[length] != '\n';)
+                --length;
+
+        const auto version = leftOutVersion.load (std::memory_order_relaxed);
+        leftOutVersion.store (version + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+
+        for (std::size_t i = 0; i < length; ++i)
+            leftOut[i].store (text[i], std::memory_order_relaxed);
+
+        leftOut[length].store (0, std::memory_order_relaxed);
+        leftOutVersion.store (version + 2, std::memory_order_release);
+    }
+
+    /** False if it was being written meanwhile. The helper is told again after each write. */
+    bool readLeftOut (char (&text)[leftOutSize]) const noexcept
+    {
+        const auto version = leftOutVersion.load (std::memory_order_acquire);
+
+        for (std::size_t i = 0; i < leftOutSize; ++i)
+            if ((text[i] = leftOut[i].load (std::memory_order_relaxed)) == 0)
+                break;
+
+        text[leftOutSize - 1] = 0;
+        std::atomic_thread_fence (std::memory_order_acquire);
+        return (version & 1) == 0 && version == leftOutVersion.load (std::memory_order_relaxed);
+    }
 
     /** Before a new tap starts, while nothing's writing: readers skip what's left of the last one. */
     void beginGeneration() noexcept
@@ -157,4 +196,4 @@ private:
 };
 
 static_assert (std::atomic<std::uint64_t>::is_always_lock_free && std::atomic<float>::is_always_lock_free
-               && std::atomic<bool>::is_always_lock_free, "Shared between processes, so these can't rely on a lock");
+               && std::atomic<bool>::is_always_lock_free && std::atomic<char>::is_always_lock_free, "Shared between processes, so these can't rely on a lock");

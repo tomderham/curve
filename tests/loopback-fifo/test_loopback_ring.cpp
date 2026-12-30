@@ -2,6 +2,7 @@
 
 #include "../../Source/Plugins/LoopbackRing.h"
 
+#include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -105,6 +106,34 @@ int main()
         bool silent = false;
         reader.pull (*ring, [&] (const float* const* d, int, int) { silent = d[0][0] == 1.0f && d[1][0] == 0.0f && d[1][3] == 0.0f; });
         check (silent, "a missing channel is silent");
+    }
+
+    {
+        // The list of apps left out
+        auto ring = makeRing();
+        static char text[LoopbackRing::leftOutSize];
+        check (ring->readLeftOut (text) && text[0] == 0, "no apps are left out to begin with");
+        ring->writeLeftOut ("com.example.one\ncom.example.two");
+        check (ring->readLeftOut (text) && std::string (text) == "com.example.one\ncom.example.two", "the apps left out arrive");
+        ring->writeLeftOut ("com.example.one");
+        check (ring->readLeftOut (text) && std::string (text) == "com.example.one", "and a shorter list after them");
+
+        std::string many;
+        while (many.size() < 2 * LoopbackRing::leftOutSize) many += "com.example.app\n";
+        ring->writeLeftOut (many.c_str());
+        const bool whole = ring->readLeftOut (text);
+        const std::string got (text);
+        check (whole && got.size() > LoopbackRing::leftOutSize - 32 && got.size() % 16 == 15 && many.compare (0, got.size(), got) == 0, "one that's too long loses whole apps");
+
+        // Never half of one list and half of another
+        std::atomic<bool> stop { false };
+        const std::string a (3000, 'a'), b (5000, 'b');
+        std::thread writer ([&] { while (! stop) { ring->writeLeftOut (a.c_str()); ring->writeLeftOut (b.c_str()); std::this_thread::yield(); } });
+        bool torn = false; int reads = 0;
+        for (int i = 0; i < 200000 && reads < 2000; ++i)
+            if (ring->readLeftOut (text)) { const std::string t (text); if (t[0] == 'c') continue; ++reads; torn = torn || (t != a && t != b); }
+        stop = true; writer.join();
+        check (reads > 0 && ! torn, "read while it changes, it's one list or the other");
     }
 
     {

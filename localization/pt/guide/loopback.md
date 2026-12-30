@@ -18,6 +18,14 @@ Enquanto o nó está conectado, o que o macOS e outros apps reproduzem não vai 
 
 **Force macOS system output to this interface** em [Audio Settings](audio-settings.md) vem ativado por padrão. Ele mantém a saída de sistema do macOS definida como a interface selecionada no Curve. Desative-o se quiser escolher a saída do sistema você mesmo. Se preferir que o Curve siga a saída que você escolhe no macOS, ative Use output interface selected in macOS em vez disso.
 
+## Deixar apps de fora
+
+Em [Audio Settings](audio-settings.md), selecione **Apps Excluded from Loopback...**, ou clique com o botão direito no nó e selecione-o ali. Depois selecione Add App... para escolher um app. O som dele vai direto para a interface de saída, como se o Curve não estivesse aberto, enquanto o Curve continua processando todo o resto. Use isso, por exemplo, para reproduzir as varreduras de teste de um app de medição sem a correção dos seus alto-falantes, ou para uma DAW com sua própria cadeia de monitoração.
+
+Há uma só lista para todos os seus presets, e o Curve se lembra dela: um app fica de fora sempre que estiver aberto.
+
+O volume do Curve não se aplica a esses apps, nem a proteção contra sons altos repentinos, então confira o nível deles antes de reproduzir algo alto. O som deles é somado ao do Curve, e os dois juntos podem clipar. Se um app precisar mudar a taxa de amostragem da interface, deixe Always enforce sample rate desativado.
+
 ## Usar o loopback da própria interface de áudio
 
 Como alternativa, se a sua interface tiver loopback de hardware, essa pode ser uma boa opção, pois pode minimizar a latência. Por exemplo, com o RME TotalMix:

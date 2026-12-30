@@ -26,6 +26,8 @@ When it's on, you can select **Default Presets for each output interface...** to
 
 **Force macOS system output to this interface** is on by default. It keeps macOS's system output set to Curve's output interface, so that the [Interface Loopback (In) node](loopback.md) receives all system audio. Turn it off if you want to choose the system output yourself. It's grayed out when Use output interface selected in macOS is on, because macOS's output is then always Curve's.
 
+Select **Apps Excluded from Loopback...** to choose apps that play straight to the output interface instead of through the loopback. See [Loopback and system audio](loopback.md).
+
 ## Sample rate and buffer size
 
 Select the sample rate and buffer size here. A smaller buffer means lower latency, but it puts more load on your Mac and can cause dropouts.

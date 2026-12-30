@@ -26,6 +26,8 @@ Curve 会为每个输出接口记住采样率、缓冲区大小和已启用的�
 
 **Force macOS system output to this interface** 默认打开。它让 macOS 的系统输出始终设为 Curve 的输出接口，这样 [Interface Loopback (In) 节点](loopback.md)就能接收所有系统音频。如果你想自己选择系统输出，请将其关闭。打开 Use output interface selected in macOS 时，此选项会变灰，因为此时 macOS 的输出始终就是 Curve 的输出。
 
+选择 **Apps Excluded from Loopback...** 来选取直接在输出接口上播放、而不经过环回的应用。请参阅[环回和系统音频](loopback.md)。
+
 ## 采样率和缓冲区大小
 
 在这里选择采样率和缓冲区大小。缓冲区越小，延迟越低，但会增加 Mac 的负荷，并可能导致音频中断。

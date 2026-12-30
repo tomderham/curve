@@ -146,6 +146,7 @@ Clique com o botão direito em um nó para estas opções:
 | Exclude from Multi-Core Processing | Aparece para plug-ins. Mantém o plug-in fora dos outros núcleos que o Multi-Core Processing usa, para um plug-in que estala ou trava só quando ele está ativado. Vale para todas as instâncias do plug-in e não deixa nada mais rápido. Consulte [Referência de ajustes](settings.md). |
 | Use Curve's Bypass | Aparece para plug-ins que têm bypass próprio, que o botão de bypass usa. Alguns plug-ins não respeitam o seu: ative esta opção, e o Curve coloca o plug-in em bypass por conta própria, passando a entrada direto adiante. Enquanto o Curve o mantém em bypass, um plug-in com latência não atrasa o som, e os outros caminhos não esperam por ele, então o tempo deles se desloca quando você o alterna. Ative também esta opção se o som de um plug-in em bypass não chega mais atrasado, mas o Curve ainda conta a latência dele. |
 | Delay Live Sound to Match | Aparece para plug-ins com latência pelos quais o que você toca ao vivo não passa. Atrasa seu som ao vivo para alinhá-lo com o deste plug-in onde os dois se encontram. Desativado por padrão. |
+| Apps Excluded from Loopback... | Aparece em nós Interface Loopback (In). Escolhe apps que tocam direto na interface de saída. Veja [Loopback e áudio do sistema](loopback.md). |
 | Audio Settings... | Aparece em nós de entrada e saída de áudio. Abre Audio Settings. |
 | Save Plug-in State | Salva os ajustes do plug-in em um arquivo. |
 | Load Plug-in State | Carrega os ajustes do plug-in de um arquivo. |

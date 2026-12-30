@@ -146,6 +146,7 @@ Curve 的工具（Transport、Score Viewer 和 Music Remote）没有音频，因
 | Exclude from Multi-Core Processing | 针对插件显示。让插件不在 Multi-Core Processing 使用的其他核心上处理，适用于只在开启该功能时才出现爆音或崩溃的插件。此设置适用于该插件的所有实例，且不会让任何处理变快。请参阅[设置参考](settings.md)。 |
 | Use Curve's Bypass | 对于自带旁通功能（旁通按钮会使用它）的插件显示。有些插件不会响应自己的旁通：打开此项后，Curve 会自行旁通该插件，让其输入原样通过。在 Curve 旁通期间，有延迟的插件不会延迟声音，其他路径也不会等待它，因此切换时这些路径的时间会发生偏移。如果被旁通的插件声音已不再延迟，而 Curve 仍计入它的延迟，也请打开此项。 |
 | Delay Live Sound to Match | 针对有延迟、且你现场演奏的声音不经过的插件显示。延迟你的现场声音，使其在两者汇合处与此插件的声音对齐。默认关闭。 |
+| Apps Excluded from Loopback... | 在 Interface Loopback (In) 节点上显示。选取直接在输出接口上播放的应用。请参阅[环回和系统音频](loopback.md)。 |
 | Audio Settings... | 在音频输入和输出节点上显示。打开 Audio Settings。 |
 | Save Plug-in State | 将插件的设置存储到文件。 |
 | Load Plug-in State | 从文件载入插件的设置。 |

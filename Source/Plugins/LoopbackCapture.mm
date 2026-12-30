@@ -18,6 +18,7 @@
 
 #define DONT_SET_USING_JUCE_NAMESPACE 1
 #include "LoopbackCapture.h"
+#include "LoopbackLeftOutApps.h"
 #include "LoopbackTap.h"
 #include "../LoopbackHelper/LoopbackHelper.h"
 #include "../AudioDiagnostics.h"
@@ -33,7 +34,6 @@
 #include <vector>
 
 extern char** environ;
-juce::PropertiesFile* getUserSettings();
 
 //==============================================================================
 void LoopbackSwitchMute::begin (std::function<bool()> isDoneIn)
@@ -53,7 +53,12 @@ void LoopbackSwitchMute::begin (std::function<bool()> isDoneIn)
         if (self == kAudioObjectUnknown)
             return end();
 
-        CATapDescription* description = [[[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses: @[ @(self) ]] autorelease];
+        // Nor the apps the loopback leaves out, which are heard straight anyway
+        NSMutableArray* excluded = [NSMutableArray arrayWithObject: @(self)];
+        for (const auto process : LoopbackTap::findProcessesOf (LoopbackLeftOutApps::getBundleIDs()))
+            [excluded addObject: @(process)];
+
+        CATapDescription* description = [[[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses: excluded] autorelease];
         description.UUID = [NSUUID UUID];
         description.muteBehavior = CATapMuted; // for as long as it's there: nothing reads it
 
@@ -135,6 +140,8 @@ bool LoopbackCaptureHost::start (const juce::String& outputUID, int bufferSize)
     request.outputUID = outputUID;
     request.bufferSize = bufferSize;
     request.excluded = { getpid() };
+    request.leftOut = LoopbackLeftOutApps::getBundleIDs();
+    ring->writeLeftOut (request.leftOut.joinIntoString ("\n").toRawUTF8()); // the helper's not there yet
 
     if (wanted && ringFile >= 0 && troubles < maxTroubles)
     {
@@ -307,6 +314,20 @@ void LoopbackCaptureHost::stopHelper()
     }
 
     helperPid.store (0, std::memory_order_release);
+}
+
+void LoopbackCaptureHost::updateLeftOutApps()
+{
+    const auto bundleIDs = LoopbackLeftOutApps::getBundleIDs();
+    inProcess->setLeftOut (bundleIDs);
+
+    if (! isActive() || inProcess->isActive())
+        return; // read as it next starts
+
+    ring->writeLeftOut (bundleIDs.joinIntoString ("\n").toRawUTF8());
+
+    if (const auto pid = helperPid.load(); pid > 0)
+        kill (pid, SIGUSR1);
 }
 
 void LoopbackCaptureHost::stop()

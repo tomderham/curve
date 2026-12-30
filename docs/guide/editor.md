@@ -146,6 +146,7 @@ Right-click a node for these options:
 | Exclude from Multi-Core Processing | Shown for plug-ins. Keeps the plug-in off the other cores that Multi-Core Processing uses, for a plug-in that crackles or crashes only when it's on. It applies to every instance of the plug-in, and doesn't make anything faster. See [Settings](settings.md). |
 | Use Curve's Bypass | Shown for plug-ins that have a bypass of their own, which the bypass button uses. Some plug-ins don't act on theirs: turn this on, and Curve bypasses the plug-in itself, passing its input straight through. When Curve bypasses it, a plug-in with latency doesn't delay the sound, and other paths don't wait for it, so their timing shifts as you switch it. Turn this on too if a bypassed plug-in's sound is no longer late but Curve still counts its latency. |
 | Delay Live Sound to Match | Shown for plug-ins with latency that what you play live doesn't go through. Delays your live sound to line up with this plug-in's where the two meet. Off by default. |
+| Apps Excluded from Loopback... | Shown on Interface Loopback (In) nodes. Chooses apps that play straight to the output interface instead. See [Loopback and system audio](loopback.md). |
 | Audio Settings... | Shown on audio input and output nodes. Opens Audio Settings. |
 | Save Plug-in State | Saves the plug-in's settings to a file. |
 | Load Plug-in State | Loads the plug-in's settings from a file. |

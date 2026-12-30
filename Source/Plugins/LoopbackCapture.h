@@ -36,7 +36,7 @@ class LoopbackSwitchMute : private juce::Timer
 public:
     ~LoopbackSwitchMute() override { end(); }
 
-    /** Mutes every app but Curve until isDoneIn says so, or for limitMs. */
+    /** Mutes every app but Curve, and those the loopback leaves out, until isDoneIn says so, or for limitMs. */
     void begin (std::function<bool()> isDoneIn);
     void end();
 
@@ -72,6 +72,9 @@ public:
         asked of the capture's device. Blocks until it's capturing, or couldn't. */
     bool start (const juce::String& outputUID, int bufferSize);
     void stop();
+
+    /** Applies the list in LoopbackLeftOutApps, without a break if it's capturing. */
+    void updateLeftOutApps();
 
     /** False once stopped, or if the helper ended. */
     bool isActive();

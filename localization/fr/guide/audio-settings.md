@@ -26,6 +26,8 @@ Lorsque cette option est activée, sélectionnez **Default Presets for each outp
 
 **Force macOS system output to this interface** est activé par défaut. Cette option maintient la sortie système de macOS sur l’interface de sortie de Curve, afin que le [nœud Interface Loopback (In)](loopback.md) reçoive tout l’audio du système. Désactivez-la si vous voulez choisir vous-même la sortie système. Elle est grisée tant que Use output interface selected in macOS est activé, car la sortie de macOS est alors toujours celle de Curve.
 
+Sélectionnez **Apps Excluded from Loopback...** pour choisir des apps dont le son va directement à l’interface de sortie au lieu de passer par le loopback. Voir [Loopback et audio du système](loopback.md).
+
 ## Fréquence d’échantillonnage et taille de la mémoire tampon
 
 C’est ici que vous sélectionnez la fréquence d’échantillonnage et la taille de la mémoire tampon. Une mémoire tampon plus petite réduit la latence, mais sollicite davantage votre Mac et peut provoquer des coupures.

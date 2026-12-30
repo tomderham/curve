@@ -26,6 +26,18 @@
 /*  Captures the loopback's audio for Curve, in a process of its own (see LoopbackCaptureHost for why).
     A program of its own too, so it's told apart from Curve in Activity Monitor, and loads none of it.
 */
+static bool readLeftOut (const LoopbackRing& ring, juce::StringArray& bundleIDs)
+{
+    static char text[LoopbackRing::leftOutSize];
+
+    if (! ring.readLeftOut (text))
+        return false;
+
+    bundleIDs = juce::StringArray::fromLines (juce::String::fromUTF8 (text));
+    bundleIDs.removeEmptyStrings();
+    return true;
+}
+
 int main (int argc, char* argv[])
 {
     if (argc != 4)
@@ -70,7 +82,20 @@ int main (int argc, char* argv[])
     dispatch_source_set_event_handler (asked, ^{ tap.stop(); _exit (0); });
     dispatch_resume (asked);
 
+    // Curve has changed the apps left out. Told again if that's while this reads them
+    signal (SIGUSR1, SIG_IGN);
+    auto* leftOutChanged = dispatch_source_create (DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler (leftOutChanged, ^{
+        @autoreleasepool
+        {
+            if (juce::StringArray bundleIDs; readLeftOut (ring, bundleIDs))
+                tap.setLeftOut (bundleIDs);
+        }
+    });
+    dispatch_resume (leftOutChanged);
+
     LoopbackCaptureRequest request;
+    readLeftOut (ring, request.leftOut);
     request.bufferSize = std::atoi (argv[2]);
     request.outputUID = juce::String::fromUTF8 (argv[3]);
     request.excluded = { parent, getpid() };

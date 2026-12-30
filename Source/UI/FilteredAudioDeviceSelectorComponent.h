@@ -19,6 +19,7 @@
 #include <JuceHeader.h>
 #include "AudioResilienceManager.h"
 #include "DefaultPresetsComponent.h"
+#include "LoopbackAppsComponent.h"
 
 //==============================================================================
 /**
@@ -30,7 +31,8 @@
 
     Above JUCE's controls it adds "Use output interface selected in macOS" (follow
     mode, see AudioResilienceManager) and "Force macOS system output to this interface",
-    which has nothing to do while following, so it's greyed out then.
+    which has nothing to do while following, so it's greyed out then, and
+    below it the apps the loopback leaves out.
 */
 class FilteredAudioDeviceSelectorComponent : public juce::AudioDeviceSelectorComponent,
                                              private juce::Timer
@@ -115,6 +117,10 @@ public:
             }
         };
 
+        leftOutAppsButton.setButtonText (LoopbackAppsComponent::menuText);
+        leftOutAppsButton.setTooltip ("Choose apps that play straight to the output interface");
+        leftOutAppsButton.onClick = [this] { LoopbackAppsComponent::show (getTopLevelComponent()); };
+
         // Picking a device returns it to the rate and buffer size it last used, as follow mode does
         rememberedSettings = AudioResilienceManager::getAllRememberedDeviceSettings();
         if (auto* device = deviceManager.getCurrentAudioDevice())
@@ -134,6 +140,7 @@ public:
         addChildComponent (followWarning);
         addChildComponent (defaultPresetsButton);
         addAndMakeVisible (forceToggle);
+        addAndMakeVisible (leftOutAppsButton);
         updateFollowControls();
 
         filterLoopbackItems();
@@ -194,7 +201,7 @@ public:
 private:
     juce::ToggleButton enforceRateToggle;
     juce::ToggleButton followToggle, forceToggle;
-    juce::TextButton defaultPresetsButton;
+    juce::TextButton defaultPresetsButton, leftOutAppsButton;
 
     void showDefaultPresets()
     {
@@ -483,12 +490,14 @@ private:
             followWarning.setVisible (false);
             defaultPresetsButton.setVisible (false);
             forceToggle.setVisible (false);
+            leftOutAppsButton.setVisible (false);
             enforceRateToggle.setVisible (false);
             return;
         }
 
         followToggle.setVisible (true);
         forceToggle.setVisible (true);
+        leftOutAppsButton.setVisible (true);
         followWarning.setVisible (followToggle.getToggleState());
         defaultPresetsButton.setVisible (followToggle.getToggleState());
 
@@ -518,7 +527,9 @@ private:
         }
 
         forceToggle.setBounds (x, y + 2, w, toggleHeight);
-        const int belowOutputShift = forceToggle.getBottom() + space - outputRowBottom;
+        leftOutAppsButton.changeWidthToFitText (24);
+        leftOutAppsButton.setTopLeftPosition (x, forceToggle.getBottom() + 4);
+        const int belowOutputShift = leftOutAppsButton.getBottom() + space - outputRowBottom;
 
         // Move JUCE's controls out of the panel; those below the Output row make room for the above
         juce::Array<juce::Component*> children;
@@ -555,7 +566,7 @@ private:
             adopted.push_back ({ child, boundsInPanel, bounds });
         }
 
-        int contentBottom = forceToggle.getBottom();
+        int contentBottom = leftOutAppsButton.getBottom();
         for (auto& a : adopted)
             if (a.component != nullptr && a.component->isVisible())
                 contentBottom = juce::jmax (contentBottom, a.component->getBottom());
@@ -581,6 +592,7 @@ private:
         followWarning.toFront (false);
         defaultPresetsButton.toFront (false);
         forceToggle.toFront (false);
+        leftOutAppsButton.toFront (false);
 
         // The rest of JUCE's controls (MIDI inputs, Bluetooth, MIDI output) follow underneath
         int curY = contentBottom + space * 2;
@@ -592,7 +604,7 @@ private:
         for (auto* child : below)
         {
             const bool isOurs = child == panel || child == &followToggle || child == &followWarning || child == &defaultPresetsButton
-                             || child == &forceToggle || child == &enforceRateToggle || isAttachedLabel (child)
+                             || child == &forceToggle || child == &leftOutAppsButton || child == &enforceRateToggle || isAttachedLabel (child)
                              || std::any_of (adopted.begin(), adopted.end(), [child] (const auto& a) { return a.component == child; });
 
             if (! isOurs && child->isVisible() && child->getY() >= panel->getY())

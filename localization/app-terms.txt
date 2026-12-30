@@ -22,6 +22,7 @@ Exclude from Multi-Core Processing
 Control Interface Loopback Volume
 Release audio interface when idle
 Unsaved changes to current preset
+Apps Excluded from Loopback...
 Allow Accessibility Access...
 Control Curve's Output Volume
 Frosted (same as macOS menus)
@@ -276,6 +277,7 @@ Reflections
 Horn & Drum
 FET Default
 Variable-Mu
+Add App...
 British 30
 Attenuator
 Name Shown

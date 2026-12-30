@@ -26,6 +26,8 @@ Curveは出力インターフェイスごとにサンプルレート、バッフ
 
 **Force macOS system output to this interface**はデフォルトでオンです。macOSのシステム出力をCurveの出力インターフェイスに保ち、[Interface Loopback (In)ノード](loopback.md)がすべてのシステムオーディオを受け取れるようにします。システム出力を自分で選びたい場合はオフにします。Use output interface selected in macOSがオンの間は、macOSの出力が常にCurveの出力になるため、この設定はグレー表示になります。
 
+ループバックを通さず、出力インターフェイスに直接再生するアプリを選ぶには、**Apps Excluded from Loopback...**を選択します。[ループバックとシステムオーディオ](loopback.md)を参照してください。
+
 ## サンプルレートとバッファサイズ
 
 ここでサンプルレートとバッファサイズを選択します。バッファを小さくするとレイテンシーは低くなりますが、Macへの負荷が増え、音切れの原因になることがあります。

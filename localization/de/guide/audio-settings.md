@@ -26,6 +26,8 @@ Solange die Option aktiviert ist, wähle **Default Presets for each output inter
 
 **Force macOS system output to this interface** ist standardmäßig aktiviert. Die Option hält die Systemausgabe von macOS auf Curves Ausgabe-Interface, damit der [Node Interface Loopback (In)](loopback.md) den gesamten Systemton erhält. Deaktiviere sie, wenn du die Systemausgabe selbst wählen möchtest. Solange Use output interface selected in macOS aktiv ist, ist sie ausgegraut, weil der Ausgang von macOS dann immer der von Curve ist.
 
+Wähle **Apps Excluded from Loopback...**, um Apps festzulegen, die direkt über das Ausgabe-Interface statt über das Loopback spielen. Siehe [Loopback und Systemaudio](loopback.md).
+
 ## Samplerate und Puffergröße
 
 Hier wählst du Samplerate und Puffergröße aus. Ein kleinerer Puffer bedeutet geringere Latenz, belastet deinen Mac aber stärker und kann zu Aussetzern führen.
