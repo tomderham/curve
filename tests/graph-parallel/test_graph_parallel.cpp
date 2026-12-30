@@ -535,13 +535,13 @@ static void testAutomatic()
 {
     juce::AudioGraphWorkers workers (3);
 
-    const auto run = [&] (double busySeconds, float hint, int blocks, bool excluded = false)
+    const auto run = [&] (double busySeconds, float hint, int blocks, bool excluded = false, int numNodes = 4)
     {
         Graph graph;
         graph.setPlayConfigDetails (0, 2, rate, blockSize);
         const auto out = graph.addNode (std::make_unique<IO> (IO::audioOutputNode), {}, Update::none);
 
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < numNodes; ++i)
         {
             NodeSpec spec;
             spec.numIns = 0;
@@ -573,12 +573,16 @@ static void testAutomatic()
     const auto light = run (0.0, 0.0f, 20);
     const auto waiting = run (0.0, 0.3f, 1);   // idle instruments, which were busy when last played
     const auto excluded = run (0.2 * blockSeconds, 0.0f, 20, true);
+    const auto justLoaded = run (0.0, 0.0f, 1, false, 16);   // before any of them has been measured
+    const auto longLoaded = run (0.0, 0.0f, (int) (16.0 / blockSeconds), false, 16);
 
     std::printf ("        (heavy: load %.2f, longest chain %.2f; light: load %.3f; waiting for notes: load %.2f)\n",
                  heavy.expectedLoad, heavy.criticalPath, light.expectedLoad, waiting.expectedLoad);
     check ("four heavy instruments render in parallel", heavy.renderingInParallel);
     check ("four light ones render on one thread", ! light.renderingInParallel);
     check ("instruments idle now, but busy when last played, render in parallel from the first block", waiting.renderingInParallel);
+    check ("a large graph just loaded renders in parallel from its first block", justLoaded.renderingInParallel);
+    check ("and on one thread again once its nodes are known to be light", ! longLoaded.renderingInParallel);
     check ("four heavy instruments all kept on the rendering thread don't wake the workers for nothing",
            ! excluded.renderingInParallel && excluded.criticalPath >= 0.75f * excluded.expectedLoad);
 }
