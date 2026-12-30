@@ -40,14 +40,20 @@ namespace
         const auto hz = [] (float v) { return ComboDsp::SolidState400Controls::crossoverHz (v / 10.0); };
         InternalParameter::Options options;
         options.label = "Hz";
-        options.valueToText = [hz] (float v) { return juce::String (juce::roundToInt (hz (v))) + " Hz"; };
+        // From 1000 as the panel's 1.6k, as "1004 Hz" is wider than the knob
+        options.valueToText = [hz] (float v)
+        {
+            const int f = juce::roundToInt (hz (v));
+            return f < 1000 ? juce::String (f) + " Hz" : juce::String (f / 1000.0, 1) + "k";
+        };
         options.textToValue = [hz] (const juce::String& t)
         {
+            const double typed = t.getDoubleValue() * (t.containsIgnoreCase ("k") ? 1000.0 : 1.0);
             float low = 0.0f, high = 10.0f;
             for (int n = 0; n < 16; ++n)
             {
                 const float middle = 0.5f * (low + high);
-                (hz (middle) < t.getDoubleValue() ? low : high) = middle;
+                (hz (middle) < typed ? low : high) = middle;
             }
             return 0.5f * (low + high);
         };

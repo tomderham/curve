@@ -38,34 +38,7 @@ public:
         if (editor == nullptr)
             return 0;
 
-        const auto size = editor->getBounds();
-        for (const bool narrow : { false, true })
-        {
-            if (narrow)
-                editor->setSize (juce::jmax (180, size.getWidth() * 6 / 10), size.getHeight() * 14 / 10);
-            layout = narrow ? "narrow" : "wide";
-            checkStates (*editor);
-        }
-
-        if (auto* scaling = dynamic_cast<Curve::ScalingEditor*> (editor.get()); scaling != nullptr && scaling->canStretch())
-            for (const bool tall : { false, true })
-            {
-                editor->setSize (size.getWidth() * (tall ? 1 : 2), size.getHeight() * (tall ? 2 : 1));
-                layout = tall ? "taller" : "longer";
-                checkStates (*editor);
-            }
-
-        if (auto* scaling = dynamic_cast<Curve::ScalingEditor*> (editor.get()); scaling != nullptr && scaling->getSupportedView (Curve::WindowView::live) == Curve::WindowView::live)
-        {
-            scaling->setView (Curve::WindowView::live);
-            for (const bool twoRows : { false, true })
-            {
-                const auto live = scaling->getViewSize (Curve::WindowView::live);
-                editor->setSize (live.x, twoRows ? 4 * live.x : live.y);
-                layout = twoRows ? "live, two rows" : "live";
-                checkStates (*editor);
-            }
-        }
+        checkStates (*editor);
 
         processor.editorBeingDeleted (editor.get());
         editor = nullptr;
@@ -84,28 +57,63 @@ private:
         int needed = 0, available = 0;
     };
 
-    void checkStates (juce::Component& editor)
+    /** Every state in every layout: the layouts inside, as a state has to be waited for. */
+    void checkStates (juce::AudioProcessorEditor& editor)
     {
+        const auto size = editor.getBounds();
         std::vector<juce::AudioProcessorParameter*> choices;
         for (auto* p : processor.getParameters())
             if (p->getNumSteps() >= 2 && p->getNumSteps() <= 24 && (p->isDiscrete() || p->isBoolean()))
                 choices.push_back (p);
 
         settle();
-        check (editor, "as opened");
+        checkLayouts (editor, size, "as opened");
 
         for (size_t a = 0; a < choices.size(); ++a)
             forEachStep (*choices[a], [&] (const juce::String& first)
             {
                 settle();
-                check (editor, first);
+                checkLayouts (editor, size, first);
                 for (size_t b = a + 1; b < choices.size(); ++b)
                     forEachStep (*choices[b], [&] (const juce::String& second)
                     {
                         settle();
-                        check (editor, first + ", " + second);
+                        checkLayouts (editor, size, first + ", " + second);
                     });
             });
+    }
+
+    void checkLayouts (juce::AudioProcessorEditor& editor, juce::Rectangle<int> size, const juce::String& state)
+    {
+        const auto checkAt = [&] (const char* name, int width, int height)
+        {
+            layout = name;
+            editor.setSize (width, height);
+            check (editor, state);
+        };
+
+        checkAt ("narrow", juce::jmax (180, size.getWidth() * 6 / 10), size.getHeight() * 14 / 10);
+
+        if (auto* scaling = dynamic_cast<Curve::ScalingEditor*> (&editor))
+        {
+            if (scaling->canStretch())
+            {
+                checkAt ("longer", size.getWidth() * 2, size.getHeight());
+                checkAt ("taller", size.getWidth(), size.getHeight() * 2);
+            }
+
+            if (scaling->getSupportedView (Curve::WindowView::live) == Curve::WindowView::live)
+            {
+                const auto view = scaling->getView();
+                scaling->setView (Curve::WindowView::live);
+                const auto live = scaling->getViewSize (Curve::WindowView::live);
+                checkAt ("live", live.x, live.y);
+                checkAt ("live, two rows", live.x, 4 * live.x);
+                scaling->setView (view);
+            }
+        }
+
+        checkAt ("wide", size.getWidth(), size.getHeight());
     }
 
     template <typename Callback>
@@ -122,8 +130,9 @@ private:
         p.setValueNotifyingHost (original);
     }
 
-    /** Lets the controls follow the parameters. */
-    static void settle()    { juce::MessageManager::getInstance()->runDispatchLoopUntil (5); }
+    /** Lets the controls follow the parameters: the windows' timers do it, the slowest 10 times a
+        second. Less, and a fast Mac never sees the controls that a mode shows. */
+    static void settle()    { juce::MessageManager::getInstance()->runDispatchLoopUntil (110); }
 
     //==============================================================================
     void check (juce::Component& c, const juce::String& state)

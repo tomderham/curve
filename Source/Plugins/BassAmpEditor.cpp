@@ -117,7 +117,8 @@ public:
 
         // The amp's row, in the middle: up to six knobs as wide as each other, or more a little narrower
         const auto row = getRow();
-        const int slotWidth = (width - 20) / juce::jmax (6, (int) row.size()), first = (width - slotWidth * (int) row.size()) / 2;
+        const int margins = row.size() > 8 ? 8 : 20;   // nine have hardly room for their values
+        const int slotWidth = (width - margins) / juce::jmax (6, (int) row.size()), first = (width - slotWidth * (int) row.size()) / 2;
         for (size_t i = 0; i < row.size(); ++i)
             placeKnob (row[i], first + (int) i * slotWidth, knobTop, slotWidth);
 

@@ -197,8 +197,9 @@ int main (int argc, char** argv)
         between ("Solid-State 400's boost", playing (1.0f), [&] { choose ("boostOn", 0.0f); });
         auto& crossover = node.getParameterFor ("crossover");
         check ("The crossover goes from " + crossover.getText (0.0f, 20) + " to " + crossover.getText (1.0f, 20),
-               crossover.getText (0.0f, 20).getIntValue() < 100 && crossover.getText (1.0f, 20).getIntValue() > 1000);
+               crossover.getText (0.0f, 20).getIntValue() < 100 && crossover.getText (1.0f, 20) == "1.0k");
         check ("and takes one typed in", std::abs (crossover.getText (crossover.getValueForText ("300 Hz"), 20).getIntValue() - 300) <= 2);
+        check ("in kHz too", std::abs (crossover.getText (crossover.getValueForText ("0.9k"), 20).getIntValue() - 900) <= 4);
     }
 
     std::printf (failures == 0 ? "All Bass Amp node tests passed\n" : "%d failed\n", failures);
