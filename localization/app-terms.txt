@@ -326,9 +326,11 @@ Next Track
 Bypass Cap
 NAM Capture
 Edit Chords
+Genre's Own
 IR Capture
 Mute Input
 Surprising
+Pre-Chorus
 Plug Into
 Play Tone
 Native UI
@@ -453,6 +455,7 @@ Restart
 Balance
 Speaker
 Mid 220
+Offbeat
 SC HPF
 SC LPF
 Volume
@@ -500,6 +503,8 @@ Clicks
 Invert
 Spelling
 Familiar
+Rhythmic
+Arpeggio
 Sharps
 Capo 1
 Capo 9

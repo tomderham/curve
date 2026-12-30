@@ -231,7 +231,7 @@ static void testPlaying()
     const auto leadIn = rig.node.leadInTo (*far);
     juce::String names;
     for (const auto& c : leadIn) names << Harmony::nameOf (c, far->home) << "(" << c.beats << ") ";
-    check ("led into by a bar of the loop and two of its own: " + names, leadIn.size() == 3 && leadIn[0].root == 5 && ! leadIn[0].isNew && leadIn[1].isNew && std::abs (Harmony::beatsIn (leadIn) - 12.0) < 0.001);
+    check ("a plain loop's led by a bar of its own and two of the new key's five: " + names, leadIn.size() == 2 && leadIn[0].root == 5 && ! leadIn[0].isNew && leadIn[1].isNew && std::abs (Harmony::beatsIn (leadIn) - 12.0) < 0.001);
     rig.node.playIdea (*far);
     rig.play (1.0, nothing);
     const bool ledIn = ! rig.node.isIdeaPart (rig.node.getScore().spans[(size_t) rig.node.getPlayingSpan()].part);
@@ -243,6 +243,36 @@ static void testPlaying()
         stays = stays && rig.node.isIdeaPart (rig.node.getScore().spans[(size_t) rig.node.getPlayingSpan()].part);
     }
     check ("played once, then the idea round and round", ledIn && stays);
+
+    // One that goes straight to another key has the loop's last bar before it, to be heard as a change
+    const auto straight = std::find_if (go.begin(), go.end(), [] (const Harmony::Idea& i) { return i.goesStraight; });
+    check ("some go straight there", straight != go.end());
+    if (straight != go.end())
+    {
+        const auto before = rig.node.leadInTo (*straight);
+        check ("after the last bar of the loop", before.size() == 1 && before[0].root == 7 && ! before[0].isNew && std::abs (before[0].beats - 4.0) < 0.001);
+    }
+
+    // Another section changes only the ideas for one
+    rig.node.stopPlaying();
+    const auto swaps = rig.node.getIdeas()[1];
+    rig.node.getSectionParameter().set ((float) Harmony::Section::ending);
+    rig.node.update();
+    check ("the others stay while it's worked out", rig.node.isOnlyGoNew() && rig.node.getIdeas()[1].size() == swaps.size() && rig.node.getIdeas()[2].empty());
+    rig.waitForIdeas();
+    const auto& ends = rig.node.getIdeas()[2];
+    bool same = rig.node.getIdeas()[1].size() == swaps.size();
+    for (size_t i = 0; same && i < swaps.size(); ++i) same = rig.node.getIdeas()[1][i].prog == swaps[i].prog;
+    check ("and after", same);
+    check ("endings come to rest", ! ends.empty() && std::all_of (ends.begin(), ends.end(), [] (const Harmony::Idea& i) { return i.prog.back().root == 9; }));
+
+    // How the chords are played
+    rig.node.getPlayingParameter().set ((float) Harmony::Playing::held);
+    rig.node.playLoop();
+    check ("held when that's asked for", std::any_of (rig.node.getScore().notes.begin(), rig.node.getScore().notes.end(), [] (const auto& n) { return n.isHeld; }));
+    rig.node.playChord (amFCG[0]);
+    check ("but a chord that's clicked is struck", std::count_if (rig.node.getScore().notes.begin(), rig.node.getScore().notes.end(), [] (const auto& n) { return ! n.isBass && ! n.isHeld && n.at < 0.01; }) == 4);
+    rig.node.stopPlaying();
 
     // What it adds is what's left once the input's gone
     Rig with, without;
@@ -450,6 +480,7 @@ static void testState()
     loop.chords[1].beats = 2;
     loop.bpm = 93.5;
     loop.beatsPerBar = 3;
+    loop.sixEight = true;
     a.node.setLoop (loop);
     a.node.setHome ({ 0, Harmony::Mode::lydian });
     a.node.getGenreParameter().set (7.0f);
@@ -457,12 +488,15 @@ static void testState()
     a.node.getLevelParameter().set (-6.0f);
     a.node.getLoopFirstParameter().set (0.0f);
     a.node.getDrumsParameter().set (0.0f);
+    a.node.getSectionParameter().set (3.0f);
+    a.node.getPlayingParameter().set (2.0f);
     juce::MemoryBlock state;
     a.node.getStateInformation (state);
     b.node.setStateInformation (state.getData(), (int) state.getSize());
     const auto& back = b.node.getLoop();
     check ("the loop, its key, tempo and meter come back", back.chords == loop.chords && back.home == Harmony::Home { 0, Harmony::Mode::lydian } && back.homeIsChosen
-           && juce::approximatelyEqual (back.bpm, 93.5) && juce::approximatelyEqual (back.beatsPerBar, 3.0));
+           && juce::approximatelyEqual (back.bpm, 93.5) && juce::approximatelyEqual (back.beatsPerBar, 3.0) && back.sixEight);
+    check ("the section and how it's played", b.node.getSectionParameter().getIndex() == 3 && b.node.getPlayingParameter().getIndex() == 2);
     check ("and the settings", b.node.getGenreParameter().getIndex() == 7 && b.node.getNearParameter().getIndex() == 2 && std::abs (b.node.getLevelParameter().get() + 6.0f) < 0.01f && ! b.node.getLoopFirstParameter().isOn()
            && ! b.node.getDrumsParameter().isOn() && b.node.getBassParameter().isOn());
     check ("and there are ideas for it", b.waitForIdeas() && ! b.node.getIdeas()[1].empty());
@@ -473,9 +507,10 @@ static void testState()
         juce::AudioProcessor::copyXmlToBinary (*juce::parseXML (xml), block);
         b.node.setStateInformation (block.getData(), (int) block.getSize());
     };
-    load ("<HARMONY_IDEAS_SETTINGS genre='polka' ideas='9' level='nan'><LOOP tonic='99' mode='-4' bpm='1e99' beatsPerBar='0'><CHORD root='3' type='' beats='4'/></LOOP></HARMONY_IDEAS_SETTINGS>");
+    load ("<HARMONY_IDEAS_SETTINGS genre='polka' ideas='9' level='nan' section='12' chords='-3'><LOOP tonic='99' mode='-4' bpm='1e99' beatsPerBar='0'><CHORD root='3' type='' beats='4'/></LOOP></HARMONY_IDEAS_SETTINGS>");
     check ("a state that's wrong is put right", b.node.getGenreParameter().getIndex() == 0 && b.node.getLoop().home.tonic == 11 && juce::approximatelyEqual (b.node.getLoop().bpm, 100.0)
-           && juce::approximatelyEqual (b.node.getLoop().beatsPerBar, 4.0) && b.node.getLoop().chords.size() == 1 && std::isfinite (b.node.getLevelParameter().get()));
+           && juce::approximatelyEqual (b.node.getLoop().beatsPerBar, 4.0) && b.node.getLoop().chords.size() == 1 && std::isfinite (b.node.getLevelParameter().get())
+           && b.node.getSectionParameter().getIndex() == 4 && b.node.getPlayingParameter().getIndex() == 0 && ! b.node.getLoop().sixEight);
     for (const char* bad : { "root='12' type='' beats='4'", "root='3' type='zz' beats='4'", "root='3' type='' beats='nan'", "root='3' type='' beats='1e9'", "root='3' type='' beats='4' bass='77'" })
     {
         load (juce::String ("<HARMONY_IDEAS_SETTINGS><LOOP><CHORD ") + bad + "/></LOOP></HARMONY_IDEAS_SETTINGS>");

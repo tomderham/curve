@@ -45,9 +45,16 @@ namespace Harmony
 {
 enum Drum { kick, clubKick, longKick, snare, clap, rim, brush, hat, openHat, ride, shaker, conga, numDrums };
 
+/** How a genre goes in bars of three, which several share. */
+enum class Feel { plain, soul, jazz, blues, folk, club, halfTime, latin, flamenco, wide };
+
+/** How chords are played: in the genre's own way, or in its rhythm, held, one note at a time, or between the beats. */
+enum class Playing { genre, rhythm, held, arpeggio, offbeat };
+
 struct Groove
 {
-    /** A drum's hits over a bar or two of four: o loud, - medium, . soft. A bar's 16 long, or 12 in triplets. */
+    /** A drum's hits over a bar or two of four: o loud, - medium, . soft. A bar's 16 long, or 12 in triplets.
+        Of three, it's 12 long, or 9 in triplets. */
     struct Line { Drum drum; const char* hits; };
 
     std::vector<Line> drums;
@@ -56,8 +63,11 @@ struct Groove
         chord. It plays the root wherever a chord starts too, unless it starts with a rest. */
     const char* bass = "1     1 1       ";
     double swing = 0.0;             // how late the second of each pair of sixteenths comes, 1 being as late as the next
+    Feel feel = Feel::plain;
+    Playing playing = Playing::rhythm;      // its own way
+    std::vector<double> rhythm;     // where in a bar its chords are played, if it isn't as in four
 
-    static int stepsPerBar (const std::string& hits)     { return hits.size() % 16 == 0 ? 16 : 12; }
+    static int stepsPerBar (const std::string& hits)     { return hits.size() % 16 == 0 ? 16 : hits.size() % 9 == 0 ? 9 : 12; }
 
     /** By the genre's id in the data. */
     static const Groove& forGenre (const std::string& id)
@@ -66,39 +76,82 @@ struct Groove
         static const char* const eighths = "- . - . - . - . ";
         static const char* const backbeat = "    o       o   ";
         static const std::vector<Row> rows {
-            { "any",             { { { kick, "o     - o       " }, { snare, backbeat }, { hat, eighths } }, "1     1 1       " } },
-            { "pop",             { { { kick, "o     - o -     " }, { snare, backbeat }, { hat, eighths } }, "1     1 1 1     " } },
-            { "K-pop",           { { { clubKick, "o  o  o   o     " }, { clap, backbeat }, { hat, "-...-...-...-..." }, { openHat, "              . " } }, "1  1  1   1   5 " } },
-            { "J-pop",           { { { kick, "o   . - o -     " }, { snare, backbeat }, { hat, "o . - . o . - . " } }, "1 1 1 1 1 1 1 5 " } },
-            { "city pop",        { { { kick, "o  -  - o     . " }, { snare, backbeat }, { hat, "-...-...-...-..." }, { openHat, "              - " } }, "1  1  8 1   5 8 " } },
-            { "soul & funk",     { { { kick, "o     -  . -    " }, { snare, "    o  . .  o   " }, { hat, "- . - . - . - . " } }, "1  1  8 1    5a " } },
-            { "R&B",             { { { kick, "o      -  o     " }, { clap, backbeat }, { rim, "          .    ." }, { hat, "- . . . - . . . " } }, "1      1  1     ", .15 } },
-            { "neo-soul",        { { { kick, "o  .   . o-     " }, { snare, "    -       -  ." }, { hat, "- . - . - . - . " } }, "1      1  5   a ", .3 } },
-            { "gospel",          { { { kick, "o     - o     . " }, { snare, backbeat }, { ride, "- . - . - . - . " } }, "1     5 1   5 a " } },
-            { "jazz",            { { { ride, "o  o .o  o ." }, { hat, "   -     -  " }, { kick, ".     .     " }, { brush, "   .     .  " } }, "1  3  5  a  " } },
-            { "blues",           { { { kick, "o    .o     " }, { snare, "   o     o  " }, { hat, "- .- .- .- ." } }, "1  3  5  3 a" } },
-            { "bossa nova",      { { { kick, "-  .-  .-  .-  ." }, { rim, "-     -     -       -     -     " }, { shaker, ". . . . . . . . " } }, "1     5 5     1 " } },
-            { "latin",           { { { kick, "      -     -   " }, { rim, "o     o     o       o   o       " }, { shaker, "-.---.---.---.--" }, { conga, "    .     --    " } }, "1     5     8   " } },
-            { "flamenco",        { { { conga, "o     . o .     " }, { clap, "  . -   .   - . " }, { shaker, ". . . . . . . . " } }, "1     1 5       " } },
-            { "reggae",          { { { kick, "        o       " }, { rim, "        o       " }, { hat, "- . - . - . - . " } }, "1     1 3   5   " } },
-            { "afrobeats",       { { { kick, "o       -  .    " }, { rim, "      o     o     o     o   o   " }, { shaker, "-.---.---.---.--" }, { conga, "   .      --  . " } }, "1     1   5   1 " } },
-            { "trance & EDM",    { { { clubKick, "o   o   o   o   " }, { clap, "    -       -   " }, { openHat, "  -   -   -   - " }, { shaker, "................" } }, "  1   1   1   1 " } },
-            { "house",           { { { clubKick, "o   o   o   o   " }, { clap, "    -       -   " }, { openHat, "  -   -   -   - " }, { shaker, "-.-.-.-.-.-.-.-." } }, "1  1  8   1   8 " } },
-            { "UK garage",       { { { clubKick, "o         -     o      -  -     " }, { clap, backbeat }, { hat, "  -  .-   -  .- " }, { rim, "       .       ." } }, "1      1  8     ", .35 } },
-            { "trap",            { { { longKick, "o     -         o         -     " }, { clap, "        o       " }, { hat, "- . - . - . - ..- . - ...... - ." } }, "1         1     " } },
-            { "lo-fi hip hop",   { { { kick, "o      -  -     " }, { snare, "    -       -   " }, { hat, "- . . . - . . . " } }, "1      1 1      ", .35 } },
-            { "rock",            { { { kick, "o     - o -     " }, { snare, backbeat }, { hat, "o - o - o - o - " } }, "1 1 1 1 1 1 1 1 " } },
-            { "prog rock",       { { { kick, "o  -  -   -     " }, { snare, backbeat }, { ride, "- . - . - . - . " } }, "1     1 5     8 " } },
-            { "metal",           { { { kick, "- .-. .-. .-. .-" }, { snare, backbeat }, { ride, "o   o   o   o   " } }, "1 111 111 111 11" } },
-            { "folk & country",  { { { kick, "o       o       " }, { brush, "    o     . o   " }, { shaker, "- . - . - . - . " } }, "1       5       " } },
-            { "classical",       { {}, "1       1       " } },
-            { "film score",      { { { longKick, "o               -             . " } }, "1               " } },
-            { "game score",      { { { clubKick, "o     - o       " }, { snare, backbeat }, { hat, "- . - . - . - . " } }, "1 8 1 8 1 8 1 8 " } } };
+            { "any",             { { { kick, "o     - o       " }, { snare, backbeat }, { hat, eighths } }, "1     1 1       ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "pop",             { { { kick, "o     - o -     " }, { snare, backbeat }, { hat, eighths } }, "1     1 1 1     ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "K-pop",           { { { clubKick, "o  o  o   o     " }, { clap, backbeat }, { hat, "-...-...-...-..." }, { openHat, "              . " } }, "1  1  1   1   5 ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "J-pop",           { { { kick, "o   . - o -     " }, { snare, backbeat }, { hat, "o . - . o . - . " } }, "1 1 1 1 1 1 1 5 ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "city pop",        { { { kick, "o  -  - o     . " }, { snare, backbeat }, { hat, "-...-...-...-..." }, { openHat, "              - " } }, "1  1  8 1   5 8 ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "soul & funk",     { { { kick, "o     -  . -    " }, { snare, "    o  . .  o   " }, { hat, "- . - . - . - . " } }, "1  1  8 1    5a ", 0.0, Feel::soul, Playing::rhythm, {} } },
+            { "R&B",             { { { kick, "o      -  o     " }, { clap, backbeat }, { rim, "          .    ." }, { hat, "- . . . - . . . " } }, "1      1  1     ", .15, Feel::soul, Playing::rhythm, {} } },
+            { "neo-soul",        { { { kick, "o  .   . o-     " }, { snare, "    -       -  ." }, { hat, "- . - . - . - . " } }, "1      1  5   a ", .3, Feel::soul, Playing::rhythm, {} } },
+            { "gospel",          { { { kick, "o     - o     . " }, { snare, backbeat }, { ride, "- . - . - . - . " } }, "1     5 1   5 a ", 0.0, Feel::soul, Playing::rhythm, {} } },
+            { "jazz",            { { { ride, "o  o .o  o ." }, { hat, "   -     -  " }, { kick, ".     .     " }, { brush, "   .     .  " } }, "1  3  5  a  ", 0.0, Feel::jazz, Playing::rhythm, {} } },
+            { "blues",           { { { kick, "o    .o     " }, { snare, "   o     o  " }, { hat, "- .- .- .- ." } }, "1  3  5  3 a", 0.0, Feel::blues, Playing::rhythm, {} } },
+            { "bossa nova",      { { { kick, "-  .-  .-  .-  ." }, { rim, "-     -     -       -     -     " }, { shaker, ". . . . . . . . " } }, "1     5 5     1 ", 0.0, Feel::latin, Playing::rhythm, {} } },
+            { "latin",           { { { kick, "      -     -   " }, { rim, "o     o     o       o   o       " }, { shaker, "-.---.---.---.--" }, { conga, "    .     --    " } }, "1     5     8   ", 0.0, Feel::latin, Playing::rhythm, {} } },
+            { "flamenco",        { { { conga, "o     . o .     " }, { clap, "  . -   .   - . " }, { shaker, ". . . . . . . . " } }, "1     1 5       ", 0.0, Feel::flamenco, Playing::rhythm, {} } },
+            { "reggae",          { { { kick, "        o       " }, { rim, "        o       " }, { hat, "- . - . - . - . " } }, "1     1 3   5   ", 0.0, Feel::latin, Playing::rhythm, {} } },
+            { "afrobeats",       { { { kick, "o       -  .    " }, { rim, "      o     o     o     o   o   " }, { shaker, "-.---.---.---.--" }, { conga, "   .      --  . " } }, "1     1   5   1 ", 0.0, Feel::latin, Playing::rhythm, {} } },
+            { "trance & EDM",    { { { clubKick, "o   o   o   o   " }, { clap, "    -       -   " }, { openHat, "  -   -   -   - " }, { shaker, "................" } }, "  1   1   1   1 ", 0.0, Feel::club, Playing::rhythm, {} } },
+            { "house",           { { { clubKick, "o   o   o   o   " }, { clap, "    -       -   " }, { openHat, "  -   -   -   - " }, { shaker, "-.-.-.-.-.-.-.-." } }, "1  1  8   1   8 ", 0.0, Feel::club, Playing::rhythm, {} } },
+            { "UK garage",       { { { clubKick, "o         -     o      -  -     " }, { clap, backbeat }, { hat, "  -  .-   -  .- " }, { rim, "       .       ." } }, "1      1  8     ", .35, Feel::halfTime, Playing::rhythm, {} } },
+            { "trap",            { { { longKick, "o     -         o         -     " }, { clap, "        o       " }, { hat, "- . - . - . - ..- . - ...... - ." } }, "1         1     ", 0.0, Feel::halfTime, Playing::held, {} } },
+            { "lo-fi hip hop",   { { { kick, "o      -  -     " }, { snare, "    -       -   " }, { hat, "- . . . - . . . " } }, "1      1 1      ", .35, Feel::halfTime, Playing::rhythm, {} } },
+            { "rock",            { { { kick, "o     - o -     " }, { snare, backbeat }, { hat, "o - o - o - o - " } }, "1 1 1 1 1 1 1 1 ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "prog rock",       { { { kick, "o  -  -   -     " }, { snare, backbeat }, { ride, "- . - . - . - . " } }, "1     1 5     8 ", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "metal",           { { { kick, "- .-. .-. .-. .-" }, { snare, backbeat }, { ride, "o   o   o   o   " } }, "1 111 111 111 11", 0.0, Feel::plain, Playing::rhythm, {} } },
+            { "folk & country",  { { { kick, "o       o       " }, { brush, "    o     . o   " }, { shaker, "- . - . - . - . " } }, "1       5       ", 0.0, Feel::folk, Playing::arpeggio, {} } },
+            { "classical",       { {}, "1       1       ", 0.0, Feel::folk, Playing::arpeggio, {} } },
+            { "film score",      { { { longKick, "o               -             . " } }, "1               ", 0.0, Feel::wide, Playing::held, {} } },
+            { "game score",      { { { clubKick, "o     - o       " }, { snare, backbeat }, { hat, "- . - . - . - . " } }, "1 8 1 8 1 8 1 8 ", 0.0, Feel::plain, Playing::rhythm, {} } } };
         for (const auto& r : rows) if (id == r.id) return r.groove;
         return rows.front().groove;
     }
 
-    /** In bars of three, five or seven: the same drums, played simply. */
+    /** The same drums and bass in bars of three quarters: a waltz's three beats, or 6/8's two of three eighths. */
+    Groove inThree (bool sixEight) const
+    {
+        struct Way { const char* low; const char* back; const char* time; const char* bass; std::vector<double> rhythm; };
+        static const std::array<std::array<Way, 2>, 10> ways { {
+            /* plain */    { { { "o         . ", "        o   ", "- . - . - . ", "1       5   ", { 0, 1, 2 } },
+                               { "o         - ", "      o     ", "- . . - . . ", "1     1   5 ", { 0, 1.5, 2.5 } } } },
+            /* soul */     { { { "o      -    ", "        o   ", "- . - . - . ", "1     1 5   ", { 0, 1.5, 2 } },
+                               { "o   .     - ", "      o     ", "- . . - . . ", "1     5   a ", { 0, .5, 1, 1.5, 2, 2.5 } } } },
+            /* jazz */     { { { ".        ",    "   .     ",    "o  o .o  ",    "1  3  a  ",    { 0, 1.67 } },
+                               { "-     .     ", "      .     ", "o   . o   . ", "1   3 5   a ", { 0, 1, 2.5 } } } },
+            /* blues */    { { { "o    .   ",    "      o  ",    "- .- .- .",    "1  3  5  ",    { 0, 1.67 } },
+                               { "o         - ", "      o     ", "- . . - . . ", "1   3 5   a ", { 0, .5, 1, 1.5, 2, 2.5 } } } },
+            /* folk */     { { { "o           ", "    -   -   ", "- . . . . . ", "1           5           ", { 0, 1, 2 } },
+                               { "o     o     ", "    -     - ", "- . . - . . ", "1     5     ", { 0, 1, 1.5, 2.5 } } } },
+            /* club */     { { { "o   o   o   ", "        o   ", "  -   -   - ", "  1   1   1 ", { 0, .75, 1.5, 2.25 } },
+                               { "o     o     ", "      o     ", "- . . - . . ", "1   1 1   1 ", { 0, 1, 2 } } } },
+            /* halfTime */ { { { "o      -    ", "        o   ", "- . - ..- . ", "1      1    ", { 0, 1.5 } },
+                               { "o       -   ", "      o     ", "- . . - . . ", "1       1   ", { 0, 1.5 } } } },
+            /* latin */    { { { "-         . ", "o     -   . ", "- . . . . . ", "1     5   1 ", { 0, 1, 2.5 } },
+                               { "-     -     ", "o   o   o o   o   o   o ", "- . . - . . ", "1   5   1   ", { 0, 1, 1.5, 2.5 } } } },
+            /* flamenco */ { { { "o       . . ", "    o   o   ", ". . . . . . ", "1       5   ", { 0, 1, 2 } },
+                               { "o           -           ", "o     o     o   o   o   ", ". . . . . . ", "1     5     ", { 0, 1.5, 2 } } } },
+            /* wide */     { { { "o                   . . ", "", "", "1           ", { 0 } },
+                               { "o                     . ", "", "", "1           ", { 0 } } } } } };
+        const auto& way = ways[(size_t) feel][sixEight ? 1 : 0];
+        const auto soundOf = [this] (std::initializer_list<Drum> kinds)
+        {
+            for (const auto& l : drums) if (std::find (kinds.begin(), kinds.end(), l.drum) != kinds.end()) return (int) l.drum;
+            return -1;
+        };
+        int low = soundOf ({ kick, clubKick, longKick });
+        if (low < 0) low = soundOf ({ conga });
+
+        Groove g = *this;
+        g.drums.clear();
+        for (const auto& [sound, hits] : { std::pair (low, way.low), std::pair (soundOf ({ snare, clap, rim, brush }), way.back), std::pair (soundOf ({ hat, ride, shaker }), way.time) })
+            if (sound >= 0 && *hits != 0) g.drums.push_back ({ (Drum) sound, hits });
+        g.bass = way.bass;
+        g.rhythm = way.rhythm;
+        return g;
+    }
+
+    /** In bars of five or seven: the same drums, played simply. */
     std::vector<std::pair<double, std::pair<Drum, float>>> inOddBar (int beats) const
     {
         std::vector<std::pair<double, std::pair<Drum, float>>> out;
@@ -111,7 +164,7 @@ struct Groove
                         if (b == 0 || (beats == 5 && b == 3) || (beats == 7 && b == 4)) out.push_back ({ (double) b, { l.drum, b == 0 ? 1.0f : .8f } });
                         break;
                     case snare: case clap: case rim: case brush:
-                        if (beats == 3 ? b == 2 : beats == 5 ? isIn (b, { 2, 4 }) : isIn (b, { 2, 6 })) out.push_back ({ (double) b, { l.drum, beats == 3 ? .5f : .8f } });
+                        if (beats == 5 ? isIn (b, { 2, 4 }) : isIn (b, { 2, 6 })) out.push_back ({ (double) b, { l.drum, .8f } });
                         break;
                     case hat: case ride: case shaker: case conga: case openHat: case numDrums:
                     default:

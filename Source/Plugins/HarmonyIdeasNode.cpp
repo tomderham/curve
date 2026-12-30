@@ -133,6 +133,8 @@ HarmonyIdeasNode::HarmonyIdeasNode()
     options.valueToText = [] (float v) { return juce::String (juce::roundToInt (v)) + " dB"; };
     options.textToValue = [] (const juce::String& t) { return juce::jlimit (minLevel, maxLevel, t.getFloatValue()); };
     levelParam = add (std::make_unique<InternalParameter> ("level", "Level", juce::NormalisableRange<float> (minLevel, maxLevel, 0.5f), 0.0f, options));
+    sectionParam = add (InternalParameter::makeChoice ("section", "Section", getSectionNames(), 0));
+    playingParam = add (InternalParameter::makeChoice ("chords", "Chords", getPlayingNames(), 0));
 }
 
 HarmonyIdeasNode::~HarmonyIdeasNode() = default;
@@ -157,6 +159,18 @@ const std::vector<HarmonyIdeasNode::GenreName>& HarmonyIdeasNode::getGenres()
 const juce::StringArray& HarmonyIdeasNode::getNearNames()
 {
     static const juce::StringArray names { "Familiar", "Mixed", "Surprising" };
+    return names;
+}
+
+const juce::StringArray& HarmonyIdeasNode::getSectionNames()
+{
+    static const juce::StringArray names { "Any Section", "Pre-Chorus", "Chorus", "Bridge", "Ending" };
+    return names;
+}
+
+const juce::StringArray& HarmonyIdeasNode::getPlayingNames()
+{
+    static const juce::StringArray names { "Genre's Own", "Rhythmic", "Held", "Arpeggio", "Offbeat" };
     return names;
 }
 
@@ -379,6 +393,15 @@ void HarmonyIdeasNode::setTempo (double bpm)
     updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
 
+void HarmonyIdeasNode::setSixEight (bool isSixEight)
+{
+    if (std::exchange (loop.sixEight, isSixEight) == isSixEight)
+        return;
+    stopPlaying();
+    ++revision;
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
 void HarmonyIdeasNode::setHome (const Home& home)
 {
     loop.home = home;
@@ -420,6 +443,7 @@ void HarmonyIdeasNode::useWhatsHeard()
     loop.chords = hearing.soFar.chords;
     loop.bpm = juce::jlimit (minTempo, maxTempo, hearing.soFar.bpm);
     loop.beatsPerBar = beatsPerBarNow();
+    loop.sixEight = isSixEightNow();
     keepWithinLimits (loop.chords, loop.beatsPerBar);       // or it wouldn't load again
     loopChanged (false);
 
@@ -491,10 +515,11 @@ void HarmonyIdeasNode::update()
 {
     followMidi();
 
-    if (const int genre = genreParam->getIndex(), near = nearParam->getIndex(); hasLoop() && (genre != shownGenre || near != shownNear))
+    const bool isNewStyle = genreParam->getIndex() != shownGenre || nearParam->getIndex() != shownNear;
+    if (hasLoop() && (isNewStyle || sectionParam->getIndex() != shownSection))
     {
         stopPlaying();
-        requestIdeas();
+        requestIdeas (! isNewStyle);
         ++revision;
     }
 
@@ -566,12 +591,16 @@ void HarmonyIdeasNode::update()
         useWhatsHeard();
 }
 
-void HarmonyIdeasNode::requestIdeas()
+void HarmonyIdeasNode::requestIdeas (bool onlyGo)
 {
-    ideas = {};
+    // While the others are still being worked out, they're new too
+    onlyGoIsNew = onlyGo && ! isThinking();
+    if (onlyGoIsNew) ideas[(size_t) Kind::go].clear();
+    else             ideas = {};
     ideasError = {};
     shownGenre = genreParam->getIndex();
     shownNear = nearParam->getIndex();
+    shownSection = sectionParam->getIndex();
     shownRequest = ++wantedRequest;
     if (! hasLoop())
         return;
@@ -583,6 +612,7 @@ void HarmonyIdeasNode::requestIdeas()
     request.beatsPerBar = loop.beatsPerBar;
     request.genre = getGenres()[(size_t) shownGenre].id;
     request.near = (Near) shownNear;
+    request.section = (Section) shownSection;
     request.richness = shownGenre == 0 ? Engine::richnessOf (loop.chords) : getSound (shownGenre).richness;
     request.wanted = { 6, 10, 18 };
     if (worker == nullptr)
@@ -628,7 +658,7 @@ void HarmonyIdeasNode::playIdea (const Idea& idea)
 void HarmonyIdeasNode::playChord (const Chord& chord)
 {
     const Progression one { chord.lasting (2.0) };
-    auto score = Score::make ({ { one, shapesFor (one) } }, { 0.0 }, Groove::forGenre ("classical"), 4.0, 100.0);
+    auto score = Score::make ({ { one, shapesFor (one) } }, { 0.0 }, Groove::forGenre ("classical"), 4.0, 100.0, Playing::rhythm);
     if (score.spans.empty() || isBypassed.load())
         return;
     shownScore = std::move (score);
@@ -639,7 +669,7 @@ void HarmonyIdeasNode::playChord (const Chord& chord)
 
 Progression HarmonyIdeasNode::leadInTo (const Idea& idea) const
 {
-    if (idea.lead.empty())
+    if (idea.lead.empty() && ! idea.goesStraight)
         return {};
 
     auto end = Engine::merged (Engine::normal (loop.chords, loop.beatsPerBar), idea.lead);
@@ -660,7 +690,8 @@ Progression HarmonyIdeasNode::leadInTo (const Idea& idea) const
 void HarmonyIdeasNode::startPlaying (std::vector<Score::Part> newParts, bool isIdea, double repeatsFrom)
 {
     const int genre = genreParam->getIndex();
-    auto score = Score::make (newParts, getSound (genre).rhythm, Groove::forGenre (getGenres()[(size_t) genre].id), loop.beatsPerBar, loop.bpm);
+    auto score = Score::make (newParts, getSound (genre).rhythm, Groove::forGenre (getGenres()[(size_t) genre].id), loop.beatsPerBar, loop.bpm,
+                              (Playing) playingParam->getIndex(), loop.sixEight);
     if (score.spans.empty() || isBypassed.load())
         return;
     shownScore = std::move (score);
@@ -726,6 +757,8 @@ void HarmonyIdeasNode::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("muteInput", muteInputParam->isOn());
     xml.setAttribute ("drums", drumsParam->isOn());
     xml.setAttribute ("bass", bassParam->isOn());
+    xml.setAttribute ("section", sectionParam->getIndex());
+    xml.setAttribute ("chords", playingParam->getIndex());
 
     if (hasLoop())
     {
@@ -735,6 +768,7 @@ void HarmonyIdeasNode::getStateInformation (juce::MemoryBlock& destData)
         saved->setAttribute ("keyChosen", loop.homeIsChosen);
         saved->setAttribute ("bpm", loop.bpm);
         saved->setAttribute ("beatsPerBar", loop.beatsPerBar);
+        saved->setAttribute ("sixEight", loop.sixEight);
         for (const auto& c : loop.chords)
         {
             auto* const chord = saved->createNewChildElement ("CHORD");
@@ -766,6 +800,8 @@ void HarmonyIdeasNode::setStateInformation (const void* data, int sizeInBytes)
     muteInputParam->set (xml->getBoolAttribute ("muteInput", true) ? 1.0f : 0.0f);
     drumsParam->set (xml->getBoolAttribute ("drums", true) ? 1.0f : 0.0f);
     bassParam->set (xml->getBoolAttribute ("bass", true) ? 1.0f : 0.0f);
+    sectionParam->set ((float) juce::jlimit (0, getSectionNames().size() - 1, xml->getIntAttribute ("section")));
+    playingParam->set ((float) juce::jlimit (0, getPlayingNames().size() - 1, xml->getIntAttribute ("chords")));
 
     Loop read;
     if (const auto* const saved = xml->getChildByName ("LOOP"))
@@ -779,6 +815,7 @@ void HarmonyIdeasNode::setStateInformation (const void* data, int sizeInBytes)
         read.beatsPerBar = std::round (numberIn ("beatsPerBar", 3.0, 7.0, 4.0));
         read.home = { juce::jlimit (0, 11, saved->getIntAttribute ("tonic")), (Mode) juce::jlimit (0, 7, saved->getIntAttribute ("mode")) };
         read.homeIsChosen = saved->getBoolAttribute ("keyChosen");
+        read.sixEight = saved->getBoolAttribute ("sixEight");
 
         for (const auto* c : saved->getChildWithTagNameIterator ("CHORD"))
         {

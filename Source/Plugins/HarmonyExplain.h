@@ -161,7 +161,6 @@ private:
 
     static bool isAnyOf (Family f, std::initializer_list<Family> of)    { return std::find (of.begin(), of.end(), f) != of.end(); }
     static bool isMinorish (const Chord& c)     { return isAnyOf (c.family(), { Family::minor, Family::diminished, Family::halfDiminished }); }
-    static bool isMinorKey (const Home& k)      { return k.isMinor() || k.mode == Mode::harmonicMinor; }
     static bool pulls (const Chord& c)          { return isAnyOf (c.family(), { Family::dominant, Family::altered }); }
     static bool isMajorish (const Chord& c)     { return isAnyOf (c.family(), { Family::major, Family::dominant, Family::altered }); }
     static bool has (const Chord& c, int interval)
@@ -209,7 +208,7 @@ private:
         const auto& t = prog[next];
         const auto N = [&home] (const Chord& x) { return Harmony::nameOf (x, home); };
         const int T = home.tonic, d = wrap (c.root - T), up = wrap (t.root - c.root);
-        const bool inKey = within (tonesOf (c), home.scale()), minor = isMinorKey (home), isDominant = pulls (c), isHome = t.root == T;
+        const bool inKey = within (tonesOf (c), home.scale()), minor = home.isMinor(), isDominant = pulls (c), isHome = t.root == T;
         const auto tail = addedTo (c), to = degreeOf (t, home), third = noteName (c, 4, home), tonic = spell (T, home);
 
         Explained e { degreeOf (c, home) + tail, "", Device::none };
@@ -399,6 +398,12 @@ private:
                 else
                     text += N (two) + " – " + N (five) + " is the two-five of the new key, and its pull is strong enough to take the ear along.";
             }
+            else if (idea.lead.size() == 1 && idea.lead[0].family() == Family::diminished)
+                text += N (idea.lead[0]) + " leads there. Its notes are evenly spaced, so any of them can be the leading note: here it's " + spell (idea.lead[0].root, h, true) + ", a semitone below " + S (h.tonic) + ".";
+            else if (idea.lead.size() == 1)
+                text += N (idea.lead[0]) + " is the five of the new key, and its pull is enough to take the ear along.";
+            else if (idea.goesStraight)
+                text += "Nothing prepares it: the new key is simply there, and the ear catches up within a chord or two.";
             add ("Changing key", text, "The two keys share " + counted (shared, "note") + " of seven, so " + (shared <= 4 ? "the change feels like a new place rather than a new shade." : "the change is gentle.")
                                            + (isAnyStep (h.tonic - old.tonic) ? " Keys a third apart like these lift a chorus without the obvious push of a key change by a semitone." : ""));
         }
@@ -583,7 +588,7 @@ private:
         {
             const auto &c = p[i], &t = p[after (i)];
             const int d = wrap (c.root - h.tonic), to = wrap (t.root - h.tonic);
-            if (d == 7 && isMajorish (c) && to == (isMinorKey (h) ? 8 : 9) && isMinorish (t) != isMinorKey (h))
+            if (d == 7 && isMajorish (c) && to == (h.isMinor() ? 8 : 9) && isMinorish (t) != h.isMinor())
                 add ("A deceptive turn", N (c) + " promises home, but " + N (t) + " comes instead. It works because the two have most of their notes in common, so it's a near miss rather than a mistake.",
                      "It's a way to keep a section going when it could have ended: do it once, then go home properly the second time.");
             if (info[i].device == Device::five) device (i);

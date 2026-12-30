@@ -26,6 +26,8 @@ static void check (const std::string& what, bool ok)
     failures += ok ? 0 : 1;
 }
 
+static bool isOneOf (const std::string& x, std::initializer_list<const char*> of)    { return std::any_of (of.begin(), of.end(), [&x] (const char* o) { return x == o; }); }
+
 static void checkIs (const std::string& what, const std::string& actual, const std::string& expected)
 {
     check (what + ": " + actual + (actual == expected ? "" : ", expected " + expected), actual == expected);
@@ -40,6 +42,85 @@ static Progression typed (const std::string& text, double bar = 4.0)
 static std::string keyName (const Home& h)    { return spell (h.tonic, h) + " " + nameOf (h.mode); }
 
 //==============================================================================
+/** Keys, chords over other basses, ways to other keys, and sections. */
+static void testSections (const Data& data)
+{
+    std::printf ("Keys and sections\n");
+    const auto keyOf = [] (const char* chords) { return keyName (LoopFinding::keyOf (typed (chords), true)); };
+    checkIs ("a blues in ninths", keyOf ("C9 % F9 G9"), keyOf ("C7 % F7 G7"));
+    checkIs ("a thirteenth leads home as a seventh does", keyOf ("G13 % Cmaj9 %"), keyOf ("G7 % Cmaj7 %"));
+    check ("which is C major", LoopFinding::keyOf (typed ("G13 % Cmaj9 %"), true) == homeAt (0));
+
+    // A chord over another bass has its root above it
+    {
+        Voicer voicer;
+        int rootless = 0, off = 0;
+        for (int q = 0; q < numQualities; ++q) for (int root = 0; root < 12; ++root) for (int bass = 0; bass < 12; ++bass)
+        {
+            const auto c = Chord { root, q }.over (bass);
+            for (const auto& s : voicer.shapesFor (c))
+            {
+                rootless += bass != root && std::none_of (s.begin(), s.end(), [root] (int n) { return wrap (n) == root; });
+                off += std::any_of (s.begin(), s.end(), [&c] (int n) { return ! within (bit (n), c.notes()); });
+            }
+            off += voicer.shapesFor (c).empty();
+        }
+        check ("every chord over any bass has its root, and only its own notes", rootless == 0 && off == 0);
+    }
+
+    Engine engine (data);
+    const auto ask = [&] (const std::string& genre, const char* chords, Section section, const Home* home = nullptr)
+    {
+        Request r;
+        r.loop = Engine::normal (typed (chords), 4.0);
+        r.home = home != nullptr ? *home : LoopFinding::keyOf (r.loop, true);
+        r.genre = genre;
+        for (const auto& g : data.genres) if (g.name == genre) r.richness = g.richness;
+        if (genre == "any") r.richness = Engine::richnessOf (r.loop);
+        r.section = section;
+        r.wanted = { 1, 1, 18 };
+        auto all = engine.ideas (r);
+        all.erase (std::remove_if (all.begin(), all.end(), [] (const Idea& i) { return i.kind != Kind::go; }), all.end());
+        return all;
+    };
+
+    // Harmonic minor is a minor key
+    const Home a { 9, Mode::harmonicMinor };
+    int asMajor = 0;
+    for (const auto& i : ask ("any", "Am Dm E7 Am", Section::any, &a)) asMajor += i.family == "climb" && i.prog[0].root == 11;
+    check ("harmonic minor counts as minor", a.isMinor() && a.relative() == 0 && asMajor == 0);
+
+    const char* const loops[] { "C Am F G", "Am F C G", "Dm7 G7 Cmaj7 A7", "C7 F7 C7 G7", "Em % C D", "G F C G" };
+    int few = 0, wrong = 0, twoFives = 0, jazzWithout = 0, keys = 0, straight = 0, lifts = 0, lists = 0;
+    for (const auto& genre : data.genres) for (const auto* chords : loops)
+    {
+        const auto home = LoopFinding::keyOf (typed (chords), true);
+        for (auto section : { Section::any, Section::preChorus, Section::chorus, Section::bridge, Section::ending })
+        {
+            const auto ideas = ask (genre.name, chords, section);
+            ++lists;
+            if (ideas.size() < 6) { ++few; std::printf ("       %s, %s, section %d: %d\n", genre.name.c_str(), chords, (int) section, (int) ideas.size()); }
+            for (const auto& i : ideas)
+            {
+                if (section == Section::ending)    wrong += i.prog.back().root != home.tonic;
+                if (section == Section::preChorus) wrong += i.prog.back().root == home.tonic || i.home.tonic == wrap (home.tonic + 1);
+                if (section == Section::bridge)    wrong += i.prog.front().root == home.tonic && i.prog.front().root == typed (chords)[0].root;
+                wrong += i.goesStraight && ! i.lead.empty();
+                lifts += startsWith (i.family, "lift");
+                if (! startsWith (i.family, "key") && ! startsWith (i.family, "half:key")) continue;
+                ++keys;
+                straight += i.goesStraight;
+                if (isOneOf (genre.name, { "pop", "rock", "metal", "house", "classical", "film score" })) twoFives += i.lead.size() == 2;
+                if (genre.name == "jazz") jazzWithout += i.lead.size() != 2;
+            }
+        }
+    }
+    std::printf ("       %d lists, %d changes of key, %d straight there, %d lifts\n", lists, keys, straight, lifts);
+    check ("six or more for every section", few == 0);
+    check ("each does what its section should", wrong == 0);
+    check ("no two-fives where they'd sound like jazz, and always in jazz", twoFives == 0 && jazzWithout == 0 && straight > 0 && lifts > 0);
+}
+
 static void testIdeas (const Data& data)
 {
     std::printf ("Ideas\n");
@@ -344,6 +425,70 @@ static void testPlayer()
     }
     std::printf ("       loudest %.3f\n", (double) loudest);
     check ("at any rate and tempo", finite && loudest < 1.0f);
+}
+
+/** Each way of playing, in three, 6/8 and four. */
+static void testPlaying (const Data& data)
+{
+    std::printf ("Ways of playing\n");
+    Voicer voicer;
+    const auto part = [&voicer] (Progression p) { Score::Part out { p, {} }; double cost = 0.0; voicer.voice (p, 0, out.shapes, cost); return out; };
+    bool inside = true, everyChord = true, sounds = true, apart = true, own = true;
+    float loudest = 0.0f;
+    for (const auto& genre : data.genres)
+    {
+        const auto& groove = Groove::forGenre (genre.name);
+        for (const auto& [bar, sixEight] : { std::pair (3.0, false), std::pair (3.0, true), std::pair (4.0, false), std::pair (5.0, false) })
+        {
+            const auto p = part ({ { 9, minorTriad, bar }, { 5, major7, bar - 1.0 }, { 0, triad, 1.0 }, { 7, nineSus, bar } });
+            for (auto playing : { Playing::genre, Playing::rhythm, Playing::held, Playing::arpeggio, Playing::offbeat })
+            {
+                const auto score = Score::make ({ p }, genre.rhythm, groove, bar, 120.0, playing, sixEight);
+                for (const auto& h : score.hits) inside = inside && h.at >= 0.0 && h.at < score.beats;
+                for (const auto& n : score.notes)
+                {
+                    inside = inside && n.at >= 0.0 && n.at < score.beats && n.beats > 0.0;
+                    own = own && (n.isBass || playing == Playing::genre || n.isHeld == (playing == Playing::held));
+                }
+                for (const auto& s : score.spans)
+                    everyChord = everyChord && std::any_of (score.notes.begin(), score.notes.end(), [&s] (const auto& n) { return ! n.isBass && n.at >= s.from - .01 && n.at < s.to; });
+                if (genre.name != "pop" && genre.name != "film score") continue;       // the sound's the same for all
+                Player player;
+                player.prepare (44100.0);
+                player.play (&score);
+                std::vector<float> l (44100 * 3), r (l.size());
+                player.add (l.data(), r.data(), (int) l.size(), 1.0f, 1.0f);
+                float peak = 0.0f;
+                for (float x : l) { sounds = sounds && std::isfinite (x); peak = std::max (peak, std::abs (x)); }
+                sounds = sounds && peak > .02f;
+                loudest = std::max (loudest, peak);
+            }
+        }
+        const auto threes = groove.inThree (false), sixes = groove.inThree (true);
+        apart = apart && threes.drums.empty() == groove.drums.empty() && (std::string (threes.bass) != sixes.bass || threes.rhythm != sixes.rhythm || genre.name == "film score");
+        for (const auto* g : { &threes, &sixes }) for (const auto& l : g->drums) if (const auto n = std::string (l.hits).size(); n != 9 && n != 12 && n != 24) apart = false;
+    }
+    std::printf ("       loudest %.3f\n", (double) loudest);
+    check ("within the score, and every chord heard", inside && everyChord);
+    check ("held on the strings, the rest on the piano", own);
+    check ("3/4 isn't 6/8, and both are whole bars", apart);
+    check ("each sounds, and none too loud", sounds && loudest < 1.0f);
+
+    // Held notes come and go without clicks
+    const auto held = Score::make ({ part (typed ("Am F C G")) }, { 0 }, Groove::forGenre ("classical"), 4.0, 120.0, Playing::held);
+    Player player;
+    player.setHeard (false, false);
+    player.prepare (48000.0);
+    player.play (&held);
+    std::vector<float> l (48000 * 9), r (l.size());
+    player.add (l.data(), r.data(), 48000 * 5, 1.0f, 1.0f);
+    player.play (nullptr);
+    player.add (l.data() + 48000 * 5, r.data() + 48000 * 5, 48000 * 4, 1.0f, 1.0f);
+    float rough = 0.0f, left = 0.0f;
+    for (size_t i = 2; i < l.size(); ++i) rough = std::max (rough, std::abs (l[i] - 2 * l[i - 1] + l[i - 2]));
+    for (size_t i = l.size() - 4800; i < l.size(); ++i) left = std::max (left, std::abs (l[i]));
+    std::printf ("       roughest %.5f, left at the end %.5f\n", (double) rough, (double) left);
+    check ("no click as they change or stop, and silent after", rough < .005f && left < .001f);
 }
 
 /** Every genre's drums and bass, in every meter. */
@@ -742,17 +887,15 @@ int main (int argc, char** argv)
         std::printf ("FAILED can't read the data\n");
         return 1;
     }
-    testIdeas (data);
-    testLoops();
-    testLast();
-    testText();
-    testPlayer();
-    testGrooves (data);
-    testUnfinished (data);
-    testTheory (data);
-    testGuitar();
-    testMidi();
-    testLimits();
+    // All of it, or one of the parts run.sh runs side by side
+    const int part = argc > 2 ? std::atoi (argv[2]) : 0;
+    const auto isIn = [part] (int p) { return part == 0 || part == p; };
+    if (isIn (1)) testIdeas (data);
+    if (isIn (2)) testSections (data);
+    if (isIn (3)) { testPlayer(); testPlaying (data); testUnfinished (data); testGuitar(); }
+    if (isIn (4)) testGrooves (data);
+    if (isIn (5)) testTheory (data);
+    if (isIn (6)) { testLoops(); testLast(); testText(); testMidi(); testLimits(); }
     std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -35,7 +35,7 @@
 #include "HarmonyTheory.h"
 
 /**
-    Plays progressions on an electric piano, a bass and drums, for Harmony Ideas: a Score is worked out
+    Plays progressions on an electric piano or soft strings, a bass and drums, for Harmony Ideas: a Score is worked out
     beforehand, and a Player goes round it until it's told to stop. The Player's for the audio thread:
     it neither allocates nor locks.
 */
@@ -43,7 +43,7 @@ namespace Harmony
 {
 struct Score
 {
-    struct Note { double at, beats; int note; float velocity; bool isBass; int strum; };    // in beats, and its place in the chord
+    struct Note { double at, beats; int note; float velocity; bool isBass; int strum; bool isHeld = false; };    // in beats, its place in the chord, and whether it's on the held sound
     struct Span { double from, to; int part, index; Chord chord; Shape shape; int bass; };
 
     struct Hit { double at; Drum drum; float velocity; };
@@ -57,9 +57,18 @@ struct Score
 
     struct Part { Progression chords; std::vector<Shape> shapes; };
 
-    /** The parts in order, their chords played where the genre has them in the bar, with its drums and bass. */
-    static Score make (const std::vector<Part>& parts, const std::vector<double>& rhythm, const Groove& groove, double beatsPerBar, double tempo)
+    /** The parts in order, their chords played where the genre has them in the bar, or as they're asked to be,
+        with its drums and bass. In bars of three, they go as in 3/4 or 6/8. */
+    static Score make (const std::vector<Part>& parts, const std::vector<double>& genreRhythm, const Groove& genreGroove, double beatsPerBar, double tempo,
+                       Playing playing = Playing::genre, bool sixEight = false)
     {
+        const bool isThree = isAbout (beatsPerBar, 3.0);
+        const auto groove = isThree ? genreGroove.inThree (sixEight) : genreGroove;
+        const auto& rhythm = isThree ? groove.rhythm : genreRhythm;
+        if (playing == Playing::genre) playing = groove.playing;
+        // Halfway through a beat, or later in triplets
+        const double half = ! (isThree && sixEight) && (groove.feel == Feel::jazz || groove.feel == Feel::blues) ? 2.0 / 3.0 : .5;
+
         Score s;
         s.bpm = tempo;
         int last = 40;
@@ -73,16 +82,52 @@ struct Score
                 s.spans.push_back ({ from, to, (int) p, (int) i, chord, shape, last });
                 s.beats = to;
 
-                std::vector<double> hits { from };
-                for (int bar = (int) (from / beatsPerBar); bar * beatsPerBar < to; ++bar)
-                    for (double h : rhythm)
-                        if (const double at = bar * beatsPerBar + h; h < beatsPerBar && at >= from + .6 && at < to - .2)
-                            hits.push_back (at);
-                for (size_t h = 0; h < hits.size(); ++h)
+                const auto play = [&] (double at, double length, float velocity, bool isHeld = false)
                 {
-                    const double gap = (h + 1 < hits.size() ? hits[h + 1] : to) - hits[h];
                     for (int n = 0; n < 4; ++n)
-                        s.notes.push_back ({ hits[h], gap * .94, shape[(size_t) n], (h == 0 ? .85f : .6f) * (n == 3 ? 1.08f : .92f), false, n });
+                        s.notes.push_back ({ at, length, shape[(size_t) n], velocity * (n == 3 ? 1.08f : .92f), false, isHeld ? 0 : n, isHeld });
+                };
+
+                if (playing == Playing::held)
+                    play (from, (to - from) * .97, .8f, true);
+                else if (playing == Playing::arpeggio)
+                {
+                    // Up and back, an eighth each, ringing on under the next few
+                    static constexpr int inFour[] { 0, 1, 2, 3, 1, 2, 3, 2 }, inThree[] { 0, 1, 2, 3, 2, 1 };
+                    int k = 0;
+                    for (double beat = from; beat < to - 1.0e-9; beat += .5, ++k)
+                    {
+                        const double whole = std::floor (beat + 1.0e-9), at = beat - whole > .25 ? whole + half : beat;
+                        if (at >= to - .05) break;
+                        const int n = isThree ? inThree[k % 6] : inFour[k % 8];
+                        s.notes.push_back ({ at, std::min (1.5, to - at) * .97, shape[(size_t) n], k == 0 ? .95f : k % 2 == 0 ? .8f : .7f, false, 0 });
+                    }
+                }
+                else if (playing == Playing::offbeat)
+                {
+                    // Between the beats, or on a waltz's two and three, or 6/8's last two of each three
+                    std::vector<double> places;
+                    if (isThree) places = sixEight ? std::vector<double> { .5, 1, 2, 2.5 } : std::vector<double> { 1, 2 };
+                    else for (int b = 0; b < beatsPerBar; ++b) places.push_back (b + half);
+                    bool any = false;
+                    for (int bar = (int) (from / beatsPerBar); bar * beatsPerBar < to; ++bar)
+                        for (double place : places)
+                            if (const double at = bar * beatsPerBar + place; at >= from - 1.0e-9 && at < to - .1)
+                            {
+                                play (at, .3, .8f);
+                                any = true;
+                            }
+                    if (! any) play (from, .3, .8f);
+                }
+                else
+                {
+                    std::vector<double> hits { from };
+                    for (int bar = (int) (from / beatsPerBar); bar * beatsPerBar < to; ++bar)
+                        for (double h : rhythm)
+                            if (const double at = bar * beatsPerBar + h; h < beatsPerBar && at >= from + (isThree ? .45 : .6) && at < to - .2)
+                                hits.push_back (at);
+                    for (size_t h = 0; h < hits.size(); ++h)
+                        play (hits[h], ((h + 1 < hits.size() ? hits[h + 1] : to) - hits[h]) * .94, h == 0 ? .85f : .6f);
                 }
             }
         s.addBass (groove, beatsPerBar);
@@ -117,11 +162,14 @@ struct Score
     }
 
 private:
-    static bool isEven (double beatsPerBar)     { return std::abs (beatsPerBar - 4.0) < 1.0e-9; }
+    static bool isAbout (double a, double b)     { return std::abs (a - b) < 1.0e-9; }
+
+    /** Whether there are patterns for it: in five and seven it's kept simple. */
+    static bool hasPatterns (double beatsPerBar)  { return isAbout (beatsPerBar, 4.0) || isAbout (beatsPerBar, 3.0); }
 
     void addBass (const Groove& groove, double beatsPerBar)
     {
-        const std::string pattern = isEven (beatsPerBar) ? groove.bass : "";
+        const std::string pattern = hasPatterns (beatsPerBar) ? groove.bass : "";
         const bool startsWithRest = ! pattern.empty() && pattern[0] == ' ';
         for (size_t i = 0; i < spans.size(); ++i)
         {
@@ -171,7 +219,7 @@ private:
 
     void addDrums (const Groove& groove, double beatsPerBar)
     {
-        if (! isEven (beatsPerBar))
+        if (! hasPatterns (beatsPerBar))
         {
             const auto bar = groove.inOddBar ((int) beatsPerBar);
             for (double from = 0.0; from < beats; from += beatsPerBar)
@@ -314,7 +362,7 @@ private:
 
     struct Voice
     {
-        bool active = false, isBass = false;
+        bool active = false, isBass = false, isHeld = false;
         double phase = 0.0, step = 0.0, tinePhase = 0.0, tineStep = 0.0;
         float gain = 0, body = 1, bodyFall = 1, bend = 0, bendFall = 1, second = 0, secondFall = 1, attack = 0, attackStep = 1, release = 1, releaseFall = 1;
         int wait = 0, left = 0;
@@ -364,6 +412,7 @@ private:
         *v = {};
         v->active = true;
         v->isBass = note.isBass;
+        v->isHeld = note.isHeld;
         v->step = f / rate;
         v->wait = (int) (.004 * note.strum * rate);
         v->left = std::max (1, (int) (note.beats * 60.0 / score->bpm * rate));
@@ -375,6 +424,13 @@ private:
             v->second = .3f;    v->secondFall = fall (3.0);
             v->attackStep = (float) (1.0 / (.006 * rate));
             v->releaseFall = fall (60.0);
+        }
+        else if (note.isHeld)       // soft strings: two of each note, not quite together
+        {
+            v->gain = .5f * note.velocity * (float) std::pow (330.0 / f, .15);
+            v->tineStep = 1.0035 * f / rate;
+            v->attackStep = (float) (1.0 / (.15 * rate));
+            v->releaseFall = fall (7.0);
         }
         else
         {
@@ -398,6 +454,11 @@ private:
         const float fundamental = sine (v.phase);
         if (v.isBass)
             x = fundamental + v.bend * sine (wrapped (2.0 * v.phase)) + v.second * sine (wrapped (3.0 * v.phase));
+        else if (v.isHeld)
+        {
+            x = fundamental + sine (v.tinePhase) + .4f * (sine (wrapped (2.0 * v.phase)) + sine (wrapped (2.0 * v.tinePhase))) + .16f * (sine (wrapped (3.0 * v.phase)) + sine (wrapped (3.0 * v.tinePhase)));
+            v.tinePhase = wrapped (v.tinePhase + v.tineStep);
+        }
         else
         {
             x = v.body * sine (wrapped (v.phase + (double) (v.bend * fundamental))) + v.second * sine (v.tinePhase);

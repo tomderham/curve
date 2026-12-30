@@ -50,13 +50,17 @@ namespace Harmony
 enum class Kind { color, swap, go };
 enum class Near { familiar, mixed, surprising };
 
+/** What a new section's for. */
+enum class Section { any, preChorus, chorus, bridge, ending };
+
 struct Idea
 {
     Kind kind = Kind::swap;
     std::string family, title, why;
     Progression prog;
     Home home;
-    Progression lead;               // for a new section: the chords that lead there, in place of the loop's end
+    Progression lead;               // for a new section: the chords that lead there, in place of the loop's end,
+    bool goesStraight = false;      // or it's in another key with none
     std::vector<Shape> shapes;      // how each chord's played, above its bass
 
     // For a new section: whether its chords are new, or it leaves from the middle of the loop, or it's the
@@ -175,6 +179,7 @@ struct Request
     double beatsPerBar = 4.0;       // quarter notes
     std::string genre = "any";
     Near near = Near::mixed;
+    Section section = Section::any;
     double richness = 1.0;
     std::array<int, 3> wanted { 1, 4, 2 };      // of each kind
 };
@@ -265,6 +270,12 @@ public:
                 if (judge (idea))
                 {
                     rate (idea);
+                    if (kind == Kind::go && req.section != Section::any)
+                    {
+                        const double suited = suits (idea);
+                        if (suited <= 0.0) continue;
+                        idea.score += suited;
+                    }
                     pool.push_back (std::move (idea));
                 }
             }
@@ -1243,11 +1254,12 @@ private:
             const auto& feels = toMinor ? inMinor : inMajor;
             for (size_t j = 0; j < feels.size(); ++j)
             {
-                const auto both = nameOf (two, h) + (most == 4 ? " belongs to both keys, so it opens the door" : " and " + nameOf (five, h) + " lead the way");
+                const auto prog = asPlain (dressed (from (feels[j].spec, h.tonic, f, true), h, lv));
+                const auto way = wayTo (h, step, two, five, most == 4, prog[0]);
                 auto& idea = add (Kind::go, "key+" + std::to_string (step) + (toMinor ? "m" : "") + "+sec" + (toMinor ? "1" : "0") + std::to_string (j),
-                                  "Into " + spell (h.tonic, h) + (toMinor ? " minor" : " major"), std::string ("The next section is ") + kind + ", and " + feels[j].feel + ". " + both + ".",
-                                  asPlain (dressed (from (feels[j].spec, h.tonic, f, true), h, lv)), h);
-                idea.lead = { two, five };
+                                  "Into " + spell (h.tonic, h) + (toMinor ? " minor" : " major"), std::string ("The next section is ") + kind + ", and " + feels[j].feel + ". " + way.why, prog, h);
+                idea.lead = way.lead;
+                idea.goesStraight = way.lead.empty();
                 idea.score = 1.5 * shared + (isAny (step, { 3, 8, 9, 4 }) ? 0.8 : 0.0) + (toMinor != minor ? 0.5 : 0.0) - 0.12 * std::abs (count (h.scale() & scale) - 4);
             }
         }
@@ -1259,8 +1271,148 @@ private:
 
         turnMoves();
         ownMoves();
+        liftMoves();
+        if (req.section == Section::ending) endings();
         knownMoves();
         inKeyMoves();
+    }
+
+    struct Way { Progression lead; std::string why; };
+
+    /** How to get to another key, as the genre does it: by its two and five, by its five alone, by a
+        diminished seventh, or straight there. */
+    Way wayTo (const Home& key, int step, const Chord& two, const Chord& five, bool isPivot, const Chord& first) const
+    {
+        const bool byTwoFive = req.genre == "any" ? ! isZero (level) : isOne (req.genre, { "jazz", "blues", "bossa nova", "latin", "neo-soul", "R&B", "gospel", "city pop", "soul & funk", "lo-fi hip hop" });
+        if (byTwoFive)
+            return { { two, five }, nameOf (two, key) + (isPivot ? " belongs to both keys, so it opens the door." : " and " + nameOf (five, key) + " lead the way.") };
+
+        // The highest note of the first chord that's in the one before too
+        const auto& last = start.back();
+        int shared = -1;
+        for (int i : infoFor (first.quality).tones) if (within (bit (first.root + i), last.notes())) shared = i;
+        const bool isThird = isAny (step, { 3, 4, 8, 9 }), isScore = isOne (req.genre, { "classical", "film score", "game score", "prog rock" });
+        if (isThird && shared >= 0)
+            return { {}, "It goes straight there: " + noteName (first, shared, key) + " is in both " + N (last) + " and " + nameOf (first, key) + ", and carries the ear across." };
+        if (isScore)
+        {
+            const Chord turn { wrap (key.tonic + 11), diminished7, two.beats, -1, true };
+            return { { turn }, nameOf (turn, key) + " is the way in: a diminished seventh can turn towards almost any key." };
+        }
+        if (isAny (step, { 1, 2 }))
+            return { {}, "It goes straight there, with nothing to announce it: that's the lift." };
+        const Chord push { five.root, isZero (level) ? (int) triad : (int) seven, five.beats, -1, true };
+        return { { push }, nameOf (push, key) + ", the new key's five, leads the way." };
+    }
+
+    /** The song's own loop, moved up: the plainest change of key there is. */
+    void liftMoves()
+    {
+        if (beatsIn (start) < 2 * bar) return;
+        for (int step : { 1, 2 })
+        {
+            const Home h { wrap (home.tonic + step), home.mode };
+            auto prog = start;
+            for (auto& c : prog)
+            {
+                c.root = wrap (c.root + step);
+                if (c.bass >= 0) c.bass = wrap (c.bass + step);
+            }
+            const std::string by = step == 1 ? "a semitone" : "a tone";
+            auto& idea = add (Kind::go, "lift+" + std::to_string (step), "Your loop, up " + by,
+                              "The same chords, all " + by + " higher, in " + spell (h.tonic, h) + " " + nameOf (h.mode) + ". No preparation: it lifts the last chorus, and the tune can stay as it is.", marked (prog), h);
+            idea.from = Idea::From::own;
+            idea.goesStraight = true;
+        }
+    }
+
+    /** Ways to finish: each comes to rest at home. */
+    void endings()
+    {
+        const double lv = isZero (level) ? 0.0 : std::max (1.0, level), f = bar / 4;
+        const auto finish = [&] (const char* family, const char* title, const char* why, const std::vector<Spec>& spec, int still = -1)
+        {
+            auto prog = from (spec, home.tonic, f);
+            for (size_t i = 0; i < prog.size(); ++i) if (spec[i].degree == still) prog[i].bass = home.tonic;
+            prog = marked (asPlain (dressed (prog, home, lv)));
+            add (Kind::go, std::string ("end:") + family, title, worded (why, prog, home), prog, home);
+        };
+        if (home.isMinor())
+        {
+            finish ("home", "The plain way home", "{0} and {1} lead to {2}, which gets two bars to settle.", { { 5, minorTriad, 4 }, { 7, seven, 4 }, { 0, minorTriad, 8 } });
+            finish ("light", "Major at the last moment", "{0} and {1} promise {T} minor, and {2} arrives instead: one note higher in the middle, and the sun's out.", { { 5, minorTriad, 4 }, { 7, triad, 4 }, { 0, triad, 8 } });
+            finish ("rise", "Home from below", "{0} and {1} climb by whole tones to {2}.", { { 8, triad, 4 }, { 10, triad, 4 }, { 0, minorTriad, 8 } });
+            finish ("amen", "Over a still bass", "{T} stays in the bass while {r0} minor gives way to {1}, twice.", { { 5, minorTriad, 4 }, { 0, minorTriad, 4 }, { 5, minorTriad, 4 }, { 0, minorTriad, 4 } }, 5);
+            finish ("fall", "Down from the six", "{0} drops a semitone to {1}, and {1} lets go to {2}.", { { 8, triad, 4 }, { 7, seven, 4 }, { 0, minorTriad, 8 } });
+        }
+        else
+        {
+            finish ("home", "The plain way home", "{0} and {1} lead to {2}, which gets two bars to settle.", { { 2, minorTriad, 4 }, { 7, triad, 4 }, { 0, triad, 8 } });
+            finish ("shade", "The long goodbye", "{0} turns to {1}, and one falling note leads back to {2}.", { { 5, triad, 4 }, { 5, minorTriad, 4 }, { 0, triad, 8 } });
+            finish ("rise", "Home from the minor side", "{0} and {1} are borrowed from {T} minor, and climb by whole tones to a bright {2}.", { { 8, triad, 4 }, { 10, triad, 4 }, { 0, triad, 8 } });
+            finish ("amen", "Over a still bass", "{T} stays in the bass while {r0} gives way to {1}, twice.", { { 5, triad, 4 }, { 0, triad, 4 }, { 5, triad, 4 }, { 0, triad, 4 } }, 5);
+            finish ("soft", "Without the five", "{0} and {1} drift down to {2}. Nothing pushes, so it ends as softly as it can.", { { 5, triad, 4 }, { 2, minorTriad, 4 }, { 0, triad, 8 } });
+        }
+        finish ("twice", "Not yet, then home", home.isMinor() ? "The first time, {1} goes to {2} instead of home. The second time it gets there." : "The first time, {1} goes to {2} instead of home. The second time it gets there.",
+                home.isMinor() ? std::vector<Spec> { { 5, minorTriad, 2 }, { 7, triad, 2 }, { 8, triad, 4 }, { 5, minorTriad, 2 }, { 7, triad, 2 }, { 0, minorTriad, 4 } }
+                               : std::vector<Spec> { { 5, triad, 2 }, { 7, triad, 2 }, { 9, minorTriad, 4 }, { 5, triad, 2 }, { 7, triad, 2 }, { 0, triad, 4 } });
+
+        // The loop's last two bars again, and home
+        if (const double total = beatsIn (start); total >= 2 * bar)
+        {
+            Progression ending;
+            double t = 0.0;
+            for (const auto& c : start)
+            {
+                if (t + c.beats > total - 2 * bar) ending.push_back (c.lasting (t + c.beats - std::max (t, total - 2 * bar)));
+                t += c.beats;
+            }
+            auto prog = ending;
+            prog.insert (prog.end(), ending.begin(), ending.end());
+            const auto rest = dressed ({ at (0, home.isMinor() ? minorTriad : triad, 2 * bar) }, home, level);
+            prog.insert (prog.end(), rest.begin(), rest.end());
+            add (Kind::go, "end:tag", "Say it again, and stop", "Your own last two bars, twice, and then " + N (rest[0]) + " to rest on.", marked (asPlain (prog)), home);
+        }
+    }
+
+    /** How well an idea does as the section that's asked for: none at all if it's 0 or less. */
+    double suits (const Idea& idea) const
+    {
+        const auto& first = idea.prog.front();
+        const auto& last = idea.prog.back();
+        const bool sameHome = idea.home.tonic == home.tonic, isMoved = ! sameHome && idea.home.majorKey() != home.majorKey();
+        const bool sevenRests = home.mode == Mode::blues || home.mode == Mode::mixolydian;
+        const auto isHome = [&] (const Chord& c) { return c.root == idea.home.tonic && c.low() == c.root && (sevenRests || ! isDominant (c.quality)); };
+        const auto degree = [&] (const Chord& c) { return wrap (c.root - idea.home.majorKey()); };
+        const bool isOpen = last.family() != Family::minor && (degree (last) == 7 || wrap (last.root - idea.home.tonic) == 7);
+        const auto family = moveOf (idea);
+        double atHome = 0.0;
+        for (const auto& c : idea.prog) if (isHome (c)) atHome += c.beats / beatsIn (idea.prog);
+
+        switch (req.section)
+        {
+            case Section::preChorus:        // holds home back, and ends asking for it
+                if (isMoved || isHome (last) || last.root == home.tonic || startsWith (family, "parallel")) return 0.0;
+                return (isOpen ? 1.6 : isAny (degree (last), { 5, 2 }) ? 0.6 : -0.4) - 1.5 * atHome - (isHome (first) ? 0.6 : 0.0) - std::max (0.0, idea.far - 0.3)
+                       + (isOne (family, { "climb", "buildup", "turnlift", "turnpush" }) ? 0.6 : 0.0);
+
+            case Section::chorus:           // arrives, and starts afresh
+                if (idea.from == Idea::From::middle || isOne (family, { "climb", "buildup" })) return 0.0;
+                return (isHome (first) ? 1.3 : degree (first) == 5 ? 0.9 : degree (first) == 0 ? 1.0 : degree (first) == 9 ? 0.6 : 0.0) + (atHome > 0.0 ? 0.4 : -0.5)
+                       + (startsWith (family, "lift") ? 0.4 : isMoved ? -0.3 : 0.0) - (sameHome ? 1.2 * std::max (0.0, idea.far - 0.3) : 0.0);
+
+            case Section::bridge:           // somewhere else, with home to come back to
+                if (first.root == start[0].root || startsWith (family, "lift") || startsWith (family, "own")) return 0.0;
+                return 0.6 + (isMoved ? 0.5 : 0.8 * (1.0 - 2.0 * atHome)) + (isOpen && ! isMoved ? 0.4 : 0.0) + (isOne (family, { "bridge", "fallout", "plateau", "slowjam", "relative" }) ? 0.5 : 0.0)
+                       - (idea.from == Idea::From::middle ? 0.8 : 0.0);
+
+            case Section::ending:           // comes to rest
+                return sameHome && isHome (last) ? 1.0 + (last.beats >= 2 * bar ? 0.4 : 0.0) : 0.0;
+
+            case Section::any:
+            default:
+                return 0.0;
+        }
     }
 
     /** For a plain song, without the sevenths that only add color. */
@@ -1357,12 +1509,13 @@ private:
         static const std::map<int, const char*> starts { { 9, "the relative minor" }, { 5, "the four" }, { 2, "the two" }, { 4, "the three" }, { 0, "the relative major" } };
         for (int one : { 9, 5, 2, 4, 0 }) for (int two : { 0, 2, 4, 5, 7, 9 }) for (int three : { 0, 2, 4, 5, 7, 9 }) for (int four : { 7, 5 })
         {
-            if ((one == 0 && ! home.isMinor()) || wrap (R + one) == start[0].root || one == two || two == three || three == four || one == four) continue;
+            const bool toChorus = req.section == Section::chorus;        // which starts at home as often as not
+            if ((one == 0 && ! home.isMinor() && ! toChorus) || (wrap (R + one) == start[0].root && ! toChorus) || one == two || two == three || three == four || one == four) continue;
             const auto prog = marked (asPlain (dressed ({ inKey (one, bar), inKey (two, bar), inKey (three, bar), inKey (four, bar) }, homeAt (R), level)));
             std::string names;
             for (const auto& c : prog) names += (names.empty() ? "" : ", ") + N (c);
             auto& idea = add (Kind::go, "path" + std::to_string (one), "From " + N (prog[0]) + " to " + N (prog[3]),
-                              "All in the key: " + names + ". It starts on " + starts.at (one) + (four == 7 ? " and stops on the five, which asks for whatever's next." : " and is left hanging on the four."), prog, home);
+                              "All in the key: " + names + ". It starts on " + (one == 0 && ! home.isMinor() ? "home" : starts.at (one)) + (four == 7 ? " and stops on the five, which asks for whatever's next." : " and is left hanging on the four."), prog, home);
             idea.from = Idea::From::inKey;
             idea.common = (four == 7 ? 0.1 : 0.0) + (one == 9 ? 0.1 : 0.0);
         }
@@ -1387,7 +1540,8 @@ private:
                 auto loop = l.loop;
                 std::rotate (loop.begin(), loop.begin() + (int) turn, loop.end());
                 const int first = wrap (loop[0].first + home.tonic - home.majorKey());
-                if (! isAny (first, { 5, 9, 2 }) || wrap (loop[0].first + home.tonic) == start[0].root) continue;
+                const bool toChorus = req.section == Section::chorus;
+                if (! (isAny (first, { 5, 9, 2 }) || (first == 0 && toChorus)) || (wrap (loop[0].first + home.tonic) == start[0].root && ! toChorus)) continue;
                 Progression prog;
                 for (const auto& [d, f] : loop) prog.push_back (at (d, f == 'm' ? minorTriad : f == 'M' ? triad : d == (home.isMinor() ? 2 : 11) ? halfDiminished7 : diminished7, bar));
                 prog = marked (dressed (prog, home, level));
@@ -1426,13 +1580,14 @@ private:
         for (size_t i = 0, size = made.size(); i < size; ++i)
         {
             const auto idea = made[i];
+            if (idea.goesStraight) continue;    // nothing to take the half
             if (! idea.lead.empty())            // to another key: its way there takes the whole half
             {
                 auto longer = idea;
                 longer.family = "half:" + idea.family;
                 longer.title += ", from halfway";
                 longer.from = Idea::From::middle;
-                for (auto& c : longer.lead) c.beats = bar;
+                for (auto& c : longer.lead) c.beats = 2 * bar / (double) longer.lead.size();
                 made.push_back (std::move (longer));
                 continue;
             }
@@ -1629,7 +1784,7 @@ private:
         if (i.styles != nullptr) return std::find (i.styles->begin(), i.styles->end(), req.genre) != i.styles->end() ? 1.0 : 0.0;
         const auto family = moveOf (i);
         const auto found = data.also.find (req.genre);
-        const auto parts = startsWith (family, "key") ? std::vector<std::string> { usualName (i) } : splitText (startsWith (family, "pair:") ? family.substr (5) : family, '+');
+        const auto parts = startsWith (family, "lift") ? std::vector<std::string> { "key" + family.substr (4) } : startsWith (family, "key") ? std::vector<std::string> { usualName (i) } : splitText (startsWith (family, "pair:") ? family.substr (5) : family, '+');
         if (found == data.also.end()) return 0.0;
         double sum = 0.0;
         for (const auto& p : parts) sum += found->second.count (p) > 0;
@@ -1667,6 +1822,7 @@ private:
     static std::set<std::string> familiesOf (const Idea& i)
     {
         const auto family = moveOf (i);
+        if (startsWith (family, "lift")) return { "key", "lift" };
         if (startsWith (family, "key"))
         {
             std::set<std::string> f { "key" };
@@ -1690,7 +1846,7 @@ private:
         std::vector<Idea> got;
         std::set<std::string> taken;
         const auto isStaple = [] (const Idea& i) { return startsWith (i.family, "staple"); };
-        const auto isKey = [] (const Idea& i) { return startsWith (moveOf (i), "key"); };
+        const auto isKey = [] (const Idea& i) { return startsWith (moveOf (i), "key") || startsWith (i.family, "lift"); };
         const auto isLate = [] (const Idea& i) { return startsWith (i.family, "late"); };
         const auto isPair = [] (const Idea& i) { std::set<std::pair<int, int>> s; for (const auto& c : i.prog) s.insert ({ c.root, (int) c.family() }); return s.size() == 2; };
         const auto drop = [&pool] (auto&& test) { pool.erase (std::remove_if (pool.begin(), pool.end(), test), pool.end()); };

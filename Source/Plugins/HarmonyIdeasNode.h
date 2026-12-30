@@ -67,6 +67,8 @@ public:
     struct GenreName { const char* id; const char* name; const char* group; };
     static const std::vector<GenreName>& getGenres();
     static const juce::StringArray& getNearNames();
+    static const juce::StringArray& getSectionNames();     // in the order of Harmony::Section
+    static const juce::StringArray& getPlayingNames();     // and Harmony::Playing
 
     /** How a genre's played, as in the engine's data, which is read only once there are ideas to work out. */
     struct Sound { double richness; std::vector<double> rhythm; };
@@ -82,6 +84,8 @@ public:
     InternalParameter& getMuteInputParameter() noexcept   { return *muteInputParam; } // while it plays
     InternalParameter& getDrumsParameter() noexcept       { return *drumsParam; }
     InternalParameter& getBassParameter() noexcept        { return *bassParam; }
+    InternalParameter& getSectionParameter() noexcept     { return *sectionParam; }   // what the Go ideas are for: an index into getSectionNames()
+    InternalParameter& getPlayingParameter() noexcept     { return *playingParam; }   // how chords are played: an index into getPlayingNames()
 
     /** Whether the genre has drums at all. */
     bool hasDrums() const                                 { return ! Harmony::Groove::forGenre (getGenres()[(size_t) genreParam->getIndex()].id).drums.empty(); }
@@ -96,6 +100,7 @@ public:
         Harmony::Home home;
         bool homeIsChosen = false;      // rather than worked out
         double bpm = 100.0, beatsPerBar = 4.0;
+        bool sixEight = false;          // bars of three quarters are 6/8 rather than 3/4
     };
     const Loop& getLoop() const noexcept        { return loop; }
     bool hasLoop() const noexcept               { return ! loop.chords.empty(); }
@@ -103,6 +108,7 @@ public:
     /** Changes it, e.g. a chord put right, and works out new ideas. Its key's worked out again unless it's chosen. */
     void setLoop (Loop newLoop);
     void setTempo (double bpm);
+    void setSixEight (bool);
     void setHome (const Harmony::Home&);
     void setHomeAutomatic();
 
@@ -138,6 +144,7 @@ public:
     const Ideas& getIdeas() const noexcept      { return ideas; }
     bool isThinking() const noexcept            { return wantedRequest != shownRequest; }
     int getIdeasNumber() const noexcept         { return wantedRequest; }        // a new one whenever they're worked out afresh
+    bool isOnlyGoNew() const noexcept           { return onlyGoIsNew; }          // the last time, so the others are as they were
     const juce::String& getIdeasError() const noexcept    { return ideasError; }
 
     /** Goes up whenever the loop, the ideas or what's been heard so far changes. */
@@ -159,6 +166,7 @@ public:
 
     /** The host's meter, for chords that aren't in a loop yet. */
     double beatsPerBarNow() const noexcept;
+    bool isSixEightNow() const noexcept         { return meterTop.load() == 6 && meterBottom.load() == 8; }
 
     /** The chord that's sounding: its place in what's being played, or -1. */
     int getPlayingSpan() const noexcept;
@@ -177,7 +185,7 @@ private:
     class Worker;
 
     void loopChanged (bool byUser);
-    void requestIdeas();
+    void requestIdeas (bool onlyGo = false);
     void startPlaying (std::vector<Harmony::Score::Part>, bool isIdea, double repeatsFrom = 0.0);
     void sendScore (double fromBeat);
     std::vector<Harmony::Heard> heardChords (const ChordListener::Snapshot&) const;
@@ -192,6 +200,8 @@ private:
     InternalParameter* muteInputParam = nullptr;
     InternalParameter* drumsParam = nullptr;
     InternalParameter* bassParam = nullptr;
+    InternalParameter* sectionParam = nullptr;
+    InternalParameter* playingParam = nullptr;
 
     // The message thread's
     Loop loop;
@@ -201,7 +211,8 @@ private:
     Ideas ideas;
     juce::String ideasError;
     Harmony::Voicer voicer;
-    int revision = 0, wantedRequest = 0, shownRequest = 0, shownGenre = 0, shownNear = 0;
+    int revision = 0, wantedRequest = 0, shownRequest = 0, shownGenre = 0, shownNear = 0, shownSection = 0;
+    bool onlyGoIsNew = false;
     bool windowVisible = false, listening = false, listenWanted = false, playsIdea = false;
     double lastHeard = 0.0, lastSettled = 0.0;
     juce::uint32 lastMoved = 0;

@@ -383,6 +383,8 @@ public:
         theory.setTooltip ("Shows why this idea works, in pictures and words");
         addAndMakeVisible (theory);
         addAndMakeVisible (strip);
+        section.setTooltip ("What the new section is for");
+        addChildComponent (section);
     }
 
     void show (Kind newKind, const Idea* newIdea, int place, int total, double beatsPerBar, const juce::String& messageIfNone, HarmonyIdeasNode& node)
@@ -427,6 +429,8 @@ public:
         back.setBounds (top.removeFromRight (30));
         top.removeFromRight (8);
         theory.setBounds (top.removeFromRight (theoryWidth));
+        top.removeFromRight (6);
+        section.setBounds (top.removeFromRight (sectionWidth));
         area.removeFromTop (4);
         strip.setBounds (area.withTrimmedBottom (whyHeight));     // taller in a taller window
     }
@@ -455,7 +459,7 @@ public:
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (12.0f));
         g.drawText (count, top.removeFromRight (countWidth), juce::Justification::centred);
-        top.removeFromRight (30 + 8 + theoryWidth + 6);
+        top.removeFromRight (30 + 8 + theoryWidth + 6 + (section.isVisible() ? sectionWidth + 6 : 0));
         g.setColour (Curve::Colours::text);
         g.setFont (juce::FontOptions (14.0f));
         g.drawFittedText (title, top, juce::Justification::centredLeft, 1, 0.8f);
@@ -468,12 +472,13 @@ public:
 
     PlayButton play;
     juce::TextButton back, more, theory;
+    juce::ComboBox section;         // only Go has it
     ChordStrip strip;
     double leadBeats = 0.0;
     int leadChords = 0;
 
 private:
-    static constexpr int countWidth = 58, theoryWidth = 66, whyHeight = 37;
+    static constexpr int countWidth = 58, theoryWidth = 66, sectionWidth = 110, whyHeight = 37;
     Kind kind = Kind::color;
     bool hasIdea = false;
     juce::String title, why, count, message;
@@ -552,7 +557,7 @@ public:
         near.setTooltip ("How far the ideas go from what's usual in the genre");
         nearBinding = std::make_unique<InternalComboBoxBinding> (node.getNearParameter(), near);
         content.addAndMakeVisible (near);
-        for (auto [label, text] : { std::pair (&genreLabel, "Genre"), std::pair (&nearLabel, "Ideas"), std::pair (&levelLabel, "Level") })
+        for (auto [label, text] : { std::pair (&genreLabel, "Genre"), std::pair (&nearLabel, "Ideas"), std::pair (&levelLabel, "Level"), std::pair (&playingLabel, "Chords") })
         {
             label->setText (text, juce::dontSendNotification);
             label->setFont (juce::FontOptions (13.0f));
@@ -575,6 +580,10 @@ public:
             card.strip.onHover = [this, k] (int i) { hover (cards[(size_t) k].strip, i); };
             content.addChildComponent (card);
         }
+        auto& section = cards[(size_t) Kind::go].section;
+        section.addItemList (HarmonyIdeasNode::getSectionNames(), 1);
+        section.setVisible (true);
+        sectionBinding = std::make_unique<InternalComboBoxBinding> (node.getSectionParameter(), section);
         content.addChildComponent (theory);
         content.addAndMakeVisible (piano);
         content.addAndMakeVisible (guitar);
@@ -596,6 +605,11 @@ public:
         bass.setTooltip ("Plays the genre's bass along with the chords");
         bassBinding = std::make_unique<InternalButtonBinding> (node.getBassParameter(), bass);
         content.addAndMakeVisible (bass);
+        playing.addItemList (HarmonyIdeasNode::getPlayingNames(), 1);
+        playing.setTooltip ("How the chords are played");
+        playingBinding = std::make_unique<InternalComboBoxBinding> (node.getPlayingParameter(), playing);
+        playingBinding->onParameterChanged = [this] { if (node.isPlaying() && playingCard != justOneChord) start (playingCard); };
+        content.addAndMakeVisible (playing);
         level.setSliderStyle (juce::Slider::LinearHorizontal);
         level.setTextBoxStyle (juce::Slider::TextBoxRight, false, 52, 20);
         levelBinding = std::make_unique<InternalSliderBinding> (node.getLevelParameter(), level);
@@ -651,11 +665,14 @@ public:
         area.removeFromTop (8);
 
         row = area.removeFromBottom (24);
-        loopFirst.setBounds (row.removeFromLeft (130));
-        muteInput.setBounds (row.removeFromLeft (112));
-        bass.setBounds (row.removeFromLeft (70));
-        drums.setBounds (row.removeFromLeft (78));
-        level.setBounds (row.removeFromRight (210));
+        loopFirst.setBounds (row.removeFromLeft (126));
+        muteInput.setBounds (row.removeFromLeft (104));
+        playingLabel.setBounds (row.removeFromLeft (52));
+        playing.setBounds (row.removeFromLeft (118));
+        row.removeFromLeft (8);
+        bass.setBounds (row.removeFromLeft (68));
+        drums.setBounds (row.removeFromLeft (72));
+        level.setBounds (row.removeFromRight (144));
         levelLabel.setBounds (row.removeFromRight (44));
         area.removeFromBottom (8);
         row = area.removeFromBottom (96);
@@ -755,7 +772,7 @@ private:
                       "Color dresses the same chords, Swap changes one or two, and Go leads to a new section.", juce::dontSendNotification);
 
         if (std::exchange (shownIdeasFor, node.getIdeasNumber()) != node.getIdeasNumber())
-            places = {};
+            places = node.isOnlyGoNew() ? std::array<int, 3> { places[0], places[1], 0 } : std::array<int, 3> {};
         if (! has && openTheory >= 0) showTheory (-1);
         for (int k = 0; k < 3; ++k)
             refreshCard (k);
@@ -921,6 +938,7 @@ private:
         {
             loop = {};
             loop.beatsPerBar = node.beatsPerBarNow();
+            loop.sixEight = node.isSixEightNow();
             if (node.getHearing().soFar.bpm > 0.0)
                 loop.bpm = juce::jlimit (HarmonyIdeasNode::minTempo, HarmonyIdeasNode::maxTempo, node.getHearing().soFar.bpm);
         }
@@ -982,6 +1000,12 @@ private:
                     changeLoop ([times] (auto& l) { for (auto& c : l.chords) c.beats *= times; l.bpm *= times; });
             });
         }
+        if (juce::approximatelyEqual (loop.beatsPerBar, 3.0))
+        {
+            menu.addSeparator();
+            for (bool sixEight : { false, true })
+                menu.addItem (sixEight ? "Played in 6/8" : "Played in 3/4", true, loop.sixEight == sixEight, [this, sixEight] { node.setSixEight (sixEight); refresh(); });
+        }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (length).withDeletionCheck (*this));
     }
 
@@ -995,19 +1019,19 @@ private:
     bool isEditing = false;
     int chosenChord = 0;
 
-    juce::Label titleLabel, loopLabel, status, hint, genreLabel, nearLabel, levelLabel;
+    juce::Label titleLabel, loopLabel, status, hint, genreLabel, nearLabel, levelLabel, playingLabel;
     juce::TextButton edit, listen, key, length;
     PlayButton playLoop;
     ChordStrip strip;
     ChordPad pad;
     juce::Slider tempo, level;
-    juce::ComboBox genre, near;
+    juce::ComboBox genre, near, playing;
     std::array<IdeaCard, 3> cards;
     TheoryPanel theory;
     PianoView piano;
     GuitarView guitar;
     juce::ToggleButton loopFirst, muteInput, drums, bass;
-    std::unique_ptr<InternalComboBoxBinding> genreBinding, nearBinding;
+    std::unique_ptr<InternalComboBoxBinding> genreBinding, nearBinding, sectionBinding, playingBinding;
     std::unique_ptr<InternalButtonBinding> loopFirstBinding, muteInputBinding, drumsBinding, bassBinding;
     std::unique_ptr<InternalSliderBinding> levelBinding;
 };

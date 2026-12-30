@@ -103,6 +103,9 @@ inline int qualityFrom (const std::string& id)
     return -1;
 }
 
+inline bool isDominant (int quality)               { const auto f = infoFor (quality).family; return f == Family::dominant || f == Family::altered; }
+inline bool isMajorSeventh (int quality) noexcept  { return quality == major7 || quality == major9 || quality == major7Sharp11; }
+
 //==============================================================================
 enum class Voicing { plain, fourths, cluster };
 
@@ -177,7 +180,7 @@ struct Home
     int tonic = 0;
     Mode mode = Mode::major;
 
-    bool isMinor() const noexcept       { return mode == Mode::minor || mode == Mode::dorian || mode == Mode::phrygian; }
+    bool isMinor() const noexcept       { return mode == Mode::minor || mode == Mode::dorian || mode == Mode::phrygian || mode == Mode::harmonicMinor; }
     Notes scale() const                 { return notesOf (mode, tonic); }
     int relative() const noexcept       { return isMinor() ? wrap (tonic + 3) : tonic; }     // the major key its moves are told in
 
@@ -316,10 +319,32 @@ public:
         auto& kept = cache[(size_t) (((int) voicing * numQualities + quality) * 12 + root)];
         if (! kept.done)
         {
-            kept.shapes = make (root, quality, voicing);
+            kept.shapes = make (root, quality, infoFor (quality).upper, voicing);
             kept.done = true;
         }
         return kept.shapes;
+    }
+
+    /** Over a bass that isn't its root, a chord that leaves the root to the bass has it above instead of the
+        note the bass has, or the one it can best do without. */
+    const std::vector<Shape>& shapesFor (const Chord& c)
+    {
+        auto upper = infoFor (c.quality).upper;
+        const auto find = [&upper] (int interval) { return std::find (upper.begin(), upper.end(), interval); };
+        if (c.low() == c.root || find (0) != upper.end()) return shapesFor (c.root, c.quality, c.voicing);
+
+        auto spare = find (wrap (c.low() - c.root));
+        if (spare == upper.end()) spare = find (7);
+        if (spare == upper.end()) spare = upper.begin();       // its ninth
+        const auto place = (int) (spare - upper.begin());
+        auto& kept = rooted[(((int) c.voicing * numQualities + c.quality) * 12 + c.root) * 4 + place];
+        if (! kept.done)
+        {
+            *spare = 0;
+            kept.shapes = make (c.root, c.quality, upper, c.voicing);
+            kept.done = true;
+        }
+        return kept.shapes.empty() ? shapesFor (c.root, c.quality, c.voicing) : kept.shapes;
     }
 
     /** The voicings that move least from chord to chord, the last to the first too, and how far that is
@@ -330,7 +355,7 @@ public:
         std::vector<std::vector<Shape>> options (n);
         for (size_t i = 0; i < n; ++i)
         {
-            const auto& all = shapesFor (prog[i].root, prog[i].quality, prog[i].voicing);
+            const auto& all = shapesFor (prog[i]);
             if (top != 0)
                 std::copy_if (all.begin(), all.end(), std::back_inserter (options[i]), [top] (const Shape& v) { return topTwo (v) == top; });
             if (options[i].empty()) options[i] = all;
@@ -437,10 +462,10 @@ public:
 private:
     struct Kept { bool done = false; std::vector<Shape> shapes; };
     std::array<Kept, 3 * numQualities * 12> cache;
+    std::map<int, Kept> rooted;
 
-    static std::vector<Shape> make (int root, int quality, Voicing voicing)
+    static std::vector<Shape> make (int root, int quality, const std::vector<int>& upper, Voicing voicing)
     {
-        const auto& upper = infoFor (quality).upper;
         std::vector<std::vector<int>> sets;
         if (upper.size() == 4)      sets = { upper };
         else if (upper.size() == 2) sets = { { upper[0], upper[1], upper[0], upper[1] } };

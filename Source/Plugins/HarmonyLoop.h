@@ -81,7 +81,7 @@ namespace LoopFinding
                                            minorInMinor { { 0, 2 }, { 5, 1.1 }, { 7, .8 }, { 10, -.3 }, { 2, -.2 } };
         // A blues: sevenths on its one and four, and nothing but its one, four and five
         for (const auto& c : loop)
-            if (c.quality == seven && std::any_of (loop.begin(), loop.end(), [&c] (const Chord& x) { return x.quality == seven && wrap (x.root - c.root) == 5; })
+            if (isDominant (c.quality) && std::any_of (loop.begin(), loop.end(), [&c] (const Chord& x) { return isDominant (x.quality) && wrap (x.root - c.root) == 5; })
                 && std::all_of (loop.begin(), loop.end(), [&c] (const Chord& x) { return kindOf (x.quality) == 'M' && within (bit (x.root - c.root), bit (0) | bit (5) | bit (7)); }))
             {
                 double one = 0.0, four = 0.0;
@@ -102,20 +102,20 @@ namespace LoopFinding
                 const auto& before = loop[(i + loop.size() - 1) % loop.size()];
                 const int degree = wrap (c.root - tonic);
                 const char kind = kindOf (c.quality);
-                const bool leadsOn = c.quality == seven && wrap (next.root - c.root) == 5;      // to whatever's next, so it says little about home
+                const bool leadsOn = isDominant (c.quality) && wrap (next.root - c.root) == 5;      // to whatever's next, so it says little about home
                 const auto& table = kind == 'm' ? (minor ? minorInMinor : minorInMajor) : (minor ? majorInMinor : majorInMajor);
                 const auto it = table.find (degree);
                 const double fits = kind == 'd' ? -.2 : it != table.end() ? it->second : -1.0;
                 fit += std::min (c.beats, 8.0) * (leadsOn ? std::max (0.0, fits) : fits);
 
-                if (c.quality == seven && degree == 0)  fit -= 4.0;
-                if (c.quality == major7)                fit += degree == 7 ? -4.0 : degree == 0 || degree == 5 ? 1.0 : 0.0;
+                if (isDominant (c.quality) && degree == 0)  fit -= 4.0;
+                if (isMajorSeventh (c.quality))             fit += degree == 7 ? -4.0 : degree == 0 || degree == 5 ? 1.0 : 0.0;
                 if (startIsKnown && i == 0 && degree == 0 && (kind == 'm') == minor)
                     fit += 2.0;                                                                 // it more often starts at home
 
                 // Five to one, and more so from the two
-                if (degree == 7 && kind == 'M' && next.root == tonic && next.quality != seven && (kindOf (next.quality) == 'm') == minor)
-                    fit += 2.0 + (c.quality == seven ? 2.0 : 0.0) + (wrap (before.root - tonic) == 2 && kindOf (before.quality) == (minor ? 'd' : 'm') ? 2.0 : 0.0);
+                if (degree == 7 && kind == 'M' && next.root == tonic && ! isDominant (next.quality) && (kindOf (next.quality) == 'm') == minor)
+                    fit += 2.0 + (isDominant (c.quality) ? 2.0 : 0.0) + (wrap (before.root - tonic) == 2 && kindOf (before.quality) == (minor ? 'd' : 'm') ? 2.0 : 0.0);
             }
             if (fit > best) { best = fit; found = homeAt (tonic, minor); }
         }
