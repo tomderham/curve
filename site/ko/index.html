@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curve: Mac용 무료 시스템 전체 EQ 및 플러그인 호스트</title>
-<meta name="description" content="Mac에서 재생되는 모든 소리에 Audio Unit 및 VST3 플러그인을 적용하십시오. 저지연 루프백과 AutoEQ 헤드폰 보정이 내장되어 있습니다. 무료 오픈 소스이며 드라이버를 설치할 필요가 없습니다.">
+<title>Curve: 제대로 듣고, 라이브로 연주하기</title>
+<meta name="description" content="Mac의 메뉴 막대에 이펙트, 루프, 앰프를 담았습니다. 악기에도, Mac에서 재생되는 모든 소리에도 사용하고, 가지고 있는 AU 및 VST3 플러그인과 연결하십시오. 무료 오픈 소스입니다.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#20262b">
+<meta name="theme-color" content="#1b1c20">
 <meta name="google-site-verification" content="U_kyzQIQbXGRUtsFIapcFXOg931TqrCYWAGfByrRuhM">
 <link rel="canonical" href="https://tomderham.github.io/curve/ko/">
 <link rel="alternate" hreflang="en" href="https://tomderham.github.io/curve/">
@@ -21,213 +21,50 @@
 <link rel="alternate" hreflang="x-default" href="https://tomderham.github.io/curve/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Curve: Mac에서 재생되는 모든 소리에 플러그인을">
-<meta property="og:description" content="무료, 오픈 소스, 드라이버 불필요. AutoEQ 헤드폰 보정 내장.">
+<meta property="og:title" content="Curve: 제대로 듣고, 라이브로 연주하기">
+<meta property="og:description" content="Mac의 메뉴 막대에 이펙트, 루프, 앰프를 담았습니다. 악기에도, Mac에서 재생되는 모든 소리에도 사용하고, 가지고 있는 AU 및 VST3 플러그인과 연결하십시오. 무료 오픈 소스입니다.">
 <meta property="og:url" content="https://tomderham.github.io/curve/ko/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/site/site.css">
 </head>
-<body>
+<body data-page="home">
+<nav aria-label="기본 메뉴"><div class="in"><a class="brand" href="../"><img src="../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../effects/">이펙트</a><a data-part="practice" href="../practice/">연습과 작곡</a><a data-part="perform" href="../perform/">공연</a><a data-part="listen" href="../listen/">감상</a></div><a class="ext" href="help/">가이드</a><a class="ext" href="../forum/">포럼</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">다운로드</a></div></nav>
+<main style="--tint:#7db1ff">
+<div class="in top"><h1>제대로 듣고,<br>라이브로 연주.</h1>
+<div><p>Curve는 이펙트, 루프, 앰프를 Mac의 메뉴 막대에 담아, 악기에도 Mac에서 재생되는 모든 소리에도 사용할 수 있게 합니다. 가지고 있는 AU 및 VST3 플러그인과 함께 원하는 만큼 연결하고, 체인마다 프리셋으로 저장하십시오.</p>
+<div class="btns"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a><span class="dim">무료 오픈 소스</span></div></div></div>
+<section class="stage" aria-label="Master로 이어지는 프리셋">
+<div class="half l" id="pre"><img src="../assets/site/img/l_guitar.jpg" width="1500" height="1100" alt="Drive, BBD Modulation, Tape Echo 창" class="on"><img src="../assets/site/img/l_keys.jpg" width="1500" height="1100" alt="Tremolo, Phaser, Reverb 창"><img src="../assets/site/img/l_loops.jpg" width="1500" height="1100" alt="Compressor, Loop Player, BBD Modulation 창"><img src="../assets/site/img/l_music.jpg" width="1500" height="1100" alt="Saturation과 Exciter 창 사이에서 곡의 트랙을 보여 주는 노트북"><img src="../assets/site/img/l_movie.jpg" width="1500" height="1100" alt="두 개의 Compressor 창 사이에서 영화를 재생하는 노트북"><div class="say"><h2>나의 프리셋</h2><p>퍼즈, 코러스, 테이프 에코를 각각의 풋스위치로.</p><p hidden>앰프 트레몰로와 느린 페이저, 그 뒤로 대성당의 울림.</p><p hidden>곡의 박자에 맞춘 드럼 루프를 눌러 주고 플랜저를 더했습니다.</p><p hidden>스트리밍 중인 앨범이나 DAW의 믹스에 테이프의 온기와 고역의 공기감을 살짝.</p><p hidden>무엇을 보든 작은 목소리는 키우고 폭발음은 눌러 줍니다.</p></div><div class="pills" id="preB" role="group" aria-label="프리셋 선택"><button type="button" aria-pressed="true">기타</button><button type="button" aria-pressed="false">건반</button><button type="button" aria-pressed="false">루프</button><button type="button" aria-pressed="false">음악</button><button type="button" aria-pressed="false">영화</button></div></div>
+<div class="half r" id="mas"><img src="../assets/site/img/r_headphones.jpg" width="1500" height="1100" alt="Curve의 EQ 창 옆에 놓인 흰색 헤드폰" class="on"><img src="../assets/site/img/r_speakers.jpg" width="1500" height="1100" alt="Curve의 EQ 창 양쪽에 놓인 흰색 스피커 두 대"><div class="say"><h2>마스터(Master)</h2><p>메인 프리셋과 따로 고르는 자체 프리셋이 있어, 헤드폰 EQ처럼 잘 바뀌지 않는 체인에 알맞습니다.</p><p hidden>다른 Master 프리셋을 고르면 스피커로 바뀝니다. 메인 프리셋은 그대로입니다.</p></div><div class="pills" id="masB" role="group" aria-label="Master 프리셋 선택"><button type="button" aria-pressed="true">헤드폰</button><button type="button" aria-pressed="false">스피커</button></div></div>
+<div class="join" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h25M19 7l10 10-10 10"/></svg></div>
+</section>
+<section class="feat"><img src="../assets/site/img/amps.jpg" width="1800" height="1100" alt="캐비닛 위의 진공관 헤드, 콤보 앰프, 베이스 앰프"><div class="in"><div><h2>회로까지 담은 이펙트</h2></div>
+<div><p>Curve에는 스튜디오 품질의 자체 이펙트 21가지가 바로 연주할 수 있게 들어 있습니다. 오버드라이브와 퍼즈, 테이프 에코, 스튜디오 컴프레서, 세게 치면 출렁이는 앰프까지. 명기들은 회로도를 바탕으로 부품 하나하나까지 재현했으며, 그중 많은 소리를 여기서 들어 볼 수 있습니다. NAM 모델과 캐비닛 IR도 재생합니다.</p><div class="btns"><a class="btn" href="../effects/">이펙트 살펴보기</a></div></div></div></section>
 
-<header class="top">
-  <a class="brand" href="#top">
-    <img src="../favicon.svg" width="30" height="30" alt="">
-    Curve
-  </a>
-  <nav aria-label="기본">
-    <a href="#features">기능</a>
-    <a href="help/">도움말</a>
-    <a href="https://github.com/tomderham/curve">GitHub</a>
-    <details class="languages" aria-label="언어">
-      <summary>한국어</summary>
-      <ul>
-        <li><a href="../" lang="en" hreflang="en">English</a></li>
-        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
-        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
-        <li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li>
-        <li><a href="../hi/" lang="hi" hreflang="hi">हिन्दी</a></li>
-        <li><a href="../ja/" lang="ja" hreflang="ja">日本語</a></li>
-        <li><a href="../ko/" lang="ko" hreflang="ko">한국어</a></li>
-        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
-        <li><a href="../zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
-      </ul>
-    </details>
-  </nav>
-</header>
+<section class="band" style="background:var(--raised)"><div class="in two"><div><h2>코드 네 개에서 막히셨습니까? 어디로 갈 수 있는지 들어 보십시오.</h2>
+<p class="lead">Curve에 루프를 들려주십시오. 코드를 알아낸 다음 베이스와 드럼으로 아이디어를 연주해 줍니다. 더 풍부한 색채, 뜻밖의 교체, 또는 완전히 새로운 섹션을 만나 보십시오.</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../practice/">연습과 작곡 살펴보기</a></div></div>
+<img class="win" src="../assets/site/img/w-harmony.jpg" width="1280" height="1132" alt="코드 네 개로 된 루프와 아이디어 세 가지를 보여 주는 Harmony Ideas"></div></section>
 
-<main id="top">
+<section class="feat hd"><img src="../assets/site/img/stage.jpg" width="1800" height="1100" alt="풋 컨트롤러 뒤에서 Loop Player를 실행 중인 노트북"><div class="in"><div><h2>발아래 모든 장비를</h2></div>
+<div><p>곡마다 장면을 만들고, 패드로 드럼을 울리고, 그 위에 자신의 연주를 루프로 쌓고, 악보를 넘기십시오. 그런 다음 창을 잠그고 컴퓨터가 있다는 사실을 잊으십시오.</p><div class="btns"><a class="btn" href="../perform/">라이브 연주 살펴보기</a></div></div></div></section>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>Mac에서 재생되는 모든 소리에 플러그인을.</h1>
-      <p class="lede">Curve는 Audio Unit 및 VST3 플러그인을 위한 무료 메뉴 막대 앱입니다. 내장 AutoEQ로 헤드폰을 보정하고, 드라이버 설치 없이 Mac의 모든 오디오를 처리하거나, 악기, 루프, 반주 트랙으로 라이브 연주를 하십시오.</p>
-      <p class="actions">
-        <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a>
-        <a class="quiet" href="#start">작동 방식</a>
-      </p>
-      <p class="fine">완전 무료 오픈 소스. macOS 14.2 이상, Apple silicon 또는 Intel 지원.</p>
-    </div>
-    <figure class="hero-shot">
-      <img src="../assets/hero.png" width="2238" height="1347" alt="프리셋, 장면, 플러그인 스위치, 출력 컨트롤이 있는 Curve의 메뉴 막대 패널과, Interface Loopback에서 Headphone Crossfeed와 AUNBandEQ를 거쳐 Audio Output으로 이어지는 체인을 보여 주는 편집기.">
-      <figcaption>프리셋은 메뉴 막대에, 그 안의 체인은 편집기에.</figcaption>
-    </figure>
-  </section>
+<section class="band blue"><div class="in two"><div><h2>그리고 듣는 모든 것에</h2>
+<p class="lead">Curve는 Mac에서 재생되는 모든 소리에 적용됩니다. 스트리밍 서비스, 나만의 보관함, 영화, DAW의 믹스까지. 헤드폰이나 방에 맞는 EQ를 더하거나, 실제로는 없는 방에서 스튜디오 스피커 한 쌍을 들어 보십시오.</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../listen/">감상 살펴보기</a></div></div>
+<img class="win" src="../assets/site/img/eq.jpg" width="1280" height="740" alt="Curve의 EQ 창: 끌어서 조절하는 밴드 8개가 있는 곡선"></div></section>
 
-  <div class="signal">
-
-    <section class="use wide" id="headphones">
-      <div class="copy">
-        <h2 class="node"><span>헤드폰 및 스피커 보정</span></h2>
-        <p>AutoEQ 데이터베이스에서 헤드폰을 검색하고 결과를 선택하면 Curve가 Parametric EQ를 만들어 줍니다. AutoEQ, Squig.link 또는 REW에서 곡선을 가져올 수도 있습니다.</p>
-        <p>크로스피드로 더 자연스러운 스테레오를 만들거나, 헤드폰에서 미드필드 스튜디오 스피커를 에뮬레이션하십시오. 스피커에는 REW에서 측정한 보정을 가져오십시오.</p>
-        <a href="help/eq-and-autoeq.html">헤드폰 EQ 및 AutoEQ</a>
-      </div>
-      <figure>
-        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Sennheiser HD 650을 선택한 Curve의 AutoEQ 검색 창과, 이를 바탕으로 만든 10밴드 Parametric EQ.">
-        <figcaption>헤드폰을 고르면 Curve가 EQ를 만들어 줍니다.</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="plug-ins">
-      <div class="copy">
-        <h2 class="node"><span>내 플러그인을 모든 소리에</span></h2>
-        <p>이미 가지고 있는 플러그인으로 음악, 영화, 통화 등 Mac에서 재생되는 모든 소리를 처리할 수 있습니다.</p>
-        <p><strong>저지연을 위한 설계.</strong> Curve는 오디오 장치의 출력을 직접 탭합니다. 경로에 가상 장치가 없으며 버퍼 크기는 직접 선택합니다.</p>
-        <p>각 구성을 프리셋으로 저장한 다음 메뉴 막대 패널, 전역 단축키 또는 MIDI 컨트롤러로 전환하십시오. 패널에서 플러그인을 바이패스하고 음량도 설정할 수 있습니다.</p>
-        <p>Curve는 macOS에서 선택한 출력을 따라가며, 기기마다 고유한 프리셋을 사용할 수 있습니다.</p>
-        <a href="help/loopback.html">루프백 및 시스템 오디오</a>
-      </div>
-      <figure>
-        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="시스템 오디오를 여러 EQ와 Headphone Crossfeed를 거쳐 별도의 출력으로 보내는 Curve 프리셋과, 라우드니스를 표시하는 Meter.">
-        <figcaption>프리셋 하나로 출력별 보정을 따로 적용합니다.</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="instruments">
-      <div class="use-row">
-      <div class="copy">
-        <h2 class="node"><span>연습과 라이브 연주</span></h2>
-        <p>DAW를 열지 않고도 피아노, 신스, 기타 장비를 바로 쓸 수 있습니다. Curve는 악기 플러그인을 백그라운드에서 실행하고 시스템 오디오와 믹스합니다.</p>
-        <p>Curve 자체 컴프레서, 새추레이션, 페이저, 트레몰로, 엔벨로프 필터, 코러스, 플랜저, 아날로그 딜레이, 리버브로 사운드를 다듬을 수 있습니다. 상당수가 클래식 페달과 스튜디오 장비의 회로를 모델링했습니다.</p>
-        <p>튜닝, 루프 녹음과 오버더빙, 반주 트랙 재생, 메트로놈, 페달로 악보 넘기기를 할 수 있습니다.</p>
-        <p>플러그인 창을 고정된 레이아웃으로 잠그고, 플러그인을 다시 불러오지 않고 장면을 전환하며, MIDI Learn으로 컨트롤러에서 제어하십시오.</p>
-        <a href="help/midi-control.html">MIDI 컨트롤</a>
-      </div>
-      <figure class="plain">
-        <img src="../assets/panel-tools.png" width="722" height="1597" loading="lazy" alt="공연 중의 Curve 메뉴 막대 패널. 장면 3개로 된 그룹, Transport와 Score Viewer 버튼, 플러그인 스위치, 템포, 출력 컨트롤이 있습니다.">
-      </figure>
-      </div>
-      <figure class="scenes">
-        <div class="scene-shots">
-          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="피아노 장면: 피아노, Looper, Transport, Metronome, Score Viewer의 코드 악보를 배치해 잠근 창 레이아웃.">
-          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="신스 장면: 같은 레이아웃에 피아노 대신 신스.">
-          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="기타 장면: 같은 레이아웃에 피아노 대신 기타 앰프 시뮬레이터.">
-        </div>
-        <div class="scene-buttons" role="group" aria-label="장면" hidden>
-          <button type="button" aria-pressed="true">피아노</button>
-          <button type="button" aria-pressed="false">신스</button>
-          <button type="button" aria-pressed="false">기타</button>
-        </div>
-        <figcaption>한 프리셋의 세 장면: 악기는 바뀌고 나머지 레이아웃은 그대로입니다.</figcaption>
-      </figure>
-    </section>
-
-  </div>
-
-  <section class="features" id="features">
-    <h2>주요 기능</h2>
-    <ul>
-      <li><h3>완전 무료 오픈 소스</h3><p>모든 기능이 포함되어 있으며 소스 코드는 GitHub에 있습니다.</p></li>
-      <li><h3>무제한 체인</h3><p>원하는 만큼 많은 플러그인을 어떤 라우팅으로든 연결할 수 있습니다.</p></li>
-      <li><h3>Audio Unit 및 VST3</h3><p>두 포맷의 이펙트와 악기를 모두 호스팅합니다.</p></li>
-      <li><h3>AutoEQ 내장</h3><p>이름으로 헤드폰 프로필을 찾거나 EQ 파일을 가져올 수 있습니다.</p></li>
-      <li><h3>저지연 루프백</h3><p>오디오 장치를 직접 탭하며 버퍼 크기를 직접 조절할 수 있습니다.</p></li>
-      <li><h3>드라이버 불필요</h3><p>비트 퍼펙트 루프백이 이미 가지고 있는 오디오 하드웨어에서 작동합니다.</p></li>
-      <li><h3>빠른 프리셋 전환</h3><p>메뉴 막대 패널, 키보드 단축키 또는 MIDI 컨트롤러로 구성을 바꾸십시오.</p></li>
-      <li><h3>장면</h3><p>플러그인을 다시 불러오지 않고 프리셋의 변형 사이를 전환합니다.</p></li>
-      <li><h3>Mac의 출력을 따라감</h3><p>원하면 macOS에서 선택한 출력 기기로 Curve도 함께 옮겨 갑니다.</p></li>
-      <li><h3>창 레이아웃</h3><p>플러그인 창을 잠그고, 맞추고, 자를 수 있으며 레이아웃은 프리셋마다 저장됩니다.</p></li>
-      <li><h3>자동 재연결</h3><p>인터페이스를 다시 연결하거나 Mac을 깨우면 오디오가 자동으로 돌아옵니다.</p></li>
-      <li><h3>9개 언어 도움말</h3><p>전체 안내서는 앱과 이 웹사이트에 있습니다.</p></li>
-    </ul>
-  </section>
-
-  <section class="builtin">
-    <div class="copy">
-      <h2>기본 제공 플러그인</h2>
-      <p>Curve에는 자체 플러그인이 포함되어 있어 다른 플러그인 없이도 시작할 수 있습니다.</p>
-      <dl>
-        <dt>헤드폰</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
-        <dt>레벨</dt><dd>Gain, Noise Gate, Compressor, Clipper, Invert Phase</dd>
-        <dt>이펙트</dt><dd>Reverb, Saturation, Phaser, Tremolo, Envelope Filter, BBD Modulation</dd>
-        <dt>미터링</dt><dd>레벨, VU, LUFS 라우드니스, 스펙트럼</dd>
-        <dt>라우팅</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>녹음</dt><dd>Audio Recorder, Looper</dd>
-        <dt>연습</dt><dd>Player, Metronome, Tuner</dd>
-        <dt>도구</dt><dd>Transport, Score Viewer, Music Remote</dd>
-      </dl>
-      <a href="help/curve-plugins.html">Curve의 모든 플러그인</a>
-    </div>
-    <figure class="plain">
-      <img src="../assets/curve-plugins.png" width="682" height="1598" loading="lazy" alt="Tools, EQ, Headphones, Level, Stereo, Time and Phase, Effects, Record and Play 제목이 있는 Curve의 플러그인 메뉴.">
-    </figure>
-  </section>
-
-  <section class="meters">
-    <h2>듣는 소리를 눈으로 확인하십시오</h2>
-    <p>Curve의 Meter를 체인의 어느 지점에나 연결할 수 있습니다. 레벨과 트루 피크, 바늘 VU, LUFS 라우드니스, 스펙트럼을 표시합니다.</p>
-    <div class="meter-row">
-      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="RMS, 트루 피크, 스테레오 상관도를 표시하는 Levels 보기."><figcaption>레벨</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="왼쪽과 오른쪽 채널의 바늘 미터를 표시하는 VU 보기."><figcaption>VU</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="순간, 단기, 통합 LUFS와 최근 1분 기록을 표시하는 Loudness 보기."><figcaption>라우드니스</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="왼쪽과 오른쪽 채널을 겹쳐 표시하는 Spectrum 보기."><figcaption>스펙트럼</figcaption></figure>
-    </div>
-  </section>
-
-  <section class="start" id="start">
-    <h2>시작하기</h2>
-    <ol>
-      <li><strong>설치합니다.</strong> Curve를 다운로드하여 응용 프로그램 폴더에 복사합니다. 서명 및 공증을 마쳤으며 메뉴 막대에 <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Curve 메뉴 막대 아이콘">로 표시됩니다.</li>
-      <li><strong>출력을 선택합니다.</strong> Audio Settings에서 헤드폰, 스피커 또는 인터페이스를 선택합니다.</li>
-      <li><strong>체인을 만듭니다.</strong> 편집기에 플러그인을 추가하고 Interface Loopback에서 Audio Output까지 연결합니다.</li>
-      <li><strong>프리셋 저장.</strong> 메뉴 막대 패널에 표시되며 바로 전환할 수 있습니다.</li>
-    </ol>
-    <p class="actions">
-      <a class="button" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a>
-      <a class="quiet" href="help/getting-started.html">전체 가이드 읽기</a>
-    </p>
-    <p class="fine">macOS Sonoma 14.2 이상이 필요합니다. Curve가 시스템 오디오를 처음 캡처할 때 macOS에서 권한을 요청합니다.</p>
-  </section>
-
+<section class="band"><div class="in"><h2>원하는 대로 구성하기</h2><p class="lead">Curve의 이펙트, 가지고 있는 AU 및 VST3 플러그인, 악기, 루프를 모두 같은 방법으로 연결합니다. 하나에서 다음으로 선을 그으면 됩니다. 나누고, 섞고, 두 체인 사이를 전환하십시오.</p>
+<div class="pills" id="grB" role="group" aria-label="구성 선택" style="margin-top:32px"><button type="button" aria-pressed="true">나란히</button><button type="button" aria-pressed="false">전환</button><button type="button" aria-pressed="false">내 플러그인과 함께</button><button type="button" aria-pressed="false">여러 출력</button></div><div id="gr"><div><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="두 체인을 동시에. 베이스를 둘로 나누어 저역은 깨끗하고 단단하게 두고, 나머지 절반은 퍼즈와 코러스를 거칩니다."><path d="M212 139C245 139 245 47 278 47"/><path d="M212 139C245 139 245 231 278 231"/><path d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Audio Input</text><text class="s" x="30" y="49">베이스</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Bass Amp</text><text class="s" x="30" y="49">깨끗하고 깊게</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">Fuzz</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Bass Chorus</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">스피커</text></g></g></svg></div><p class="cap">두 체인을 동시에. 베이스를 둘로 나누어 저역은 깨끗하고 단단하게 두고, 나머지 절반은 퍼즈와 코러스를 거칩니다.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="풋스위치 하나로 리듬 체인과 리드 체인을 바꿉니다. 솔로 마지막 음의 에코는 그 아래에서 계속 울립니다."><path d="M212 139C245 139 245 47 278 47"/><path class="off" d="M212 139C245 139 245 231 278 231"/><path class="off" d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path class="off" d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">A/B Switch</text><text class="s" x="30" y="49">A 재생 중</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Chorus</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">꺼짐, 잔향은 계속</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Tape Echo</text><text class="s" x="30" y="49">꺼짐, 잔향은 계속</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">헤드폰</text></g></g></svg></div><p class="cap">풋스위치 하나로 리듬 체인과 리드 체인을 바꿉니다. 솔로 마지막 음의 에코는 그 아래에서 계속 울립니다.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="가지고 있는 악기를 Curve의 이펙트와 나란히 둡니다. 여기서는 신스가 페이저와 리버브를 지나고, 그 옆에서 드럼 루프가 흐릅니다."><path d="M212 47C245 47 245 47 278 47"/><path d="M474 47C507 47 507 47 540 47"/><path d="M736 47C769 47 769 139 802 139"/><path d="M212 231C507 231 507 139 802 139"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">내 신스</text><text class="s" x="30" y="49">AU 또는 VST3</text></g></g><g transform="translate(16 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Loop Player</text><text class="s" x="30" y="49">곡의 박자에 맞춰</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Phaser</text><text class="s" x="30" y="49">Optical</text></g></g><g transform="translate(540 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Reverb</text><text class="s" x="30" y="49">Shimmer</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">스피커</text></g></g></svg></div><p class="cap">가지고 있는 악기를 Curve의 이펙트와 나란히 둡니다. 여기서는 신스가 페이저와 리버브를 지나고, 그 옆에서 드럼 루프가 흐릅니다.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 290" role="img" aria-label="Master는 헤드폰과 스피커를 따로 다루며, 클릭은 연주자의 귀에만 들립니다."><path d="M212 47C245 47 245 47 278 47"/><path d="M212 47C245 47 245 144 278 144"/><path d="M474 144C507 144 507 144 540 144"/><path d="M474 47C638 47 638 47 802 47"/><path d="M736 144C769 144 769 144 802 144"/><path d="M212 240C507 240 507 144 802 144"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">From Preset</text><text class="s" x="30" y="49">연주하는 모든 것</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">스피커 EQ</text><text class="s" x="30" y="49">방을 보정</text></g></g><g transform="translate(278 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">헤드폰 EQ</text><text class="s" x="30" y="49">내 헤드폰을 보정</text></g></g><g transform="translate(540 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Crossfeed</text><text class="s" x="30" y="49">헤드폰만</text></g></g><g transform="translate(16 207)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Metronome</text><text class="s" x="30" y="49">프리셋 안에</text></g></g><g transform="translate(802 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">출력 1–2</text><text class="s" x="30" y="49">스피커</text></g></g><g transform="translate(802 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">출력 3–4</text><text class="s" x="30" y="49">헤드폰</text></g></g></svg></div><p class="cap">Master는 헤드폰과 스피커를 따로 다루며, 클릭은 연주자의 귀에만 들립니다.</p></div></div></div></section>
 </main>
-
+<section class="band get" id="get"><div class="in"><h2>메뉴 막대에 추가하십시오</h2><p class="lead">무료 오픈 소스이며, 계정을 만들 필요가 없습니다.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Mac용 다운로드</a></div><p class="dim">macOS 14.2 이상, Apple Silicon 또는 Intel</p><p class="dim">질문이나 아이디어, 자랑하고 싶은 프리셋이 있습니까? <a href="../forum/">Curve 포럼에서 함께하십시오</a>.</p></div></section>
 <footer>
-  <p>이 페이지는 기계 번역되었습니다. 수정 사항은 <a href="https://github.com/tomderham/curve/issues">GitHub</a>에서 알려 주십시오.</p>
-  <p>질문, 문제 또는 아이디어가 있으신가요? <a href="https://tomderham.github.io/curve/forum/">Curve Forum에 글을 남겨</a> 주십시오.</p>
-  <p>Curve는 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 라이선스의 오픈 소스 소프트웨어이며 <a href="https://juce.com">JUCE</a>로 만들어졌습니다. 헤드폰 프로필은 <a href="https://autoeq.app">AutoEQ</a> 프로젝트에서 제공합니다. 표시된 플러그인은 각 소유자의 자산입니다. 이 사이트는 분석 도구나 쿠키를 사용하지 않습니다.</p>
-</footer>
-
-<script>
-// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
-for (const figure of document.querySelectorAll(".scenes")) {
-  const shots = figure.querySelectorAll("img");
-  const buttons = figure.querySelectorAll("button");
-  let current = 0, timer;
-
-  const show = (next) => {
-    current = next;
-    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
-  };
-
-  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
-  figure.querySelector(".scene-buttons").hidden = false;
-
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    timer = setInterval(() => show((current + 1) % shots.length), 4000);
-}
-</script>
-
+<div class="in"><ul class="langs" aria-label="언어"><li><a href="https://tomderham.github.io/curve/" lang="en" hreflang="en">English</a></li><li><a href="https://tomderham.github.io/curve/de/" lang="de" hreflang="de">Deutsch</a></li><li><a href="https://tomderham.github.io/curve/es/" lang="es" hreflang="es">Español</a></li><li><a href="https://tomderham.github.io/curve/fr/" lang="fr" hreflang="fr">Français</a></li><li><a href="https://tomderham.github.io/curve/hi/" lang="hi" hreflang="hi">हिन्दी</a></li><li><a href="https://tomderham.github.io/curve/ja/" lang="ja" hreflang="ja">日本語</a></li><li><a href="https://tomderham.github.io/curve/ko/" lang="ko" hreflang="ko">한국어</a></li><li><a href="https://tomderham.github.io/curve/pt/" lang="pt" hreflang="pt">Português</a></li><li><a href="https://tomderham.github.io/curve/zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li></ul><p>이 페이지는 기계 번역되었습니다. 수정 사항은 <a href="https://github.com/tomderham/curve/issues">GitHub</a>에서 알려 주십시오.</p>
+<p>Curve는 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 라이선스의 오픈 소스입니다. <a href="https://github.com/tomderham/curve">코드 보기</a>, <a href="help/">가이드 읽기</a> 또는 <a href="../forum/">포럼에서 질문하기</a>.</p>
+<p>Curve의 이펙트는 자체 제작한 모델입니다. 바탕이 된 제품의 이름은 각 소유자의 것이며, 소유자들은 Curve와 관련이 없습니다: <a href="help/curve-plugins.html#제품-이름">제품 이름에 대해 더 알아보기</a>.</p>
+<p>앰프, 드라이브, 모듈레이션, 테이프 에코, 컴프레서, 스프링 데모의 기타와 베이스, 기타 캐비닛은 <a href="https://github.com/tone-3000/nam-wasm">TONE3000의 nam-wasm</a>에서 가져왔습니다(<a href="../assets/site/audio/LICENSE.txt">MIT 라이선스</a>). 다른 데모는 합성한 악기를 사용하며, 모두 Curve의 이펙트를 거쳐 재생됩니다.</p></div></footer>
+<script src="../assets/site/data.js"></script>
+<script src="../assets/site/site.js"></script>
 </body>
 </html>

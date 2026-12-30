@@ -20,12 +20,10 @@ NOTE_KEY = "_note"
 
 # Names used as they are in every language
 KEEP = {
-    "Curve", "GitHub", "AGPLv3", "JUCE", "AutoEQ", "VU", "English", "Deutsch", "Español", "Français",
+    "Curve", "AGPLv3", "English", "Deutsch", "Español", "Français",
     "हिन्दी", "日本語", "한국어", "Português", "简体中文",
-    "Parametric EQ, Crossfeed, Speaker Emulation", "Gain, Noise Gate, Compressor, Clipper, Invert Phase",
-    "Reverb, Saturation, Phaser, Tremolo, Envelope Filter, BBD Modulation",
-    "Pan, Stereo Utility, Mid/Side, Delay",
-    "Audio Recorder, Looper", "Player, Metronome, Tuner", "Transport, Score Viewer, Music Remote",
+    "A/B Switch", "Audio Input", "BBD Modulation", "Bass Amp", "Bass Chorus", "Chorus", "Crossfeed", "Drive",
+    "From Preset", "Fuzz", "Loop Player", "Master", "Metronome", "Optical", "Phaser", "Reverb", "Shimmer", "Tape Echo",
 }
 NATIVE_NAMES = {"de": "Deutsch", "es": "Español", "fr": "Français", "hi": "हिन्दी", "ja": "日本語",
                 "ko": "한국어", "pt": "Português", "zh-Hans": "简体中文"}
@@ -100,11 +98,13 @@ def localize(source, language, strings):
     text = text.replace('<html lang="en">', f'<html lang="{language}">')
     text = re.sub(rf'(<link rel="canonical" href=")[^"]*', rf"\g<1>{url}", text)
     text = re.sub(rf'(<meta property="og:url" content=")[^"]*', rf"\g<1>{url}", text)
-    text = text.replace("<summary>English</summary>", f"<summary>{NATIVE_NAMES[language]}</summary>")
     # help/ stays as it is: each language has its own, built by build_web_guide.py
-    text = re.sub(r'(<(?:a|img|link) [^>]*?(?:href|src)=")(?!https?:|#|\.\./|help/)',
+    text = re.sub(r'(<(?:a|img|link|script) [^>]*?(?:href|src)=")(?!https?:|#|\.\./|help/)',
                   r"\g<1>../", text).replace('href=".././"', 'href="../"')
-    text = text.replace("<footer>\n", f"<footer>\n  <p>{strings[NOTE_KEY]}</p>\n")
+    text = text.replace("</ul><p>", f"</ul><p>{strings[NOTE_KEY]}</p>\n<p>", 1)
+
+    if strings[NOTE_KEY] not in text:
+        problems.append("no place for the note")
 
     return text, problems
 

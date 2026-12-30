@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curve：免费的 Mac 全系统 EQ 和插件宿主</title>
-<meta name="description" content="在 Mac 播放的所有声音上运行 Audio Unit 和 VST3 插件，内置低延迟环回和 AutoEQ 耳机校正。免费开源，无需安装驱动程序。">
+<title>Curve：听得准，弹得现场</title>
+<meta name="description" content="效果器、循环和音箱，就在 Mac 的菜单栏里，既用于你的乐器，也用于 Mac 播放的一切声音。可与你自己的 AU 和 VST3 插件串联。免费开源。">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#20262b">
+<meta name="theme-color" content="#1b1c20">
 <meta name="google-site-verification" content="U_kyzQIQbXGRUtsFIapcFXOg931TqrCYWAGfByrRuhM">
 <link rel="canonical" href="https://tomderham.github.io/curve/zh-Hans/">
 <link rel="alternate" hreflang="en" href="https://tomderham.github.io/curve/">
@@ -21,213 +21,50 @@
 <link rel="alternate" hreflang="x-default" href="https://tomderham.github.io/curve/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Curve：让插件作用于 Mac 播放的一切声音">
-<meta property="og:description" content="免费、开源、无需驱动，内置 AutoEQ 耳机校正。">
+<meta property="og:title" content="Curve：听得准，弹得现场">
+<meta property="og:description" content="效果器、循环和音箱，就在 Mac 的菜单栏里，既用于你的乐器，也用于 Mac 播放的一切声音。可与你自己的 AU 和 VST3 插件串联。免费开源。">
 <meta property="og:url" content="https://tomderham.github.io/curve/zh-Hans/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/site/site.css">
 </head>
-<body>
+<body data-page="home">
+<nav aria-label="主导航"><div class="in"><a class="brand" href="../"><img src="../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../effects/">效果器</a><a data-part="practice" href="../practice/">练习与创作</a><a data-part="perform" href="../perform/">演出</a><a data-part="listen" href="../listen/">聆听</a></div><a class="ext" href="help/">指南</a><a class="ext" href="../forum/">论坛</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">下载</a></div></nav>
+<main style="--tint:#7db1ff">
+<div class="in top"><h1>听得准，<br>弹得现场。</h1>
+<div><p>Curve 把效果器、循环和音箱放进 Mac 的菜单栏，既用于你的乐器，也用于 Mac 播放的一切声音。想串多少就串多少，也可加入你自己的 AU 和 VST3 插件，并把每条链路存为预设。</p>
+<div class="btns"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a><span class="dim">免费开源</span></div></div></div>
+<section class="stage" aria-label="预设送入 Master">
+<div class="half l" id="pre"><img src="../assets/site/img/l_guitar.jpg" width="1500" height="1100" alt="Drive、BBD Modulation 和 Tape Echo 窗口" class="on"><img src="../assets/site/img/l_keys.jpg" width="1500" height="1100" alt="Tremolo、Phaser 和 Reverb 窗口"><img src="../assets/site/img/l_loops.jpg" width="1500" height="1100" alt="Compressor、Loop Player 和 BBD Modulation 窗口"><img src="../assets/site/img/l_music.jpg" width="1500" height="1100" alt="笔记本电脑显示一首歌的音轨，两侧是 Saturation 和 Exciter 窗口"><img src="../assets/site/img/l_movie.jpg" width="1500" height="1100" alt="笔记本电脑正在播放电影，两侧是两个 Compressor 窗口"><div class="say"><h2>你的预设</h2><p>法兹、合唱和磁带回声，各用一个脚踏开关。</p><p hidden>音箱颤音、缓慢的移相，背后是一座大教堂。</p><p hidden>与歌曲同步的鼓循环，压扁，再加镶边。</p><p hidden>一点磁带的温暖，再加些高频的空气感，适合正在串流的专辑，或你 DAW 里的混音。</p><p hidden>无论看什么，轻声对白听得清，爆炸声不吓人。</p></div><div class="pills" id="preB" role="group" aria-label="选择预设"><button type="button" aria-pressed="true">吉他</button><button type="button" aria-pressed="false">键盘</button><button type="button" aria-pressed="false">循环</button><button type="button" aria-pressed="false">音乐</button><button type="button" aria-pressed="false">电影</button></div></div>
+<div class="half r" id="mas"><img src="../assets/site/img/r_headphones.jpg" width="1500" height="1100" alt="Curve 的 EQ 窗口旁的白色耳机" class="on"><img src="../assets/site/img/r_speakers.jpg" width="1500" height="1100" alt="Curve 的 EQ 窗口两侧各有一只白色音箱"><div class="say"><h2>主控（Master）</h2><p>它有自己的预设，与主预设分开选择，适合经常不变的链路，例如耳机 EQ。</p><p hidden>换一个 Master 预设即可切换到音箱，主预设保持不变。</p></div><div class="pills" id="masB" role="group" aria-label="选择 Master 预设"><button type="button" aria-pressed="true">耳机</button><button type="button" aria-pressed="false">音箱</button></div></div>
+<div class="join" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h25M19 7l10 10-10 10"/></svg></div>
+</section>
+<section class="feat"><img src="../assets/site/img/amps.jpg" width="1800" height="1100" alt="箱体上的电子管箱头、一台一体式音箱和一套贝斯音箱"><div class="in"><div><h2>内有电路的效果器</h2></div>
+<div><p>Curve 自带二十一款录音室品质的效果器，开箱即弹：过载与法兹、磁带回声、录音室压缩器，以及重弹时会“下沉”的音箱。经典型号都依据电路图，逐个元件推算而来，其中许多可以在这里试听。Curve 还能播放你的 NAM 模型和箱体 IR。</p><div class="btns"><a class="btn" href="../effects/">了解效果器</a></div></div></div></section>
 
-<header class="top">
-  <a class="brand" href="#top">
-    <img src="../favicon.svg" width="30" height="30" alt="">
-    Curve
-  </a>
-  <nav aria-label="主导航">
-    <a href="#features">功能</a>
-    <a href="help/">帮助</a>
-    <a href="https://github.com/tomderham/curve">GitHub</a>
-    <details class="languages" aria-label="语言">
-      <summary>简体中文</summary>
-      <ul>
-        <li><a href="../" lang="en" hreflang="en">English</a></li>
-        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
-        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
-        <li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li>
-        <li><a href="../hi/" lang="hi" hreflang="hi">हिन्दी</a></li>
-        <li><a href="../ja/" lang="ja" hreflang="ja">日本語</a></li>
-        <li><a href="../ko/" lang="ko" hreflang="ko">한국어</a></li>
-        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
-        <li><a href="../zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
-      </ul>
-    </details>
-  </nav>
-</header>
+<section class="band" style="background:var(--raised)"><div class="in two"><div><h2>困在四个和弦里？听听它们还能去哪儿。</h2>
+<p class="lead">给 Curve 弹一段循环。它会听出和弦，再配上贝斯和鼓为你演奏新点子：更丰富的色彩、出人意料的替换，或一个全新的段落。</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../practice/">了解练习与创作</a></div></div>
+<img class="win" src="../assets/site/img/w-harmony.jpg" width="1280" height="1132" alt="Harmony Ideas 显示一段四和弦循环和三个点子"></div></section>
 
-<main id="top">
+<section class="feat hd"><img src="../assets/site/img/stage.jpg" width="1800" height="1100" alt="脚踏控制器后面的笔记本电脑正在运行 Loop Player"><div class="in"><div><h2>整套设备，一脚掌控</h2></div>
+<div><p>把每首歌设为一个场景，用打击垫触发鼓，叠上自己的循环，再翻动乐谱。然后锁定窗口，忘掉台上还有一台电脑。</p><div class="btns"><a class="btn" href="../perform/">了解现场演出</a></div></div></div></section>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>让插件作用于 Mac 播放的一切声音。</h1>
-      <p class="lede">Curve 是一款免费的菜单栏应用，用于运行 Audio Unit 和 VST3 插件。用内置的 AutoEQ 校正耳机，无需安装驱动即可处理 Mac 的所有音频，或用乐器、循环和伴奏进行现场演奏。</p>
-      <p class="actions">
-        <a class="button" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a>
-        <a class="quiet" href="#start">工作原理</a>
-      </p>
-      <p class="fine">完全免费开源。需要 macOS 14.2 或更高版本，支持 Apple 芯片或 Intel。</p>
-    </div>
-    <figure class="hero-shot">
-      <img src="../assets/hero.png" width="2238" height="1347" alt="Curve 的菜单栏面板，包含预设、场景、插件开关和输出控制；旁边的编辑器显示从 Interface Loopback 经过 Headphone Crossfeed 和 AUNBandEQ 到 Audio Output 的链路。">
-      <figcaption>预设在菜单栏中，背后的链路在编辑器里。</figcaption>
-    </figure>
-  </section>
+<section class="band blue"><div class="in two"><div><h2>也为你听到的一切</h2>
+<p class="lead">Mac 播放什么，Curve 就处理什么：流媒体、你自己的资料库、电影，或 DAW 里的混音。为耳机或房间加上 EQ，或在一个并不存在的房间里聆听一对录音室音箱。</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../listen/">了解聆听</a></div></div>
+<img class="win" src="../assets/site/img/eq.jpg" width="1280" height="740" alt="Curve 的 EQ 窗口：一条曲线，八个可拖动的频段"></div></section>
 
-  <div class="signal">
-
-    <section class="use wide" id="headphones">
-      <div class="copy">
-        <h2 class="node"><span>耳机与音箱校正</span></h2>
-        <p>在 AutoEQ 数据库中搜索你的耳机并选择结果，Curve 就会为你创建 Parametric EQ。你还可以从 AutoEQ、Squig.link 或 REW 导入曲线。</p>
-        <p>加入交叉馈送（crossfeed）让立体声更自然，或在耳机上模拟中场录音室监听音箱。对于音箱，可导入用 REW 测量得到的校正。</p>
-        <a href="help/eq-and-autoeq.html">耳机 EQ 和 AutoEQ</a>
-      </div>
-      <figure>
-        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="Curve 的 AutoEQ 搜索窗口，已选择 Sennheiser HD 650；旁边是据此生成的 10 段 Parametric EQ。">
-        <figcaption>选择你的耳机，Curve 就会生成 EQ。</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="plug-ins">
-      <div class="copy">
-        <h2 class="node"><span>让你的插件作用于一切</span></h2>
-        <p>你已有的插件可以处理音乐、电影、通话以及 Mac 播放的任何其他声音。</p>
-        <p><strong>为低延迟而生。</strong> Curve 直接从音频设备的输出取音，路径中没有虚拟设备，缓冲区大小由你选择。</p>
-        <p>将每套配置存储为预设，然后通过菜单栏面板、全局快捷键或 MIDI 控制器切换。面板还可以旁通插件和调节音量。</p>
-        <p>Curve 可以跟随你在 macOS 中选择的输出，并为每个设备使用各自的预设。</p>
-        <a href="help/loopback.html">环回和系统音频</a>
-      </div>
-      <figure>
-        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="一个 Curve 预设，将系统音频经过多个 EQ 和 Headphone Crossfeed 发送到不同的输出；旁边的 Meter 显示响度。">
-        <figcaption>一个预设，为每组输出提供各自的校正。</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="instruments">
-      <div class="use-row">
-      <div class="copy">
-        <h2 class="node"><span>练习与现场演奏</span></h2>
-        <p>无需打开 DAW，就能随时使用钢琴、合成器或吉他效果链。Curve 在后台运行乐器插件，并将它们与系统音频混合。</p>
-        <p>用 Curve 自带的压缩器、饱和、移相器、震音、包络滤波器、合唱、镶边、模拟延迟和混响塑造音色，其中许多以经典效果器踏板和录音室设备的电路为原型。</p>
-        <p>调音、循环录音与叠录、播放伴奏、使用节拍器，还能用踏板翻乐谱。</p>
-        <p>将插件窗口锁定为固定布局，无需重新载入插件即可切换场景，并通过 MIDI Learn 用控制器操控它们。</p>
-        <a href="help/midi-control.html">MIDI 控制</a>
-      </div>
-      <figure class="plain">
-        <img src="../assets/panel-tools.png" width="722" height="1597" loading="lazy" alt="演出中的 Curve 菜单栏面板，包含一组三个场景、Transport 和 Score Viewer 按钮、插件开关、速度和输出控制。">
-      </figure>
-      </div>
-      <figure class="scenes">
-        <div class="scene-shots">
-          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="钢琴场景：锁定的窗口布局，包含钢琴、Looper、Transport、Metronome，以及 Score Viewer 中的和弦谱。">
-          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="合成器场景：同样的布局，钢琴换成了合成器。">
-          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="吉他场景：同样的布局，钢琴换成了吉他音箱模拟。">
-        </div>
-        <div class="scene-buttons" role="group" aria-label="场景" hidden>
-          <button type="button" aria-pressed="true">钢琴</button>
-          <button type="button" aria-pressed="false">合成器</button>
-          <button type="button" aria-pressed="false">吉他</button>
-        </div>
-        <figcaption>同一预设的三个场景：乐器改变，布局的其余部分保持原位。</figcaption>
-      </figure>
-    </section>
-
-  </div>
-
-  <section class="features" id="features">
-    <h2>主要功能</h2>
-    <ul>
-      <li><h3>完全免费开源</h3><p>包含所有功能，源代码发布在 GitHub 上。</p></li>
-      <li><h3>无限链路</h3><p>以任意路由连接任意数量的插件。</p></li>
-      <li><h3>Audio Unit 和 VST3</h3><p>支持两种格式的效果器和乐器。</p></li>
-      <li><h3>内置 AutoEQ</h3><p>按名称查找耳机配置文件，或导入 EQ 文件。</p></li>
-      <li><h3>低延迟环回</h3><p>直接从音频设备取音，缓冲区大小由你控制。</p></li>
-      <li><h3>无需驱动</h3><p>比特完美的环回可配合你现有的音频硬件使用。</p></li>
-      <li><h3>快速切换预设</h3><p>通过菜单栏面板、键盘快捷键或 MIDI 控制器切换配置。</p></li>
-      <li><h3>场景</h3><p>无需重新载入插件，即可在预设的不同变体之间切换。</p></li>
-      <li><h3>跟随 Mac 的输出</h3><p>可选让 Curve 随你在 macOS 中选择的输出设备一起切换。</p></li>
-      <li><h3>窗口布局</h3><p>锁定、吸附和裁剪插件窗口，布局随每个预设一起存储。</p></li>
-      <li><h3>自动重新连接</h3><p>重新连接音频接口或唤醒 Mac 时，音频会自动恢复。</p></li>
-      <li><h3>九种语言的帮助</h3><p>完整指南可在应用内和本网站查阅。</p></li>
-    </ul>
-  </section>
-
-  <section class="builtin">
-    <div class="copy">
-      <h2>内置插件</h2>
-      <p>Curve 自带插件，因此无需其他插件即可开始使用。</p>
-      <dl>
-        <dt>耳机</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
-        <dt>电平</dt><dd>Gain, Noise Gate, Compressor, Clipper, Invert Phase</dd>
-        <dt>效果器</dt><dd>Reverb, Saturation, Phaser, Tremolo, Envelope Filter, BBD Modulation</dd>
-        <dt>测量</dt><dd>电平、VU、LUFS 响度、频谱</dd>
-        <dt>路由</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>录音</dt><dd>Audio Recorder, Looper</dd>
-        <dt>练习</dt><dd>Player, Metronome, Tuner</dd>
-        <dt>工具</dt><dd>Transport, Score Viewer, Music Remote</dd>
-      </dl>
-      <a href="help/curve-plugins.html">Curve 的所有插件</a>
-    </div>
-    <figure class="plain">
-      <img src="../assets/curve-plugins.png" width="682" height="1598" loading="lazy" alt="Curve 的插件菜单，分为 Tools、EQ、Headphones、Level、Stereo、Time and Phase、Effects 和 Record and Play 几组。">
-    </figure>
-  </section>
-
-  <section class="meters">
-    <h2>看见你听到的声音</h2>
-    <p>将 Curve 的 Meter 连接到链路中的任意位置。它可显示电平和真峰值、指针 VU、LUFS 响度以及频谱。</p>
-    <div class="meter-row">
-      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="Levels 视图，显示 RMS、真峰值和立体声相关性。"><figcaption>电平</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="VU 视图，以指针表显示左右声道。"><figcaption>VU</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="Loudness 视图，显示瞬时、短期和综合 LUFS，以及最近一分钟的历史记录。"><figcaption>响度</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="Spectrum 视图，叠加显示左右声道。"><figcaption>频谱</figcaption></figure>
-    </div>
-  </section>
-
-  <section class="start" id="start">
-    <h2>开始使用</h2>
-    <ol>
-      <li><strong>安装。</strong> 下载 Curve 并将其拷贝到“应用程序”文件夹。它已签名并经过公证，会以 <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Curve 的菜单栏图标"> 显示在菜单栏中。</li>
-      <li><strong>选择输出。</strong> 在 Audio Settings 中选择你的耳机、音箱或音频接口。</li>
-      <li><strong>构建链路。</strong> 将插件添加到编辑器，并从 Interface Loopback 连接到 Audio Output。</li>
-      <li><strong>存储预设。</strong>它会出现在菜单栏面板中，随时可以切换。</li>
-    </ol>
-    <p class="actions">
-      <a class="button" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a>
-      <a class="quiet" href="help/getting-started.html">阅读完整指南</a>
-    </p>
-    <p class="fine">需要 macOS Sonoma 14.2 或更高版本。Curve 首次捕获系统音频时，macOS 会请求权限。</p>
-  </section>
-
+<section class="band"><div class="in"><h2>按你的方式搭建</h2><p class="lead">Curve 的效果器、你自己的 AU 和 VST3 插件、乐器和循环，连接方式都一样：从一个画线到下一个。可以分流、混合，或在两条链路之间切换。</p>
+<div class="pills" id="grB" role="group" aria-label="选择布局" style="margin-top:32px"><button type="button" aria-pressed="true">并行</button><button type="button" aria-pressed="false">切换</button><button type="button" aria-pressed="false">搭配你的插件</button><button type="button" aria-pressed="false">多路输出</button></div><div id="gr"><div><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="两条链路同时工作。贝斯一分为二：低频保持干净扎实，另一半经过法兹和合唱。"><path d="M212 139C245 139 245 47 278 47"/><path d="M212 139C245 139 245 231 278 231"/><path d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Audio Input</text><text class="s" x="30" y="49">贝斯</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Bass Amp</text><text class="s" x="30" y="49">干净而深沉</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">Fuzz</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Bass Chorus</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">音箱</text></g></g></svg></div><p class="cap">两条链路同时工作。贝斯一分为二：低频保持干净扎实，另一半经过法兹和合唱。</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="一个脚踏开关在节奏链路和主奏链路之间切换。独奏最后一个音的回声仍在下面延续。"><path d="M212 139C245 139 245 47 278 47"/><path class="off" d="M212 139C245 139 245 231 278 231"/><path class="off" d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path class="off" d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">A/B Switch</text><text class="s" x="30" y="49">A 正在播放</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Chorus</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">已关闭，余音仍在</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Tape Echo</text><text class="s" x="30" y="49">已关闭，余音仍在</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">耳机</text></g></g></svg></div><p class="cap">一个脚踏开关在节奏链路和主奏链路之间切换。独奏最后一个音的回声仍在下面延续。</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="你自己的乐器与 Curve 的效果器并肩工作。这里，合成器经过移相和混响，旁边运行着鼓循环。"><path d="M212 47C245 47 245 47 278 47"/><path d="M474 47C507 47 507 47 540 47"/><path d="M736 47C769 47 769 139 802 139"/><path d="M212 231C507 231 507 139 802 139"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">你的合成器</text><text class="s" x="30" y="49">AU 或 VST3</text></g></g><g transform="translate(16 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Loop Player</text><text class="s" x="30" y="49">与歌曲同步</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Phaser</text><text class="s" x="30" y="49">Optical</text></g></g><g transform="translate(540 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Reverb</text><text class="s" x="30" y="49">Shimmer</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">音箱</text></g></g></svg></div><p class="cap">你自己的乐器与 Curve 的效果器并肩工作。这里，合成器经过移相和混响，旁边运行着鼓循环。</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 290" role="img" aria-label="Master 分别处理耳机和音箱，节拍声只进你的耳朵。"><path d="M212 47C245 47 245 47 278 47"/><path d="M212 47C245 47 245 144 278 144"/><path d="M474 144C507 144 507 144 540 144"/><path d="M474 47C638 47 638 47 802 47"/><path d="M736 144C769 144 769 144 802 144"/><path d="M212 240C507 240 507 144 802 144"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">From Preset</text><text class="s" x="30" y="49">你演奏的一切</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">音箱 EQ</text><text class="s" x="30" y="49">校正房间</text></g></g><g transform="translate(278 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">耳机 EQ</text><text class="s" x="30" y="49">校正你的耳机</text></g></g><g transform="translate(540 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Crossfeed</text><text class="s" x="30" y="49">仅耳机</text></g></g><g transform="translate(16 207)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Metronome</text><text class="s" x="30" y="49">在预设中</text></g></g><g transform="translate(802 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">输出 1–2</text><text class="s" x="30" y="49">音箱</text></g></g><g transform="translate(802 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">输出 3–4</text><text class="s" x="30" y="49">耳机</text></g></g></svg></div><p class="cap">Master 分别处理耳机和音箱，节拍声只进你的耳朵。</p></div></div></div></section>
 </main>
-
+<section class="band get" id="get"><div class="in"><h2>把它放进菜单栏</h2><p class="lead">免费、开源，无需注册账户。</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">下载 Mac 版</a></div><p class="dim">macOS 14.2 或更高版本，支持 Apple 芯片或 Intel</p><p class="dim">有问题、点子，或想展示的预设？<a href="../forum/">欢迎加入 Curve 论坛</a>。</p></div></section>
 <footer>
-  <p>本页面由机器翻译。欢迎在 <a href="https://github.com/tomderham/curve/issues">GitHub</a> 上提出更正。</p>
-  <p>有问题或想法？ <a href="https://tomderham.github.io/curve/forum/">请在 Curve Forum 上发帖</a>。</p>
-  <p>Curve 依据 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 开源，使用 <a href="https://juce.com">JUCE</a> 构建。耳机配置文件来自 <a href="https://autoeq.app">AutoEQ</a> 项目。所示插件归各自所有者所有。本网站不使用分析工具或 Cookie。</p>
-</footer>
-
-<script>
-// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
-for (const figure of document.querySelectorAll(".scenes")) {
-  const shots = figure.querySelectorAll("img");
-  const buttons = figure.querySelectorAll("button");
-  let current = 0, timer;
-
-  const show = (next) => {
-    current = next;
-    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
-  };
-
-  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
-  figure.querySelector(".scene-buttons").hidden = false;
-
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    timer = setInterval(() => show((current + 1) % shots.length), 4000);
-}
-</script>
-
+<div class="in"><ul class="langs" aria-label="语言"><li><a href="https://tomderham.github.io/curve/" lang="en" hreflang="en">English</a></li><li><a href="https://tomderham.github.io/curve/de/" lang="de" hreflang="de">Deutsch</a></li><li><a href="https://tomderham.github.io/curve/es/" lang="es" hreflang="es">Español</a></li><li><a href="https://tomderham.github.io/curve/fr/" lang="fr" hreflang="fr">Français</a></li><li><a href="https://tomderham.github.io/curve/hi/" lang="hi" hreflang="hi">हिन्दी</a></li><li><a href="https://tomderham.github.io/curve/ja/" lang="ja" hreflang="ja">日本語</a></li><li><a href="https://tomderham.github.io/curve/ko/" lang="ko" hreflang="ko">한국어</a></li><li><a href="https://tomderham.github.io/curve/pt/" lang="pt" hreflang="pt">Português</a></li><li><a href="https://tomderham.github.io/curve/zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li></ul><p>本页面由机器翻译。欢迎在 <a href="https://github.com/tomderham/curve/issues">GitHub</a> 上提出更正。</p>
+<p>Curve 依据 <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> 开源。<a href="https://github.com/tomderham/curve">查看代码</a>、<a href="help/">阅读指南</a>或<a href="../forum/">在论坛提问</a>。</p>
+<p>Curve 的效果器均为自行开发的模型。其所依据的产品名称归各自所有者所有，这些所有者与 Curve 无关：<a href="help/curve-plugins.html#产品名称">进一步了解产品名称</a>。</p>
+<p>音箱、失真、调制、磁带回声、压缩器和弹簧混响示例中的吉他、贝斯和吉他箱体来自 <a href="https://github.com/tone-3000/nam-wasm">TONE3000 的 nam-wasm</a>，采用 <a href="../assets/site/audio/LICENSE.txt">MIT 许可证</a>。其他示例使用合成的乐器，所有示例都经过 Curve 自己的效果器播放。</p></div></footer>
+<script src="../assets/site/data.js"></script>
+<script src="../assets/site/site.js"></script>
 </body>
 </html>

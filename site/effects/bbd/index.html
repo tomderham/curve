@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The chip that made the eighties shimmer · Curve</title>
+<meta name="description" content="How bucket-brigade chips gave chorus, flanger and analog delay their sound, and how Curve models them.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1c20">
+<link rel="canonical" href="https://tomderham.github.io/curve/effects/bbd/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The chip that made the eighties shimmer">
+<meta property="og:description" content="How bucket-brigade chips gave chorus, flanger and analog delay their sound, and how Curve models them.">
+<meta property="og:url" content="https://tomderham.github.io/curve/effects/bbd/">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-chip.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site/site.css">
+</head>
+<body data-page="bbd">
+<nav aria-label="Main"><div class="in"><a class="brand" href="../../"><img src="../../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../../effects/" aria-current="true">Effects</a><a data-part="practice" href="../../practice/">Practice and write</a><a data-part="perform" href="../../perform/">Perform</a><a data-part="listen" href="../../listen/">Listen</a></div><a class="ext" href="../../help/">Guide</a><a class="ext" href="../../forum/">Forum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download</a></div></nav>
+<main style="--tint:#c783e6">
+<section class="feat hd"><img src="../../assets/site/img/chip.jpg" width="1800" height="1100" alt="A bucket-brigade delay chip on a circuit board"><div class="in"><a class="up" href="../../effects/"><span aria-hidden="true">←</span> Effects</a><h1>The chip that made the eighties shimmer</h1><p style="font-size:19px">Chorus, flanger, vibrato, analog delay: one odd little chip sat inside all of them. Here’s why its flaws sound so good, and how Curve rebuilds them.</p></div></section>
+<section class="band"><div class="in"><div class="prose"><h2>A line of buckets</h2><p>Before digital delay was affordable, pedals needed some way to hold on to sound for a few thousandths of a second. The answer, invented in the late 1960s, was a chip with a long row of capacitors. On each tick of a clock, every capacitor tips its charge into the next, like people passing buckets down a line to a fire.</p><p>Your note goes in one end and comes out of the other a moment later. Slow the clock and it takes longer. Sweep the clock and the pitch bends, and mixed with the dry sound that’s chorus.</p></div>
+<div class="sim"><canvas id="bbC" role="img" aria-label="A wave passing down a row of buckets, getting smaller and coarser as the clock slows"></canvas><div class="ctl"><label for="bbR">Clock<input id="bbR" type="range" min="0" max="100" value="22"></label><div class="out" id="bbO" aria-live="polite"></div></div></div>
+<p class="cap">The drawing is simplified. The figures are for a chip with 4,096.</p></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>It sounds right because of what it gets wrong</h2><p class="lead">A perfect delay repeats what you played. This one interprets it. Curve models each habit on its own, from the chip’s published figures and the parts around it.</p>
+<div class="facts"><div><h3>It darkens as it slows</h3><p>A slower clock carries less treble. Turn an analog delay longer and the echoes sink back behind your playing, so they never fight it.</p></div>
+<div><h3>Each bucket spills a little</h3><p>Some charge stays behind at every step. Over thousands of steps, sharp edges soften into something rounder.</p></div>
+<div><h3>It bends before it breaks</h3><p>Loud notes press gently against the chip’s limits. Use Drive to lean on it, for a chorus that thickens as you dig in.</p></div>
+<div><h3>It breathes</h3><p>Pedal makers squeezed the sound going in and stretched it coming out, to hide the chip’s hiss. The delay models that too: bring up Noise and the hiss swells under each echo, then falls away.</p></div></div></div></section>
+<section class="band"><div class="in two"><div class="prose"><h2>First the chip, then the pedals around it</h2><p>Plenty of effects get close with a smooth digital delay and a filter. Curve moves the samples through the line on the chip’s own clock, tick by tick, at whatever speed the pedal is running it.</p><p>Around that sits the rest of the circuit, read from the schematic: filters that take their shape from the actual resistors, capacitors and transistors, the clock’s own oscillator, and the internal trimmers, set the way the service notes tell a technician to set them.</p><p>That’s why the flanger’s Resonance starts to sing at short delays: its trimmer sits exactly where the notes put it.</p></div>
+<div><img class="win" src="../../assets/site/img/w-flanger.jpg" width="1200" height="916" alt="BBD Modulation set to Flanger"></div></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>Five pedals, one chip</h2><p class="lead">Each is modeled on a particular Boss pedal of the 1980s, with the same knobs in the same places. Press Play, then switch the effect in and out.</p><div class="pills" id="pdB" role="group" aria-label="Choose a pedal" style="margin-top:28px"></div>
+<div class="pick"><img class="win" id="pdI" src="../../assets/site/img/w-chorus.jpg" width="1200" height="916" alt=""><div class="txt"><h3 id="pdH"></h3><p id="pdT"></p><dl id="pdD"></dl><div class="snd" data-snd="pd"></div></div></div><p class="cap">The guitar goes through the same simple speaker filter, on or off.</p></div></section>
+<section class="band"><div class="in"><h2>Where to put it</h2><div class="three" style="margin-top:36px"><div><h3>On guitar</h3><p>Chorus after an overdrive for wide, glassy chords. Analog Delay set short for slapback, or long and dark behind a solo.</p></div><div><h3>On bass</h3><p>Bass Chorus keeps the low notes solid while the top moves. Raise Low Filter’s cutoff to keep even more of the bottom steady.</p></div><div><h3>On synths and keys</h3><p>Chorus gives one plain oscillator width and movement. Vibrato with a slow Rise Time makes a held note lean in like a singer.</p></div></div><p class="cap" style="margin-top:44px">Company and product names are trademarks of their owners, used here only to say which circuits the models are based on. Curve isn’t connected with or endorsed by them.</p><div class="btns" style="margin-top:52px"><a class="btn alt" href="../../effects/tape-echo/">Next: the tape echo</a><a class="more" href="../../effects/">All effects</a></div></div></section>
+</main>
+<section class="band get" id="get"><div class="in"><h2>Put it in your menu bar</h2><p class="lead">Free, open source, and no account to make.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download for Mac</a></div><p class="dim">macOS 14.2 or later, on Apple silicon or Intel</p><p class="dim">Questions, ideas, or a preset to show off? <a href="../../forum/">Join us on the Curve Forum</a>.</p></div></section>
+<footer>
+<div class="in"><p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">See the code</a>, <a href="../../help/">read the guide</a> or <a href="../../forum/">ask on the forum</a>.</p>
+<p>Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href="../../help/curve-plugins.html#product-names">more about product names</a>.</p>
+<p>The guitar and bass, and the guitar cabinets, on the amp, drive, modulation, tape echo, compressor and spring demos come from <a href="https://github.com/tone-3000/nam-wasm">TONE3000’s nam-wasm</a>, under the <a href="../../assets/site/audio/LICENSE.txt">MIT License</a>. The other demos use synthesized instruments, and all of them are played through Curve’s own effects.</p></div></footer>
+<script src="../../assets/site/data.js"></script>
+<script src="../../assets/site/site.js"></script>
+</body>
+</html>

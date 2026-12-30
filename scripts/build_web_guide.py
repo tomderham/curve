@@ -195,6 +195,11 @@ def write_sitemap():
 
     for language in LANGUAGES:
         urls.append(BASE_URL if language == "en" else f"{BASE_URL}{language}/")
+
+        if language == "en":   # the website's other pages, which are in English only
+            pages = sorted(path.parent.relative_to(SITE) for path in SITE.glob("*/**/index.html"))
+            urls += [f"{BASE_URL}{page}/" for page in pages if page.parts[0] not in (*LANGUAGES, "help", "forum")]
+
         folder = (SITE if language == "en" else SITE / language) / "help"
         urls += sorted(page_url(language, path.name) for path in folder.glob("*.html"))
 

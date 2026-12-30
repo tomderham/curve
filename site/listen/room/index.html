@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speakers in a room that isn’t there · Curve</title>
+<meta name="description" content="Hear studio monitors in a room of your own design, on headphones.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1c20">
+<link rel="canonical" href="https://tomderham.github.io/curve/listen/room/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Speakers in a room that isn’t there">
+<meta property="og:description" content="Hear studio monitors in a room of your own design, on headphones.">
+<meta property="og:url" content="https://tomderham.github.io/curve/listen/room/">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-room.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site/site.css">
+</head>
+<body data-page="room">
+<nav aria-label="Main"><div class="in"><a class="brand" href="../../"><img src="../../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../../effects/">Effects</a><a data-part="practice" href="../../practice/">Practice and write</a><a data-part="perform" href="../../perform/">Perform</a><a data-part="listen" href="../../listen/" aria-current="true">Listen</a></div><a class="ext" href="../../help/">Guide</a><a class="ext" href="../../forum/">Forum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download</a></div></nav>
+<main style="--tint:#7db1ff">
+<section class="feat hd"><img src="../../assets/site/img/room.jpg" width="1800" height="1100" alt="A studio with two speakers and a chair, with headphones on it"><div class="in"><a class="up" href="../../listen/"><span aria-hidden="true">←</span> Listen</a><h1>Speakers in a room that isn’t there</h1><p style="font-size:19px">Headphones put the band inside your head. Speaker Emulation puts them back in front of you, in a room you design, down to what the walls are made of.</p></div></section>
+<section class="band"><div class="in"><div class="prose"><h2>What a room does to a sound</h2><p>From a speaker, you hear the sound itself, then the side walls, the back wall, the floor and the ceiling, each a few thousandths of a second later. Your brain reads those delays as size and distance. Change the room and watch them move.</p></div><div class="sim"><canvas id="rmC" class="tall" role="img" aria-label="A room from above, with sound traveling from two speakers to a listener directly and off the walls"></canvas><div class="ctl"><label for="rmZ">Size<input id="rmZ" type="range" min="0" max="10" step="1" value="4"></label><label for="rmA">Treatment<input id="rmA" type="range" min="0" max="10" step="1" value="6"></label></div><p class="out" id="rmO" style="margin-top:12px" aria-live="polite"></p></div><p class="cap">Seen from above and slowed down, with only the first bounce drawn. The ring time comes from Curve’s own room model.</p></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>Put your headphones on</h2><p class="lead">The same few bars in three rooms. The guitar is hard left and the keys hard right, so switch the effect off to feel them jump back to your ears.</p><div class="pills" id="rmB" role="group" aria-label="Choose a room" style="margin-top:28px"></div><div class="pick"><img class="win" id="rmI" src="../../assets/site/img/w-speakeremu.jpg" width="1200" height="701" alt=""><div class="txt"><h3 id="rmH"></h3><p id="rmT"></p><dl id="rmD"></dl><div class="snd" data-snd="rm"></div></div></div></div></section>
+<section class="band"><div class="in"><h2>Built like a building</h2><div class="facts"><div><h3>Walls made of something</h3><p>Plasterboard, mineral fiber, wooden slats, carpet and concrete each soak up different notes. Curve works from published figures for each, so a bare room rings bright and a padded one goes quiet from the top down.</p></div>
+<div><h3>Bass that gathers</h3><p>Low notes pile up between walls at pitches set by the room’s size. Curve works those out from your dimensions, and Room EQ can tame them the way a studio would.</p></div>
+<div><h3>Monitors with a direction</h3><p>Big mains in the wall, midfields, coaxials or small nearfields: each throws its highs forward and its lows all around, in its own proportions.</p></div>
+<div><h3>A head to hear it with</h3><p>Everything arrives through ears measured in an anechoic room. Adjust Head and Pinna to bring them closer to your own.</p></div>
+<div><h3>A desk in the way</h3><p>Switch on Console and its top bounces some sound up at you while hiding some of the floor’s, as a mixing desk does.</p></div>
+<div><h3>Nobody’s room is perfect</h3><p>Speakers placed by tape measure are never quite even. Curve sets them, and you, a few centimeters off, as they would be in a room you’d set up yourself.</p></div></div></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>What it’s good for</h2><div class="three" style="margin-top:36px"><div><h3>Mixing late</h3><p>Check how wide the guitars really sit, and how loud the bass is, without waking anyone.</p></div><div><h3>Listening for hours</h3><p>Many people find music in front of them easier to live with than music between their ears. Classic is a ready-made control room if you’d rather not design one.</p></div><div><h3>A second opinion</h3><p>Save a small bare room and a big treated one as Master presets, and flip between them.</p></div></div><div class="btns" style="margin-top:52px"><a class="btn alt" href="../../listen/">More for listening</a></div></div></section>
+</main>
+<section class="band get" id="get"><div class="in"><h2>Put it in your menu bar</h2><p class="lead">Free, open source, and no account to make.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download for Mac</a></div><p class="dim">macOS 14.2 or later, on Apple silicon or Intel</p><p class="dim">Questions, ideas, or a preset to show off? <a href="../../forum/">Join us on the Curve Forum</a>.</p></div></section>
+<footer>
+<div class="in"><p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">See the code</a>, <a href="../../help/">read the guide</a> or <a href="../../forum/">ask on the forum</a>.</p>
+<p>Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href="../../help/curve-plugins.html#product-names">more about product names</a>.</p>
+<p>The guitar and bass, and the guitar cabinets, on the amp, drive, modulation, tape echo, compressor and spring demos come from <a href="https://github.com/tone-3000/nam-wasm">TONE3000’s nam-wasm</a>, under the <a href="../../assets/site/audio/LICENSE.txt">MIT License</a>. The other demos use synthesized instruments, and all of them are played through Curve’s own effects.</p></div></footer>
+<script src="../../assets/site/data.js"></script>
+<script src="../../assets/site/site.js"></script>
+</body>
+</html>

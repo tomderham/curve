@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fifteen ways to break up · Curve</title>
+<meta name="description" content="TS-style, SD-style, RAT-style, DS-style, fuzzes and boosts: fifteen drive pedals modeled from their circuits, with sounds.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1c20">
+<link rel="canonical" href="https://tomderham.github.io/curve/effects/drive/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fifteen ways to break up">
+<meta property="og:description" content="TS-style, SD-style, RAT-style, DS-style, fuzzes and boosts: fifteen drive pedals modeled from their circuits, with sounds.">
+<meta property="og:url" content="https://tomderham.github.io/curve/effects/drive/">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-pedals.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site/site.css">
+</head>
+<body data-page="drive">
+<nav aria-label="Main"><div class="in"><a class="brand" href="../../"><img src="../../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../../effects/" aria-current="true">Effects</a><a data-part="practice" href="../../practice/">Practice and write</a><a data-part="perform" href="../../perform/">Perform</a><a data-part="listen" href="../../listen/">Listen</a></div><a class="ext" href="../../help/">Guide</a><a class="ext" href="../../forum/">Forum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download</a></div></nav>
+<main style="--tint:#ff7a66">
+<section class="feat hd"><img src="../../assets/site/img/pedals.jpg" width="1800" height="1100" alt="Two rows of drive pedals in different colors"><div class="in"><a class="up" href="../../effects/"><span aria-hidden="true">←</span> Effects</a><h1>Fifteen ways to break up</h1><p style="font-size:19px">Overdrive, distortion, fuzz and boost are four answers to one question: what happens when a circuit runs out of room? Drive has fifteen, each rebuilt from the pedal’s own circuit.</p></div></section>
+<section class="band"><div class="in"><h2>Same riff, fifteen circuits</h2><p class="lead">Pick a pedal and press Play. The graph in each window shows what it does to a plain wave.</p><div class="pills" id="drB" role="group" aria-label="Choose a drive pedal" style="margin-top:28px"></div><div class="pick"><img class="win" id="drI" src="../../assets/site/img/d-11.jpg" width="1240" height="700" alt=""><div class="txt"><h3 id="drH"></h3><p id="drT"></p><dl id="drD"></dl><div class="snd" data-snd="dr"></div></div></div><p class="cap">There’s no amp here, so you hear the pedal itself. Every demo, on or off, does play through an impulse response (IR) of a guitar cabinet, as pedals sound harsh without a speaker.</p></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>Where the character hides</h2><p class="lead">Two pedals can share a diode and sound nothing alike. The difference is in the parts around it, so Curve models those too.</p><div class="facts"><div><h3>The clean note rides along</h3><p>In a TS-style or SD-style overdrive, the diodes sit inside the op-amp’s feedback. Your clean sound always gets through, with the grit laid on top, which is why chords stay clear.</p></div>
+<div><h3>Two diodes against one</h3><p>The SD-style circuit clips one side of the wave sooner than the other. That lopsidedness adds even harmonics, the sweet ones.</p></div>
+<div><h3>A chip too slow for the job</h3><p>The RAT-style pedal asks its op-amp for up to 67 dB of gain, and the chip can’t move that fast. It turns sharp corners into slopes, and that lag is the sound.</p></div>
+<div><h3>A fuzz that feels your guitar</h3><p>The old two-transistor fuzzes drag on the pickup itself. Curve models a pickup in front of them, so they clean up when you ease off.</p></div>
+<div><h3>Tone that scoops</h3><p>Halfway round, a DS-style tone knob blends lows and highs and leaves a hole in the middle. It’s a quirk of the network, and it’s here.</p></div>
+<div><h3>Gain without the jump</h3><p>Turn up the gain on any drive or distortion and the loudness holds steady, so you choose a setting for its sound. The boosts do get louder. That’s their job.</p></div></div></div></section>
+<section class="band"><div class="in"><h2>Put it to work</h2><div class="three" style="margin-top:36px"><div><h3>Into an amp</h3><p>Tighten <a href="../../effects/amps/">American 100</a> with a TS-style drive, or wake up British 30 with a treble booster. They were modeled the same way, so they push each other as the real ones do.</p></div><div><h3>On bass</h3><p>Turn Blend down to bring your clean sound back under the fuzz. The bottom end stays put.</p></div><div><h3>On synths and drums</h3><p>A RAT-style buzz on a mono synth, or a little SD-style grit on a drum loop, before the reverb.</p></div></div><p class="cap" style="margin-top:44px">Company and product names are trademarks of their owners, used here only to say which circuits the models are based on. Curve isn’t connected with or endorsed by them.</p><div class="btns" style="margin-top:52px"><a class="btn alt" href="../../effects/bbd/">Next: the chip behind the chorus</a><a class="more" href="../../effects/">All effects</a></div></div></section>
+</main>
+<section class="band get" id="get"><div class="in"><h2>Put it in your menu bar</h2><p class="lead">Free, open source, and no account to make.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download for Mac</a></div><p class="dim">macOS 14.2 or later, on Apple silicon or Intel</p><p class="dim">Questions, ideas, or a preset to show off? <a href="../../forum/">Join us on the Curve Forum</a>.</p></div></section>
+<footer>
+<div class="in"><p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">See the code</a>, <a href="../../help/">read the guide</a> or <a href="../../forum/">ask on the forum</a>.</p>
+<p>Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href="../../help/curve-plugins.html#product-names">more about product names</a>.</p>
+<p>The guitar and bass, and the guitar cabinets, on the amp, drive, modulation, tape echo, compressor and spring demos come from <a href="https://github.com/tone-3000/nam-wasm">TONE3000’s nam-wasm</a>, under the <a href="../../assets/site/audio/LICENSE.txt">MIT License</a>. The other demos use synthesized instruments, and all of them are played through Curve’s own effects.</p></div></footer>
+<script src="../../assets/site/data.js"></script>
+<script src="../../assets/site/site.js"></script>
+</body>
+</html>

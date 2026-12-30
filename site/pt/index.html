@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curve: EQ para todo o sistema e host de plug-ins gratuito para Mac</title>
-<meta name="description" content="Use plug-ins Audio Unit e VST3 em tudo o que o seu Mac reproduz, com loopback de baixa latência e correção de fones AutoEQ integrada. Gratuito e de código aberto, sem drivers para instalar.">
+<title>Curve: ouça direito, toque ao vivo</title>
+<meta name="description" content="Efeitos, loops e amplificadores na barra de menus do seu Mac, para seus instrumentos e para tudo o que o Mac toca. Combine-os com seus próprios plug-ins AU e VST3. Gratuito e de código aberto.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#20262b">
+<meta name="theme-color" content="#1b1c20">
 <meta name="google-site-verification" content="U_kyzQIQbXGRUtsFIapcFXOg931TqrCYWAGfByrRuhM">
 <link rel="canonical" href="https://tomderham.github.io/curve/pt/">
 <link rel="alternate" hreflang="en" href="https://tomderham.github.io/curve/">
@@ -21,213 +21,50 @@
 <link rel="alternate" hreflang="x-default" href="https://tomderham.github.io/curve/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Curve: plug-ins em tudo o que o seu Mac reproduz">
-<meta property="og:description" content="Gratuito, de código aberto e sem drivers, com correção de fones AutoEQ integrada.">
+<meta property="og:title" content="Curve: ouça direito, toque ao vivo">
+<meta property="og:description" content="Efeitos, loops e amplificadores na barra de menus do seu Mac, para seus instrumentos e para tudo o que o Mac toca. Combine-os com seus próprios plug-ins AU e VST3. Gratuito e de código aberto.">
 <meta property="og:url" content="https://tomderham.github.io/curve/pt/">
-<meta property="og:image" content="https://tomderham.github.io/curve/assets/hero.png">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/site/site.css">
 </head>
-<body>
+<body data-page="home">
+<nav aria-label="Principal"><div class="in"><a class="brand" href="../"><img src="../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../effects/">Efeitos</a><a data-part="practice" href="../practice/">Pratique e componha</a><a data-part="perform" href="../perform/">Ao vivo</a><a data-part="listen" href="../listen/">Ouvir</a></div><a class="ext" href="help/">Guia</a><a class="ext" href="../forum/">Fórum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Baixar</a></div></nav>
+<main style="--tint:#7db1ff">
+<div class="in top"><h1>Ouça direito.<br>Toque ao vivo.</h1>
+<div><p>O Curve coloca efeitos, loops e amplificadores na barra de menus do seu Mac, para seus instrumentos e para tudo o que o Mac toca. Encadeie quantos quiser, junto com seus próprios plug-ins AU e VST3, e salve cada cadeia como um preset.</p>
+<div class="btns"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Baixar para Mac</a><span class="dim">Gratuito e de código aberto</span></div></div></div>
+<section class="stage" aria-label="Um preset que alimenta o Master">
+<div class="half l" id="pre"><img src="../assets/site/img/l_guitar.jpg" width="1500" height="1100" alt="Janelas do Drive, BBD Modulation e Tape Echo" class="on"><img src="../assets/site/img/l_keys.jpg" width="1500" height="1100" alt="Janelas do Tremolo, Phaser e Reverb"><img src="../assets/site/img/l_loops.jpg" width="1500" height="1100" alt="Janelas do Compressor, Loop Player e BBD Modulation"><img src="../assets/site/img/l_music.jpg" width="1500" height="1100" alt="Um notebook com as faixas de uma música entre as janelas do Saturation e do Exciter"><img src="../assets/site/img/l_movie.jpg" width="1500" height="1100" alt="Um notebook exibindo um filme entre duas janelas do Compressor"><div class="say"><h2>Seu preset</h2><p>Fuzz, chorus e eco de fita, cada um no seu footswitch.</p><p hidden>Trêmolo de amplificador, um phaser lento e uma catedral ao fundo.</p><p hidden>Loops de bateria no tempo da música, comprimidos e com flanger.</p><p hidden>Um pouco do calor da fita e de ar nos agudos, para o álbum no streaming ou a mixagem na sua DAW.</p><p hidden>As vozes baixas sobem e as explosões ficam sob controle, seja qual for o filme.</p></div><div class="pills" id="preB" role="group" aria-label="Escolha um preset"><button type="button" aria-pressed="true">Guitarra</button><button type="button" aria-pressed="false">Teclas</button><button type="button" aria-pressed="false">Loops</button><button type="button" aria-pressed="false">Música</button><button type="button" aria-pressed="false">Filmes</button></div></div>
+<div class="half r" id="mas"><img src="../assets/site/img/r_headphones.jpg" width="1500" height="1100" alt="Fones brancos ao lado da janela de EQ do Curve" class="on"><img src="../assets/site/img/r_speakers.jpg" width="1500" height="1100" alt="Duas caixas de som brancas, uma de cada lado da janela de EQ do Curve"><div class="say"><h2>O Master</h2><p>Ele tem presets próprios, escolhidos à parte dos principais, para cadeias que quase não mudam, como o EQ dos fones.</p><p hidden>Mude para as caixas escolhendo outro preset do Master. O preset principal continua como está.</p></div><div class="pills" id="masB" role="group" aria-label="Escolha um preset do Master"><button type="button" aria-pressed="true">Fones</button><button type="button" aria-pressed="false">Caixas</button></div></div>
+<div class="join" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h25M19 7l10 10-10 10"/></svg></div>
+</section>
+<section class="feat"><img src="../assets/site/img/amps.jpg" width="1800" height="1100" alt="Um cabeçote valvulado sobre a caixa, um combo e um equipamento de baixo"><div class="in"><div><h2>Efeitos com um circuito dentro</h2></div>
+<div><p>O Curve vem com vinte e um efeitos próprios com qualidade de estúdio, prontos para tocar: overdrives e fuzzes, eco de fita, compressores de estúdio e amplificadores que cedem quando você toca com força. Os clássicos foram recriados a partir dos esquemas, peça por peça, e você pode ouvir muitos deles aqui. O Curve também toca seus modelos NAM e IRs de caixas.</p><div class="btns"><a class="btn" href="../effects/">Conheça os efeitos</a></div></div></div></section>
 
-<header class="top">
-  <a class="brand" href="#top">
-    <img src="../favicon.svg" width="30" height="30" alt="">
-    Curve
-  </a>
-  <nav aria-label="Principal">
-    <a href="#features">Recursos</a>
-    <a href="help/">Ajuda</a>
-    <a href="https://github.com/tomderham/curve">GitHub</a>
-    <details class="languages" aria-label="Idioma">
-      <summary>Português</summary>
-      <ul>
-        <li><a href="../" lang="en" hreflang="en">English</a></li>
-        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
-        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
-        <li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li>
-        <li><a href="../hi/" lang="hi" hreflang="hi">हिन्दी</a></li>
-        <li><a href="../ja/" lang="ja" hreflang="ja">日本語</a></li>
-        <li><a href="../ko/" lang="ko" hreflang="ko">한국어</a></li>
-        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
-        <li><a href="../zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
-      </ul>
-    </details>
-  </nav>
-</header>
+<section class="band" style="background:var(--raised)"><div class="in two"><div><h2>Preso em quatro acordes? Ouça aonde eles podem ir.</h2>
+<p class="lead">Toque um loop para o Curve. Ele descobre os acordes e toca ideias com baixo e bateria: uma cor mais rica, uma troca surpreendente ou uma seção inteira nova.</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../practice/">Conheça a prática e a composição</a></div></div>
+<img class="win" src="../assets/site/img/w-harmony.jpg" width="1280" height="1132" alt="Harmony Ideas com um loop de quatro acordes e três ideias para ele"></div></section>
 
-<main id="top">
+<section class="feat hd"><img src="../assets/site/img/stage.jpg" width="1800" height="1100" alt="Um notebook com o Loop Player atrás de uma pedaleira"><div class="in"><div><h2>Todo o seu rig sob um pé</h2></div>
+<div><p>Monte cada música como uma cena, dispare a bateria por um pad, faça loops de você mesmo por cima e vire a página da partitura. Depois trave as janelas e esqueça que há um computador.</p><div class="btns"><a class="btn" href="../perform/">Conheça o uso ao vivo</a></div></div></div></section>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>Use plug-ins em tudo o que o seu Mac reproduz.</h1>
-      <p class="lede">O Curve é um app gratuito da barra de menus para plug-ins Audio Unit e VST3. Corrija seus fones com o AutoEQ integrado, processe todo o áudio do seu Mac sem instalar drivers ou toque ao vivo com instrumentos, loops e faixas de acompanhamento.</p>
-      <p class="actions">
-        <a class="button" href="https://github.com/tomderham/curve/releases/latest">Baixar para Mac</a>
-        <a class="quiet" href="#start">Como funciona</a>
-      </p>
-      <p class="fine">Totalmente gratuito e de código aberto. macOS 14.2 ou posterior, em Apple silicon ou Intel.</p>
-    </div>
-    <figure class="hero-shot">
-      <img src="../assets/hero.png" width="2238" height="1347" alt="O painel da barra de menus do Curve com presets, cenas, botões de plug-ins e controles de saída, ao lado do editor mostrando uma cadeia de Interface Loopback, passando por Headphone Crossfeed e AUNBandEQ, até Audio Output.">
-      <figcaption>Seus presets na barra de menus, e a cadeia por trás deles no editor.</figcaption>
-    </figure>
-  </section>
+<section class="band blue"><div class="in two"><div><h2>E para tudo o que você ouve</h2>
+<p class="lead">O Curve funciona com tudo o que o Mac toca: um serviço de streaming, sua própria biblioteca, um filme ou a mixagem na sua DAW. Adicione um EQ para seus fones ou sua sala, ou ouça um par de monitores de estúdio em uma sala que não existe.</p>
+<div class="btns" style="margin-top:28px"><a class="btn" href="../listen/">Conheça a escuta</a></div></div>
+<img class="win" src="../assets/site/img/eq.jpg" width="1280" height="740" alt="A janela de EQ do Curve: uma curva com oito bandas para arrastar"></div></section>
 
-  <div class="signal">
-
-    <section class="use wide" id="headphones">
-      <div class="copy">
-        <h2 class="node"><span>Correção de fones e caixas de som</span></h2>
-        <p>Procure seus fones no banco de dados do AutoEQ, escolha um resultado e o Curve cria o Parametric EQ para você. Você também pode importar uma curva do AutoEQ, Squig.link ou REW.</p>
-        <p>Adicione crossfeed para um estéreo mais natural ou emule nos fones caixas de estúdio de campo médio. Para caixas de som, importe uma correção medida no REW.</p>
-        <a href="help/eq-and-autoeq.html">EQ de fones e AutoEQ</a>
-      </div>
-      <figure>
-        <img src="../assets/headphones.png" width="2240" height="1037" loading="lazy" alt="A busca AutoEQ do Curve com o Sennheiser HD 650 selecionado, ao lado do Parametric EQ de 10 bandas criado a partir dele.">
-        <figcaption>Escolha seu fone, e o Curve cria o EQ.</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="plug-ins">
-      <div class="copy">
-        <h2 class="node"><span>Seus plug-ins em tudo</span></h2>
-        <p>Os plug-ins que você já tem podem processar música, filmes, chamadas e tudo o mais que o seu Mac reproduz.</p>
-        <p><strong>Feito para baixa latência.</strong> O Curve capta diretamente a saída do seu dispositivo de áudio, sem nenhum dispositivo virtual no caminho, e você escolhe o tamanho do buffer.</p>
-        <p>Salve cada configuração como preset e alterne pelo painel da barra de menus, por um atalho global ou por um controlador MIDI. O painel também coloca plug-ins em bypass e ajusta o volume.</p>
-        <p>O Curve pode seguir a saída que você escolher no macOS, com um preset próprio para cada dispositivo.</p>
-        <a href="help/loopback.html">Loopback e áudio do sistema</a>
-      </div>
-      <figure>
-        <img src="../assets/everything.png" width="2240" height="922" loading="lazy" alt="Um preset do Curve enviando o áudio do sistema por vários EQs e Headphone Crossfeed para saídas separadas, ao lado do Meter mostrando a loudness.">
-        <figcaption>Um só preset, com correção separada para cada conjunto de saídas.</figcaption>
-      </figure>
-    </section>
-
-    <section class="use wide" id="instruments">
-      <div class="use-row">
-      <div class="copy">
-        <h2 class="node"><span>Pratique e toque ao vivo</span></h2>
-        <p>Deixe um piano, um sintetizador ou um rig de guitarra prontos sem abrir uma DAW. O Curve executa plug-ins de instrumento em segundo plano e os mistura ao áudio do sistema.</p>
-        <p>Molde o som com os compressores, a saturação, os phasers, o tremolo, os filtros de envelope, o chorus, o flanger, o delay analógico e o reverb do próprio Curve, muitos modelados a partir de circuitos de pedais e equipamentos de estúdio clássicos.</p>
-        <p>Afine, grave loops e overdubs, toque faixas de acompanhamento, use o metrônomo e vire as páginas de uma partitura com um pedal.</p>
-        <p>Trave as janelas dos plug-ins em um layout fixo, troque de cena sem recarregar plug-ins e controle-os pelo seu controlador com o MIDI Learn.</p>
-        <a href="help/midi-control.html">Controle MIDI</a>
-      </div>
-      <figure class="plain">
-        <img src="../assets/panel-tools.png" width="722" height="1597" loading="lazy" alt="O painel da barra de menus do Curve durante um show, com um grupo de três cenas, botões para Transport e Score Viewer, botões de plug-ins, tempo e controles de saída.">
-      </figure>
-      </div>
-      <figure class="scenes">
-        <div class="scene-shots">
-          <img class="current" src="../assets/stage-piano.jpg" width="2240" height="1187" loading="lazy" alt="A cena de piano: um layout de janelas bloqueado com um piano, Looper, Transport, Metronome e uma cifra no Score Viewer.">
-          <img src="../assets/stage-synth.jpg" width="2240" height="1187" loading="lazy" alt="A cena de sintetizador: o mesmo layout com um sintetizador no lugar do piano.">
-          <img src="../assets/stage-guitar.jpg" width="2240" height="1187" loading="lazy" alt="A cena de guitarra: o mesmo layout com um simulador de amplificador no lugar do piano.">
-        </div>
-        <div class="scene-buttons" role="group" aria-label="Cena" hidden>
-          <button type="button" aria-pressed="true">Piano</button>
-          <button type="button" aria-pressed="false">Sintetizador</button>
-          <button type="button" aria-pressed="false">Guitarra</button>
-        </div>
-        <figcaption>Três cenas de um preset: o instrumento muda e o restante do layout continua no lugar.</figcaption>
-      </figure>
-    </section>
-
-  </div>
-
-  <section class="features" id="features">
-    <h2>Principais recursos</h2>
-    <ul>
-      <li><h3>Totalmente gratuito e de código aberto</h3><p>Todos os recursos estão incluídos, e o código-fonte está no GitHub.</p></li>
-      <li><h3>Cadeias ilimitadas</h3><p>Conecte quantos plug-ins quiser, com qualquer roteamento.</p></li>
-      <li><h3>Audio Unit e VST3</h3><p>Use efeitos e instrumentos em qualquer um dos formatos.</p></li>
-      <li><h3>AutoEQ integrado</h3><p>Encontre um perfil de fones pelo nome ou importe um arquivo de EQ.</p></li>
-      <li><h3>Loopback de baixa latência</h3><p>Uma captação direta do seu dispositivo de áudio, com o tamanho de buffer que você controla.</p></li>
-      <li><h3>Sem drivers</h3><p>O loopback bit-perfect funciona com o hardware de áudio que você já tem.</p></li>
-      <li><h3>Troca rápida de presets</h3><p>Mude de configuração pelo painel da barra de menus, por um atalho de teclado ou por um controlador MIDI.</p></li>
-      <li><h3>Cenas</h3><p>Alterne entre variações de um preset sem recarregar os plug-ins.</p></li>
-      <li><h3>Segue a saída do seu Mac</h3><p>Se quiser, o Curve acompanha o dispositivo de saída escolhido no macOS.</p></li>
-      <li><h3>Layouts de janelas</h3><p>Trave, alinhe e recorte as janelas dos plug-ins e salve o layout com cada preset.</p></li>
-      <li><h3>Reconexão automática</h3><p>O áudio volta sozinho quando você reconecta sua interface ou desperta o Mac.</p></li>
-      <li><h3>Ajuda em nove idiomas</h3><p>O guia completo está no app e neste site.</p></li>
-    </ul>
-  </section>
-
-  <section class="builtin">
-    <div class="copy">
-      <h2>Plug-ins incluídos</h2>
-      <p>O Curve vem com plug-ins próprios, então você pode começar sem ter nenhum outro.</p>
-      <dl>
-        <dt>Fones de ouvido</dt><dd>Parametric EQ, Crossfeed, Speaker Emulation</dd>
-        <dt>Nível</dt><dd>Gain, Noise Gate, Compressor, Clipper, Invert Phase</dd>
-        <dt>Efeitos</dt><dd>Reverb, Saturation, Phaser, Tremolo, Envelope Filter, BBD Modulation</dd>
-        <dt>Medição</dt><dd>Níveis, VU, loudness em LUFS, espectro</dd>
-        <dt>Roteamento</dt><dd>Pan, Stereo Utility, Mid/Side, Delay</dd>
-        <dt>Gravação</dt><dd>Audio Recorder, Looper</dd>
-        <dt>Prática</dt><dd>Player, Metronome, Tuner</dd>
-        <dt>Ferramentas</dt><dd>Transport, Score Viewer, Music Remote</dd>
-      </dl>
-      <a href="help/curve-plugins.html">Todos os plug-ins do Curve</a>
-    </div>
-    <figure class="plain">
-      <img src="../assets/curve-plugins.png" width="682" height="1598" loading="lazy" alt="O menu de plug-ins do Curve, com os títulos Tools, EQ, Headphones, Level, Stereo, Time and Phase, Effects e Record and Play.">
-    </figure>
-  </section>
-
-  <section class="meters">
-    <h2>Veja o que você está ouvindo</h2>
-    <p>Conecte o Meter do Curve a qualquer ponto de uma cadeia. Ele mostra níveis e true peak, ponteiro VU, loudness em LUFS e um espectro.</p>
-    <div class="meter-row">
-      <figure class="plain"><img src="../assets/meter-levels.png" width="964" height="549" loading="lazy" alt="Visualização Levels com RMS, true peak e correlação estéreo."><figcaption>Níveis</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-vu.png" width="964" height="549" loading="lazy" alt="Visualização VU com medidores de ponteiro para os canais esquerdo e direito."><figcaption>VU</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-loudness.png" width="964" height="549" loading="lazy" alt="Visualização Loudness com LUFS momentâneo, de curto prazo e integrado, e o histórico do último minuto."><figcaption>Loudness</figcaption></figure>
-      <figure class="plain"><img src="../assets/meter-spectrum.png" width="964" height="549" loading="lazy" alt="Visualização Spectrum com os canais esquerdo e direito sobrepostos."><figcaption>Espectro</figcaption></figure>
-    </div>
-  </section>
-
-  <section class="start" id="start">
-    <h2>Primeiros passos</h2>
-    <ol>
-      <li><strong>Instale.</strong> Baixe o Curve e copie-o para a pasta Aplicativos. Ele é assinado e notarizado, e fica na barra de menus como <img class="bar-icon" src="../assets/menu-bar-icon.png" width="20" height="20" alt="Ícone do Curve na barra de menus">.</li>
-      <li><strong>Escolha a saída.</strong> Selecione seus fones, alto-falantes ou interface em Audio Settings.</li>
-      <li><strong>Monte uma cadeia.</strong> Adicione plug-ins ao editor e conecte-os de Interface Loopback até Audio Output.</li>
-      <li><strong>Salve um preset.</strong> Ele aparece no painel da barra de menus, pronto para ser usado.</li>
-    </ol>
-    <p class="actions">
-      <a class="button" href="https://github.com/tomderham/curve/releases/latest">Baixar para Mac</a>
-      <a class="quiet" href="help/getting-started.html">Ler o guia completo</a>
-    </p>
-    <p class="fine">Requer macOS Sonoma 14.2 ou posterior. O macOS pede permissão na primeira vez que o Curve captura o áudio do sistema.</p>
-  </section>
-
+<section class="band"><div class="in"><h2>Monte do seu jeito</h2><p class="lead">Os efeitos do Curve, seus plug-ins AU e VST3, instrumentos e loops se conectam do mesmo jeito: trace uma linha de um para o outro. Divida, misture ou alterne entre duas cadeias.</p>
+<div class="pills" id="grB" role="group" aria-label="Escolha um layout" style="margin-top:32px"><button type="button" aria-pressed="true">Lado a lado</button><button type="button" aria-pressed="false">Alternadas</button><button type="button" aria-pressed="false">Com seus plug-ins</button><button type="button" aria-pressed="false">Mais de uma saída</button></div><div id="gr"><div><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="Duas cadeias ao mesmo tempo. O baixo se divide: os graves ficam limpos e firmes enquanto a outra metade passa por fuzz e chorus."><path d="M212 139C245 139 245 47 278 47"/><path d="M212 139C245 139 245 231 278 231"/><path d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Audio Input</text><text class="s" x="30" y="49">Baixo</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Bass Amp</text><text class="s" x="30" y="49">Limpo e profundo</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">Fuzz</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Bass Chorus</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">Caixas</text></g></g></svg></div><p class="cap">Duas cadeias ao mesmo tempo. O baixo se divide: os graves ficam limpos e firmes enquanto a outra metade passa por fuzz e chorus.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="Um footswitch alterna entre a cadeia de base e a de solo. O eco da última nota do solo continua soando por baixo."><path d="M212 139C245 139 245 47 278 47"/><path class="off" d="M212 139C245 139 245 231 278 231"/><path class="off" d="M474 231C507 231 507 231 540 231"/><path d="M474 47C638 47 638 139 802 139"/><path class="off" d="M736 231C769 231 769 139 802 139"/><g transform="translate(16 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">A/B Switch</text><text class="s" x="30" y="49">A está tocando</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">BBD Modulation</text><text class="s" x="30" y="49">Chorus</text></g></g><g transform="translate(278 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Drive</text><text class="s" x="30" y="49">Desligado, ainda soa</text></g></g><g transform="translate(540 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g class="off"><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Tape Echo</text><text class="s" x="30" y="49">Desligado, ainda soa</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">Fones</text></g></g></svg></div><p class="cap">Um footswitch alterna entre a cadeia de base e a de solo. O eco da última nota do solo continua soando por baixo.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 278" role="img" aria-label="Seus instrumentos ficam ao lado dos efeitos do Curve. Aqui um sintetizador passa por phaser e reverb, com loops de bateria ao lado."><path d="M212 47C245 47 245 47 278 47"/><path d="M474 47C507 47 507 47 540 47"/><path d="M736 47C769 47 769 139 802 139"/><path d="M212 231C507 231 507 139 802 139"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">Seu sintetizador</text><text class="s" x="30" y="49">AU ou VST3</text></g></g><g transform="translate(16 198)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Loop Player</text><text class="s" x="30" y="49">No tempo da música</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Phaser</text><text class="s" x="30" y="49">Optical</text></g></g><g transform="translate(540 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Reverb</text><text class="s" x="30" y="49">Shimmer</text></g></g><g transform="translate(802 106)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Master</text><text class="s" x="30" y="49">Caixas</text></g></g></svg></div><p class="cap">Seus instrumentos ficam ao lado dos efeitos do Curve. Aqui um sintetizador passa por phaser e reverb, com loops de bateria ao lado.</p></div><div hidden><div class="graph"><svg viewBox="0 0 1014 290" role="img" aria-label="O Master trata os fones e as caixas separadamente, e o clique vai só para os seus ouvidos."><path d="M212 47C245 47 245 47 278 47"/><path d="M212 47C245 47 245 144 278 144"/><path d="M474 144C507 144 507 144 540 144"/><path d="M474 47C638 47 638 47 802 47"/><path d="M736 144C769 144 769 144 802 144"/><path d="M212 240C507 240 507 144 802 144"/><g transform="translate(16 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">From Preset</text><text class="s" x="30" y="49">Tudo o que você toca</text></g></g><g transform="translate(278 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">EQ das caixas</text><text class="s" x="30" y="49">Corrige a sala</text></g></g><g transform="translate(278 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#a78bfa"/><text x="30" y="29">EQ dos fones</text><text class="s" x="30" y="49">Corrige os seus</text></g></g><g transform="translate(540 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Crossfeed</text><text class="s" x="30" y="49">Só nos fones</text></g></g><g transform="translate(16 207)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#3b82f6"/><text x="30" y="29">Metronome</text><text class="s" x="30" y="49">No preset</text></g></g><g transform="translate(802 14)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Saídas 1–2</text><text class="s" x="30" y="49">Caixas</text></g></g><g transform="translate(802 111)"><rect width="196" height="66" rx="9" fill="#35363d"/><g><rect width="6" height="46" x="12" y="10" rx="3" fill="#2dd4bf"/><text x="30" y="29">Saídas 3–4</text><text class="s" x="30" y="49">Fones</text></g></g></svg></div><p class="cap">O Master trata os fones e as caixas separadamente, e o clique vai só para os seus ouvidos.</p></div></div></div></section>
 </main>
-
+<section class="band get" id="get"><div class="in"><h2>Coloque na sua barra de menus</h2><p class="lead">Gratuito, de código aberto e sem criar conta.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Baixar para Mac</a></div><p class="dim">macOS 14.2 ou posterior, em Apple silicon ou Intel</p><p class="dim">Dúvidas, ideias ou um preset para mostrar? <a href="../forum/">Participe do fórum do Curve</a>.</p></div></section>
 <footer>
-  <p>Esta página foi traduzida automaticamente. Correções são bem-vindas <a href="https://github.com/tomderham/curve/issues">no GitHub</a>.</p>
-  <p>Tem uma pergunta, um problema ou uma ideia? <a href="https://tomderham.github.io/curve/forum/">Escreva no Curve Forum</a>.</p>
-  <p>O Curve é de código aberto sob a licença <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a> e feito com <a href="https://juce.com">JUCE</a>. Os perfis de fones vêm do projeto <a href="https://autoeq.app">AutoEQ</a>. Os plug-ins mostrados pertencem a seus respectivos proprietários. Este site não usa análises nem cookies.</p>
-</footer>
-
-<script>
-// Shows the scenes in turn until one is chosen. Without this script, the first is shown.
-for (const figure of document.querySelectorAll(".scenes")) {
-  const shots = figure.querySelectorAll("img");
-  const buttons = figure.querySelectorAll("button");
-  let current = 0, timer;
-
-  const show = (next) => {
-    current = next;
-    shots.forEach((shot, i) => shot.classList.toggle("current", i === next));
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === next));
-  };
-
-  buttons.forEach((button, i) => button.addEventListener("click", () => { clearInterval(timer); show(i); }));
-  figure.querySelector(".scene-buttons").hidden = false;
-
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    timer = setInterval(() => show((current + 1) % shots.length), 4000);
-}
-</script>
-
+<div class="in"><ul class="langs" aria-label="Idioma"><li><a href="https://tomderham.github.io/curve/" lang="en" hreflang="en">English</a></li><li><a href="https://tomderham.github.io/curve/de/" lang="de" hreflang="de">Deutsch</a></li><li><a href="https://tomderham.github.io/curve/es/" lang="es" hreflang="es">Español</a></li><li><a href="https://tomderham.github.io/curve/fr/" lang="fr" hreflang="fr">Français</a></li><li><a href="https://tomderham.github.io/curve/hi/" lang="hi" hreflang="hi">हिन्दी</a></li><li><a href="https://tomderham.github.io/curve/ja/" lang="ja" hreflang="ja">日本語</a></li><li><a href="https://tomderham.github.io/curve/ko/" lang="ko" hreflang="ko">한국어</a></li><li><a href="https://tomderham.github.io/curve/pt/" lang="pt" hreflang="pt">Português</a></li><li><a href="https://tomderham.github.io/curve/zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li></ul><p>Esta página foi traduzida automaticamente. Correções são bem-vindas <a href="https://github.com/tomderham/curve/issues">no GitHub</a>.</p>
+<p>O Curve é de código aberto sob a <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">Veja o código</a>, <a href="help/">leia o guia</a> ou <a href="../forum/">pergunte no fórum</a>.</p>
+<p>Os efeitos do Curve são modelos próprios. Os nomes dos produtos em que se baseiam pertencem aos seus donos, que não têm ligação com o Curve: <a href="help/curve-plugins.html#nomes-de-produtos">mais sobre os nomes de produtos</a>.</p>
+<p>A guitarra, o baixo e as caixas de guitarra das demos de amplificadores, drive, modulação, eco de fita, compressores e molas vêm do <a href="https://github.com/tone-3000/nam-wasm">nam-wasm da TONE3000</a>, sob a <a href="../assets/site/audio/LICENSE.txt">licença MIT</a>. As outras demos usam instrumentos sintetizados, e todas passam pelos efeitos do Curve.</p></div></footer>
+<script src="../assets/site/data.js"></script>
+<script src="../assets/site/site.js"></script>
 </body>
 </html>

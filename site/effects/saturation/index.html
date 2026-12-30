@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tape, iron and glass · Curve</title>
+<meta name="description" content="Push tape, a transformer and a tube, and watch what each one adds.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1c20">
+<link rel="canonical" href="https://tomderham.github.io/curve/effects/saturation/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tape, iron and glass">
+<meta property="og:description" content="Push tape, a transformer and a tube, and watch what each one adds.">
+<meta property="og:url" content="https://tomderham.github.io/curve/effects/saturation/">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-core.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site/site.css">
+</head>
+<body data-page="saturation">
+<nav aria-label="Main"><div class="in"><a class="brand" href="../../"><img src="../../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../../effects/" aria-current="true">Effects</a><a data-part="practice" href="../../practice/">Practice and write</a><a data-part="perform" href="../../perform/">Perform</a><a data-part="listen" href="../../listen/">Listen</a></div><a class="ext" href="../../help/">Guide</a><a class="ext" href="../../forum/">Forum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download</a></div></nav>
+<main style="--tint:#ffb066">
+<section class="feat hd"><img src="../../assets/site/img/core.jpg" width="1800" height="1100" alt="A transformer and two glowing tubes"><div class="in"><a class="up" href="../../effects/"><span aria-hidden="true">←</span> Effects</a><h1>Tape, iron and glass</h1><p style="font-size:19px">Three machines that were never meant to change the sound, and always did. Saturation models how each one gives way, because each one gives way differently.</p></div></section>
+<section class="band"><div class="in"><h2>Push it and watch</h2><p class="lead">A pure note goes in. Turn up Drive to see what comes out, and which harmonics it picked up on the way.</p><div class="pills" id="stB" role="group" aria-label="Choose what saturates" style="margin-top:28px"></div><div class="sim" style="margin-top:20px"><canvas id="stC" role="img" aria-label="The shape of the wave and the harmonics added to it"></canvas><div class="ctl"><label for="stR">Drive<input id="stR" type="range" min="0" max="8" step="1" value="5"></label><div class="out" id="stO" aria-live="polite"></div></div></div><p class="cap">Measured from Curve’s own models: a 50 Hz note for the transformer, which works on the lows, and 100 Hz for the others.</p><div class="pick"><img class="win" id="stI" src="../../assets/site/img/w-st-tape.jpg" width="1200" height="780" alt=""><div class="txt"><h3 id="stH"></h3><p id="stT"></p><div class="snd" data-snd="st"></div></div></div></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>Three ways to give way</h2><div class="three" style="margin-top:36px"><div><h3>Tape leans in</h3><p>Tape rounds off a peak instead of cutting it, and the highs give way before the rest. Curve’s follows published measurements of studio tape and machines, and grew out of Jatin Chowdhury’s research. Slow the tape and it’s darker and quicker to thicken, with its bump in the bass lower down.</p></div><div><h3>Iron gives on the lows</h3><p>A transformer’s core fills up, low notes first, and it remembers which way it was last pushed. A kick or a bass line gains harmonics you can hear on small speakers while the vocal above stays clean. Core Size sets how soon it starts.</p></div><div><h3>Glass leans to one side</h3><p>A triode tube bends one half of the wave more than the other, which adds even harmonics. Curve runs two in a row as a complete circuit. Loud notes even shift their bias, so the tone moves as you play.</p></div></div></div></section>
+<section class="band"><div class="in"><h2>Made to be pushed</h2><div class="facts"><div><h3>Louder isn’t better</h3><p>Drive changes the sound and matches the level, so you’re never fooled by volume.</p></div>
+<div><h3>Clean where it counts</h3><p>It works at eight times your sample rate, which keeps the harsh false notes of digital distortion out of the way.</p></div>
+<div><h3>Blend it back</h3><p>Mix your clean sound under the saturated one, in perfect time, and keep the front of every note.</p></div>
+<div><h3>Or just the shine</h3><p>Exciter adds harmonics only up top, for air on a dull recording without touching the rest.</p></div></div></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><h2>Where to put it</h2><div class="three" style="margin-top:36px"><div><h3>On a mix</h3><p>Tape at 15 inches per second with a little Drive. You’ll miss it when it’s off.</p></div><div><h3>On bass and drums</h3><p>Transformer with a small core, so the low end speaks on a laptop.</p></div><div><h3>On a synth or an electric piano</h3><p>Tube with Character well up, for a bark that follows your hands.</p></div></div><div class="btns" style="margin-top:52px"><a class="btn alt" href="../../effects/resonator/">Next: the resonator</a><a class="more" href="../../effects/">All effects</a></div></div></section>
+</main>
+<section class="band get" id="get"><div class="in"><h2>Put it in your menu bar</h2><p class="lead">Free, open source, and no account to make.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download for Mac</a></div><p class="dim">macOS 14.2 or later, on Apple silicon or Intel</p><p class="dim">Questions, ideas, or a preset to show off? <a href="../../forum/">Join us on the Curve Forum</a>.</p></div></section>
+<footer>
+<div class="in"><p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">See the code</a>, <a href="../../help/">read the guide</a> or <a href="../../forum/">ask on the forum</a>.</p>
+<p>Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href="../../help/curve-plugins.html#product-names">more about product names</a>.</p>
+<p>The guitar and bass, and the guitar cabinets, on the amp, drive, modulation, tape echo, compressor and spring demos come from <a href="https://github.com/tone-3000/nam-wasm">TONE3000’s nam-wasm</a>, under the <a href="../../assets/site/audio/LICENSE.txt">MIT License</a>. The other demos use synthesized instruments, and all of them are played through Curve’s own effects.</p></div></footer>
+<script src="../../assets/site/data.js"></script>
+<script src="../../assets/site/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One loop of tape, three heads · Curve</title>
+<meta name="description" content="A tape echo modeled from the circuit of a 1970s classic. Watch the echoes, then hear them.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1c20">
+<link rel="canonical" href="https://tomderham.github.io/curve/effects/tape-echo/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="One loop of tape, three heads">
+<meta property="og:description" content="A tape echo modeled from the circuit of a 1970s classic. Watch the echoes, then hear them.">
+<meta property="og:url" content="https://tomderham.github.io/curve/effects/tape-echo/">
+<meta property="og:image" content="https://tomderham.github.io/curve/assets/site/img/og-tape.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site/site.css">
+</head>
+<body data-page="tape-echo">
+<nav aria-label="Main"><div class="in"><a class="brand" href="../../"><img src="../../assets/site/img/curve.svg" alt="">Curve</a><div class="menu"><a data-part="effects" href="../../effects/" aria-current="true">Effects</a><a data-part="practice" href="../../practice/">Practice and write</a><a data-part="perform" href="../../perform/">Perform</a><a data-part="listen" href="../../listen/">Listen</a></div><a class="ext" href="../../help/">Guide</a><a class="ext" href="../../forum/">Forum</a><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download</a></div></nav>
+<main style="--tint:#9fce8c">
+<section class="feat hd"><img src="../../assets/site/img/tape.jpg" width="1800" height="1100" alt="Tape running past the heads of a tape echo"><div class="in"><a class="up" href="../../effects/"><span aria-hidden="true">←</span> Effects</a><h1>One loop of tape, three heads and a restless motor</h1><p style="font-size:19px">Dub, rockabilly and space rock all leaned on the tape echo. Curve’s is modeled on the circuit of the Roland RE-201 Space Echo, from the input jack to the splice.</p></div></section>
+<section class="band"><div class="in"><div class="prose"><h2>Watch the echo happen</h2><p>One head writes your note onto the tape. Three more, further along, read it back, so distance becomes time. Choose the heads that listen, then change the speed of the tape.</p></div>
+<div class="sim"><canvas id="tpC" role="img" aria-label="Notes moving along tape past three playback heads, and the echoes they make"></canvas><div class="ctl"><div class="pills" id="tpB" role="group" aria-label="Choose the playback heads"></div><label for="tpR">Repeat Rate<input id="tpR" type="range" min="0" max="100" value="35"></label></div><p class="out" id="tpO" style="margin-top:12px" aria-live="polite"></p></div></div></section>
+<section class="band" style="background:var(--raised)"><div class="in"><div class="pick" style="margin-top:0"><img class="win" src="../../assets/site/img/w-tapeecho.jpg" width="1200" height="909" alt="The Tape Echo window"><div class="txt"><h3>Hear it in dub</h3><p>Heads 2 and 3 together on a plain guitar part, with the Intensity well up. Switch the effect off and the room vanishes.</p><div class="snd" data-snd="tape"></div></div></div></div></section>
+<section class="band"><div class="in"><h2>What the tape does to a note</h2><div class="facts"><div><h3>It gets thicker every time round</h3><p>Tape has a memory: how it takes a sound depends on what was there just before. Curve models that magnetism at eight times your sample rate, and every repeat goes through it again.</p></div>
+<div><h3>The motor takes its time</h3><p>Turn Repeat Rate and the tape needs a second or two to catch up, longer to slow down than to speed up. Echoes already on the tape slide in pitch as it goes.</p></div>
+<div><h3>The heads share a wire</h3><p>With two or three selected, each one is quieter, just as when they’re joined in the hardware. You get rhythm without the repeats running away sooner.</p></div>
+<div><h3>The splice comes round</h3><p>Once per loop, every 10 to 27 seconds, the join in the tape passes the heads and the echo dips for an instant. Turn up Tape Wear for more of it.</p></div>
+<div><h3>It will scream if you ask</h3><p>Push Intensity near the top and the repeats feed themselves into a howl. The tape itself holds it in check, so you can play the speed knob like an instrument.</p></div>
+<div><h3>It keeps up with the band</h3><p>Sync locks the heads to your tempo, and Long runs the tape at half speed for delays of almost a second. The original had neither.</p></div></div><p class="cap" style="margin-top:44px">Company and product names are trademarks of their owners, used here only to say which circuits the models are based on. Curve isn’t connected with or endorsed by them.</p><div class="btns" style="margin-top:52px"><a class="btn alt" href="../../effects/compressors/">Next: six compressors</a><a class="more" href="../../effects/">All effects</a></div></div></section>
+</main>
+<section class="band get" id="get"><div class="in"><h2>Put it in your menu bar</h2><p class="lead">Free, open source, and no account to make.</p><div class="btns" style="margin-top:28px"><a class="btn" href="https://github.com/tomderham/curve/releases/latest">Download for Mac</a></div><p class="dim">macOS 14.2 or later, on Apple silicon or Intel</p><p class="dim">Questions, ideas, or a preset to show off? <a href="../../forum/">Join us on the Curve Forum</a>.</p></div></section>
+<footer>
+<div class="in"><p>Curve is open source under the <a href="https://github.com/tomderham/curve/blob/main/LICENSE">AGPLv3</a>. <a href="https://github.com/tomderham/curve">See the code</a>, <a href="../../help/">read the guide</a> or <a href="../../forum/">ask on the forum</a>.</p>
+<p>Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href="../../help/curve-plugins.html#product-names">more about product names</a>.</p>
+<p>The guitar and bass, and the guitar cabinets, on the amp, drive, modulation, tape echo, compressor and spring demos come from <a href="https://github.com/tone-3000/nam-wasm">TONE3000’s nam-wasm</a>, under the <a href="../../assets/site/audio/LICENSE.txt">MIT License</a>. The other demos use synthesized instruments, and all of them are played through Curve’s own effects.</p></div></footer>
+<script src="../../assets/site/data.js"></script>
+<script src="../../assets/site/site.js"></script>
+</body>
+</html>
