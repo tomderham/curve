@@ -280,7 +280,7 @@ struct DemoSource final : public MenuBarPanelState::Source
     void setTimeSignature (const String&) override {}
     void setTransportPlaying (bool) override {}
     void setWindowKeptOnTop (uint32, bool) override {}
-    void setPluginWindowPositionsLocked (bool) override {}
+    void togglePluginWindowLock() override {}
 };
 
 //==============================================================================
@@ -699,5 +699,7 @@ MidiControlEngine* getCurrentMidiEngine();
 MidiControlEngine* getCurrentMidiEngine()           { return getApp().window != nullptr ? getApp().window->graphHolder->midiEngine.get() : nullptr; }
 String getCurrentPresetName();
 String getCurrentPresetName()                       { return {}; }
+double getPlaybackDelaySeconds();
+double getPlaybackDelaySeconds()                    { return 0.0; }
 
 START_JUCE_APPLICATION (GuidePictures)
