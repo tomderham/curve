@@ -15,6 +15,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "AudioThreadNotifier.h"
 #include "InternalParameter.h"
 #include "LoudnessMatch.h"
 #include "NodeBuses.h"
@@ -172,6 +173,9 @@ private:
     LoudnessMatch loudness { matchSeconds * LoudnessMatch::blocksPerSecond };
     std::array<double, maxChoices> trims { 1.0, 1.0, 1.0, 1.0 };     // the gains as they are, on their way to the trims
     double trimStep = 1.0;
+
+    // Matched, some seconds after it was asked for: the trims are saved, so it's a change. Last, to go first
+    Curve::AudioThreadNotifier justMatched { [this] { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ABSwitchNode)
 };

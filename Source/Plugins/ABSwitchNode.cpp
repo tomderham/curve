@@ -220,7 +220,8 @@ void ABSwitchNode::listen (const juce::AudioBuffer<float>& buffer, int numSample
 
     // Unless it's been turned off meanwhile
     auto expected = Match::listening;
-    match.compare_exchange_strong (expected, Match::matched, std::memory_order_acq_rel);
+    if (match.compare_exchange_strong (expected, Match::matched, std::memory_order_acq_rel))
+        justMatched.notify();
 }
 
 int ABSwitchNode::getTarget() const noexcept

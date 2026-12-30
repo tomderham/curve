@@ -129,6 +129,10 @@ public:
             found->second->touch();
     }
 
+    /** Looks now at what's been changed, rather than soon: before a reset() that isn't for a preset
+        loaded or saved, which would lose it. */
+    void lookNow()   { timerCallback(); }
+
     /** The preset's been loaded or saved: what was changed before then doesn't count. */
     void reset()
     {
@@ -165,9 +169,9 @@ private:
 
         void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override
         {
-            // One that began before it was watched has no beginning here
-            if (--gestures < 0)
-                gestures = 0;
+            // One that began before it was watched has no beginning here. Another may be beginning
+            // on another thread, so it's never below 0, even for a moment
+            for (int open = gestures.load(); open > 0 && ! gestures.compare_exchange_weak (open, open - 1);) {}
         }
 
         EditWatcher& owner;

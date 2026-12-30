@@ -165,11 +165,23 @@ static void testMatch()
     checkRange ("Match: off, A as it is", play (0.1), 0.499, 0.501);
     node.startMatching();
     check ("Match: listening", node.getMatch() == Match::listening);
+
+    // Reported once it's matched, some seconds later, so the preset's marked as edited
+    struct Reports final : public juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { count += d.nonParameterStateChanged ? 1 : 0; }
+        int count = 0;
+    } reports;
+    node.addListener (&reports);
     play (2.0);
     check ("Match: not until there's enough", node.getMatch() == Match::listening);
     out.clear();
     checkRange ("Match: A turned down to B", play (4.0), 0.249, 0.251);
     check ("Match: matched", node.getMatch() == Match::matched);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+    check ("Match: reported, once", reports.count == 1);
+    node.removeListener (&reports);
     checkRange ("Match: no jump as it's turned down", largestStep (out), 0.0, 0.05);
     checkRange ("Match: A's trim", node.getTrimDb (0), -6.1, -5.95);
     check ("Match: B and C, which isn't heard, left as they are", node.getTrimDb (1) == 0.0f && node.getTrimDb (2) == 0.0f);

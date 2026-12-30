@@ -133,6 +133,20 @@ int main()
         }
     }
 
+    std::printf ("Changed while nothing runs, then reset\n");
+    {
+        CompressorNode node;
+        node.setPlayConfigDetails (2, 2, sr, block);
+        setModel (node, 1);
+        node.prepareToPlay (sr, block);
+        for (const int to : { 3, 2 })
+        {
+            setModel (node, to);
+            node.reset();
+            check (juce::String ("To ") + names[to] + ": reported at once", node.getLatencySamples() == (to == 3 ? 96 : 4));
+        }
+    }
+
     std::printf (failures == 0 ? "All passed\n" : "%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

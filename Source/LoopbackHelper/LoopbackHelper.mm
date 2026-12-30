@@ -36,12 +36,17 @@ int main (int argc, char* argv[])
 
     const auto parent = (pid_t) std::atoi (argv[1]);
 
+    // Not started by Curve, or Curve has ended already
+    if (getppid() != parent)
+        _exit (0);
+
     // Ends with Curve, however Curve ends: left running, it would keep other apps muted
     auto* parentEnded = dispatch_source_create (DISPATCH_SOURCE_TYPE_PROC, (uintptr_t) parent, DISPATCH_PROC_EXIT,
                                                 dispatch_get_global_queue (QOS_CLASS_USER_INITIATED, 0));
     dispatch_source_set_event_handler (parentEnded, ^{ _exit (0); });
     dispatch_resume (parentEnded);
 
+    // Again, as it may have ended just before it was watched
     if (getppid() != parent)
         _exit (0);
 

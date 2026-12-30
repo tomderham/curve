@@ -192,7 +192,6 @@ inline void upgradeFilePaths (juce::XmlElement& graph)
     constexpr size_t headerSize = 8;
 
     static const juce::StringArray nodesWithFiles { "IR Loader", "NAM Loader", "Matrix Convolver", "Score Viewer", "Player", "LoopPlayer" };
-    static const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName() + "/";
 
     for (auto* node : graph.getChildWithTagNameIterator ("FILTER"))
     {
@@ -221,9 +220,11 @@ inline void upgradeFilePaths (juce::XmlElement& graph)
         {
             for (const auto* name : { "file", "path", "root" })
             {
-                if (e.getStringAttribute (name).startsWith (home))
+                const auto path = e.getStringAttribute (name);
+
+                if (const auto saved = SavedPath::fromPath (path); saved != path)
                 {
-                    e.setAttribute (name, SavedPath::fromPath (e.getStringAttribute (name)));
+                    e.setAttribute (name, saved);
                     changed = true;
                 }
             }

@@ -156,8 +156,51 @@ static void testListening()
     const int stopped = runsSoFar.load();
     rig.play (4.0, song, false, true);
     check ("stops when it's told to, with what it's heard", runsSoFar.load() - stopped <= 1 && ! rig.node.getHearing().soFar.chords.empty());
+    struct Reports final : public juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { count += d.nonParameterStateChanged ? 1 : 0; }
+        int count = 0;
+    } reports;
+    rig.node.addListener (&reports);
     rig.node.useWhatsHeard();
+    rig.node.removeListener (&reports);
+    check ("reporting it, so the preset's marked as edited", reports.count == 1);
     check ("and goes by what it's heard so far when it's told to", rig.node.hasLoop());
+}
+
+/** The input's silent under an idea on every channel, not only the two it plays on. */
+static void testMoreChannels()
+{
+    std::printf ("More than two channels\n");
+    HarmonyIdeasNode node;
+    juce::AudioProcessor::BusesLayout layout;
+    layout.inputBuses.add (juce::AudioChannelSet::quadraphonic());
+    layout.outputBuses.add (juce::AudioChannelSet::quadraphonic());
+    check ("four channels", node.setBusesLayout (layout));
+    node.prepareToPlay (rate, blockSize);
+    HarmonyIdeasNode::Loop loop;
+    loop.chords = amFCG;
+    loop.bpm = 120.0;
+    node.setLoop (std::move (loop));
+
+    juce::MidiBuffer midi;
+    const auto lastBlock = [&]
+    {
+        juce::AudioBuffer<float> b (4, blockSize);
+        for (int i = 0; i < 100; ++i)
+        {
+            for (int ch = 0; ch < 4; ++ch)
+                juce::FloatVectorOperations::fill (b.getWritePointer (ch), 0.25f, blockSize);
+            node.processBlock (b, midi);
+        }
+        return b;
+    };
+    auto b = lastBlock();
+    check ("the input passes through", b.getSample (2, 0) == 0.25f && b.getSample (3, 0) == 0.25f);
+    node.playLoop();
+    b = lastBlock();
+    check ("3 and 4 silent while it plays", b.getMagnitude (2, 0, blockSize) == 0.0f && b.getMagnitude (3, 0, blockSize) == 0.0f);
 }
 
 static void testPlaying()
@@ -462,7 +505,7 @@ int main (int, char** argv)
 {
     HarmonyIdeasNode::dataFileForTests = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
     const auto start = juce::Time::getMillisecondCounter();
-    for (auto* test : { testListening, testPlaying, testOneChord, testMidi, testState })
+    for (auto* test : { testListening, testMoreChannels, testPlaying, testOneChord, testMidi, testState })
     {
         test();
         std::printf ("       %.1f s\n", (juce::Time::getMillisecondCounter() - start) * 0.001);

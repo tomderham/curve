@@ -1778,7 +1778,9 @@ void PluginGraph::setBypassingAll (bool shouldBypass)
     if (shouldBypass == isBypassingAll())
         return;
 
-    // As restoring does: the bypasses notify the graph, which would mark the preset as changed
+    // As restoring does: the bypasses notify the graph, which would mark the preset as changed. What
+    // was changed just before is looked at first, as listening again forgets it
+    editWatcher.lookNow();
     const bool wasChanged = hasChangedSinceSaved();
     graph.removeChangeListener (this);
 
@@ -3474,7 +3476,9 @@ void PluginGraph::asyncNodeRestoreFinished (std::unique_ptr<AudioPluginInstance>
         PluginChangeWatcher::noteCreated (instance->getPluginDescription());
 
         // As in loadDocument(): completing the load mustn't mark the preset as edited. Kept
-        // changes being restored are, though the flag may not be set again yet
+        // changes being restored are, though the flag may not be set again yet, and so is one made
+        // just before, which listening again would forget
+        editWatcher.lookNow();
         const bool wasChanged = hasChangedSinceSaved() || unsavedChangesGeneration == restoreGeneration;
         graph.removeChangeListener (this);
 

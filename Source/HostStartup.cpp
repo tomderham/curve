@@ -63,6 +63,7 @@
 #include "UI/IdleReleaseController.h"
 #include "Plugins/AudioWake.h"
 #include "Plugins/AudioRecorderNode.h"
+#include "Plugins/HarmonyIdeasNode.h"
 #include "Plugins/LooperNode.h"
 #include "Plugins/LoopPlayerNode.h"
 #include "Plugins/PlayerNode.h"
@@ -583,6 +584,8 @@ public:
                  looper->getState() != LooperNode::State::stopped;
         if (auto *player = dynamic_cast<PlayerNode *>(&p))
           return player->isPlaying();
+        if (auto *harmony = dynamic_cast<HarmonyIdeasNode *>(&p))
+          return harmony->isPlaying();
         auto *loops = dynamic_cast<LoopPlayerNode *>(&p);
         return loops != nullptr && loops->isActive();
       });

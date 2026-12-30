@@ -691,6 +691,17 @@ static void testOldFilePathsLoseTheHomeFolder()
     CHECK (describeChanges (*upgraded, *old).changedNodes.isEmpty());
     CHECK (! fromState (*createOtherScene (*upgraded, *old), 3).contains (home));     // its own state too
 
+    // The home folder itself, as a Loop Player's browser can have, but not one that starts the same
+    const auto folder = [&] (const juce::String& root)
+    {
+        auto g = parse (("<FILTERGRAPH><FILTER uid=\"2\"><PLUGIN format=\"Internal\" file=\"LoopPlayer\"/><STATE>"
+                         + toState ("<LOOPPLAYER><BROWSER root=\"" + root + "\"/></LOOPPLAYER>") + "</STATE></FILTER></FILTERGRAPH>").toRawUTF8());
+        upgradeFilePaths (*g);
+        return fromState (*g, 2);
+    };
+    CHECK (folder (home).contains ("root=\"~\""));
+    CHECK (folder (home + "2").contains ("root=\"" + home + "2\""));
+
     // Another file is still a change
     CHECK (! shareGraph (*graph (ir (home + "/other.wav"), player (home + "/a.wav"), ir (home + "/x.wav")), *upgraded));
 

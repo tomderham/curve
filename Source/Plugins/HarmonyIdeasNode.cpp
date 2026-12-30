@@ -267,7 +267,8 @@ void HarmonyIdeasNode::process (juce::AudioBuffer<float>& buffer, const juce::Mi
             }
 
     followKeys (midi, buffer.getNumSamples());
-    const int numSamples = buffer.getNumSamples(), numChannels = juce::jmin (getTotalNumInputChannels(), buffer.getNumChannels(), 2);
+    const int numSamples = buffer.getNumSamples(), allChannels = juce::jmin (getTotalNumInputChannels(), buffer.getNumChannels());
+    const int numChannels = juce::jmin (allChannels, 2);        // heard, and played into
     if (numSamples == 0 || numChannels == 0 || played.getNumSamples() == 0)
         return;
 
@@ -307,7 +308,7 @@ void HarmonyIdeasNode::process (juce::AudioBuffer<float>& buffer, const juce::Mi
             for (int n = 0; n < count; ++n)
             {
                 inputNow = inputTo < inputNow ? juce::jmax (inputTo, inputNow - fadeOut) : juce::jmin (inputTo, inputNow + fadeIn);
-                for (int ch = 0; ch < numChannels; ++ch)
+                for (int ch = 0; ch < allChannels; ++ch)
                     buffer.getWritePointer (ch)[done + n] *= inputNow;
             }
 
@@ -421,6 +422,9 @@ void HarmonyIdeasNode::useWhatsHeard()
     loop.beatsPerBar = beatsPerBarNow();
     keepWithinLimits (loop.chords, loop.beatsPerBar);       // or it wouldn't load again
     loopChanged (false);
+
+    // Often found some time after it was asked to listen, but still a change to what's saved
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
 
 void HarmonyIdeasNode::setWindowVisible (bool isVisible)

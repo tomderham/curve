@@ -102,6 +102,13 @@ int main()
         settle();
         expect ("Saved, or another preset loaded, before it was looked at", false);
 
+        moveByHand (own.getMuteParameter(), 0.0f);
+        watcher.lookNow();
+        check ("Looked at now, before a reset that would lose it", marked && edits == 1);
+        settle();
+        watcher.lookNow();
+        check ("Looked at now, with nothing changed", ! marked && edits == 0);
+
         for (int i = 0; i < 50; ++i)
             own.getGainParameter().set ((float) i * 0.1f);
         wait();
@@ -128,6 +135,17 @@ int main()
         other.getGainParameter().beginChangeGesture();
         other.getGainParameter().endChangeGesture();
         expect ("Another plug-in's control touched, not moved", false);
+
+        // A gesture that began before it was watched: its end doesn't count against the next
+        {
+            GainNode late;
+            late.getGainParameter().beginChangeGesture();
+            watcher.watch ({ &late });
+            late.getGainParameter().endChangeGesture();
+            moveByHand (late.getGainParameter(), 2.0f);
+            expect ("Moved after a gesture that began before it was watched", true);
+            watcher.forget (late);
+        }
 
         other.getGainParameter().set (6.0f);
         other.updateHostDisplay();

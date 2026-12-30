@@ -986,6 +986,14 @@ void CompressorNode::reset()
     dryLimiterMix = runningModel == Model::limiter ? 1.0f : 0.0f;
     switching = false;
     gainReduction.store (noReduction, std::memory_order_relaxed);
+
+    // The model may have changed while nothing ran, e.g. bypassed by Curve or muted. At once on the
+    // message thread, so the graph lines up with it from the first block
+    wantedLatency.store (latencyFor (runningModel));
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        reportLatency();
+    else
+        latencyChanged.notify();
 }
 
 int CompressorNode::modelLatency (Model model) const noexcept
