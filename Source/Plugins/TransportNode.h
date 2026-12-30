@@ -17,8 +17,8 @@
 
 //==============================================================================
 /**
-    A tool, with no audio, whose window has the preset's tempo, Tap and Play/Stop, and Mono, Dim,
-    Mute, the volume and the output level: the editor's top bar and the menu bar panel's Tempo and
+    A tool, with no audio, whose window has the preset's tempo, Tap and Play/Stop, the beat, and
+    Mono, Dim, Mute, the volume and the output level: the editor's top bar and the menu bar panel's Tempo and
     Output sections, in a window of its own that a stage layout can keep beside its plug-ins.
 
     It has no state of its own: the tempo is the preset's, and the output switches and volume are

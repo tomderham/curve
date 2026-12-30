@@ -13,6 +13,7 @@
 
 #include "TransportNode.h"
 #include "MeterDisplay.h"
+#include "../UI/BeatLights.h"
 #include "../UI/CurveColours.h"
 #include "../UI/OutputMeter.h"
 #include "../UI/TransportControls.h"
@@ -21,6 +22,7 @@
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
 juce::String getCurrentPresetName();
+double getPlaybackDelaySeconds();
 
 namespace
 {
@@ -148,7 +150,67 @@ private:
 };
 
 //==============================================================================
-/*  The preset's name over the tempo and transport, then the output switches, the volume and the
+// The beats of the bar, the one that's heard lit, to keep time by without a click
+class BeatLights final : public juce::Component,
+                         private juce::Timer
+{
+public:
+    BeatLights()
+    {
+        setInterceptsMouseClicks (false, false);
+        update();
+        startTimerHz (30);
+    }
+
+    /** Called when the time signature has another number of beats, which takes another width. */
+    std::function<void()> onBeatsChanged;
+
+    int getWidthFor (int height) const
+    {
+        return juce::roundToInt (lightSize (height) * (float) shown.beatsPerBar + maxGap * (float) (shown.beatsPerBar - 1));
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        Curve::drawBeatLights (g, r.withSizeKeepingCentre (r.getWidth(), lightSize (getHeight())), shown.beatsPerBar, shown.beat, maxGap, true);
+    }
+
+private:
+    static constexpr float maxGap = 4.0f;
+    static float lightSize (int height)    { return 0.65f * (float) height; }
+
+    void timerCallback() override
+    {
+        if (MeterView::canBeSeen (*this))
+            update();
+    }
+
+    void update()
+    {
+        auto* graph = getCurrentPluginGraph();
+
+        if (graph == nullptr)
+            return;
+
+        const auto now = graph->getTransport().getBeatHeard (getPlaybackDelaySeconds());
+        const bool otherBeats = now.beatsPerBar != shown.beatsPerBar;
+
+        if (! otherBeats && now.beat == shown.beat)
+            return;
+
+        shown = now;
+        repaint();
+
+        if (otherBeats && onBeatsChanged != nullptr)
+            onBeatsChanged();
+    }
+
+    HostTransport::Beat shown;
+};
+
+//==============================================================================
+/*  The preset's name and the beat over the tempo and transport, then the output switches, the volume and the
     level: on one row, or on two in a narrower window, at the sizes the editor's top bar has them,
     scaled to the window. In a longer one, the volume and tempo are longer; in a taller one, the
     rows are taller, until there's room for two.
@@ -167,6 +229,8 @@ public:
         }
 
         content.addAndMakeVisible (presetName);
+        content.addAndMakeVisible (beatLights);
+        beatLights.onBeatsChanged = [this] { layoutContent(); };
         content.addAndMakeVisible (output);
         content.addAndMakeVisible (level);
 
@@ -199,7 +263,11 @@ public:
         const int height = rowHeight + rowGrowth;
         auto r = content.getLocalBounds().reduced (padding, 10 + (spareHeight - numRows * rowGrowth - nameGrowth) / 2);
 
-        presetName.setBounds (r.removeFromTop (nameHeight + nameGrowth));
+        // The name has at least half the row, however many beats there are
+        auto top = r.removeFromTop (nameHeight + nameGrowth);
+        beatLights.setBounds (top.removeFromRight (juce::jmin (top.getWidth() / 2, beatLights.getWidthFor (top.getHeight()))));
+        top.removeFromRight (levelGap);
+        presetName.setBounds (top);
         r.removeFromTop (gap);
 
         // The level down the right, the height of the rows
@@ -241,6 +309,7 @@ private:
     TransportNode& node;
     std::unique_ptr<CurveControls::TransportStrip> transport;
     PresetName presetName;
+    BeatLights beatLights;
     CurveControls::OutputStrip output;
     OutputLevel level;
 

@@ -1298,6 +1298,17 @@ juce::String getCurrentPresetName() {
   return {};
 }
 
+// How long after the preset plays something it's heard, for windows that show the beat, e.g. the
+// Transport tool's. Message thread only
+double getPlaybackDelaySeconds();
+
+double getPlaybackDelaySeconds() {
+  if (auto *app = dynamic_cast<PluginHostApp *>(JUCEApplication::getInstance()))
+    if (auto *holder = app->getGraphHolder())
+      return holder->getPlaybackDelaySeconds();
+  return 0.0;
+}
+
 // Application entry point
 JUCE_CREATE_APPLICATION_DEFINE(PluginHostApp)
 

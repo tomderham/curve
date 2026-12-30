@@ -9,7 +9,7 @@ Transport, Score Viewer e Music Remote são ferramentas: não têm áudio, só u
 
 ## Transport
 
-O tempo, a fórmula de compasso, Tap e Play/Stop do preset, além de Mono, Dim, Mute, o volume e o nível de saída, em uma janela própria. É a barra superior do editor e as seções Tempo e Output do [painel da barra de menus](menu-bar-panel.md), para um layout de palco em que você não quer o editor aberto. Ele não tem áudio. No topo fica o nome do preset carregado. Em uma janela estreita, ele coloca os controles de saída em uma segunda fileira. Arraste um canto da janela para aumentar ou diminuir tudo, ou um lado para deixá-la só mais larga ou mais alta.
+O tempo, a fórmula de compasso, Tap e Play/Stop do preset, além de Mono, Dim, Mute, o volume e o nível de saída, em uma janela própria. É a barra superior do editor e as seções Tempo e Output do [painel da barra de menus](menu-bar-panel.md), para um layout de palco em que você não quer o editor aberto. Ele não tem áudio. No topo fica o nome do preset carregado. Ao lado ficam os tempos do compasso, com o que você ouve aceso enquanto o transporte toca, para você manter o ritmo sem um clique. Em uma janela estreita, ele coloca os controles de saída em uma segunda fileira. Arraste um canto da janela para aumentar ou diminuir tudo, ou um lado para deixá-la só mais larga ou mais alta.
 
 O tempo e a fórmula de compasso são os do preset, e os controles de saída são os do Curve, então são os mesmos onde quer que você os altere. A janela dele abre com o preset e fica onde você a colocar, como as janelas dos outros plug-ins.
 
@@ -70,4 +70,4 @@ A janela dele mostra os tempos do compasso, com o tempo atual aceso, e tem o [te
 - **Clicks:** em todos os tempos enquanto o transporte toca (Continuous), ou só no primeiro compasso depois que ele começa (Count-in (First Bar Only)). Depois de uma contagem, a janela mostra Count-in complete.
 - **Accent First Beat:** o primeiro tempo de cada compasso soa mais agudo. Desativado, todos os tempos soam iguais.
 
-O transporte começa do início do compasso 1, então o primeiro clique é o primeiro tempo de um compasso. Em uma janela pequena, o Metronome mostra só os tempos e o transporte.
+O transporte começa do início do compasso 1, então o primeiro clique é o primeiro tempo de um compasso. Em uma janela pequena, o Metronome mostra só os tempos e o transporte. Os tempos continuam acendendo no ritmo quando ele está silenciado ou em bypass, então você pode silenciar o clique e ainda vê-los.

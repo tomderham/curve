@@ -68,15 +68,9 @@ void MetronomeNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         }
     }
 
-    beatsPerBar.store (sig.numerator, std::memory_order_relaxed);
-
     // Stopped, the next start clicks its first beat. A click already sounding finishes
     if (! playing)
-    {
         lastBeat = -1;
-        beat.store (0, std::memory_order_relaxed);
-        pastCountIn.store (false, std::memory_order_relaxed);
-    }
 
     // From the last block's level to this one's across it, so a change mid-click doesn't step
     const auto gain = juce::Decibels::decibelsToGain (levelParam->get());
@@ -101,16 +95,12 @@ void MetronomeNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
                 lastBeat = thisBeat;
                 // Before the start, as a pre-roll can be, counted back from the bar that starts there
                 const auto inBar = (int) (((thisBeat % sig.numerator) + sig.numerator) % sig.numerator);
-                const bool sounds = ! firstBarOnly || thisBeat < sig.numerator;
 
-                if (sounds)
+                if (! firstBarOnly || thisBeat < sig.numerator)
                 {
                     clickPosition = 0.0;
                     clickIsFirstBeat = accent && inBar == 0;
                 }
-
-                beat.store (sounds ? inBar + 1 : 0, std::memory_order_relaxed);
-                pastCountIn.store (! sounds, std::memory_order_relaxed);
             }
         }
 

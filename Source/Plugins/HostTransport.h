@@ -160,6 +160,38 @@ public:
         return getPositionAt (ppqPosition.load(), samplePosition.load());
     }
 
+    /** The beat of the bar it's on, for a window's lights. */
+    struct Beat
+    {
+        int beat = 0;           // From 1 to the bar's beats, or 0 while there's none to show
+        int beatsPerBar = 4;
+        juce::int64 bar = 0;    // From 0, since it started
+    };
+
+    /** The beat being heard: the position is that of the block about to be played, which is heard this
+        much later. None while it's stopped, nor from a start until its first beat is heard. */
+    Beat getBeatHeard (double secondsUntilHeard) const
+    {
+        const auto sig = getTimeSignature();
+        Beat result;
+        result.beatsPerBar = sig.numerator;
+
+        // Started, but not yet at the start of bar 1: the position is still where it last stopped
+        if (! playing.load() || restartRequested.load() || ! blockPlaying.load())
+            return result;
+
+        // A little allowance, so a beat that's just begun isn't taken for the one before
+        const auto quarters = ppqPosition.load() - secondsUntilHeard * blockTempo.load() / 60.0;
+        const auto beats = (juce::int64) std::floor (quarters * sig.denominator / 4.0 + 1.0e-9);
+
+        if (beats < 0)
+            return result;
+
+        result.beat = (int) (beats % sig.numerator) + 1;
+        result.bar = beats / sig.numerator;
+        return result;
+    }
+
     /** For the master, which renders after the preset's graph in the same block, when the position
         has already moved on to the next: the start of the block the preset's graph last rendered. */
     juce::AudioPlayHead& getMasterPlayHead()    { return masterPlayHead; }

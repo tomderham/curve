@@ -336,6 +336,43 @@ static void testMasterPlayHead()
                && std::abs (master->getPpqPosition().orFallback (-1.0) - 1.0) < 1.0e-9 && master->getTimeInSamples().orFallback (-1) == 24000);
 }
 
+// The beat the windows' lights show, which is the one heard, later than the one rendered
+static void testBeatHeard()
+{
+    HostTransport t;
+    t.setTempo (120.0);
+    const auto play = [&t] (int numSamples) { t.beginBlock (rate); t.endBlock (numSamples); };
+
+    play (480);
+    check ("stopped, no beat is lit", t.getBeatHeard (0.0).beat == 0 && t.getBeatHeard (0.0).beatsPerBar == 4);
+
+    t.setPlaying (true);
+    check ("nor before its first block", t.getBeatHeard (0.0).beat == 0);
+
+    play (4800);    // 0.1 s
+    check ("beat 1 once it has started", t.getBeatHeard (0.0).beat == 1);
+    check ("but not until it's heard", t.getBeatHeard (0.15).beat == 0 && t.getBeatHeard (0.05).beat == 1);
+
+    play (24000);   // 0.6 s, 1.2 beats
+    check ("beat 2 after half a second", t.getBeatHeard (0.0).beat == 2);
+    check ("and still beat 1 if it's heard 0.15 s later", t.getBeatHeard (0.15).beat == 1);
+
+    play (72000);   // 2.1 s, 4.2 beats
+    check ("the second bar is from beat 1 again", t.getBeatHeard (0.0).beat == 1 && t.getBeatHeard (0.0).bar == 1);
+    check ("and the last beat of the first until it's heard", t.getBeatHeard (0.15).beat == 4 && t.getBeatHeard (0.15).bar == 0);
+
+    t.setPlaying (false);
+    check ("stopped, it goes out at once", t.getBeatHeard (0.0).beat == 0);
+    play (480);
+    t.setPlaying (true);
+    check ("started again, it doesn't show where it stopped", t.getBeatHeard (0.0).beat == 0);
+
+    t.setTimeSignature (HostTransport::TimeSignature { 6, 8 });
+    play (4800);
+    play (24000);   // 1.2 quarter notes, 2.4 eighths
+    check ("6/8 has six beats, each an eighth", t.getBeatHeard (0.0).beatsPerBar == 6 && t.getBeatHeard (0.0).beat == 3);
+}
+
 int main()
 {
     // The graph and parameters post to the message thread, which needs to exist
@@ -343,6 +380,7 @@ int main()
 
     testTimeSignature();
     testTransportPositions();
+    testBeatHeard();
     testMetronomeBeats();
     testMetronomeOptions();
     testMetronomeInGraph();

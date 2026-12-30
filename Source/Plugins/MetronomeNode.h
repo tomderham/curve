@@ -68,20 +68,10 @@ public:
     InternalParameter& getAccentParameter() noexcept    { return *accentParam; }
     InternalParameter& getClicksParameter() noexcept    { return *clicksParam; }
 
-    /** The beat it's on, from 1 to the bar's beats, or 0 while the transport's stopped. */
-    int getBeat() const noexcept            { return beat.load (std::memory_order_relaxed); }
-    int getBeatsPerBar() const noexcept     { return beatsPerBar.load (std::memory_order_relaxed); }
-
-    /** Past the first bar, with only the first bar clicking: playing, but silent. */
-    bool isPastCountIn() const noexcept     { return pastCountIn.load (std::memory_order_relaxed); }
-
 private:
     InternalParameter* levelParam = nullptr;
     InternalParameter* accentParam = nullptr;
     InternalParameter* clicksParam = nullptr;
-
-    std::atomic<int> beat { 0 }, beatsPerBar { 4 };
-    std::atomic<bool> pastCountIn { false };
 
     // Audio thread only
     double sampleRate = 48000.0;

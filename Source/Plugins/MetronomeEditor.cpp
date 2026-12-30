@@ -12,13 +12,14 @@
 */
 
 #include "MetronomeNode.h"
+#include "../UI/BeatLights.h"
 #include "../UI/CurveColours.h"
 #include "../UI/TransportControls.h"
 #include "../UI/ZoomableEditor.h"
-#include <tuple>
 
 PluginGraph* getCurrentPluginGraph();
 MidiControlEngine* getCurrentMidiEngine();
+double getPlaybackDelaySeconds();
 
 //==============================================================================
 namespace
@@ -85,25 +86,7 @@ public:
     {
         g.fillAll (Curve::Colours::canvas);
 
-        // One light a beat, in a row as wide as there's room for
-        const auto beats = juce::jmax (1, metronome.getBeatsPerBar());
-        const auto current = metronome.getBeat();
-        const auto area = beatsArea.toFloat();
-        const auto gap = juce::jmin (8.0f, area.getWidth() / (float) (beats * 4));
-        // At least a dot each, however many beats and however narrow the window
-        const auto size = juce::jmax (2.0f, juce::jmin (area.getHeight(), (area.getWidth() - gap * (float) (beats - 1)) / (float) beats));
-        auto x = area.getCentreX() - (size * (float) beats + gap * (float) (beats - 1)) / 2.0f;
-
-        for (int b = 1; b <= beats; ++b, x += size + gap)
-        {
-            const auto light = juce::Rectangle<float> (x, area.getCentreY() - size / 2.0f, size, size)
-                                   .reduced (b == 1 ? 0.0f : size * 0.15f);
-            const bool lit = b == current;
-
-            g.setColour (lit ? (b == 1 ? Curve::Colours::accent : Curve::Colours::accent.withAlpha (0.7f))
-                             : juce::Colours::white.withAlpha (0.1f));
-            g.fillEllipse (light);
-        }
+        Curve::drawBeatLights (g, beatsArea.toFloat(), shown.beatsPerBar, shown.beat, 8.0f, false);
 
         g.setColour (Curve::Colours::dimText);
         g.setFont (juce::FontOptions (12.0f));
@@ -154,21 +137,44 @@ public:
 private:
     static constexpr int transportWidth = 170 + CurveControls::TransportStrip::signatureWidth + 6;
 
+    // What its window shows: the transport's beat, whether or not the Metronome's playing it, so its
+    // lights go on while it's muted or bypassed
+    struct Shown
+    {
+        int beat = 0, beatsPerBar = 4;
+        bool pastCountIn = false;
+
+        bool operator== (const Shown& other) const
+        {
+            return beat == other.beat && beatsPerBar == other.beatsPerBar && pastCountIn == other.pastCountIn;
+        }
+    };
+
+    Shown findShown() const
+    {
+        auto* graph = getCurrentPluginGraph();
+
+        if (graph == nullptr)
+            return {};
+
+        const auto now = graph->getTransport().getBeatHeard (getPlaybackDelaySeconds());
+
+        // Only the first bar clicking, there are no beats to show after it
+        const bool pastCountIn = now.beat > 0 && now.bar > 0
+                              && metronome.getClicksParameter().getIndex() == (int) MetronomeNode::Clicks::firstBar;
+        return { pastCountIn ? 0 : now.beat, now.beatsPerBar, pastCountIn };
+    }
+
     juce::String describeState() const
     {
-        if (metronome.isPastCountIn())
-            return "Count-in complete";
-
-        return {};
+        return shown.pastCountIn ? "Count-in complete" : juce::String();
     }
 
     void timerCallback() override
     {
-        const auto shown = std::tuple (metronome.getBeat(), metronome.getBeatsPerBar(), metronome.isPastCountIn());
-
-        if (shown != lastShown)
+        if (const auto now = findShown(); ! (now == shown))
         {
-            lastShown = shown;
+            shown = now;
             repaint();
         }
     }
@@ -183,7 +189,7 @@ private:
     std::unique_ptr<InternalComboBoxBinding> clicksBinding;
     std::unique_ptr<InternalButtonBinding> accentBinding;
     juce::Rectangle<int> beatsArea, hintArea;
-    std::tuple<int, int, bool> lastShown { -1, 0, false };
+    Shown shown;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MetronomeEditor)
 };

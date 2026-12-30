@@ -4515,6 +4515,13 @@ Curve::LatencyText::Latency GraphDocumentComponent::getTotalLatency() const
     return latency.through (master);
 }
 
+double GraphDocumentComponent::getPlaybackDelaySeconds() const
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const auto rate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+    return rate > 0.0 ? (getTotalLatency().longest + device->getOutputLatencyInSamples()) / rate : 0.0;
+}
+
 Curve::LatencyText::Latency GraphDocumentComponent::getLatencyAt (const PluginGraph& in, const AudioProcessorGraph::Node& node) const
 {
     const auto at = [] (const AudioProcessorGraph::Node& n)

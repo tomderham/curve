@@ -9,7 +9,7 @@ Transport, Score Viewer y Music Remote son herramientas: no tienen audio, solo u
 
 ## Transport
 
-El tempo, el compás, Tap y Play/Stop del preset, junto con Mono, Dim, Mute, el volumen y el nivel de salida, en una ventana propia. Es la barra superior del editor y las secciones Tempo y de salida del [panel de la barra de menús](menu-bar-panel.md), para una disposición de directo en la que no quieres tener el editor abierto. No tiene audio. En la parte superior aparece el nombre del preset cargado. En una ventana estrecha, pone los controles de salida en una segunda fila. Arrastra una esquina de la ventana para agrandar o reducir todo, o un lado para hacerla solo más ancha o más alta.
+El tempo, el compás, Tap y Play/Stop del preset, junto con Mono, Dim, Mute, el volumen y el nivel de salida, en una ventana propia. Es la barra superior del editor y las secciones Tempo y de salida del [panel de la barra de menús](menu-bar-panel.md), para una disposición de directo en la que no quieres tener el editor abierto. No tiene audio. En la parte superior aparece el nombre del preset cargado. A su lado están los tiempos del compás, con el que oyes iluminado mientras suena el transporte, para que puedas seguir el tempo sin un clic. En una ventana estrecha, pone los controles de salida en una segunda fila. Arrastra una esquina de la ventana para agrandar o reducir todo, o un lado para hacerla solo más ancha o más alta.
 
 El tempo y el compás son los del preset, y los controles de salida son los de Curve, así que son los mismos dondequiera que los cambies. Su ventana se abre con el preset y se queda donde la pongas, como las ventanas de otros plug-ins.
 
@@ -70,4 +70,4 @@ Su ventana muestra los tiempos del compás, con el actual iluminado, e incluye e
 - **Clicks:** en cada tiempo mientras suena el transporte (Continuous), o solo durante el primer compás tras iniciarse (Count-in (First Bar Only)). Tras una cuenta atrás, la ventana indica Count-in complete.
 - **Accent First Beat:** el primer tiempo de cada compás suena más agudo. Si está desactivado, todos los tiempos suenan igual.
 
-El transporte empieza desde el principio del compás 1, así que el primer clic es el primer tiempo de un compás. En una ventana pequeña, Metronome solo muestra los tiempos y el transporte.
+El transporte empieza desde el principio del compás 1, así que el primer clic es el primer tiempo de un compás. En una ventana pequeña, Metronome solo muestra los tiempos y el transporte. Los tiempos se siguen iluminando a compás aunque esté silenciado o en bypass, así que puedes quitar el clic y seguir viéndolos.

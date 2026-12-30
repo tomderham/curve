@@ -696,6 +696,9 @@ public:
     /** The latency of the preset's plug-ins, and the master's while it runs. */
     Curve::LatencyText::Latency getTotalLatency() const;
 
+    /** How long after the graph plays something it's heard: the plug-ins' latency and the device's. */
+    double getPlaybackDelaySeconds() const;
+
     /** Of what comes out of a node, or reaches an Audio Output or Master node, in the preset or the
         master. */
     Curve::LatencyText::Latency getLatencyAt (const PluginGraph&, const AudioProcessorGraph::Node&) const;

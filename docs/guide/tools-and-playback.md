@@ -9,7 +9,7 @@ The Transport, Score Viewer and Music Remote are tools: they have no audio, only
 
 ## Transport
 
-The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. Across the top is the name of the loaded preset. In a narrow window, it puts the output controls on a second row. Drag a corner of the window to make everything larger or smaller, or one side to make it only longer or taller.
+The preset's tempo, time signature, Tap and Play/Stop, and Mono, Dim, Mute, the volume and the output level, in a window of their own. It's the editor's top bar, and the [menu bar panel](menu-bar-panel.md)'s Tempo and Output sections, for a stage layout where you don't want the editor open. It has no audio. Across the top is the name of the loaded preset. Beside it are the beats of the bar, with the one you hear lit while the transport plays, so you can keep time without a click. In a narrow window, it puts the output controls on a second row. Drag a corner of the window to make everything larger or smaller, or one side to make it only longer or taller.
 
 The tempo and time signature are the preset's, and the output controls are Curve's, so they're the same wherever you change them. Its window opens with the preset, and stays where you put it, as other plug-ins' windows do.
 
@@ -70,4 +70,4 @@ Its window shows the beats of the bar, with the one it's on lit, and has the [te
 - **Clicks:** on every beat while the transport plays (Continuous), or only for the first bar after it starts (Count-in (First Bar Only)). After a count-in, the window says Count-in complete.
 - **Accent First Beat:** the first beat of each bar clicks higher. Off, every beat clicks the same.
 
-The transport starts from the beginning of bar 1, so the first click is the first beat of a bar. In a small window, the Metronome shows only the beats and the transport.
+The transport starts from the beginning of bar 1, so the first click is the first beat of a bar. In a small window, the Metronome shows only the beats and the transport. The beats stay lit in time while it's muted or bypassed, so you can silence the click and still see them.
