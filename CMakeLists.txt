@@ -70,6 +70,7 @@ target_sources(Curve PRIVATE
     Source/Plugins/PitchNode.cpp
     Source/Plugins/PitchEditor.cpp
     Source/Plugins/TapeEchoNode.cpp
+    Source/Plugins/TapeEchoEditor.cpp
     Source/Plugins/TremoloNode.cpp
     Source/Plugins/TunerNode.cpp
     Source/Plugins/TunerEditor.cpp

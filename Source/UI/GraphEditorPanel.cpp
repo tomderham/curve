@@ -322,7 +322,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
         return "Pitch: Transposes, bends, harmonizes or adds octaves below";
 
     if (name == "Tape Echo")
-        return "Tape Echo: Echo with three playback heads";
+        return "Tape Echo: Echo with three playback heads, or one head that slides";
 
     if (name == "Rotary")
         return "Rotary: A rotating speaker, with slow, fast and brake";

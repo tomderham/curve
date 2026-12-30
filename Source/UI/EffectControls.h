@@ -163,9 +163,12 @@ namespace EffectControls
         }
         else if (effect == "Tape Echo")
         {
-            const bool sync = step ("sync") != 0;
+            const bool sync = step ("sync") != 0, sliding = step ("model") == 1;
             if (id == "division")                   return sync;
-            if (is ({ "repeatRate", "long" }))      return ! sync;
+            if (is ({ "repeatRate", "long" }))      return ! sync && ! sliding;
+            if (id == "slideDelay")                 return ! sync && sliding;
+            if (is ({ "sustain", "echoVolume", "recordLevel", "bright" }))                            return sliding;
+            if (is ({ "input", "mode", "intensity", "echo", "bass", "treble", "darkening", "mix" }))  return ! sliding;
         }
         else if (effect == "Digital Delay")
         {
@@ -260,7 +263,7 @@ namespace EffectControls
             if (effect == "De-Esser")           return { "frequency", "sensitivity", "reduction" };
             if (effect == "Noise Gate")         return { "threshold", "decay", "range", "release" };
             if (effect == "Pitch")              return { "semitones", "cents", "treadle", "engage", "direct", "oct1", "oct2" };
-            if (effect == "Tape Echo")          return { "division", "repeatRate", "intensity", "echo" };
+            if (effect == "Tape Echo")          return { "division", "repeatRate", "slideDelay", "intensity", "sustain", "echo", "echoVolume" };
             if (effect == "Digital Delay")      return { "division", "time", "feedback", "mix", "hold" };
             if (effect == "Reverb")             return { "decay", "mix", "freeze" };
             if (effect == "Resonator")          return { "transpose", "decay", "mix" };
@@ -332,7 +335,7 @@ namespace EffectControls
         if (effect == "Pitch")              return pick (step ("model"), { 0xff4fb3bf, 0xffd8443c, 0xff9a7fd1 });
         if (effect == "Graphic EQ")         return pick (step ("model"), { 0xffe0b25a, 0xff6fa8dc });
         if (effect == "Volume")             return 0xff9fd27a;
-        if (effect == "Tape Echo")          return 0xff9fce8c;
+        if (effect == "Tape Echo")          return pick (step ("model"), { 0xff9fce8c, 0xffe0705c });
         if (effect == "Digital Delay")      return 0xff6f9fd8;
         if (effect == "Reverb")             return 0xff5f86d9;
         if (effect == "Resonator")          return 0xff63b3a8;
