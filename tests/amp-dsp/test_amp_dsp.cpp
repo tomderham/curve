@@ -125,6 +125,49 @@ void testRest()
     checkRange ("After a long silence, a note sounds as at first, difference dB", dbOf (most), -600.0, -45.0);
 }
 
+/** The amp from about 1967: its supplies as its drawing has them, and what sets it apart. */
+double responseAt (const Controls& c, double hz);
+void testSixties()
+{
+    const auto& p = RestingPoint::get (Circuit::sixties);
+    checkRange ("1967: the resting point is found", p.found ? 1.0 : 0.0, 1.0, 1.0);
+    checkRange ("1967: the output tubes' plate supply, V, 460 on the drawing", p.supply.volts[Head::reservoir], 445.0, 480.0);
+    checkRange ("1967: the splitter's supply, V, 375 on the drawing", p.supply.volts[Head::splitter], 360.0, 390.0);
+    checkRange ("1967: the first stage's supply, V, 270 on the drawing", p.supply.volts[Head::first], 255.0, 315.0);
+
+    Controls now, then;
+    then.circuit = Circuit::sixties;
+    auto m = make<4> (then);
+    checkRange ("1967: the two input triodes share a cathode, volts apart", std::abs (m->getState().i[1] - m->getState().i[3]) * 820.0, 0.0, 1e-3);
+    std::vector<float> nothing ((size_t) rate, 0.0f);
+    play (*m, nothing);
+    checkRange ("1967: nothing in, nothing to be heard out, dB", dbOf (peakOf (nothing, 0)), -600.0, -80.0);
+
+    const auto lows = [] (const Controls& c) { return responseAt (c, 82.0) - responseAt (c, 1000.0); };
+    checkRange ("1967: the bright channel's lows against the reissue's, dB", lows (then) - lows (now), 8.0, 16.0);
+    checkRange ("1967: its gain at 1 kHz against the reissue's, dB", responseAt (then, 1000.0) - responseAt (now, 1000.0), -14.0, -7.0);
+    now.jacks = then.jacks = Jacks::normal;
+    checkRange ("1967: the normal channel's gain against the reissue's, dB", responseAt (then, 1000.0) - responseAt (now, 1000.0), -14.0, -7.0);
+
+    // The circuit asked for comes with a reset, and not before
+    auto playing = make<4> ({});
+    auto same = make<4> ({});
+    auto a = sine (220.0, 0.05, 4800), b = a;
+    playing->setControls (then);
+    Controls normal;
+    normal.jacks = Jacks::normal;
+    same->setControls (normal);
+    play (*playing, a);
+    play (*same, b);
+    checkRange ("Another circuit asked for: still the one playing, difference", std::abs ((double) (a[4000] - b[4000])), 0.0, 1e-9);
+    playing->reset();
+    auto fresh = make<4> (then);
+    a = b = sine (220.0, 0.05, 4800);
+    play (*playing, a);
+    play (*fresh, b);
+    checkRange ("... and after a reset, the other, difference", std::abs ((double) (a[4000] - b[4000])), 0.0, 1e-9);
+}
+
 /** Decibels at a frequency, from the picture's response. */
 double responseAt (const Controls& c, double hz) { return previewResponse (c, hz, hz, 1)[0]; }
 
@@ -279,14 +322,15 @@ void testSettlingAt()
     std::uniform_real_distribution<double> any (0.0, 1.0);
     long unsettled = 0;
     double worst = -600.0;
-    for (int k = 0; k < 8; ++k)
+    for (int k = 0; k < 16; ++k)
     {
         Controls c;
+        c.circuit = k < 8 ? Circuit::reissue : Circuit::sixties;
         c.jacks = (Jacks) (k % 4);
         double* knobs[] { &c.volume1, &c.volume2, &c.bass, &c.middle, &c.treble, &c.presence };
         for (auto* knob : knobs)
-            *knob = k < 2 ? 1.0 : any (random);
-        c.inputDb = k == 0 ? 24.0 : 0.0;
+            *knob = k % 8 < 2 ? 1.0 : any (random);
+        c.inputDb = k % 8 == 0 ? 24.0 : 0.0;
         c.attenuator = (k * 3) % (attenuatorNotches + 1);
         std::vector<float> x (4800);
         for (size_t i = 0; i < x.size(); ++i)
@@ -410,9 +454,10 @@ void testAliasing()
 }
 
 template <int factor>
-double costOf()
+double costOf (Circuit circuit = Circuit::reissue)
 {
     Controls c;
+    c.circuit = circuit;
     c.volume1 = 0.8;
     auto m = make<factor> (c);
     double best = 1e9;
@@ -428,7 +473,7 @@ double costOf()
 
 void testCost()
 {
-    const double fine = costOf<8>(), light = costOf<4>();
+    const double fine = std::max (costOf<8>(), costOf<8> (Circuit::sixties)), light = std::max (costOf<4>(), costOf<4> (Circuit::sixties));
     if (std::getenv ("CI") != nullptr)
         std::printf ("     Cost, %% of a core: %.1f at 8x, %.1f at 4x (not checked on CI)\n", fine, light);
     else
@@ -475,6 +520,7 @@ int main (int count, char** arguments)
     const std::string part = count > 1 ? arguments[1] : "";
     const auto wants = [&part] (const char* name) { return part.empty() || part == name; };
     if (wants ("rest"))      testRest();
+    if (wants ("sixties"))   testSixties();
     if (wants ("response"))  testResponse();
     if (wants ("attenuator")) testAttenuator();
     if (wants ("power"))     testPower();

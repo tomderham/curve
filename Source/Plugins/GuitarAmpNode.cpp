@@ -120,6 +120,7 @@ GuitarAmpNode::GuitarAmpNode()
     gainParam = add (makeKnob ("gain", "Gain", 4.0f));
     masterParam = add (makeKnob ("master", "Master", 3.0f));
     rectifierParam = add (InternalParameter::makeChoice ("rectifier", "Rectifier", { "Silicon", "Tube" }, 0));
+    circuitParam = add (InternalParameter::makeChoice ("circuit", "Circuit", { "1967", "Reissue" }, 1));
 
     setLatencySamples (AmpDsp::latencySamples);
     presets.attach (*this);
@@ -162,6 +163,7 @@ int GuitarAmpNode::getChannel30() const noexcept
 AmpDsp::Controls GuitarAmpNode::getControls() const noexcept
 {
     AmpDsp::Controls c;
+    c.circuit = circuitParam->getIndex() == 0 ? AmpDsp::Circuit::sixties : AmpDsp::Circuit::reissue;
     c.jacks = (AmpDsp::Jacks) getJacks();
     c.lowSensitivity = sensitivityParam->getIndex() == 1;
     c.volume1 = volume1Param->get() / 10.0;
@@ -250,6 +252,7 @@ GuitarAmpNode::Switches GuitarAmpNode::getSwitches() const noexcept
     }
     else
     {
+        s.sixties = circuitParam->getIndex() == 0;
         s.channel = getJacks();
         s.sensitivity = sensitivityParam->getIndex();
         s.attenuator = attenuatorParam->getIndex();
@@ -284,6 +287,7 @@ void GuitarAmpNode::setAmpControls() noexcept
     else
     {
         auto c = getControls();
+        c.circuit = running.sixties ? AmpDsp::Circuit::sixties : AmpDsp::Circuit::reissue;
         c.jacks = (AmpDsp::Jacks) running.channel;
         c.lowSensitivity = running.sensitivity == 1;
         c.attenuator = running.attenuator;
@@ -291,12 +295,12 @@ void GuitarAmpNode::setAmpControls() noexcept
     }
 }
 
-/** Under the fade. Another amp, oversampling or channel of a combo starts from rest; the head's jacks
+/** Under the fade. Another amp, circuit, oversampling or channel of a combo starts from rest; the head's jacks
     and attenuator, and Vibrato or Tremolo, change as it plays. */
 void GuitarAmpNode::switchTo (const Switches& wanted) noexcept
 {
     const bool afresh = wanted.model != running.model || wanted.fine != running.fine;
-    const bool otherChannel = wanted.channel != running.channel, otherRectifier = wanted.tubeRectifier != running.tubeRectifier;
+    const bool otherChannel = wanted.channel != running.channel, otherRectifier = wanted.tubeRectifier != running.tubeRectifier, otherCircuit = wanted.sixties != running.sixties;
     running = wanted;
     setAmpControls();
     if (running.model == british30)
@@ -317,7 +321,7 @@ void GuitarAmpNode::switchTo (const Switches& wanted) noexcept
     else
     {
         amp.snapSwitches();
-        if (afresh)
+        if (afresh || otherCircuit)
             amp.setFine (running.fine);
     }
 }

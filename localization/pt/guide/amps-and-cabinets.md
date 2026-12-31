@@ -20,6 +20,7 @@ Quatro amplificadores valvulados clássicos. Escolha um com os botões no topo. 
 - **Treble**, **Middle** e **Bass** afetam uns aos outros, como no amplificador. Com muita distorção, pouco **Bass** mantém o som firme. Com os três em 0, o American 85 quase não produz som, como o amplificador.
 - **Presence**, no British 100 e no American 100, acrescenta agudos no estágio de potência, depois dos outros controles. No modo **Modern** do American 100, faz isso antes do estágio de potência.
 - **Cut**, no British 30, tira agudos no estágio de potência: mais alto é mais escuro.
+- **Circuit**, no British 100, escolhe entre duas versões do amplificador. **1967** segue um esquema de por volta desse ano: graves bem mais cheios e cerca de 10 dB a menos de ganho, então ele continua limpo mais acima nos botões de volume. **Reissue** é a reedição dos anos 1990, mais firme e com mais ganho.
 - **Sensitivity**, no British 100, escolhe a entrada High ou Low do canal. **Low** reduz pela metade o nível da guitarra.
 - **Bypass Cap**, no canal Bright do British 30, é um capacitor do top boost que alguns amplificadores posteriores não tinham. **Off** dá ao canal cerca de 8 dB a menos de ganho, então ele continua limpo mais acima no botão **Bright**.
 - **Input Level** define com que nível a guitarra chega ao amplificador. Para corresponder a uma guitarra ligada ao amplificador real, ajuste-o para o nível de entrada da sua interface a 0 dBFS, em dBu, menos 9: +3 dB para 12 dBu.

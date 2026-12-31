@@ -38,7 +38,8 @@
 
 /**
     The Guitar Amp node's processing: a 100 W British lead head, its circuit solved whole. Component
-    values are the maker's drawing's for the 1992 reissue.
+    values are the maker's drawing's for the 1992 reissue, or those of a drawing from about 1967, before
+    the preamp was changed for a brighter, tighter sound with more gain (see Circuit).
 
     The guitar goes through the jacks' resistors to one or both input triodes, each with its volume
     pot, then a gain stage and a cathode follower, the tone stack, a long-tailed phase splitter, four
@@ -77,8 +78,17 @@ enum class Jacks { bright, normal, brightToNormal, normalToBright };
 
 constexpr bool isLinked (Jacks j) noexcept { return j == Jacks::brightToNormal || j == Jacks::normalToBright; }
 
+/** Which of the maker's drawings the amp follows. The older amp's two input triodes share a cathode
+    resistor, and the bright channel's coupling capacitor lets the lows through; its second stage has no
+    bypass capacitor, its tone stack's values are other ones, and there's more feedback. Its drawing
+    leaves out the capacitors on the bright volume and after it, which come from accounts of the lead
+    amps of that year. The transformers are the reissue's, for want of the older ones' data. */
+enum class Circuit { reissue, sixties };
+constexpr int numCircuits = 2;
+
 struct Controls
 {
+    Circuit circuit = Circuit::reissue;   // a change takes effect with the next reset
     Jacks jacks = Jacks::bright;
     bool lowSensitivity = false;       // the second jack of each pair: half the voltage; not for linked
     double volume1 = 0.5, volume2 = 0.5, bass = 0.5, middle = 0.5, treble = 0.5, presence = 0.5;   // 0 to 1
@@ -109,7 +119,40 @@ namespace Head
     enum Source { input, reservoir, screens, splitter, second, first, bias };
     enum Output { speaker, toneStack };
 
-    constexpr double volumePot = 1e6, treblePot = 220e3, bassPot = 1e6, middlePot = 22e3, presencePot = 4.7e3;
+    constexpr double volumePot = 1e6, bassPot = 1e6;
+
+    /** What differs between the circuits, in ohms and farads; 0 F is a capacitor that isn't there. */
+    struct Values
+    {
+        double treblePot, middlePot, presencePot;
+        double brightCathode, brightBypass, normalCathode, normalBypass, secondBypass;   // the cathodes'
+        bool sharedCathode;                  // the first two: each value is then half of what's shared
+        double brightCoupling, brightCap, mixerCap;
+        double trebleCap, slope, trebleToGround;
+        double powerCoupling, feedback, feedbackTurns;   // the feedback's tap, to the 8 ohm one
+        double biasFilter;
+    };
+
+    inline const Values& valuesOf (Circuit c) noexcept
+    {
+        static constexpr Values reissue { 220e3, 22e3, 4.7e3,
+                                          820.0, 680e-9, 820.0, 330e-6, 680e-9,
+                                          false,
+                                          470e-12 + 2.2e-9, 4.7e-9 + 1e-9, 470e-12 + 120e-12,
+                                          470e-12, 33e3, 220e-12,
+                                          22e-9, 47e3, 1.0,
+                                          10e-6 };
+        // 820 ohms and 250 uF for both cathodes; feedback from the 16 ohm tap
+        static constexpr Values sixties { 250e3, 25e3, 5e3,
+                                          1640.0, 125e-6, 1640.0, 125e-6, 0.0,
+                                          true,
+                                          22e-9, 5e-9, 500e-12,
+                                          250e-12, 56e3, 0.0,
+                                          100e-9, 27e3, 120.0 / 85.0,
+                                          8e-6 };
+        return c == Circuit::sixties ? sixties : reissue;
+    }
+
     constexpr double open = 1e9;       // no connection
 
     /** The variable resistors for a setting, in the netlist's order. */
@@ -149,10 +192,11 @@ namespace Head
         // A channel with nothing plugged in is turned down
         pot (ohms + 5, volumePot, c.jacks == Jacks::normal ? 0.0 : audioTrack (c.volume1));
         pot (ohms + 7, volumePot, c.jacks == Jacks::bright ? 0.0 : audioTrack (c.volume2));
-        pot (ohms + 9, treblePot, c.treble);
+        const auto& values = valuesOf (c.circuit);
+        pot (ohms + 9, values.treblePot, c.treble);
         ohms[11] = bassPot * audioTrack (c.bass) + 5.0;
-        pot (ohms + 12, middlePot, c.middle);
-        pot (ohms + 14, presencePot, c.presence);
+        pot (ohms + 12, values.middlePot, c.middle);
+        pot (ohms + 14, values.presencePot, c.presence);
     }
 
     constexpr int firstTone = 9, firstPresence = 14;   // the first nine are the jacks' and the volumes'
@@ -191,12 +235,15 @@ namespace Head
 
     /** fromLoop, for the tests: the input goes straight to the phase splitter instead.
         presenceCapacitor is set to which element that is. */
-    inline Netlist build (bool fromLoop = false, int* presenceCapacitor = nullptr, int notch = 0)
+    inline Netlist build (Circuit circuit = Circuit::reissue, bool fromLoop = false, int* presenceCapacitor = nullptr, int notch = 0)
     {
+        const auto& values = valuesOf (circuit);
         Netlist n;
         const auto nodeOf = [&n] { return n.node(); };
         double knob[numVariables];
-        resistors (Controls {}, knob);
+        Controls halfWay;
+        halfWay.circuit = circuit;
+        resistors (halfWay, knob);
 
         const int in = nodeOf(), b1 = nodeOf(), b2 = nodeOf(), b3 = nodeOf(), b4 = nodeOf(), b5 = nodeOf(), biasSupply = nodeOf();
         n.source (in, 0.0);
@@ -208,33 +255,34 @@ namespace Head
         n.source (biasSupply, 0.0);
 
         constexpr double gridPlate = 2.4e-12, gridCathode = 2.6e-12;   // the triodes', with some wiring
-        const auto gainStage = [&] (int grid, int plate, int cathode, int supply, double bypass)
+        const auto gainStage = [&] (int grid, int plate, int cathode, int supply, double cathodeOhms, double bypass)
         {
             n.triode (plate, grid, cathode);
             n.resistor (supply, plate, 100e3);
-            n.resistor (cathode, 0, 820.0);
+            n.resistor (cathode, 0, cathodeOhms);
             n.capacitor (cathode, 0, bypass);
             n.stray (grid, plate, gridPlate);
             n.stray (grid, cathode, gridCathode);
         };
 
         // The jacks and the two channels
-        const int grid1 = nodeOf(), plate1 = nodeOf(), cathode1 = nodeOf(), grid2 = nodeOf(), plate2 = nodeOf(), cathode2 = nodeOf();
+        const int grid1 = nodeOf(), plate1 = nodeOf(), cathode1 = nodeOf(), grid2 = nodeOf(), plate2 = nodeOf(),
+                  cathode2 = values.sharedCathode ? cathode1 : nodeOf();
         n.variable (in, grid1, knob[0]);
         n.variable (grid1, 0, knob[1]);
         n.variable (in, grid2, knob[2]);
         n.variable (grid2, 0, knob[3]);
         n.variable (grid1, grid2, knob[4]);
-        gainStage (grid1, plate1, cathode1, b5, 680e-9);
-        gainStage (grid2, plate2, cathode2, b5, 330e-6);
+        gainStage (grid1, plate1, cathode1, b5, values.brightCathode, values.brightBypass);
+        gainStage (grid2, plate2, cathode2, b5, values.normalCathode, values.normalBypass);
 
         const int top1 = nodeOf(), wiper1 = nodeOf(), top2 = nodeOf(), wiper2 = nodeOf(), grid3 = nodeOf();
-        n.capacitor (plate1, top1, 470e-12 + 2.2e-9);
+        n.capacitor (plate1, top1, values.brightCoupling);
         n.variable (top1, wiper1, knob[5]);
         n.variable (wiper1, 0, knob[6]);
-        n.capacitor (top1, wiper1, 4.7e-9 + 1e-9);
+        n.capacitor (top1, wiper1, values.brightCap);
         n.resistor (wiper1, grid3, 470e3);
-        n.capacitor (wiper1, grid3, 470e-12 + 120e-12);
+        n.capacitor (wiper1, grid3, values.mixerCap);
         n.capacitor (plate2, top2, 22e-9);
         n.variable (top2, wiper2, knob[7]);
         n.variable (wiper2, 0, knob[8]);
@@ -242,14 +290,14 @@ namespace Head
 
         // The second stage and the follower
         const int plate3 = nodeOf(), cathode3 = nodeOf(), follower = nodeOf();
-        gainStage (grid3, plate3, cathode3, b4, 680e-9);
+        gainStage (grid3, plate3, cathode3, b4, 820.0, values.secondBypass);
         n.triode (b4, plate3, follower);
         n.resistor (follower, 0, 100e3);
 
         // The tone stack
         const int trebleTop = nodeOf(), slope = nodeOf(), bassTop = nodeOf(), middleWiper = nodeOf(), middleTop = nodeOf(), stack = nodeOf();
-        n.capacitor (follower, trebleTop, 470e-12);
-        n.resistor (follower, slope, 33e3);
+        n.capacitor (follower, trebleTop, values.trebleCap);
+        n.resistor (follower, slope, values.slope);
         n.capacitor (slope, bassTop, 22e-9);
         n.capacitor (slope, middleWiper, 22e-9);
         n.variable (trebleTop, stack, knob[9]);
@@ -257,7 +305,7 @@ namespace Head
         n.variable (bassTop, middleTop, knob[11]);
         n.variable (middleTop, middleWiper, knob[12]);
         n.variable (middleWiper, 0, knob[13]);
-        n.capacitor (stack, 0, 220e-12);
+        n.capacitor (stack, 0, values.trebleToGround);
 
         // The phase splitter
         const int gridA = nodeOf(), gridB = nodeOf(), plateA = nodeOf(), plateB = nodeOf(), cathodes = nodeOf(), tail = nodeOf(),
@@ -273,7 +321,13 @@ namespace Head
         if (presenceCapacitor != nullptr)
             *presenceCapacitor = (int) n.elements.size();
         n.capacitor (presenceWiper, 0, 100e-9);
-        n.resistor (foot, speakerNode, 47e3);
+        int feedbackTap = speakerNode;
+        if (values.feedbackTurns > 1.0)
+        {
+            feedbackTap = nodeOf();
+            n.transformer (feedbackTap, 0, speakerNode, 0, values.feedbackTurns);
+        }
+        n.resistor (foot, feedbackTap, values.feedback);
         n.triode (plateA, gridA, cathodes);
         n.triode (plateB, gridB, cathodes);
         n.stray (gridA, plateA, gridPlate);
@@ -285,12 +339,12 @@ namespace Head
         // The EL34s: each pair as one, its grids together (one has a 1k5 stopper, which matters
         // above the audio band)
         const int powerGridA = nodeOf(), powerGridB = nodeOf(), biasNode = nodeOf(), anodeA = nodeOf(), anodeB = nodeOf(), screenA = nodeOf(), screenB = nodeOf();
-        n.capacitor (plateA, powerGridA, 22e-9);
-        n.capacitor (plateB, powerGridB, 22e-9);
+        n.capacitor (plateA, powerGridA, values.powerCoupling);
+        n.capacitor (plateB, powerGridB, values.powerCoupling);
         n.resistor (powerGridA, biasNode, 220e3);
         n.resistor (powerGridB, biasNode, 220e3);
         n.resistor (biasSupply, biasNode, 12e3);   // 15k beside the bias trimmer's side
-        n.capacitor (biasNode, 0, 10e-6);
+        n.capacitor (biasNode, 0, values.biasFilter);
         n.stray (powerGridA, 0, 45e-12);
         n.stray (powerGridB, 0, 45e-12);
         n.stray (powerGridA, anodeA, 2.4e-12);
@@ -339,8 +393,24 @@ class Supply
 {
 public:
     static constexpr double mainsPeak = 495.0, mainsHz = 60.0, source = 24.0;       // the transformer, estimated
-    static constexpr double choke = 4.0, chokeOhms = 90.0;                          // estimated
-    static constexpr double reservoirFarads = 50e-6, screenFarads = 50e-6, splitterFarads = 100e-6, stageFarads = 50e-6, bleeder = 112e3;
+
+    struct Parts
+    {
+        double choke, chokeOhms;             // the reissue's estimated
+        double reservoirFarads, screenFarads, splitterFarads, stageFarads;
+        double toSplitter, bleeder;          // ohms, from the screens' supply and across it
+    };
+
+    static const Parts& partsOf (Circuit c) noexcept
+    {
+        static constexpr Parts reissue { 4.0, 90.0, 50e-6, 50e-6, 100e-6, 50e-6, 20e3, 112e3 };
+        static constexpr Parts sixties { 20.0, 690.0, 32e-6, 16e-6, 16e-6, 32e-6, 8.2e3, 1e12 };   // less filtering, so more sag
+        return c == Circuit::sixties ? sixties : reissue;
+    }
+
+    explicit Supply (Circuit c = Circuit::reissue) noexcept : parts (&partsOf (c)) {}
+
+    const Parts& getParts() const noexcept { return *parts; }
 
     /** Everything on its way from one sample to the next; volts by Head::Source. */
     double volts[Head::numSources] {}, chokeCurrent = 0.0, phase = 0.0;
@@ -373,19 +443,22 @@ private:
     void advance (double seconds, const double* drawn, double charge) noexcept
     {
         using namespace Head;
-        chokeCurrent += seconds / choke * (volts[reservoir] - volts[screens] - chokeOhms * chokeCurrent);
-        const double toSplitter = (volts[screens] - volts[splitter]) / 20e3, toSecond = (volts[splitter] - volts[second]) / 10e3,
+        const auto& p = *parts;
+        chokeCurrent += seconds / p.choke * (volts[reservoir] - volts[screens] - p.chokeOhms * chokeCurrent);
+        const double toSplitter = (volts[screens] - volts[splitter]) / p.toSplitter, toSecond = (volts[splitter] - volts[second]) / 10e3,
                      toFirst = (volts[second] - volts[first]) / 10e3;
-        volts[reservoir] += seconds / reservoirFarads * (charge - drawn[reservoir] - chokeCurrent);
-        volts[screens] += seconds / screenFarads * (chokeCurrent - drawn[screens] - toSplitter - volts[screens] / bleeder);
-        volts[splitter] += seconds / splitterFarads * (toSplitter - drawn[splitter] - toSecond);
-        volts[second] += seconds / stageFarads * (toSecond - drawn[second] - toFirst);
-        volts[first] += seconds / stageFarads * (toFirst - drawn[first]);
+        volts[reservoir] += seconds / p.reservoirFarads * (charge - drawn[reservoir] - chokeCurrent);
+        volts[screens] += seconds / p.screenFarads * (chokeCurrent - drawn[screens] - toSplitter - volts[screens] / p.bleeder);
+        volts[splitter] += seconds / p.splitterFarads * (toSplitter - drawn[splitter] - toSecond);
+        volts[second] += seconds / p.stageFarads * (toSecond - drawn[second] - toFirst);
+        volts[first] += seconds / p.stageFarads * (toFirst - drawn[first]);
     }
+
+    const Parts* parts;
 };
 
 /** Where the whole amp rests, with the bias trimmer set for the tubes' idle current. Found once, off
-    the audio thread; the same at every sample rate. */
+    the audio thread, for each circuit; the same at every sample rate. */
 struct RestingPoint
 {
     static constexpr double idleCurrent = 0.036;   // each EL34's plate
@@ -393,13 +466,18 @@ struct RestingPoint
     Supply supply;
     bool found = false;
 
-    static const RestingPoint& get() { static const RestingPoint p; return p; }
+    static const RestingPoint& get (Circuit c = Circuit::reissue)
+    {
+        static const RestingPoint reissue { Circuit::reissue }, sixties { Circuit::sixties };
+        return c == Circuit::sixties ? sixties : reissue;
+    }
 
 private:
-    RestingPoint()
+    explicit RestingPoint (Circuit circuit) : supply (circuit)
     {
         using namespace Head;
-        const auto netlist = build();
+        const auto netlist = build (circuit);
+        const auto& parts = supply.getParts();
         auto solver = std::make_unique<Solver>();
         if (! solver->prepare (netlist, 48000.0 * 8))
             return;
@@ -410,15 +488,15 @@ private:
             found = solver->rest (netlist, volts, *state);
             const double* i = state->drawn;
             const double toFirst = i[first], toSecond = toFirst + i[second], toSplitter = toSecond + i[splitter];
-            const double throughChoke = toSplitter + i[screens] + volts[screens] / Supply::bleeder, all = throughChoke + i[reservoir];
+            const double throughChoke = toSplitter + i[screens] + volts[screens] / parts.bleeder, all = throughChoke + i[reservoir];
 
             // The reservoir's voltage that takes this much from the mains
             double low = 0.0, high = Supply::mainsPeak;
             for (int k = 0; k < 40; ++k)
                 (Supply::averageCharge (0.5 * (low + high)) > all ? low : high) = 0.5 * (low + high);
             double next[numSources] { 0.0, low };
-            next[screens] = low - Supply::chokeOhms * throughChoke;
-            next[splitter] = next[screens] - 20e3 * toSplitter;
+            next[screens] = low - parts.chokeOhms * throughChoke;
+            next[splitter] = next[screens] - parts.toSplitter * toSplitter;
             next[second] = next[splitter] - 10e3 * toSecond;
             next[first] = next[second] - 10e3 * toFirst;
             next[bias] = volts[bias] - 40.0 * (i[reservoir] / 4.0 - idleCurrent) / idleCurrent * 0.2;
@@ -448,20 +526,29 @@ public:
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         smoothing = SaturationDsp::smoothingFor (0.02, sampleRate);
-        const auto netlist = Head::build (fromLoop, &presenceCapacitor);
-        const auto& point = RestingPoint::get();
-        ready = point.found && solver.prepare (netlist, sampleRate * factor) && solver.rest (netlist, point.supply.volts, resting);
-        for (int notch = 1; ready && notch <= attenuatorNotches; ++notch)
-            solver.addVariant (Head::build (fromLoop, nullptr, notch));
+        ready = true;
+        for (int k = 0; k < numCircuits; ++k)
+        {
+            const auto made = (Circuit) k;
+            auto& v = versions[k];
+            const auto netlist = Head::build (made, fromLoop, &v.presenceCapacitor);
+            const auto& point = RestingPoint::get (made);
+            ready = ready && point.found && v.solver.prepare (netlist, sampleRate * factor) && v.solver.rest (netlist, point.supply.volts, v.resting);
+            for (int notch = 1; ready && notch <= attenuatorNotches; ++notch)
+                v.solver.addVariant (Head::build (made, fromLoop, nullptr, notch));
+        }
         SaturationDsp::setDcBlocker (blocker, sampleRate);
         reset();
     }
 
+    /** From rest, with the circuit that the controls ask for. */
     void reset() noexcept
     {
-        state = resting;
-        supply = RestingPoint::get().supply;
-        std::copy (resting.drawn, resting.drawn + Head::numSources, drawn);
+        circuit = target.circuit;
+        version = &versions[(int) circuit];
+        state = version->resting;
+        supply = RestingPoint::get (circuit).supply;
+        std::copy (state.drawn, state.drawn + Head::numSources, drawn);
         oversampler.reset();
         blocker.reset();
         late = 0.0;
@@ -469,7 +556,7 @@ public:
 
         // The only capacitor whose steady voltage depends on a knob; at rest it was worked out half way
         const double* presence = current + Head::firstPresence;
-        state.z[presenceCapacitor] *= 2.0 * presence[1] / (presence[0] + presence[1]);
+        state.z[version->presenceCapacitor] *= 2.0 * presence[1] / (presence[0] + presence[1]);
     }
 
     /** Reset, with the input brought in from nothing: a sound begun half way through a wave would click. */
@@ -484,10 +571,10 @@ public:
     /** Goes to the controls at once. */
     void snapControls() noexcept
     {
-        Head::resistors (target, wanted);
+        workOutResistors();
         std::copy (wanted, wanted + Head::numVariables, current);
-        solver.choose (target.attenuator);
-        solver.setVariables (current);
+        version->solver.choose (target.attenuator);
+        version->solver.setVariables (current);
         input.target = SaturationDsp::gainFor (target.inputDb) * inputVolts;
         output.target = SaturationDsp::gainFor (target.outputDb) / outputVolts;
         input.snap();
@@ -501,10 +588,10 @@ public:
         on. The notch changes only here and in snapControls. */
     void snapSwitches() noexcept
     {
-        Head::resistors (target, wanted);
+        workOutResistors();
         std::copy (wanted, wanted + Head::firstTone, current);
-        solver.choose (target.attenuator);
-        solver.setVariables (current);
+        version->solver.choose (target.attenuator);
+        version->solver.setVariables (current);
     }
 
     /** One channel, in place. Real-time. */
@@ -515,7 +602,7 @@ public:
             std::fill (data, data + numSamples, 0.0f);
             return;
         }
-        Head::resistors (target, wanted);
+        workOutResistors();
         for (int k = 0; k < Head::numVariables; ++k)
             moving = moving || std::abs (wanted[k] - current[k]) > 1e-4 * current[k];
         input.target = SaturationDsp::gainFor (target.inputDb) * inputVolts;
@@ -550,7 +637,7 @@ public:
                 state.source[Head::input] = fresh[f];
                 for (int k = 1; k < Head::numSources; ++k)
                     state.source[k] = from[k] + slope[k] * (f + 1);
-                solver.step (state);
+                version->solver.step (state);
                 fresh[f] = state.out[Head::speaker];
                 for (int k = 1; k < Head::numSources; ++k)
                     sum[k] += state.drawn[k];
@@ -573,11 +660,27 @@ public:
 
     const Head::Solver::State& getState() const noexcept { return state; }
     const Supply& getSupply() const noexcept { return supply; }
-    Head::Solver& getSolver() noexcept { return solver; }
+    Head::Solver& getSolver() noexcept { return version->solver; }   // of the circuit that's playing
     bool isReady() const noexcept { return ready; }
 
 private:
     static constexpr int resistorInterval = 32;
+
+    /** A circuit made ready to run. */
+    struct Version
+    {
+        Head::Solver solver;
+        Head::Solver::State resting;
+        int presenceCapacitor = 0;
+    };
+
+    /** The resistors wanted, for the circuit that's playing whatever the controls ask for next. */
+    void workOutResistors() noexcept
+    {
+        auto c = target;
+        c.circuit = circuit;
+        Head::resistors (c, wanted);
+    }
 
     /** Toward the knobs' places: the volumes and Bass by ratios, as their tapers go, the others evenly.
         Presence has a steady voltage across it, as in the amp, so it moves slower, or it would click. */
@@ -605,18 +708,20 @@ private:
             current[r] *= std::pow (ratio, k);
             moving = true;
         }
-        solver.setVariables (current);
+        version->solver.setVariables (current);
     }
 
-    Head::Solver solver;
-    Head::Solver::State state, resting;
+    Version versions[numCircuits];
+    Version* version = versions;             // the one that's playing, and which it is
+    Circuit circuit = Circuit::reissue;
+    Head::Solver::State state;
     Supply supply;
     SaturationDsp::Oversampler<factor> oversampler;
     SaturationDsp::Biquad blocker;
     SaturationDsp::Smoothed input, output;
     Controls target;
     double wanted[Head::numVariables] {}, current[Head::numVariables] {}, drawn[Head::numSources] {}, sampleRate = 48000.0, smoothing = 0.0, late = 0.0;
-    int presenceCapacitor = 0, untilResistors = 0, silent = 0, quietFor = 0;
+    int untilResistors = 0, silent = 0, quietFor = 0;
     bool moving = false, ready = false;
 };
 
@@ -665,6 +770,7 @@ public:
     /** Goes to the jacks and the attenuator's notch at once: for a change of them, under a fade. */
     void snapSwitches() noexcept        { forEach ([] (auto& m) { m.snapSwitches(); }); }
 
+    /** From rest, with the circuit that the controls ask for. */
     void setFine (bool shouldBeFine) noexcept
     {
         running = shouldBeFine;

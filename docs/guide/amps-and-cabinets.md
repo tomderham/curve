@@ -20,6 +20,7 @@ Four classic tube amps. Choose one with the buttons at the top. Curve solves eac
 - **Treble**, **Middle** and **Bass** affect each other, as on the amp. With a lot of distortion, low **Bass** keeps the sound tight. With all three at 0, American 85 makes hardly any sound, as on the amp.
 - **Presence**, on British 100 and American 100, adds highs in the power amp, after the other controls. In American 100's **Modern** mode it does so before the power amp instead.
 - **Cut**, on British 30, takes off highs in the power amp: higher is darker.
+- **Circuit**, on British 100, chooses between two versions of the amp. **1967** follows a drawing from about that year: much fuller in the lows, with about 10 dB less gain, so it stays clean further up the volume knobs. **Reissue** is the 1990s one, tighter and with more gain.
 - **Sensitivity**, on British 100, chooses the channel's High or Low jack. **Low** halves the guitar's level.
 - **Bypass Cap**, on British 30's bright channel, is a capacitor in the top boost that some later amps were without. **Off** gives the channel about 8 dB less gain, so it stays clean further up the **Bright** knob.
 - **Input Level** sets how loud the guitar reaches the amp. To match a guitar plugged into the real amp, set it to your interface's input level at 0 dBFS, in dBu, less 9: +3 dB for 12 dBu.

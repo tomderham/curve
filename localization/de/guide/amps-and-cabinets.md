@@ -20,6 +20,7 @@ Vier klassische Röhrenverstärker. Wähle einen mit den Tasten oben. Curve bere
 - **Treble**, **Middle** und **Bass** beeinflussen sich gegenseitig, wie am Verstärker. Bei starker Verzerrung hält wenig **Bass** den Klang straff. Stehen alle drei auf 0, kommt bei American 85 kaum Ton heraus, wie am Verstärker.
 - **Presence**, bei British 100 und American 100, fügt Höhen in der Endstufe hinzu, nach den anderen Reglern. Im Modus **Modern** von American 100 geschieht das stattdessen vor der Endstufe.
 - **Cut**, bei British 30, nimmt in der Endstufe Höhen weg: höher ist dunkler.
+- **Circuit**, bei British 100, wählt zwischen zwei Versionen des Verstärkers. **1967** folgt einem Schaltplan von etwa diesem Jahr: deutlich voller im Bass und mit etwa 10 dB weniger Verstärkung, sodass er an den Lautstärkereglern länger sauber bleibt. **Reissue** ist die Neuauflage der 1990er, straffer und mit mehr Verstärkung.
 - **Sensitivity**, bei British 100, wählt die Buchse High oder Low des Kanals. **Low** halbiert den Pegel der Gitarre.
 - **Bypass Cap**, im Kanal Bright von British 30, ist ein Kondensator im Top Boost, der manchen späteren Verstärkern fehlte. **Off** gibt dem Kanal etwa 8 dB weniger Verstärkung, sodass er am Regler **Bright** länger sauber bleibt.
 - **Input Level** bestimmt, wie laut die Gitarre den Verstärker erreicht. Damit es einer Gitarre am echten Verstärker entspricht, stelle den Eingangspegel deines Interfaces bei 0 dBFS in dBu minus 9 ein: +3 dB bei 12 dBu.

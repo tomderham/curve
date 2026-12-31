@@ -61,6 +61,8 @@ public:
                    { "The amp's High jack", "The amp's Low jack: half the level" });
         makeGroup (bypassCap, "bypassCap", "Bypass Cap", { "Off", "On" }, 11,
                    { "The bright channel with less gain, as later amps had it", "The bright channel with its full gain" });
+        makeGroup (circuit, "circuit", "Circuit", { "1967", "Reissue" }, 15,
+                   { "The earlier amp: fuller lows, and cleaner for longer", "The 1990s reissue: tighter, with more gain" });
         makeGroup (plugInto, "plugInto", "Plug Into", { "Bright", "Normal" }, 12,
                    { "The guitar in the bright channel, and the cable on to the normal one", "The guitar in the normal channel, and the cable on to the bright one" });
         makeGroup (oversampling, "oversampling", "Oversampling", { "High", "Low" }, 3,
@@ -144,9 +146,14 @@ public:
         for (auto* g : { &bright, &bypassCap })
             placeGroupWithCaption (*g, 87, below + 20, 76);
         placeKnob ("output", 164, below, 78, L::ownKnobHeight);
-        for (auto* g : { &plugInto, &rectifier })
-            placeGroupWithCaption (*g, 243, below + 20, 94);
-        placeGroupWithCaption (sensitivity, 252, below + 20, 76);
+        placeGroupWithCaption (rectifier, 243, below + 20, 94);
+        // British 100 has two switches here, one over the other
+        placeGroupWithCaption (circuit, 240, below, 102);
+        placeGroupWithCaption (sensitivity, 240, below + 44, 102);
+        if (shown[0] == GuitarAmpNode::british100)
+            placeGroupWithCaption (plugInto, 240, below + 44, 102);
+        else
+            placeGroupWithCaption (plugInto, 243, below + 20, 94);
         placeGroupWithCaption (tremolo, shown[0] == GuitarAmpNode::american100 ? 87 : 252, below + 20, 76);   // the rectifier has its place
         placeGroupWithCaption (oversampling, 345, below + 20, 76);
     }
@@ -208,6 +215,7 @@ private:
                 showKnob (id, true);
 
         showGroup (jacks, model == GuitarAmpNode::british100);
+        showGroup (circuit, model == GuitarAmpNode::british100);
         showGroup (sensitivity, model == GuitarAmpNode::british100 && channel != GuitarAmpNode::bridged);
         showGroup (plugInto, model <= GuitarAmpNode::british30 && channel == GuitarAmpNode::bridged);
         showGroup (channel30, model == GuitarAmpNode::british30);
@@ -226,7 +234,7 @@ private:
             k->slider.setColour (juce::Slider::rotarySliderFillColourId, colour);
             k->slider.setColour (juce::Slider::thumbColourId, colour.brighter (0.3f));
         }
-        for (auto* g : { &models, &jacks, &channel30, &channel85, &mode100, &vibTrem, &vibTremSpeed, &bright, &rectifier, &tremolo, &sensitivity, &bypassCap, &plugInto, &oversampling })
+        for (auto* g : { &models, &jacks, &channel30, &channel85, &mode100, &vibTrem, &vibTremSpeed, &bright, &rectifier, &tremolo, &circuit, &sensitivity, &bypassCap, &plugInto, &oversampling })
             for (auto* b : g->buttons)
                 b->setColour (juce::TextButton::buttonOnColourId, colour);
 
@@ -245,7 +253,7 @@ private:
     std::vector<float> pictureKey() const
     {
         std::vector<float> key;
-        for (const auto* id : { "model", "jacks", "channel30", "channel85", "mode100", "rectifier", "gain", "master", "sensitivity", "bypassCap", "plugInto", "volume1", "volume2", "volume", "vibTremVolume", "bright", "vibTrem",
+        for (const auto* id : { "model", "jacks", "channel30", "channel85", "mode100", "rectifier", "gain", "master", "circuit", "sensitivity", "bypassCap", "plugInto", "volume1", "volume2", "volume", "vibTremVolume", "bright", "vibTrem",
                                 "treble", "middle", "bass", "presence", "cut", "attenuator" })
             key.push_back (node.getParameterFor (id).getValue());
         return key;
@@ -299,7 +307,7 @@ private:
     bool shownTremolo = false;     // American 100 shows Speed and Intensity only with it on
     Curve::Faceplate::KnobLook studioLook { Curve::Faceplate::KnobLook::Kind::studio };
     juce::Label titleLabel;
-    Group models, jacks, channel30, channel85, mode100, rectifier, vibTrem, vibTremSpeed, bright, tremolo, sensitivity, bypassCap, plugInto, oversampling;
+    Group models, jacks, channel30, channel85, mode100, rectifier, vibTrem, vibTremSpeed, bright, tremolo, circuit, sensitivity, bypassCap, plugInto, oversampling;
     InternalButtonBinding bypassBinding { node.getBypassParam(), bypassSwitch };
 
     // Last, so it stops before anything its results use goes

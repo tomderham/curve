@@ -20,6 +20,7 @@
 - **Treble**、**Middle** 和 **Bass** 会相互影响，与真实音箱一样。失真较重时，调低 **Bass** 可让声音保持紧实。在 American 85 上，三个都为 0 时几乎没有声音，与真实音箱一样。
 - **Presence**（British 100 和 American 100）在其他控制之后的后级中增加高频。在 American 100 的 **Modern** 模式中，则在后级之前增加。
 - **Cut**（British 30）在后级中减少高频：越高声音越暗。
+- **Circuit**（British 100）在这款音箱的两个版本之间选择。**1967** 依据大约那一年的电路图：低频饱满得多，增益低约 10 dB，因此音量旋钮开得更大时仍能保持干净。**Reissue** 是 1990 年代的复刻版，更紧实，增益也更高。
 - **Sensitivity**（British 100） 选择通道的 High 或 Low 插孔。**Low** 会把吉他的电平减半。
 - **Bypass Cap**（British 30 的 Bright 通道）是 top boost 中的一个电容，后来的一些音箱没有它。**Off** 使该通道的增益降低约 8 dB，因此 **Bright** 旋钮开得更大时仍能保持干净。
 - **Input Level** 设置吉他到达音箱的电平。要与插入真实音箱的吉他一致，请设为音频接口在 0 dBFS 时的输入电平（dBu）减 9：12 dBu 对应 +3 dB。

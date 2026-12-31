@@ -11,7 +11,7 @@ sanitized=$!
 clang++ -std=c++17 -O2 "$here/test_amp_dsp.cpp" -o "$out/fast_amp_dsp"
 wait $sanitized
 
-parts="rest response attenuator power settling rates knobs aliasing"
+parts="rest sixties response attenuator power settling rates knobs aliasing"
 for part in $parts; do
     ( "$out/test_amp_dsp" "$part" > "$out/$part.txt" 2>&1 && touch "$out/$part.passed" ) &
 done

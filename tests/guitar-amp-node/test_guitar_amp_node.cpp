@@ -122,6 +122,19 @@ int main (int argc, char** argv)
     }
     if (wanted ("sound"))
     {
+        // A session from before the Circuit switch has the reissue, whatever this one was at
+        juce::MemoryBlock state;
+        node.getStateInformation (state);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+        xml->removeAttribute ("circuit");
+        juce::AudioProcessor::copyXmlToBinary (*xml, state);
+        GuitarAmpNode restored;
+        restored.getParameterFor ("circuit").set (0.0f);
+        restored.setStateInformation (state.getData(), (int) state.getSize());
+        check ("Saved before the Circuit switch: the reissue", restored.getControls().circuit == AmpDsp::Circuit::reissue);
+    }
+    if (wanted ("sound"))
+    {
         node.getBypassParam().setValueNotifyingHost (1.0f);
         node.prepareToPlay (rate, blockSize);
         juce::AudioBuffer<float> in;
@@ -154,6 +167,7 @@ int main (int argc, char** argv)
         quietly ("To both channels, from the normal one", [&] { choose ("jacks", 2.0f); choose ("plugInto", 1.0f); }, 0.004f);
         quietly ("The attenuator down a notch", [&] { choose ("attenuator", 1.0f); }, 0.004f);
         quietly ("The attenuator all the way down", [&] { choose ("attenuator", 10.0f); }, 0.004f);
+        quietly ("The 1967 circuit's attenuator", [&] { choose ("circuit", 0.0f); choose ("attenuator", 5.0f); }, 0.004f);
         quietly ("To the Low jack", [&] { choose ("sensitivity", 1.0f); }, 0.004f);
         quietly ("To the other oversampling", [&] { choose ("oversampling", 0.0f); }, 0.004f);
         quietly ("Bypassed", [&] { node.getBypassParam().setValueNotifyingHost (1.0f); }, 0.004f);
@@ -180,6 +194,8 @@ int main (int argc, char** argv)
     const auto combo = [&] (float model) { return [&choose, model] { choose ("model", model); choose ("volume1", 2.0f); choose ("volume2", 3.0f); }; };
     if (wanted ("combos"))
     {
+        between ("British 100 to its 1967 circuit", combo (0.0f), [&] { choose ("circuit", 0.0f); });
+        between ("British 100 back to the reissue", [&] { combo (0.0f)(); choose ("circuit", 0.0f); }, [&] { choose ("circuit", 1.0f); });
         between ("British 100 to British 30", combo (0.0f), [&] { choose ("model", 1.0f); });
         between ("British 30 to American 85", combo (1.0f), [&] { choose ("model", 2.0f); });
         between ("American 85 to British 100", combo (2.0f), [&] { choose ("model", 0.0f); });

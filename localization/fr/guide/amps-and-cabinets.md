@@ -20,6 +20,7 @@ Quatre amplis à lampes classiques. Choisissez-en un avec les boutons du haut. C
 - **Treble**, **Middle** et **Bass** agissent les uns sur les autres, comme sur l’ampli. Avec beaucoup de distorsion, peu de **Bass** garde un son ferme. Avec les trois à 0, American 85 ne produit presque aucun son, comme l’ampli.
 - **Presence**, sur British 100 et American 100, ajoute des aigus dans l’ampli de puissance, après les autres réglages. Dans le mode **Modern** d’American 100, il le fait avant l’ampli de puissance.
 - **Cut**, sur British 30, retire des aigus dans l’ampli de puissance : plus haut, c’est plus sombre.
+- **Circuit**, sur British 100, choisit entre deux versions de l’ampli. **1967** suit un schéma datant d’environ cette année-là : des graves bien plus pleins et environ 10 dB de gain en moins, il reste donc clair plus haut sur les boutons de volume. **Reissue** est la réédition des années 1990, plus ferme et avec plus de gain.
 - **Sensitivity**, sur British 100, choisit l’entrée High ou Low du canal. **Low** réduit de moitié le niveau de la guitare.
 - **Bypass Cap**, sur le canal Bright de British 30, est un condensateur du top boost que certains amplis ultérieurs n’avaient pas. **Off** donne au canal environ 8 dB de gain en moins : il reste clair plus haut sur le bouton **Bright**.
 - **Input Level** règle le niveau auquel la guitare arrive à l’ampli. Pour qu’il corresponde à une guitare branchée dans le vrai ampli, réglez-le sur le niveau d’entrée de votre interface à 0 dBFS, en dBu, moins 9 : +3 dB pour 12 dBu.

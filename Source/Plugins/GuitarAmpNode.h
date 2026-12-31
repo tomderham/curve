@@ -30,7 +30,7 @@
 
     Each has its own channels: which jacks the guitar is in, on British 100 and 30 also either one with
     a cable on to the other. The knobs that the amps share are one parameter: Bright and Normal, and the
-    tone controls. Attenuator and Sensitivity are British 100's. Input Level, Output and Oversampling are
+    tone controls. Circuit, Attenuator and Sensitivity are British 100's. Input Level, Output and Oversampling are
     Curve's own. It's mono, like the amps: a stereo input is averaged, and a stereo output has the same on
     both sides. There's no cabinet. AmpDsp::latencySamples of latency, which it reports; Bypass keeps the
     same delay, and fades over 15 ms.
@@ -94,10 +94,10 @@ private:
     struct Switches
     {
         int model = british100, channel = 0, sensitivity = 0, attenuator = 0, effect = 0;
-        bool bypassCap = true, tubeRectifier = false, fine = true;
+        bool sixties = false, bypassCap = true, tubeRectifier = false, fine = true;
         bool operator== (const Switches& o) const noexcept
         {
-            return model == o.model && channel == o.channel && sensitivity == o.sensitivity && attenuator == o.attenuator && effect == o.effect && bypassCap == o.bypassCap && tubeRectifier == o.tubeRectifier && fine == o.fine;
+            return model == o.model && sixties == o.sixties && channel == o.channel && sensitivity == o.sensitivity && attenuator == o.attenuator && effect == o.effect && bypassCap == o.bypassCap && tubeRectifier == o.tubeRectifier && fine == o.fine;
         }
     };
     Switches getSwitches() const noexcept;
@@ -146,6 +146,7 @@ private:
     InternalParameter* gainParam = nullptr;
     InternalParameter* masterParam = nullptr;
     InternalParameter* rectifierParam = nullptr;
+    InternalParameter* circuitParam = nullptr;       // British 100's
 
     AmpDsp::Amp amp;
     ComboDsp::Combo<ComboDsp::British30> british;

@@ -326,6 +326,9 @@ Min Volume
 Half Speed
 Next Track
 Bypass Cap
+Circuit
+1967
+Reissue
 NAM Capture
 Edit Chords
 Genre's Own
