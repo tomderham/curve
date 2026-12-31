@@ -1005,8 +1005,8 @@ int CompressorNode::modelLatency (Model model) const noexcept
         case Model::fet:     return CompressorDsp::Fet::latency;
         case Model::variableMu: return CompressorDsp::VariableMuModel::latency;
         case Model::tubeOpto:   return CompressorDsp::TubeOptoModel::latency;
-        case Model::vca:
-        case Model::optical: break;
+        case Model::optical:    return CompressorDsp::Optical::latency;
+        case Model::vca: break;
     }
     return 0;
 }

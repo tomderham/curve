@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "AveragedTanh.h"
 #include "ModulationDsp.h"
 #include "SaturationDsp.h"
 #include "PreviewNotes.h"
@@ -102,9 +103,8 @@ inline int lookaheadSamples (double sampleRate) noexcept
     return std::max (1, (int) std::lround (lookaheadSeconds * sampleRate));
 }
 
-/** The latency of the node's other models: the 4 samples that the oversampled ones take. VCA and
-    Optical, which take none, delay their output to match, so switching among them doesn't move the
-    timing. */
+/** The latency of the node's other models: the 4 samples that the oversampled ones take. VCA,
+    which takes none, delays its output to match, so switching among them doesn't move the timing. */
 constexpr int unlimitedLatencySamples = SaturationDsp::latencySamples;
 
 /** The Limiter's latency. */
@@ -288,6 +288,7 @@ public:
             ch.network.reset();
             ch.load.reset();
             ch.output.reset();
+            ch.shaper.reset();
             ch.q3.reset();
             ch.q4.reset();
         }
@@ -330,7 +331,7 @@ public:
         return outputPot * ModulationDsp::audioTaper (std::clamp (output, 0.0, 1.0)) / (R14 + outputPot);
     }
 
-    /** Puts the most the circuit can put out at -1 dBFS with Output at 50%, so that no Sensitivity
+    /** Puts the most the circuit can put out at about -1 dBFS with Output at 50%, so that no Sensitivity
         or Drive setting takes the output over full scale there. Q2's swing sets it, less 6.8 dB
         for the output coupling's overshoot on a clipped attack, measured with hard low-E plucks at
         Sensitivity full and Drive +12 dB. */
@@ -378,7 +379,7 @@ public:
                     auto& cell = cells[linked ? 0 : (size_t) c];
                     const double iabc = iabcFor (cell.v, potR);
                     const double vd = ch.network.process (ch.fast[j]);
-                    const double out = softLimit (ch.load.process (iabc * std::tanh (vd / (2.0 * thermalVoltage))), swing, 0.8);
+                    const double out = softLimit (ch.load.process (iabc * ch.shaper.process (vd / (2.0 * thermalVoltage))), swing, 0.8);
                     ch.fast[j] = out;
 
                     // The phase splitter: the collector is the inverse of the emitter
@@ -421,6 +422,7 @@ private:
     {
         SaturationDsp::Oversampler<factor> os;
         FirstOrder input, network, load, output;
+        AveragedTanh shaper;   // the OTA's curve: treble-boosted, a bright, hot signal is nearly squared by it
         DetectorTransistor q3, q4;
         double fast[factor] {};
     };
@@ -1013,7 +1015,7 @@ namespace OpticalCircuit
     constexpr double R1 = 68e3, R3 = 1.3e3, R21 = 100e3, R4 = 100e3;
 
     // The amplifier: R14 220k against R12 5.6k; its output swings about 11 V, which outputTrim
-    // puts at -1 dBFS, so nothing the controls do but Gain can take the output over full scale
+    // puts at -1 dBFS. Clipped hard, its peaks go over that, up to full scale
     constexpr double amplifierGain = 1.0 + 220e3 / 5.6e3, amplifierSwing = 11.0;
     constexpr double outputTrim = 0.891 * volts / amplifierSwing;
 
@@ -1047,7 +1049,7 @@ namespace OpticalCircuit
 struct OpticalControls
 {
     double peakReduction = 0.5;   // 0-1
-    double gain = 0.5;            // 0-1; the amplifier keeps the output under -1 dBFS at any setting
+    double gain = 0.5;            // 0-1; the amplifier and the limit after it keep the output within full scale at any setting
     bool limit = false;
     bool link = true;
 };
@@ -1055,6 +1057,9 @@ struct OpticalControls
 class Optical
 {
 public:
+    static constexpr int factor = 4;    // the amplifier's; the cell and what lights it run at the host's rate
+    static constexpr int latency = 4;
+
     void prepare (double newSampleRate, int numChannels)
     {
         using namespace OpticalCircuit;
@@ -1096,6 +1101,8 @@ public:
             ch.highPass.reset();
             ch.emphasis.reset();
             ch.weighting.reset();
+            ch.os.reset();
+            ch.amplifier.reset();
         }
         for (auto& c : cells)
             c = Cell {};
@@ -1181,8 +1188,13 @@ public:
                 divider (ldrOhms (cell.g), mix, a, f);
 
                 const double source = volts * finiteOrZero (data[c][n]);
-                const double out = softLimit (source * f * makeup.current * amplifierGain, amplifierSwing, 0.8);
-                data[c][n] = (float) (out * outputTrim / volts);
+                // The amplifier, oversampled: clipped, it's nearly a square wave. Without what would
+                // fold back, that peaks higher than the swing, which is caught at full scale
+                double fast[factor];
+                ch.os.up (source * f * makeup.current * amplifierGain, fast);
+                for (auto& v : fast)
+                    v = ch.amplifier.process (v);
+                data[c][n] = (float) softLimit (ch.os.down (fast) * outputTrim / volts, 1.0, 0.9);
 
                 // The sidechain from node A; linked, the Q7 collectors are tied, so the mean
                 const double q7 = ch.emphasis.process (ch.highPass.process (source * a * peakReduction.current));
@@ -1216,6 +1228,8 @@ private:
     struct Channel
     {
         FirstOrder highPass, emphasis, weighting;
+        SaturationDsp::Oversampler<factor> os;
+        AveragedSoftLimit amplifier { OpticalCircuit::amplifierSwing, 0.8 };
     };
 
     /** The photoresistor: a fast part that follows the light, and a slow part, a share of it,

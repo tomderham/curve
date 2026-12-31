@@ -34,6 +34,13 @@
 #include <cmath>
 
 //==============================================================================
+/** ln cosh x: tanh's integral, with no overflow. */
+inline double logCosh (double x) noexcept
+{
+    const double a = std::abs (x);
+    return a + std::log1p (std::exp (-2.0 * a)) - 0.69314718055994530942;
+}
+
 /**
     A tanh with first-order antiderivative antialiasing: each output is the curve's average over
     the straight line from the last input to this one (its integral's slope), not its value at
@@ -53,16 +60,45 @@ public:
         last = x;
         if (std::abs (step) < 1e-5 * (1.0 + std::abs (x)))
             return std::tanh (0.5 * (x + from));     // too close together for the slope to be exact
+        return (logCosh (x) - logCosh (from)) / step;
+    }
+
+private:
+    double last = 0.0;
+};
+
+/** The same for SaturationDsp::softLimit(): straight up to knee x limit, then a tanh into the limit. */
+class AveragedSoftLimit
+{
+public:
+    AveragedSoftLimit (double limit, double knee) noexcept   : start (knee * limit), span (limit - start) {}
+
+    void reset (double x = 0.0) noexcept    { last = x; }
+
+    double process (double x) noexcept
+    {
+        const double from = last, step = x - from;
+        last = x;
+        if (std::abs (x) <= start && std::abs (from) <= start)
+            return 0.5 * (x + from);
+        if (std::abs (step) < 1e-5 * (1.0 + std::abs (x)))
+            return value (0.5 * (x + from));
         return (integral (x) - integral (from)) / step;
     }
 
 private:
-    /** ln cosh x, but for a constant, with no overflow. */
-    static double integral (double x) noexcept
+    double value (double x) const noexcept
     {
         const double a = std::abs (x);
-        return a + std::log1p (std::exp (-2.0 * a));
+        return a <= start ? x : std::copysign (start + span * std::tanh ((a - start) / span), x);
     }
 
-    double last = 0.0;
+    double integral (double x) const noexcept
+    {
+        const double a = std::abs (x);
+        return a <= start ? 0.5 * a * a
+                          : 0.5 * start * start + start * (a - start) + span * span * logCosh ((a - start) / span);
+    }
+
+    double start, span, last = 0.0;
 };

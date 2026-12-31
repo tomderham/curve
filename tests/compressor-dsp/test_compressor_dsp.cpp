@@ -663,18 +663,56 @@ int main()
             checkRange ("Optical Peak Reduction 75%, arpeggio peaking at -24 dBFS: average reduction (dB)", measure (optical, arpeggio (-24.0)).reduction, 7.0, 13.0);
         }
 
-        // With Output, Level and Gain at 50%, nothing else takes the output over -1 dBFS: hard
+        // A high note, hot: its harmonics that fold back under 16 kHz, against it
+        {
+            const auto foldedBack = [&] (auto& model, double amp)
+            {
+                constexpr int hz = 4999, perSecond = 48000;
+                std::vector<float> x (2 * perSecond);
+                for (size_t n = 0; n < x.size(); ++n)
+                    x[n] = (float) (amp * std::sin (2.0 * pi * hz * (double) n / perSecond));
+                model.reset();
+                float* p[1] = { x.data() };
+                model.process (p, 1, (int) x.size());
+                const auto level = [&] (int at)
+                {
+                    double re = 0.0, im = 0.0;
+                    for (int n = 0; n < perSecond; ++n)
+                    {
+                        const double window = 0.5 - 0.5 * std::cos (2.0 * pi * n / perSecond);
+                        const double angle = 2.0 * pi * (double) ((long long) n * at % perSecond) / perSecond;
+                        re += window * x[(size_t) (perSecond + n)] * std::cos (angle);
+                        im += window * x[(size_t) (perSecond + n)] * std::sin (angle);
+                    }
+                    return std::sqrt (re * re + im * im);
+                };
+                double worst = 0.0;
+                for (int h = 2; h <= 80; ++h)
+                {
+                    const int at = std::min (h * hz % perSecond, perSecond - h * hz % perSecond), off = at % hz;
+                    if (h * hz > perSecond / 2 && at > 20 && at < 16000 && std::min (off, hz - off) > 8)
+                        worst = std::max (worst, level (at));
+                }
+                return dbOf (worst / level (hz));
+            };
+            ota.setControls (OtaControls {});
+            checkRange ("OTA defaults, 5 kHz at 0 dBFS: folded back (dB)", foldedBack (ota, 1.0), -300.0, -70.0);
+            OpticalControls p; p.peakReduction = 0.2; p.gain = 1.0; optical.setControls (p);
+            checkRange ("Optical Gain 100%, 5 kHz at -12 dBFS: folded back (dB)", foldedBack (optical, 0.25), -300.0, -80.0);
+        }
+
+        // With Output, Level and Gain at 50%, nothing else takes the output over about -1 dBFS: hard
         // plucks at full scale, the main knob fully up and Drive at +12 dB
         {
             OtaControls o; o.sensitivity = 1.0; o.driveDb = 12.0; ota.setControls (o);
             VcaControls v; v.sustain = 1.0; v.driveDb = 12.0; vca.setControls (v);
-            checkRange ("OTA Sensitivity full, Drive +12, hard plucks at 0 dBFS: output peak (dBFS)", measure (ota, plucks).peakDb, -6.0, -0.9);
+            checkRange ("OTA Sensitivity full, Drive +12, hard plucks at 0 dBFS: output peak (dBFS)", measure (ota, plucks).peakDb, -6.0, -0.8);
             checkRange ("VCA Sustain full, Drive +12, hard plucks at 0 dBFS: output peak (dBFS)", measure (vca, plucks).peakDb, -6.0, -0.9);
             for (double gain : { 0.5, 1.0 })
             {
                 OpticalControls p; p.peakReduction = 0.0; p.gain = gain; optical.setControls (p);
                 std::snprintf (name, sizeof name, "Optical Peak Reduction 0, Gain %g%%, hard plucks at 0 dBFS: output peak (dBFS)", 100 * gain);
-                checkRange (name, measure (optical, plucks).peakDb, -6.0, -0.9);
+                checkRange (name, measure (optical, plucks).peakDb, -6.0, gain > 0.5 ? 0.0 : -0.9);   // clipping hard: full scale
             }
         }
 
