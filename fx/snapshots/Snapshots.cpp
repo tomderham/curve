@@ -30,7 +30,7 @@
 #include "WindowStretch.h"
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
-    X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (EnvelopeFilter) \
+    X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (Granular) X (EnvelopeFilter) \
     X (Exciter) X (Gain) X (GraphicEq) X (GuitarAmp) X (BassAmp) X (IRLoader) X (IRCapture) X (NamCapture) X (MatrixConvolver) X (Modulation) X (NoiseGate) X (Pan) X (Phaser) \
     X (Pitch) X (Resonator) X (Reverb) X (Rotary) X (DeEsser) X (Saturation) X (Drive) X (SpeakerEmulation) X (StereoUtility) X (TapeEcho) \
     X (Tremolo) X (Volume) X (Widener)
@@ -44,6 +44,7 @@
 #include "CrossfeedNode.h"
 #include "DelayNode.h"
 #include "DigitalDelayNode.h"
+#include "GranularNode.h"
 #include "EnvelopeFilterNode.h"
 #include "ExciterNode.h"
 #include "GainNode.h"
@@ -276,6 +277,21 @@ static void snapshot (juce::AudioProcessor& processor, const juce::String& name,
         reverb->getShimmerParameter().setValueNotifyingHost (shimmer);
         reverb->getBloomParameter().setValueNotifyingHost (bloom);
         juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+    }
+
+    // Granular's modes, each with its own picture and controls
+    if (auto* granular = dynamic_cast<GranularNode*> (&processor))
+    {
+        auto& mode = granular->getControl ("mode");
+        const float chosen = mode.get();
+        for (int m = 1; m < mode.getNumSteps(); ++m)
+        {
+            mode.set ((float) m);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+            save ("-mode" + juce::String (m + 1));
+        }
+        mode.set (chosen);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
     }
 
     // Narrower, as a window dragged tall and thin, for an effect's narrow layout

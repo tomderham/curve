@@ -77,6 +77,7 @@
 #include "VolumeNode.h"
 #include "LoopPlayerNode.h"
 #include "DigitalDelayNode.h"
+#include "GranularNode.h"
 #include "IRLoaderNode.h"
 #include "MatrixConvolverNode.h"
 #include "IRCaptureNode.h"
@@ -308,6 +309,10 @@ static const std::vector<PluginDescription>& getStaticInternalDescriptions()
         DigitalDelayNode().fillInPluginDescription (dgdl);
         result.push_back (dgdl);
 
+        PluginDescription grnl;
+        GranularNode().fillInPluginDescription (grnl);
+        result.push_back (grnl);
+
         PluginDescription irld;
         IRLoaderNode().fillInPluginDescription (irld);
         result.push_back (irld);
@@ -526,6 +531,7 @@ InternalPluginFormat::InternalPluginFormat()
         [] { return std::make_unique<ResonatorNode>(); },
         [] { return std::make_unique<WidenerNode>(); },
         [] { return std::make_unique<DigitalDelayNode>(); },
+        [] { return std::make_unique<GranularNode>(); },
         [] { return std::make_unique<IRLoaderNode>(); },
         [] { return std::make_unique<MatrixConvolverNode>(); },
         [] { return std::make_unique<IRCaptureNode>(); },

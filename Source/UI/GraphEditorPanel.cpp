@@ -271,6 +271,9 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "Digital Delay")
         return "Digital Delay: Vintage or clean delay, with ping-pong, multi-tap and Hold";
 
+    if (name == "Granular")
+        return "Granular: Loops, patterns, washes, and drones made from what you just played, with Hold";
+
     if (name == "Exciter")
         return "Exciter: Adds harmonics, for brightness and presence";
     if (name == "Graphic EQ")

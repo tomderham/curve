@@ -82,6 +82,8 @@ target_sources(Curve PRIVATE
     Source/Plugins/WidenerEditor.cpp
     Source/Plugins/DigitalDelayNode.cpp
     Source/Plugins/DigitalDelayEditor.cpp
+    Source/Plugins/GranularNode.cpp
+    Source/Plugins/GranularEditor.cpp
     Source/Plugins/IRLoaderNode.cpp
     Source/Plugins/IRLoaderEditor.cpp
     Source/Plugins/MatrixConvolverNode.cpp

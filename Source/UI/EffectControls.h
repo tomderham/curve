@@ -180,6 +180,15 @@ namespace EffectControls
             if (id == "taps")       return mode == 3;
             if (id == "reverse")    return mode != 3;
         }
+        else if (effect == "Granular")
+        {
+            const bool sync = step ("sync") != 0;
+            if (id == "division")   return sync;
+            if (id == "time")       return ! sync;
+            if (id == "slide")      return step ("mode") == 0;
+            if (id == "perNote" || id == "order") return step ("mode") == 2;
+            if (id == "muteDry")    return step ("mode") == 5;
+        }
         else if (effect == "Reverb")
         {
             if (is ({ "size", "modulation" }))                                      return step ("character") != 3 && step ("character") != 5;
@@ -265,6 +274,7 @@ namespace EffectControls
             if (effect == "Pitch")              return { "semitones", "cents", "treadle", "engage", "direct", "oct1", "oct2" };
             if (effect == "Tape Echo")          return { "division", "repeatRate", "slideDelay", "intensity", "sustain", "echo", "echoVolume" };
             if (effect == "Digital Delay")      return { "division", "time", "feedback", "mix", "hold" };
+            if (effect == "Granular")           return { "division", "time", "density", "mix", "hold" };
             if (effect == "Reverb")             return { "decay", "mix", "freeze" };
             if (effect == "Resonator")          return { "transpose", "decay", "mix" };
             if (effect == "Widener")            return { "tightness", "level", "detune", "delayLeft", "delayRight", "microMix", "amount", "width" };
@@ -337,6 +347,7 @@ namespace EffectControls
         if (effect == "Volume")             return 0xff9fd27a;
         if (effect == "Tape Echo")          return pick (step ("model"), { 0xff9fce8c, 0xffe0705c });
         if (effect == "Digital Delay")      return 0xff6f9fd8;
+        if (effect == "Granular")           return 0xffc58ad0;
         if (effect == "Reverb")             return 0xff5f86d9;
         if (effect == "Resonator")          return 0xff63b3a8;
         if (effect == "Widener")            return 0xffc79a5b;

@@ -117,7 +117,7 @@ add_custom_target(CurveFX_All DEPENDS ${all_formats})
 # A tool, not built by default: draws every Curve effect's window to a PNG, to check their
 # layouts, or with --text-fit checks that their text fits (see tests/editor-text-fit).
 # cmake --build build-fx --target CurveFX_Snapshots
-set(snapshot_effects ABSwitch Clipper Compressor Crossfeed Delay DigitalDelay EnvelopeFilter Exciter Gain
+set(snapshot_effects ABSwitch Clipper Compressor Crossfeed Delay DigitalDelay Granular EnvelopeFilter Exciter Gain
     GraphicEq GuitarAmp BassAmp IRLoader IRCapture NamCapture MatrixConvolver Modulation NoiseGate Pan Phaser Pitch Resonator Reverb Rotary DeEsser Saturation SpeakerEmulation
     StereoUtility TapeEcho Tremolo Volume Widener Looper NamLoader Tuner)
 set(snapshot_sources "")
