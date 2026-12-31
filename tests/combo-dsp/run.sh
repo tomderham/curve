@@ -17,11 +17,11 @@ status=0
 for part in solver tubes voltages limits; do
     { "$out/test_combo_dsp" "$part" > "$out/$part.log" 2>&1 || touch "$out/failed"; } &
 done
-for part in power tone linked combo effects rates knobs cost; do
+for part in power tone linked combo effects rates knobs cost silence; do
     { "$out/test_combo_dsp_fast" "$part" > "$out/$part.log" 2>&1 || touch "$out/failed"; } &
 done
 wait
-for part in solver tubes voltages limits power tone linked combo effects rates knobs cost; do cat "$out/$part.log"; done
+for part in solver tubes voltages limits power tone linked combo effects rates knobs cost silence; do cat "$out/$part.log"; done
 [ ! -e "$out/failed" ] || status=1
 [ "$status" = 0 ] && echo "All parts passed" || echo "FAILED"
 exit "$status"

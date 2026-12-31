@@ -16,11 +16,11 @@ status=0
 for part in voltages limits; do
     { "$out/test_high_gain_dsp" "$part" > "$out/$part.log" 2>&1 || touch "$out/failed"; } &
 done
-for part in response power modes effects aliasing rates; do
+for part in response power modes effects aliasing rates silence; do
     { "$out/test_high_gain_dsp_fast" "$part" > "$out/$part.log" 2>&1 || touch "$out/failed"; } &
 done
 wait
-for part in voltages limits response power modes effects aliasing rates; do cat "$out/$part.log"; done
+for part in voltages limits response power modes effects aliasing rates silence; do cat "$out/$part.log"; done
 [ ! -e "$out/failed" ] || status=1
 [ "$status" = 0 ] && echo "All parts passed" || echo "FAILED"
 exit "$status"

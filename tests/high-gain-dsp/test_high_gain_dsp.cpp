@@ -401,12 +401,60 @@ void testRates()
         checkRange ("96 kHz, 3 kHz", level (*amp, 3000.0, 96000.0) - high, -0.5, 0.5);
     }
 }
+/** What's left above 300 Hz, in dBV, from 2.3 to 3 s, with two notes played for the first 0.7 s and then nothing. */
+template <typename Amp>
+double leftAfterPlaying (Amp& amp)
+{
+    constexpr double rate = 48000.0;
+    std::vector<double> x ((size_t) (3.0 * rate));
+    for (size_t i = 0; i < (size_t) (0.7 * rate); ++i)
+        x[i] = 0.15 * (std::sin (2.0 * pi * 110.0 * (double) i / rate) + std::sin (2.0 * pi * 164.8 * (double) i / rate));
+    run (amp, x);
+    const double share = 1.0 - std::exp (-2.0 * pi * 300.0 / rate);
+    double below[4] {}, sum = 0.0;
+    size_t count = 0;
+    for (size_t i = (size_t) (1.7 * rate); i < x.size(); ++i)
+    {
+        double v = x[i];
+        for (auto& b : below)
+        {
+            b += share * (v - b);
+            v -= b;
+        }
+        if (i > (size_t) (2.3 * rate))
+        {
+            sum += v * v;
+            ++count;
+        }
+    }
+    return 10.0 * std::log10 (sum / (double) count + 1e-30);
+}
+
+// The solver's error, with the gain after it, once fed itself: a whistle that began with the first notes and stayed
+void testSilence()
+{
+    std::printf ("\nSilent again after playing\n");
+    for (int m = 0; m < 4; ++m)
+        for (const double gain : { 0.6, 0.8, 1.0 })
+            for (const bool most : { false, true })
+            {
+                C c = mode (m);
+                c.gain = gain;
+                if (most)
+                    c.treble = c.presence = c.master = 1.0;
+                const auto amp = make<4> (c);
+                checkRange (std::string (names[m]) + ", Gain " + std::to_string ((int) (10.0 * gain)) + (most ? ", Treble, Presence and Master 10" : "")
+                                + ": above 300 Hz (dBV)", leftAfterPlaying (*amp), -400.0, most ? -50.0 : -65.0);
+            }
+}
+
 } // namespace
 
 int main (int argc, char** argv)
 {
     const std::pair<const char*, void (*)()> parts[] { { "voltages", testVoltages }, { "limits", testLimits }, { "response", testResponse }, { "power", testPower },
-                                                       { "modes", testModes }, { "effects", testEffects }, { "aliasing", testAliasing }, { "rates", testRates } };
+                                                       { "modes", testModes }, { "effects", testEffects }, { "aliasing", testAliasing }, { "rates", testRates },
+                                                       { "silence", testSilence } };
     bool any = false;
     for (const auto& [name, test] : parts)
         if (argc < 2 || std::string (argv[1]) == name)

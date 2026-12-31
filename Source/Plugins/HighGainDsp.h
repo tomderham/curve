@@ -93,6 +93,7 @@ public:
         dt = 1.0 / fast;
         knobAmount = 1.0 - std::exp (-controlInterval / (knobSeconds * sampleRate));
 
+        first.tolerance = second.tolerance = 0.01;   // for all the gain after them: at 1, it whistles once played
         first.prepare (buildFirst(), fast);
         second.prepare (buildSecond(), fast);
         driver.prepare (buildDriver(), sampleRate);

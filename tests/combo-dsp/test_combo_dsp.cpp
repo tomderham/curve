@@ -772,13 +772,62 @@ void testCost()
     checkRange ("British 30", cost<British30<4>> ({}), 0.0, limit);
     checkRange ("American 85", cost<American85<4>> ({}), 0.0, limit);
 }
+/** What's left above 300 Hz, in dBV, from 2.3 to 3 s, with two notes played for the first 0.7 s and then nothing. */
+template <typename Amp>
+double leftAfterPlaying (Amp& amp)
+{
+    constexpr double rate = 48000.0;
+    std::vector<double> x ((size_t) (3.0 * rate));
+    for (size_t i = 0; i < (size_t) (0.7 * rate); ++i)
+        x[i] = 0.15 * (std::sin (2.0 * pi * 110.0 * (double) i / rate) + std::sin (2.0 * pi * 164.8 * (double) i / rate));
+    run (amp, x);
+    const double share = 1.0 - std::exp (-2.0 * pi * 300.0 / rate);
+    double below[4] {}, sum = 0.0;
+    size_t count = 0;
+    for (size_t i = (size_t) (1.7 * rate); i < x.size(); ++i)
+    {
+        double v = x[i];
+        for (auto& b : below)
+        {
+            b += share * (v - b);
+            v -= b;
+        }
+        if (i > (size_t) (2.3 * rate))
+        {
+            sum += v * v;
+            ++count;
+        }
+    }
+    return 10.0 * std::log10 (sum / (double) count + 1e-30);
+}
+
+// The solver's error, with the gain after it, once fed itself: a whistle that began with the first notes and stayed
+void testSilence()
+{
+    std::printf ("\nSilent again after playing\n");
+    for (const double volume : { 0.5, 1.0 })
+    {
+        British30Controls c;
+        c.channel = British30Controls::vibTrem;
+        c.vibTremVolume = volume;
+        checkRange ("British 30, Vib/Trem " + std::to_string ((int) (10.0 * volume)) + ": above 300 Hz (dBV)", leftAfterPlaying (*make<British30<4>> (48000.0, c)), -400.0, -60.0);
+        c.channel = British30Controls::brilliant;
+        c.brilliantVolume = volume;
+        checkRange ("British 30, Bright " + std::to_string ((int) (10.0 * volume)), leftAfterPlaying (*make<British30<4>> (48000.0, c)), -400.0, -100.0);
+        American85Controls a;
+        a.volume = volume;
+        a.reverb = 0.0;
+        checkRange ("American 85, Volume " + std::to_string ((int) (10.0 * volume)), leftAfterPlaying (*make<American85<4>> (48000.0, a)), -400.0, -100.0);
+    }
+}
+
 } // namespace
 
 int main (int argc, char** argv)
 {
     const struct { const char* name; void (*run)(); } parts[] {
         { "solver", testSolver }, { "tubes", testTubes }, { "voltages", testVoltages }, { "limits", testLimits }, { "power", testPower },
-        { "tone", testTone }, { "linked", testLinked }, { "combo", testCombo }, { "effects", testEffects }, { "rates", testRates }, { "knobs", testKnobs }, { "cost", testCost } };
+        { "tone", testTone }, { "linked", testLinked }, { "combo", testCombo }, { "effects", testEffects }, { "rates", testRates }, { "knobs", testKnobs }, { "cost", testCost }, { "silence", testSilence } };
     int ran = 0;
     for (const auto& part : parts)
         if (argc < 2 || std::strcmp (argv[1], part.name) == 0)

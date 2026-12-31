@@ -257,6 +257,7 @@ public:
 
         input.prepare (buildInput(), fast);
         tone.prepare (buildTone(), fast);
+        vibrato.tolerance = 0.001;   // at 1, it whistles once played
         vibrato.prepare (buildVibrato(), fast);
         lfo.prepare (buildLfo(), fast / lfoInterval);
         power.prepare (buildPower(), fast);

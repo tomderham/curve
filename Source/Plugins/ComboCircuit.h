@@ -571,6 +571,10 @@ public:
     State getState() const noexcept { return { s, w, previous, f }; }
     void setState (const State& st) noexcept { s = st.s; w = st.w; previous = st.previous; f = st.f; factored = false; }
 
+    /** How small a step has to be to stop at, in smallStep()s. What's left of an answer's error is like a sound put into
+        the circuit: with enough gain after it, it feeds itself, and the amp whistles with nothing played. */
+    double tolerance = 1.0;
+
     /** Since prepare(), for tests: the most steps a sample took, and the samples left unsolved. */
     int worstIterations() const noexcept { return mostIterations; }
     int unsolvedSamples() const noexcept { return unsolved; }
@@ -788,7 +792,7 @@ private:
             }
             if (! std::isfinite (sum))   // furthest passes over what isn't a number
                 break;
-            solved = furthest < (fresh ? 1.0 : 0.1);
+            solved = furthest < tolerance * (fresh ? 1.0 : 0.1);
             if (! solved && (furthest > 1000.0 || iteration >= 4 || (iteration > 0 && furthest > 0.1 * before)))
                 factored = false;
             before = furthest;
