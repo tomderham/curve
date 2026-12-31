@@ -27,6 +27,10 @@ Un délai numérique en rack des années 1980, comme sur bien des disques de la 
 
 ## Tape Echo
 
+Un écho à bande avec deux modèles, à choisir avec les boutons du haut : **Three Heads**, dont les têtes de lecture se combinent en motifs rythmiques, et **Sliding Head**, avec une seule tête qui coulisse pour régler le délai et un préampli que le son sec traverse aussi. Passer de l'un à l'autre fait repartir avec une bande vierge.
+
+### Three Heads
+
 Un écho à bande modélisé sur le circuit d'un écho à bande classique des années 1970, le Roland RE-201 Space Echo, à trois têtes de lecture. Une boucle de bande passe devant une tête d'enregistrement et les trois têtes de lecture, et **Intensity** renvoie sur la bande ce qu'elles relisent. Chaque passage repasse par la bande, si bien que les répétitions saturent, et s'assombrissent autant que le veut **Darkening**, et la vitesse du moteur fluctue un peu. La réverbération à ressorts de l'original n'est pas incluse.
 
 ![Tape Echo, réglé pour un slapback](images/tape-echo@2x.png)
@@ -44,6 +48,21 @@ Un écho à bande modélisé sur le circuit d'un écho à bande classique des an
 - **Sync**, un ajout de Curve, suit le tempo du preset : Repeat Rate devient une valeur de note pour la tête 2, de la ronde à la triple croche, avec notes pointées et triolets, et la tête 1 joue à la moitié, la tête 3 à une fois et demie. Ainsi, sur une noire, la tête 1 donne des croches, la tête 2 des noires et la tête 3 des noires pointées. La vitesse de la bande peut ici aller bien au-delà de la plage du moteur, pour que les valeurs courantes tiennent à tout tempo ; un nouveau tempo ou une nouvelle valeur fait glisser le moteur, comme quand on tourne le bouton. Une valeur qui mettrait la tête 3 au-delà de 4 secondes, ou la tête 1 sous 20 ms, est tenue à la limite, et les délais des têtes passent à l’orange et affichent max.
 - Le dessin de la bande dans la fenêtre allume les têtes choisies par Mode, avec sous chacune son délai, tel que les réglages le donnent ; le moteur peut encore être en train d’y glisser. Réactivé, le Tape Echo repart avec une bande vierge.
 - Aucune latence. Multicanal, chaque canal avec sa propre bande, toutes entraînées par un seul moteur afin que l'image stéréo reste stable. Il enregistre à 8 fois la fréquence d'échantillonnage : il utilise donc plus de CPU que la plupart des effets, mais presque rien tant qu'il n'y a pas de son.
+
+### Sliding Head
+
+Un écho à bande modélisé sur le circuit d'un autre classique des années 1970, le Maestro Echoplex EP-3. Sa tête de lecture est fixe, et sa tête d'enregistrement coulisse le long de la bande pour régler le délai. La bande défile toujours à la même vitesse, si bien que le timbre des échos ne change pas avec le délai. Le son sec traverse aussi le préampli de l'appareil, qui ajoute un peu de chaleur et n'écrête que lorsqu'on le pousse très fort. Le Sound on Sound de l'original n'est pas inclus.
+
+![Tape Echo, avec la tête coulissante](images/tape-echo-sliding-head@2x.png)
+
+- **Echo Delay** règle le délai, de 80 à 800 ms. Vous pouvez aussi faire glisser la tête le long de son échelle dans le dessin de la fenêtre. La déplacer fait varier la hauteur des échos : plus grave quand le délai s'allonge, plus aiguë quand il raccourcit.
+- **Echo Sustain** règle le nombre de répétitions. Chacune est plus mince et un peu plus sombre que la précédente. À partir d'environ 70 %, elles montent d'elles-mêmes jusqu'à un hurlement, que la bande et les amplis contiennent ; baissez-le pour les ramener, ou faites glisser la tête pendant que ça tourne.
+- **Echo Volume** va du son sec seul à 0 % aux échos seuls à 100 %, en passant par les deux à 50 %, où les échos sont presque aussi forts que le son sec. Les réglages les plus utiles vont d'environ 10 à 30 %. Quand le Tape Echo est sur une branche à part, remélangée à côté du son sec, réglez-le sur 100 %.
+- **Record Level** règle le niveau envoyé sur la bande. La valeur par défaut, 71 %, correspond au calibrage de l'original ; plus haut rend les échos plus forts et plus sales, plus bas plus discrets et plus propres.
+- **Bright** donne le préampli des appareils antérieurs, qui relève les aigus du son sec, d'environ 6 dB à 5 kHz, et ceux des échos.
+- **Tape Wear**, un ajout de Curve, ajoute du pleurage et du scintillement et ternit les échos. **Noise** ajoute le souffle de la bande.
+- **Sync**, un ajout de Curve, suit le tempo du preset : Echo Delay devient une valeur de note, et la tête coulisse jusqu'à elle. Le délai peut alors dépasser la plage propre de la tête, de 40 ms à 2 secondes ; une valeur en dehors est tenue à la limite, et le délai sous la tête passe à l'orange et affiche max. La tête ne peut pas être déplacée à la souris tant que Sync est activé.
+- Aucune latence. Multicanal, et il utilise beaucoup moins de CPU que Three Heads.
 
 ## Reverb
 

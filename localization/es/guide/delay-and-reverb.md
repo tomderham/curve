@@ -27,6 +27,10 @@ Un delay digital de rack de los años 80, como el de muchos discos de finales de
 
 ## Tape Echo
 
+Un eco de cinta con dos modelos, que se eligen con los botones de arriba: **Three Heads**, cuyos cabezales de reproducción se combinan en patrones rítmicos, y **Sliding Head**, con un solo cabezal que se desliza para ajustar el retardo y un previo por el que también pasa el sonido seco. Al cambiar de uno a otro, se empieza con la cinta en blanco.
+
+### Three Heads
+
 Un eco de cinta modelado sobre el circuito de un eco de cinta clásico de los años setenta, el Roland RE-201 Space Echo, con tres cabezales de reproducción. Un bucle de cinta pasa por un cabezal de grabación y los tres de reproducción, e **Intensity** devuelve a la cinta lo que reproducen. Cada pasada vuelve a pasar por la cinta, así que las repeticiones saturan, y se oscurecen tanto como indique **Darkening**, y la velocidad del motor oscila un poco. No incluye la reverb de muelles del original.
 
 ![Tape Echo, ajustado para un slapback](images/tape-echo@2x.png)
@@ -44,6 +48,21 @@ Un eco de cinta modelado sobre el circuito de un eco de cinta clásico de los a�
 - **Sync**, un añadido de Curve, sigue el tempo del preset: Repeat Rate pasa a ser una figura para el cabezal 2, desde una redonda hasta una fusa, con figuras con puntillo y tresillos, y el cabezal 1 suena a la mitad y el 3 a una vez y media. Así, con una negra, el cabezal 1 da corcheas, el 2 negras y el 3 negras con puntillo. La velocidad de la cinta puede ir aquí mucho más allá del rango del motor, para que las figuras habituales encajen a cualquier tempo; un tempo o una figura nuevos hacen deslizarse al motor, como al girar el control. Una figura que llevaría el cabezal 3 más allá de 4 segundos, o el 1 por debajo de 20 ms, se queda en el límite, y los retardos de los cabezales se vuelven naranjas y muestran max.
 - El dibujo de la cinta en la ventana ilumina los cabezales que elige Mode, con el retardo de cada uno debajo, según los ajustes; puede que el motor aún esté deslizándose hasta él. Al activarlo de nuevo, el Tape Echo empieza con la cinta en blanco.
 - Sin latencia. Multicanal, cada canal con su propia cinta, todas movidas por un solo motor para que la imagen estéreo no se mueva. Graba a 8 veces la frecuencia de muestreo, así que usa más CPU que la mayoría de los efectos, pero casi nada mientras no hay sonido.
+
+### Sliding Head
+
+Un eco de cinta modelado sobre el circuito de otro clásico de los años setenta, el Maestro Echoplex EP-3. Su cabezal de reproducción está fijo, y el de grabación se desliza a lo largo de la cinta para ajustar el retardo. La cinta corre siempre a la misma velocidad, así que el tono de los ecos no cambia con el retardo. El sonido seco también pasa por el previo del aparato, que añade un poco de calidez y solo recorta cuando se le exige mucho. No incluye el Sound on Sound del original.
+
+![Tape Echo, con el cabezal deslizante](images/tape-echo-sliding-head@2x.png)
+
+- **Echo Delay** ajusta el retardo, de 80 a 800 ms. También puedes arrastrar el cabezal por su escala en el dibujo de la ventana. Al moverlo se dobla el tono de los ecos: más grave cuando el retardo se alarga, más agudo cuando se acorta.
+- **Echo Sustain** ajusta cuántas repeticiones hay. Cada una es más delgada y un poco más oscura que la anterior. A partir de un 70 % crecen solas hasta un aullido, que la cinta y los amplificadores mantienen a raya; bájalo para volver a controlarlas, o desliza el cabezal mientras suena.
+- **Echo Volume** va de solo el sonido seco al 0 %, pasando por ambos al 50 %, donde los ecos suenan casi tan fuerte como el sonido seco, a solo los ecos al 100 %. Los ajustes más útiles van de un 10 a un 30 %. Cuando el Tape Echo está en una rama propia, mezclada de nuevo junto al sonido seco, ponlo al 100 %.
+- **Record Level** ajusta el nivel que llega a la cinta. El valor por defecto, 71 %, es el punto en que se calibra el original; más alto hace los ecos más fuertes y sucios, más bajo los hace más suaves y limpios.
+- **Bright** da el previo de los aparatos anteriores, que realza los agudos del sonido seco, unos 6 dB a 5 kHz, y los de los ecos.
+- **Tape Wear**, un añadido de Curve, añade wow y flutter y apaga los ecos. **Noise** añade el soplido de la cinta.
+- **Sync**, un añadido de Curve, sigue el tempo del preset: Echo Delay pasa a ser una figura, y el cabezal se desliza hasta ella. Puede ir más allá del rango propio del cabezal, de 40 ms a 2 segundos; una figura fuera de esos límites se queda en el límite, y el retardo bajo el cabezal se vuelve naranja y muestra max. El cabezal no se puede arrastrar mientras Sync está activado.
+- Sin latencia. Multicanal, y usa mucha menos CPU que Three Heads.
 
 ## Reverb
 

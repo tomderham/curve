@@ -27,6 +27,10 @@ Ein digitales Rack-Delay der 1980er, wie es auf vielen Platten der späten 80er 
 
 ## Tape Echo
 
+Ein Bandecho mit zwei Modellen, die du mit den Tasten oben auswählst: **Three Heads**, dessen Wiedergabeköpfe sich zu rhythmischen Mustern kombinieren lassen, und **Sliding Head** mit einem einzelnen Kopf, der zum Einstellen der Verzögerung verschoben wird, und einem Vorverstärker, durch den auch das trockene Signal läuft. Nach dem Umschalten beginnt das Echo mit leerem Band.
+
+### Three Heads
+
 Ein Bandecho, nachgebildet nach der Schaltung eines klassischen Bandechos der 1970er-Jahre, des Roland RE-201 Space Echo, mit drei Wiedergabeköpfen. Eine Bandschleife läuft an einem Aufnahmekopf und den drei Wiedergabeköpfen vorbei, und **Intensity** führt, was sie wiedergeben, zurück aufs Band. Jeder Durchgang geht erneut über das Band, sodass die Wiederholungen sättigen und so weit dunkler werden, wie **Darkening** es vorgibt, und das Tempo des Motors schwankt ein wenig. Der Federhall des Originals ist nicht enthalten.
 
 ![Tape Echo, für ein Slapback eingestellt](images/tape-echo@2x.png)
@@ -44,6 +48,21 @@ Ein Bandecho, nachgebildet nach der Schaltung eines klassischen Bandechos der 19
 - **Sync**, eine Ergänzung von Curve, folgt dem Tempo des Presets: Repeat Rate wird zu einem Notenwert für Kopf 2, von einer ganzen Note bis zu einer 32tel-Note, mit punktierten Noten und Triolen, und Kopf 1 spielt bei der Hälfte davon, Kopf 3 beim Anderthalbfachen. Bei einer Viertelnote gibt Kopf 1 also Achtel, Kopf 2 Viertel und Kopf 3 punktierte Viertel. Die Bandgeschwindigkeit kann hier weit über den Bereich des Motors hinausgehen, sodass die gängigen Notenwerte bei jedem Tempo passen; ein neues Tempo oder ein neuer Notenwert lässt den Motor gleiten, wie wenn man am Regler dreht. Ein Notenwert, der Kopf 3 über 4 Sekunden oder Kopf 1 unter 20 ms brächte, wird an der Grenze gehalten, und die Verzögerungen der Köpfe werden orange und zeigen max.
 - Das Bild des Bandes im Fenster beleuchtet die von Mode gewählten Köpfe, mit der Verzögerung jedes Kopfs darunter, wie die Einstellungen sie vorgeben; der Motor gleitet womöglich noch dorthin. Wieder eingeschaltet, beginnt das Tape Echo mit leerem Band.
 - Keine Latenz. Mehrkanalig, jeder Kanal mit eigenem Band, alle von einem Motor angetrieben, damit das Stereobild stabil bleibt. Es nimmt mit der 8-fachen Samplerate auf und braucht daher mehr CPU als die meisten Effekte, aber fast keine, solange kein Ton anliegt.
+
+### Sliding Head
+
+Ein Bandecho, nachgebildet nach der Schaltung eines weiteren Klassikers der 1970er-Jahre, des Maestro Echoplex EP-3. Der Wiedergabekopf steht fest, und der Aufnahmekopf gleitet am Band entlang und stellt so die Verzögerung ein. Das Band läuft immer gleich schnell, sodass sich der Klang der Echos nicht mit der Verzögerung ändert. Auch das trockene Signal läuft durch den Vorverstärker des Geräts, der etwas Wärme hinzufügt und erst bei sehr starker Ansteuerung übersteuert. Sound on Sound des Originals ist nicht enthalten.
+
+![Tape Echo mit dem verschiebbaren Kopf](images/tape-echo-sliding-head@2x.png)
+
+- **Echo Delay** stellt die Verzögerung ein, von 80 bis 800 ms. Du kannst auch den Kopf im Bild des Fensters an seiner Skala entlangziehen. Beim Bewegen verbiegt sich die Tonhöhe der Echos: tiefer, wenn die Verzögerung länger wird, höher, wenn sie kürzer wird.
+- **Echo Sustain** stellt ein, wie viele Wiederholungen es gibt. Jede ist dünner und etwas dunkler als die vorige. Ab etwa 70 % schaukeln sie sich von selbst zu einem Heulen auf, das Band und Verstärker in Schach halten; dreh den Regler zurück, um es einzufangen, oder verschiebe den Kopf, während es läuft.
+- **Echo Volume** reicht von nur dem trockenen Signal bei 0 % über beides bei 50 %, wo die Echos fast so laut sind wie das trockene Signal, bis zu nur den Echos bei 100 %. Am nützlichsten sind Einstellungen von etwa 10 bis 30 %. Liegt das Tape Echo auf einem eigenen Zweig, der neben dem trockenen Signal wieder dazugemischt wird, stelle ihn auf 100 %.
+- **Record Level** stellt den Pegel aufs Band ein. Die Voreinstellung, 71 %, entspricht der Einmessung des Originals; höher macht die Echos lauter und schmutziger, niedriger leiser und sauberer.
+- **Bright** gibt dir den Vorverstärker der früheren Geräte, der die Höhen des trockenen Signals, um etwa 6 dB bei 5 kHz, und der Echos anhebt.
+- **Tape Wear**, eine Ergänzung von Curve, fügt Gleichlaufschwankungen hinzu und macht die Echos dumpfer. **Noise** fügt das Bandrauschen hinzu.
+- **Sync**, eine Ergänzung von Curve, folgt dem Tempo des Presets: Echo Delay wird zu einem Notenwert, und der Kopf gleitet dorthin. Das geht über den eigenen Bereich des Kopfs hinaus, von 40 ms bis 2 Sekunden; ein Notenwert außerhalb davon wird an der Grenze gehalten, und die Verzögerung unter dem Kopf wird orange und zeigt max. Solange Sync eingeschaltet ist, lässt sich der Kopf nicht ziehen.
+- Keine Latenz. Mehrkanalig, und es braucht viel weniger CPU als Three Heads.
 
 ## Reverb
 

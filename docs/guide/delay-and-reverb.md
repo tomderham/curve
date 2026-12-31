@@ -27,6 +27,10 @@ A rack digital delay of the 1980s, the kind on many records of the late '80s and
 
 ## Tape Echo
 
+A tape echo with two models, chosen with the buttons at the top: **Three Heads**, whose playback heads combine into rhythmic patterns, and **Sliding Head**, with one head that slides to set the delay and a preamp that the dry sound goes through too. Switching between them starts with blank tape.
+
+### Three Heads
+
 A tape echo modeled on the circuit of a classic 1970s tape echo, the Roland RE-201 Space Echo, with three playback heads. A loop of tape runs past a record head and the three playback heads, and **Intensity** feeds what they play back onto the tape. Every pass goes through the tape again, so the repeats saturate, and darken as much as **Darkening** says, and the motor's speed wavers a little. The original's spring reverb isn't included.
 
 ![Tape Echo, set for a slapback](images/tape-echo@2x.png)
@@ -44,6 +48,21 @@ A tape echo modeled on the circuit of a classic 1970s tape echo, the Roland RE-2
 - **Sync**, Curve's addition, follows the preset's tempo: Repeat Rate becomes a note value for head 2, from a whole note to a 32nd, including dotted notes and triplets, and head 1 plays at half of it and head 3 at one and a half. So at a quarter note, head 1 gives eighths, head 2 quarters and head 3 dotted quarters. The tape's speed can go well beyond the motor's range here, so the common note values fit at any tempo; a new tempo or note value glides the motor, as turning the knob does. A note value that would put head 3 beyond 4 seconds, or head 1 under 20 ms, is held at the limit, and the heads' delays turn orange and say max.
 - The window's picture of the tape lights the heads that Mode selects, with each one's delay under it, as the settings give it; the motor may still be gliding there. Switched back on, the Tape Echo starts with blank tape.
 - No latency. Multi-channel, each channel with its own tape, all driven by one motor so the stereo image stays put. It records at 8 times the sample rate, so it uses more CPU than most of the effects, but almost none while there's no sound.
+
+### Sliding Head
+
+A tape echo modeled on the circuit of another 1970s classic, the Maestro Echoplex EP-3. Its playback head stays put, and its record head slides along the tape to set the delay. The tape always runs at the same speed, so the echoes' tone doesn't change with the delay. The dry sound goes through the unit's preamp too, which adds a little warmth and clips only when it's driven very hard. The original's Sound on Sound isn't included.
+
+![Tape Echo, with the sliding head](images/tape-echo-sliding-head@2x.png)
+
+- **Echo Delay** sets the delay, from 80 to 800 ms. You can also drag the head along its scale in the window's picture. Moving it bends the pitch of the echoes: lower as the delay gets longer, higher as it gets shorter.
+- **Echo Sustain** sets how many repeats. Each one is thinner and a little darker than the last. From about 70% they build up by themselves into a howl, which the tape and the amps hold in check; turn it down to bring them back, or slide the head while it runs.
+- **Echo Volume** goes from only the dry sound at 0%, through both at 50%, where the echoes are nearly as loud as the dry sound, to only the echoes at 100%. The most useful settings are from about 10 to 30%. When the Tape Echo is on a branch of its own, mixed back in beside the dry sound, set it to 100%.
+- **Record Level** sets the level onto the tape. The default, 71%, is where the hardware is set up to be; higher makes the echoes louder and dirtier, lower quieter and cleaner.
+- **Bright** gives the preamp of the earlier units, which lifts the highs of the dry sound, by about 6 dB at 5 kHz, and of the echoes.
+- **Tape Wear**, Curve's addition, adds wow and flutter and dulls the echoes. **Noise** adds the tape's hiss.
+- **Sync**, Curve's addition, follows the preset's tempo: Echo Delay becomes a note value, and the head slides to it. It can go beyond the head's own range, from 40 ms to 2 seconds; a note value outside that is held at the limit, and the delay under the head turns orange and says max. The head can't be dragged while Sync is on.
+- No latency. Multi-channel, and it uses much less CPU than Three Heads.
 
 ## Reverb
 

@@ -355,6 +355,12 @@ Sidechain
 Resonance
 Intensity
 LFO Depth
+Sliding Head
+Echo Sustain
+Record Level
+Three Heads
+Echo Volume
+Echo Delay
 Tape Echo
 Tape Wear
 Darkening

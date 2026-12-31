@@ -635,6 +635,8 @@ public:
         looper.play (3.0);
         file.deleteFile();
 
+        add ("Tape Echo", "Tape Echo", 10);     // Sliding Head
+
         for (auto& p : plugins)
             p->open();
 
@@ -667,6 +669,7 @@ public:
         save (plugins[3]->drawWindow(), to ("bbd-modulation"));
         save (plugins[4]->drawWindow(), to ("tape-echo"));
         save (plugins[5]->drawWindow(), to ("looper"));
+        save (plugins[6]->drawWindow(), to ("tape-echo-sliding-head"));
 
         std::cout.flush();
         std::_Exit (0);

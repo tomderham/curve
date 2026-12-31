@@ -27,6 +27,10 @@ Um delay digital de rack dos anos 1980, como o de muitos discos do fim dos anos 
 
 ## Tape Echo
 
+Um eco de fita com dois modelos, escolhidos com os botões no alto: **Three Heads**, cujas cabeças de reprodução se combinam em padrões rítmicos, e **Sliding Head**, com uma única cabeça que desliza para ajustar o atraso e um pré-amplificador pelo qual o som seco também passa. Ao trocar de um para o outro, a fita começa em branco.
+
+### Three Heads
+
 Um eco de fita modelado no circuito de um eco de fita clássico dos anos 1970, o Roland RE-201 Space Echo, com três cabeças de reprodução. Um loop de fita passa por uma cabeça de gravação e pelas três de reprodução, e **Intensity** devolve à fita o que elas reproduzem. Cada passagem volta a passar pela fita, então as repetições saturam, e escurecem tanto quanto **Darkening** manda, e a velocidade do motor oscila um pouco. O reverb de molas do original não está incluído.
 
 ![Tape Echo, ajustado para um slapback](images/tape-echo@2x.png)
@@ -44,6 +48,21 @@ Um eco de fita modelado no circuito de um eco de fita clássico dos anos 1970, o
 - **Sync**, um acréscimo do Curve, segue o andamento do preset: Repeat Rate vira uma figura musical para a cabeça 2, de semibreve a fusa, com figuras pontuadas e tercinas, e a cabeça 1 toca na metade disso e a 3 em uma vez e meia. Assim, numa semínima, a cabeça 1 dá colcheias, a 2 semínimas e a 3 semínimas pontuadas. A velocidade da fita pode ir aqui muito além da faixa do motor, para que as figuras comuns caibam em qualquer andamento; um novo andamento ou uma nova figura faz o motor deslizar, como ao girar o botão. Uma figura que levaria a cabeça 3 além de 4 segundos, ou a 1 abaixo de 20 ms, fica no limite, e os atrasos das cabeças ficam laranja e mostram max.
 - O desenho da fita na janela acende as cabeças escolhidas em Mode, com o atraso de cada uma embaixo, como os ajustes o definem; o motor pode ainda estar deslizando até lá. Ao ligar de novo, o Tape Echo começa com a fita em branco.
 - Sem latência. Multicanal, cada canal com sua própria fita, todas movidas por um único motor, para que a imagem estéreo não se mova. Ele grava a 8 vezes a taxa de amostragem, então usa mais CPU que a maioria dos efeitos, mas quase nada enquanto não há som.
+
+### Sliding Head
+
+Um eco de fita modelado no circuito de outro clássico dos anos 1970, o Maestro Echoplex EP-3. A cabeça de reprodução é fixa, e a de gravação desliza ao longo da fita para ajustar o atraso. A fita corre sempre na mesma velocidade, então o timbre dos ecos não muda com o atraso. O som seco também passa pelo pré-amplificador do aparelho, que acrescenta um pouco de calor e só clipa quando é muito exigido. O Sound on Sound do original não está incluído.
+
+![Tape Echo, com a cabeça deslizante](images/tape-echo-sliding-head@2x.png)
+
+- **Echo Delay** ajusta o atraso, de 80 a 800 ms. Você também pode arrastar a cabeça pela escala dela no desenho da janela. Movê-la entorta a afinação dos ecos: mais grave quando o atraso aumenta, mais aguda quando ele diminui.
+- **Echo Sustain** ajusta quantas repetições há. Cada uma é mais fina e um pouco mais escura que a anterior. A partir de cerca de 70% elas crescem sozinhas até um uivo, que a fita e os amplificadores mantêm sob controle; abaixe-o para controlá-las de novo, ou deslize a cabeça enquanto ele soa.
+- **Echo Volume** vai de só o som seco em 0%, passando pelos dois em 50%, onde os ecos soam quase tão alto quanto o som seco, até só os ecos em 100%. Os ajustes mais úteis vão de cerca de 10 a 30%. Quando o Tape Echo está em um ramo próprio, mixado de volta ao lado do som seco, coloque-o em 100%.
+- **Record Level** ajusta o nível que vai para a fita. O padrão, 71%, é o ponto em que o original é calibrado; mais alto deixa os ecos mais fortes e sujos, mais baixo os deixa mais suaves e limpos.
+- **Bright** dá o pré-amplificador dos aparelhos anteriores, que realça os agudos do som seco, em cerca de 6 dB em 5 kHz, e os dos ecos.
+- **Tape Wear**, um acréscimo do Curve, acrescenta wow e flutter e deixa os ecos mais abafados. **Noise** acrescenta o chiado da fita.
+- **Sync**, um acréscimo do Curve, segue o andamento do preset: Echo Delay vira uma figura musical, e a cabeça desliza até ela. Ele pode ir além da faixa própria da cabeça, de 40 ms a 2 segundos; uma figura fora disso fica no limite, e o atraso embaixo da cabeça fica laranja e mostra max. A cabeça não pode ser arrastada enquanto Sync está ligado.
+- Sem latência. Multicanal, e usa muito menos CPU que Three Heads.
 
 ## Reverb
 
