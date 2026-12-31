@@ -22,7 +22,7 @@ wait
 # shellcheck disable=SC2086
 clang++ -fsanitize=address,undefined "$out"/*.o $objects $frameworks -o "$out/test_guitar_amp_node"
 
-parts="presets-1/6 presets-2/6 presets-3/6 presets-4/6 presets-5/6 presets-6/6 sound heads combos highgain"
+parts="presets-1/6 presets-2/6 presets-3/6 presets-4/6 presets-5/6 presets-6/6 sound heads combos highgain seventies"
 for part in $parts; do
     name="$(echo "$part" | tr / _)"
     # shellcheck disable=SC2046

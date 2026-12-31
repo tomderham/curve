@@ -36,6 +36,7 @@
 #include <cmath>
 #include <utility>
 #include <vector>
+#include "El34Law.h"
 #include "SaturationCircuit.h"
 
 //==============================================================================
@@ -281,6 +282,16 @@ public:
         add (d, { { grid, cathode }, { screen, cathode }, { plate, cathode } }, { { grid, cathode }, { screen, cathode }, { plate, cathode } });
     }
 
+    /** EL34s side by side, their cathodes at ground: AmpCircuit's law. */
+    void el34 (int plate, int screen, int grid, double tubes)
+    {
+        Device d;
+        d.kind = Device::el34s;
+        d.tubes = tubes;
+        d.el34Law = &AmpCircuit::El34::Tables::get();
+        add (d, { { grid, ground }, { screen, ground }, { plate, ground } }, { { grid, ground }, { screen, ground }, { plate, ground } });
+    }
+
     /** Two silicon diodes side by side, one each way round, of the small signal kind (1N914). */
     void diodePair (int a, int b)
     {
@@ -344,11 +355,12 @@ private:
 
     struct Device
     {
-        enum Kind { triode, grid, pentode, conductance, core, diodes, cathodeOnly } kind = triode;
+        enum Kind { triode, grid, pentode, conductance, core, diodes, cathodeOnly, el34s } kind = triode;
         double tubes = 1.0;
         const Triode* triodeLaw = nullptr;
         const PowerLaw* gridLaw = nullptr;     // or cathodeOnly's cathode's
         const Pentode* pentodeLaw = nullptr;
+        const AmpCircuit::El34::Tables* el34Law = nullptr;
         int first = 0, size = 0;   // as many currents as controls
 
         void evaluate (const double* v, double* f, double* df) const noexcept
@@ -376,6 +388,23 @@ private:
                 case pentode:
                     pentodeLaw->evaluate (v, tubes, f, df);
                     break;
+                case el34s:
+                {
+                    const AmpCircuit::El34::Pair t (*el34Law, v[0], v[2], v[1]);
+                    const double pairs = 0.5 * tubes;
+                    f[0] = pairs * t.grid;
+                    f[1] = pairs * t.screen;
+                    f[2] = pairs * t.plate;
+                    df[0] = pairs * t.gridByGrid;
+                    df[1] = df[2] = 0.0;
+                    df[3] = pairs * t.screenByGrid;
+                    df[4] = pairs * t.screenByScreen;
+                    df[5] = pairs * t.screenByPlate;
+                    df[6] = pairs * t.plateByGrid;
+                    df[7] = pairs * t.plateByScreen;
+                    df[8] = pairs * t.plateByPlate;
+                    break;
+                }
                 case conductance:
                     f[0] = tubes * v[0];
                     df[0] = tubes;
@@ -403,7 +432,7 @@ private:
         /** The most a control moves in one Newton step. */
         double largestStep (int control) const noexcept
         {
-            return kind == core ? 0.25 : kind == diodes ? 0.2 : control > 0 || kind == conductance ? 400.0 : kind == pentode ? 30.0 : 15.0;
+            return kind == core ? 0.25 : kind == diodes ? 0.2 : control > 0 || kind == conductance ? 400.0 : kind == pentode || kind == el34s ? 30.0 : 15.0;
         }
 
         /** A step this small leaves an error of about its square, microvolts at a grid: Newton stops. */
@@ -457,7 +486,7 @@ public:
             {
                 const auto k = (size_t) (net.devices[d].first + c);
                 largest[k] = net.devices[d].largestStep (c);
-                turnsAtZero[k] = net.devices[d].kind == Netlist::Device::pentode && c == 2;
+                turnsAtZero[k] = (net.devices[d].kind == Netlist::Device::pentode || net.devices[d].kind == Netlist::Device::el34s) && c == 2;
                 perSmall[k] = 1.0 / net.devices[d].smallStep (c);
             }
         w.fill (0.0);

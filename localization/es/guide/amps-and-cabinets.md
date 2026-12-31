@@ -4,12 +4,13 @@ Para un amplificador de guitarra o de bajo, usa Guitar Amp o Bass Amp, o carga u
 
 ## Guitar Amp
 
-Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
+Cinco amplificadores de válvulas clásicos. Elige uno con los botones de arriba. Curve resuelve todo el circuito de cada uno a partir de su esquema: las válvulas, los controles de tono, el transformador de salida, la carga de sus altavoces y la fuente de alimentación, que cede cuando tocas más fuerte. Los esquemas no lo dan todo, como los transformadores y los altavoces, así que esos valores proceden de mediciones de piezas similares o son estimaciones.
 
 - **British 100** (Marshall 1959 Super Lead) es un cabezal lead de 100 W, el diseño de finales de los 60 en su reedición de principios de los 90: dos canales, cuatro válvulas de salida EL34 y sin volumen master.
 - **British 30** (Vox AC30) es un combo de 30 W con top boost, el diseño de los 60 en su reedición de los 90: brillante y campanilleante en limpio, y distorsiona pronto. Tiene cuatro válvulas de salida EL84 y no tiene realimentación, así que sus altavoces influyen más en el tono.
 - **American 85** (Fender Twin Reverb, AB763) es un combo de 85 W de los 60, con cuatro válvulas de salida 6L6GC: potente y limpio, con los medios recortados, reverb de muelles y trémolo.
 - **American 100** (Mesa/Boogie Tremoverb) es un amplificador de alta ganancia de 100 W de los 90, con volumen maestro, reverb de muelles, trémolo y cuatro válvulas de salida 6L6GC.
+- **British 80** (Orange OR80) es un cabezal de los 70 con dos válvulas de salida EL34: medios densos y uniformes, y un crunch que viene del excitador y de las válvulas de salida.
 - No tiene gabinete: pon después un **IR Loader** con una IR de gabinete.
 - La fila bajo los modelos define dónde se conecta la guitarra. British 100 y British 30 tienen **Bright**, **Normal** o **Bridged**: los dos a la vez, con un cable corto entre ellos. **Plug Into** define entonces a qué canal va la guitarra; el cable sigue hasta el otro. El canal al final del cable pierde algo de agudos, así que con la guitarra en **Normal** suena un poco más oscuro. En British 30, los graves de los dos canales se cancelan en parte, como en el amplificador.
 - El canal **Vib/Trem** de British 30 desvía la afinación con **Vibrato** o mueve el nivel con **Tremolo**, a una de tres velocidades. **Depth** define la intensidad de ambos, como un ajuste interno del amplificador.
@@ -21,6 +22,9 @@ Cuatro amplificadores de válvulas clásicos. Elige uno con los botones de arrib
 - **Presence**, en British 100 y American 100, añade agudos en la etapa de potencia, después de los demás controles. En el modo **Modern** de American 100 lo hace antes de la etapa de potencia.
 - **Cut**, en British 30, quita agudos en la etapa de potencia: más alto es más oscuro.
 - **Circuit**, en British 100, elige entre dos versiones del amplificador. **1967** sigue un esquema de alrededor de ese año: con graves mucho más llenos y unos 10 dB menos de ganancia, así que se mantiene limpio hasta más arriba en los controles de volumen. **Reissue** es la reedición de los 90, más firme y con más ganancia.
+- **1972** y **Mid-70s**, en British 80, son dos versiones de su circuito. **1972** tiene más pegada: se mantiene limpio más tiempo y luego recorta con fuerza. **Mid-70s** es más suave y empieza a distorsionar antes.
+- **Low Cut**, en British 80, quita más graves en cada uno de sus cinco pasos, para dar firmeza al sonido. **Boost** añade agudos y mordiente justo antes de la etapa de potencia. **Bass** y **Treble** actúan por separado, y no hay **Middle**.
+- **Master**, en British 80, baja lo que llega a las válvulas de salida, para tener crunch a un nivel más bajo. A 10 no hace nada, como en los primeros de estos amplificadores, que no lo tenían.
 - **Sensitivity**, en British 100, elige la entrada High o Low del canal. **Low** reduce a la mitad el nivel de la guitarra.
 - **Bypass Cap**, en el canal Bright de British 30, es un condensador del top boost que algunos amplificadores posteriores no llevaban. **Off** da al canal unos 8 dB menos de ganancia, así que se mantiene limpio hasta más arriba en el control **Bright**.
 - **Input Level** ajusta con qué nivel llega la guitarra al amplificador. Para que coincida con una guitarra conectada al amplificador real, ponlo en el nivel de entrada de tu interfaz a 0 dBFS, en dBu, menos 9: +3 dB para 12 dBu.

@@ -619,7 +619,7 @@ static void testOldMidiMappingsKeepTheirRange()
     auto upgraded = std::make_unique<juce::XmlElement> (*old);
     upgradeMidiMappings (*upgraded);
     const auto* mappings = upgraded->getChildByName ("MIDIMAPPINGS");
-    const auto range = [mappings] (int i)
+    const auto range = [&mappings] (int i)
     {
         const auto* m = mappings->getChildElement (i);
         return juce::String (m->getDoubleAttribute ("min", 0.0), 3) + " " + juce::String (m->getDoubleAttribute ("max", 1.0), 3);
@@ -639,6 +639,16 @@ static void testOldMidiMappingsKeepTheirRange()
     CHECK (shareGraph (*old, *upgraded));
     CHECK (shareStructure (*old, *upgraded));
     CHECK (! describeChanges (*upgraded, *old).midiMappingsChanged);
+
+    // From between two changes, only what changed after it
+    const auto between = parse (R"(<FILTERGRAPH><FILTER uid="2"><PLUGIN format="Internal" file="IR Loader"/></FILTER>
+  <FILTER uid="3"><PLUGIN format="Internal" file="Guitar Amp"/></FILTER>
+  <MIDIMAPPINGS ranges="1"><MAPPING target="parameter" node="2" paramID="level"/><MAPPING target="parameter" node="3" paramID="model"/></MIDIMAPPINGS></FILTERGRAPH>)");
+    upgradeMidiMappings (*between);
+    mappings = between->getChildByName ("MIDIMAPPINGS");
+    CHECK (range (0) == "0.000 1.000");
+    CHECK (range (1) == "0.000 0.750");     // the first four models, of five
+    CHECK (mappings->getIntAttribute (mappingRangesAttribute) == mappingRangesVersion);
 }
 
 // A node's state, as AudioProcessor::copyXmlToBinary() makes it

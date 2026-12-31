@@ -133,27 +133,30 @@ inline void upgradeWindowLayout (juce::XmlElement& graph)
     range, or more choices, they'd reach further than they did. Nothing else changes.
 
     Raise mappingRangesVersion, and add what changed to the list, whenever a built-in parameter's
-    range or number of choices changes. The version is on the mappings, not the preset, as they're
+    range or number of choices changes, with that version. The version is on the mappings, not the preset, as they're
     copied from one scene to another. */
 inline constexpr const char* mappingRangesAttribute = "ranges";
-inline constexpr int mappingRangesVersion = 1;
+inline constexpr int mappingRangesVersion = 2;
 
 inline void upgradeMidiMappings (juce::XmlElement& graph)
 {
     auto* mappings = graph.getChildByName ("MIDIMAPPINGS");
 
-    if (mappings == nullptr || mappings->getIntAttribute (mappingRangesAttribute) >= mappingRangesVersion)
+    const int savedVersion = mappings != nullptr ? mappings->getIntAttribute (mappingRangesAttribute) : mappingRangesVersion;
+
+    if (savedVersion >= mappingRangesVersion)
         return;
 
-    // The old range's ends, as shares of the new one
-    struct Change { const char* node; const char* parameter; double from, to; };
+    // The version that changed it, and the old range's ends, as shares of the new one
+    struct Change { int version; const char* node; const char* parameter; double from, to; };
     static constexpr Change changes[]
     {
-        { "IR Loader",  "level",        0.25, 0.75 },       // +/-24 dB, then +/-48 dB
-        { "Reverb",     "character",    0.0,  4.0 / 5.0 },  // Spring added
-        { "Compressor", "model",        0.0,  3.0 / 6.0 },  // FET, Variable-Mu and Tube Opto added
-        { "Drive",      "boostCircuit", 0.0,  2.0 / 3.0 },  // Tube added
-        { "Saturation", "boostCircuit", 0.0,  2.0 / 3.0 },
+        { 1, "IR Loader",  "level",        0.25, 0.75 },       // +/-24 dB, then +/-48 dB
+        { 1, "Reverb",     "character",    0.0,  4.0 / 5.0 },  // Spring added
+        { 1, "Compressor", "model",        0.0,  3.0 / 6.0 },  // FET, Variable-Mu and Tube Opto added
+        { 1, "Drive",      "boostCircuit", 0.0,  2.0 / 3.0 },  // Tube added
+        { 1, "Saturation", "boostCircuit", 0.0,  2.0 / 3.0 },
+        { 2, "Guitar Amp", "model",        0.0,  3.0 / 4.0 },  // British 80 added
     };
 
     std::map<int, juce::String> nodes;
@@ -171,7 +174,7 @@ inline void upgradeMidiMappings (juce::XmlElement& graph)
 
         for (const auto& c : changes)
         {
-            if (node->second != c.node || m->getStringAttribute ("paramID") != c.parameter)
+            if (savedVersion >= c.version || node->second != c.node || m->getStringAttribute ("paramID") != c.parameter)
                 continue;
 
             for (const auto& [name, otherwise] : { std::pair ("min", 0.0), std::pair ("max", 1.0) })

@@ -4,12 +4,13 @@ Pour un ampli de guitare ou de basse, utilisez le Guitar Amp ou le Bass Amp, ou 
 
 ## Guitar Amp
 
-Quatre amplis à lampes classiques. Choisissez-en un avec les boutons du haut. Curve résout tout le circuit de chacun d’après son schéma : les lampes, les réglages de tonalité, le transformateur de sortie, la charge de ses haut-parleurs et l’alimentation, qui s’affaisse quand vous jouez plus fort. Les schémas ne donnent pas tout, comme les transformateurs et les haut-parleurs : ces valeurs viennent donc de mesures de pièces semblables, ou sont estimées.
+Cinq amplis à lampes classiques. Choisissez-en un avec les boutons du haut. Curve résout tout le circuit de chacun d’après son schéma : les lampes, les réglages de tonalité, le transformateur de sortie, la charge de ses haut-parleurs et l’alimentation, qui s’affaisse quand vous jouez plus fort. Les schémas ne donnent pas tout, comme les transformateurs et les haut-parleurs : ces valeurs viennent donc de mesures de pièces semblables, ou sont estimées.
 
 - **British 100** (Marshall 1959 Super Lead) est une tête lead de 100 W, le circuit de la fin des années 1960 dans sa réédition du début des années 1990 : deux canaux, quatre lampes de sortie EL34 et pas de volume master.
 - **British 30** (Vox AC30) est un combo de 30 W avec le top boost, le circuit des années 1960 dans sa réédition des années 1990 : cristallin en son clair, il sature tôt. Il a quatre lampes de sortie EL84 et pas de contre-réaction, ses haut-parleurs marquent donc davantage son timbre.
 - **American 85** (Fender Twin Reverb, AB763) est un combo de 85 W des années 1960, avec quatre lampes de sortie 6L6GC : puissant et clair, avec des médiums creusés, une réverbération à ressorts et un trémolo.
 - **American 100** (Mesa/Boogie Tremoverb) est un ampli à haut gain de 100 W des années 1990, avec un volume général, une réverbération à ressorts, un trémolo et quatre lampes de sortie 6L6GC.
+- **British 80** (Orange OR80) est une tête des années 1970 à deux lampes de sortie EL34 : des médiums épais et réguliers, et un crunch qui vient de l’étage driver et des lampes de sortie.
 - Il n’a pas de baffle : placez après lui un **IR Loader**, avec une IR de baffle.
 - La rangée sous les modèles définit où la guitare est branchée. British 100 et British 30 ont **Bright**, **Normal** ou **Bridged** : les deux à la fois, avec un petit câble entre eux. **Plug Into** choisit alors le canal où va la guitare ; le câble continue vers l’autre. Le canal au bout du câble perd un peu d’aigus, le son est donc un peu plus sombre avec la guitare dans **Normal**. Sur British 30, les graves des deux canaux s’annulent en partie, comme sur l’ampli.
 - Le canal **Vib/Trem** de British 30 fait varier la hauteur avec **Vibrato**, ou le niveau avec **Tremolo**, à l’une des trois vitesses. **Depth** règle la force de l’un ou de l’autre, comme un réglage interne de l’ampli.
@@ -21,6 +22,9 @@ Quatre amplis à lampes classiques. Choisissez-en un avec les boutons du haut. C
 - **Presence**, sur British 100 et American 100, ajoute des aigus dans l’ampli de puissance, après les autres réglages. Dans le mode **Modern** d’American 100, il le fait avant l’ampli de puissance.
 - **Cut**, sur British 30, retire des aigus dans l’ampli de puissance : plus haut, c’est plus sombre.
 - **Circuit**, sur British 100, choisit entre deux versions de l’ampli. **1967** suit un schéma datant d’environ cette année-là : des graves bien plus pleins et environ 10 dB de gain en moins, il reste donc clair plus haut sur les boutons de volume. **Reissue** est la réédition des années 1990, plus ferme et avec plus de gain.
+- **1972** et **Mid-70s**, sur British 80, sont deux versions de son circuit. **1972** a plus de punch : il reste clair plus longtemps, puis écrête franchement. **Mid-70s** est plus doux et commence à saturer plus tôt.
+- **Low Cut**, sur British 80, retire davantage de graves à chacun de ses cinq crans, pour raffermir le son. **Boost** ajoute des aigus et du mordant juste avant l’ampli de puissance. **Bass** et **Treble** agissent séparément, et il n’y a pas de **Middle**.
+- **Master**, sur British 80, baisse ce qui arrive aux lampes de sortie, pour un crunch à un niveau plus bas. À 10, il ne fait rien, comme sur les premiers de ces amplis, qui n’en avaient pas.
 - **Sensitivity**, sur British 100, choisit l’entrée High ou Low du canal. **Low** réduit de moitié le niveau de la guitare.
 - **Bypass Cap**, sur le canal Bright de British 30, est un condensateur du top boost que certains amplis ultérieurs n’avaient pas. **Off** donne au canal environ 8 dB de gain en moins : il reste clair plus haut sur le bouton **Bright**.
 - **Input Level** règle le niveau auquel la guitare arrive à l’ampli. Pour qu’il corresponde à une guitare branchée dans le vrai ampli, réglez-le sur le niveau d’entrée de votre interface à 0 dBFS, en dBu, moins 9 : +3 dB pour 12 dBu.

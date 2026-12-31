@@ -3,10 +3,11 @@
     bypass passes the sound through as late as the latency reported; and a change of jacks, oversampling
     or preset while it plays doesn't click.
 
-    Run with a part's name (presets, with a share of them such as 2/6; sound; heads; combos; highgain), or
+    Run with a part's name (presets, with a share of them such as 2/6; sound; heads; combos; highgain; seventies), or
     with none for all of it. With a share, run.sh compares the presets' levels.
 
-    Its circuits are tested in tests/amp-dsp, tests/combo-dsp and tests/high-gain-dsp.
+    Its circuits are tested in tests/amp-dsp, tests/combo-dsp, tests/high-gain-dsp and
+    tests/british-80-dsp.
 */
 
 #include "../../Source/Plugins/GuitarAmpNode.h"
@@ -216,6 +217,16 @@ int main (int argc, char** argv)
             between (("American 100 from Clean to mode " + std::to_string (m + 1)).c_str(), combo (3.0f), [&, m] { choose ("mode100", (float) m); });
         between ("American 100's rectifier", combo (3.0f), [&] { choose ("rectifier", 1.0f); });
         between ("American 100's tremolo", combo (3.0f), [&] { choose ("tremolo", 1.0f); });
+    }
+
+    if (wanted ("seventies"))
+    {
+        between ("American 100 to British 80", combo (3.0f), [&] { choose ("model", 4.0f); });
+        between ("British 80 to British 100", combo (4.0f), [&] { choose ("model", 0.0f); });
+        between ("British 80 to its 1972 circuit", combo (4.0f), [&] { choose ("circuit80", 0.0f); });
+        between ("British 80's low cut, a step", combo (4.0f), [&] { choose ("lowCut", 1.0f); });
+        between ("British 80's low cut, all the way", combo (4.0f), [&] { choose ("lowCut", 5.0f); });
+        between ("British 80's oversampling", combo (4.0f), [&] { choose ("oversampling", 0.0f); });
     }
 
     std::printf (failures == 0 ? "All Guitar Amp node tests passed\n" : "%d failed\n", failures);

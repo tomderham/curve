@@ -218,8 +218,8 @@ namespace EffectControls
         }
         else if (effect == "Guitar Amp")
         {
-            const int model = step ("model");   // British 100, British 30, American 85, American 100
-            const int channel = step (model == 0 ? "jacks" : model == 1 ? "channel30" : model == 2 ? "channel85" : "mode100");
+            const int model = step ("model");   // British 100, British 30, American 85, American 100, British 80
+            const int channel = step (model == 0 ? "jacks" : model == 1 ? "channel30" : model == 2 ? "channel85" : model == 3 ? "mode100" : "circuit80");
             const bool vibTrem = model == 1 && channel == 3, british = model < 2, bridged = british && channel == 2, ownTone = model != 1 || channel == 0 || bridged;
             if (is ({ "jacks", "attenuator" }))                                 return model == 0;
             if (id == "presence")                                               return model == 0 || model == 3;
@@ -229,13 +229,15 @@ namespace EffectControls
             if (id == "volume1")                                                return british && channel != 1 && ! vibTrem;
             if (id == "volume2")                                                return british && channel != 0 && ! vibTrem;
             if (is ({ "treble", "bass" }))                                      return ownTone;
-            if (id == "middle")                                                 return model != 1;
+            if (id == "middle")                                                 return model != 1 && model != 4;
             if (is ({ "channel30", "cut" }))                                    return model == 1;
             if (is ({ "vibTremVolume", "vibTrem", "vibTremSpeed", "vibTremDepth" }))            return vibTrem;
-            if (is ({ "channel85", "volume", "bright" }))                       return model == 2;
+            if (is ({ "channel85", "bright" }))                                 return model == 2;
+            if (id == "volume")                                                 return model == 2 || model == 4;
             if (is ({ "reverb", "tremolo" }))                                   return (model == 2 && channel == 0) || model == 3;
             if (is ({ "speed", "intensity" }))                                  return (model == 2 && channel == 0) || (model == 3 && step ("tremolo") != 0);
             if (is ({ "mode100", "gain", "master", "rectifier" }))              return model == 3;
+            if (is ({ "circuit80", "lowCut", "boost", "master80" }))            return model == 4;
         }
         else if (effect == "Bass Amp")
         {
@@ -281,7 +283,7 @@ namespace EffectControls
             if (effect == "NAM Loader")         return { "input", "bass", "middle", "treble", "output" };
             if (effect == "IR Loader")          return { "previousIr", "nextIr", "mix", "level" };
             if (effect == "Exciter")            return { "tune", "drive", "harmonics", "mix" };
-            if (effect == "Guitar Amp")         return { "volume1", "volume2", "volume", "gain", "vibTremVolume", "vibTremDepth", "treble", "middle", "bass", "presence", "cut", "master", "reverb", "intensity", "attenuator", "output" };
+            if (effect == "Guitar Amp")         return { "volume1", "volume2", "volume", "gain", "vibTremVolume", "vibTremDepth", "lowCut", "treble", "middle", "bass", "presence", "cut", "boost", "master", "master80", "reverb", "intensity", "attenuator", "output" };
             if (effect == "Bass Amp")           return { "gain", "volume", "bass", "lowMid", "highMid", "middle", "treble", "boost", "boostOn", "master", "lowMaster", "highMaster", "output" };
             if (effect == "Clipper")            return { "ceiling" };
             if (effect == "Headphone Crossfeed") return { "amount", "angle" };
@@ -354,7 +356,7 @@ namespace EffectControls
         if (effect == "NAM Loader")         return 0xffc9a227;
         if (effect == "IR Loader")          return 0xffd9825b;
         if (effect == "Exciter")            return 0xff7fcfe0;
-        if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a });
+        if (effect == "Guitar Amp")         return pick (step ("model"), { 0xffd4af52, 0xffd08a5c, 0xff8fb7d9, 0xffd0564a, 0xfff5862b });
         if (effect == "Bass Amp")           return pick (step ("model"), { 0xff6fa3cf, 0xff7fbf6a });
         if (effect == "Rotary")             return 0xffc98f6a;
         if (effect == "De-Esser")           return 0xffe08fa8;

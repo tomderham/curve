@@ -4,12 +4,13 @@ For a guitar or bass amp, use the Guitar Amp or the Bass Amp, or load an amp mod
 
 ## Guitar Amp
 
-Four classic tube amps. Choose one with the buttons at the top. Curve solves each one's whole circuit from its schematic: the tubes, the tone controls, the output transformer, the load of its speakers, and the power supply, which sags as you play harder. The schematics leave some parts out, such as the transformers and speakers, so those follow measurements of similar parts, or are estimates.
+Five classic tube amps. Choose one with the buttons at the top. Curve solves each one's whole circuit from its schematic: the tubes, the tone controls, the output transformer, the load of its speakers, and the power supply, which sags as you play harder. The schematics leave some parts out, such as the transformers and speakers, so those follow measurements of similar parts, or are estimates.
 
 - **British 100** (Marshall 1959 Super Lead) is a 100 W lead head, the late-1960s design as reissued in the early 1990s: two channels, four EL34 output tubes and no master volume.
 - **British 30** (Vox AC30) is a 30 W combo with the top boost, the 1960s design as reissued in the 1990s: chiming when clean, and early to break up. It has four EL84 output tubes and no feedback, so its speakers shape its tone more.
 - **American 85** (Fender Twin Reverb, AB763) is an 85 W combo from the 1960s, with four 6L6GC output tubes: loud and clean, with scooped mids, a spring reverb and a tremolo.
 - **American 100** (Mesa/Boogie Tremoverb) is a 100 W high gain amp from the 1990s, with a master volume, a spring reverb and a tremolo, and four 6L6GC output tubes.
+- **British 80** (Orange OR80) is a head from the 1970s with two EL34 output tubes: a thick, even middle, and a crunch that comes from the driver and the power tubes.
 - It has no cabinet: put an **IR Loader** after it, with a cabinet IR.
 - The row under the models sets where the guitar is plugged in. British 100 and British 30 have **Bright**, **Normal**, or **Bridged**: both at once, with a short cable between them. **Plug Into** then sets which channel the guitar is in; the cable goes on to the other. The channel at the end of the cable loses some highs, so plugging into **Normal** is a little darker. On British 30, the two channels partly cancel each other's lows, as on the amp.
 - British 30's **Vib/Trem** channel bends the pitch with **Vibrato**, or moves the level with **Tremolo**, at one of three speeds. **Depth** sets how strong either is, as a preset inside the amp does.
@@ -21,6 +22,9 @@ Four classic tube amps. Choose one with the buttons at the top. Curve solves eac
 - **Presence**, on British 100 and American 100, adds highs in the power amp, after the other controls. In American 100's **Modern** mode it does so before the power amp instead.
 - **Cut**, on British 30, takes off highs in the power amp: higher is darker.
 - **Circuit**, on British 100, chooses between two versions of the amp. **1967** follows a drawing from about that year: much fuller in the lows, with about 10 dB less gain, so it stays clean further up the volume knobs. **Reissue** is the 1990s one, tighter and with more gain.
+- British 80's **1972** and **Mid-70s** are two versions of its circuit. **1972** is punchier: it stays clean for longer, then clips hard. **Mid-70s** is softer, and starts to distort earlier.
+- **Low Cut**, on British 80, takes out more of the lows at each of its five steps, to tighten the sound. **Boost** adds highs and bite just before the power amp. **Bass** and **Treble** work separately, and there's no **Middle**.
+- British 80's **Master** turns down what reaches the power tubes, for a crunch at a lower level. At 10 it does nothing, as on the first of these amps, which had none.
 - **Sensitivity**, on British 100, chooses the channel's High or Low jack. **Low** halves the guitar's level.
 - **Bypass Cap**, on British 30's bright channel, is a capacitor in the top boost that some later amps were without. **Off** gives the channel about 8 dB less gain, so it stays clean further up the **Bright** knob.
 - **Input Level** sets how loud the guitar reaches the amp. To match a guitar plugged into the real amp, set it to your interface's input level at 0 dBFS, in dBu, less 9: +3 dB for 12 dBu.

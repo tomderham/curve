@@ -20,13 +20,14 @@
 #include "AmpDsp.h"
 #include "ComboDsp.h"
 #include "HighGainDsp.h"
+#include "British80Dsp.h"
 #include "WindowViews.h"
 
 //==============================================================================
 /**
-    An internal AudioProcessor with four guitar amps, their whole circuits solved: British 100, a lead
-    head (see AmpDsp), two combos (see ComboDsp), British 30 and American 85, and American 100, a high
-    gain amp with four modes (see HighGainDsp.h).
+    An internal AudioProcessor with five guitar amps, their whole circuits solved: British 100, a lead
+    head (see AmpDsp), two combos (see ComboDsp), British 30 and American 85, American 100, a high
+    gain amp with four modes (see HighGainDsp.h), and British 80, a 1970s head (see British80Dsp.h).
 
     Each has its own channels: which jacks the guitar is in, on British 100 and 30 also either one with
     a cable on to the other. The knobs that the amps share are one parameter: Bright and Normal, and the
@@ -57,7 +58,7 @@ public:
     const juce::String getName() const override { return "Guitar Amp"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return getModel() >= american85 ? 3.5 : 0.2; }   // the reverb
+    double getTailLengthSeconds() const override { return getModel() == american85 || getModel() == american100 ? 3.5 : 0.2; }   // the reverb
     // The factory presets
     int getNumPrograms() override { return presets.getNumFactory(); }
     int getCurrentProgram() override { return presets.getCurrentFactory(); }
@@ -77,7 +78,7 @@ public:
     InternalParameter& getParameterFor (const juce::String& id) const;
     InternalParameter& getBypassParam() noexcept { return *bypassParam; }
 
-    enum Model { british100, british30, american85, american100 };
+    enum Model { british100, british30, american85, american100, british80 };
     int getModel() const noexcept { return modelParam->getIndex(); }
 
     /** British 100's and 30's channels, as chosen: only 30 has vibTrem. bridged is both, with a cable from the
@@ -88,16 +89,17 @@ public:
     ComboDsp::British30Controls getBritish30Controls() const noexcept;
     ComboDsp::American85Controls getAmerican85Controls() const noexcept;
     ComboDsp::American100Controls getAmerican100Controls() const noexcept;
+    ComboDsp::British80Controls getBritish80Controls() const noexcept;
 
 private:
     /** What changes in a dip: the model, and its channel and switches. */
     struct Switches
     {
-        int model = british100, channel = 0, sensitivity = 0, attenuator = 0, effect = 0;
+        int model = british100, channel = 0, sensitivity = 0, attenuator = 0, effect = 0, lowCut = 0;
         bool sixties = false, bypassCap = true, tubeRectifier = false, fine = true;
         bool operator== (const Switches& o) const noexcept
         {
-            return model == o.model && sixties == o.sixties && channel == o.channel && sensitivity == o.sensitivity && attenuator == o.attenuator && effect == o.effect && bypassCap == o.bypassCap && tubeRectifier == o.tubeRectifier && fine == o.fine;
+            return model == o.model && sixties == o.sixties && channel == o.channel && sensitivity == o.sensitivity && attenuator == o.attenuator && effect == o.effect && lowCut == o.lowCut && bypassCap == o.bypassCap && tubeRectifier == o.tubeRectifier && fine == o.fine;
         }
     };
     Switches getSwitches() const noexcept;
@@ -147,11 +149,17 @@ private:
     InternalParameter* masterParam = nullptr;
     InternalParameter* rectifierParam = nullptr;
     InternalParameter* circuitParam = nullptr;       // British 100's
+    // British 80's
+    InternalParameter* circuit80Param = nullptr;
+    InternalParameter* lowCutParam = nullptr;
+    InternalParameter* boostParam = nullptr;
+    InternalParameter* master80Param = nullptr;
 
     AmpDsp::Amp amp;
     ComboDsp::Combo<ComboDsp::British30> british;
     ComboDsp::Combo<ComboDsp::American85> american;
     ComboDsp::Combo<ComboDsp::American100> highGain;
+    ComboDsp::Combo<ComboDsp::British80> seventies;
     ModelSwitch fade;                // around a change of the switches
     Switches running;                // as they're played
     juce::AudioBuffer<float> wet;

@@ -43,6 +43,16 @@ namespace
         options.textToValue = [] (const juce::String& t) { return (float) juce::roundToInt (std::abs (t.getFloatValue()) / 3.0f); };
         return std::make_unique<InternalParameter> ("attenuator", "Attenuator", juce::NormalisableRange<float> (0.0f, (float) AmpDsp::attenuatorNotches, 1.0f), 0.0f, options);
     }
+
+    /** British 80's switch of capacitors, by how many it adds. */
+    std::unique_ptr<InternalParameter> makeLowCut()
+    {
+        InternalParameter::Options options;
+        options.isDiscrete = true;
+        options.valueToText = [] (float v) { const int place = juce::roundToInt (v); return place == 0 ? juce::String ("Off") : juce::String (place); };
+        options.textToValue = [] (const juce::String& t) { return (float) t.getIntValue(); };
+        return std::make_unique<InternalParameter> ("lowCut", "Low Cut", juce::NormalisableRange<float> (0.0f, (float) (ComboDsp::British80Controls::numLowCuts - 1), 1.0f), 0.0f, options);
+    }
 }
 
 //==============================================================================
@@ -78,6 +88,12 @@ std::vector<Curve::EffectPresets::Preset> GuitarAmpNode::makeFactoryPresets()
         { "Vintage Crunch",    { { "model", "American 100" }, { "mode100", "Vintage" }, { "gain", 5.0 }, { "treble", 5.5 }, { "middle", 6.0 }, { "bass", 4.0 }, { "presence", 7.0 }, { "master", 3.3 }, { "reverb", 0.0 }, { "output", 3.0 } } },
         { "Vintage Lead",      { { "model", "American 100" }, { "mode100", "Vintage" }, { "gain", 7.5 }, { "treble", 5.0 }, { "middle", 7.0 }, { "bass", 3.0 }, { "presence", 6.0 }, { "master", 3.3 }, { "output", 5.0 }, { "reverb", 2.5 }, { "rectifier", "Tube" } } },
         { "Modern Rhythm",     { { "model", "American 100" }, { "mode100", "Modern" }, { "gain", 5.5 }, { "treble", 5.5 }, { "middle", 3.5 }, { "bass", 3.0 }, { "presence", 1.0 }, { "master", 1.5 }, { "reverb", 0.0 }, { "output", 2.0 } } },
+
+        { "Seventies Clean",   { { "model", "British 80" }, { "circuit80", "1972" }, { "volume", 2.0 }, { "bass", 5.0 }, { "treble", 5.0 }, { "lowCut", 1.0 }, { "boost", 3.0 } } },
+        { "Thick Crunch",      { { "model", "British 80" }, { "circuit80", "Mid-70s" }, { "volume", 5.5 }, { "bass", 4.0 }, { "treble", 5.5 }, { "lowCut", 1.0 }, { "boost", 4.0 } } },
+        { "Punchy Crunch",     { { "model", "British 80" }, { "circuit80", "1972" }, { "volume", 5.5 }, { "bass", 4.0 }, { "treble", 5.0 }, { "lowCut", 2.0 }, { "boost", 4.0 } } },
+        { "Quiet Crunch",      { { "model", "British 80" }, { "circuit80", "Mid-70s" }, { "volume", 7.0 }, { "bass", 4.5 }, { "treble", 5.5 }, { "lowCut", 1.0 }, { "boost", 4.0 }, { "master80", 3.0 }, { "output", 11.0 } } },
+        { "Heavy Riffs",       { { "model", "British 80" }, { "circuit80", "Mid-70s" }, { "volume", 10.0 }, { "bass", 5.0 }, { "treble", 5.0 }, { "lowCut", 1.0 }, { "boost", 5.0 } } },
     };
 }
 
@@ -100,7 +116,7 @@ GuitarAmpNode::GuitarAmpNode()
     oversamplingParam = add (InternalParameter::makeChoice ("oversampling", "Oversampling", { "High", "Low" }, 1));
     bypassParam = add (InternalParameter::makeBool ("bypass", "Bypass", false));
 
-    modelParam = add (InternalParameter::makeChoice ("model", "Model", { "British 100", "British 30", "American 85", "American 100" }, 0));
+    modelParam = add (InternalParameter::makeChoice ("model", "Model", { "British 100", "British 30", "American 85", "American 100", "British 80" }, 0));
     channel30Param = add (InternalParameter::makeChoice ("channel30", "British 30 Channel", { "Bright", "Normal", "Bridged", "Vib/Trem" }, 0));
     cutParam = add (makeKnob ("cut", "Cut", 3.0f));
     vibTremVolumeParam = add (makeKnob ("vibTremVolume", "Vib/Trem Volume", 3.0f));
@@ -121,6 +137,10 @@ GuitarAmpNode::GuitarAmpNode()
     masterParam = add (makeKnob ("master", "Master", 3.0f));
     rectifierParam = add (InternalParameter::makeChoice ("rectifier", "Rectifier", { "Silicon", "Tube" }, 0));
     circuitParam = add (InternalParameter::makeChoice ("circuit", "Circuit", { "1967", "Reissue" }, 1));
+    circuit80Param = add (InternalParameter::makeChoice ("circuit80", "British 80 Circuit", { "1972", "Mid-70s" }, 1));
+    lowCutParam = add (makeLowCut());
+    boostParam = add (makeKnob ("boost", "Boost", 3.0f));
+    master80Param = add (makeKnob ("master80", "British 80 Master", 10.0f));   // as if the amp had none
 
     setLatencySamples (AmpDsp::latencySamples);
     presets.attach (*this);
@@ -229,6 +249,20 @@ ComboDsp::American100Controls GuitarAmpNode::getAmerican100Controls() const noex
     return c;
 }
 
+ComboDsp::British80Controls GuitarAmpNode::getBritish80Controls() const noexcept
+{
+    using C = ComboDsp::British80Controls;
+    C c;
+    c.circuit = circuit80Param->getIndex() == 0 ? C::early : C::later;
+    c.lowCut = lowCutParam->getIndex();
+    c.volume = volumeParam->get() / 10.0;
+    c.bass = bassParam->get() / 10.0;
+    c.treble = trebleParam->get() / 10.0;
+    c.boost = boostParam->get() / 10.0;
+    c.master = master80Param->get() / 10.0;
+    return c;
+}
+
 //==============================================================================
 GuitarAmpNode::Switches GuitarAmpNode::getSwitches() const noexcept
 {
@@ -249,6 +283,11 @@ GuitarAmpNode::Switches GuitarAmpNode::getSwitches() const noexcept
     {
         s.channel = mode100Param->getIndex();
         s.tubeRectifier = rectifierParam->getIndex() == 1;
+    }
+    else if (s.model == british80)
+    {
+        s.channel = circuit80Param->getIndex();
+        s.lowCut = lowCutParam->getIndex();
     }
     else
     {
@@ -284,6 +323,13 @@ void GuitarAmpNode::setAmpControls() noexcept
         c.tubeRectifier = running.tubeRectifier;
         highGain.setControls (c, inputDb, outputDb);
     }
+    else if (running.model == british80)
+    {
+        auto c = getBritish80Controls();
+        c.circuit = running.channel;
+        c.lowCut = running.lowCut;
+        seventies.setControls (c, inputDb, outputDb);
+    }
     else
     {
         auto c = getControls();
@@ -296,7 +342,7 @@ void GuitarAmpNode::setAmpControls() noexcept
 }
 
 /** Under the fade. Another amp, circuit, oversampling or channel of a combo starts from rest; the head's jacks
-    and attenuator, and Vibrato or Tremolo, change as it plays. */
+    and attenuator, Vibrato or Tremolo, and British 80's low cut, change as it plays. */
 void GuitarAmpNode::switchTo (const Switches& wanted) noexcept
 {
     const bool afresh = wanted.model != running.model || wanted.fine != running.fine;
@@ -318,6 +364,11 @@ void GuitarAmpNode::switchTo (const Switches& wanted) noexcept
         if (afresh || otherChannel || otherRectifier)
             highGain.startSoftly (running.fine);
     }
+    else if (running.model == british80)
+    {
+        if (afresh || otherChannel)
+            seventies.startSoftly (running.fine);
+    }
     else
     {
         amp.snapSwitches();
@@ -331,6 +382,7 @@ void GuitarAmpNode::runAmp (float* data, int numSamples) noexcept
     if (running.model == british30)       british.process (data, numSamples);
     else if (running.model == american85) american.process (data, numSamples);
     else if (running.model == american100) highGain.process (data, numSamples);
+    else if (running.model == british80)  seventies.process (data, numSamples);
     else                                  amp.process (data, numSamples);
 }
 
@@ -351,6 +403,9 @@ void GuitarAmpNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     highGain.setControls (getAmerican100Controls(), inputParam->get(), outputParam->get());
     highGain.prepare (rate);
     highGain.startSoftly (running.fine);
+    seventies.setControls (getBritish80Controls(), inputParam->get(), outputParam->get());
+    seventies.prepare (rate);
+    seventies.startSoftly (running.fine);
     fade.prepare (rate);
     wet.setSize (1, juce::jmax (1, samplesPerBlock));
     dryStep = (float) (1.0 / (0.015 * rate));
@@ -369,6 +424,7 @@ void GuitarAmpNode::reset()
     if (running.model == british30)       british.startSoftly (running.fine);
     else if (running.model == american85) american.startSoftly (running.fine);
     else if (running.model == american100) highGain.startSoftly (running.fine);
+    else if (running.model == british80)  seventies.startSoftly (running.fine);
     else                                  amp.setFine (running.fine);
     dry = {};
 }

@@ -37,6 +37,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include "El34Law.h"
 
 /**
     A whole tube amplifier solved as one circuit, sample by sample.
@@ -53,37 +54,6 @@ namespace AmpCircuit
 //==============================================================================
 // The tubes. Currents in amperes.
 
-/** max (u, 0), rounded at the corner. */
-inline double soft (double u, double sharpness, double& slope) noexcept
-{
-    const double z = sharpness * u;
-    if (z > 40.0)  { slope = 1.0; return u; }
-    if (z < -40.0) { slope = 0.0; return 0.0; }
-    const double e = std::exp (z);
-    slope = e / (1.0 + e);
-    return std::log1p (e) / sharpness;
-}
-
-inline double powerLaw (double k, double sharpness, double exponent, double v, double& slope) noexcept
-{
-    double s = 0.0;
-    const double u = soft (v, sharpness, s), y = u > 0.0 ? k * std::pow (u, exponent) : 0.0;
-    slope = u > 0.0 ? y * exponent / u * s : 0.0;
-    return y;
-}
-
-/** 0 at no plate voltage, near 1 where the plate collects everything; no corner at 0. */
-inline double kneeLaw (double volts, double width, double exponent, double& slope) noexcept
-{
-    if (volts <= 0.0) { slope = 0.0; return 0.0; }
-    constexpr double rounding = 4.0;
-    const double root = std::sqrt (volts * volts + rounding * rounding), v = root - rounding;
-    if (v < 1e-9) { slope = 0.0; return 0.0; }
-    const double x = std::pow (v / width, exponent), e = std::exp (-x);
-    slope = e * x * exponent / v * volts / root;
-    return 1.0 - e;
-}
-
 /** A 12AX7: two triodes in parallel with their own amplification factors, fitted to the published
     plate curves (within 0.03 mA from 0.02 to 4.5 mA); the grid's current as measured by Dempwolf,
     Holters and Zoelzer (DAFx 2011). */
@@ -97,61 +67,11 @@ namespace Ecc83
     inline double knee (double v, double& slope) noexcept  { return kneeLaw (v, 6.0, 1.0, slope); }
 }
 
-/** An EL34, fitted to the published plate and transfer curves. The same law, never fitted to them,
-    gives the data sheet's push-pull tables (45 to 100 W) within about 7%. */
-namespace El34
-{
-    constexpr double strength = 1.92154e-3, mu = 11.7368, exponent = 1.63729, sharpness = 0.125277, offset = 0.527449;
-    constexpr double kneeVolts = 57.8618, kneeExponent = 0.497562, early = 1.7279e-4;
-    constexpr double screenShare = 0.14, screenRise = 0.22;   // the screen takes more as the plate's voltage falls
-
-    inline double space (double v, double& slope) noexcept { return powerLaw (strength, sharpness, exponent, v + offset, slope); }
-    inline double grid (double v, double& slope) noexcept  { return powerLaw (1.2e-3, 8.0, 1.4, v + 0.2, slope); }
-    inline double knee (double v, double& slope) noexcept  { return kneeLaw (v, kneeVolts, kneeExponent, slope); }
-}
-
-//==============================================================================
-/** A function of one voltage as cubic pieces; straight lines beyond the ends. */
-class Table
-{
-public:
-    template <typename Law>
-    Table (double from, double to, int numPieces, Law&& law)
-        : low (from), inverseStep (numPieces / (to - from)), pieces (numPieces), end (numPieces * (1.0 - 1e-15)), c ((size_t) numPieces)
-    {
-        const double step = (to - from) / numPieces;
-        for (int k = 0; k < pieces; ++k)
-        {
-            double s0 = 0.0, s1 = 0.0;
-            const double y0 = law (from + k * step, s0), y1 = law (from + (k + 1) * step, s1);
-            s0 *= step;
-            s1 *= step;
-            c[(size_t) k] = { y0, s0, 3.0 * (y1 - y0) - 2.0 * s0 - s1, 2.0 * (y0 - y1) + s0 + s1 };
-        }
-    }
-
-    double operator() (double x, double& slope) const noexcept
-    {
-        const double wanted = (x - low) * inverseStep, t = std::min (std::max (0.0, wanted), end);   // 0 if it isn't a number
-        const int k = (int) t;
-        const double* q = c[(size_t) k].data();
-        const double f = t - k, rise = q[1] + f * (2.0 * q[2] + f * 3.0 * q[3]);
-        slope = rise * inverseStep;
-        return q[0] + f * (q[1] + f * (q[2] + f * q[3])) + rise * (wanted - t);
-    }
-
-private:
-    double low, inverseStep;
-    int pieces;
-    double end;
-    std::vector<std::array<double, 4>> c;
-};
-
 /** The tables, made once, off the audio thread. */
 struct Laws
 {
-    Table triodeSpace { -12.0, 20.0, 8192, Ecc83::space }, triodeGrid { -4.0, 12.0, 4096, Ecc83::grid }, triodeKnee { 0.0, 256.0, 2048, Ecc83::knee },
-          powerSpace { -80.0, 80.0, 8192, El34::space }, powerGrid { -4.0, 28.0, 4096, El34::grid }, powerKnee { 0.0, 1600.0, 12800, El34::knee };
+    Table triodeSpace { -12.0, 20.0, 8192, Ecc83::space }, triodeGrid { -4.0, 12.0, 4096, Ecc83::grid }, triodeKnee { 0.0, 256.0, 2048, Ecc83::knee };
+    const El34::Tables& el34 = El34::Tables::get();
 
     static const Laws& get() { static const Laws laws; return laws; }
 };
@@ -594,21 +514,17 @@ private:
             }
             else if (d.kind == Netlist::Kind::powerPair)
             {
-                double ss = 0.0, sk = 0.0, sg = 0.0;
-                const double plate = std::max (v[1], 0.0), a = 1.0 / El34::mu;
-                const double space = 2.0 * laws->powerSpace (v[0] + v[2] * a, ss), gm = 2.0 * ss;
-                const double knee = laws->powerKnee (plate, sk), early = 1.0 + plate * El34::early;
-                const double share = El34::screenShare + El34::screenRise * (1.0 - knee);
-                i[0] = 2.0 * laws->powerGrid (v[0], sg) + 1e-10 * v[0];
-                i[1] = space * knee * early + 1e-8 * v[1];
-                i[2] = space * share;
-                g[p][0] = 2.0 * sg + 1e-10;
-                g[p + 1][0] = gm * knee * early;
-                g[p + 1][2] = gm * a * knee * early;
-                g[p + 1][1] = (v[1] > 0.0 ? space * (sk * early + knee * El34::early) : 0.0) + 1e-8;
-                g[p + 2][0] = gm * share;
-                g[p + 2][2] = gm * a * share;
-                g[p + 2][1] = v[1] > 0.0 ? -space * El34::screenRise * sk : 0.0;
+                const El34::Pair t (laws->el34, v[0], v[1], v[2]);
+                i[0] = t.grid;
+                i[1] = t.plate;
+                i[2] = t.screen;
+                g[p][0] = t.gridByGrid;
+                g[p + 1][0] = t.plateByGrid;
+                g[p + 1][1] = t.plateByPlate;
+                g[p + 1][2] = t.plateByScreen;
+                g[p + 2][0] = t.screenByGrid;
+                g[p + 2][1] = t.screenByPlate;
+                g[p + 2][2] = t.screenByScreen;
             }
             else if (resting)
             {

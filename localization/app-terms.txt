@@ -231,6 +231,7 @@ Match Levels
 Acceleration
 British 100
 American 100
+British 80
 Enter Chords
 Listen Again
 Shared Notes
@@ -328,7 +329,9 @@ Next Track
 Bypass Cap
 Circuit
 1967
+1972
 Reissue
+Mid-70s
 NAM Capture
 Edit Chords
 Genre's Own
