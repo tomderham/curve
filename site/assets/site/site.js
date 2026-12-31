@@ -65,7 +65,7 @@ anim.bbd=['bbC',bbd];
 });
 // the tape and its heads
 on('tpC',()=>{
-player(document.querySelector('[data-snd=tape]'),'tape');
+player(document.querySelector('[data-snd=tape]'),'tape');player(document.querySelector('[data-snd=slide]'),'tape-dry:slide-wet');
 const modes=[['1',[0]],['2',[1]],['3',[2]],['2+3',[1,2]],['1+2',[0,1]],['1+3',[0,2]],['1+2+3',[0,1,2]]],ratio=[1,1.956,2.966];let hd=[1,2];
 const d1=()=>{const r=$('tpR').value/100;return 153/(1+r*(153/55-1))};
 const tape=t=>{const q=fit($('tpC'));if(!q)return;const[g,W,H]=q,rx=W*.13,sp=(W*.8-rx)/2.966,d=d1()/1000,per=2.4,yt=H*.36,slow=.42,T=t*slow;
@@ -127,6 +127,13 @@ const verb=()=>{const q=fit($('rvC'));if(!q)return;const[g,W,H]=q,v=DATA.reverb[
 show('rv',rvs.map(r=>[r[1],'w-rv-'+r[0],r[0]==='spring'?'spring-dry:spring-wet':'rv-dry:rv-'+r[0],r[2],r[3],r[4],'Reverb window set to '+r[1]]),i=>{rk=rvs[i][0];verb()});
 still.reverb=verb;
 });
+// granular's modes
+on('grnB',()=>show('grn',[['Loops','w-gr-loops','gr-dry:gr-loops','Music Box','Short stretches of your last notes go round at four speeds at once, the fast ones chiming two octaves up.',0,'Granular window set to Loops'],
+['Texture','w-gr-texture','gr-dry:gr-texture','A wash that outlives the note','Tiny grains drift into a Cloud reverb. Stop playing and it carries on for a while without you.',0,'Granular window set to Texture'],
+['Slicer','w-gr-slicer','gr-dry:gr-slicer','Your phrase, rearranged','Eight slices in a new order, in time with the song. A riff turns into a groove.',0,'Granular window set to Slicer'],
+['Trails','w-gr-trails','gr-dry:gr-trails','Every note brings friends','Each note you play is answered by the last few, one after another, ringing over each other.',0,'Granular window set to Trails'],
+['Drone','w-gr-drone','gr-dry:gr-drone','Hold is down','It caught the opening notes and keeps them glowing. The rest of the phrase plays over them.',0,'Granular window set to Drone'],
+['Stutter','w-gr-stutter','gr-dry2:gr-stutter','Broken on purpose','Bursts of repeats cut into the playing, scrambled and thrown up and down an octave, with Crush on top.',0,'Granular window set to Stutter']]));
 // a wave and the harmonics it picked up
 const harm=(c,d,tint,bars)=>{const q=fit(c);if(!q)return;const[g,W,H]=q,sp=W<560?W*.56:W*.58,m=H*.47,A=H*.36;g.strokeStyle='#2f3037';g.lineWidth=1;g.beginPath();g.moveTo(0,m);g.lineTo(sp-20,m);g.stroke();
  const line=(f,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.beginPath();for(let i=0;i<=192;i++)g[i?'lineTo':'moveTo'](i/192*(sp-20),m-A*f(i));g.stroke()};line(i=>Math.sin(i/96*2*Math.PI),'#7a7c88',2);line(i=>d.w[i%96]/99,tint,4);
@@ -158,9 +165,10 @@ show('ga',[
 ['British 30','w-ga-british30','amp30-dry:amp-british30','The chime','Four small tubes with nothing holding them back. Here its two channels are joined, the bright one for the ring and the normal one for the body.',[['Modeled on','Vox AC30'],['Preset','Both Channels']]],
 ['American 85','w-ga-american85','amp85-dry:amp-american85','The big clean','Deep lows, glassy highs and a little spring reverb behind the notes. The amp that every pedal likes.',[['Modeled on','Fender Twin Reverb, AB763'],['Preset','Bright Clean']]],
 ['American 100','w-ga-american100','amp100-dry:amp-american100','The thick one','Gain stacked on gain. Heavy, saturated and tight enough to chug.',[['Modeled on','Mesa/Boogie Tremoverb'],['Preset','Modern Rhythm']]],
+['British 80','w-ga-british80','amp-dry:amp-british80','The crunch','A 1970s British head with a thick, even middle. Chords break up and still sound big. Choose the 1972 circuit for more punch, or the mid-70s one for a softer edge.',[['Modeled on','Orange OR80'],['Preset','Thick Crunch']]],
 ['Bass: Tube 300','w-ba-tube300','bass-dry:bass-tube300','The rock rig','Round at the bottom, with a growl that comes up as you dig in.',[['Modeled on','Ampeg SVT-CL'],['Preset','Rock Growl']]],
 ['Bass: Solid-State 400','w-ba-solid400','bass-dry:bass-solid400','The punch','Fast and clear, with a front edge on every note.',[['Modeled on','Gallien-Krueger 800RB'],['Preset','Punchy Boost']]]].map(x=>[...x,'The '+x[0].replace('Bass: ','')+' window']));
-const aw=[['british100','British 100','Volume'],['british30','British 30','Volume'],['american85','American 85','Volume'],['american100','American 100','Gain']];let ak='british100';
+const aw=[['british100','British 100','Volume'],['british30','British 30','Volume'],['american85','American 85','Volume'],['american100','American 100','Gain'],['british80','British 80','Volume']];let ak='british100';
 const amp=()=>harm($('awC'),DATA.amp[ak][$('awR').value],'#f0c25a',['#ffe3a0','#e8973a']);
 const ao=()=>{const h=DATA.amp[ak][$('awR').value].h,e=Math.max(h[1],h[3]),o=Math.max(h[2],h[4]),m=Math.max(e,o);$('awO').innerHTML=`<b>${$('awR').value}</b>. ${m<22?'Clean, with a touch of warmth.':m<36?'On the edge: soft notes stay clean, hard ones bite.':Math.abs(e-o)<7?'Both kinds of harmonics at once: thick and rowdy.':o>e?'Mostly odd harmonics: firm, square-shouldered crunch.':'Mostly even harmonics: round and sweet.'}`};
 $('awR').oninput=()=>{ao();amp()};pick($('awB'),aw.map(a=>a[1]),i=>{ak=aw[i][0];$('awL').textContent=aw[i][2];ao();amp()});

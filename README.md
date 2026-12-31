@@ -39,14 +39,14 @@ Curve works on whatever your Mac plays: a streaming service, your own library, a
 ## Features
 
 - Audio Unit and VST3 effects and instruments, in chains with any routing: side by side, switched, or to more than one output.
-- Bit-perfect, low-latency system audio loopback without drivers, with full control of device, channels, sample rate and buffer size.
+- Bit-perfect, low-latency system audio loopback without drivers, with any apps you choose left out, and full control of device, channels, sample rate and buffer size.
 - Menu bar panel for presets, the Master, plug-in bypass, Mono, Dim, Mute and volume.
 - Presets and scenes, switched from the panel, keyboard or MIDI, with MIDI Learn for plug-in controls.
 - Plug-in window layouts saved with each preset: lock, snap, resize and keep on top.
 - About 50 plug-ins of Curve's own:
   - **Amps and cabinets:** Guitar Amp, Bass Amp, NAM Loader, IR Loader
   - **Drive and dynamics:** Drive, Saturation, Exciter, Compressor, De-Esser, Noise Gate, Clipper
-  - **Modulation, delay and reverb:** BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter, Digital Delay, Tape Echo, Reverb
+  - **Modulation, delay and reverb:** BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter, Digital Delay, Tape Echo, Granular, Reverb
   - **EQ, headphones and stereo:** Parametric EQ, Graphic EQ, Headphone Crossfeed, Headphone Speaker Emulation, Matrix Convolver, Widener
   - **Pitch and harmony:** Tuner, Chords, Harmony Ideas, Pitch, Resonator
   - **Loops and playback:** Looper, Loop Player, Player, Audio Recorder, Metronome, Transport, Score Viewer, Music Remote
