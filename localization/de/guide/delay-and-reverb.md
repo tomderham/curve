@@ -64,6 +64,32 @@ Ein Bandecho, nachgebildet nach der Schaltung eines weiteren Klassikers der 1970
 - **Sync**, eine Ergänzung von Curve, folgt dem Tempo des Presets: Echo Delay wird zu einem Notenwert, und der Kopf gleitet dorthin. Das geht über den eigenen Bereich des Kopfs hinaus, von 40 ms bis 2 Sekunden; ein Notenwert außerhalb davon wird an der Grenze gehalten, und die Verzögerung unter dem Kopf wird orange und zeigt max. Solange Sync eingeschaltet ist, lässt sich der Kopf nicht ziehen.
 - Keine Latenz. Mehrkanalig, und es braucht viel weniger CPU als Three Heads.
 
+## Granular
+
+Schneidet das, was du gerade gespielt hast, in Stücke und spielt sie über und um dein Spiel herum wieder ab: als überlappende Loops, als weichen Klangteppich, als Rhythmus, als Spur aus Noten, als Drone oder als Stottern. Die Stücke können mit halber, normaler, doppelter oder vierfacher Geschwindigkeit laufen, vorwärts oder rückwärts, sodass sich ihre Tonhöhe in Oktaven verschiebt. Es merkt sich ungefähr die letzten 20 Sekunden. Der Ausgang ist stereo, bei Mono- oder Stereo-Eingang.
+
+![Granular wiederholt gerade Gespieltes in vier Geschwindigkeiten](images/granular@2x.png)
+
+- **Mode**, die Tasten oben, legt fest, was mit den Stücken geschieht. Der zweite und der dritte Regler ändern sich mit.
+  - **Loops** wiederholt kurze Abschnitte deiner letzten Noten, mehrere gleichzeitig, und jeder wird dabei leiser. **Loops** legt fest, wie viele gleichzeitig spielen können, und **Repeats**, wie oft jeder durchläuft. Sind alle belegt, löst eine neue Note den ältesten ab.
+  - **Texture** streut viele kleine Körnchen der letzten Augenblicke übereinander, als Klangteppich hinter deinem Spiel, der noch eine Weile weitergeht, wenn du aufhörst. **Density** legt fest, wie viele Körnchen es sind und wie weit sie zurückreichen, und **Decay**, wie lange der Klangteppich ausklingt.
+  - **Slicer** schneidet den letzten Abschnitt deines Spiels in Scheiben und spielt sie in einer eigenen Reihenfolge ab, eine pro Schritt, als Rhythmus aus deinem Spiel. **Steps** legt fest, wie viele Scheiben es sind, von 2 bis 16, und **Repeats**, wie oft der Rhythmus durchläuft, bevor neueres Spiel ihn ablösen kann. **Per Note** lässt jede Scheibe bei einer Note beginnen, die du gespielt hast, statt gleichmäßig zu schneiden.
+  - **Trails** antwortet auf jede Note mit den letzten Noten, die du gespielt hast, eine nach der anderen, die ineinander klingen. **Notes** legt fest, wie viele es sind, und **Repeats**, wie oft sie wiederkommen.
+  - **Drone** hält deine letzte Note als ruhige Fläche, mit einer Schicht für jede Geschwindigkeit. **Motion** legt fest, wie stark sich die Fläche bewegt, und **Decay**, wie lange sie anhält.
+  - **Stutter** unterbricht dein Spiel ab und zu mit einer Salve schneller Wiederholungen. **Chance** legt fest, wie oft, und **Scramble**, wie stark eine Salve durcheinandergebracht wird: Ihre Scheiben werden umgestellt, umgekehrt, mit anderen Geschwindigkeiten gespielt oder weggelassen. **Mute Dry** schaltet dein Spiel während einer Salve stumm, sodass sie es ersetzt.
+- **Time** legt die Länge eines Stücks oder Schritts fest, von 30 ms bis 4 Sekunden. Mit **Sync** ist es ein Notenwert im Tempo des Presets.
+- **Speeds** legt fest, wie schnell die Stücke spielen: **1/2x** ist eine Oktave tiefer, **2x** eine Oktave höher und **4x** zwei Oktaven höher. Wähle so viele, wie du möchtest; die Stücke verteilen sich darauf.
+- **Reverse** spielt die Stücke rückwärts.
+- **Envelope** legt fest, wie jedes Stück beginnt und endet: **Swell** blendet es langsam ein, **Even**, in der Mitte, hält es gleichmäßig, und **Pluck** lässt es sofort beginnen und ausklingen.
+- **Slide**, in Loops, lässt die Tonhöhe jedes Loops beim Abspielen von einer der gewählten Geschwindigkeiten zu einer anderen gleiten, oder eine Oktave nach unten, wenn nur eine gewählt ist.
+- **Order**, in Slicer, wählt eine von 99 Reihenfolgen für die Scheiben, jede mit eigenen Geschwindigkeiten und Pausen. Dieselbe Zahl ergibt immer dieselbe Reihenfolge, und sie wird mit deinem Setup gespeichert. **Shuffle** wählt zufällig eine andere.
+- **Crush**, **Filter**, **Resonance**, Vibrato (**Rate** und **Depth**) und **Reverb** formen die Stücke und lassen dein trockenes Spiel unberührt. Crush macht sie rauer. Der Hall kann ein **Room**, eine **Hall** oder eine **Cloud** sein, die langsam anschwillt und am längsten anhält.
+- **Level** legt fest, wie laut die Stücke sind, und **Mix** stellt das trockene Signal gegen sie, von trocken bis nur Stücke.
+- **Hold**, ein eigener Fußschalter neben dem des Effekts, lässt den Effekt auf einer Note weiterlaufen, damit du trocken darüber spielen kannst: Halte zum Beispiel in Drone eine tiefe Note und spiele ein Solo darüber. Tritt darauf, während eine Note klingt, um diese Note zu halten. Oder tritt zuerst darauf: Die Leuchte blinkt, während Hold wartet, bis du spielst, und leuchtet dauerhaft, sobald es die Note hat. Schnelle Noten werden zusammen gehalten, als Phrase. Mode und alle anderen Regler kannst du weiter ändern, während eine Note gehalten wird. Tritt noch einmal auf Hold, um loszulassen. Schaltest du den Effekt aus, geht auch Hold aus, und es wird nicht mit deinem Setup gespeichert.
+- Das Bild im Fenster zeigt, was deine Einstellungen mit zwei Beispielnoten machen, die an den grauen senkrechten Linien gespielt werden. Jeder Balken ist ein Stück: Von links nach rechts verläuft die Zeit, höher ist schneller, und heller ist lauter. In Slicer zeigt es die Reihenfolge, die du gewählt hast. Texture und Stutter überlassen viel dem Zufall, dort ist es also nur ein Beispiel, und was du hörst, ist jedes Mal anders.
+- Wieder eingeschaltet, beginnt Granular ohne etwas Aufgenommenes.
+- Keine Latenz. Es braucht wenig CPU.
+
 ## Reverb
 
 Ein weicher Stereo-Hall für den Alltag, vom kleinen Raum bis zur großen Halle, abgestimmt auf Synthesizer und andere lang klingende Sounds. Der Ausgang ist stereo, bei Mono- oder Stereo-Eingang, sodass auch ein Mono-Synth einen Stereo-Hall bekommt.

@@ -34,7 +34,7 @@ Curve에는 약 50개의 [자체 플러그인](curve-plugins.md)도 들어 있�
 - [앰프 및 캐비닛](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive 및 Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation 및 필터](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
-- [Delay 및 Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
+- [Delay 및 Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Granular, Reverb
 - [튜닝 및 Pitch](tuning-and-pitch.md): Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [스테레오](stereo.md): Widener, Stereo Utility, Pan
 - [루프](loops.md): Looper, Loop Player

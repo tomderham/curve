@@ -64,6 +64,32 @@ Un écho à bande modélisé sur le circuit d'un autre classique des années 197
 - **Sync**, un ajout de Curve, suit le tempo du preset : Echo Delay devient une valeur de note, et la tête coulisse jusqu'à elle. Le délai peut alors dépasser la plage propre de la tête, de 40 ms à 2 secondes ; une valeur en dehors est tenue à la limite, et le délai sous la tête passe à l'orange et affiche max. La tête ne peut pas être déplacée à la souris tant que Sync est activé.
 - Aucune latence. Multicanal, et il utilise beaucoup moins de CPU que Three Heads.
 
+## Granular
+
+Découpe en morceaux ce que vous venez de jouer et les rejoue par-dessus et autour de votre jeu : en boucles superposées, en nappe douce, en rythme, en traînée de notes, en drone ou en bégaiements. Les morceaux peuvent jouer à la moitié de la vitesse, à vitesse normale, au double ou au quadruple, à l’endroit ou à l’envers : leur hauteur se déplace donc par octaves. Il garde en mémoire les 20 dernières secondes environ. Sa sortie est stéréo, avec une entrée mono ou stéréo.
+
+![Granular, bouclant ce qui vient d’être joué à quatre vitesses](images/granular@2x.png)
+
+- **Mode**, les boutons en haut, règle ce qui arrive aux morceaux. Les deuxième et troisième boutons rotatifs changent avec lui.
+  - **Loops** répète de courts passages de vos dernières notes, plusieurs à la fois, chacun s’éteignant peu à peu. **Loops** règle combien peuvent jouer à la fois, et **Repeats** combien de tours fait chacun. Quand toutes les boucles sont occupées, une nouvelle note remplace la plus ancienne.
+  - **Texture** éparpille de nombreux petits grains des derniers instants les uns sur les autres, pour une nappe derrière votre jeu qui continue un moment après que vous vous arrêtez. **Density** règle le nombre de grains et jusqu’où ils remontent, et **Decay** le temps que met la nappe à s’éteindre.
+  - **Slicer** découpe en tranches le dernier passage de votre jeu et les rejoue une par pas, dans un ordre à lui, pour un rythme fait de votre jeu. **Steps** règle le nombre de tranches, de 2 à 16, et **Repeats** combien de tours fait le rythme avant qu’un jeu plus récent puisse le remplacer. **Per Note** fait commencer chaque tranche sur une note que vous avez jouée, au lieu de couper régulièrement.
+  - **Trails** répond à chaque note par les dernières que vous avez jouées, l’une après l’autre, qui résonnent les unes sur les autres. **Notes** règle leur nombre, et **Repeats** combien de fois elles reviennent.
+  - **Drone** tient votre dernière note comme une nappe stable, avec une couche pour chaque vitesse. **Motion** règle à quel point la nappe bouge, et **Decay** combien de temps elle dure.
+  - **Stutter** interrompt votre jeu de temps en temps par une rafale de répétitions rapides. **Chance** règle à quelle fréquence, et **Scramble** à quel point une rafale est mélangée, avec ses tranches réordonnées, inversées, à d’autres vitesses ou omises. **Mute Dry** coupe votre jeu pendant une rafale, pour qu’elle le remplace.
+- **Time** règle la longueur d’un morceau ou d’un pas, de 30 ms à 4 secondes. Avec **Sync**, c’est une valeur de note au tempo du preset.
+- **Speeds** règle la vitesse à laquelle jouent les morceaux : **1/2x** est une octave plus bas, **2x** une octave plus haut et **4x** deux octaves plus haut. Choisissez-en autant que vous voulez, et les morceaux se les partagent.
+- **Reverse** joue les morceaux à l’envers.
+- **Envelope** règle la façon dont chaque morceau commence et finit : **Swell** le fait entrer lentement, **Even**, au centre, le garde égal, et **Pluck** le lance d’un coup et le laisse s’éteindre.
+- **Slide**, dans Loops, fait glisser la hauteur de chaque boucle d’une des vitesses choisies à une autre pendant qu’elle joue, ou d’une octave vers le bas s’il n’y en a qu’une.
+- **Order**, dans Slicer, choisit un ordre parmi 99 pour les tranches, chacun avec ses propres vitesses et silences. Le même numéro donne toujours le même ordre, et il est enregistré avec votre configuration. **Shuffle** en choisit un autre au hasard.
+- **Crush**, **Filter**, **Resonance**, le vibrato (**Rate** et **Depth**) et **Reverb** façonnent les morceaux sans toucher à votre son sec. Crush les rend plus rugueux. La réverbération peut être **Room**, **Hall** ou **Cloud**, qui monte peu à peu et dure le plus longtemps.
+- **Level** règle le volume des morceaux, et **Mix** dose le son sec face à eux, du sec seul aux morceaux seuls.
+- **Hold**, un footswitch à part, à côté de celui de l’effet, maintient l’effet sur une note, pour que vous jouiez par-dessus en son sec : tenez par exemple une note grave dans Drone et jouez un solo par-dessus. Appuyez dessus pendant qu’une note sonne pour tenir cette note. Ou appuyez d’abord : son voyant clignote tant qu’il attend que vous jouiez, puis reste allumé dès qu’il a la note. Les notes rapides sont tenues ensemble, comme une phrase. Vous pouvez toujours changer Mode et tous les autres réglages pendant qu’une note est tenue. Appuyez de nouveau sur Hold pour relâcher. Éteindre l’effet éteint aussi Hold, et il n’est pas enregistré avec votre configuration.
+- L’image de la fenêtre montre ce que vos réglages font de deux notes d’exemple, jouées aux lignes verticales grises. Chaque barre est un morceau : de gauche à droite, c’est le temps ; plus haut, c’est plus rapide ; plus clair, c’est plus fort. Dans Slicer, elle montre l’ordre que vous avez choisi. Texture et Stutter laissent beaucoup au hasard : là, ce n’est qu’un exemple, et ce que vous entendez est différent à chaque fois.
+- Réactivé, Granular repart sans rien d’enregistré.
+- Aucune latence. Il utilise peu de CPU.
+
 ## Reverb
 
 Une réverbération stéréo douce pour un usage courant, d’une petite pièce à une grande salle, réglée pour les synthés et autres sons tenus. Sa sortie est stéréo, avec une entrée mono ou stéréo : un synthé mono obtient donc une réverbération stéréo.

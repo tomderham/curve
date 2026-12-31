@@ -64,6 +64,32 @@ A tape echo modeled on the circuit of another 1970s classic, the Maestro Echople
 - **Sync**, Curve's addition, follows the preset's tempo: Echo Delay becomes a note value, and the head slides to it. It can go beyond the head's own range, from 40 ms to 2 seconds; a note value outside that is held at the limit, and the delay under the head turns orange and says max. The head can't be dragged while Sync is on.
 - No latency. Multi-channel, and it uses much less CPU than Three Heads.
 
+## Granular
+
+Cuts what you just played into pieces and plays them back over and around your playing: as overlapping loops, a soft wash, a rhythm, a trail of notes, a drone or stutters. The pieces can play at half, normal, double or four times the speed, forwards or backwards, so their pitch moves by octaves. It remembers about the last 20 seconds. Its output is stereo, from a mono or stereo input.
+
+![Granular, looping what was just played at four speeds](images/granular@2x.png)
+
+- **Mode**, the buttons at the top, sets what happens to the pieces. The second and third knobs change with it.
+  - **Loops** repeats short stretches of your latest notes, several at a time, each fading as it goes. **Loops** sets how many can play at once, and **Repeats** how many times each goes round. When all of them are busy, a new note takes over from the oldest.
+  - **Texture** scatters many small grains of the last few moments over each other, for a wash behind your playing that goes on for a while after you stop. **Density** sets how many grains, and how far back they come from, and **Decay** how long the wash takes to die away.
+  - **Slicer** cuts the last stretch of your playing into slices and plays them back one a step, in an order of its own, for a rhythm made from your playing. **Steps** sets how many slices, from 2 to 16, and **Repeats** how many times the rhythm goes round before newer playing can replace it. **Per Note** starts each slice at a note you played, instead of cutting evenly.
+  - **Trails** answers each note with the last few you played, one after another, ringing over each other. **Notes** sets how many, and **Repeats** how many times they come round.
+  - **Drone** sustains your latest note as a steady pad, with a layer for each speed. **Motion** sets how much the pad stirs, and **Decay** how long it lasts.
+  - **Stutter** breaks into your playing now and then with a burst of quick repeats. **Chance** sets how often, and **Scramble** how much a burst is mixed up, with its slices rearranged, reversed, at other speeds or left out. **Mute Dry** silences your playing during a burst, so the burst replaces it.
+- **Time** sets the length of a piece or a step, from 30 ms to 4 seconds. With **Sync**, it's a note value at the preset's tempo.
+- **Speeds** sets how fast the pieces play: **1/2x** is an octave down, **2x** an octave up and **4x** two octaves up. Choose as many as you like, and the pieces share them out.
+- **Reverse** plays the pieces backwards.
+- **Envelope** sets how each piece starts and ends: **Swell** fades it in slowly, **Even**, in the center, keeps it level, and **Pluck** starts it at once and lets it die away.
+- **Slide**, in Loops, glides the pitch of each loop from one of the chosen speeds to another as it plays, or down an octave if there's only one.
+- **Order**, in Slicer, chooses one of 99 orders for the slices, each with its own speeds and rests. The same number always gives the same order, and it's saved with your setup. **Shuffle** picks another at random.
+- **Crush**, **Filter**, **Resonance**, vibrato (**Rate** and **Depth**) and **Reverb** shape the pieces and leave your dry playing alone. Crush makes them grittier. The reverb can be a **Room**, a **Hall** or a **Cloud**, which swells in and lasts longest.
+- **Level** sets how loud the pieces are, and **Mix** the dry sound against them, from dry to only the pieces.
+- **Hold**, a footswitch of its own beside the effect's, keeps the effect going on one note, so you can play over it dry: hold a low note in Drone and solo on top, for example. Step on it while a note rings to hold that note. Or step on it first: its light blinks while it waits for you to play, and stays on once it has the note. Quick notes are held together, as a phrase. You can still change Mode and every other control while a note is held. Step on Hold again to let go. Turning the effect off also turns Hold off, and it isn't saved with your setup.
+- The window's picture shows what your settings do to two example notes, played at the gray vertical lines. Each bar is a piece: from left to right is time, higher is faster, and brighter is louder. In Slicer it shows the order you've chosen. Texture and Stutter leave much to chance, so there it's only an example, and what you hear is different every time.
+- Switched back on, Granular starts with nothing recorded.
+- No latency. It uses little CPU.
+
 ## Reverb
 
 A smooth stereo reverb for everyday use, from a small room to a large hall, tuned for synths and other sustained sounds. Its output is stereo, from a mono or stereo input, so a mono synth gets a stereo reverb.

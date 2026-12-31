@@ -11,7 +11,7 @@ Curve 自带插件。要将其中一个添加到预设，请右键点按编辑�
 - [音箱与箱体](amps-and-cabinets.md)：Guitar Amp、Bass Amp、NAM Loader、IR Loader
 - [Drive 与 Saturation](drive-and-saturation.md)：Drive、Saturation
 - [Modulation 与滤波器](modulation-and-filters.md)：BBD Modulation、Phaser、Tremolo、Rotary、Envelope Filter
-- [Delay 与 Reverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Reverb
+- [Delay 与 Reverb](delay-and-reverb.md)：Digital Delay、Tape Echo、Granular、Reverb
 - [调音与 Pitch](tuning-and-pitch.md)：Tuner、Chords、Harmony Ideas、Pitch、Resonator
 - [立体声](stereo.md)：Widener、Stereo Utility、Pan
 - [循环](loops.md)：Looper、Loop Player

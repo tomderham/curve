@@ -636,6 +636,7 @@ public:
         file.deleteFile();
 
         add ("Tape Echo", "Tape Echo", 10);     // Sliding Head
+        add ("Granular", "Granular", 3);        // Music Box
 
         for (auto& p : plugins)
             p->open();
@@ -670,6 +671,7 @@ public:
         save (plugins[4]->drawWindow(), to ("tape-echo"));
         save (plugins[5]->drawWindow(), to ("looper"));
         save (plugins[6]->drawWindow(), to ("tape-echo-sliding-head"));
+        save (plugins[7]->drawWindow(), to ("granular"));
 
         std::cout.flush();
         std::_Exit (0);

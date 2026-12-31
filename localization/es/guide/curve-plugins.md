@@ -11,7 +11,7 @@ Pasa el puntero sobre cualquier control para ver qué hace y, en la mayoría de 
 - [Amplificadores y gabinetes](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive y Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation y filtros](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
-- [Delay y Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
+- [Delay y Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Granular, Reverb
 - [Afinación y Pitch](tuning-and-pitch.md): Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [Estéreo](stereo.md): Widener, Stereo Utility, Pan
 - [Loops](loops.md): Looper, Loop Player

@@ -34,7 +34,7 @@ Curve के साथ लगभग 50 [अपने प्लग-इन](curve-
 - [एम्प और कैबिनेट](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive और Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation और फ़िल्टर](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
-- [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
+- [Delay और Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Granular, Reverb
 - [ट्यूनिंग और Pitch](tuning-and-pitch.md): Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [स्टीरियो](stereo.md): Widener, Stereo Utility, Pan
 - [लूप](loops.md): Looper, Loop Player

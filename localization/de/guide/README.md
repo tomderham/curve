@@ -34,7 +34,7 @@ Curve bringt außerdem rund 50 [eigene Plug-ins](curve-plugins.md) mit, genug f�
 - [Verstärker und Boxen](amps-and-cabinets.md): Guitar Amp, Bass Amp, NAM Loader, IR Loader
 - [Drive und Saturation](drive-and-saturation.md): Drive, Saturation
 - [Modulation und Filter](modulation-and-filters.md): BBD Modulation, Phaser, Tremolo, Rotary, Envelope Filter
-- [Delay und Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Reverb
+- [Delay und Reverb](delay-and-reverb.md): Digital Delay, Tape Echo, Granular, Reverb
 - [Stimmen und Pitch](tuning-and-pitch.md): Tuner, Chords, Harmony Ideas, Pitch, Resonator
 - [Stereo](stereo.md): Widener, Stereo Utility, Pan
 - [Loops](loops.md): Looper, Loop Player

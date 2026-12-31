@@ -423,6 +423,10 @@ Advanced
 De-Esser
 Recovery
 Tube 300
+Granular
+Per Note
+Scramble
+Mute Dry
 Bridged
 Ceiling
 Sustain
@@ -464,6 +468,11 @@ Balance
 Speaker
 Mid 220
 Offbeat
+Texture
+Stutter
+Density
+Repeats
+Shuffle
 SC HPF
 SC LPF
 Volume
@@ -522,6 +531,11 @@ Manual
 Bi-Amp
 X-over
 Mid 3k
+Slicer
+Trails
+Motion
+Chance
+Speeds
 Color
 Tuner
 Depth
@@ -564,6 +578,12 @@ Empty
 Brake
 Fixed
 Clamp
+Drone
+Steps
+Pluck
+Slide
+Order
+Crush
 Done
 Rate
 Sync

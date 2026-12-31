@@ -64,6 +64,32 @@ Un eco de cinta modelado sobre el circuito de otro clásico de los años setenta
 - **Sync**, un añadido de Curve, sigue el tempo del preset: Echo Delay pasa a ser una figura, y el cabezal se desliza hasta ella. Puede ir más allá del rango propio del cabezal, de 40 ms a 2 segundos; una figura fuera de esos límites se queda en el límite, y el retardo bajo el cabezal se vuelve naranja y muestra max. El cabezal no se puede arrastrar mientras Sync está activado.
 - Sin latencia. Multicanal, y usa mucha menos CPU que Three Heads.
 
+## Granular
+
+Corta en trozos lo que acabas de tocar y los reproduce por encima y alrededor de lo que tocas: como loops superpuestos, un fondo suave, un ritmo, una estela de notas, un drone o tartamudeos. Los trozos pueden sonar a la mitad de la velocidad, a velocidad normal, al doble o al cuádruple, hacia delante o al revés, así que su tono se mueve por octavas. Recuerda más o menos los últimos 20 segundos. Su salida es estéreo, con entrada mono o estéreo.
+
+![Granular, repitiendo en bucle lo recién tocado a cuatro velocidades](images/granular@2x.png)
+
+- **Mode**, los botones de arriba, fija qué pasa con los trozos. El segundo y el tercer control cambian con él.
+  - **Loops** repite tramos cortos de tus últimas notas, varios a la vez, y cada uno se va apagando. **Loops** fija cuántos pueden sonar a la vez, y **Repeats** cuántas vueltas da cada uno. Cuando todos están ocupados, una nota nueva sustituye al más antiguo.
+  - **Texture** esparce muchos granos pequeños de los últimos momentos, unos sobre otros, para un fondo detrás de lo que tocas que sigue un rato después de que pares. **Density** fija cuántos granos hay y de cuánto tiempo atrás vienen, y **Decay** cuánto tarda el fondo en apagarse.
+  - **Slicer** corta en porciones el último tramo de lo que tocaste y las reproduce una por paso, en un orden propio, para un ritmo hecho con lo que tocas. **Steps** fija cuántas porciones hay, de 2 a 16, y **Repeats** cuántas vueltas da el ritmo antes de que algo más reciente pueda sustituirlo. **Per Note** empieza cada porción en una nota que tocaste, en vez de cortar a intervalos iguales.
+  - **Trails** responde a cada nota con las últimas que tocaste, una tras otra, resonando unas sobre otras. **Notes** fija cuántas, y **Repeats** cuántas veces vuelven.
+  - **Drone** sostiene tu última nota como un pad estable, con una capa para cada velocidad. **Motion** fija cuánto se mueve el pad, y **Decay** cuánto dura.
+  - **Stutter** interrumpe de vez en cuando lo que tocas con una ráfaga de repeticiones rápidas. **Chance** fija con qué frecuencia, y **Scramble** cuánto se revuelve una ráfaga, con sus porciones reordenadas, invertidas, a otras velocidades u omitidas. **Mute Dry** silencia lo que tocas durante una ráfaga, para que la ráfaga lo sustituya.
+- **Time** fija la duración de un trozo o de un paso, de 30 ms a 4 segundos. Con **Sync**, es una figura al tempo del preset.
+- **Speeds** fija a qué velocidad suenan los trozos: **1/2x** es una octava abajo, **2x** una octava arriba y **4x** dos octavas arriba. Elige tantas como quieras, y los trozos se las reparten.
+- **Reverse** reproduce los trozos al revés.
+- **Envelope** fija cómo empieza y termina cada trozo: **Swell** lo hace entrar poco a poco, **Even**, en el centro, lo mantiene uniforme, y **Pluck** lo inicia de golpe y lo deja apagarse.
+- **Slide**, en Loops, desliza el tono de cada loop de una de las velocidades elegidas a otra mientras suena, o una octava abajo si solo hay una.
+- **Order**, en Slicer, elige uno de 99 órdenes para las porciones, cada uno con sus propias velocidades y silencios. El mismo número da siempre el mismo orden, y se guarda con tu configuración. **Shuffle** elige otro al azar.
+- **Crush**, **Filter**, **Resonance**, el vibrato (**Rate** y **Depth**) y **Reverb** dan forma a los trozos y no tocan tu sonido seco. Crush los hace más ásperos. La reverb puede ser **Room**, **Hall** o **Cloud**, que va creciendo y es la que más dura.
+- **Level** fija el volumen de los trozos, y **Mix** equilibra el sonido seco y los trozos, de solo seco a solo trozos.
+- **Hold**, un pedal de pie propio junto al del efecto, mantiene el efecto en marcha sobre una nota, para que toques encima en seco: por ejemplo, mantén una nota grave en Drone y haz un solo por encima. Písalo mientras suena una nota para mantener esa nota. O písalo primero: su luz parpadea mientras espera a que toques, y se queda encendida cuando ya tiene la nota. Las notas rápidas se mantienen juntas, como una frase. Puedes seguir cambiando Mode y todos los demás controles mientras se mantiene una nota. Vuelve a pisar Hold para soltarla. Al apagar el efecto también se apaga Hold, y no se guarda con tu configuración.
+- La imagen de la ventana muestra lo que tus ajustes hacen con dos notas de ejemplo, tocadas en las líneas verticales grises. Cada barra es un trozo: de izquierda a derecha es el tiempo, más arriba es más rápido y más brillante es más fuerte. En Slicer muestra el orden que has elegido. Texture y Stutter dejan mucho al azar, así que ahí es solo un ejemplo, y lo que oyes es distinto cada vez.
+- Al volver a activarlo, Granular empieza sin nada grabado.
+- Sin latencia. Usa poca CPU.
+
 ## Reverb
 
 Una reverberación estéreo suave para el día a día, desde una sala pequeña hasta un gran auditorio, ajustada para sintetizadores y otros sonidos sostenidos. Su salida es estéreo, con una entrada mono o estéreo, así que un sintetizador mono también tiene reverberación estéreo.
