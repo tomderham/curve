@@ -288,7 +288,7 @@ static String getTooltipForProcessor (const AudioProcessor& processor)
     if (name == "NAM Capture")
         return "NAM Capture: Makes a NAM model of the plug-ins connected from its output to its input";
     if (name == "Guitar Amp")
-        return "Guitar Amp: Four tube amps, two British and two American; put a cabinet after it";
+        return "Guitar Amp: Five tube amps, three British and two American; put a cabinet after it";
     if (name == "Bass Amp")
         return "Bass Amp: A tube and a solid-state bass amp; put a cabinet after it";
     if (name == "NAM Loader")
