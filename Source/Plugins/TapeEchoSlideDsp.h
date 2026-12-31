@@ -320,6 +320,12 @@ constexpr double playbackUp = 7.0, playbackDown = 11.0;
 /** The record head's current (A peak): until the last transistor cuts off, and until it saturates. */
 constexpr double recordCutOff = 0.77e-3, recordSaturation = 1.2e-3;
 
+/** The record amp's gain over the solved circuit's, which the first transistor's own gain sets (the
+    service manual says so), and the drawing doesn't give. By the manual's alignment the repeats
+    fade with Sustain at 6 to 7 and hold at 7 to 8, and so does a unit heard: with this, they run
+    away from about 7. */
+constexpr double recordGain = 0.668;
+
 //==============================================================================
 // The heads and the tape
 
@@ -414,9 +420,9 @@ struct SlideLosses
 struct Controls
 {
     double delay = 0.4;          // the slide's position
-    double sustain = 0.35;
+    double sustain = 0.45;
     double volume = 0.5;         // Echo Volume: dry to echo
-    double recordLevel = 0.59;   // the echo as loud as the dry, as the manual sets it
+    double recordLevel = 0.71;   // the echo as loud as the dry, as the manual sets it
     double wear = 0.2;
     bool bright = false;
     bool noise = false;
@@ -622,7 +628,7 @@ public:
                 net.setSource (ch.record.fet, id * Fet::drainOhms);
                 net.setSource (ch.record.echo, echo);
                 net.step();
-                const double current = RecordNetwork::headCurrent (net.voltage (RecordNetwork::base4), net.voltage (RecordNetwork::emitter4));
+                const double current = recordGain * RecordNetwork::headCurrent (net.voltage (RecordNetwork::base4), net.voltage (RecordNetwork::emitter4));
 
                 // The record amp's limits and the tape, oversampled
                 double fast[oversampling];

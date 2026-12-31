@@ -57,7 +57,7 @@ public:
     enum Model { threeHeads, slidingHead };
 
     /** Sliding Head's controls to begin with; Record Level's is where the echo is as loud as the dry. */
-    static constexpr float defaultSlideDelay = 350.0f, defaultSustain = 30.0f, defaultEchoVolume = 20.0f, defaultRecordLevel = 59.0f;
+    static constexpr float defaultSlideDelay = 350.0f, defaultSustain = 44.0f, defaultEchoVolume = 20.0f, defaultRecordLevel = 71.0f;
 
     TapeEchoNode();
     ~TapeEchoNode() override;

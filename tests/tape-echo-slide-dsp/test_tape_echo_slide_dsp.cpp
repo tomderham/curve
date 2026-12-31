@@ -237,10 +237,10 @@ void echoTests()
     checkRange ("Bright: the first echo at 5 kHz, re 1 kHz", gainDb (5000.0, wet) - gainDb (1000.0, wet), 2.5, 6.0);
 
     std::printf ("\nSustain\n");
-    const auto t0 = tail (0.40, 9.0), t1 = tail (0.55, 9.0), t2 = tail (1.0, 6.0);
-    checkRange ("at 4.0: decays (dB from second 1 to 8)", t0[8] - t0[1], -400.0, -10.0);
-    checkRange ("at 5.5: builds up and holds (dBFS)", t1[8], -30.0, 0.0);
-    checkRange ("at 10: held by the tape and the amps (dBFS)", t2[5], -20.0, 3.0);
+    const auto t0 = tail (0.60, 9.0), t1 = tail (0.78, 9.0), t2 = tail (1.0, 6.0);
+    checkRange ("at 6.0: decays (dB from second 1 to 8)", t0[8] - t0[1], -400.0, -10.0);
+    checkRange ("at 7.8: builds up and holds (dBFS)", t1[8], -30.0, 0.0);
+    checkRange ("at 10: held by the tape and the amps (dBFS)", t2[5], -24.0, 3.0);
 
     std::printf ("\nDistortion (1 kHz, the echo)\n");
     checkRange ("third harmonic, -34 dBFS in (dB)", harmonicDb (3, -34.0), -90.0, -40.0);

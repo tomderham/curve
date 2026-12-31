@@ -362,7 +362,7 @@ public:
 
         setUpKnob (delaySlider, delayLabel, "Echo Delay", TapeEchoNode::defaultSlideDelay, "Delay time; moving it bends the echoes' pitch");
         setUpKnob (slideDivisionSlider, slideDivisionLabel, "Echo Delay", (double) TapeEchoNode::defaultDivision, "Delay as a note value");
-        setUpKnob (sustainSlider, sustainLabel, "Echo Sustain", TapeEchoNode::defaultSustain, "How many repeats; from about 46% they build up by themselves");
+        setUpKnob (sustainSlider, sustainLabel, "Echo Sustain", TapeEchoNode::defaultSustain, "How many repeats; from about 70% they build up by themselves");
         setUpKnob (echoVolumeSlider, echoVolumeLabel, "Echo Volume", TapeEchoNode::defaultEchoVolume, "From dry only, through both at 50%, to echoes only");
         setUpKnob (recordLevelSlider, recordLevelLabel, "Record Level", TapeEchoNode::defaultRecordLevel, "Level onto the tape; higher makes the echoes louder and dirtier");
 
