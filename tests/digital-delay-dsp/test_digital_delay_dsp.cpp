@@ -127,6 +127,32 @@ double levelAt (const std::vector<float>& x, double rate, double from, double se
     return 2.0 * std::sqrt (re * re + im * im) / wsum;
 }
 
+/** The worst of a tone's harmonics to fold back under 16 kHz, re the tone, in the last second. hz is
+    whole, so that they land on whole Hz. */
+double foldedBack (const std::vector<float>& x, int rate, int hz)
+{
+    const auto level = [&] (int at)
+    {
+        double re = 0.0, im = 0.0;
+        for (int n = 0; n < rate; ++n)
+        {
+            const double p = 2.0 * pi * (double) ((long long) n * at % rate) / rate;
+            const double v = (double) x[x.size() - (size_t) rate + (size_t) n];
+            re += v * std::cos (p);
+            im += v * std::sin (p);
+        }
+        return std::sqrt (re * re + im * im);
+    };
+    double worst = 0.0;
+    for (int h = 2; h <= 60; ++h)
+    {
+        const int at = std::min (h * hz % rate, rate - h * hz % rate);
+        if (h * hz > rate / 2 && at > 20 && at < 16000 && at % hz != 0)
+            worst = std::max (worst, level (at));
+    }
+    return db (worst / level (hz));
+}
+
 const char* modelName (int m)    { return m == twelveBit ? "12-bit" : m == sixteenBit ? "16-bit" : "Clean"; }
 
 bool finiteAndBelow (const Stereo& s, float limit)
@@ -196,6 +222,32 @@ int main()
         checkRange (name, db (rms (loud.left, 48000.0, 0.5, 0.9) / (0.5 / std::sqrt (2.0))), -22.0, 0.0);
         std::snprintf (name, sizeof name, "%s, Drive +30 dB, -6 dBFS: 3rd harmonic (dB)", modelName (model));
         checkRange (name, harmonic (loud, 3), -20.0, -3.0);
+    }
+
+    {
+        const double rate = 48000.0;
+        auto c = wetOnly (clean, 0.1);
+        c.driveDb = 12.0;
+        checkRange ("Drive +12 dB, 4999 Hz at 0 dBFS: folded back (dB)", foldedBack (run (c, tone (rate, 1.3, 4999.0, 1.0f), rate).left, 48000, 4999), -300.0, -65.0);
+        c.driveDb = maxDriveDb;
+        checkRange ("Drive +30 dB, 4999 Hz at -12 dBFS: folded back (dB)", foldedBack (run (c, tone (rate, 1.3, 4999.0, 0.25f), rate).left, 48000, 4999), -300.0, -45.0);
+        checkRange ("Drive +30 dB, 1249 Hz at 0 dBFS: folded back (dB)", foldedBack (run (c, tone (rate, 1.3, 1249.0, 1.0f), rate).left, 48000, 1249), -300.0, -55.0);
+    }
+    for (int model : { twelveBit, sixteenBit, clean })
+    {
+        // The driven stage's delay comes off every repeat, not only the first
+        const double rate = 48000.0;
+        auto c = wetOnly (model, 0.1);
+        c.feedback = 0.8;
+        c.driveDb = 12.0;
+        const auto out = run (c, impulse (rate, 0.6, 0.02f), rate);
+        for (int k : { 1, 4 })
+        {
+            char name[96];
+            std::snprintf (name, sizeof name, "%s, Drive +12 dB: repeat %d late by (ms)", modelName (model), k);
+            checkRange (name, 1000.0 * (centroid (out.left, rate, 0.1 * k + 0.005, 0.1 * k + 0.015) - 0.1 * k - 0.01), -0.1,
+                        0.15 + (model == twelveBit ? 0.025 * k : 0.0));   // read at whole steps of its 20 kHz clock
+        }
     }
 
     std::printf ("\nBand (an echo's level re a 1 kHz one, dB)\n");

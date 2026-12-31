@@ -29,6 +29,7 @@
 */
 
 #pragma once
+#include "AveragedTanh.h"
 #include "SaturationDsp.h"
 
 #include <algorithm>
@@ -123,7 +124,8 @@ struct Rotor
 };
 
 //==============================================================================
-/** The cabinet's amp: a push-pull tube stage that rounds off evenly, at twice the sample rate. A
+/** The cabinet's amp: a push-pull tube stage that rounds off evenly, at twice the sample rate
+    and averaged between samples (AveragedTanh), so little of what it adds folds back. A
     steady sound of about referencePeak keeps its level whatever Drive is. */
 class Amp
 {
@@ -143,6 +145,7 @@ public:
         input.reset();
         output.reset();
         oversampler.reset();
+        shaper.reset (bias);
     }
 
     void setDrive (double drive) noexcept
@@ -159,7 +162,7 @@ public:
         double fast[2];
         oversampler.up (input.process (x), fast);
         for (auto& v : fast)
-            v = curve (pre.current * v);
+            v = (shaper.process (pre.current * v + bias) - centre()) / slope();
         return output.process (oversampler.down (fast)) * post.current;
     }
 
@@ -169,11 +172,14 @@ private:
 
     static double curve (double x) noexcept
     {
-        static const double centre = std::tanh (bias), slope = 1.0 - centre * centre;
-        return (std::tanh (x + bias) - centre) / slope;
+        return (std::tanh (x + bias) - centre()) / slope();
     }
 
+    static double centre() noexcept    { static const double c = std::tanh (bias); return c; }
+    static double slope() noexcept     { static const double s = 1.0 - centre() * centre(); return s; }
+
     SaturationDsp::Oversampler<2> oversampler;
+    AveragedTanh shaper;
     SaturationDsp::Biquad input, output;
     Smoothed pre, post;
     double smoothing = 0.0;

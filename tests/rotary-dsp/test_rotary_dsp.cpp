@@ -13,6 +13,7 @@
 #include <functional>
 #include <limits>
 #include <random>
+#include <tuple>
 #include <vector>
 
 using namespace RotaryDsp;
@@ -107,11 +108,53 @@ void changeTimes (Controls from, Controls to, double& hornSeconds, double& drumS
         if (std::abs (r.drumRpm() - end.drumRpm()) > 0.02 * std::abs (drum0 - end.drumRpm())) drumSeconds = (ms + 1) / 1000.0;
     }
 }
+
+/** The worst of a tone's harmonics to fold back under 16 kHz, re the tone, in the last second. hz is
+    whole, so that they land on whole Hz. */
+double foldedBack (const std::vector<float>& x, int hz)
+{
+    constexpr int hostRate = (int) rate;
+    const auto level = [&] (int at)
+    {
+        double re = 0.0, im = 0.0;
+        for (int n = 0; n < hostRate; ++n)
+        {
+            const double p = 2.0 * pi * (double) ((long long) n * at % hostRate) / hostRate;
+            const double v = (double) x[x.size() - (size_t) hostRate + (size_t) n];
+            re += v * std::cos (p);
+            im += v * std::sin (p);
+        }
+        return std::sqrt (re * re + im * im);
+    };
+    double worst = 0.0;
+    for (int h = 2; h <= 60; ++h)
+    {
+        const int at = std::min (h * hz % hostRate, hostRate - h * hz % hostRate);
+        if (h * hz > hostRate / 2 && at > 20 && at < 16000 && at % hz != 0)
+            worst = std::max (worst, level (at));
+    }
+    return dbOf (worst / level (hz));
+}
 }
 
 int main()
 {
-    std::printf ("Rotors\n");
+    std::printf ("The amp: a sine's harmonics folded back under 16 kHz (dB)\n");
+    for (const auto& [amp, hz, most] : { std::tuple { 0.25, 4999, -45.0 }, std::tuple { 1.0, 1249, -55.0 } })
+    {
+        Amp driven;
+        driven.setDrive (1.0);
+        driven.prepare (rate);
+        driven.reset();
+        auto x = sine (hz, amp, 1.5);
+        for (auto& v : x)
+            v = (float) driven.process (v);
+        char name[96];
+        std::snprintf (name, sizeof name, "Drive 100%%, %d Hz at %.0f dBFS", hz, dbOf (amp));
+        checkRange (name, foldedBack (x, hz), -300.0, most);
+    }
+
+    std::printf ("\nRotors\n");
     {
         Controls slow, fast;
         fast.fast = true;

@@ -37,7 +37,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "AveragedTanh.h"
 #include "DuckerDsp.h"
+#include "ExciterDsp.h"
 
 //==============================================================================
 /**
@@ -63,7 +65,9 @@
     level made up so a guitar comes out about as loud (K-weighted, over the guitar's band): the
     more Drive, the more the repeats saturate and sustain, and the quieter parts come up. It
     eases in over the first 6 dB, so at 0 it's out. The feedback is mixed in through a stage that runs smoothly into
-    the converters' full scale, so they never clip.
+    the converters' full scale, so they never clip. The driven stage runs at twice the host rate,
+    averaged between samples (AveragedTanh), so that little of what it adds folds back. That takes
+    15 samples, which come off the delay whatever Drive is.
 
     Modes: Mono (the input summed, one delay, to both sides); Stereo (left and right each their
     own, the right at Right times Time); Ping-Pong (the input summed into the left, whose output
@@ -160,13 +164,30 @@ inline float saturate (float x) noexcept
     return std::copysign (0.7f + 0.3f * std::tanh ((a - 0.7f) / 0.3f), x);
 }
 
-/** The driven input stage's curve: tanh, offset so it bends sooner one way, with a slope of 1 at 0. */
-inline double driveCurve (double u) noexcept
+/** The driven input stage: tanh, offset so it bends sooner one way, with a slope of 1 at 0, at
+    twice the host rate. It's `delay` samples late. */
+class DriveStage
 {
-    constexpr double bias = 0.25;
-    const double t = std::tanh (bias);
-    return (std::tanh (u + bias) - t) / (1.0 - t * t);
-}
+public:
+    static constexpr int delay = ExciterDsp::latencySamples;
+
+    void reset() noexcept
+    {
+        twiceRate = {};
+        shaper.reset (bias);
+    }
+
+    double process (double x, double gain) noexcept
+    {
+        static const double centre = std::tanh (bias), slope = 1.0 - centre * centre;
+        return twiceRate.process (x, [&] (double v) { return (shaper.process (gain * v + bias) - centre) / slope; });
+    }
+
+private:
+    static constexpr double bias = 0.25;
+    ExciterDsp::TwiceRate twiceRate;
+    AveragedTanh shaper;
+};
 
 /** The driven stage's make-up, in dB, for each 3 dB of Drive: what brings a guitar's notes (A
     strings' 110, 220 and 440 Hz with their harmonics, peaking at -18 dBFS) out as loud as they
@@ -361,6 +382,10 @@ public:
         previous = latest = signals = {};
         compressorEnvelope = {};
         for (auto& e : expanderEnvelope) e.fill (0.0f);
+        for (auto& d : driveStage) d.reset();
+        for (auto& r : inputRing) r.fill (0.0f);
+        for (auto& r : sourceRing) r.fill (0.0f);
+        lagAt = 0;
         couplingIn = couplingOut = {};
         reverseAt = {};
         reverseEnd = {};
@@ -548,12 +573,14 @@ private:
     }
 
     /** How late the converters make each repeat, in converter samples: the interpolators going in
-        (in host samples) and coming out, and the two filters. Clean: one sample. */
+        (in host samples) and coming out, and the two filters. Clean: one sample. And the drive
+        stage's delay, which everything going in waits for. */
     double lateness() const noexcept
     {
+        const double drive = DriveStage::delay * step;
         if (! spec.converters)
-            return 1.0;
-        return Interpolator::half * (step + 1.0) + 2.0 * ConverterFilter::delaySeconds (bandHz(), spec.steep) * clock;
+            return 1.0 + drive;
+        return drive + Interpolator::half * (step + 1.0) + 2.0 * ConverterFilter::delaySeconds (bandHz(), spec.steep) * clock;
     }
 
     double bandHz() const noexcept    { return std::min (spec.bandOverRate * clock, 0.45 * sampleRate); }
@@ -698,18 +725,24 @@ private:
         }
 
         sentAt = (sentAt + 1) & 63;
+        lagAt = (lagAt + 1) & 15;
         for (int c = 0; c < lineCount; ++c)
         {
             const auto i = (size_t) c;
-            float x = in[i];
+            // The input and the feedback both wait for the drive stage, in or out, so that every
+            // repeat is as late as the first, and lateness() can take it off
+            inputRing[i][(size_t) lagAt] = in[i];
+            sourceRing[i][(size_t) lagAt] = source[i];
+            const auto lagged = (size_t) ((lagAt - DriveStage::delay) & 15);
+            float x = inputRing[i][lagged];
             if (gains.driven > 0.0f)
-                x += gains.driven * (gains.makeup * (float) driveCurve ((double) gains.drive * x) - x);
+                x += gains.driven * (gains.makeup * (float) driveStage[i].process ((double) in[i], (double) gains.drive) - x);
             // Coupled out through a capacitor: the asymmetry's DC goes no further
             const float coupled = x - couplingIn[i] + couplingPole * couplingOut[i];
             couplingIn[i] = x;
             couplingOut[i] = coupled;
             x = coupled;
-            float s = saturate (x + gains.feedback * source[i]);
+            float s = saturate (x + gains.feedback * sourceRing[i][lagged]);
             float low, high;
             if (highCutOn) { highCut[i].process (s, low, high); s = low; }
             if (lowCutOn)  { lowCut[i].process (s, low, high); s = high; }
@@ -817,7 +850,9 @@ private:
                 const double window = std::max (8.0, b);
                 const double at = reverseAt[c];
                 const double end = reverseEnd[c] > 0.0 ? reverseEnd[c] : window;
-                const double p = late + 2.0 * at + std::min (depth, 0.2 * window) * lfo;
+                // Backwards, what waits for the drive stage is behind the read, not ahead of it. That
+                // can ask for a few samples not yet written, where the fade has it silent
+                const double p = late - 2.0 * DriveStage::delay * step + 2.0 * at + std::min (depth, 0.2 * window) * lfo;
                 const float v = decode (readAt (c, between ? p : std::round (p)), expanderEnvelope[c][envelope]);
                 const double fade = reverseFade (window);
                 const double edge = std::max (0.0, std::min (at, end - at));
@@ -961,6 +996,9 @@ private:
     std::array<std::vector<float>, 2> memory;
     int mask = 0, write = 0;
     int written = 0;   // since the reset, up to the memory's size
+    std::array<DriveStage, 2> driveStage;
+    std::array<std::array<float, 16>, 2> inputRing {}, sourceRing {};
+    int lagAt = 0;
     std::array<ConverterFilter, 2> antiAlias;
     std::array<ConverterFilter, 3> reconstruction;
     std::array<Svf, 2> highCut, lowCut, sweep;
