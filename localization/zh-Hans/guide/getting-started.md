@@ -4,7 +4,7 @@ Curve 需要 macOS Sonoma 14.2 或更高版本，支持 Apple 芯片或 Intel �
 
 ## 安装 Curve
 
-1. 从[最新发行版本](https://github.com/tomderham/curve/releases)下载 Curve。
+1. 从[最新发行版本](https://github.com/tomderham/curve/releases/latest/download/Curve_Installer.dmg)下载 Curve。
 2. 打开磁盘映像，将 `Curve.app` 拖到旁边的“应用程序”文件夹。
 3. 从“应用程序”文件夹打开 Curve。如果从磁盘映像打开，Curve 会提出将自己移到那里：点按 Move to Applications。
 

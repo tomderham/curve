@@ -2,7 +2,7 @@
 
 # Curve
 
-[Website](https://tomderham.github.io/curve/) · [Download](https://github.com/tomderham/curve/releases/latest) · [Help](https://tomderham.github.io/curve/help/)
+[Website](https://tomderham.github.io/curve/) · [Download](https://github.com/tomderham/curve/releases/latest/download/Curve_Installer.dmg) · [Help](https://tomderham.github.io/curve/help/)
 
 **Hear it right. Play it live.** Curve is a free, open-source app that puts effects, loops and amps in your Mac's menu bar, for your instruments and for everything your Mac plays. Chain as many as you like, along with your own AU and VST3 plug-ins, and save every chain as a preset.
 
@@ -59,7 +59,7 @@ Curve works on whatever your Mac plays: a streaming service, your own library, a
 
 <img src="docs/guide/images/editor@2x.png" width="500" alt="Curve's editor: Audio Input into Drive, Amp and Digital Delay, then the Master."> <img src="docs/guide/images/menu-bar-panel@2x.png" width="310" alt="The menu bar panel, with presets, the Master's presets and plug-in switches.">
 
-1. Download Curve from the [latest release](https://github.com/tomderham/curve/releases/latest), copy it to your Applications folder and open it. It lives in your menu bar:
+1. [Download Curve](https://github.com/tomderham/curve/releases/latest/download/Curve_Installer.dmg) ([what's new](https://github.com/tomderham/curve/releases/latest)), copy it to your Applications folder and open it. It lives in your menu bar:
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-icon-white.png">
      <img src="docs/images/menu-bar-icon-black.png" width="22" height="22" alt="Curve's menu bar icon, a disc with a curve cut out of it">

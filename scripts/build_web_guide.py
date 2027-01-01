@@ -17,7 +17,7 @@ from build_site import BASE_URL, LOCALIZATION, NATIVE_NAMES, ROOT, SITE
 
 GUIDE = ROOT / "docs" / "guide"
 LANGUAGES = {"en": "English", **NATIVE_NAMES}
-DOWNLOAD_URL = "https://github.com/tomderham/curve/releases/latest"
+DOWNLOAD_URL = "https://github.com/tomderham/curve/releases/latest/download/Curve_Installer.dmg"
 DESCRIPTION_LENGTH = 160
 
 PAGE_TEMPLATE = """<!doctype html>

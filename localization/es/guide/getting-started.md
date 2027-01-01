@@ -4,7 +4,7 @@ Curve necesita macOS Sonoma 14.2 o posterior, en Apple silicon o Intel.
 
 ## Instalar Curve
 
-1. Descarga Curve desde la [última versión publicada](https://github.com/tomderham/curve/releases).
+1. Descarga Curve desde la [última versión publicada](https://github.com/tomderham/curve/releases/latest/download/Curve_Installer.dmg).
 2. Abre la imagen de disco y arrastra `Curve.app` a la carpeta Aplicaciones que aparece a su lado.
 3. Abre Curve desde tu carpeta Aplicaciones. Si lo abres desde la imagen de disco, Curve se ofrece a moverse allí: haz clic en Move to Applications.
 

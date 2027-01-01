@@ -86,6 +86,7 @@
   "Put it in your menu bar": "メニューバーに加えましょう",
   "Free, open source, and no account to make.": "無料のオープンソース。アカウント登録も不要です。",
   "macOS 14.2 or later, on Apple silicon or Intel": "macOS 14.2以降、AppleシリコンまたはIntel",
+  "What’s new in this version": "このバージョンの新機能",
   "Questions, ideas, or a preset to show off? <a href=\"forum/\">Join us on the Curve Forum</a>.": "質問、アイデア、自慢のプリセットはありますか？<a href=\"forum/\">Curveフォーラムにご参加ください</a>。",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a>. <a href=\"https://github.com/tomderham/curve\">See the code</a>, <a href=\"help/\">read the guide</a> or <a href=\"forum/\">ask on the forum</a>.": "Curveは<a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a>のオープンソースです。<a href=\"https://github.com/tomderham/curve\">コードを見る</a>、<a href=\"help/\">ガイドを読む</a>、または<a href=\"forum/\">フォーラムで質問する</a>。",
   "Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href=\"help/curve-plugins.html#product-names\">more about product names</a>.": "CurveのエフェクトはCurve独自のモデルです。元になった製品の名称は各所有者に帰属し、各所有者はCurveと関係ありません：<a href=\"help/curve-plugins.html#製品名について\">製品名について</a>。",

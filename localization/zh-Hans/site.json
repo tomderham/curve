@@ -86,6 +86,7 @@
   "Put it in your menu bar": "把它放进菜单栏",
   "Free, open source, and no account to make.": "免费、开源，无需注册账户。",
   "macOS 14.2 or later, on Apple silicon or Intel": "macOS 14.2 或更高版本，支持 Apple 芯片或 Intel",
+  "What’s new in this version": "此版本的新功能",
   "Questions, ideas, or a preset to show off? <a href=\"forum/\">Join us on the Curve Forum</a>.": "有问题、点子，或想展示的预设？<a href=\"forum/\">欢迎加入 Curve 论坛</a>。",
   "Curve is open source under the <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a>. <a href=\"https://github.com/tomderham/curve\">See the code</a>, <a href=\"help/\">read the guide</a> or <a href=\"forum/\">ask on the forum</a>.": "Curve 依据 <a href=\"https://github.com/tomderham/curve/blob/main/LICENSE\">AGPLv3</a> 开源。<a href=\"https://github.com/tomderham/curve\">查看代码</a>、<a href=\"help/\">阅读指南</a>或<a href=\"forum/\">在论坛提问</a>。",
   "Curve’s effects are its own models. The names of the products they’re based on belong to their owners, who have no connection with Curve: <a href=\"help/curve-plugins.html#product-names\">more about product names</a>.": "Curve 的效果器均为自行开发的模型。其所依据的产品名称归各自所有者所有，这些所有者与 Curve 无关：<a href=\"help/curve-plugins.html#产品名称\">进一步了解产品名称</a>。",
