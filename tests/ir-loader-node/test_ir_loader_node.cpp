@@ -434,6 +434,34 @@ int main()
         check ("plays on after a NaN and an infinity", std::abs (out.getSample (0, 10) - 0.5f) < 1.0e-3f && std::abs (out.getSample (1, 10) - 0.5f) < 1.0e-3f);
     }
 
+    std::printf ("Rendering to a file\n");
+    {
+        const auto f = folder.getChildFile ("render.wav");
+        writeWav (f, { click (64, 0, 1.0f) }, 48000.0);
+
+        // The first block, with the file asked for only just before
+        const auto first = [&] (bool settles)
+        {
+            IRLoaderNode node;
+            node.getAutoLevelParameter().set (0.0f);
+            node.setFile (f);
+            node.prepareToPlay (48000.0, 64);
+            if (settles)
+                node.settleForRender();
+            else
+                node.waitUntilLoaded (5000);
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> buffer (2, 64);
+            buffer.clear();
+            buffer.setSample (0, 0, 1.0f);
+            buffer.setSample (1, 0, 1.0f);
+            node.processBlock (buffer, midi);
+            return buffer.getSample (0, 0);
+        };
+        check ("playing live, a new IR fades in", first (false) < 0.1f);
+        check ("rendering, it's heard whole from the first sample", std::abs (first (true) - 1.0f) < 0.001f);
+    }
+
     std::printf ("Presets\n");
     {
         const auto presetFolder = folder.getChildFile ("presets");

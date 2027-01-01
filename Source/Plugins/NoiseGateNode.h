@@ -16,6 +16,7 @@
 
 #include <JuceHeader.h>
 #include "InternalParameter.h"
+#include "SteadyLatency.h"
 #include "EffectPresets.h"
 #include "NoiseGateDsp.h"
 #include "WindowViews.h"
@@ -45,11 +46,13 @@
 
     It has its own bypass, so its window can have a Bypass button; Curve's bypass drives the same
     parameter. Bypassed there's no latency. Without Lookahead, switching it fades over 15 ms; with it,
-    the output dips to silence as the latency changes, as it does when Lookahead is switched.
+    the output dips to silence as the latency changes, as it does when Lookahead is switched. As a Curve FX
+    plug-in it keeps its latency while bypassed (see SteadyLatency.h), so it only fades.
 */
 class NoiseGateNode : public juce::AudioPluginInstance,
                       public Curve::HasLiveView,
                       public Curve::HasEffectPresets,
+                      public Curve::HasSteadyLatency,
                       private juce::AudioProcessorParameter::Listener,
                       private juce::AsyncUpdater
 {
@@ -175,6 +178,7 @@ private:
     double currentSampleRate = 48000.0;
     float bypassMix = 0.0f;                     // 0 processing, 1 passing the input through
     juce::AudioBuffer<float> dryBuffer;
+    DryDelay dryDelay;                          // fed only if it keeps its latency while bypassed
     // The latency running, and the bypass it's for. A change of latency dips to silence (dipGain), switches,
     // and stays silent until the gate's delay has filled (dipHold samples)
     int runningLatency = 0, dipHold = 0;

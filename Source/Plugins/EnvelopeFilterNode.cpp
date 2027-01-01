@@ -139,7 +139,7 @@ public:
                                   "Wah pedal" });
         makeGroup (sourceGroup, "source", "Source", { "Envelope", "Pedal", "LFO" }, 2,
                                  { "Your playing moves the filter",
-                                   "Position moves the filter. Map an expression pedal with MIDI Learn",
+                                   "Position moves the filter. " + Curve::mapPedalHint(),
                                    "The LFO moves the filter" });
 
         // The models' knobs
@@ -165,7 +165,7 @@ public:
         addKnob ("wahAttack", "Attack", "How slowly the wah opens");
         addKnob ("wahRelease", "Release", "How slowly the wah closes");
 
-        addKnob ("position", "Position", "0% is heel down, 100% toe down. Map an expression pedal with MIDI Learn");
+        addKnob ("position", "Position", "0% is heel down, 100% toe down. " + Curve::mapPedalHint());
         addKnob ("lfoRate", "Rate", "LFO speed");
         addKnob ("lfoDepth", "Depth", "How far the LFO moves the filter");
         addKnob ("synthLfoDepth", "LFO Depth", "How far the LFO moves the filter, level or both; 0 is off");

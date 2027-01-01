@@ -1668,10 +1668,11 @@ void MainHostWindow::addPluginsToMenu (PopupMenu& m, bool forReplacing)
 
     auto pluginDescriptions = knownPluginList.getTypes();
 
-    // This avoids showing the internal types again later on in the list
+    // This avoids showing the internal types again later on in the list, or as the plug-ins for
+    // other hosts that they also come as
     pluginDescriptions.removeIf ([] (PluginDescription& desc)
     {
-        return desc.pluginFormatName == InternalPluginFormat::getIdentifier();
+        return desc.pluginFormatName == InternalPluginFormat::getIdentifier() || CurveFxPlugins::isOne (desc);
     });
 
     auto tree = KnownPluginList::createTree (pluginDescriptions, pluginSortMethod);

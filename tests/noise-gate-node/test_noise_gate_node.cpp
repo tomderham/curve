@@ -158,12 +158,15 @@ static void testBypass()
     checkRange ("on again: the noise is muted (dBFS)", rig.run (0.5, -200.0, 0.0), -240.0, -150.0);
 }
 
-/** With Lookahead, bypassing drops the latency, and neither switch clicks. */
-static void testBypassWithLookahead()
+/** With Lookahead, bypassing drops the latency, or keeps it as a Curve FX plug-in does, and neither
+    switch clicks. */
+static void testBypassWithLookahead (bool keepsLatency)
 {
-    std::printf ("\nBypass with Lookahead\n");
+    std::printf ("\nBypass with Lookahead%s\n", keepsLatency ? ", keeping the latency" : "");
+    const int bypassedLatency = keepsLatency ? 240 : 0;
     const auto pump = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (50); };
     NoiseGateNode gate;
+    gate.setKeepsLatencyWhenBypassed (keepsLatency);
     gate.setRateAndBufferSizeDetails (rate, blockSize);
     gate.prepareToPlay (rate, blockSize);
     juce::MidiBuffer midi;
@@ -215,7 +218,9 @@ static void testBypassWithLookahead()
     gate.parameter ("lookahead").set (1.0f);
     expect ("Lookahead switched on", 240);
     gate.parameter ("bypass").set (1.0f);
-    expect ("Bypassed", 0);
+    expect ("Bypassed", bypassedLatency);
+    if (keepsLatency)
+        checkRange ("exactly the input", differs (240), 0.0, 0.0);
     gate.parameter ("bypass").set (0.0f);
     expect ("On again", 240);
     gate.parameter ("lookahead").set (0.0f);
@@ -223,7 +228,7 @@ static void testBypassWithLookahead()
     gate.parameter ("bypass").set (1.0f);
     expect ("Bypassed without Lookahead", 0);
     gate.parameter ("lookahead").set (1.0f);
-    expect ("Lookahead switched on while bypassed", 0);
+    expect ("Lookahead switched on while bypassed", bypassedLatency);
 }
 
 static void testCalibrationAndState()
@@ -289,7 +294,8 @@ int main()
     testModels();
     testLatency();
     testBypass();
-    testBypassWithLookahead();
+    testBypassWithLookahead (false);
+    testBypassWithLookahead (true);
     testCalibrationAndState();
     std::printf ("\n%s: %d failure%s\n", failures == 0 ? "PASSED" : "FAILED", failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

@@ -260,7 +260,7 @@ std::vector<WidenerNode::Copy> WidenerNode::previewCopies() const
 
 int WidenerNode::latencyFor (int model, bool bypassed) const noexcept
 {
-    if (bypassed || model != doubleModel || qualityParam->getIndex() != (int) WidenerDsp::Quality::studio)
+    if ((bypassed && ! keepsLatencyWhenBypassed()) || model != doubleModel || qualityParam->getIndex() != (int) WidenerDsp::Quality::studio)
         return 0;
     return (int) std::lround (WidenerDsp::studioLatencySeconds * currentSampleRate);
 }
@@ -283,6 +283,7 @@ void WidenerNode::prepareToPlay (double sampleRate, int samplesPerBlock)
     soundIsMono.store (false, std::memory_order_relaxed);
     updateControls();
     dryBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
+    dryDelay.prepare (keepsLatencyWhenBypassed() ? 2 : 0, (int) std::lround (WidenerDsp::studioLatencySeconds * currentSampleRate));
     modelBuffer.setSize (2, juce::jmax (1, samplesPerBlock));
     // Allocates their delay lines and designs the decorrelators, off the audio thread
     doubler.prepare (currentSampleRate);
@@ -300,6 +301,7 @@ void WidenerNode::reset()
     updateControls();
     for (int m = 0; m < models; ++m)
         resetModel (m);
+    dryDelay.reset();
 }
 
 void WidenerNode::resetModel (int model) noexcept
@@ -466,7 +468,15 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     {
         const int length = juce::jmin (chunk, numSamples - start);
 
-        if (bypassMix >= 1.0f && runningBypassed)
+        // With latency to keep, it runs on while bypassed, so it's ready when switched back on
+        const bool keepsLatency = keepsLatencyWhenBypassed(), runsOn = keepsLatency && runningLatency > 0;
+        if (keepsLatency)
+        {
+            const float* in[] = { buffer.getReadPointer (0, start), buffer.getReadPointer (monoInput ? 0 : 1, start) };
+            dryDelay.process (in, dryBuffer.getArrayOfWritePointers(), 2, length, runningLatency);
+        }
+
+        if (bypassMix >= 1.0f && runningBypassed && ! runsOn)
         {
             // Bypassed and faded out: the input passes through (to both sides, from a mono input)
             if (monoInput)
@@ -476,11 +486,12 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         else
         {
             // Switched back on: from clean state, rather than what was left when it was switched off
-            if (bypassMix >= 1.0f)
+            if (bypassMix >= 1.0f && ! runsOn)
                 resetModel (activeModel);
 
             const bool fading = bypassMix > 0.0f || runningBypassed;
-            if (fading)
+            const bool isOff = bypassMix >= 1.0f && runningBypassed;
+            if (fading && ! keepsLatency)
             {
                 dryBuffer.copyFrom (0, 0, buffer, 0, start, length);
                 dryBuffer.copyFrom (1, 0, buffer, monoInput ? 0 : 1, start, length);
@@ -488,7 +499,12 @@ void WidenerNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 
             processEffect (buffer, start, length, monoInput);
 
-            if (fading)
+            if (isOff)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    buffer.copyFrom (ch, start, dryBuffer, ch, 0, length);   // exactly
+            }
+            else if (fading)
             {
                 float mix = bypassMix;
                 for (int n = 0; n < length; ++n)

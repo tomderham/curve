@@ -347,6 +347,18 @@ public:
     /** Whether the window can be set to show less (see HasWindowViews). */
     bool hasViews() const noexcept { return viewsOwner != nullptr; }
 
+    /** From now on the window always shows every control, in the full layout, only larger or smaller:
+        it has no views, and none of the layouts for narrow and small windows. For another host's
+        window, which there's only one of. */
+    void setAlwaysFull()
+    {
+        alwaysFull = true;
+        viewsOwner = nullptr;
+        bypassSwitch.onMenu = nullptr;
+        content.removeMouseListener (&labelClicks);
+        setBaseSizes (wideSize);
+    }
+
     /** What the window's set to show. */
     WindowView getView() const noexcept { return view; }
 
@@ -493,7 +505,7 @@ public:
             placeTopBar();
         }
 
-        compact = hasBypassSwitch && wanted != WindowView::live;
+        compact = canBeCompact() && wanted != WindowView::live;
 
         if (compact && wanted == WindowView::all)
             compact = ! (! useReduced ? fullIsUsable
@@ -590,6 +602,9 @@ protected:
     void setBaseSizes (juce::Point<int> wideBase, juce::Point<int> narrowBase = {},
                        juce::Point<int> reducedWide = {}, juce::Point<int> reducedNarrow = {})
     {
+        if (alwaysFull)
+            narrowBase = reducedWide = reducedNarrow = {};
+
         wideSize = wideBase;
         narrowSize = narrowBase;
         reducedWideSize = reducedWide;
@@ -1022,7 +1037,7 @@ private:
             // The scale the full layout stops being shown at, if it does; under it, the window comes
             // gradually out of shape. With a narrow layout, over it, as its shape chooses the layout
             const bool hasNarrowLayout = ! editor.narrowSize.isOrigin();
-            const bool fullAtAnySize = editor.reducedWideSize.isOrigin() && ! editor.hasBypassSwitch && ! hasNarrowLayout;
+            const bool fullAtAnySize = editor.reducedWideSize.isOrigin() && ! editor.canBeCompact() && ! hasNarrowLayout;
             float lowest = 1.0f;
             if (fullAtAnySize)
                 lowest = 0.0f;
@@ -1119,6 +1134,9 @@ private:
         float lastScale = 1.0f, fromScale = 1.0f, startScale = 1.0f;
     };
 
+    /** Whether it shows only the bypass switch once it's small. */
+    bool canBeCompact() const noexcept { return hasBypassSwitch && ! alwaysFull; }
+
     /** The height the name over the controls takes, in a window this high. */
     static int nameStripFor (int windowHeight) { return juce::jlimit (18, 28, windowHeight / 7); }
 
@@ -1210,7 +1228,7 @@ private:
     {
         largest.x = juce::jmax (largest.x, wideSize.x, narrowSize.x);
         largest.y = juce::jmax (largest.y, wideSize.y, narrowSize.y);
-        if (hasBypassSwitch)
+        if (canBeCompact())
         {
             limits.setSizeLimits (minimumWidth, minimumHeight, 3 * largest.x, 3 * largest.y);
         }
@@ -1253,6 +1271,7 @@ private:
     juce::Point<int> baseSize, narrowSize, reducedWideSize, reducedNarrowSize, largest;
     juce::Point<float> wideStretch { 1.0f, 1.0f }, narrowStretch { 1.0f, 1.0f };
     const bool hasBypassSwitch, hasTitleRowSwitch, hasPresets;
+    bool alwaysFull = false;
     juce::Colour accent { juce::Colours::transparentBlack };
     juce::String compactName;
     bool namedByWindow = false, namedAboveControls = false;

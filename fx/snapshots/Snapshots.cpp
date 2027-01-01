@@ -21,13 +21,16 @@
 // With --text-fit instead of a folder, draws nothing, and checks that the text in each window fits
 // (see TextFit.h), or only one effect's, if it's named after it; --list names them all.
 // --window-stretch checks how windows that stretch are dragged (see WindowStretch.h).
-// tests/editor-text-fit runs both.
+// --resize-handle checks the handle the plug-ins' windows have in other hosts (see ResizeHandle.h), of
+// one effect, if it's named, and draws it in a folder, if one's given after that.
+// tests/editor-text-fit runs them all.
 
 #include <JuceHeader.h>
 #include "UI/CurveLookAndFeel.h"
 #include "EffectPresetBar.h"
 #include "TextFit.h"
 #include "WindowStretch.h"
+#include "ResizeHandle.h"
 
 #define CURVE_SNAPSHOT_EFFECTS(X) \
     X (ABSwitch) X (Clipper) X (Compressor) X (Crossfeed) X (Delay) X (DigitalDelay) X (Granular) X (EnvelopeFilter) \
@@ -37,6 +40,12 @@
 
 // Those with no picture, but whose text is checked
 #define CURVE_TEXT_FIT_EFFECTS(X) X (Looper) X (NamLoader) X (Tuner)
+
+// Those that are plug-ins for other hosts too (see ../CMakeLists.txt)
+#define CURVE_FX_PLUG_INS(X) \
+    X (GuitarAmp) X (BassAmp) X (IRLoader) X (Drive) X (Saturation) X (Exciter) X (GraphicEq) X (Compressor) X (DeEsser) X (NoiseGate) \
+    X (Modulation) X (Phaser) X (Tremolo) X (Rotary) X (EnvelopeFilter) X (DigitalDelay) X (TapeEcho) X (Granular) X (Reverb) X (Pitch) \
+    X (Resonator) X (Widener) X (SpeakerEmulation) X (Chords) X (HarmonyIdeas) X (Looper)
 
 #include "ABSwitchNode.h"
 #include "ClipperNode.h"
@@ -74,6 +83,8 @@
 #include "LooperNode.h"
 #include "NamLoaderNode.h"
 #include "TunerNode.h"
+#include "ChordsNode.h"
+#include "HarmonyIdeasNode.h"
 
 juce::PropertiesFile* getUserSettings();
 juce::PropertiesFile* getUserSettings() { return nullptr; }
@@ -324,6 +335,17 @@ int main (int argc, char** argv)
         const int failed = WindowStretchCheck().run();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         return failed == 0 ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String (argv[1]) == "--resize-handle")
+    {
+        const juce::String only (argc > 2 ? argv[2] : "");
+        const auto folder = argc > 3 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]) : juce::File();
+        int checked = 0, failed = 0;
+       #define CURVE_RESIZE_HANDLE(name) \
+            if (only.isEmpty() || only == #name) { ++checked; failed += ResizeHandleCheck<name##Node> (#name).run (folder); }
+        CURVE_FX_PLUG_INS (CURVE_RESIZE_HANDLE)
+        return checked > 0 && failed == 0 ? 0 : 1;
     }
 
     if (argc > 1 && juce::String (argv[1]) == "--text-fit")

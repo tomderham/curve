@@ -46,7 +46,7 @@
     an atomic. Undo keeps a copy of the loop from before each overdub, made on the message thread
     before the overdub starts, so the audio thread only swaps which copy it plays.
 */
-class LooperNode final : public juce::AudioPluginInstance,
+class LooperNode : public juce::AudioPluginInstance,
                          private juce::AudioProcessorParameter::Listener,
                          private juce::AsyncUpdater,
                          private juce::Timer

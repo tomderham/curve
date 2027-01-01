@@ -48,7 +48,7 @@ public:
         : HostedAudioProcessorParameter (optionsToUse.versionHint),
           paramID (parameterID), name (parameterName), range (valueRange),
           defaultValue (range.convertTo0to1 (defaultValueToUse)), options (std::move (optionsToUse)),
-          value (defaultValue)
+          automatable (options.isAutomatable), value (defaultValue)
     {
     }
 
@@ -103,6 +103,23 @@ public:
     /** Sets the real-world value and notifies listeners and the host. */
     void set (float newValue)       { setValueNotifyingHost (range.convertTo0to1 (range.snapToLegalValue (newValue))); }
 
+    /** Sets a button back off once its press has been taken, so the next sets it on again. Without telling
+        anyone in Curve; but a recording host has to know, or it may take the next press for no change.
+        Message thread. */
+    void release()
+    {
+       #if CURVE_FX
+        if (isOn())
+        {
+            beginChangeGesture();
+            setValueNotifyingHost (0.0f);
+            endChangeGesture();
+        }
+       #else
+        setValue (0.0f);
+       #endif
+    }
+
     const juce::NormalisableRange<float>& getRange() const noexcept { return range; }
 
     //==============================================================================
@@ -120,7 +137,11 @@ public:
     juce::String getParameterID() const override { return paramID; }
     bool isBoolean() const override             { return options.isBoolean; }
     bool isDiscrete() const override            { return options.isBoolean || options.isDiscrete; }
-    bool isAutomatable() const override         { return options.isAutomatable; }
+    bool isAutomatable() const override         { return automatable; }
+
+    /** For the Curve FX plug-ins, before the host sees the parameter: a list that may grow, e.g. of
+        models, isn't automated there, as a VST3 host's automation would move to other entries. */
+    void setAutomatable (bool shouldBe) noexcept { automatable = shouldBe; }
 
     int getNumSteps() const override
     {
@@ -148,6 +169,7 @@ private:
     const juce::NormalisableRange<float> range;
     const float defaultValue;
     const Options options;
+    bool automatable;
     std::atomic<float> value;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InternalParameter)

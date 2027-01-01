@@ -38,6 +38,7 @@ Curve also comes with about 50 [plug-ins of its own](curve-plugins.md), enough t
 - [Loops](loops.md): Looper, Loop Player
 - [Tools and Playback](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
 - [Utilities](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, NAM Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [Curve's Plug-ins in a DAW](plug-ins-in-a-daw.md): many of them as Audio Units and VST3s, for Logic Pro and other DAWs
 
 ## Control
 

@@ -920,6 +920,19 @@ public:
     /** From the audio thread, before process(). */
     void setSettings (const Settings& s) noexcept { settings = s; }
 
+    /** Rendering to a file, before process(): an engine offered while nothing plays is heard from the
+        first sample, rather than fading in. One that replaces another still crossfades. */
+    void settle() noexcept
+    {
+        const auto* before = current;
+        takeIncoming();
+        if (current != before && previous == nullptr)
+        {
+            fade = 1.0;
+            presenceNow = presenceTarget();
+        }
+    }
+
     /** Hands an engine over, from any thread; one offered before it was taken is deleted here. An
         empty engine means no IR. */
     void offer (std::unique_ptr<Engine> engine)

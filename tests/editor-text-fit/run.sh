@@ -1,6 +1,7 @@
 #!/bin/sh
 # Checks that no text in the effects' windows is cut short: every value a knob can show, in every
-# model and mode; and that a window that stretches is filled at any size. Builds fx/'s snapshot tool, for this Mac only, kept between runs.
+# model and mode; that a window that stretches is filled at any size; and that the
+# plug-ins for other hosts can be resized by their handle. Builds fx/'s snapshot tool, for this Mac only, kept between runs.
 set -e
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -16,6 +17,7 @@ trap 'rm -rf "$out"' EXIT
 "$tool" --list > "$out/effects"
 status=0
 "$tool" --window-stretch || status=1
+"$tool" --resize-handle || status=1
 xargs -P "$(sysctl -n hw.ncpu)" -I {} sh -c '"$1" --text-fit "$2" > "$3/$2.log" 2>&1' _ "$tool" {} "$out" < "$out/effects" || status=1
 
 while read -r effect; do cat "$out/$effect.log"; done < "$out/effects"

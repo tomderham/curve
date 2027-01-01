@@ -513,9 +513,8 @@ void IRLoaderNode::parameterValueChanged (int index, float newValue)
 
 void IRLoaderNode::handleAsyncUpdate()
 {
-    // Back off, without telling anyone, so the next press sets them on again
-    nextParam->setValue (0.0f);
-    previousParam->setValue (0.0f);
+    nextParam->release();
+    previousParam->release();
 
     for (auto steps = pendingSteps.exchange (0); steps != 0; steps += steps > 0 ? -1 : 1)
         step (steps > 0 ? 1 : -1);

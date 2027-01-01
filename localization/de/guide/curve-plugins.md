@@ -2,6 +2,8 @@
 
 Curve bringt eigene Plug-ins mit. Um eines zu einem Preset hinzuzufügen, klicke mit der rechten Maustaste auf den Hintergrund des Editors und wähle Curve Plug-ins.
 
+Viele davon gibt es auch als Audio Units und VST3s, zur Verwendung [in einer DAW](plug-ins-in-a-daw.md).
+
 Zeige auf ein Bedienelement, um zu sehen, was es tut, und klicke in den meisten Fenstern oben auf ?, um den Abschnitt dieser Anleitung zu diesem Plug-in zu öffnen.
 
 ## Ein Plug-in finden

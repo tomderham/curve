@@ -20,6 +20,7 @@
 #include "EffectPresets.h"
 #include "WidenerDsp.h"
 #include "SingleInput.h"
+#include "SteadyLatency.h"
 #include "WindowViews.h"
 
 //==============================================================================
@@ -44,7 +45,8 @@
 class WidenerNode : public juce::AudioPluginInstance,
                     public Curve::HasWindowViews,
                     public Curve::HasEffectPresets,
-                    public Curve::HasSingleInput
+                    public Curve::HasSingleInput,
+                    public Curve::HasSteadyLatency
 {
 public:
     WidenerNode();
@@ -185,6 +187,7 @@ private:
     int heardSamples = 0;
     std::atomic<bool> soundIsMono { false };
     juce::AudioBuffer<float> dryBuffer, modelBuffer;
+    DryDelay dryDelay;                       // fed only if it keeps its latency while bypassed
 
     // The factory presets, then the user's (see Curve::EffectPresets). Loading one leaves bypass, quality as they are
     static std::vector<Curve::EffectPresets::Preset> makeFactoryPresets();

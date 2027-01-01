@@ -122,8 +122,12 @@ public:
         the window; never waits for a build. */
     bool getNewPicture (int& made, SpeakerEmulationDsp::Tail& picture);
 
-    /** For tests: waits until the responses for the current settings are playing, or about to be. */
+    /** Waits until the responses for the current settings are playing, or about to be. */
     bool waitUntilBuilt (int milliseconds);
+
+    /** Rendering to a file, before the first block: waits for the room, which is then heard from the
+        first sample. */
+    void settleForRender()    { waitUntilBuilt (10000); player.settle(); }
 
 private:
     class Builder;

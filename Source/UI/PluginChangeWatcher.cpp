@@ -91,6 +91,10 @@ namespace
                     || desc.componentType == kAudioUnitType_MIDIProcessor))
                 continue;
 
+            // Curve's own, for other hosts
+            if (desc.componentManufacturer == 'Crve')
+                continue;
+
             UInt32 version = 0;
             AudioComponentGetVersion (component, &version);
 
@@ -110,6 +114,36 @@ namespace
             snapshot[key.toStdString()] = makeValue (juce::String::toHexString ((int) version), name);
         }
     }
+   #endif
+}
+
+//==============================================================================
+bool CurveFxPlugins::isOne (const juce::File& bundle)
+{
+    // Their names all start with this: most others' bundles needn't be read
+    if (! bundle.getFileName().startsWith ("Curve "))
+        return false;
+
+   #if JUCE_MAC
+    const auto path = bundle.getFullPathName().toStdString();
+    bool isOurs = false;
+
+    if (auto* url = CFURLCreateFromFileSystemRepresentation (nullptr, reinterpret_cast<const UInt8*> (path.data()), (CFIndex) path.size(), true))
+    {
+        if (auto* info = CFBundleCopyInfoDictionaryForURL (url))
+        {
+            if (const auto* id = static_cast<CFStringRef> (CFDictionaryGetValue (info, kCFBundleIdentifierKey)))
+                isOurs = CFGetTypeID (id) == CFStringGetTypeID() && CFStringHasPrefix (id, CFSTR ("com.thomasderham.curvefx."));
+
+            CFRelease (info);
+        }
+
+        CFRelease (url);
+    }
+
+    return isOurs;
+   #else
+    return false;
    #endif
 }
 
@@ -284,6 +318,9 @@ PluginChangeWatcher::Found PluginChangeWatcher::takeSnapshot() const
             if (juce::File::isAbsolutePath (identifier))
             {
                 const juce::File file (identifier);
+                if (CurveFxPlugins::isOne (file))
+                    continue;
+
                 stamp = juce::String (file.getLastModificationTime().toMilliseconds());
                 name = file.getFileNameWithoutExtension();
             }

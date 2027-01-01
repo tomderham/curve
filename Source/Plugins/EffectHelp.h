@@ -20,6 +20,17 @@
 namespace Curve
 {
 
+/** For a tooltip: how to move a control with an expression pedal. The Curve FX plug-ins have no MIDI
+    Learn of their own. */
+inline juce::String mapPedalHint()
+{
+   #if CURVE_FX
+    return "Automate it, or map an expression pedal to it in your host";
+   #else
+    return "Map an expression pedal with MIDI Learn";
+   #endif
+}
+
 //==============================================================================
 namespace EffectHelp
 {

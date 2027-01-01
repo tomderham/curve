@@ -397,6 +397,45 @@ int main()
         check ("Spread, with Quality at Studio: no latency", node.getLatencySamples() == 0);
     }
 
+    std::printf ("Studio, keeping its latency while bypassed\n");
+    for (const bool monoInput : { true, false })
+    {
+        WidenerNode node;
+        node.setKeepsLatencyWhenBypassed (true);
+        node.setBusesLayout ({ { monoInput ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo() }, { juce::AudioChannelSet::stereo() } });
+        node.getQualityParameter().set (1.0f);
+        node.prepareToPlay (sr, block);
+
+        juce::AudioBuffer<float> buffer (2, block);
+        long long at = 0;
+        const auto inputAt = [&] (int ch, long long n) { return n < 0 ? 0.0f : pluck (n, sr) * (ch == 1 && ! monoInput ? 0.5f : 1.0f); };
+        // The largest difference from the input 30 ms earlier, over that many blocks
+        const auto run = [&] (int blocks)
+        {
+            float differs = 0.0f;
+            for (int b = 0; b < blocks; ++b, at += block)
+            {
+                for (int n = 0; n < block; ++n)
+                    for (int ch = 0; ch < 2; ++ch)
+                        buffer.setSample (ch, n, monoInput && ch == 1 ? 0.0f : inputAt (ch, at + n));
+                node.processBlock (buffer, midi);
+                for (int n = 0; n < block; ++n)
+                    for (int ch = 0; ch < 2; ++ch)
+                        differs = juce::jmax (differs, std::abs (buffer.getSample (ch, n) - inputAt (ch, at + n - 1440)));
+            }
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            return differs;
+        };
+        run (50);
+        node.getBypassParam().set (1.0f);
+        run (20);
+        check ("bypassed: the same latency", node.getLatencySamples() == 1440);
+        check ("bypassed: exactly the input, 30 ms late", run (100) == 0.0f);
+        node.getBypassParam().set (0.0f);
+        run (20);
+        check ("on again: the same latency, and it widens", node.getLatencySamples() == 1440 && run (100) > 0.001f);
+    }
+
     std::printf ("Samples that aren't numbers\n");
     for (int model = 0; model < 4; ++model)
     {

@@ -167,9 +167,8 @@ void LooperNode::handleAsyncUpdate()
     // for here: the press may have come on MIDI's or the audio thread
     Curve::AudioWake::request();
 
-    // Back off, without telling anyone, so the next press sets them on again
     for (auto* p : { loopParam, stopParam, undoParam, clearParam, playOnceParam })
-        p->setValue (0.0f);
+        p->release();
 
     takePresses();
 }

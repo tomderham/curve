@@ -296,7 +296,7 @@ private:
 
 //==============================================================================
 /** The Drive plug-in: SaturationNode's drive pedals. */
-class DriveNode final : public SaturationNode
+class DriveNode : public SaturationNode
 {
 public:
     DriveNode() : SaturationNode (Kind::drive) {}

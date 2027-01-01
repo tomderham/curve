@@ -274,7 +274,7 @@ public:
 
         treadle.setSliderStyle (juce::Slider::LinearVertical);
         treadle.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
-        treadle.setTooltip ("Heel at the bottom, toe at the top. Map an expression pedal with MIDI Learn");
+        treadle.setTooltip ("Heel at the bottom, toe at the top. " + Curve::mapPedalHint());
         content.addChildComponent (treadle);
         treadleCaption.setText ("Pedal", juce::dontSendNotification);
         styleCaption (treadleCaption);

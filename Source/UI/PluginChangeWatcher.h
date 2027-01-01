@@ -54,6 +54,21 @@ namespace PluginFormatChoice
     }
 }
 
+/*  Curve's own plug-ins for other hosts (see fx/), which Curve has built in. They aren't offered in
+    its menus, nor asked about when they're installed or updated, but a preset that uses one still
+    loads it, and a scan lists them in the Plug-in Manager.
+*/
+namespace CurveFxPlugins
+{
+    inline bool isOne (const juce::PluginDescription& desc)
+    {
+        return desc.pluginFormatName != "Internal" && desc.manufacturerName == "Curve FX";
+    }
+
+    /** Whether the bundle at this path is one. */
+    bool isOne (const juce::File& bundle);
+}
+
 /*  Notices plug-ins installed, updated or removed while Curve runs, or while it wasn't running,
     and asks whether to update the plug-in list, which otherwise goes stale until a scan.
 

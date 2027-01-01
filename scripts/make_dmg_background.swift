@@ -1,7 +1,8 @@
 // Draws the background of the installer disk image's window: an arrow from Curve to the
-// Applications folder, and a line saying to drag it there.
+// Applications folder, and a line saying to drag it there. With --plug-ins, also a line about the
+// plug-ins for DAWs, beside the icon that opens their download, in a taller window.
 //
-//   swift scripts/make_dmg_background.swift <output.tiff>
+//   swift scripts/make_dmg_background.swift <output.tiff> [--plug-ins]
 //
 // prepare_publish.sh runs it each time it makes the DMG.
 //
@@ -12,10 +13,12 @@
 
 import AppKit
 
-let width = 600.0, height = 400.0           // the window's content area, in points
+let withPlugins = CommandLine.arguments.contains("--plug-ins")
+let width = 600.0, height = withPlugins ? 500.0 : 400.0   // the window's content area, in points
 let textY = 250.0                           // the line of text's center, from the top
 let iconY = 140.0                           // the icons' centers, from the top
 let appX = 160.0, applicationsX = 440.0
+let linkY = 350.0                           // the download link's icon, below Applications
 // Light, as Finder draws the icons' names in black over a background picture, even in dark mode
 let background = NSColor(srgbRed: 0xf3 / 255.0, green: 0xf5 / 255.0, blue: 0xf6 / 255.0, alpha: 1)
 let signal = NSColor(srgbRed: 0x3f / 255.0, green: 0x9a / 255.0, blue: 0x22 / 255.0, alpha: 1)
@@ -61,6 +64,25 @@ func draw(scale: Double) -> NSBitmapImageRep {
                                                 .foregroundColor: text,
                                                 .paragraphStyle: paragraph])
     label.draw(in: NSRect(x: 0, y: height - textY - 12, width: width, height: 24))
+
+    if withPlugins {
+        let rule = NSBezierPath()
+        rule.move(to: NSPoint(x: 40, y: height - 280))
+        rule.line(to: NSPoint(x: width - 40, y: height - 280))
+        rule.lineWidth = 1
+        text.withAlphaComponent(0.15).setStroke()
+        rule.stroke()
+
+        let left = NSMutableParagraphStyle()
+        left.lineSpacing = 3
+        let about = NSMutableAttributedString(string: "Use a DAW?\n",
+                                              attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+                                                           .foregroundColor: text, .paragraphStyle: left])
+        about.append(NSAttributedString(string: "Many of Curve's built-in plug-ins are also\navailable as AUs and VST3s. Double-click\nthe link to download them.",
+                                        attributes: [.font: NSFont.systemFont(ofSize: 13),
+                                                     .foregroundColor: text, .paragraphStyle: left]))
+        about.draw(in: NSRect(x: 50, y: height - linkY - 45, width: 310, height: 90))
+    }
 
     NSGraphicsContext.restoreGraphicsState()
     return rep

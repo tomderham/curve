@@ -40,6 +40,7 @@ Curve에는 약 50개의 [자체 플러그인](curve-plugins.md)도 들어 있�
 - [루프](loops.md): Looper, Loop Player
 - [도구 및 재생](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
 - [유틸리티](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, NAM Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [DAW에서 Curve 플러그인 사용하기](plug-ins-in-a-daw.md): 그중 다수를 Audio Units 및 VST3로 제공, Logic Pro 및 다른 DAW용
 
 ## 컨트롤
 

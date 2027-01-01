@@ -40,6 +40,7 @@ Curve 还自带约 50 个[插件](curve-plugins.md)，无需另外购买，就�
 - [循环](loops.md)：Looper、Loop Player
 - [工具与播放](tools-and-playback.md)：Transport、Score Viewer、Music Remote、Audio Recorder、Player、Metronome
 - [实用插件](utilities.md)：Gain、Meter、A/B Switch、Matrix Convolver、IR Capture、NAM Capture、Sample Delay、Invert Phase、Mid/Side Encoder、Mid/Side Decoder
+- [在 DAW 中使用 Curve 的插件](plug-ins-in-a-daw.md)：其中许多也提供 Audio Units 和 VST3 版本，可用于 Logic Pro 和其他 DAW
 
 ## 控制
 

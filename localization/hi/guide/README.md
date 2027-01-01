@@ -40,6 +40,7 @@ Curve के साथ लगभग 50 [अपने प्लग-इन](curve-
 - [लूप](loops.md): Looper, Loop Player
 - [टूल और प्लेबैक](tools-and-playback.md): Transport, Score Viewer, Music Remote, Audio Recorder, Player, Metronome
 - [यूटिलिटी](utilities.md): Gain, Meter, A/B Switch, Matrix Convolver, IR Capture, NAM Capture, Sample Delay, Invert Phase, Mid/Side Encoder, Mid/Side Decoder
+- [DAW में Curve के प्लग-इन](plug-ins-in-a-daw.md): इनमें से कई Audio Units और VST3 के रूप में, Logic Pro और दूसरे DAW के लिए
 
 ## कंट्रोल
 

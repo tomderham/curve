@@ -40,7 +40,7 @@
     drives the same parameter. Switching it fades over 15 ms, and switching back on starts with
     nothing of what was playing before.
 */
-class IRLoaderNode final : public juce::AudioPluginInstance,
+class IRLoaderNode : public juce::AudioPluginInstance,
                            public Curve::HasWindowViews,
                            public Curve::HasEffectPresets,
                            public Curve::HasSingleInput,
@@ -135,8 +135,12 @@ public:
     InternalParameter& getNextParameter() noexcept        { return *nextParam; }
     InternalParameter& getPreviousParameter() noexcept    { return *previousParam; }
 
-    /** For tests: waits until the loader has nothing left to do (up to the time given). */
+    /** Waits until the loader has nothing left to do (up to the time given). */
     bool waitUntilLoaded (int milliseconds);
+
+    /** Rendering to a file, before the first block: waits for the IR, which is then heard from the
+        first sample. */
+    void settleForRender()    { waitUntilLoaded (10000); player.settle(); }
 
 private:
     class Loader;
