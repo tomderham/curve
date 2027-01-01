@@ -823,9 +823,9 @@ inline std::vector<double> previewResponse (Controls controls, double lowHz, dou
     click[0] = quiet;
     auto model = std::make_unique<Model<4>>();
     model->prepare (rate);
-    model->getSolver().tolerance = 1e-3;
     model->setControls (controls);
     model->reset();
+    model->getSolver().tolerance = 1e-3;   // now that it's the chosen circuit's
     model->process (click.data(), length);
     model->reset();
     nothing[0] = 1e-20f;   // not digital silence

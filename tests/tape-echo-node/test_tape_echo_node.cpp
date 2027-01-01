@@ -172,7 +172,12 @@ int main()
         node.getDivisionParameter().set (0.0f);    // 1/1, 4.8 s
         silence.clear();
         through (node, silence);
-        check ("a note too long is held at 2 s, and flagged", std::abs (node.getSlideDelayMs() - 2000.0) < 0.01 && node.isSyncHeld());
+        check ("a note too long is held at 2 s, and flagged", std::abs (node.getSlideDelayMs() - 2000.0) < 0.01 && node.getSyncLimit() == 1);
+        tempo.bpm = 300.0;
+        node.getDivisionParameter().set ((float) (TremoloDsp::syncDivisions().size() - 1));    // the shortest
+        silence.clear();
+        through (node, silence);
+        check ("one too short at 40 ms, and flagged as that", std::abs (node.getSlideDelayMs() - 40.0) < 0.01 && node.getSyncLimit() == -1);
 
         node.getBypassParam().set (1.0f);
         through (node, input);

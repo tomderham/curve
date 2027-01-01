@@ -353,6 +353,7 @@ public:
         for (auto& m : memory)
             m.assign ((size_t) size, 0.0f);
         mask = size - 1;
+        driveStage[0].process (0.0, 1.0);   // works out its filter here, rather than on the audio thread's first block
         interpolator.build();
         ducker.prepare (sampleRate);
         smoothing = (float) (1.0 - std::exp (-1.0 / (0.02 * sampleRate)));

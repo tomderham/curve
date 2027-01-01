@@ -500,6 +500,15 @@ public:
     void setResistance (int index, double ohms) noexcept { net.setResistance (index, ohms); }
     /** Another capacitor or inductor in the place of one with nothing on it at rest. Call build() after. */
     void setReactance (int index, double value) noexcept { net.setReactance (index, value); }
+    /** Another capacitor in the place of one that may be charged, which it takes on: without that, a small one in place of
+        a large one would be at many times the voltage. Call build() after. */
+    void changeCapacitor (int index, double farads) noexcept
+    {
+        const auto& x = net.reactances[(size_t) index];
+        assert (! x.inductor);
+        s[(size_t) index] *= farads / x.value;
+        net.setReactance (index, farads);
+    }
     /** Of the only conductance in the circuit. */
     void setConductance (double siemens) noexcept
     {
@@ -621,7 +630,9 @@ private:
 
     static double companion (const Netlist::Reactance& x, double twoFs) noexcept
     {
-        return x.inductor ? 1.0 / (twoFs * x.value) : twoFs * x.value;
+        // At DC an inductor is 10 microohms, not nothing: next to that, the resistors would be lost in the rounding
+        constexpr double most = 1e5;
+        return x.inductor ? std::min (most, 1.0 / (twoFs * x.value)) : twoFs * x.value;
     }
 
     void build (double twoFs, Matrices& m) noexcept
@@ -661,7 +672,8 @@ private:
             at (t.b, row, -1.0);
             at (t.s, row, -t.turns);
         }
-        SaturationCircuit::Dense::decompose (a, pivot, n);
+        [[maybe_unused]] const bool solvable = SaturationCircuit::Dense::decompose (a, pivot, n);
+        assert (solvable);
 
         const auto reduce = [&] (double* dest)
         {

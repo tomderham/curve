@@ -82,7 +82,7 @@ int main()
                 check ((juce::String (id) + " in " + GranularNode::modeNames[mode] + ": typed as it reads, it stays").toRawUTF8(), same);
             }
         }
-        const std::pair<const char*, const char*> middles[] { { "5 loops", "9x" }, { "8.9/s", "2.1 s" }, { "9 steps", "9x" }, { "5 notes", "9x" }, { "50%", "2.1 s" }, { "50%", "50%" } };
+        const std::pair<const char*, const char*> middles[] { { "5 loops", "9x" }, { "8.9/s", "2.1 s" }, { "9 steps", "5x" }, { "5 notes", "7x" }, { "50%", "2.1 s" }, { "50%", "50%" } };
         for (int mode = 0; mode < GranularNode::modeNames.size(); ++mode)
         {
             node.getControl ("mode").set ((float) mode);
@@ -90,6 +90,11 @@ int main()
             check (("Density and Repeats half way in " + GranularNode::modeNames[mode] + ": " + density + ", " + repeats).toRawUTF8(),
                    density == middles[mode].first && repeats == middles[mode].second);
         }
+        // Slicer's and Trails' are as many as the memory has room for at this Time, a quarter note at 120 bpm
+        node.getControl ("mode").set (2.0f);
+        node.getControl ("division").set (0.0f);
+        check ("Slicer at a whole note, 9 steps at most", node.getControl ("density").getText (1.0f, 32) == "9 steps");
+        node.getControl ("division").set (3.0f);
         node.getControl ("mode").set (0.0f);
         check ("Density at the top: 8 loops", node.getControl ("density").getText (1.0f, 32) == "8 loops");
         check ("and at the bottom: 1 loop", node.getControl ("density").getText (0.0f, 32) == "1 loop");

@@ -98,6 +98,7 @@ void testVoltages()
     checkNear ("and its cathode as far from ground as its plate from the rail", v.inverterCathode, v.inverterRail - v.inverterPlate, 0.01);
     checkNear ("The bias: -37 V, set by hand", v.bias, -37.0, 0.12);
     checkRange ("Each EL34's plate dissipation (W; its limit is 25)", v.tubeAmps * v.plates, 12.0, 20.0);
+    checkRange ("The driver's cathode, through 1.5k beside Boost's 1k (V)", v.driverCathode, 0.40, 0.48);
     const auto w = amp->atRest (C::early);
     checkRange ("1972: the supply, from a winding of 190 V rather than 180 (V)", w.plates, 495.0, 520.0);
     checkNear ("1972: the inverter's halves", w.inverterCathode, w.inverterRail - w.inverterPlate, 0.03);
@@ -280,6 +281,44 @@ void testSilence()
         }
 }
 
+/** It starts where it stays: with nothing played, nothing moves. */
+void testStart()
+{
+    std::printf ("\nStarted with nothing played\n");
+    for (int k = 0; k < 2; ++k)
+    {
+        C c = circuit (k);
+        const auto amp = make (c);
+        std::vector<double> x (48000);
+        run (*amp, x);
+        double peak = 0.0;
+        for (size_t i = 480; i < x.size(); ++i)
+            peak = std::max (peak, std::abs (x[i]));
+        checkRange (std::string (names[k]) + ": the most after 10 ms (V, of 33)", peak, 0.0, 0.05);
+        const auto rest = amp->atRest (k);
+        checkNear (std::string (names[k]) + ": the driver's plate a second on (V)", amp->now().driverPlate, rest.driverPlate, 0.002);
+    }
+
+    // Low Cut to a much larger capacitor under a loud low note: soon as if it had been there all along
+    C from = circuit (1), to = from;
+    from.volume = to.volume = 0.5;
+    from.lowCut = 5;
+    to.lowCut = 1;
+    const auto a = make (from), b = make (to);
+    double worst = 0.0;
+    for (int n = 0; n < 100000; ++n)
+    {
+        if (n == 96150)
+            a->setControls (to);
+        double x = std::sin (2.0 * pi * 82.0 * n / 48000.0), y = x;
+        a->process (&x, 1);
+        b->process (&y, 1);
+        if (n >= 96150 + 48 && n < 96150 + 240)
+            worst = std::max (worst, std::abs (x - y));
+    }
+    checkRange ("Low Cut, 5 to 1, loud: off by at most, 1 to 5 ms on (V, of 33)", worst, 0.0, 20.0);
+}
+
 void testLimits()
 {
     std::printf ("\nNothing makes it fail\n");
@@ -353,7 +392,7 @@ void testCost()
 
 int main (int argc, char** argv)
 {
-    const std::pair<const char*, void (*)()> parts[] { { "voltages", testVoltages }, { "limits", testLimits }, { "tone", testTone }, { "power", testPower }, { "controls", testControls },
+    const std::pair<const char*, void (*)()> parts[] { { "voltages", testVoltages }, { "start", testStart }, { "limits", testLimits }, { "tone", testTone }, { "power", testPower }, { "controls", testControls },
                                                        { "aliasing", testAliasing }, { "rates", testRates }, { "silence", testSilence }, { "cost", testCost } };
     bool any = false;
     for (const auto& [name, test] : parts)

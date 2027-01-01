@@ -94,7 +94,7 @@ std::vector<MacApps::App> MacApps::getOpen (const juce::StringArray& playingBund
 
             // Some names begin with an invisible mark for the direction of the text, which would sort first
             const auto name = toString (running.localizedName).removeCharacters (juce::String::charToString (0x200e));
-            apps.push_back ({ bundleID, name, toImage (running.icon) });
+            apps.push_back ({ bundleID, name.isNotEmpty() ? name : bundleID, toImage (running.icon) });
         }
     }
 

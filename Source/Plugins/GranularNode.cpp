@@ -156,7 +156,7 @@ GranularNode::GranularNode()
         options.label = "Hz";
         options.valueToText = [] (float v)
         {
-            if (v >= 19999.0f)
+            if (v >= (float) maxFilterHz - 0.5f)
                 return juce::String ("Off");
             return v < 1000.0f ? juce::String (juce::roundToInt (v)) + " Hz" : juce::String (v / 1000.0f, 1) + " kHz";
         };
@@ -229,24 +229,25 @@ InternalParameter& GranularNode::getControl (const juce::String& id) const
     return *modeParam;
 }
 
+// Loops, steps, notes and repeats as many as play, which with a long Time can be fewer than asked for
 juce::String GranularNode::densityText (float percent) const
 {
+    auto c = getControls();
+    c.density = percent / 100.0;
     if (modeParam->getIndex() == GranularDsp::loops)
     {
-        const int count = GranularDsp::loopCount (percent / 100.0);
+        const int count = GranularDsp::countsFor (c).parts;
         return juce::String (count) + (count == 1 ? " loop" : " loops");
     }
     if (modeParam->getIndex() == GranularDsp::slicer)
-        return juce::String (GranularDsp::slicerSteps (percent / 100.0)) + " steps";
+        return juce::String (GranularDsp::countsFor (c).parts) + " steps";
     if (modeParam->getIndex() == GranularDsp::trails)
     {
-        const int count = GranularDsp::trailNotes (percent / 100.0);
+        const int count = GranularDsp::countsFor (c).parts;
         return juce::String (count) + (count == 1 ? " note" : " notes");
     }
     if (modeParam->getIndex() != GranularDsp::texture)
         return percentText (percent);
-    auto c = getControls();
-    c.density = percent / 100.0;
     const double grains = GranularDsp::grainsPerSecond (c);
     return (grains < 9.95 ? juce::String (grains, 1) : juce::String (juce::roundToInt (grains))) + "/s";
 }
@@ -260,7 +261,11 @@ bool GranularNode::repeatsAreCounted() const
 juce::String GranularNode::repeatsText (float percent) const
 {
     if (repeatsAreCounted())
-        return juce::String (GranularDsp::loopRepeats (percent / 100.0)) + "x";
+    {
+        auto c = getControls();
+        c.repeats = percent / 100.0;
+        return juce::String (GranularDsp::countsFor (c).repeats) + "x";
+    }
     if (modeParam->getIndex() == GranularDsp::stutter)
         return percentText (percent);
     return juce::String (GranularDsp::washSeconds (percent / 100.0), 1) + " s";
@@ -358,9 +363,9 @@ void GranularNode::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     if (auto* head = getPlayHead())
         if (const auto pos = head->getPosition())
         {
-            if (const auto b = pos->getBpm(); b.hasValue() && *b > 0.0)
+            if (const auto b = pos->getBpm(); b.hasValue() && *b > 0.0 && std::isfinite (*b))
                 bpm = *b;
-            if (const auto q = pos->getPpqPosition(); q.hasValue() && pos->getIsPlaying())
+            if (const auto q = pos->getPpqPosition(); q.hasValue() && std::isfinite (*q) && pos->getIsPlaying())
             {
                 quarters = *q;
                 playing = true;

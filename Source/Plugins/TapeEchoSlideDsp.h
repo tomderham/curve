@@ -30,8 +30,6 @@
 
 #pragma once
 
-#pragma once
-
 #include "ModulationDsp.h"
 #include "TapeEchoDsp.h"
 
@@ -500,15 +498,16 @@ public:
         bright = target.bright ? 1.0 : 0.0;
         distance = slideStage = targetDistance();
 
-        // Blank tape, as if it had been running for the buffer's length. The buffers aren't cleared
-        // (megabytes, on the audio thread as it's switched back on): what's before blank isn't read
+        // Blank tape, as if it had been running for as long as the delay. The buffers aren't cleared, nor
+        // the positions filled before the playback head (megabytes, on the audio thread as it's switched
+        // back on): what's before blank isn't read, nor the positions there, as the head only goes on
         position = 0.0;
         written = 2 * (mask + 1);
         blank = written;
         const double step = tapeSpeed / sampleRate;
-        for (size_t i = written - (mask + 1); i < written; ++i)
-            positions[i & mask] = distance - (double) (written - i) * step;
         readIndex = written - (size_t) std::ceil (distance / step) - 2;
+        for (size_t i = readIndex - 2; i < written; ++i)
+            positions[i & mask] = distance - (double) (written - i) * step;
 
         modulation = previousModulation = 0.0;
         pinchPhase = capstanPhase = 0.0;
@@ -532,7 +531,7 @@ public:
             ch.os.reset();
             for (auto& f : ch.squeeze)
                 f.reset();
-            ch.gateIn = ch.gateLow = ch.gateTop = ch.lift = ch.inverse = ch.curveIn = ch.flux = ch.playback = 0.0;
+            ch.gateIn = ch.gateLow = ch.gateTop = ch.lift = ch.inverse = ch.curveIn = ch.flux = 0.0;
             ch.noise = 0x9E3779B9u * seed++;
         }
         cook();
@@ -671,7 +670,7 @@ private:
         PlaybackNetwork play;
         Oversampler os;
         std::array<Biquad, 2> squeeze;
-        double gateIn = 0.0, gateLow = 0.0, gateTop = 0.0, lift = 0.0, inverse = 0.0, curveIn = 0.0, flux = 0.0, playback = 0.0;
+        double gateIn = 0.0, gateLow = 0.0, gateTop = 0.0, lift = 0.0, inverse = 0.0, curveIn = 0.0, flux = 0.0;
         uint32_t noise = 1;
     };
 

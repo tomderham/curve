@@ -132,6 +132,115 @@ struct Log
 };
 
 //==============================================================================
+/** Every repeat that the controls say there are is heard, however long Time is: none is lost to the memory. */
+void testReach()
+{
+    std::printf ("\nHow far back it reaches\n");
+    const double rate = 48000.0;
+    // Mode, Time, Density, Per Note
+    const struct { int mode; double time, density; bool perNote; } cases[] {
+        { slicer, 0.5, 0.43, false }, { slicer, 1.5, 1.0, false }, { slicer, 4.0, 1.0, false }, { slicer, 0.5, 0.43, true }, { slicer, 2.0, 1.0, true },
+        { trails, 0.5, 1.0, false }, { trails, 4.0, 1.0, false }, { loops, 2.0, 0.0, false }, { loops, 4.0, 0.0, false } };
+    for (const auto& s : cases)
+        for (const bool reverse : { false, true })
+        {
+            Controls c;
+            c.mode = s.mode;
+            c.timeSeconds = s.time;
+            c.density = s.density;
+            c.perNote = s.perNote;
+            c.repeats = 1.0;
+            c.reverse = reverse;
+            c.speeds = normalSpeed;
+            const auto n = countsFor (c);
+            const double all = n.parts * n.repeats * s.time;
+            // Played for as long as it takes to fill a pattern, then nothing more
+            const double playing = s.mode == slicer ? n.parts * s.time + 0.5 : 4.0;
+            Log log;
+            auto g = std::make_unique<Granular>();
+            g->observer = Log::add;
+            g->observerContext = &log;
+            run (*g, c, plucks (rate, playing, playing + 2.0 * s.time + 30.0), rate);
+            const double last = log.pieces.empty() ? 0.0 : (double) (log.pieces.back().at + log.pieces.back().length) / rate;
+            char what[120];
+            std::snprintf (what, sizeof (what), "%s%s%s, Time %.1f s: %d of %d times: goes on for, s", names[s.mode], s.perNote ? " per note" : "", reverse ? " reversed" : "", s.time, n.parts, n.repeats);
+            // Loops' parts sound at once, not one after another
+            const double wanted = s.mode == loops ? n.repeats * s.time : all;
+            checkRange (what, last, 0.8 * wanted, playing + 2.0 * wanted + 2.0 * s.time + 3.0);
+        }
+
+    Controls c;
+    c.mode = slicer;
+    c.timeSeconds = 0.5;
+    c.density = 6.0 / 14.0;
+    c.repeats = 0.4;
+    checkTrue ("8 steps of 0.5 s asked for 7 times: 5", countsFor (c).parts == 8 && countsFor (c).repeats == 5);
+    c.timeSeconds = 0.125;
+    checkTrue ("of an eighth of a second: 7", countsFor (c).parts == 8 && countsFor (c).repeats == 7);
+}
+
+/** What was loud a whole memory ago isn't taken for what comes next. */
+void testStaleLevels()
+{
+    std::printf ("\nLevels from the last time round\n");
+    const double rate = 48000.0;
+    const int64_t size = 1 << 20;
+    Listener listener;
+    listener.prepare (rate, size);
+    int64_t t = 0;
+    for (; t < size + 48000; ++t)
+    {
+        const float x = t < 3 * 48000 ? 0.5f : 0.0f;
+        listener.push (t, x, x);
+    }
+    checkRange ("silent for 19 s: the loudest from now on", listener.loudest (t - 64, t + 9600), 0.0, 1.0e-6);
+    checkTrue ("and nothing's been played", ! listener.wasPlayed (t - 64));
+}
+
+/** A song position or tempo that's no number doesn't hang it; it goes on by itself. */
+void testBadSong()
+{
+    std::printf ("\nA song that makes no sense\n");
+    const double rate = 48000.0, inf = std::numeric_limits<double>::infinity(), nan = std::numeric_limits<double>::quiet_NaN();
+    const std::pair<double, double> songs[] { { nan, 120.0 }, { inf, 120.0 }, { -inf, 120.0 }, { 1.0e300, 120.0 }, { 1.0, inf }, { 1.0, nan }, { nan, nan } };
+    for (const auto& [quarters, bpm] : songs)
+    {
+        Log log;
+        auto g = std::make_unique<Granular>();
+        g->observer = Log::add;
+        g->observerContext = &log;
+        const double q = quarters, b = bpm;
+        const auto out = run (*g, {}, plucks (rate, 2.0, 3.0), rate, { 256 }, [q, b] (Granular& engine, Controls&, double) { engine.setSong (true, q, b); });
+        char what[80];
+        std::snprintf (what, sizeof (what), "at %g quarters and %g bpm: it plays", q, b);
+        checkTrue (what, ! log.pieces.empty() && std::isfinite (peakOf (out.left, 0, out.left.size())));
+    }
+}
+
+/** Reverb turned off with its tail ringing, and up again long after: silence. And bad input stays out of the dry sound. */
+void testReverbAndDry()
+{
+    std::printf ("\nReverb's tail, and bad input\n");
+    const double rate = 48000.0;
+    Controls c;
+    c.reverb = 0.4;
+    c.reverbKind = cloud;
+    auto g = std::make_unique<Granular>();
+    const auto out = run (*g, c, plucks (rate, 4.0, 50.0), rate, { 480 }, [] (Granular&, Controls& k, double t) { k.reverb = t < 4.0 || t > 40.0 ? 0.4 : 0.0; });
+    checkRange ("turned up again after 36 s: peak", peakOf (out.left, (size_t) (40.0 * rate), out.left.size()), 0.0, 1.0e-5);
+
+    auto in = plucks (rate, 1.0, 1.0);
+    for (size_t i = 100; i < in.left.size(); i += 977)
+        in.left[i] = i % 2 == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity();
+    for (const double mix : { 0.0, 0.5, 1.0 })
+    {
+        c.mix = mix;
+        const auto wet = run (*g, c, in, rate);
+        checkTrue ("bad input: what comes out is finite", std::all_of (wet.left.begin(), wet.left.end(), [] (float x) { return std::isfinite (x); }));
+    }
+}
+
+//==============================================================================
 void testMemory()
 {
     std::printf ("\nMemory\n");
@@ -1092,6 +1201,7 @@ int main (int argc, char** argv)
     const std::string part = argc > 1 ? argv[1] : "";
     const std::pair<const char*, std::function<void()>> parts[] {
         { "basics", [] { testMemory(); testNotes(); testLoops(); testSpeeds(); testModes(); } },
+        { "reach", [] { testReach(); testStaleLevels(); testBadSong(); testReverbAndDry(); } },
         { "clicks", testClicks },
         { "bounds", testBounds },
         { "hold", testHold },

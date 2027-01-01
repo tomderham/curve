@@ -346,7 +346,8 @@ private:
     std::vector<double> pictureKey() const
     {
         const auto c = node.getControls();
-        return { (double) c.mode, c.timeSeconds, c.density, c.repeats, c.envelope, (double) c.speeds, c.slide, c.reverse ? 1.0 : 0.0, c.perNote ? 1.0 : 0.0, (double) c.order };
+        return { (double) c.mode, c.timeSeconds, c.density, c.repeats, c.envelope, (double) c.speeds, c.slide, c.reverse ? 1.0 : 0.0, c.perNote ? 1.0 : 0.0, (double) c.order,
+                 node.isSyncTooLong() ? 1.0 : 0.0 };
     }
 
     void requestPicture()

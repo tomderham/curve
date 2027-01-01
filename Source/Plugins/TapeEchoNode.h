@@ -114,9 +114,10 @@ public:
     InternalParameter& getBypassParam() noexcept         { return *bypassParam; }
 
     /** A head's delay (ms) where the settings and the tempo put it (the motor may still be on its
-        way there), whether Sync's division is out of its range, and the peak lamp. */
+        way there), whether Sync's division is out of its range (-1 too short, 1 too long), and the peak lamp. */
     double getSetDelayMs (size_t head) const;
-    bool isSyncHeld() const;
+    int getSyncLimit() const;
+    bool isSyncHeld() const     { return getSyncLimit() != 0; }
 
     /** Sliding Head's delay (ms) where the settings and the tempo put it. */
     double getSlideDelayMs() const;

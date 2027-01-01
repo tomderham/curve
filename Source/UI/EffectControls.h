@@ -221,7 +221,7 @@ namespace EffectControls
             const int model = step ("model");   // British 100, British 30, American 85, American 100, British 80
             const int channel = step (model == 0 ? "jacks" : model == 1 ? "channel30" : model == 2 ? "channel85" : model == 3 ? "mode100" : "circuit80");
             const bool vibTrem = model == 1 && channel == 3, british = model < 2, bridged = british && channel == 2, ownTone = model != 1 || channel == 0 || bridged;
-            if (is ({ "jacks", "attenuator" }))                                 return model == 0;
+            if (is ({ "jacks", "circuit", "attenuator" }))                                 return model == 0;
             if (id == "presence")                                               return model == 0 || model == 3;
             if (id == "sensitivity")                                            return model == 0 && channel < 2;
             if (id == "plugInto")                                               return bridged;

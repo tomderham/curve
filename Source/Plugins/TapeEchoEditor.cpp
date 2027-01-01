@@ -84,13 +84,13 @@ namespace
         }
 
         /** The heads' delays at the current settings, in ms (0 for a head that's off), and
-            whether Sync's note is held at a limit. */
-        void setDelays (std::array<int, 3> ms, bool isHeld)
+            the limit Sync's note is held at: -1 the shortest, 1 the longest, or 0. */
+        void setDelays (std::array<int, 3> ms, int newLimit)
         {
-            if (delays != ms || held != isHeld)
+            if (delays != ms || limit != newLimit)
             {
                 delays = ms;
-                held = isHeld;
+                limit = newLimit;
                 repaint();
             }
         }
@@ -148,6 +148,8 @@ namespace
 
     private:
         static constexpr float headHeight = 31.0f, headWidth = 22.0f, tapeHeight = 11.0f;
+
+        const char* limitText() const   { return limit == 0 ? "" : limit < 0 ? " min" : " max"; }
 
         /** A head's face with its gap down the middle, in a shield; lit, one that's in use. */
         void drawHead (juce::Graphics& g, juce::Rectangle<float> body, bool isLit) const
@@ -238,7 +240,7 @@ namespace
 
             drawLabel (g, "Playback", playbackAt, labelTop, accent);
             drawLabel (g, "Record", recordAt, labelTop, accent);
-            drawLabel (g, juce::String (delays[0]) + " ms" + (held ? " max" : ""), recordAt, labelTop + 11.0f, held ? juce::Colour (0xfff0a040) : cream);
+            drawLabel (g, juce::String (delays[0]) + " ms" + limitText(), recordAt, labelTop + 11.0f, limit != 0 ? juce::Colour (0xfff0a040) : cream);
         }
 
         void drawTapePath (juce::Graphics& g, juce::Rectangle<float> area)
@@ -265,8 +267,8 @@ namespace
                             juce::Justification::centred, false);
                 if (ms > 0)
                 {
-                    g.setColour (held ? juce::Colour (0xfff0a040) : cream);
-                    g.drawText (juce::String (ms) + " ms" + (held ? " max" : ""),
+                    g.setColour (limit != 0 ? juce::Colour (0xfff0a040) : cream);
+                    g.drawText (juce::String (ms) + " ms" + limitText(),
                                 juce::Rectangle<float> (60.0f, 12.0f).withCentre ({ body.getCentreX(), labelTop + 18.0f }),
                                 juce::Justification::centred, false);
                 }
@@ -282,7 +284,8 @@ namespace
 
         juce::Rectangle<int> panel, deck, well;
         std::array<int, 3> delays {};
-        bool held = false, sliding = false;
+        int limit = 0;
+        bool sliding = false;
         int lit = 0;
         juce::Colour accent;
     };
@@ -614,7 +617,7 @@ private:
     {
         if (isSliding())
         {
-            machine.setDelays ({ juce::roundToInt (node.getSlideDelayMs()), 0, 0 }, node.isSyncHeld());
+            machine.setDelays ({ juce::roundToInt (node.getSlideDelayMs()), 0, 0 }, node.getSyncLimit());
             return;
         }
 
@@ -625,7 +628,7 @@ private:
         for (size_t k = 0; k < 3; ++k)
             if (((heads >> k) & 1) != 0)
                 ms[k] = juce::roundToInt (node.getSetDelayMs (k));
-        machine.setDelays (ms, node.isSyncHeld());
+        machine.setDelays (ms, node.getSyncLimit());
     }
 
     void timerCallback() override

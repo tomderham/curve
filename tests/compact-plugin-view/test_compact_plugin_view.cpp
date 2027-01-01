@@ -3,6 +3,7 @@
 // groups. The parameter lists are those of real plug-ins, as they report them.
 // Build and run: tests/compact-plugin-view/run.sh
 
+#include "../../Source/UI/EffectControls.h"
 #include "../../Source/UI/CompactPluginViewCore.h"
 
 #include <cstdio>
@@ -270,6 +271,13 @@ int main()
         check ("stepping goes to the next listed program, and stops at the ends",
                steppedProgram (some, 5, 1) == 9 && steppedProgram (some, 5, -1) == 2 && steppedProgram (some, 9, 1) == -1
                && steppedProgram (some, 2, -1) == -1 && steppedProgram (some, 3, 1) == 5 && steppedProgram (some, 3, -1) == 2);
+    }
+
+    {
+        bool onlyItsOwn = true;
+        for (int model = 0; model < 5; ++model)
+            onlyItsOwn = onlyItsOwn && Curve::EffectControls::isInUse ("Guitar Amp", "circuit", [model] (const std::string& id) { return id == "model" ? model : 0; }) == (model == 0);
+        check ("Guitar Amp's Circuit is in use on British 100 only", onlyItsOwn);
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All compact plug-in view tests passed" : "Some compact plug-in view tests FAILED");

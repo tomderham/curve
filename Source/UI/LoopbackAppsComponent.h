@@ -79,8 +79,10 @@ public:
         viewport.setBounds (r);
         none.setBounds (r);
 
-        const int width = viewport.getMaximumVisibleWidth();
-        rowsHolder.setSize (width, (int) rows.size() * rowHeight);
+        // The viewport itself only makes room for its scroll bar once the rows have their size
+        const int height = (int) rows.size() * rowHeight;
+        const int width = viewport.getWidth() - (height > viewport.getHeight() ? viewport.getScrollBarThickness() : 0);
+        rowsHolder.setSize (width, height);
 
         for (size_t i = 0; i < rows.size(); ++i)
         {

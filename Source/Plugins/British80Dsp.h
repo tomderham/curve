@@ -366,7 +366,7 @@ private:
         auto& v = *version;
         runningLowCut = controls.lowCut;
         const int place = std::clamp (runningLowCut, 0, Controls::numLowCuts - 1);
-        v.preamp.setReactance (v.lowCutCapacitor, farads[place]);
+        v.preamp.changeCapacitor (v.lowCutCapacitor, farads[place]);
         v.preamp.setResistance (v.lowCutSwitch, place == 0 ? on : off);
         v.volumePot.set (v.preamp, audioTaper (knobs[volumeKnob].now));
         v.bassPot.set (v.preamp, audioTaper (knobs[bassKnob].now));

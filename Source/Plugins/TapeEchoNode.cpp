@@ -237,14 +237,17 @@ double TapeEchoNode::getSetDelayMs (size_t head) const
     return 1000.0 * longFactor() * TapeEchoDsp::repeatRateDelay (repeatRateParam->get() / 100.0) * TapeEchoDsp::headRatios[head];
 }
 
-bool TapeEchoNode::isSyncHeld() const
+int TapeEchoNode::getSyncLimit() const
 {
     if (! syncParam->isOn())
-        return false;
+        return 0;
 
     const double seconds = syncSeconds (currentBpm.load());
-    return ! (getModel() == slidingHead ? TapeEchoDsp::Slide::SlideEcho::syncInRange (seconds)
-                                        : TapeEchoDsp::TapeEcho::syncInRange (seconds));
+    const bool sliding = getModel() == slidingHead;
+    if (sliding ? TapeEchoDsp::Slide::SlideEcho::syncInRange (seconds) : TapeEchoDsp::TapeEcho::syncInRange (seconds))
+        return 0;
+
+    return seconds < (sliding ? TapeEchoDsp::Slide::syncLongestDelay : TapeEchoDsp::syncLongestDelay) ? -1 : 1;
 }
 
 void TapeEchoNode::updateControls (double bpm)

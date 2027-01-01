@@ -99,7 +99,8 @@ enum SpeedBits { halfSpeed = 1, normalSpeed = 2, doubleSpeed = 4, quadSpeed = 8 
 enum ReverbKind { room, hall, cloud };
 
 constexpr double minSeconds = 0.03, maxSeconds = 4.0;
-constexpr double memorySeconds = 20.0;              // at least: rounded up to a power of two
+constexpr double memorySeconds = 21.8;              // at least: rounded up to a power of two
+constexpr double reachBack = memorySeconds - 0.1;   // how old a sound can still be played, whole
 constexpr int maxVoices = 48, maxLoops = 8, minRepeats = 1, maxRepeats = 16;
 constexpr double minEdgeSeconds = 0.003;            // no envelope is steeper
 constexpr double loopEdgeSeconds = 0.012;
@@ -141,11 +142,49 @@ struct Controls
     double mix = 0.5;               // 0 dry .. 1 wet, equal power
 };
 
-/** What Density and Repeats come to, for the controls to say. */
+/** What Density and Repeats ask for. How many of them the memory has room for: see countsFor(). */
 inline int loopCount (double density) noexcept     { return 1 + (int) std::lround (std::clamp (density, 0.0, 1.0) * (maxLoops - 1)); }
 inline int loopRepeats (double repeats) noexcept    { return minRepeats + (int) std::lround (std::clamp (repeats, 0.0, 1.0) * (maxRepeats - minRepeats)); }
 inline int slicerSteps (double density) noexcept { return minSteps + (int) std::lround (std::clamp (density, 0.0, 1.0) * (maxSteps - minSteps)); }
 inline int trailNotes (double density) noexcept    { return 1 + (int) std::lround (std::clamp (density, 0.0, 1.0) * (maxTrailNotes - 1)); }
+
+/** How many loops, steps or notes there are, and how many times they play: what Density and Repeats ask for, or as
+    many as end before the recording comes round to what they play. For Loops, Slicer and Trails. */
+struct Counts { int parts = 1, repeats = 1; };
+
+constexpr double leastNotesBack = 4.0, mostNotesBack = 8.0;     // where the notes to play are looked for, seconds
+
+inline Counts countsFor (const Controls& c) noexcept
+{
+    const double step = std::clamp (c.timeSeconds, minSeconds, maxSeconds);
+    const auto most = [] (double room) { return std::max (1, (int) std::floor (room + 1.0e-6)); };
+    Counts n { 1, loopRepeats (c.repeats) };
+    if (c.mode == slicer)
+    {
+        // Behind by the pattern itself, and by a step more, for a slice that's reversed or starts early.
+        // Per Note's slices can be from further back
+        const double room = reachBack - 1.25 * step;
+        const auto passes = [&] (int steps) { return (room - (c.perNote ? std::max (0.0, leastNotesBack - steps * step) : 0.0)) / (steps * step) - (c.perNote ? 1.0 : 0.0); };
+        for (n.parts = slicerSteps (c.density); n.parts > 1 && passes (n.parts) < 1.0;)
+            --n.parts;
+        n.repeats = std::min (n.repeats, most (passes (n.parts)));
+    }
+    else if (c.mode == trails)
+    {
+        // A note rings for up to 2 s
+        const double room = (reachBack - leastNotesBack - 2.0) / step;
+        n.parts = std::min (trailNotes (c.density), most (room));
+        n.repeats = std::min (n.repeats, most (room / n.parts));
+    }
+    else
+    {
+        // A loop is of up to two steps ago
+        n.parts = loopCount (c.density);
+        n.repeats = std::min (n.repeats, most (reachBack / step - 2.0));
+    }
+    return n;
+}
+
 inline double burstChance (double repeats) noexcept { return std::clamp (repeats, 0.0, 1.0); }
 inline double grainSeconds (double time) noexcept   { return std::clamp (time, minSeconds, maxGrainSeconds); }
 inline double grainOverlap (double density) noexcept   { return std::pow (maxOverlap, std::clamp (density, 0.0, 1.0)); }
@@ -420,6 +459,7 @@ public:
         std::fill (levels.begin(), levels.end(), 0.0f);
         notes.fill (-1);
         newest = 0;
+        lastTick = -1;
         fast = average = low1 = low2 = clickFast = clickAverage = 0.0;
         peak = 0.0f;
         referenceDb = quietDb;
@@ -521,18 +561,19 @@ public:
     int64_t lastLouder (float level, int64_t from, int64_t to) const noexcept
     {
         const auto count = (int64_t) levels.size();
-        for (auto t = to / tick - 1; t * tick > from; --t)
+        for (auto t = std::min (to / tick - 1, lastTick); t >= 0 && t > lastTick - count && t * tick > from; --t)
             if (levels[(size_t) (t % count)] > level)
                 return (t + 1) * tick;
         return from;
     }
 
-    /** The loudest between two times, in whole ticks. */
+    /** The loudest between two times, in whole ticks: of what's been heard and is still kept. */
     float loudest (int64_t from, int64_t to) const noexcept
     {
         float result = 0.0f;
         const auto count = (int64_t) levels.size();
-        for (auto t = std::max<int64_t> (0, from / tick); t <= to / tick; ++t)
+        const auto last = std::min (to / tick, lastTick);
+        for (auto t = std::max ({ (int64_t) 0, from / tick, lastTick - count + 1 }); t <= last; ++t)
             result = std::max (result, levels[(size_t) (t % count)]);
         return result;
     }
@@ -540,7 +581,8 @@ public:
 private:
     void endTick (int64_t time) noexcept
     {
-        levels[(size_t) ((time / tick) % (int64_t) levels.size())] = peak;
+        lastTick = time / tick;
+        levels[(size_t) (lastTick % (int64_t) levels.size())] = peak;
         const double db = 20.0 * std::log10 (std::max ((double) peak, 1.0e-6));
         referenceDb = std::max ({ quietDb + playingBelowDb, db, referenceDb - referenceFallDbPerSecond * tick / rate });
         if (db > referenceDb - playingBelowDb)
@@ -553,6 +595,7 @@ private:
     std::vector<float> levels;                      // each tick's peak
     std::array<int64_t, 32> notes {};
     size_t newest = 0;
+    int64_t lastTick = -1;
     float peak = 0.0f;
     bool armed = true, clickArmed = true;
     int64_t playedUntil = -1;
@@ -696,10 +739,11 @@ public:
     void setControls (const Controls& c) noexcept   { controls = c; }
 
     /** The song's position in quarter notes and its tempo while it's playing, so steps of Time land on
-        its beats; call before each block. Without it, or stopped, they run on their own. */
+        its beats; call before each block. Without it, stopped, or given what's no position at all, they
+        run on their own. */
     void setSong (bool playing, double quarters = 0.0, double bpm = 120.0) noexcept
     {
-        songPlaying = playing && bpm > 0.0;
+        songPlaying = playing && bpm > 0.0 && std::isfinite (bpm) && std::abs (quarters) < 1.0e9;     // not for a NaN either
         songSeconds = songPlaying ? quarters * 60.0 / bpm : 0.0;
     }
 
@@ -929,7 +973,7 @@ private:
     //==============================================================================
     void beginLoop (int64_t t, double due) noexcept
     {
-        const int count = loopCount (controls.density), life = loopRepeats (controls.repeats);
+        const auto [count, life] = countsFor (controls);
         Loop* spare = nullptr;
         Loop* oldestLoop = nullptr;
         int busy = 0;
@@ -1236,23 +1280,28 @@ private:
     //==============================================================================
     void stepSlicer (int64_t t) noexcept
     {
-        const int steps = slicerSteps (controls.density);
+        const auto [steps, life] = countsFor (controls);
         const double step = stepSamples();
         const bool holding = held.holding();
         // Something played since, not only what was ringing
         const bool newer = ! holding && listener.lastPlayed() > pattern.taken + (int64_t) (0.5 * step);
         const bool louder = newer && listener.loudest (pattern.taken, memory.time() - Memory::margin) > 4.0f * pattern.loudest;
+        bool retake = false;
         if (pattern.active && pattern.at >= steps)
         {
             pattern.at = 0;
             ++pattern.pass;
-            if (! holding && (pattern.pass >= pattern.life || (newer && (pattern.thin || louder || 2 * pattern.pass >= pattern.life))))
+            if (! holding && pattern.pass >= pattern.life)
                 pattern.active = false;
+            retake = ! holding && newer && (pattern.thin || louder || 2 * pattern.pass >= pattern.life);
         }
         // Taken early in the playing, it's taken again as soon as there's more, not only at its end
-        if (pattern.active && pattern.thin && newer && pattern.at >= 2 * pattern.sources)
-            pattern.active = false;
-        if (! pattern.active && ((! holding && ! newer) || ! takePattern (steps, step)))
+        retake = retake || (pattern.thin && newer && pattern.at >= 2 * pattern.sources);
+        // It goes on if there's nothing to take in its place
+        if (pattern.active && retake)
+            if (const auto before = pattern; ! takePattern (steps, life, step))
+                pattern = before;
+        if (! pattern.active && ((! holding && ! newer) || ! takePattern (steps, life, step)))
             return;
 
         order.set (controls.order);
@@ -1260,10 +1309,17 @@ private:
         const auto& now = order.steps[(size_t) at];
         if (now.rest)
             return;
-        const int slice = now.other ? std::min (pattern.sources - 1, (int) (now.which * pattern.sources)) : at % pattern.sources;
+        int slice = now.other ? std::min (pattern.sources - 1, (int) (now.which * pattern.sources)) : at % pattern.sources;
         const int edge = samples (loopEdgeSeconds);
         const double octaves = octavesOf (now.speed);
-        auto p = pieceOf (pattern.slices[(size_t) slice], t, octaves, step + edge, controls.reverse);
+        const auto cut = [&] { return pieceOf (pattern.slices[(size_t) slice], t, octaves, step + edge, controls.reverse); };
+        auto p = cut();
+        // In place of one the recording would come round to, the first that it wouldn't
+        while (p.length > 0 && ! isKept (p) && slice < pattern.sources - 1)
+        {
+            ++slice;
+            p = cut();
+        }
         if (p.length <= 0)
             return;
         place (p, now.pan, (float) (slicerLevel * levelOf (p.speedLog)) * fadeOver ((double) pattern.pass / pattern.life));
@@ -1272,13 +1328,17 @@ private:
     }
 
     /** Cuts what was just played, or what's held, into slices. */
-    bool takePattern (int steps, double step) noexcept
+    bool takePattern (int steps, int life, double step) noexcept
     {
         const bool holding = held.holding();
         const auto recorded = memory.time();
         int count = 0;
         if (controls.perNote)
-            count = recentNotes (pattern.slices, steps, recorded - (int64_t) std::max (2.0 * steps * step, 4.0 * rate));
+        {
+            // No further back than can still be played at the end
+            const double most = reachBack * rate - (life * steps + 1.25) * step;
+            count = recentNotes (pattern.slices, steps, recorded - (int64_t) std::min (std::max (2.0 * steps * step, leastNotesBack * rate), most));
+        }
         else
         {
             const double first = holding ? (double) held.start() : (double) recorded - steps * step;
@@ -1323,7 +1383,7 @@ private:
         pattern.sources = count;
         pattern.thin = ! holding && count < steps;
         pattern.at = pattern.pass = 0;
-        pattern.life = loopRepeats (controls.repeats);
+        pattern.life = life;
         pattern.taken = recorded;
         return true;
     }
@@ -1365,13 +1425,15 @@ private:
     void beginTrail (int64_t note, int64_t t) noexcept
     {
         Trail c;
-        c.count = recentNotes (c.notes, trailNotes (controls.density), memory.time() - samples (8.0));
+        const auto [count, passes] = countsFor (controls);
+        const double most = reachBack - 2.0 - count * passes * stepSamples() / rate;
+        c.count = recentNotes (c.notes, count, memory.time() - samples (std::clamp (most, leastNotesBack, mostNotesBack)));
         lastNoteTrailed = std::max (lastNoteTrailed, note);
         // The note itself was too faint
         if (c.count == 0 || (! held.holding() && c.notes[(size_t) c.count - 1].start < (double) note - samples (0.1)))
             return;
         c.active = true;
-        c.passes = loopRepeats (controls.repeats);
+        c.passes = passes;
         c.born = t;
         constexpr std::array<float, 3> places { 0.0f, -0.4f, 0.4f };
         c.pan = places[(size_t) (panTurn++ % 3)];
@@ -1445,6 +1507,8 @@ private:
             else
             {
                 end = (double) std::min (played, recorded);
+                // Shorter, if the recording would come round to it
+                length = std::min (length, ((double) (memory.capacity() - 4 * Memory::margin) - ((double) memory.time() - end)) / (1.0 + speed));
                 from = end - length * speed;
             }
         }
@@ -1491,7 +1555,7 @@ private:
         const double span = spacing * points, reachOn = 0.0125 * rate, finest = std::max (1.0, std::round (rate / 12000.0));
         const auto readable = [&] (double at)
         {
-            return std::min (at, at + span) > (double) (oldest + 2 * Memory::margin) && std::max (at, at + span) < recorded;
+            return std::min (at, at + span) > (double) (std::max (oldest, memory.time() - memory.capacity()) + 2 * Memory::margin) && std::max (at, at + span) < recorded;
         };
         const auto at = [&] (double time)
         {
@@ -1627,11 +1691,19 @@ private:
         p.right = gain * (float) (std::sqrt (2.0) * std::sin (angle));
     }
 
+    /** Whether what a piece plays is still there when it ends. */
+    bool isKept (const Piece& p) const noexcept
+    {
+        const double behind = (double) memory.time() - p.position
+                                + (p.reverse ? p.length * (1.0 + p.fastest()) : std::max (0.0, p.length * (1.0 - p.slowest())));
+        return behind <= (double) (memory.capacity() - 2 * Memory::margin);
+    }
+
     /** Starts a piece, moved back if it would read what isn't recorded yet. False if by its end the
         recording would have come round to it, or there's no voice free. */
     bool begin (Piece p) noexcept
     {
-        const double fastest = p.fastest(), slowest = p.slowest();
+        const double fastest = p.fastest();
         const auto recorded = (double) memory.time();
         double latest = recorded - Memory::margin - (p.reverse ? 0.0 : std::max (0.0, p.length * (fastest - 1.0)));
         if (held.holding())
@@ -1661,9 +1733,8 @@ private:
             p.position = std::floor (p.position / grid) * grid;
         }
 
-        const double furthestBehind = recorded - p.position + (p.reverse ? p.length * (1.0 + fastest) : std::max (0.0, p.length * (1.0 - slowest)));
         const double lowest = p.position - (p.reverse ? p.length * fastest : 0.0);
-        if (furthestBehind > (double) (memory.capacity() - 2 * Memory::margin) || lowest < (double) oldest + Memory::margin)
+        if (! isKept (p) || lowest < (double) oldest + Memory::margin)
             return false;
 
         for (auto& v : voices)
@@ -1718,9 +1789,10 @@ private:
         for (int i = 0; i < numSamples; ++i)
         {
             float l = left[i], r = monoInput ? left[i] : right[i];
-            // A NaN or infinity let in would stay in the memory and the reverb
+            // A NaN or infinity let in would stay in the memory and the reverb,
+            // or go through dry
             if (! std::isfinite (l) || ! std::isfinite (r))
-                l = r = 0.0f;
+                l = r = left[i] = right[i] = 0.0f;
             record (l, r);
         }
 
@@ -1913,9 +1985,15 @@ private:
     {
         // Left out once its Mix has glided to 0
         const int glide = (int) (0.3 * rate);
+        const bool wasIn = reverbTicks > 0;
         reverbTicks = controls.reverb > 0.0 ? glide : std::max (0, reverbTicks - numSamples);
         if (reverbTicks <= 0)
+        {
+            // Or its tail would go on from here when it's turned up again
+            if (wasIn)
+                reverb.reset();
             return;
+        }
         reverb.setControls (reverbControls());
         reverb.process (left, right, false, numSamples);
     }
