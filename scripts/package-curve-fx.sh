@@ -77,7 +77,7 @@ while read -r name; do printf '%s\0AU\0%s\0VST3\0' "$name" "$name"; done <<< "$T
 cat > "$WORK/resources/welcome.html" <<HTML
 <html><body style="font-family: -apple-system; font-size: 13px">
 <p>This installs Curve's plug-ins, version $VERSION, as Audio Units and VST3s, for use in your DAW.</p>
-<p>To leave some out, click Customize on the Installation Type page.</p>
+<p>To leave some out, deselect them in the list before you click Install.</p>
 <p>Curve itself already has them: you don't need these to use them there.</p>
 </body></html>
 HTML
@@ -89,7 +89,7 @@ cp "$ROOT/LICENSE" "$WORK/resources/license.txt"
     echo "    <title>Curve FX Plug-ins</title>"
     echo '    <welcome file="welcome.html" mime-type="text/html"/>'
     echo '    <license file="license.txt" mime-type="text/plain"/>'
-    echo '    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>'
+    echo '    <options customize="always" require-scripts="false" hostArchitectures="arm64,x86_64"/>'
     echo '    <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>'
     echo '    <allowed-os-versions><os-version min="14.2"/></allowed-os-versions>'
     echo '    <choices-outline>'

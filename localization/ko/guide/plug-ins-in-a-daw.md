@@ -6,7 +6,7 @@ Curve의 플러그인 중 다수는 Logic Pro, Ableton Live, Cubase 같은 DAW�
 
 Apple Silicon 또는 Intel 프로세서가 탑재된 Mac과 macOS 14.2 이상이 필요합니다.
 
-1. [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) 파일을 다운로드하여 엽니다. 모든 플러그인이 두 가지 포맷으로 설치됩니다. 일부를 제외하려면 설치 유형 페이지에서 사용자화 버튼을 클릭하십시오.
+1. [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) 파일을 다운로드하여 엽니다. 모든 플러그인이 두 가지 포맷으로 설치됩니다. 일부를 제외하려면 설치를 시작하기 전에 목록에서 선택을 해제하십시오.
 2. DAW를 엽니다. 이미 열려 있으면 종료한 다음 다시 엽니다. 플러그인 이름은 모두 Curve로 시작하며, 제조사는 Curve FX입니다.
 
 Curve의 릴리스마다 같은 버전 번호의 설치 프로그램이 있습니다. 업데이트하려면 새 설치 프로그램을 실행하십시오.

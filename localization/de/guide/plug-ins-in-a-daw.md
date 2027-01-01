@@ -6,7 +6,7 @@ Viele von Curves Plug-ins gibt es auch als Audio Units und VST3s, zur Verwendung
 
 Sie benötigen macOS 14.2 oder neuer auf einem Mac mit Apple Chip oder Intel-Prozessor.
 
-1. Lade [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) und öffne die Datei. Sie installiert alle Plug-ins in beiden Formaten. Um einige wegzulassen, klicke auf der Seite „Installationstyp“ auf „Anpassen“.
+1. Lade [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) und öffne die Datei. Sie installiert alle Plug-ins in beiden Formaten. Um einige wegzulassen, wähle sie in der Liste ab, bevor du auf „Installieren“ klickst.
 2. Öffne deine DAW, oder beende sie und öffne sie erneut. Die Namen der Plug-ins beginnen alle mit Curve, und ihr Hersteller ist Curve FX.
 
 Zu jeder Version von Curve gibt es ein Installationsprogramm mit derselben Versionsnummer. Führe zum Aktualisieren das neue aus.

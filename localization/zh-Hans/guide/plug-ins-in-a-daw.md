@@ -6,7 +6,7 @@ Curve 的许多插件也提供 Audio Units 和 VST3 版本，可在 Logic Pro、
 
 需要 macOS 14.2 或更高版本，以及搭载 Apple 芯片或 Intel 处理器的 Mac。
 
-1. 下载 [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) 并打开。它会以两种格式安装全部插件。如果不想安装其中某些插件，请在“安装类型”页面点按“自定”。
+1. 下载 [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg) 并打开。它会以两种格式安装全部插件。如果不想安装其中某些插件，请在点按“安装”之前，在列表中取消选择它们。
 2. 打开你的 DAW；如果已经打开，请退出后重新打开。这些插件的名称都以 Curve 开头，制造商为 Curve FX。
 
 Curve 的每个版本都有一个版本号相同的安装程序。要更新，请运行新的安装程序。

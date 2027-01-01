@@ -6,7 +6,7 @@ Curveのプラグインの多くは、Logic Pro、Ableton Live、Cubaseなどの
 
 macOS 14.2以降と、AppleシリコンまたはIntelプロセッサを搭載したMacが必要です。
 
-1. [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg)をダウンロードして開きます。すべてのプラグインが両方のフォーマットでインストールされます。一部を除くには、「インストールの種類」ページで「カスタマイズ」をクリックします。
+1. [Curve_FX_Installer.pkg](https://github.com/tomderham/curve/releases/latest/download/Curve_FX_Installer.pkg)をダウンロードして開きます。すべてのプラグインが両方のフォーマットでインストールされます。一部を除くには、「インストール」をクリックする前に、リストでそのチェックを外します。
 2. DAWを開きます。すでに開いている場合は、終了してから開き直します。プラグインの名前はすべてCurveで始まり、メーカー名はCurve FXです。
 
 Curveのリリースごとに、同じバージョン番号のインストーラがあります。アップデートするには、新しいインストーラを実行します。
